@@ -1,0 +1,42 @@
+---
+globs: ngo/passes/fusion/*.py,ngo/passes/memory/*.py
+description: 性能优化Pass开发指导
+---
+
+# 性能优化Pass开发指导
+
+## 融合优化Pass
+- `embedding_fusion.py`: Embedding算子融合
+- `sparse_fusion.py`: 稀疏特征融合
+- `vector_fusion.py`: Vector算子融合
+- `attention_fusion.py`: 注意力机制融合
+
+## 内存优化Pass
+- `layout_optimization.py`: 内存布局优化
+- `allocation_optimization.py`: 内存分配优化
+- `access_optimization.py`: 内存访问优化
+
+## 优化目标
+- 将典型模型结构替换为融合大算子
+- 减少host bound问题
+- 解决算力bound和访存bound双重困境
+- 提升搜广推模型泛化性能
+
+## 开发要求
+- 每个Pass都要有性能影响评估
+- 支持Pass的启用/禁用和条件执行
+- 提供Pass的配置化和参数化
+- 实现Pass的依赖关系管理
+- 支持Pass的并行执行
+
+## 验证要求
+- 融合效果要明显
+- 内存使用要优化
+- 计算效率要提升
+- 精度损失要控制
+```
+
+description:
+globs:
+alwaysApply: true
+---

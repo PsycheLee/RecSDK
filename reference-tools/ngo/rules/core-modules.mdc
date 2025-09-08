@@ -1,0 +1,37 @@
+---
+globs: ngo/core/*.py,ngo/passes/*.py,ngo/analysis/*.py
+description: 核心模块开发指导
+---
+
+# NGO核心模块开发指导
+
+## 编译引擎 (ngo/core/)
+- `compiler.py`: 主编译引擎，协调整个编译流程
+- `graph.py`: 计算图表示，支持图操作和变换
+- `node.py`: 图节点定义，包含算子信息和属性
+- `edge.py`: 图边定义，表示数据流和依赖关系
+
+## Pass系统 (ngo/passes/)
+- 所有Pass必须继承自`OptimizationPass`基类
+- 实现`execute()`方法进行图变换
+- 实现`validate()`方法验证变换正确性
+- 通过Pass注册器进行注册和管理
+
+## 分析模块 (ngo/analysis/)
+- `similarity/`: 图相似度匹配和分析
+- `performance/`: 性能分析和基准测试
+- `accuracy/`: 精度验证和分析
+- `graph/`: 图结构分析和模式检测
+
+## 开发要求
+- 每个模块都有清晰的接口定义
+- 支持配置化和参数化
+- 提供完整的错误处理
+- 包含详细的日志记录
+- 支持调试和诊断功能
+```
+
+description:
+globs:
+alwaysApply: true
+---

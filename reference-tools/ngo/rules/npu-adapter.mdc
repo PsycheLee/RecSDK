@@ -1,0 +1,37 @@
+---
+globs: ngo/adapter/npu/*.py,ngo/passes/npu/*.py
+description: 昇腾NPU适配器开发指导
+---
+
+# 昇腾NPU适配器开发指导
+
+## 适配器组件
+- `adapter.py`: NPU适配器主接口
+- `code_generator.py`: NPU代码生成器
+- `memory_manager.py`: NPU内存管理器
+- `resource_manager.py`: NPU资源管理器
+- `validator.py`: NPU验证器
+
+## NPU专用Pass
+- `npu_fusion.py`: NPU算子融合优化
+- `npu_optimization.py`: NPU特定优化
+- `npu_validation.py`: NPU兼容性验证
+
+## 开发要求
+- 针对昇腾NPU硬件特性优化
+- 支持NPU算子转换和优化
+- 实现高效的内存管理策略
+- 提供NPU资源使用监控
+- 支持NPU兼容性检查
+
+## 性能目标
+- 编译时间 < 30秒
+- Pass执行时间 < 10秒
+- 内存使用优化15%以上
+- 支持NPU硬件特性利用
+```
+
+description:
+globs:
+alwaysApply: true
+---
