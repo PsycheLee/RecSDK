@@ -34,7 +34,7 @@ constexpr uint32_t CONST_3 = 3;
 constexpr uint32_t CONST_2 = 2;
 
 namespace hstu {
-bool MaskCheck(int64_t maskType, uint32_t maskIsDefine)
+inline bool MaskCheck(int64_t maskType, uint32_t maskIsDefine)
 {
     if (maskType < MASK_TYPE_TRIL || maskType > MASK_TYPE_CUSTOM) {
         printf("maskType expect in [0, 3], but value is %d\n", maskType);
