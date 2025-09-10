@@ -169,7 +169,6 @@ public:
         this->Attr("silu_scale").Float();
         this->Attr("layout").AttrType(OPTIONAL).String("normal");
         this->Attr("max_seq_k").Int();
-        this->Attr("enable_bias").Int();
         this->Attr("target_group_size").AttrType(OPTIONAL).Int(0);
 
         OpAICoreConfig aicore_config;
