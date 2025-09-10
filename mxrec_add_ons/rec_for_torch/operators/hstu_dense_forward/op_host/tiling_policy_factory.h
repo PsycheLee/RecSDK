@@ -27,7 +27,8 @@ enum class LAYOUT_TYPE {
     NORMAL = 0,
     NORMALV200 = 1,
     JAGGED = 2,
-    INVALID = 3
+    PAGED = 3,
+    INVALID = 4
 };
 
 class TilingPolicyFactory {

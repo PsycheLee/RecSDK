@@ -161,20 +161,8 @@ bool TilingPolicy::TilingAttribute(gert::TilingContext *context, optiling::HstuD
     return true;
 }
 
-bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
+void TilingPolicy::TilingWorkSpace(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
 {
-    int64_t dim = tiling.get_dim();
-
-    matmul_tiling::DataType dataType;
-    ge::DataType qTypeGe = context->GetInputTensor(0)->GetDataType();
-    if (qTypeGe == ge::DataType::DT_FLOAT) {
-        dataType = matmul_tiling::DataType::DT_FLOAT;
-    } else if (qTypeGe == ge::DataType::DT_FLOAT16) {
-        dataType = matmul_tiling::DataType::DT_FLOAT16;
-    } else {
-        dataType = matmul_tiling::DataType::DT_BFLOAT16;
-    }
-
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
     size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
@@ -188,6 +176,22 @@ bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext *context, optiling::H
     int64_t blockNumberSize = tiling.get_batchSize() * tiling.get_headNum() * sizeof(int64_t);
     int64_t workspaceSize = (oneCoreMidElem + oneCoreTransMidElem) * sizeof(float) + blockNumberSize;
     currentWorkspace[0] = workspaceSize + systemWorkspacesSize;
+}
+
+bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
+{
+    int64_t dim = tiling.get_dim();
+
+    matmul_tiling::DataType dataType;
+    ge::DataType qTypeGe = context->GetInputTensor(0)->GetDataType();
+    if (qTypeGe == ge::DataType::DT_FLOAT) {
+        dataType = matmul_tiling::DataType::DT_FLOAT;
+    } else if (qTypeGe == ge::DataType::DT_FLOAT16) {
+        dataType = matmul_tiling::DataType::DT_FLOAT16;
+    } else {
+        dataType = matmul_tiling::DataType::DT_BFLOAT16;
+    }
+    size_t coreNum = ascendPlatform.GetCoreNumAic();
 
     // apply qk
     matmul_tiling::MatmulApiTiling qkMatmul(ascendPlatform);

@@ -44,6 +44,8 @@ TILING_DATA_FIELD_DEF(int32_t, svBaseN);
     TILING_DATA_FIELD_DEF_ARR(uint32_t, (HstuDenseForward::MAX_BATCH_SIZE + 1), seqOffset);
     TILING_DATA_FIELD_DEF_ARR(uint32_t, HstuDenseForward::MAX_AIV_NUM, eachCoreStartBlockId);
     TILING_DATA_FIELD_DEF_ARR(uint32_t, HstuDenseForward::MAX_AIV_NUM, eachCoreEndBlockId);
+    TILING_DATA_FIELD_DEF(bool, pagedKv);
+    TILING_DATA_FIELD_DEF(int32_t, pagedSize);
 #endif
 
 TILING_DATA_FIELD_DEF(uint32_t, enableBias);

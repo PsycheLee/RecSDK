@@ -132,7 +132,13 @@ public:
     __aicore__ inline void Init(const Args &args, const HstuDenseForwardTilingData *__restrict tilingDataPtr,
                                 TPipe *pipePtr)
     {
-        pipe = pipePtr;
+        InitArgs(args, tilingDataPtr);
+        InitPipe(pipePtr);
+    }
+
+    __aicore__ inline void InitArgs(const Args &args, const HstuDenseForwardTilingData *__restrict tilingDataPtr)
+    {
+        
         q = args.q;
         k = args.k;
         v = args.v;
@@ -153,24 +159,20 @@ public:
         // Tiling
         blockHeight = tilingDataPtr->blockHeight;
 
-        // Ub
-        vectorScoreUbBlockElem = VEC_PER_PROCESS * blockHeight / USE_QUEUE_NUM;
-
         // attr
         siluScale = tilingDataPtr->siluScale;
         maskType = static_cast<CausalMaskT>(tilingDataPtr->maskType);
         enableBias = (tilingDataPtr->enableBias == 1);
+    }
+
+    __aicore__ inline void InitPipe(TPipe *pipePtr)
+    {
+        pipe = pipePtr;
 
         // Gt
         qGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(q));
         kGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(k));
         vGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(v));
-
-        int64_t oneBlockMidElem = blockHeight * blockHeight * COMPUTE_PIPE_NUM;
-        int64_t oneCoreMidElem = GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidElem;
-
-        int64_t oneBlockMidTransElem = blockHeight * xDim3 * TRANS_PIPE_NUM;
-        int64_t oneCoreTransMidElem = GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
 
         if (enableBias) {
             attnBiasGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(attnBias));
@@ -182,10 +184,19 @@ public:
 
         attnOutputGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(attnOutput));
 
+        int64_t oneBlockMidElem = blockHeight * blockHeight * COMPUTE_PIPE_NUM;
+        int64_t oneCoreMidElem = GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidElem;
+
+        int64_t oneBlockMidTransElem = blockHeight * xDim3 * TRANS_PIPE_NUM;
+        int64_t oneCoreTransMidElem = GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
+
         attnScoreGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(workspace) + GetBlockIdx() * oneBlockMidElem);
         svResultGt.SetGlobalBuffer(
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
             oneCoreTransMidElem);
+        
+        // Ub
+        vectorScoreUbBlockElem = VEC_PER_PROCESS * blockHeight / USE_QUEUE_NUM;
 
         // Init pipe total 32K * 5 = 160K
         pipe->InitBuffer(queIn, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
