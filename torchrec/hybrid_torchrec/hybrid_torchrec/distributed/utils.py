@@ -1,9 +1,17 @@
+#!/usr/bin/env python3
+# Copyright (c) Huawei Platforms, Inc. and affiliates.
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+# All rights reserved.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
+from typing import Optional,Type
+import torch
+
+from fbgemm_gpu.split_embedding_configs import EmbOptimType
 from torchrec import optim as trec_optim
 from hybrid_torchrec import optim as hybrid_optim
-import torch
-import logging
-from typing import Any, Dict, List, Optional, Set, Tuple, Type, TypeVar, Union
-from fbgemm_gpu.split_embedding_configs import EmbOptimType
 
 
 def hybrid_optimizer_type_to_emb_opt_type(

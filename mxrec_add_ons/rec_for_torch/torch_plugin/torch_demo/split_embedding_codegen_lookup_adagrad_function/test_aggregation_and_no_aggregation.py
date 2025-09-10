@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
-
+import itertools
 import logging
 import random
 import sysconfig
@@ -217,16 +217,23 @@ def verify_grad_aggregation(params):
         weights_no_grad_aggregation_ls.append(weights_no_grad_aggregation)
 
     for weights_aggregation, weights_no_aggregation in zip(weights_grad_aggregation_ls, weights_no_grad_aggregation_ls):
-        assert torch.allclose(weights_aggregation, weights_no_grad_aggregation_ls, rtol=1e-04, atol=1e-04
+        assert torch.allclose(weights_aggregation, weights_no_aggregation, rtol=1e-04, atol=1e-04
                               ), "gloden and result is not closed"
 
-@pytest.mark.parametrize("tables", [[(10, 8), (5, 8), (4, 8)]])
-@pytest.mark.parametrize("mutile_hots", [[1, 1, 1]])
-@pytest.mark.parametrize("batch_size", [4])
-@pytest.mark.parametrize("unique", [True])
-@pytest.mark.parametrize("feature_map", [[0, 1, 2]])
-@pytest.mark.parametrize("pooling_model", [PoolingType.NONE])
-@pytest.mark.parametrize("optim", [Adagrad])
-def test_verify_grad_aggregation(tables, mutile_hots, batch_size, pooling_model, unique, optim, feature_map):
-    params = LookupParams(tables, mutile_hots, batch_size, pooling_model, unique, optim, feature_map)
-    verify_grad_aggregation(params)
+
+params = {
+    "tables": [[(10, 8), (5, 8), (4, 8)]],
+    "mutile_hots": [[1, 1, 1]],
+    "batch_size": [4],
+    "pooling_model": [PoolingType.NONE],
+    "unique": [True],
+    "optim": [Adagrad],
+    "feature_map":  [[0, 1, 2]]
+}
+
+
+@pytest.mark.parametrize("config", [
+    LookupParams(*v) for v in itertools.product(*params.values())
+])
+def test_verify_grad_aggregation(config: LookupParams):
+    verify_grad_aggregation(config)

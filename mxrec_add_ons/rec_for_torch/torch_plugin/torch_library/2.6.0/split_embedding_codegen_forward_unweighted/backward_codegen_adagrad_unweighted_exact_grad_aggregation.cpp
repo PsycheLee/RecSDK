@@ -343,7 +343,7 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_ag
     const bool use_uniq_cache_locations, const bool use_homogeneous_placements, Tensor momentum1_dev,
     Tensor momentum1_uvm, Tensor momentum1_placements, Tensor momentum1_offsets, const tensor_list& grad_accumulate,
     const Tensor& grad_accumulate_offsets, const Tensor& hash_indices, const at::Tensor& unique_ids,
-    const at::Tensor& unique_offsets,const at::Tensor& unique_inverse, const at::Tensor& table_offsets,
+    const at::Tensor& unique_offsets, const at::Tensor& unique_inverse, const at::Tensor& table_offsets,
     const at::Tensor& table_offsets_muti, const at::Tensor& unique_multi_step,
     const at::Tensor& unique_offset_multi_step, const at::Tensor& unique_inverse_multi_step, double eps = 0,
     double learning_rate = 0, bool is_dynamic = false, const int64_t iteration = 0, const bool use_optimize = true)
@@ -371,7 +371,12 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_ag
     Tensor grad_accumulate_offsets_size = grad_accumulate_offsets * output.element_size();
 
     void* new_tensor_device_ptr = output.data_ptr(); // 获取output的设备指针
-    copy_gm_to_gm_aggregation(new_tensor_device_ptr, grad_accumulate, unique_offsets_size, grad_accumulate_offsets_size); // 将数据从new_tensor_device_ptr拷贝至grad_accumulate
+    copy_gm_to_gm_aggregation(
+        new_tensor_device_ptr,
+        grad_accumulate,
+        unique_offsets_size,
+        grad_accumulate_offsets_size
+    ); // 将数据从new_tensor_device_ptr拷贝至grad_accumulate
     for (size_t i = 0; i < grad_accumulate.size(); ++i) {
         auto pre_grad_ptr = grad_accumulate[i].data_ptr();
         at::Tensor cpu_tensor = grad_accumulate[i].cpu().contiguous();
