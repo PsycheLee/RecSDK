@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+
+import os
+import sysconfig
+
+import pytest
+import fbgemm_gpu
+import numpy as np
+import pandas as pd
+import torch
+import random
+
+import perf_common
+
+DEVICE = "cuda:3"
+
+def set_seed(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)  # 如果使用多GPU
+    torch.backends.cudnn.deterministic = True   # 确保CuDNN使用确定性算法
+    torch.backends.cudnn.benchmark = False      # 关闭CuDNN自动优化
+
+set_seed(10000)
+
+def generate_jagged_tensor(batch_size, max_seq_len, num_heads, attention_dim):
+    """
+    生成不规则(Jagged)张量测试数据
+    Args:
+        batch_size: 批处理大小
+        max_seq_len: 单个样本最大序列长度
+        num_heads: 注意力头数量
+        attention_dim: 每个注意力头的维度
+
+    Returns:
+        jagged_tensor: 不规则数据张量，形状为(total_sequences, num_heads, attention_dim)
+        seq_offsets: 序列偏移量数组，表示每个样本在jagged_tensor中的起始位置
+        total_sequences: 所有样本的序列总长度
+    """
+    # 为每个样本随机生成序列长度(1到max_seq_len之间)
+    seq_lens = np.random.randint(1, max_seq_len + 1, batch_size)
+
+    # 计算累积偏移量(前面补0)
+    seq_offsets = torch.concat((
+        torch.zeros((1,), dtype=torch.int64),
+        torch.cumsum(torch.from_numpy(seq_lens), dim=0)
+    )).numpy()
+
+    total_sequences = np.sum(seq_lens)
+
+    # 生成随机数据(-1到1均匀分布)
+    jagged_tensor = torch.rand(
+        total_sequences, num_heads, attention_dim,
+        dtype=torch.float32
+    ).uniform_(-1, 1)
+
+    return jagged_tensor, seq_offsets, total_sequences
+
+
+@pytest.mark.parametrize("batch_size", [2, 4])
+@pytest.mark.parametrize("max_seq_len", [128, 256])
+@pytest.mark.parametrize("num_heads", [2, 8])
+@pytest.mark.parametrize("attention_dim", [32])
+@pytest.mark.parametrize("use_list_max_lengths", [True, False])
+def test_jagged_to_padded_dense(batch_size,
+                                max_seq_len,
+                                num_heads,
+                                attention_dim,
+                                use_list_max_lengths):
+    """
+    测试不规则张量到填充密集张量的转换算子
+    测试逻辑:
+    1. 生成随机测试数据
+    2. 使用FBGEMM的CPU实现计算基准结果
+    3. 调用NPU算子计算结果
+    4. 对比两者差异(允许1e-4的误差)
+    """
+
+    # 1. 生成测试数据
+    jagged_tensor, seq_offsets, total_sequences = generate_jagged_tensor(
+        batch_size, max_seq_len, num_heads, attention_dim)
+
+    # 2. 准备FBGEMM算子输入(需要展平最后两个维度)
+    input_flat = jagged_tensor.reshape(total_sequences, num_heads * attention_dim)
+    fbgemm_offsets = torch.from_numpy(seq_offsets)
+
+    # 3. 调用FBGEMM CPU实现
+    fbgemm_dense = torch.ops.fbgemm.jagged_to_padded_dense(
+        input_flat,
+        [fbgemm_offsets],
+        [max_seq_len],
+        0.0  # 填充值
+    )
+
+    input_flat = input_flat.to(DEVICE)
+    fbgemm_offsets = fbgemm_offsets.to(DEVICE)
+
+    # 4. 调用GPU
+    def test_function(input_flat, fbgemm_offsets, max_seq_len):
+        out = torch.ops.fbgemm.jagged_to_padded_dense(
+            input_flat,
+            [fbgemm_offsets],
+            [max_seq_len],
+            0.0  # 填充值
+        )
+        return out
+
+
+    prof, run_iters, gpu_dense = perf_common.profile_core_gpu(test_function, input_flat, fbgemm_offsets, max_seq_len,
+                                                           device = DEVICE)
+
+    torch_perf_result = prof.key_averages().table(sort_by="cuda_time_total", row_limit=-1)
+    # print("==============torch_perf_result", torch_perf_result)
+
+    durations = perf_common.get_performance_time(run_iters, torch_perf_result)
+
+    # 5. 结果比对
+    assert torch.allclose(
+        fbgemm_dense.reshape(-1),
+        gpu_dense.cpu().reshape(-1),
+        atol=1e-4,
+        rtol=1e-4
+    ), f"NPU结果与FBGEMM CPU结果不匹配\nFBGEMM:\n{fbgemm_dense}\nNPU:\n{npu_dense.cpu()}"
+
+
+    info = {
+        "batch_size": batch_size,
+        "max_seq_len": max_seq_len,
+        "num_heads": num_heads,
+        "attention_dim": attention_dim,
+        "use_list_max_lengths": use_list_max_lengths,
+        "durations(us)": durations,
+    }
+
+    result_df = pd.DataFrame([info])
+    file_name = f'result_jagged_to_dense.csv'
+
+    if not os.path.exists(file_name):
+        result_df.to_csv(file_name, index=False)
+    else:
+        old_df = pd.read_csv(file_name)
+        # 将新数据追加到现有数据中
+        new_df = pd.concat([old_df, result_df], ignore_index=True)
+        new_df.to_csv(file_name, index=False)
+
+
+
