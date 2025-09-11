@@ -36,8 +36,9 @@ constexpr int QKV_DIM = 3;
 
 namespace {
 template<typename T>
-inline T ceilDiv(T dividend, T divisor) {
-    return (dividend + divisor - 1) / divisor;
+inline T CeilDiv(T dividend, T divisor) 
+{
+    return (divisor == 0) ? 0 : (dividend + divisor - 1) / divisor;
 }
 
 struct MaskParams {
@@ -63,60 +64,70 @@ struct BlockTaskInfo {
 
 class MaskPolicy {
 public:
-    virtual int64_t GetSeqTasks(int64_t seqlen, MaskParams& params) = 0;
-    virtual uint32_t InitTaskNum(const std::vector<int64_t>& blockNumber, uint32_t batchId, MaskParams& params) = 0;
-    virtual void UpdateTask(uint32_t& taskNum) = 0;
+    /* 计算一条序列的总计算量 */
+    virtual int64_t GetSeqTaskNum(int64_t seqlen, MaskParams& params) const = 0;
+    /* 获取序列上第一个Q block对应的计算量 */
+    virtual uint32_t GetTaskNum(const std::vector<int64_t>& blockNumber, uint32_t batchId, MaskParams& params) = 0;
+    virtual void UpdateTaskNum(uint32_t& taskNum) = 0;
 };
 
 class FullMaskPolicy : public MaskPolicy {
 public:
-    int64_t GetSeqTasks(int64_t seqlen, MaskParams& params) override {
-        auto blkNum = ceilDiv(seqlen, params.blockHeight);
+    int64_t GetSeqTaskNum(int64_t seqlen, MaskParams& params) const override 
+    {
+        auto blkNum = CeilDiv(seqlen, params.blockHeight);
         return blkNum * blkNum;
     }
 
-    uint32_t InitTaskNum(const std::vector<int64_t>& blockNumber, uint32_t batchId, MaskParams& params) override {
+    uint32_t GetTaskNum(const std::vector<int64_t>& blockNumber, uint32_t batchId, MaskParams& params) override 
+    {
         return blockNumber[batchId];
     }
 
-    void UpdateTask(uint32_t& taskNum) override {
+    void UpdateTaskNum(uint32_t& taskNum) override 
+    {
         // 无变化
     }
 };
 
 class CausalMaskPolicy : public MaskPolicy {
 public:
-    bool initFlag = false;
-    int64_t GetSeqTasks(int64_t seqlen, MaskParams& params) override {
+    int64_t GetSeqTaskNum(int64_t seqlen, MaskParams& params) const override 
+    {
         // causal mask计算量
-        int64_t blkNum = ceilDiv(seqlen, params.blockHeight);
+        int64_t blkNum = CeilDiv(seqlen, params.blockHeight);
         int64_t task = blkNum * (blkNum + 1) / 2;
         // context mask计算量
         if (params.numContext > 0) {
-            int64_t contextWidth = ceilDiv(seqlen - params.numTarget, params.blockHeight) - 1;  // -1避免重复计算
+            int64_t contextWidth = CeilDiv(seqlen - params.numTarget, params.blockHeight) - 1;  // -1避免重复计算
             task += contextWidth;  // 仅考虑numContext < blockHeight的情况，contextHeight = 1
         }
         return task;
     }
 
-    uint32_t InitTaskNum(const std::vector<int64_t>& blockNumber, uint32_t batchId, MaskParams& params) override {
+    uint32_t GetTaskNum(const std::vector<int64_t>& blockNumber, uint32_t batchId, MaskParams& params) override 
+    {
         this->initFlag = true;
         uint32_t taskNums = 1;
         if (params.numContext > 0) {
             int batch = batchId / params.headNum;
             int seqlen = params.seqOffsets[batch + 1] - params.seqOffsets[batch];
-            taskNums = ceilDiv(seqlen - params.numTarget, params.blockHeight);
+            taskNums = CeilDiv(seqlen - params.numTarget, params.blockHeight);
         }
         return taskNums;
     }
 
-    void UpdateTask(uint32_t& taskNum) override {
+    void UpdateTaskNum(uint32_t& taskNum) override 
+    {
         if (this->initFlag) {
             this->initFlag = false;
             taskNum = 1;
         }
         taskNum++;
     }
+    
+private:
+    bool initFlag = false;
 };
 
 template<typename Policy>
@@ -154,10 +165,10 @@ public:
         uint32_t totalTaskNumber = 0;
         for (auto seqId = 0; seqId < batchSize; seqId++) {
             auto seqlen = seqOffsets[seqId + 1] - seqOffsets[seqId];
-            totalTaskNumber += headNum * this->policy.GetSeqTasks(seqlen, this->params);
+            totalTaskNumber += headNum * this->policy.GetSeqTaskNum(seqlen, this->params);
         }
 
-        uint32_t eachCoreTaskNumLimit = ceilDiv(totalTaskNumber, coreNum);
+        uint32_t eachCoreTaskNumLimit = CeilDiv(totalTaskNumber, coreNum);
 
 #if JAGGED_TASK_ASSIGN_DEBUG
         int64_t total_block_number = 0;
@@ -186,7 +197,7 @@ private:
     {
         for (auto seqId = 0; seqId < batchSize; seqId++) {
             auto batchBlockSize = seqOffsets[seqId + 1] - seqOffsets[seqId];
-            int64_t blk = ceilDiv(batchBlockSize, blockLen);
+            int64_t blk = CeilDiv(batchBlockSize, blockLen);
             for (auto headId = 0; headId < headNum; headId++) {
                 blockNumber[seqId * headNum + headId] = blk;
             }
@@ -204,7 +215,7 @@ private:
             if (batchId >= totalBatchSize) {
                 return false;  // 循环结束标志
             }
-            taskNum = this->policy.InitTaskNum(blockNumber, batchId, params);
+            taskNum = this->policy.GetTaskNum(blockNumber, batchId, params);
         }
         return true;  // 进入下一循环
     }
@@ -221,7 +232,7 @@ private:
         workLoads.resize(coreNum, 0);
 
         uint32_t batchId = 0;
-        uint32_t taskNum = this->policy.InitTaskNum(blockNumber, batchId, params);
+        uint32_t taskNum = this->policy.GetTaskNum(blockNumber, batchId, params);
         uint32_t processBlockNum = 0;
         uint32_t processTaskNum = 0;
         for (int i = 0; i < coreNum && batchId < bXn; i++) {
@@ -234,7 +245,7 @@ private:
                 processBlockNum++;
                 blockNumber[batchId]--;
 
-                this->policy.UpdateTask(taskNum);
+                this->policy.UpdateTaskNum(taskNum);
                 if (!BatchSwitch(blockNumber, batchId, bXn, taskNum)) {
                     break;
                 }

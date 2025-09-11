@@ -198,12 +198,12 @@ private:
             int64_t validLbound = (tbase >= blkLeft) ? tbase : blkLeft;
             int64_t validLboundInBlk = validLbound - blkLeft;
             // 5.计算挖空宽度
-            int alignStart = validLboundInBlk * sizeof(float) / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES / sizeof(float);
+            int64_t alignStart = validLboundInBlk * sizeof(float) / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES / sizeof(float);
             int64_t validWidth = validRboundInBlk - alignStart;
             // 6.挖空
             Duplicate<float>(inMaskLt[i * width + alignStart], 0, validWidth);
             if (alignStart != validLboundInBlk) {
-                int unalignlen = validLboundInBlk - alignStart;
+                int64_t unalignlen = validLboundInBlk - alignStart;
                 Duplicate<float>(inMaskLt[i * width + alignStart], value, unalignlen);
             }
         }
