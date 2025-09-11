@@ -14,9 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-from copy import deepcopy
 import dataclasses
-import os
 import sysconfig
 from enum import Enum
 
@@ -25,7 +23,7 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-from test_target_mask import ScoreShapeParam, compute_target_mask_each_block_concat
+from test_target_mask import ScoreShapeParam, cached_create_causal_mask
 
 torch.npu.config.allow_internal_format = False
 
@@ -86,24 +84,6 @@ def allclose(tensor: torch.Tensor, other: torch.Tensor, atol: float, ratio: floa
     return diff_count / tensor.numel() < ratio
 
 
-def cached_create_causal_mask(param: ScoreShapeParam) -> torch.Tensor:
-    cached_file = f"cached_target_mask{param.target_group_size}.pt"
-    if os.path.exists(cached_file):
-        mask = torch.tril(torch.ones(param.seq_len, param.seq_len))
-        mask[:param.num_context, :-param.num_target] = 1
-        if param.num_target > 0:
-            target_mask = torch.load(cached_file)
-            mask[-param.num_target:, -param.num_target:] = target_mask[:param.num_target, :param.num_target]
-        return mask
-    else:
-        _param = deepcopy(param)
-        _param.num_target = MAX_NUM_TARGET
-        _param.seq_len += MAX_NUM_TARGET - param.num_target
-        mask = compute_target_mask_each_block_concat(_param, use_npu=False)
-        torch.save(mask[-MAX_NUM_TARGET:, -MAX_NUM_TARGET:], cached_file)
-        return mask[:param.seq_len, :param.seq_len]
-
-
 def jagged_data_gen(qkv_shape_params: QKVShapeParams, mask_params: MaskParams):
     batch_size, min_seq_len, max_seq_len, num_heads, attention_dim = qkv_shape_params.values()
     mask_type, num_context, num_target, target_group_size = mask_params.values()
@@ -125,13 +105,12 @@ def jagged_data_gen(qkv_shape_params: QKVShapeParams, mask_params: MaskParams):
     v = v.uniform_(-1, 1)
 
     rel_attn_bias = torch.zeros(batch_size, num_heads, max_seq_len, max_seq_len).to(torch.float32)
-    for batch_id in range(batch_size):
-        seq_len = seq_lens[batch_id]
-        rel_attn_bias[batch_id, :, 0:seq_len, 0:seq_len] = torch.rand(seq_len, seq_len).to(torch.float32)
+    for batch_id, seq_len in enumerate(seq_lens.tolist()):
+        rel_attn_bias[batch_id, :, :seq_len, :seq_len] = torch.rand(seq_len, seq_len).to(torch.float32)
 
     if mask_type == MaskType.TRIL:
         invalid_attn_mask = torch.zeros(batch_size, num_heads, max_seq_len, max_seq_len)
-        for sample_id, seq_len in enumerate(seq_lens):
+        for sample_id, seq_len in enumerate(seq_lens.tolist()):
             score_shape_param = ScoreShapeParam(
                 seq_len=seq_len,
                 num_target=num_target,
@@ -285,7 +264,7 @@ class TestHstuJaggedDemo:
     @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
     @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
     @pytest.mark.parametrize("num_context", [0, 6])
-    @pytest.mark.parametrize("num_target", [30, 512])
+    @pytest.mark.parametrize("num_target", [0, 30])
     @pytest.mark.parametrize("target_group_size", [1, 3])
     @pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P.")
     def test_hstu_dens_forward(self, batch_size, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
@@ -309,7 +288,7 @@ class TestHstuJaggedDemo:
     @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
     @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
     @pytest.mark.parametrize("num_context", [0, 6])
-    @pytest.mark.parametrize("num_target", [20, 512])
+    @pytest.mark.parametrize("num_target", [0, 30])
     @pytest.mark.parametrize("target_group_size", [1, 3])
     @pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P.")
     def test_hstu_dens_forward_128bs(self, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
