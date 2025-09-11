@@ -46,6 +46,8 @@ constexpr int TRANS_PIPE_NUM = 4;
 
 constexpr int INVALID_TASK_ID = -1;
 
+constexpr int INT_ALIGN_NUM = 8;
+
 struct Args {
     GM_ADDR q;
     GM_ADDR k;
@@ -195,6 +197,7 @@ public:
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
             oneCoreTransMidElem);
         
+        dataGt.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t*>(workspace) + oneCoreTransMidElem + oneCoreMidElem + GetBlockIdx() * INT_ALIGN_NUM, INT_ALIGN_NUM); // matmulcopy的参数配置 [bnsd]
         // Ub
         vectorScoreUbBlockElem = VEC_PER_PROCESS * blockHeight / USE_QUEUE_NUM;
 
@@ -625,6 +628,7 @@ public:
     GlobalTensor<qType> attnBiasGt;
     GlobalTensor<qType> attnMaskGt;
     GlobalTensor<float> svResultGt;
+    GlobalTensor<int32_t> dataGt;
 
     // Matmul
     matmul::Matmul<matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
