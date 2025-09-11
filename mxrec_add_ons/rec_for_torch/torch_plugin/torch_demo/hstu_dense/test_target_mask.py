@@ -1,8 +1,11 @@
+import os
+from copy import deepcopy
 from dataclasses import dataclass
-import itertools
 
 import pytest
 import torch
+
+MAX_NUM_TARGET = 512
 
 
 @dataclass
@@ -195,7 +198,7 @@ def _compute_target_mask_one_block_gpu(
 
 def compute_target_mask_each_block_concat(
     score_shape_param: ScoreShapeParam, use_npu
-) -> list[torch.Tensor]:
+) -> torch.Tensor:
     block_num_on_q = (
         score_shape_param.seq_len + score_shape_param.block_h - 1
     ) // score_shape_param.block_h
@@ -241,37 +244,31 @@ def write_tensor2file(tensor: torch.Tensor):
             f.write(one_line_str + "\n")
 
 
-test_param_all = {
-    "seq_len": [64],
-    "num_target": [16],
-    "num_context": [16],
-    "target_group_size": [4],
-    "block_height": [8],
-    "block_weight": [8],
-}
+def cached_create_causal_mask(param: ScoreShapeParam) -> torch.Tensor:
+    cached_file = f"cached_target_mask{param.target_group_size}.pt"
+    if os.path.exists(cached_file):
+        mask = torch.tril(torch.ones(param.seq_len, param.seq_len))
+        mask[:param.num_context, :param.seq_len-param.num_target] = 1
+        if param.num_target > 0:
+            target_mask = torch.load(cached_file)
+            mask[-param.num_target:, -param.num_target:] = target_mask[:param.num_target, :param.num_target]
+        return mask
+    else:
+        _param = deepcopy(param)
+        _param.num_target = MAX_NUM_TARGET
+        _param.seq_len += MAX_NUM_TARGET - param.num_target
+        mask = compute_target_mask_each_block_concat(_param, use_npu=False)
+        torch.save(mask[-MAX_NUM_TARGET:, -MAX_NUM_TARGET:], cached_file)
+        return mask[:param.seq_len, :param.seq_len]
 
 
-@dataclass
-class TestParam:
-    seq_len: int
-    num_target: int
-    num_context: int
-    target_group_size: int
-    block_height: int
-    block_weight: int
-
-
-@pytest.mark.parametrize(
-    "test_param", [TestParam(*v) for v in itertools.product(*test_param_all.values())]
-)
-def test_hstu_target_mask(test_param: TestParam):
-    seq_len = test_param.seq_len
-    num_target = test_param.num_target
-    num_context = test_param.num_context
-    target_group_size = test_param.target_group_size
-    block_height = test_param.block_height
-    block_weight = test_param.block_weight
-
+@pytest.mark.parametrize("seq_len", [64])
+@pytest.mark.parametrize("num_target", [16])
+@pytest.mark.parametrize("num_context", [16])
+@pytest.mark.parametrize("target_group_size", [4])
+@pytest.mark.parametrize("block_height", [8])
+@pytest.mark.parametrize("block_weight", [8])
+def test_hstu_target_mask(seq_len, num_target, num_context, target_group_size, block_height, block_weight):
     is_valid = _check_param_valid(seq_len, num_target, num_context, target_group_size)
     if not is_valid:
         raise RuntimeError("param is not valid")
@@ -297,4 +294,4 @@ def test_hstu_target_mask(test_param: TestParam):
 
 
 if __name__ == "__main__":
-    reuslt = test_hstu_target_mask(TestParam(65, None, None, None, 8, 8))
+    reuslt = test_hstu_target_mask(65, None, None, None, 8, 8)
