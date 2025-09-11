@@ -353,8 +353,10 @@ bool TilingPolicyJagged::TilingCore(gert::TilingContext* context, optiling::Hstu
     std::vector<int> workLoads;
 
     std::vector<uint32_t> seqOffsets(seqOffsetLens);
+    uint32_t seqOffsetsArray[MAX_BATCH_SIZE + 1] = {0};
     for (auto i = 0; i < seqOffsetLens; i++) {
         seqOffsets[i] = seqOffsetData[i];
+        seqOffsetsArray[i] = seqOffsetData[i];
     }
 
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
@@ -381,7 +383,7 @@ bool TilingPolicyJagged::TilingCore(gert::TilingContext* context, optiling::Hstu
         endBlockId[i] = workTasks[i].endBlockId;
     }
 
-    tiling.set_seqOffset(seqOffsets);
+    tiling.set_seqOffset(seqOffsetsArray);
     tiling.set_eachCoreStartBlockId(startBlockId);
     tiling.set_eachCoreEndBlockId(endBlockId);
 
@@ -411,13 +413,13 @@ void TilingPolicyJagged::DumpTiling(optiling::HstuDenseForwardTilingData &tiling
 {
     this->TilingPolicy::DumpTiling(tiling);
 
-    uint32_t *seqOffset = tiling.get_seqOffset();
+    uint32_t *seqOffsetsArray = tiling.get_seqOffset();
     uint32_t *startBlockId = tiling.get_eachCoreStartBlockId();
     uint32_t *endBlockId = tiling.get_eachCoreEndBlockId();
 
     OPS_LOG_D("seq offset:");
     for (auto i = 0; i < (tiling.get_batchSize() + 1); i++) {
-        OPS_LOG_D("%d ", seqOffset[i]);
+        OPS_LOG_D("%d ", seqOffsetsArray[i]);
     }
     OPS_LOG_D("\n");
 
