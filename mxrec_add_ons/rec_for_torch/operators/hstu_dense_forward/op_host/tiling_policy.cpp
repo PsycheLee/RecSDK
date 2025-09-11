@@ -150,13 +150,13 @@ bool TilingPolicy::TilingAttribute(gert::TilingContext *context, optiling::HstuD
 
     const int64_t *numContext = attrs->GetAttrPointer<int64_t>(INDEX_T::INDEX_5);
     OPS_CHECK_PTR_NULL(numContext, return false);
-    OPS_CHECK(numContext > MAX_NUM_CONTEXT, OPS_LOG_E("", "numContext must be smaller than %d.\n"), MAX_NUM_CONTEXT,
-    return false);
+    OPS_CHECK(*numContext > MAX_NUM_CONTEXT, OPS_LOG_E("", "numContext must be smaller than %d.\n", MAX_NUM_CONTEXT),
+              return false);
 
     const int64_t *numTarget = attrs->GetAttrPointer<int64_t>(INDEX_T::INDEX_6);
     OPS_CHECK_PTR_NULL(numTarget, return false);
-    OPS_CHECK(numTarget > MAX_NUM_TARGET, OPS_LOG_E("", "numTarget must be smaller than %d.\n"), MAX_NUM_TARGET,
-    return false);
+    OPS_CHECK(*numTarget > MAX_NUM_TARGET, OPS_LOG_E("", "numTarget must be smaller than %d.\n", MAX_NUM_TARGET),
+              return false);
 
     const int64_t *targetGroupSize = attrs->GetAttrPointer<int64_t>(INDEX_T::INDEX_7);
     OPS_CHECK_PTR_NULL(targetGroupSize, return false);

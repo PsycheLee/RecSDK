@@ -42,7 +42,7 @@ inline T CeilDiv(T dividend, T divisor)
 }
 
 struct MaskParams {
-    const std::vector<uint32_t>& seqOffsets;
+    std::vector<uint32_t> seqOffsets;
     int64_t batchSize;
     int64_t headNum;
     int64_t numContext;
@@ -184,7 +184,7 @@ public:
 private:
     Policy policy;
     MaskParams params;
-    const std::vector<uint32_t>& seqOffsets;
+    std::vector<uint32_t> seqOffsets;
     uint32_t coreNum = 0;
     uint32_t blockLen = 0;
     uint32_t batchSize = 0;
