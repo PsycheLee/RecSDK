@@ -22,8 +22,6 @@ def invoke(
     momentum1: Momentum,
     momentum2: Momentum,
     iteration: int = 0,
-    grad_accumulate: List[torch.Tensor] = None,
-    grad_accumulate_offsets: Optional[torch.Tensor] = None,
     use_optimize=True
 ) -> torch.Tensor:
     vbe_metadata = common_args.vbe_metadata
@@ -90,7 +88,5 @@ def invoke(
         gwd_lower_bound=0.0,
         use_optimize=use_optimize,
         # grad_accumulate
-        grad_accumulate=grad_accumulate,
-        grad_accumulate_offsets=grad_accumulate_offsets,
         table_offsets=common_args.table_offsets
     )

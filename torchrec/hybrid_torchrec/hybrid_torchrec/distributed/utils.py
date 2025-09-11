@@ -6,8 +6,8 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 
-from typing import Optional,Type
 import torch
+from typing import Optional, Type
 
 from fbgemm_gpu.split_embedding_configs import EmbOptimType
 from torchrec import optim as trec_optim

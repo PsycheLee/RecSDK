@@ -48,6 +48,7 @@ class HybridCommonArgs(NamedTuple):
     use_homogeneous_placements: bool
     table_offsets: torch.Tensor
 
+
 class HybridCommonArgs_aggregation(NamedTuple):
     placeholder_autograd_tensor: torch.Tensor
     dev_weights: torch.Tensor

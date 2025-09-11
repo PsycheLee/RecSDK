@@ -40,15 +40,17 @@ from hybrid_torchrec.distributed.sharding.hybrid_rw_sequence_sharding import (
 )
 from hybrid_torchrec.distributed.sharding.post_input_dist import EMPTY_POST_INPUT_DIST, PostInputKJTListAwaitable
 from hybrid_torchrec.distributed.sharding.sequence_sharding import HybridSequenceShardingContext
+from hybrid_torchrec.distributed.utils import (
+    hybrid_optimizer_type_to_emb_opt_type,
+)
+
 from torchrec.distributed.utils import (
     add_params_from_parameter_sharding,
     convert_to_fbgemm_types,
     maybe_annotate_embedding_event,
     merge_fused_params,
 )
-from hybrid_torchrec.distributed.utils import (
-    hybrid_optimizer_type_to_emb_opt_type,
-)
+
 from torchrec.distributed.embedding import (
     EmbeddingCollectionContext,
     EmbeddingCollectionAwaitable,

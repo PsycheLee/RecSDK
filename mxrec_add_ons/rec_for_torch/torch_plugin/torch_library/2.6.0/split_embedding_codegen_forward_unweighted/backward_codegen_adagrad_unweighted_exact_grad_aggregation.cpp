@@ -124,7 +124,9 @@ public:
         saved_tensors.push_back(offsets_multi_step);
         saved_tensors.push_back(unique_multi_step.has_value() ? unique_multi_step.value() : at::Tensor());
         saved_tensors.push_back(unique_offset_multi_step.has_value() ? unique_offset_multi_step.value() : at::Tensor());
-        saved_tensors.push_back(unique_inverse_multi_step.has_value() ? unique_inverse_multi_step.value() : at::Tensor());
+        saved_tensors.push_back(unique_inverse_multi_step.has_value()
+                                ? unique_inverse_multi_step.value()
+                                : at::Tensor());
         saved_tensors.push_back(grad_accumulate_offsets);
         saved_tensors.insert(
             saved_tensors.end(),
@@ -225,7 +227,8 @@ public:
 
         static auto embedding_codegen_unweighted_backward_op =
             torch::Dispatcher::singleton()
-                .findSchemaOrThrow("fbgemm::split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation", "")
+                .findSchemaOrThrow(
+                    "fbgemm::split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation", "")
                 .typed<decltype(split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation)>();
         const auto grad_dev_weights = embedding_codegen_unweighted_backward_op.call(
             grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
@@ -385,7 +388,9 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_ag
     std::vector<torch::Tensor> reshaped_tensors;
     Tensor unique_offset_slice = unique_offsets * t_max_D;
     for (size_t i = 0; i < grad_accumulate.size(); ++i) {
-        auto slice_size = unique_offset_slice[i+1].item<int64_t>() - unique_offset_slice[i].item<int64_t>() + grad_accumulate_offsets[i].item<int64_t>();
+        auto slice_size = unique_offset_slice[i+1].item<int64_t>()
+                        - unique_offset_slice[i].item<int64_t>()
+                        + grad_accumulate_offsets[i].item<int64_t>();
         auto contig = grad_accumulate[i].slice(0, 0, slice_size).view({-1, t_max_D});
         reshaped_tensors.push_back(contig);
     }
@@ -476,11 +481,11 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
 
     m.impl("split_embedding_codegen_lookup_adagrad_function_grad_aggregation",
            torch::dispatch(c10::DispatchKey::Autograd,
-                           TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_adagrad_function_grad_aggregation)));
+                   TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_adagrad_function_grad_aggregation)));
 
     m.impl("split_embedding_codegen_lookup_adagrad_function_grad_aggregation",
            torch::dispatch(c10::DispatchKey::PrivateUse1,
-                           TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_adagrad_function_grad_aggregation)));
+                   TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_adagrad_function_grad_aggregation)));
 }
 
 TORCH_LIBRARY_FRAGMENT(fbgemm, m)
@@ -531,5 +536,5 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
     m.impl(
         "split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation",
         torch::dispatch(c10::DispatchKey::PrivateUse1,
-                        TORCH_FN(fbgemm_npu_lookups::split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_aggregation)));
+        TORCH_FN(fbgemm_npu_lookups::split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_aggregation)));
 }

@@ -24,6 +24,8 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data import DataLoader
 from util import setup_logging
 
+from hybrid_torchrec.optim.optimizers import AccumulateAdagrad, AccumulateAdam, AccumulateSGD
+
 import torchrec
 import torchrec.distributed
 from torchrec import (
@@ -37,8 +39,6 @@ from torchrec.distributed.planner import (
 from torchrec.distributed.types import ShardingEnv
 from torchrec.optim.apply_optimizer_in_backward import apply_optimizer_in_backward
 from torchrec.optim.keyed import CombinedOptimizer
-
-from hybrid_torchrec.optim.optimizers import AccumulateAdagrad, AccumulateAdam, AccumulateSGD
 
 
 LOOP_TIMES = 30

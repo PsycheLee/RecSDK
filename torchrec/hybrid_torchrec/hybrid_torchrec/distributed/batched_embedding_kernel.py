@@ -385,7 +385,9 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                 indices_multi_step = torch.cat(self.grad_accum.indice_multi_step)
                 offsets_multi_step = torch.arange(indices_multi_step.shape[0] + 1).to('npu')
 
-                unique_multi_step, unique_inverse_multi_step, unique_offset_multi_step = self.grad_accum.do_multi_step_unique()
+                unique_multi_step, unique_inverse_multi_step, unique_offset_multi_step = (
+                    self.grad_accum.do_multi_step_unique()
+                )
                 unique_offset_multi_step = unique_offset_multi_step.to('npu')
                 table_offsets_muti = self.grad_accum.do_table_offsets(True, offsets)
                 table_offsets_muti = table_offsets_muti.to('npu').to(torch.int64)
@@ -439,8 +441,13 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                 self.grad_accum.current_accumulate_step = 0
 
                 result = invokers.lookup_adagrad.invoke_grad_aggregation(
-                    common_args_multi_step, self.optimizer_args, momentum1, iteration=self.iter[0],
-                    grad_accumulate=grad_accumulate, grad_accumulate_offsets=self.grad_accum.total_index_size_pre, use_optimize=use_optimize
+                    common_args_multi_step,
+                    self.optimizer_args,
+                    momentum1,
+                    iteration=self.iter[0],
+                    grad_accumulate=grad_accumulate,
+                    grad_accumulate_offsets=self.grad_accum.total_index_size_pre,
+                    use_optimize=use_optimize
                 )
                 if result.requires_grad:
                     result.register_hook(self.clear_after_accumulate)
@@ -450,8 +457,13 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                     result)
             else:
                 result = invokers.lookup_adagrad.invoke(
-                    common_args, self.optimizer_args, momentum1, iteration=self.iter[0],
-                    grad_accumulate=grad_accumulate, grad_accumulate_offsets=self.grad_accum.total_index_size_pre, use_optimize=use_optimize
+                    common_args,
+                    self.optimizer_args,
+                    momentum1,
+                    iteration=self.iter[0],
+                    grad_accumulate=grad_accumulate,
+                    grad_accumulate_offsets=self.grad_accum.total_index_size_pre,
+                    use_optimize=use_optimize
                 )
 
             return self._report_io_size_count(
@@ -467,8 +479,6 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                     momentum1,
                     momentum2,
                     self.iter.item(),
-                    grad_accumulate=grad_accumulate,
-                    grad_accumulate_offsets=self.grad_accum.total_index_size_pre,
                     use_optimize=use_optimize
                 ),
             )

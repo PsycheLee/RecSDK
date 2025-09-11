@@ -20,6 +20,7 @@ from hybrid_torchrec.distributed.batched_embedding_kernel import HybridSplitTabl
 from torch.optim import Adam, Adagrad, SGD
 
 import torchrec
+from RecSDK_emb.RecSDK.torchrec.hybrid_torchrec.test.test_hybrid_hash_embedding_accumulate_grad import ACCUMULATE_STEP
 from torchrec import JaggedTensor, KeyedJaggedTensor, PoolingType, ComputeDevice
 
 
@@ -37,6 +38,7 @@ set_seed(42)
 logging.getLogger().setLevel(logging.INFO)
 DEVICEID = "npu:0"
 EPOCH = 4
+ACCUMULATE_STEP = 5
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
 TORCH_POOLING_MODE_TO_FBGEMM = {
@@ -67,18 +69,18 @@ class LookupParams:
     feature_map: list[int] = None
 
 
-def create_data(params):
+def create_data(data_params):
     indices_test = []
     offsets_test = []
     jt_lst = []
 
-    for ind, tid in enumerate(params.feature_map):
-        table = params.tables[tid]  # seq,dim (200, 32)
+    for ind, tid in enumerate(data_params.feature_map):
+        table = data_params.tables[tid]  # seq,dim (200, 32)
 
-        indices = torch.randint(0, table[0], (params.batch_size * params.mutile_hots[ind],)).to(torch.int64)
+        indices = torch.randint(0, table[0], (data_params.batch_size * data_params.mutile_hots[ind],)).to(torch.int64)
         indices_test.append(indices)
 
-        offsets = torch.Tensor([params.mutile_hots[ind] for _ in range(params.batch_size)]).to(torch.int64)
+        offsets = torch.Tensor([data_params.mutile_hots[ind] for _ in range(data_params.batch_size)]).to(torch.int64)
         offsets_test.append(offsets)
 
         jt_lst.append(JaggedTensor(values=indices, lengths=offsets))
@@ -110,10 +112,10 @@ def generate_unique(jt_lst, feature_map):
 
 def look_table(indices, offsets, jt_lst, tbe, params):
     if params.unique:
-        unique_indices, unique_inverse, unique_offset = generate_unique(jt_lst, params.feature_map)
-        unique_indices = torch.cat(unique_indices).to(DEVICEID).to(torch.int64)
-        unique_inverse = torch.cat(unique_inverse).to(DEVICEID).to(torch.int64)
-        unique_offset = torch.Tensor(unique_offset).to(DEVICEID).to(torch.int64)
+        unique_indices_var, unique_inverse_var, unique_offset_var = generate_unique(jt_lst, params.feature_map)
+        unique_indices = torch.cat(unique_indices_var).to(DEVICEID).to(torch.int64)
+        unique_inverse = torch.cat(unique_inverse_var).to(DEVICEID).to(torch.int64)
+        unique_offset = torch.Tensor(unique_offset_var).to(DEVICEID).to(torch.int64)
         kwargs = dict(unique_indices=unique_indices, unique_offset=unique_offset, unique_inverse=unique_inverse)
     else:
         kwargs = dict()
@@ -146,7 +148,6 @@ def verify_grad_aggregation(params):
     else:
         ebc_class = SplitTableBatchedEmbeddingBagsCodegen
 
-    accumulate_step = 5
 
     tbe_grad_aggregation = ebc_class(
         embedding_specs=embedding_specs,
@@ -155,7 +156,7 @@ def verify_grad_aggregation(params):
         pooling_mode=TORCH_POOLING_MODE_TO_FBGEMM[params.pooling_mode],
         feature_table_map=params.feature_map,
         use_accumulate=True,
-        accumulate_step=accumulate_step
+        accumulate_step=ACCUMULATE_STEP
     )
 
     total_size = sum([num_embeddings * embedding_dim for (num_embeddings, embedding_dim) in params.tables])
@@ -180,7 +181,7 @@ def verify_grad_aggregation(params):
         all_idx = []
         all_offsets = []
         # with grad aggregation
-        for step in range(accumulate_step):
+        for step in range(ACCUMULATE_STEP):
             indices_test, offsets_test, jt_lst = create_data(params)
             all_idx.append(indices_test)
             all_offsets.append(offsets_test)
@@ -228,7 +229,7 @@ params = {
     "pooling_model": [PoolingType.NONE],
     "unique": [True],
     "optim": [Adagrad],
-    "feature_map":  [[0, 1, 2]]
+    "feature_map": [[0, 1, 2]]
 }
 
 
