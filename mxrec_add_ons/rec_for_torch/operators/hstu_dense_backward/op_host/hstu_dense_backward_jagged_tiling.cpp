@@ -159,13 +159,13 @@ ge::graphStatus GetJaggedAttrsInfo(const gert::RuntimeAttrs *attrs, HstuDenseBac
     OPS_CHECK_PTR_NULL(seqOffset, return ge::GRAPH_FAILED);
 
     const int64_t *numContext = attrs->GetAttrPointer<int64_t>(INDEX_T::INDEX_5);
-    OPS_CHECK_PTR_NULL(numContext, return false);
+    OPS_CHECK_PTR_NULL(numContext, return ge::GRAPH_FAILED);
 
     const int64_t *numTarget = attrs->GetAttrPointer<int64_t>(INDEX_T::INDEX_6);
-    OPS_CHECK_PTR_NULL(numTarget, return false);
+    OPS_CHECK_PTR_NULL(numTarget, return ge::GRAPH_FAILED);
 
     const int64_t *targetGroupSize = attrs->GetAttrPointer<int64_t>(INDEX_T::INDEX_7);
-    OPS_CHECK_PTR_NULL(targetGroupSize, return false);
+    OPS_CHECK_PTR_NULL(targetGroupSize, return ge::GRAPH_FAILED);
 
     auto *seqOffsetData = const_cast<int64_t *>(reinterpret_cast<const int64_t *>(seqOffset->GetData()));
     int seqOffsetLens = seqOffset->GetSize();

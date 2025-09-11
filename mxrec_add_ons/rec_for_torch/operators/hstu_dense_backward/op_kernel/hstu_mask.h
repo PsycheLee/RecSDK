@@ -34,7 +34,7 @@ enum class CausalMaskT {
     MASK_TRIL = 0,  // 下三角
     MASK_TRIU,      // 上三角
     MASK_NONE,      // 不使能mask
-    MASK_CUSTOME,   // 用户自定义mask
+    MASK_CUSTOME    // 用户自定义mask
 };
 
 struct BlockMaskParams {
