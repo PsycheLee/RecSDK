@@ -562,7 +562,6 @@ public:
         if (useMask) {
             LocalTensor<float> inputMask = queueVecScoreMask.AllocTensor<float>();
             if (IfMask(maskType, MaskType::MASK_TRIL)) {
-                // DataCopy<qType>(inputMask.template ReinterpretCast<qType>(), maskTemp[curMaskOffset], thisLen);
                 generator.GenMask(inputMask, rowInBlock, thisLen / blockHeight, blockHeight);
             }
             if (IfMask(maskType, MaskType::MASK_CUSTOM)) {
