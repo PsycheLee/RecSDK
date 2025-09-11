@@ -42,7 +42,7 @@ inline T CeilDiv(T dividend, T divisor)
 }
 
 struct MaskParams {
-    uint32_t *seqOffsets;
+    const std::vector<uint32_t>& seqOffsets;
     int64_t batchSize;
     int64_t headNum;
     int64_t numContext;
@@ -184,7 +184,7 @@ public:
 private:
     Policy policy;
     MaskParams params;
-    uint32_t *seqOffsets = nullptr;
+    const std::vector<uint32_t>& seqOffsets;
     uint32_t coreNum = 0;
     uint32_t blockLen = 0;
     uint32_t batchSize = 0;
@@ -193,7 +193,7 @@ private:
     uint32_t numTarget = 0;
     uint32_t targetGroupSize = 0;
 
-    void ComputeBlockNum(uint32_t* seqOffsets, std::vector<int64_t>& blockNumber)
+    void ComputeBlockNum(std::vector<uint32_t>& seqOffsets, std::vector<int64_t>& blockNumber)
     {
         for (auto seqId = 0; seqId < batchSize; seqId++) {
             auto batchBlockSize = seqOffsets[seqId + 1] - seqOffsets[seqId];
@@ -305,7 +305,7 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
 }
 
 static void CallBlockAssign(
-    uint32_t *seqOffsets,
+    const std::vector<uint32_t>& seqOffsets,
     uint32_t coreNum,
     std::vector<BlockTaskInfo> &workTasks,
     std::vector<int> &workLoads,
@@ -352,7 +352,7 @@ bool TilingPolicyJagged::TilingCore(gert::TilingContext* context, optiling::Hstu
     std::vector<BlockTaskInfo> workTasks;
     std::vector<int> workLoads;
 
-    uint32_t seqOffsets[MAX_BATCH_SIZE + 1] = {0};
+    std::vector<uint32_t> seqOffsets(seqOffsetLens);
     for (auto i = 0; i < seqOffsetLens; i++) {
         seqOffsets[i] = seqOffsetData[i];
     }
