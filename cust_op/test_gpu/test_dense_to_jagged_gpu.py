@@ -17,7 +17,6 @@
 import os
 import itertools
 import logging
-import sysconfig
 
 import pytest
 import fbgemm_gpu
@@ -98,7 +97,7 @@ def test_dense_to_jagged(dims, types, use_output_size):
         return out
 
     prof, run_iters ,jagged_embedding = perf_common.profile_core_gpu(test_function,dense_torch,
-                                                                     jagged_id_offset, output_size, device = DEVICE)
+                                                                     jagged_id_offset, output_size)
 
     torch_perf_result = prof.key_averages().table(sort_by="cuda_time_total", row_limit=-1)
     # print("==============torch_perf_result", torch_perf_result)

@@ -7,7 +7,6 @@ import logging
 import random
 import numpy as np
 import pandas as pd
-import sysconfig
 from collections import defaultdict
 from dataclasses import dataclass
 import json
@@ -411,12 +410,12 @@ def execute(params):
     file_name = f'result_split_and_back.csv'
 
     if not os.path.exists(file_name):
-        result_df.to_excel(file_name, index=False)
+        result_df.to_csv(file_name, index=False)
     else:
-        old_df = pd.read_excel(file_name)
+        old_df = pd.read_csv(file_name)
         # 将新数据追加到现有数据中
         new_df = pd.concat([old_df, result_df], ignore_index=True)
-        new_df.to_excel(file_name, index=False)
+        new_df.to_csv(file_name, index=False)
 
     assert (~lookup_compare).sum() / total_size < 1e-4
     assert (~weights_compare).sum() / total_size < 1e-4

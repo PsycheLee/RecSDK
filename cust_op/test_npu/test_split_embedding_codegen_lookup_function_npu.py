@@ -24,6 +24,8 @@ from torch.optim import Adam, Adagrad, SGD, SparseAdam
 import torchrec
 from torchrec import JaggedTensor, KeyedJaggedTensor, PoolingType, ComputeDevice
 
+from perf_common import RUN_ITERS, WARMUP_ITERS
+
 logging.getLogger().setLevel(logging.INFO)
 DEVICEID = "npu:15"
 EPOCH = 1
@@ -216,10 +218,37 @@ def lookup_npu(indices, offsets, weights, jt_lst, params):
             unique_inverse = torch.cat(unique_inverse).to(DEVICEID).to(torch.int64)
             unique_offset = torch.Tensor(unique_offset).to(DEVICEID).to(torch.int64)
             kwargs = dict(unique_indices=unique_indices, unique_offset=unique_offset, unique_inverse=unique_inverse)
-        output = tbe(indice, offset, **kwargs)
-        loss = torch.sum(output ** 2 / 2)
-        loss.backward()
-    return output, tbe.weights_dev
+
+        out_data = []
+        fwd_start = torch_npu.npu.Event(enable_timing=True)
+        fwd_stop = torch_npu.npu.Event(enable_timing=True)
+        torch_npu.npu.synchronize()
+
+        for j in range(RUN_ITERS + WARMUP_ITERS):
+            if j == WARMUP_ITERS:
+                fwd_start.record()
+            out = tbe(indice, offset, **kwargs)
+            out_data.append(out)
+        fwd_stop.record()
+        fwd_time = fwd_start.elapsed_time(fwd_stop) / RUN_ITERS
+
+        torch_npu.npu.synchronize()
+        loss_data = [torch.sum(item ** 2 / 2) for item in out_data]
+        torch_npu.npu.synchronize()
+
+
+        bwd_start = torch_npu.npu.Event(enable_timing=True)
+        bwd_stop = torch_npu.npu.Event(enable_timing=True)
+        torch_npu.npu.synchronize()
+
+        for j in range(RUN_ITERS + WARMUP_ITERS):
+            if j == WARMUP_ITERS:
+                bwd_start.record()
+            loss_data[j].backward()
+        bwd_stop.record()
+        bwd_time = bwd_start.elapsed_time(bwd_stop) / RUN_ITERS
+
+    return out, tbe.weights_dev
 
 
 def create_data(params):

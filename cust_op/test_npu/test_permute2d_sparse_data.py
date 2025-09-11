@@ -24,6 +24,8 @@ import torch_npu
 import fbgemm_gpu
 import numpy as np
 
+import perf_common
+
 DEVICE = "npu:0"
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
@@ -93,7 +95,14 @@ def test_permute2d_sparse_data(types, shapes, enable_permuted_sum):
     }
 
     golden = get_result(params)
-    result = get_result(params, DEVICE)
+
+    tensors_dict = {k: torch.from_numpy(v) if isinstance(v, np.ndarray) else v for k, v in params.items()}
+    torch.npu.set_device(device)
+    tensors_dict = {k: v.to(device) if isinstance(v, torch.Tensor) else v for k, v in tensors_dict.items()}
+
+    _, result = perf_common.profile_event_npu(torch.ops.fbgemm.permute_2D_sparse_data, **tensors_dict)
+
+    result = [x.cpu() if isinstance(x, torch.Tensor) else x for x in result]
 
     for gt, pred in zip(golden, result):
         assert type(gt) is type(pred)

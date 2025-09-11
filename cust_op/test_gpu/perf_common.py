@@ -2,7 +2,11 @@ import re
 import json
 import torch
 
-def profile_core_gpu(func, *args, **kwargs, run_iterations=100, warmup_iterations=10, wait_iterations=0):
+
+RUN_ITERS = 100
+WARMUP_ITERS = 10
+
+def profile_core_gpu(func, *args, **kwargs):
 
     # wait：等待阶段，不进行分析。
     # warmup：热身阶段，进行分析但不记录结果。
@@ -15,14 +19,14 @@ def profile_core_gpu(func, *args, **kwargs, run_iterations=100, warmup_iteration
             with_stack=True,
             with_flops=True,
             with_modules=True,
-            schedule=torch.profiler.schedule(wait=wait_iterations, warmup=warmup_iterations, active=run_iterations, repeat=1)
+            schedule=torch.profiler.schedule(wait=0, warmup=WARMUP_ITERS, active=RUN_ITERS, repeat=1)
     ) as prof:
-        for _ in range(run_iterations + warmup_iterations + wait_iterations):  # 包括等待和热身阶段
+        for _ in range(RUN_ITERS + WARMUP_ITERS):  # 包括等待和热身阶段
             out = func(*args, **kwargs)
             torch.cuda.synchronize()
             prof.step()
 
-    return prof, run_iterations, out
+    return prof, RUN_ITERS, out
 
 
 def get_performance_time(times, perf_result):
@@ -45,7 +49,7 @@ def get_performance_time(times, perf_result):
     return performance_time
 
 
-def profile_core_npu(func, *args, run_iterations=100, warmup_iterations=10, wait_iterations=0):
+def profile_core_npu(func, *args):
     import torch_npu
     experimental_config = torch_npu.profiler._ExperimentalConfig(
         export_type=[
@@ -71,7 +75,7 @@ def profile_core_npu(func, *args, run_iterations=100, warmup_iterations=10, wait
         activities=[
             torch_npu.profiler.ProfilerActivity.NPU
         ],
-        schedule=torch_npu.profiler.schedule(wait=0, warmup=warmup_iterations, active=run_iterations, repeat=1, skip_first=0),
+        schedule=torch_npu.profiler.schedule(wait=0, warmup=WARMUP_ITERS, active=RUN_ITERS, repeat=1, skip_first=0),
         on_trace_ready=torch_npu.profiler.tensorboard_trace_handler("./result"),
         record_shapes=False,
         profile_memory=False,
@@ -80,13 +84,13 @@ def profile_core_npu(func, *args, run_iterations=100, warmup_iterations=10, wait
         with_flops=False,
         experimental_config=experimental_config)
     prof.start()
-    for step in range(warmup_iterations + run_iterations):   # step总数 > = skip_first + ( wait + warmup + active ) * repeat
+    for step in range(WARMUP_ITERS + RUN_ITERS):   # step总数 > = skip_first + ( wait + warmup + active ) * repeat
         out = func(*args)
         torch_npu.npu.synchronize()
         prof.step()    # 与schedule配套使用
     prof.stop()
 
-    return prof, run_iterations, out
+    return prof, RUN_ITERS, out
 
 
 def parse_prof(run_iterations, prof):
@@ -137,20 +141,20 @@ def save_prof(prof, json_name, csv_name):
     df.to_csv(csv_name, index=False)
 
 
-def profile_event_gpu(func, *args, **kwargs, run_iterations=100, warmup_iterations=10):
+def profile_event_gpu(func, *args, **kwargs):
 
     event_start = torch.cuda.Event(enable_timing=True)
     event_stop = torch.cuda.Event(enable_timing=True)
     torch.cuda.synchronize()
 
-    for i in range(run_iterations + warmup_iterations):
-        if i == warmup_iterations:
+    for i in range(RUN_ITERS + WARMUP_ITERS):
+        if i == WARMUP_ITERS:
             event_start.record()
         # 执行核心操作：
         out = func(*args, **kwargs)
     event_stop.record()
 
     torch.cuda.synchronize()
-    durations = event_start.elapsed_time(event_stop) / run_iterations
+    durations = event_start.elapsed_time(event_stop) / RUN_ITERS
 
     return durations, out

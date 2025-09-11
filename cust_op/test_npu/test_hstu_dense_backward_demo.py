@@ -22,6 +22,8 @@ import torch.nn.functional as F
 import numpy as np
 import random
 
+import perf_common
+
 torch.npu.config.allow_internal_format = False
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
@@ -139,16 +141,15 @@ class TestHstuJaggedDemo:
             mask_npu = mask.to(f"npu:{device_id}")
 
         if enable_bias:
-            q_grad, k_grad, v_grad, bias_grad = torch.ops.mxrec.hstu_dense_backward(
-                grad_npu, q_npu, k_npu, v_npu, mask_npu, bias_npu, "jagged", mask_type, max_seq_len, silu_scale,
-                seq_offset
-            )
+            _, output = perf_common.profile_event_npu(torch.ops.mxrec.hstu_dense_backward,
+                                                      grad_npu, q_npu, k_npu, v_npu, mask_npu, bias_npu, "jagged",
+                                                      mask_type, max_seq_len, silu_scale, seq_offset)
         else:
-            q_grad, k_grad, v_grad, bias_grad = torch.ops.mxrec.hstu_dense_backward(
-                grad_npu, q_npu, k_npu, v_npu, mask_npu, None, "jagged", mask_type, max_seq_len, silu_scale, seq_offset
-            )
-
+            _, output = perf_common.profile_event_npu(torch.ops.mxrec.hstu_dense_backward,
+                                                      grad_npu, q_npu, k_npu, v_npu, mask_npu, None, "jagged",
+                                                      mask_type, max_seq_len, silu_scale, seq_offset)
         torch.npu.synchronize()
+        q_grad, k_grad, v_grad, bias_grad = output
         if enable_bias:
             return q_grad.cpu(), k_grad.cpu(), v_grad.cpu(), bias_grad.cpu()
         return q_grad.cpu(), k_grad.cpu(), v_grad.cpu(), None

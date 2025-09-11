@@ -16,7 +16,6 @@
 # ==============================================================================
 
 import os
-import sysconfig
 
 import pytest
 import fbgemm_gpu
@@ -122,8 +121,7 @@ def test_jagged_to_padded_dense(batch_size,
         return out
 
 
-    prof, run_iters, gpu_dense = perf_common.profile_core_gpu(test_function, input_flat, fbgemm_offsets, max_seq_len,
-                                                           device = DEVICE)
+    prof, run_iters, gpu_dense = perf_common.profile_core_gpu(test_function, input_flat, fbgemm_offsets, max_seq_len)
 
     torch_perf_result = prof.key_averages().table(sort_by="cuda_time_total", row_limit=-1)
     # print("==============torch_perf_result", torch_perf_result)

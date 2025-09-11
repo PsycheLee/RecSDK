@@ -23,6 +23,8 @@ import torch_npu
 import torch
 import random
 
+import perf_common
+
 # 加载NPU自定义算子库
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 # 设置用的卡号
@@ -109,12 +111,19 @@ def test_jagged_to_padded_dense(batch_size,
     )
 
     # 4. 调用NPU算子
-    npu_dense = torch.ops.mxrec.jagged_to_padded_dense(
-        input_flat.to(DEVICE),
-        [fbgemm_offsets.to(DEVICE)],
-        [max_seq_len] if use_list_max_lengths else max_seq_len,
-        0.0
-    )
+    input_flat = input_flat.to(DEVICE)
+    fbgemm_offsets = fbgemm_offsets.to(DEVICE)
+
+    def test_function(input_flat, fbgemm_offsets, max_seq_len, use_list_max_lengths):
+        out = torch.ops.mxrec.jagged_to_padded_dense(
+            input_flat,
+            [fbgemm_offsets],
+            [max_seq_len] if use_list_max_lengths else max_seq_len,
+            0.0
+        )
+        return out
+
+    _, npu_dense = perf_common.profile_event_npu(test_function, input_flat, fbgemm_offsets, max_seq_len, use_list_max_lengths)
 
     # 5. 结果比对
     assert torch.allclose(

@@ -23,6 +23,8 @@ import pytest
 import torch
 import torch.nn.functional as F
 
+import perf_common
+
 torch.npu.config.allow_internal_format = False
 
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
@@ -141,13 +143,12 @@ class TestHstuJaggedDemo:
         mask_npu = mask.to(f"npu:{device_id}").to(data_type)
 
         if enable_bias:
-            output = torch.ops.mxrec.hstu_dense(
-                q_npu, k_npu, v_npu, mask_npu, bias_npu, mask_type, max_seq_len, silu_scale, "jagged", seq_offset
-            )
+            _, output = perf_common.profile_event_npu(torch.ops.mxrec.hstu_dense, q_npu, k_npu, v_npu, mask_npu,
+                                                      bias_npu, mask_type, max_seq_len, silu_scale, "jagged", seq_offset)
         else:
-            output = torch.ops.mxrec.hstu_dense(
-                q_npu, k_npu, v_npu, mask_npu, None, mask_type, max_seq_len, silu_scale, "jagged", seq_offset
-            )
+            _, output = perf_common.profile_event_npu(torch.ops.mxrec.hstu_dense, q_npu, k_npu, v_npu, mask_npu,
+                                                      None, mask_type, max_seq_len, silu_scale, "jagged", seq_offset)
+
         torch.npu.synchronize()
         return output.cpu().to(data_type).reshape(-1)
 

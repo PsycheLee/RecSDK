@@ -23,6 +23,8 @@ import fbgemm_gpu
 import numpy as np
 import random
 
+import perf_common
+
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
 def set_seed(seed):
@@ -39,8 +41,10 @@ def get_result(t_in):
     return torch.ops.fbgemm.asynchronous_complete_cumsum(t_in)
 
 
-def get_ops_result(t_in):
-    return torch.ops.fbgemm.asynchronous_complete_cumsum(t_in).cpu()
+def get_ops_result(t_in, device):
+    t_in = t_in.to(device)
+    _, result = perf_common.profile_event_npu(torch.ops.fbgemm.asynchronous_complete_cumsum, t_in)
+    return result.cpu()
 
 
 @pytest.mark.parametrize("dtype", [torch.int32, torch.int64])

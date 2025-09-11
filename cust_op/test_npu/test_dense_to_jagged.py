@@ -25,6 +25,8 @@ import torch_npu
 import torch
 import random
 
+import perf_common
+
 DEVICE = "npu:0"
 logging.getLogger().setLevel(logging.INFO)
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
@@ -76,9 +78,28 @@ def test_dense_to_jagged(dims, types, use_output_size):
     denses = np.random.randn(dense_dim0, dense_dim1, dense_dim2).astype(np.float32)
     offsets = np.random.randint(0, dense_dim1, dense_dim0) # 生成随机偏移量
 
-    # 2. 分别获取CPU和NPU结果
+    # 2-1. CPU结果
     golden_result = get_result(torch.device("cpu"), denses, offsets, types, use_output_size)
-    npu_result = get_result(torch.device(DEVICE), denses, offsets, types, use_output_size)
+
+
+    # 2-2. NPU结果
+    dense_datatype, offset_datatype = types
+    dense_torch = torch.from_numpy(denses).to(dense_datatype).to(device)
+    offsets_torch = torch.from_numpy(offsets).to(offset_datatype).to(device)
+
+    jagged_id_offset = torch.ops.fbgemm.asynchronous_complete_cumsum(offsets_torch)
+
+    output_size = None
+    if use_output_size:
+        output_size = jagged_id_offset[-1]
+
+    def test_function(dense_torch, jagged_id_offset, output_size):
+        out = torch.ops.fbgemm.dense_to_jagged(dense_torch, [jagged_id_offset], output_size)[0]
+        return out
+
+    _, npu_result = perf_common.profile_event_npu(test_function, dense_torch, jagged_id_offset, output_size)
+
+    npu_result = npu_result.cpu()
 
     # 3. 结果比对（允许1e-4的误差）
     result_forward = torch.abs(golden_result[0] - npu_result[0]) < 1e-4

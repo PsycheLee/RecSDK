@@ -16,7 +16,6 @@
 # ==============================================================================
 
 import os
-import re
 
 import pytest
 import random
@@ -52,11 +51,7 @@ def test_asynchronous_complete_cumsum(dtype, device, length):
     golden = get_result(t_int)
     t_int = t_int.to(device)
 
-    def test_function(t_int):
-        out = torch.ops.fbgemm.asynchronous_complete_cumsum(t_int)
-        return out
-
-    prof, run_iters, result = perf_common.profile_core_gpu(test_function, t_int, device = device)
+    prof, run_iters, result = perf_common.profile_core_gpu(torch.ops.fbgemm.asynchronous_complete_cumsum, t_int)
     torch_perf_result = prof.key_averages().table(sort_by="cuda_time_total", row_limit=-1)
     # print("==============torch_perf_result", torch_perf_result)
 

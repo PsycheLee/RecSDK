@@ -16,7 +16,6 @@
 # ==============================================================================
 import os
 import itertools
-import sysconfig
 
 import random
 import pytest
