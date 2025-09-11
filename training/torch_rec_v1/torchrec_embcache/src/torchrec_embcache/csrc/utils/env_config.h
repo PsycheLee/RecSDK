@@ -13,7 +13,7 @@
 
 namespace Embcache {
     namespace EnvVariableNames {
-        const char *const GLOG_STDERRTHRESHOLD = "GLOG_stderrthreshold";
+        const char* const GLOG_STDERRTHRESHOLD = "GLOG_stderrthreshold";
     }
 
     struct GlobalEnv {
@@ -22,7 +22,5 @@ namespace Embcache {
 
     void ConfigGlobalEnv();
     void LogGlobalEnv();
-
-    int ParseEnv2Int(const std::string& envName, int& output);
 }
 #endif  // EMBEDDING_CACHE_ENV_CONFIG_H
