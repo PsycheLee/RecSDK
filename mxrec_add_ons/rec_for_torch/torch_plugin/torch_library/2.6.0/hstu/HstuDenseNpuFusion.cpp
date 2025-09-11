@@ -181,9 +181,9 @@ at::Tensor hstu_dense_forward_impl_npu(
     const double siluScale,
     const std::string layout,
     c10::optional<at::IntArrayRef> seqOffset,
-    const int64_t numContext,
-    const int64_t numTarget,
-    const int64_t targetGroupSize)
+    const c10::optional<int64_t> numContext,
+    const c10::optional<int64_t> numTarget,
+    const c10::optional<int64_t> targetGroupSize)
 {
     TORCH_CHECK(layout == "normal" || layout == "jagged",
                 "The layout should be normal/jagged but got ", layout);
@@ -191,12 +191,15 @@ at::Tensor hstu_dense_forward_impl_npu(
     TORCH_CHECK(q.scalar_type() == at::kHalf || q.scalar_type() == at::kFloat || q.scalar_type() == at::kBFloat16,
                 "float16, float32 or bfloat16 tensor expected but got a tensor with dtype: ", q.scalar_type());
 
+    int64_t acNumContext = c10::value_or_else(numContext, [] {return 0; });
+    int64_t acNumTarget = c10::value_or_else(numTarget, [] {return 0; });
+    int64_t acTargetGroupSize = c10::value_or_else(targetGroupSize, [] {return 0; });
     if (layout == "normal") {
         return hstu_dense_normal_forward_impl_npu(q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale, seqOffset,
-                                                  numContext, numTarget, targetGroupSize);
+                                                  acNumContext, acNumTarget, acTargetGroupSize);
     } else {
         return hstu_dense_jagged_forward_impl_npu(q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale, seqOffset,
-                                                  numContext, numTarget, targetGroupSize);
+                                                  acNumContext, acNumTarget, acTargetGroupSize);
     }
 }
 
@@ -424,9 +427,9 @@ public:
                               const double siluScale,
                               const std::string layout,
                               c10::optional<at::IntArrayRef> seqOffset,
-                              const int64_t numContext,
-                              const int64_t numTarget,
-                              const int64_t targetGroupSize)
+                              const c10::optional<int64_t> numContext,
+                              const c10::optional<int64_t> numTarget,
+                              const c10::optional<int64_t> targetGroupSize)
     {
         at::AutoDispatchBelowADInplaceOrView guard;
 
@@ -435,9 +438,9 @@ public:
         ctx->saved_data["maxSeqLen"] = maxSeqLen;
         ctx->saved_data["siluScale"] = siluScale;
         ctx->saved_data["layout"] = layout;
-        ctx->saved_data["numContext"] = numContext;
-        ctx->saved_data["numTarget"] = numTarget;
-        ctx->saved_data["targetGroupSize"] = targetGroupSize;
+        ctx->saved_data["numContext"] = numContext.value_or(0);
+        ctx->saved_data["numTarget"] = numTarget.value_or(0);
+        ctx->saved_data["targetGroupSize"] = targetGroupSize.value_or(0);
 
         if (seqOffset.has_value()) {
             auto seqOffsetVec = seqOffset->vec();
@@ -498,9 +501,9 @@ at::Tensor hstu_dense_forward_impl_autograd(const at::Tensor& q,
                                             const double siluScale,
                                             const std::string layout,
                                             c10::optional<at::IntArrayRef> seqOffset,
-                                            const int64_t numContext,
-                                            const int64_t numTarget,
-                                            const int64_t targetGroupSize)
+                                            const c10::optional<int64_t> numContext,
+                                            const c10::optional<int64_t> numTarget,
+                                            const c10::optional<int64_t> targetGroupSize)
 {
     return HstuDenseNpuFusion::apply(q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale, layout, seqOffset,
                                      numContext, numTarget, targetGroupSize);
