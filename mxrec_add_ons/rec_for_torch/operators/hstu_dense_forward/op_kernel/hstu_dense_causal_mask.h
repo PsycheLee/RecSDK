@@ -166,7 +166,7 @@ private:
         }
     }
 
-    __aicore__ inline void GenCausalMask(LocalTensor<float>& inMaskLt, int64_t line, int64_t height, int64_t width) 
+    __aicore__ inline void GenCausalMask(LocalTensor<float>& inMaskLt, int64_t line, int64_t height, int64_t width)
     {
         for (int i = 0; i < height; i++) {
             int64_t thisIndexMask = line + i + 1;
@@ -174,7 +174,7 @@ private:
         }
     }
 
-    __aicore__ inline void GenTargetMask(LocalTensor<float>& inMaskLt, int64_t line, int64_t height, int64_t width) 
+    __aicore__ inline void GenTargetMask(LocalTensor<float>& inMaskLt, int64_t line, int64_t height, int64_t width)
     {
         int tbase = seqlen - numTarget;
         int blkLeft = kSeqId * blockHeight;

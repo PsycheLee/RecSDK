@@ -35,8 +35,8 @@ constexpr bool JAGGED_TASK_ASSIGN_DEBUG = false;
 constexpr int QKV_DIM = 3;
 
 namespace {
-template<typename T>
-inline T CeilDiv(T dividend, T divisor) 
+template <typename T>
+inline T CeilDiv(T dividend, T divisor)
 {
     return (divisor == 0) ? 0 : (dividend + divisor - 1) / divisor;
 }
@@ -73,18 +73,18 @@ public:
 
 class FullMaskPolicy : public MaskPolicy {
 public:
-    int64_t GetSeqTaskNum(int64_t seqlen, MaskParams& params) const override 
+    int64_t GetSeqTaskNum(int64_t seqlen, MaskParams& params) const override
     {
         auto blkNum = CeilDiv(seqlen, params.blockHeight);
         return blkNum * blkNum;
     }
 
-    uint32_t GetTaskNum(const std::vector<int64_t>& blockNumber, uint32_t batchId, MaskParams& params) override 
+    uint32_t GetTaskNum(const std::vector<int64_t>& blockNumber, uint32_t batchId, MaskParams& params) override
     {
         return blockNumber[batchId];
     }
 
-    void UpdateTaskNum(uint32_t& taskNum) override 
+    void UpdateTaskNum(uint32_t& taskNum) override
     {
         // 无变化
     }
@@ -92,7 +92,7 @@ public:
 
 class CausalMaskPolicy : public MaskPolicy {
 public:
-    int64_t GetSeqTaskNum(int64_t seqlen, MaskParams& params) const override 
+    int64_t GetSeqTaskNum(int64_t seqlen, MaskParams& params) const override
     {
         // causal mask计算量
         int64_t blkNum = CeilDiv(seqlen, params.blockHeight);
@@ -105,7 +105,7 @@ public:
         return task;
     }
 
-    uint32_t GetTaskNum(const std::vector<int64_t>& blockNumber, uint32_t batchId, MaskParams& params) override 
+    uint32_t GetTaskNum(const std::vector<int64_t>& blockNumber, uint32_t batchId, MaskParams& params) override
     {
         this->initFlag = true;
         uint32_t taskNums = 1;
@@ -117,7 +117,7 @@ public:
         return taskNums;
     }
 
-    void UpdateTaskNum(uint32_t& taskNum) override 
+    void UpdateTaskNum(uint32_t& taskNum) override
     {
         if (this->initFlag) {
             this->initFlag = false;
@@ -125,7 +125,7 @@ public:
         }
         taskNum++;
     }
-    
+
 private:
     bool initFlag = false;
 };
@@ -157,7 +157,8 @@ public:
         this->targetGroupSize = params.targetGroupSize;
     }
 
-    void Compute(std::vector<BlockTaskInfo>& workTasks, std::vector<int>& workLoads) {
+    void Compute(std::vector<BlockTaskInfo>& workTasks, std::vector<int>& workLoads)
+    {
         uint32_t bXn = batchSize * headNum;
         std::vector<int64_t> blockNumber(bXn, 0);
         ComputeBlockNum(this->seqOffsets, blockNumber);

@@ -152,7 +152,7 @@ bool TilingPolicy::TilingAttribute(gert::TilingContext *context, optiling::HstuD
     OPS_CHECK_PTR_NULL(numContext, return false);
 
     const int64_t *numTarget = attrs->GetAttrPointer<int64_t>(INDEX_T::INDEX_6);
-    OPS_CHECK_PTR_NULL(numTarget, return false);   
+    OPS_CHECK_PTR_NULL(numTarget, return false);
 
     const int64_t *targetGroupSize = attrs->GetAttrPointer<int64_t>(INDEX_T::INDEX_7);
     OPS_CHECK_PTR_NULL(targetGroupSize, return false);

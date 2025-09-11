@@ -471,8 +471,8 @@ public:
             int64_t blockOffset = (total - remain) / blockHeight;
             DoBiasCopyOptional(biasLt, biasOffset, thisLen, blockOffset, n);
 
-            bool needMask = DoMaskInitOptional(inMaskLt, inMaskLtFp32, maskinfo, 
-                maskOffset, thisLen, blockOffset, scale, n);
+            bool needMask =
+                DoMaskInitOptional(inMaskLt, inMaskLtFp32, maskinfo, maskOffset, thisLen, blockOffset, scale, n);
 
             if (enableBias) {
                 CalcuScoreWithFloat32(inLt, biasLt, inMaskLt, inMaskLtFp32, tmpLt, tmpLtFp32,
