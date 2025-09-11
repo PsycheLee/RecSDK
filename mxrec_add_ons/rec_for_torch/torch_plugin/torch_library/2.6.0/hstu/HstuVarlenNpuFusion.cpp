@@ -53,12 +53,19 @@ inline bool MaskCheck(int64_t maskType, uint32_t maskIsDefine)
     return true;
 }
 
-at::Tensor hstu_varlen_forward_impl_npu(const at::Tensor& q, const at::Tensor& k, const at::Tensor& v,
-                                        const c10::optional<at::Tensor>& mask,
-                                        const c10::optional<at::Tensor>& attnBias, const int64_t maskType,
-                                        const int64_t maxSeqLen, const int64_t maxSeqLenK, const double siluScale,
-                                        const std::string layout, const c10::optional<at::Tensor>& seqOffset,
-                                        const c10::optional<at::Tensor>& seqOffsetK)
+at::Tensor hstu_varlen_forward_impl_npu(
+    const at::Tensor& q,
+    const at::Tensor& k,
+    const at::Tensor& v,
+    const c10::optional<at::Tensor>& mask,
+    const c10::optional<at::Tensor>& attnBias,
+    const int64_t maskType,
+    const int64_t maxSeqLen,
+    const int64_t maxSeqLenK,
+    const double siluScale,
+    const std::string layout,
+    const c10::optional<at::Tensor>& seqOffset,
+    const c10::optional<at::Tensor>& seqOffsetK)
 {
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
@@ -89,9 +96,28 @@ at::Tensor hstu_varlen_forward_impl_npu(const at::Tensor& q, const at::Tensor& k
     const auto _numTarget = at::Tensor();
     const auto _target_group_size = int();
 
-    EXEC_NPU_CMD(aclnnHstuDenseForward, denseQ, denseK, denseV, maskNpu, denseBias, acSeqOffset, acSeqOffsetK,
-                 _acseqOffsetT, _kvCacheNpu, _pageOffsets, _pageIds, _lastPageLen, _numContext, _numTarget, maskType,
-                 maxSeqLen, realSiluScale, layout, maxSeqLenK, _target_group_size, attnOutput);
+    EXEC_NPU_CMD(aclnnHstuDenseForward,
+                 denseQ,
+                 denseK,
+                 denseV,
+                 maskNpu,
+                 denseBias,
+                 acSeqOffset,
+                 acSeqOffsetK,
+                 _acseqOffsetT,
+                 _kvCacheNpu,
+                 _pageOffsets,
+                 _pageIds,
+                 _lastPageLen,
+                 _numContext,
+                 _numTarget,
+                 maskType,
+                 maxSeqLen,
+                 realSiluScale,
+                 layout,
+                 maxSeqLenK,
+                 _target_group_size,
+                 attnOutput);
     return attnOutput;
 }
 
