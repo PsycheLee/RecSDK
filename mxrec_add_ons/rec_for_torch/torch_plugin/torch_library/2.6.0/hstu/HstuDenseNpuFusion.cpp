@@ -191,15 +191,15 @@ at::Tensor hstu_dense_forward_impl_npu(
     TORCH_CHECK(q.scalar_type() == at::kHalf || q.scalar_type() == at::kFloat || q.scalar_type() == at::kBFloat16,
                 "float16, float32 or bfloat16 tensor expected but got a tensor with dtype: ", q.scalar_type());
 
-    int64_t acNumContext = c10::value_or_else(numContext, [] {return 0; });
-    int64_t acNumTarget = c10::value_or_else(numTarget, [] {return 0; });
-    int64_t acTargetGroupSize = c10::value_or_else(targetGroupSize, [] {return 0; });
+    const int64_t numContextInt = numContext.value_or(0);
+    const int64_t numTargetInt = numTarget.value_or(0);
+    const int64_t targetGroupSizeInt = targetGroupSize.value_or(0);
     if (layout == "normal") {
         return hstu_dense_normal_forward_impl_npu(q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale, seqOffset,
-                                                  acNumContext, acNumTarget, acTargetGroupSize);
+                                                  numContextInt, numTargetInt, targetGroupSizeInt);
     } else {
         return hstu_dense_jagged_forward_impl_npu(q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale, seqOffset,
-                                                  acNumContext, acNumTarget, acTargetGroupSize);
+                                                  numContextInt, numTargetInt, targetGroupSizeInt);
     }
 }
 
