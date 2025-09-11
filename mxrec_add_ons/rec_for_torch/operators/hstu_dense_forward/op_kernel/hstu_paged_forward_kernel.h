@@ -326,6 +326,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::ComputeAllBlock()
                 this->computeTaskInfo[currentTaskId].headId * this->headDim;
         
             // matmul qk
+            FetchKvMayFromCache(currentTaskId);
             this->ComputeQkMatmul(currentTaskId);
 
             // matmul sv

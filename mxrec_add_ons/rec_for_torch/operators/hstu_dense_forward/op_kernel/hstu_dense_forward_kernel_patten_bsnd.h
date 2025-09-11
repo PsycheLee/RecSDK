@@ -48,17 +48,36 @@ constexpr int INVALID_TASK_ID = -1;
 
 constexpr int INT_ALIGN_NUM = 8;
 
+// struct Args {
+//     GM_ADDR q;
+//     GM_ADDR k;
+//     GM_ADDR v;
+//     GM_ADDR attnBias;
+//     GM_ADDR mask;
+//     GM_ADDR attnOutput;
+//     GM_ADDR workspace;
+//     GM_ADDR tiling;
+// };
+
 struct Args {
     GM_ADDR q;
     GM_ADDR k;
     GM_ADDR v;
-    GM_ADDR attnBias;
     GM_ADDR mask;
+    GM_ADDR attnBias;
+    GM_ADDR seq_offset_q;
+    GM_ADDR seq_offset_k;
+    GM_ADDR seq_offset_t;
+    GM_ADDR kv_cache;
+    GM_ADDR page_offsets;
+    GM_ADDR page_ids;
+    GM_ADDR last_page_len;
+    GM_ADDR num_context;
+    GM_ADDR num_target;
     GM_ADDR attnOutput;
     GM_ADDR workspace;
     GM_ADDR tiling;
-};
-
+}
 
 template <typename qType>
 __aicore__ inline void CopyQKA1(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col, int useM,
@@ -280,7 +299,6 @@ public:
             auto newBiasLt = biasLt.template ReinterpretCast<float>();
             CastQtype2Float(newBiasLt, biasLt, tmpLt, thisLen);
             Add<float>(newInLt, newInLt, newBiasLt, thisLen);
-
             biasIn.FreeTensor(biasLt);
         }
     }
@@ -507,6 +525,7 @@ public:
         qkMatmul.SetTensorA(qGt[qOffset]);
         qkMatmul.SetTensorB(kGt[kOffset], true);
         qkMatmul.SetTail(m, n, k);
+        qkMatmul.SetSelfDefineData(dataGt[midResultIdx]); // 设置head_num
 
         qkMatmul.template IterateAll<false>(attnScoreGt[outOffset], 0, false, true);
     }
