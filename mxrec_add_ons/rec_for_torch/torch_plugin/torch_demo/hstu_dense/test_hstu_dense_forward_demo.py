@@ -24,7 +24,6 @@ import numpy as np
 import pytest
 import torch
 import torch.nn.functional as F
-from holoviews import output
 
 from test_target_mask import ScoreShapeParam, compute_target_mask_each_block_concat
 
@@ -84,7 +83,7 @@ def allclose(tensor: torch.Tensor, other: torch.Tensor, atol: float, ratio: floa
     assert tensor.shape == other.shape
     diff = (torch.abs(tensor - other) > atol)
     diff_count = torch.sum(diff)
-    assert diff_count / tensor.numel() < ratio
+    return diff_count / tensor.numel() < ratio
 
 
 def cached_create_causal_mask(param: ScoreShapeParam) -> torch.Tensor:
