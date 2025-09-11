@@ -41,7 +41,8 @@ from torchrec.optim.keyed import CombinedOptimizer
 from hybrid_torchrec.optim.optimizers import AccumulateAdagrad, AccumulateAdam, AccumulateSGD
 
 
-LOOP_TIMES = 8
+LOOP_TIMES = 30
+ACCUMULATE_STEP = 3
 BATCH_NUM = 32
 WORLD_SIZE = 2
 
@@ -146,14 +147,16 @@ class TestModel:
         results = []
         batch: Batch
         iter_ = iter(dataloader)
-        for _ in range(LOOP_TIMES):
+        opt.zero_grad()
+        for step in range(LOOP_TIMES):
             batch = next(iter_)
-            opt.zero_grad()
             loss, out = model(batch)
             results.append(loss.detach().cpu())
             results.append(out.detach().cpu())
             loss.backward()
-            opt.step()
+            if (step + 1) % ACCUMULATE_STEP == 0:
+                opt.step()
+                opt.zero_grad()
 
         for i in range(table_num):
             logging.debug(
@@ -185,7 +188,7 @@ class TestModel:
         apply_optimizer_in_backward(
             optimizer_class=AccumulateAdagrad,
             params=ec.parameters(),
-            optimizer_kwargs={"lr": 0.02, "use_accumulate": True, "accumulate_step": 1},
+            optimizer_kwargs={"lr": 0.02, "use_accumulate": True, "accumulate_step": ACCUMULATE_STEP},
         )
         # Shard
         constrans = {
@@ -214,14 +217,16 @@ class TestModel:
         results = []
         batch: Batch
         iter_ = iter(dataloader)
-        for _ in range(LOOP_TIMES):
+        optimizer.zero_grad()
+        for step in range(LOOP_TIMES):
             batch = next(iter_).to(self.device)
-            optimizer.zero_grad()
             loss, out = ec(batch)
             results.append(loss.detach().cpu())
             results.append(out.detach().cpu())
             loss.backward()
-            optimizer.step()
+            if (step + 1) % ACCUMULATE_STEP == 0:
+                optimizer.step()
+                optimizer.zero_grad()
 
         for i in range(table_num):
             logging.debug(

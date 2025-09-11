@@ -51,16 +51,21 @@ Tensor split_embedding_backward_codegen_adam_unweighted_exact_cuda(const Tensor&
                                                                    Tensor momentum2_uvm,
                                                                    Tensor momentum2_placements,
                                                                    Tensor momentum2_offsets,
+                                                                   const tensor_list& grad_accumulate,
+                                                                   const Tensor& grad_accumulate_offsets,
                                                                    const Tensor& hash_indices,
                                                                    const Tensor& unique_ids,
                                                                    const Tensor& unique_offsets,
                                                                    const Tensor& unique_inverse,
+                                                                   const Tensor& table_offsets,
                                                                    double eps = 0,
                                                                    double learning_rate = 0,
                                                                    double beta1 = 0.9,
                                                                    double beta2 = 0.999,
                                                                    int64_t iter = 0,
-                                                                   bool is_dynamic = false);
+                                                                   bool is_dynamic = false,
+                                                                   const int64_t iteration = 0,
+                                                                   bool use_optimize = true);
 
 class SplitLookupAdam : public torch::autograd::Function<SplitLookupAdam> {
 public:
@@ -84,6 +89,7 @@ public:
                                                   const c10::optional<at::Tensor>& unique_ids,
                                                   const c10::optional<at::Tensor>& unique_offsets,
                                                   const c10::optional<at::Tensor>& unique_inverse,
+                                                  const c10::optional<at::Tensor>& table_offsets,
                                                   const Tensor& offsets,
                                                   const int64_t pooling_mode,
                                                   const std::optional<Tensor>& indice_weights,
@@ -104,12 +110,16 @@ public:
                                                   Tensor momentum2_uvm,
                                                   Tensor momentum2_placements,
                                                   Tensor momentum2_offsets,
+                                                  const tensor_list& grad_accumulate,
+                                                  const Tensor& grad_accumulate_offsets,
                                                   double eps = 0,
                                                   double learning_rate = 0,
                                                   double beta1 = 0,
                                                   double beta2 = 0,
                                                   int64_t iter = 0,
-                                                  bool is_dynamic = false)
+                                                  bool is_dynamic = false,
+                                                  const int64_t iteration = 0,
+                                                  bool use_optimize = true)
     {
         const auto T = weights_offsets.size(0);
         if (T == 0) {
