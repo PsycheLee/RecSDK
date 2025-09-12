@@ -723,7 +723,7 @@ def fused_attn(
                     fwd_out = output_datas[i]
                     if not has_drab:
                         if run_benchmark == 0:
-                            (dq_hstu, dk_hstu, dv_hstu) = torch.autograd.grad(
+                            (dq, dk, dv) = torch.autograd.grad(
                                 fwd_out,
                                 (q, k, v),
                                 g,
@@ -740,7 +740,7 @@ def fused_attn(
                             raise ValueError("run_benchmark must be 0 or 1 when device is cuda")
                     else:
                         if run_benchmark == 0:
-                            (dq_hstu, dk_hstu, dv_hstu, drab_hstu) = torch.autograd.grad(
+                            (dq, dk, dv, drab) = torch.autograd.grad(
                                 fwd_out,
                                 (q, k, v, rab),
                                 g,
@@ -1005,42 +1005,53 @@ def fused_attn(
         else None,
         alpha=alpha,
         upcast=False,
-        reorder_op=True,
         is_delta_q=is_delta_q,
     )
 
-    print(f"q.shape:{q.shape}")
+    torch_out_fp32 = _hstu_attention_maybe_from_cache(
+        num_heads=heads,
+        attention_dim=attn_dim,
+        linear_dim=hidden_dim,
+        seqlen_q=max_context_len + max_seq_len_q + max_target_len,
+        seqlen_k=max_context_len + max_seq_len_k + max_target_len,
+        q=q.view(L_q, -1),
+        k=k.view(L_k, -1),
+        v=v.view(L_k, -1),
+        q_offsets=seq_offsets_q,
+        k_offsets=seq_offsets_k,
+        rab=rab if has_rab else None,
+        invalid_attn_mask=attn_mask.to(torch.float32)
+        if attn_mask is not None
+        else None,
+        alpha=alpha,
+        upcast=True,
+        is_delta_q=is_delta_q,
+    )
+
     print(f"=============== q =============")
+    print(f"q.shape:{q.shape}")
     print(q)
 
-    print(f"op_out.shape:{op_out.shape}")
-    print(f"=============== op_out =============")
-    print(op_out)
+    print("========= forward ===========")
+    print(f"op max diff: {(op_out.view(L_q, -1) - torch_out_fp32).abs().max().item()}")
+    print(f"torch max diff: {(torch_out - torch_out_fp32).abs().max().item()}")
 
-    print(f"torch_out.shape:{torch_out.shape}")
-    print(f"=============== torch_out =============")
-    print(torch_out)
+    print(f"op mean diff: {(op_out.view(L_q, -1) - torch_out_fp32).abs().mean().item()}")
+    print(f"torch mean diff: {(torch_out - torch_out_fp32).abs().mean().item()}")
 
-
-
-    #
-    # print(f"Output max diff: {(hstu_out.view(L_q, -1) - out_ref).abs().max().item()}")
-    # print(f"Pytorch max diff: {(torch_out - out_ref).abs().max().item()}")
-    #
-    # print(f"Output mean diff: {(hstu_out.view(L_q, -1) - out_ref).abs().mean().item()}")
-    # print(f"Pytorch mean diff: {(torch_out - out_ref).abs().mean().item()}")
-    #
-    # assert (hstu_out.view(L_q, -1) - out_ref).abs().max().item() <= 2 * (
-    #         torch_out - out_ref
-    # ).abs().max().item()
+    assert (
+            (op_out.view(L_q, -1) - torch_out_fp32).abs().max().item() <=
+            2 * (torch_out - torch_out_fp32).abs().max().item()
+    )
 
     # torch_out: (total_seq_len, num_heads * head_dim)
     # op_out: (total_seq_len, num_heads, head_dim)
+
     g = torch.rand_like(torch_out)
     if not has_drab:
         if device_type == "cuda":
             (dq_gpu, dk_gpu, dv_gpu) = torch.autograd.grad(
-                gpu_out,
+                op_out,
                 (q, k, v),
                 g.view(-1, heads, hidden_dim),
                 retain_graph=True,
@@ -1065,6 +1076,9 @@ def fused_attn(
             pass
         (dq_torch, dk_torch, dv_torch) = torch.autograd.grad(
             torch_out, (q, k, v), g, retain_graph=True
+        )
+        (dq_torch_fp32, dk_torch_fp32, dv_torch_fp32) = torch.autograd.grad(
+            torch_out_fp32, (q, k, v), g, retain_graph=True
         )
     else:
         if device_type == "cuda":
@@ -1095,45 +1109,39 @@ def fused_attn(
         (dq_torch, dk_torch, dv_torch, drab_torch) = torch.autograd.grad(
             torch_out, (q, k, v, rab), g, retain_graph=True
         )
+        (dq_torch_fp32, dk_torch_fp32, dv_torch_fp32, drab_torch_fp32) = torch.autograd.grad(
+            torch_out_fp32, (q, k, v, rab), g, retain_graph=True
+        )
 
     print("========= backward ===========")
-    print(f"dq_gpu.shape:{dq.shape}")
-    print("========= dq_gpu ===========")
-    print(dq)
+    print(f"dV op max diff: {(dv - dv_torch_fp32).abs().max().item()}")
+    print(f"dV torch max diff: {(dv_torch - dv_torch_fp32).abs().max().item()}")
 
-    print(f"dq_torch.shape:{dq_torch.shape}")
-    print("========= dq_torch ===========")
-    print(dq_torch)
+    print(f"dK op max diff: {(dk - dk_torch_fp32).abs().max().item()}")
+    print(f"dK torch max diff: {(dk_torch - dk_torch_fp32).abs().max().item()}")
 
+    print(f"dQ op max diff: {(dq - dq_torch_fp32).abs().max().item()}")
+    print(f"dQ torch max diff: {(dq_torch - dq_torch_fp32).abs().max().item()}")
 
+    if has_drab:
+        print(f"dRab op max diff: {(drab - drab_torch_fp32).abs().max().item()}")
+        print(f"dRab torch max diff: {(drab_torch - drab_torch_fp32).abs().max().item()}")
+    
+    assert (dv - dv_torch_fp32).abs().max().item() <= 5 * (
+            dv_torch - dv_torch_fp32
+    ).abs().max().item()
+    assert (dk - dk_torch_fp32).abs().max().item() <= 5 * (
+            dk_torch - dk_torch_fp32
+    ).abs().max().item()
+    assert (dq - dq_torch_fp32).abs().max().item() <= 5 * (
+            dq_torch - dq_torch_fp32
+    ).abs().max().item()
+    if has_drab:
+        assert (drab - drab_torch_fp32).abs().max().item() <= 5 * (
+                drab_torch - drab_torch_fp32
+        ).abs().max().item()
 
-    # print(f"dV max diff: {(dv_hstu - dv_ref).abs().max().item()}")
-    # print(f"dV Pytorch max diff: {(dv_torch - dv_ref).abs().max().item()}")
-    #
-    # print(f"dK max diff: {(dk_hstu - dk_ref).abs().max().item()}")
-    # print(f"dK Pytorch max diff: {(dk_torch - dk_ref).abs().max().item()}")
-    #
-    # print(f"dQ max diff: {(dq_hstu - dq_ref).abs().max().item()}")
-    # print(f"dQ Pytorch max diff: {(dq_torch - dq_ref).abs().max().item()}")
-    #
-    # if has_drab:
-    #     print(f"dRab max diff: {(drab_hstu - drab_ref).abs().max().item()}")
-    #     print(f"dRab Pytorch max diff: {(drab_torch - drab_ref).abs().max().item()}")
-    # assert (dv_hstu - dv_ref).abs().max().item() <= 5 * (
-    #         dv_torch - dv_ref
-    # ).abs().max().item()
-    # assert (dk_hstu - dk_ref).abs().max().item() <= 5 * (
-    #         dk_torch - dk_ref
-    # ).abs().max().item()
-    # assert (dq_hstu - dq_ref).abs().max().item() <= 5 * (
-    #         dq_torch - dq_ref
-    # ).abs().max().item()
-    # if has_drab:
-    #     assert (drab_hstu - drab_ref).abs().max().item() <= 5 * (
-    #             drab_torch - drab_ref
-    #     ).abs().max().item()
-    #
-
+    return -1, -1   # fwd_time, bwd_time
 
 
 # mask为下三角矩阵
@@ -1225,8 +1233,7 @@ def test_hstu_lower_triangular_mask(
         full_batch,
         is_delta_q,
 ):
-    # fwd_time, bwd_time = fused_attn(
-    fused_attn(
+    fwd_time, bwd_time = fused_attn(
         batch_size,
         heads,
         heads_rab,
