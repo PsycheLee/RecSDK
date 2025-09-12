@@ -41,13 +41,10 @@ bash run.sh
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
 ```
 
-2. 在init函数中传入use_shm_swap，代码示例：
+2. 设置环境变量，示例：
 
-```python
-from mx_rec.util.initialize import init
-
-# 详细使用指导请参考Rec SDK用户指南。
-init(use_shm_swap=True, ...)
+```bash
+export USE_SHM_SWAP=1
 ```
 
 ## 功能介绍

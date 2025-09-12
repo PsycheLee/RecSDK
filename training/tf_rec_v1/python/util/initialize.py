@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
 #
@@ -15,6 +15,7 @@
 # limitations under the License.
 # ==============================================================================
 
+import os
 import atexit
 import dataclasses
 import json
@@ -58,7 +59,6 @@ class ConfigInitializer:
             ("use_dynamic", ClassValidator, {"classes": (bool,)}),
             ("use_dynamic_expansion", ClassValidator, {"classes": (bool,)}),
             ("use_lccl", ClassValidator, {"classes": (bool,)}),
-            ("use_shm_swap", ClassValidator, {"classes": (bool,)}),
             ("bind_cpu", ClassValidator, {"classes": (bool,)}),
             ("save_checkpoint_due_time", IntValidator, {"min_value": 1, "max_value": ValidatorParams.MAX_INT32.value}, ["check_value"]),
             ("save_delta_checkpoints_secs", IntValidator, {"min_value": 1, "max_value": ValidatorParams.MAX_INT32.value}, ["check_value"]),
@@ -81,7 +81,11 @@ class ConfigInitializer:
         self._use_static = not kwargs.get("use_dynamic", True)
         self._use_dynamic_expansion = kwargs.get("use_dynamic_expansion", False)
         self._use_lccl = kwargs.get("use_lccl", False)
-        self._use_shm_swap = kwargs.get("use_shm_swap", False)
+
+        if "use_shm_swap" in kwargs:
+            logger.warning("The parameter 'use_shm_swap' has been deprecated and ignored. Please use the environment variable 'USE_SHM_SWAP' instead.")
+
+        self._use_shm_swap = bool(int(os.getenv("USE_SHM_SWAP", "0")))
 
         self._is_terminated = False
 
@@ -272,3 +276,4 @@ def terminate_config_initializer():
         if GET_CONFIG_INSTANCE_ERR_MSG not in str(err):
             raise err
         logger.warning(GET_CONFIG_INSTANCE_ERR_MSG)
+
