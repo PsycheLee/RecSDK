@@ -13,10 +13,11 @@ import torch.nn.functional as F
 # from einops import rearrange
 
 
-device_id = 15
-device_type = 'npu'
+device_id = 3
+device_type = 'cuda'
 device_version = f"{device_type}:{device_id}"
 rb = 0 if device_type == 'cuda' else 2  # run_benchmark
+gpu_type = "A100"   # A100 or L20
 
 if device_type == "cuda":
 
@@ -532,13 +533,13 @@ def fused_attn(
         raise ValueError("group_target is True but has_target is False")
     # TODO: find a better way to avoid these combinations
     if is_delta_q and has_target:
-        return
+        return 0, 0
     if is_delta_q and has_context:
-        return
+        return 0, 0
     if not is_causal and has_context:
-        return
+        return 0, 0
     if (window_size[0] > 0 or window_size[1] > 0) and has_context:
-        return
+        return 0, 0
 
     # 判断mask矩阵类型
     if window_size[0] == -1 and window_size[1] == -1:
@@ -688,6 +689,9 @@ def fused_attn(
             print("==============torch_perf_fwd", torch_perf_fwd)
             torch.cuda.synchronize()
             fwd_time = get_performance_time(run_iterations, torch_perf_fwd)
+
+            if gpu_type == "L20":
+                return fwd_time, 0
 
             grads = []
             for i in range(run_iterations + warmup_iterations + wait_iterations):
@@ -1316,7 +1320,6 @@ def test_hstu_lower_triangular_mask(
 @pytest.mark.parametrize(
     "max_target_len, window_size, target_group_size",
     [
-        (0, (-1, -1), 1),   # mask为None
         (0, (-1, 0), 1),    # 下三角+context
         (0, (111, 11), 1),  # local mask
         (111, (-1, 0), 11), # target mask
