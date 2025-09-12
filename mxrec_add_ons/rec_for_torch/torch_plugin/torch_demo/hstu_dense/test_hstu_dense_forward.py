@@ -133,29 +133,14 @@ class TestHstuDenseDemo:
             res = torch.allclose(output, gloden, 1e-4, 1e-4)
         assert res
 
-    max_seq_len = [1, 15, 31, 256, 768, 1023, 4095]
-    paramFalse = pytest.param(False,
-                              marks=pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P."))
-    paramFp32 = pytest.param(torch.float32,
-                             marks=pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P."))
-    parambF16 = pytest.param(torch.bfloat16,
-                             marks=pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P."))
-    paramsSeqlen = []
-    for i in max_seq_len:
-        if skip_seq_len(i):
-            paramsSeqlen.append(
-                pytest.param(i, marks=pytest.mark.skipif(True, reason="This test case is Skipped for Ascend310P.")))
-        else:
-            paramsSeqlen.append(pytest.param(i))
-
     @pytest.mark.parametrize("batch_size", [1, 16])
     @pytest.mark.parametrize("head_num", [2, 4])
-    @pytest.mark.parametrize("max_seq_len", paramsSeqlen)
+    @pytest.mark.parametrize("max_seq_len", [1, 15, 31, 256, 768, 1023, 4095])
     @pytest.mark.parametrize("head_dim", [32, 64])
-    @pytest.mark.parametrize("enable_bias", [True, paramFalse])
+    @pytest.mark.parametrize("enable_bias", [True, False])
     @pytest.mark.parametrize("mask_type", [mask_tril, mask_none, mask_custom])
     @pytest.mark.parametrize("silu_scale", [1 / 256])
-    @pytest.mark.parametrize("data_type", [torch.float16, paramFp32, parambF16])
+    @pytest.mark.parametrize("data_type", [torch.float16, torch.float32, torch.bfloat16])
     def test_hstu_dens_normal(self, batch_size, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
                               data_type):
         self.execute(batch_size, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type)
