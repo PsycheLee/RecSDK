@@ -302,9 +302,44 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
         )
         table_offsets = self.grad_accum.do_table_offsets(False, offsets)
         table_offsets = table_offsets.to('npu').to(torch.int64)
-        # with no grad_accumulate
-        grad_accumulate = [torch.tensor([0]).to('npu')]
-        grad_accumulate_offsets = torch.tensor([0])
+
+        if not isinstance(self.optimizer, OptimType):
+            raise ValueError(f"Invalid OptimType: {self.optimizer}")
+
+        momentum1 = invokers.lookup_args.Momentum(
+            dev=self.momentum1_dev,
+            host=self.momentum1_host,
+            uvm=self.momentum1_uvm,
+            offsets=self.momentum1_offsets,
+            placements=self.momentum1_placements,
+        )
+
+        if not self.iter.is_cpu:
+            self.iter = self.iter.cpu()
+        self.iter[0] += 1
+
+        momentum2 = invokers.lookup_args.Momentum(
+            dev=self.momentum2_dev,
+            host=self.momentum2_host,
+            uvm=self.momentum2_uvm,
+            offsets=self.momentum2_offsets,
+            placements=self.momentum2_placements,
+        )
+
+        if self.use_accumulate:
+            self.grad_accum.total_index_size_pre = torch.tensor(self.grad_accum.total_index_size)
+            self.grad_accum.updata_total_index_size(unique_offset, self.dims)
+            table_shapes = self.grad_accum.total_index_size
+            table_dict = self.grad_accum.store_buffer_shape(table_shapes)
+            self.grad_accum.resize_buffer(table_dict)
+            grad_accumulate = self.grad_accum.get_buffer()
+            grad_accumulate_offsets = self.grad_accum.total_index_size_pre
+            use_optimize = False
+        else:
+            grad_accumulate = [torch.tensor([0]).to('npu')]
+            grad_accumulate_offsets = torch.tensor([0])
+            use_optimize = True
+
         common_args = invokers.lookup_args.HybridCommonArgs(
             placeholder_autograd_tensor=self.placeholder_autograd_tensor,
             dev_weights=self.weights_dev,
@@ -346,42 +381,9 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             table_offsets=table_offsets,
             grad_accumulate=grad_accumulate,
             grad_accumulate_offsets=grad_accumulate_offsets,
-            use_optimize=True
+            use_optimize=use_optimize
         )
-
-        if not isinstance(self.optimizer, OptimType):
-            raise ValueError(f"Invalid OptimType: {self.optimizer}")
-
-        momentum1 = invokers.lookup_args.Momentum(
-            dev=self.momentum1_dev,
-            host=self.momentum1_host,
-            uvm=self.momentum1_uvm,
-            offsets=self.momentum1_offsets,
-            placements=self.momentum1_placements,
-        )
-
-        if not self.iter.is_cpu:
-            self.iter = self.iter.cpu()
-        self.iter[0] += 1
-
-        momentum2 = invokers.lookup_args.Momentum(
-            dev=self.momentum2_dev,
-            host=self.momentum2_host,
-            uvm=self.momentum2_uvm,
-            offsets=self.momentum2_offsets,
-            placements=self.momentum2_placements,
-        )
-
-        if self.use_accumulate:
-            self.grad_accum.total_index_size_pre = torch.tensor(self.grad_accum.total_index_size)
-            self.grad_accum.updata_total_index_size(unique_offset, self.dims)
-            table_shapes = self.grad_accum.total_index_size
-            table_dict = self.grad_accum.store_buffer_shape(table_shapes)
-            self.grad_accum.resize_buffer(table_dict)
-            common_args.grad_accumulate = self.grad_accum.get_buffer()
-            common_args.grad_accumulate_offsets = self.grad_accum.total_index_size_pre
-            common_args.use_optimize = False
-
+        
         if self.optimizer == OptimType.EXACT_ADAGRAD:
             if self.use_accumulate and self.grad_accum.current_accumulate_step == self.accumulate_step:
 

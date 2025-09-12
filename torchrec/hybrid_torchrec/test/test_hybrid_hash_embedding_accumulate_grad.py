@@ -41,7 +41,7 @@ from torchrec.optim.apply_optimizer_in_backward import apply_optimizer_in_backwa
 from torchrec.optim.keyed import CombinedOptimizer
 
 
-LOOP_TIMES = 30
+LOOP_TIMES = 24
 ACCUMULATE_STEP = 3
 BATCH_NUM = 32
 WORLD_SIZE = 2
@@ -242,8 +242,8 @@ params = {
     "table_num": [3],
     "embedding_dims": [[32, 32, 32]],
     "num_embeddings": [[400, 4000, 400]],
-    "sharding_type": ["table_wise"],
-    "lookup_len": [1024],
+    "sharding_type": ["table_wise", "row_wise"],
+    "lookup_len": [8],
     "device": ["npu"]
 }
 

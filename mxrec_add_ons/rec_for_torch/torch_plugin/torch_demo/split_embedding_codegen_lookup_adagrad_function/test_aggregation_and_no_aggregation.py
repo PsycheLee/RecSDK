@@ -147,7 +147,6 @@ def verify_grad_aggregation(lookup_params):
     else:
         ebc_class = SplitTableBatchedEmbeddingBagsCodegen
 
-
     tbe_grad_aggregation = ebc_class(
         embedding_specs=embedding_specs,
         optimizer=TORCH_OPTIMIZER_TO_FBGEMM[lookup_params.optim],
@@ -181,7 +180,7 @@ def verify_grad_aggregation(lookup_params):
         all_offsets = []
         # with grad aggregation
         for step in range(ACCUMULATE_STEP):
-            indices_test, offsets_test, jt_lst = create_data(params)
+            indices_test, offsets_test, jt_lst = create_data(lookup_params)
             all_idx.append(indices_test)
             all_offsets.append(offsets_test)
 
@@ -193,7 +192,7 @@ def verify_grad_aggregation(lookup_params):
 
             indices_test = indices_test.to(DEVICEID)
             offsets_test = offsets_test.to(DEVICEID)
-            weights_grad_aggregation = look_table(indices_test, offsets_test, jt_lst, tbe_grad_aggregation, params)
+            weights_grad_aggregation = look_table(indices_test, offsets_test, jt_lst, tbe_grad_aggregation, lookup_params)
         weights_grad_aggregation_ls.append(weights_grad_aggregation)
 
         # with no grad aggregation
@@ -201,7 +200,7 @@ def verify_grad_aggregation(lookup_params):
         all_idx = concat_tensors_by_category(all_idx)
 
         all_offsets = concat_tensors_by_category(all_offsets)
-        for index in range(len(params.tables)):
+        for index in range(len(lookup_params.tables)):
             all_jt_lst.append(JaggedTensor(values=all_idx[index], lengths=all_offsets[index]))
 
         all_idx = torch.cat(all_idx)
@@ -213,7 +212,7 @@ def verify_grad_aggregation(lookup_params):
         all_idx = all_idx.to(DEVICEID)
         all_offsets = all_offsets.to(DEVICEID)
 
-        weights_no_grad_aggregation = look_table(all_idx, all_offsets, all_jt_lst, tbe_no_grad_aggregation, params)
+        weights_no_grad_aggregation = look_table(all_idx, all_offsets, all_jt_lst, tbe_no_grad_aggregation, lookup_params)
         weights_no_grad_aggregation_ls.append(weights_no_grad_aggregation)
 
     for weights_aggregation, weights_no_aggregation in zip(weights_grad_aggregation_ls, weights_no_grad_aggregation_ls):
