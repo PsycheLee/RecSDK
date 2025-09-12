@@ -1305,7 +1305,7 @@ def test_hstu_lower_triangular_mask(
 @pytest.mark.parametrize(
     "max_seq_len_q, max_seq_len_k, is_delta_q",
     [
-        (32, 32, False)
+        (32, 32, False),
         (99, 99, False),
         (256, 256, False),
         (367, 367, False),
@@ -1362,7 +1362,6 @@ def test_hstu_custom_mask(
         dtype: torch.dtype,
         full_batch: bool,
         is_delta_q: bool,
-        tag: str,
 ):
     if run_benchmark == 0:
         torch.cuda.empty_cache()
@@ -1406,7 +1405,6 @@ def test_hstu_custom_mask(
         "alpha": alpha,
         "fwd_time(us)": fwd_time,
         "bwd_time(us)": bwd_time,
-        "tag": tag,
     }
 
     result_df = pd.DataFrame([info])
