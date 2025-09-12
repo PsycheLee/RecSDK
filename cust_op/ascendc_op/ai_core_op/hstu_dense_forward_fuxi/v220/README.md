@@ -97,15 +97,21 @@ Atlas 推理系列产品
 
 ## 使用方式
 
-### 下载软件包并解压
-tar -zxvf Ascend-recsdk-npu-ops-v220-linux-aarch64.tar.gz
-   
-### 部署安装算子
-进入解压后的recsdk_ops目录
-执行./mxrec_opps_hstu_dense_forward_fuxi.run 完成算子安装部署
+### 编译和安装算子
+上传hstu_dense_forward_fuxi文件夹到目标环境，并进入当前目录，执行指令对算子进行编译和部署
+```shell
+bash run.sh
+```
+
+注：需先在环境中设置CANN相关环境变量，再执行算子编译和安装指令。使用默认路径安装CANN时设置环境变量指令如下：
+
+```shell
+source /usr/local/Ascend/ascend-toolkit/set_env.sh
+```
 
 ### 编译torch适配层SO
-进入解压后的torch_plugin/torch_library/2.6.0/hstu_dense_forward_fuxi目录
+将RecSDK/cust_op/framework/torch_plugin/torch_library目录上传至目标环境；
+进入torch_library/2.6.0/hstu_dense_forward_fuxi目录
 执行 build build_ops.sh命令完成torch适配层编译
 
 ### 执行样例
