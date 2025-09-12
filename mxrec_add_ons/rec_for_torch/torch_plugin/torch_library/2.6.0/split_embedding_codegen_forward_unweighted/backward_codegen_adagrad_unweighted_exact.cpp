@@ -289,17 +289,19 @@ Tensor split_embedding_codegen_lookup_adagrad_function(
     const bool use_uniq_cache_locations_bwd = false, const bool use_homogeneous_placements = false,
     const std::optional<Tensor>& uvm_cache_stats = c10::nullopt,
     const std::optional<Tensor>& prev_iter_dev = c10::nullopt, const int64_t iter = 0,
-    const bool apply_global_weight_decay = false, const double gwd_lower_bound = 0, const bool is_dynamic = false, bool use_optimize = true)
+    const bool apply_global_weight_decay = false, const double gwd_lower_bound = 0, const bool is_dynamic = false,
+    bool use_optimize = true)
 {
     // Set to experimental if either the feature is enabled in JK, or the user specifies to use TBEv2
     const auto is_experimental = is_experimental_tbe;
     return SplitLookupAdagrad::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
-        unique_ids, unique_offsets, unique_inverse, table_offsets, offsets, pooling_mode, indice_weights, feature_requires_grad,
-        lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient, stochastic_rounding, is_experimental,
-        use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev, momentum1_uvm, momentum1_placements,
-        momentum1_offsets, grad_accumulate, grad_accumulate_offsets, eps, learning_rate, is_dynamic, iter, use_optimize)[0];
+        unique_ids, unique_offsets, unique_inverse, table_offsets, offsets, pooling_mode, indice_weights,
+        feature_requires_grad, lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient,
+        stochastic_rounding, is_experimental, use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev,
+        momentum1_uvm, momentum1_placements, momentum1_offsets, grad_accumulate, grad_accumulate_offsets, eps,
+        learning_rate, is_dynamic, iter, use_optimize)[0];
 }
 
 at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu(
@@ -335,7 +337,7 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu(
         eps, learning_rate, beta, beta, iter, is_dynamic, use_optimize, output, momentum1_dev, _unused, dev_weights);
 
     // 拷贝输出至grad_accumulate
-    if (! use_optimize) {
+    if (!use_optimize) {
         Tensor unique_offsets_size = unique_offsets * t_max_D * output.element_size();
         Tensor grad_accumulate_offsets_size = grad_accumulate_offsets * output.element_size();
         void* new_tensor_device_ptr = output.data_ptr();

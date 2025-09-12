@@ -7,10 +7,12 @@
 # LICENSE file in the root directory of this source tree.
 
 import torch
+
 from typing import Optional, Type
 
 from fbgemm_gpu.split_embedding_configs import EmbOptimType
 from torchrec import optim as trec_optim
+
 from hybrid_torchrec import optim as hybrid_optim
 
 

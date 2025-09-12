@@ -20,7 +20,6 @@ from hybrid_torchrec.distributed.batched_embedding_kernel import HybridSplitTabl
 from torch.optim import Adam, Adagrad, SGD
 
 import torchrec
-from RecSDK_emb.RecSDK.torchrec.hybrid_torchrec.test.test_hybrid_hash_embedding_accumulate_grad import ACCUMULATE_STEP
 from torchrec import JaggedTensor, KeyedJaggedTensor, PoolingType, ComputeDevice
 
 
