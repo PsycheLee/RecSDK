@@ -70,6 +70,9 @@ from torchrec.distributed.batched_embedding_kernel import (
     _gen_named_parameters_by_table_fused,
 )
 
+INIT_BUFFER = 100  # 初始buffer为table大小的100分之1
+RESET_BUFFER = 10  # 扩大开始的10倍
+
 
 class GradientAccumulator(nn.Module):
     def __init__(self, table_shapes, device):
@@ -142,7 +145,7 @@ class GradientAccumulator(nn.Module):
             new_buffer_size = new_shape[name] * buf.element_size()
             if new_buffer_size > current_buffer_size:
                 new_buffer = torch.zeros(
-                    new_shape[name] * 10,
+                    new_shape[name] * RESET_BUFFER,
                     device=self.device,
                     dtype=torch.float32
                 )
@@ -223,7 +226,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             raise ValueError(f"{optimizer_type} is not support")
         table_shapes = []
         for tid in kwargs['embedding_specs']:
-            table_shapes.append(int(tid[0] * tid[1] / 100))
+            table_shapes.append(int(tid[0] * tid[1] / INIT_BUFFER))
         self.grad_accum = GradientAccumulator(table_shapes, self.current_device)
         self.use_accumulate = use_accumulate
         self.accumulate_step = accumulate_step
@@ -383,7 +386,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             grad_accumulate_offsets=grad_accumulate_offsets,
             use_optimize=use_optimize
         )
-        
+
         if self.optimizer == OptimType.EXACT_ADAGRAD:
             if self.use_accumulate and self.grad_accum.current_accumulate_step == self.accumulate_step:
 

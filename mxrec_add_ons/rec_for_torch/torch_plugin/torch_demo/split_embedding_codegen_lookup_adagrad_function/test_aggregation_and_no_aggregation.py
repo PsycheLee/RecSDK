@@ -192,7 +192,11 @@ def verify_grad_aggregation(lookup_params):
 
             indices_test = indices_test.to(DEVICEID)
             offsets_test = offsets_test.to(DEVICEID)
-            weights_grad_aggregation = look_table(indices_test, offsets_test, jt_lst, tbe_grad_aggregation, lookup_params)
+            weights_grad_aggregation = look_table(indices_test,
+                                                  offsets_test,
+                                                  jt_lst,
+                                                  tbe_grad_aggregation,
+                                                  lookup_params)
         weights_grad_aggregation_ls.append(weights_grad_aggregation)
 
         # with no grad aggregation
@@ -212,7 +216,11 @@ def verify_grad_aggregation(lookup_params):
         all_idx = all_idx.to(DEVICEID)
         all_offsets = all_offsets.to(DEVICEID)
 
-        weights_no_grad_aggregation = look_table(all_idx, all_offsets, all_jt_lst, tbe_no_grad_aggregation, lookup_params)
+        weights_no_grad_aggregation = look_table(all_idx,
+                                                 all_offsets,
+                                                 all_jt_lst,
+                                                 tbe_no_grad_aggregation,
+                                                 lookup_params)
         weights_no_grad_aggregation_ls.append(weights_no_grad_aggregation)
 
     for weights_aggregation, weights_no_aggregation in zip(weights_grad_aggregation_ls, weights_no_grad_aggregation_ls):
