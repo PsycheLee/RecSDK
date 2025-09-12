@@ -86,8 +86,6 @@ class ConfigInitializer:
             logger.warning("The parameter 'use_shm_swap' has been deprecated and ignored. \
                             Please use the environment variable 'USE_SHM_SWAP' instead.")
 
-        self._use_shm_swap = bool(int(os.getenv("USE_SHM_SWAP", "0")))
-
         self._is_terminated = False
 
         self._sparse_embed_config = SparseEmbedConfig()
@@ -168,10 +166,6 @@ class ConfigInitializer:
         return self._use_dynamic_expansion
 
     @property
-    def use_shm_swap(self):
-        return self._use_shm_swap
-
-    @property
     def sparse_embed_config(self):
         return self._sparse_embed_config
 
@@ -226,10 +220,6 @@ class ConfigInitializer:
     @use_static.setter
     def use_static(self, use_static):
         self._use_static = use_static
-
-    @use_shm_swap.setter
-    def use_shm_swap(self, use_shm_swap):
-        self._use_shm_swap = use_shm_swap
 
     @staticmethod
     def get_instance():
