@@ -113,6 +113,6 @@ source /usr/local/Ascend/ascend-toolkit/set_env.sh
 
 ### 执行样例
 
-进入解压后的torch_demo/hstu_dense_backward_fuxi目录
+将RecSDK/examples/ops/torch/hstu_dense_backward_fuxi目录上传至目标环境，并进入目录；
 执行pytest test_hstu_dense_backward_fuxi.py
 该样例只能作为精度测试不能作为性能测试的基准
