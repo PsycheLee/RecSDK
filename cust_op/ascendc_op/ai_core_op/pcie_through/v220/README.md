@@ -41,12 +41,6 @@ bash run.sh
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
 ```
 
-2. 设置环境变量，示例：
-
-```bash
-export USE_SHM_SWAP=1
-```
-
 ## 功能介绍
 
 算子的主要功能是利用pcie_through, 在host和device交换数据量较大的场景，提升换入换出的性能。
