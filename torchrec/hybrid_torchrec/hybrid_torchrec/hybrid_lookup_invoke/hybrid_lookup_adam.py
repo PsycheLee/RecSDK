@@ -22,7 +22,6 @@ def invoke(
     momentum1: Momentum,
     momentum2: Momentum,
     iteration: int = 0,
-    use_optimize=True
 ) -> torch.Tensor:
     vbe_metadata = common_args.vbe_metadata
 
@@ -86,7 +85,7 @@ def invoke(
         use_homogeneous_placements=common_args.use_homogeneous_placements,
         apply_global_weight_decay=False,
         gwd_lower_bound=0.0,
-        use_optimize=use_optimize,
+        use_optimize=common_args.use_optimize,
         # grad_accumulate
         table_offsets=common_args.table_offsets
     )

@@ -5,7 +5,7 @@
 #
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
-from typing import NamedTuple, Optional
+from typing import NamedTuple, Optional, List
 
 import torch
 from fbgemm_gpu.split_embedding_codegen_lookup_invokers.lookup_adagrad import (
@@ -47,6 +47,9 @@ class HybridCommonArgs(NamedTuple):
     use_uniq_cache_locations_bwd: bool
     use_homogeneous_placements: bool
     table_offsets: torch.Tensor
+    grad_accumulate: List[torch.Tensor]
+    grad_accumulate_offsets: Optional[torch.Tensor]
+    use_optimize: bool
 
 
 class HybridCommonArgs_aggregation(NamedTuple):
@@ -80,7 +83,8 @@ class HybridCommonArgs_aggregation(NamedTuple):
     use_uniq_cache_locations_bwd: bool
     use_homogeneous_placements: bool
     table_offsets: torch.Tensor
-    table_offsets_muti: torch.Tensor
+    use_optimize: bool
+    table_offsets_multi: torch.Tensor
     indices_multi_step: torch.Tensor
     offsets_multi_step: torch.Tensor
     unique_multi_step: torch.Tensor

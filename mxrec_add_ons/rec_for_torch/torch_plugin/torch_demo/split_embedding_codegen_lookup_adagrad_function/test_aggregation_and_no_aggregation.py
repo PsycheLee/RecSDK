@@ -109,9 +109,9 @@ def generate_unique(jt_lst, feature_map):
     return unique_indices, unique_inverse, unique_offset
 
 
-def look_table(indices, offsets, jt_lst, tbe, params):
-    if params.unique:
-        unique_indices_var, unique_inverse_var, unique_offset_var = generate_unique(jt_lst, params.feature_map)
+def look_table(indices, offsets, jt_lst, tbe, lookup_params):
+    if lookup_params.unique:
+        unique_indices_var, unique_inverse_var, unique_offset_var = generate_unique(jt_lst, lookup_params.feature_map)
         unique_indices = torch.cat(unique_indices_var).to(DEVICEID).to(torch.int64)
         unique_inverse = torch.cat(unique_inverse_var).to(DEVICEID).to(torch.int64)
         unique_offset = torch.Tensor(unique_offset_var).to(DEVICEID).to(torch.int64)
@@ -135,14 +135,14 @@ def concat_tensors_by_category(a):
     return result
 
 
-def verify_grad_aggregation(params):
+def verify_grad_aggregation(lookup_params):
     torch.npu.set_device(DEVICEID)
 
     embedding_specs = [
         (num_embeddings, embedding_dim, EmbeddingLocation.DEVICE, ComputeDevice.NPU)
-        for (num_embeddings, embedding_dim) in params.tables]
+        for (num_embeddings, embedding_dim) in lookup_params.tables]
 
-    if params.unique:
+    if lookup_params.unique:
         ebc_class = HybridSplitTableBatchedEmbeddingBagsCodegen
     else:
         ebc_class = SplitTableBatchedEmbeddingBagsCodegen
@@ -150,15 +150,15 @@ def verify_grad_aggregation(params):
 
     tbe_grad_aggregation = ebc_class(
         embedding_specs=embedding_specs,
-        optimizer=TORCH_OPTIMIZER_TO_FBGEMM[params.optim],
+        optimizer=TORCH_OPTIMIZER_TO_FBGEMM[lookup_params.optim],
         device=torch.device(DEVICEID),
-        pooling_mode=TORCH_POOLING_MODE_TO_FBGEMM[params.pooling_mode],
-        feature_table_map=params.feature_map,
+        pooling_mode=TORCH_POOLING_MODE_TO_FBGEMM[lookup_params.pooling_mode],
+        feature_table_map=lookup_params.feature_map,
         use_accumulate=True,
         accumulate_step=ACCUMULATE_STEP
     )
 
-    total_size = sum([num_embeddings * embedding_dim for (num_embeddings, embedding_dim) in params.tables])
+    total_size = sum([num_embeddings * embedding_dim for (num_embeddings, embedding_dim) in lookup_params.tables])
     weights_test = torch.randn(total_size).to(torch.float32)
     weights_test = weights_test.to(DEVICEID)
 
@@ -166,10 +166,10 @@ def verify_grad_aggregation(params):
 
     tbe_no_grad_aggregation = ebc_class(
         embedding_specs=embedding_specs,
-        optimizer=TORCH_OPTIMIZER_TO_FBGEMM[params.optim],
+        optimizer=TORCH_OPTIMIZER_TO_FBGEMM[lookup_params.optim],
         device=torch.device(DEVICEID),
-        pooling_mode=TORCH_POOLING_MODE_TO_FBGEMM[params.pooling_mode],
-        feature_table_map=params.feature_map,
+        pooling_mode=TORCH_POOLING_MODE_TO_FBGEMM[lookup_params.pooling_mode],
+        feature_table_map=lookup_params.feature_map,
         use_accumulate=False)
 
     tbe_no_grad_aggregation.weights_dev = torch.nn.Parameter(weights_test.clone()).to(DEVICEID)

@@ -59,7 +59,7 @@ Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggre
     Tensor momentum1_uvm, Tensor momentum1_placements, Tensor momentum1_offsets, const tensor_list& grad_accumulate,
     const Tensor& grad_accumulate_offsets, const Tensor& hash_indices, const Tensor& unique_ids,
     const Tensor& unique_offsets, const Tensor& unique_inverse, const Tensor& table_offsets,
-    const Tensor& table_offsets_muti, const Tensor& unique_multi_step, const Tensor& unique_offset_multi_step,
+    const Tensor& table_offsets_multi, const Tensor& unique_multi_step, const Tensor& unique_offset_multi_step,
     const Tensor& unique_inverse_multi_step, double eps = 0, double learning_rate = 0, bool is_dynamic = false,
     const int64_t iteration = 0, const bool use_optimize = true);
 
@@ -75,7 +75,7 @@ public:
         const int64_t total_hash_size_bits, const Tensor& indices, const c10::optional<Tensor>& hash_indices,
         const c10::optional<at::Tensor>& unique_ids, const c10::optional<at::Tensor>& unique_offsets,
         const c10::optional<at::Tensor>& unique_inverse, const c10::optional<at::Tensor>& table_offsets,
-        const c10::optional<at::Tensor>& table_offsets_muti, const Tensor& offsets, const Tensor& indices_multi_step,
+        const c10::optional<at::Tensor>& table_offsets_multi, const Tensor& offsets, const Tensor& indices_multi_step,
         const Tensor& offsets_multi_step, const c10::optional<at::Tensor>& unique_multi_step,
         const c10::optional<at::Tensor>& unique_offset_multi_step,
         const c10::optional<at::Tensor>& unique_inverse_multi_step, const int64_t pooling_mode,
@@ -118,7 +118,7 @@ public:
         saved_tensors.push_back(unique_offsets.has_value() ? unique_offsets.value() : at::Tensor());
         saved_tensors.push_back(unique_inverse.has_value() ? unique_inverse.value() : at::Tensor());
         saved_tensors.push_back(table_offsets.has_value() ? table_offsets.value() : at::Tensor());
-        saved_tensors.push_back(table_offsets_muti.has_value() ? table_offsets_muti.value() : at::Tensor());
+        saved_tensors.push_back(table_offsets_multi.has_value() ? table_offsets_multi.value() : at::Tensor());
 
         saved_tensors.push_back(indices_multi_step);
         saved_tensors.push_back(offsets_multi_step);
@@ -193,7 +193,7 @@ public:
         auto unique_offsets = *savedItr++;
         auto unique_inverse = *savedItr++;
         auto table_offsets = *savedItr++;
-        auto table_offsets_muti = *savedItr++;
+        auto table_offsets_multi = *savedItr++;
         auto indices_multi_step = *savedItr++;
         auto offsets_multi_step = *savedItr++;
         auto unique_multi_step = *savedItr++;
@@ -236,7 +236,7 @@ public:
             pooling_mode, lxu_cache_locations, BT_block_size, max_segment_length_per_warp, stochastic_rounding,
             info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev,
             momentum1_uvm, momentum1_placements, momentum1_offsets, grad_accumulate, grad_accumulate_offsets,
-            hash_indices, unique_ids, unique_offsets, unique_inverse, table_offsets, table_offsets_muti,
+            hash_indices, unique_ids, unique_offsets, unique_inverse, table_offsets, table_offsets_multi,
             unique_multi_step, unique_offset_multi_step, unique_inverse_multi_step, eps, learning_rate, is_dynamic,
             iteration, use_optimize);
 
@@ -276,7 +276,7 @@ public:
             Variable(),        // unique_offsets
             Variable(),        // unique_inverse
             Variable(),        // table_offsets
-            Variable(),        // table_offsets_muti
+            Variable(),        // table_offsets_multi
             Variable(),        // eps
             Variable(),        // learning_rate
             Variable(),        // is_dynamic
@@ -307,7 +307,7 @@ Tensor split_embedding_codegen_lookup_adagrad_function_grad_aggregation(
     const c10::optional<at::Tensor>& unique_offsets = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& unique_inverse = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& table_offsets = c10::optional<at::Tensor>(),
-    const c10::optional<at::Tensor>& table_offsets_muti = c10::optional<at::Tensor>(),
+    const c10::optional<at::Tensor>& table_offsets_multi = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& unique_multi_step = c10::optional<Tensor>(),
     const c10::optional<at::Tensor>& unique_offset_multi_step = c10::optional<Tensor>(),
     const c10::optional<at::Tensor>& unique_inverse_multi_step = c10::optional<Tensor>(),
@@ -327,7 +327,7 @@ Tensor split_embedding_codegen_lookup_adagrad_function_grad_aggregation(
     return SplitLookupAdagrad_grad_aggregation::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
-        unique_ids, unique_offsets, unique_inverse, table_offsets, table_offsets_muti, offsets, indices_multi_step,
+        unique_ids, unique_offsets, unique_inverse, table_offsets, table_offsets_multi, offsets, indices_multi_step,
         offsets_multi_step, unique_multi_step, unique_offset_multi_step, unique_inverse_multi_step, pooling_mode,
         indice_weights, feature_requires_grad, lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient,
         stochastic_rounding, is_experimental, use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev,
@@ -347,7 +347,7 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_ag
     Tensor momentum1_uvm, Tensor momentum1_placements, Tensor momentum1_offsets, const tensor_list& grad_accumulate,
     const Tensor& grad_accumulate_offsets, const Tensor& hash_indices, const at::Tensor& unique_ids,
     const at::Tensor& unique_offsets, const at::Tensor& unique_inverse, const at::Tensor& table_offsets,
-    const at::Tensor& table_offsets_muti, const at::Tensor& unique_multi_step,
+    const at::Tensor& table_offsets_multi, const at::Tensor& unique_multi_step,
     const at::Tensor& unique_offset_multi_step, const at::Tensor& unique_inverse_multi_step, double eps = 0,
     double learning_rate = 0, bool is_dynamic = false, const int64_t iteration = 0, const bool use_optimize = true)
 {
@@ -411,7 +411,7 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_ag
         lxu_cache_weights, weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices_multi_step,
         offsets_multi_step, lxu_cache_locations, momentum1_dev, momentum1_uvm, momentum1_placements,
         momentum1_offsets, _unused_last, _unused_last, _unused_last, _unused_last, hash_indices, unique_multi_step,
-        unique_offset_multi_step, unique_inverse_multi_step, table_offsets_muti, t_max_D_last, total_hash_size_bits,
+        unique_offset_multi_step, unique_inverse_multi_step, table_offsets_multi, t_max_D_last, total_hash_size_bits,
         pooling_mode, BT_block_size, max_segment_length_per_warp, stochastic_rounding, info_B_num_bits,
         info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements, optim_type_last, eps, learning_rate,
         beta_last, beta_last, iter_last, is_dynamic, use_optimize_last_step, output_last, momentum1_dev, _unused_last,
@@ -455,7 +455,7 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    Tensor? unique_offsets = None, "
           "    Tensor? unique_inverse = None, "
           "    Tensor? table_offsets = None, "
-          "    Tensor? table_offsets_muti = None, "
+          "    Tensor? table_offsets_multi = None, "
           "    Tensor? unique_multi_step = None, "
           "    Tensor? unique_offset_multi_step = None, "
           "    Tensor? unique_inverse_multi_step = None, "
@@ -523,7 +523,7 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    Tensor unique_offsets = None, "
           "    Tensor unique_inverse = None, "
           "    Tensor table_offsets = None, "
-          "    Tensor table_offsets_muti = None, "
+          "    Tensor table_offsets_multi = None, "
           "    Tensor unique_multi_step = None, "
           "    Tensor unique_offset_multi_step = None, "
           "    Tensor unique_inverse_multi_step = None, "

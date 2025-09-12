@@ -50,9 +50,6 @@ def invoke(
     # only pass prev_iter_dev since prev_iter is never created on UVM
     prev_iter_dev: Optional[torch.Tensor] = None,
     gwd_lower_bound: float = 0.0,
-    grad_accumulate: List[torch.Tensor] = None,
-    grad_accumulate_offsets: Optional[torch.Tensor] = None,
-    use_optimize=True
 ) -> torch.Tensor:
     vbe_metadata = common_args.vbe_metadata
 
@@ -184,11 +181,11 @@ def invoke(
         use_homogeneous_placements=common_args.use_homogeneous_placements,
         apply_global_weight_decay=apply_global_weight_decay,
         gwd_lower_bound=gwd_lower_bound,
-        use_optimize=use_optimize,
+        use_optimize=common_args.use_optimize,
         # grad_accumulate
-        grad_accumulate=grad_accumulate,
-        grad_accumulate_offsets=grad_accumulate_offsets,
-        table_offsets=common_args.table_offsets
+        grad_accumulate=common_args.grad_accumulate,
+        grad_accumulate_offsets=common_args.grad_accumulate_offsets,
+        table_offsets=common_args.table_offsets,
     )
     return result
 
@@ -202,9 +199,6 @@ def invoke_grad_aggregation(
         # only pass prev_iter_dev since prev_iter is never created on UVM
         prev_iter_dev: Optional[torch.Tensor] = None,
         gwd_lower_bound: float = 0.0,
-        grad_accumulate: List[torch.Tensor] = None,
-        grad_accumulate_offsets: Optional[torch.Tensor] = None,
-        use_optimize: bool = True
 ) -> torch.Tensor:
     vbe_metadata = common_args.vbe_metadata
 
@@ -342,10 +336,10 @@ def invoke_grad_aggregation(
         apply_global_weight_decay=apply_global_weight_decay,
         gwd_lower_bound=gwd_lower_bound,
         # grad_accumulate
-        grad_accumulate=grad_accumulate,
-        grad_accumulate_offsets=grad_accumulate_offsets,
-        use_optimize=use_optimize,
+        grad_accumulate=common_args.grad_accumulate,
+        grad_accumulate_offsets=common_args.grad_accumulate_offsets,
+        use_optimize=common_args.use_optimize,
         table_offsets=common_args.table_offsets,
-        table_offsets_muti=common_args.table_offsets_muti
+        table_offsets_multi=common_args.table_offsets_multi
     )
     return result
