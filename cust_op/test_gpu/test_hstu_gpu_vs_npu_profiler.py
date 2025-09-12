@@ -1145,50 +1145,18 @@ def fused_attn(
 
 
 # mask为下三角矩阵
-# @pytest.mark.parametrize("batch_size", [2, 4])
-# @pytest.mark.parametrize("heads", [2, 3, 4])
-# @pytest.mark.parametrize(
-#     "max_seq_len_q, max_seq_len_k, is_delta_q",
-#     [
-#         (256, 256, False),
-#         (257, 257, False),
-#         (1024, 1024, False),
-#         (1234, 1234, False),
-#         (2416, 2416, False),
-#     ],
-# )
-# @pytest.mark.parametrize("max_context_len", [0])
-# @pytest.mark.parametrize(
-#     "max_target_len, target_group_size",
-#     [(0, 1)],
-# )
-# @pytest.mark.parametrize("window_size", [(-1, 0)])
-# @pytest.mark.parametrize(
-#     "attn_dim, hidden_dim",
-#     [
-#         (32, 32),
-#         (64, 64),
-#         (128, 128),
-#         (256, 256),
-#     ],
-# )  # attn_dim & hidden_dim cannot exceed 256
-# @pytest.mark.parametrize(
-#     "has_rab, has_drab, heads_rab",
-#     [
-#         (False, False, None),
-#         (True, False, None),  # None is heads_rab=heads
-#     ],
-# )
-# @pytest.mark.parametrize("run_benchmark", [rb])
-# @pytest.mark.parametrize("dtype", [torch.bfloat16])  # torch.float16
-# @pytest.mark.parametrize("full_batch", [True])
-# @pytest.mark.parametrize("alpha", [1.0, 1024])
-@pytest.mark.parametrize("batch_size", [2])
-@pytest.mark.parametrize("heads", [2])
+@pytest.mark.parametrize("batch_size", [4, 8, 32])
+@pytest.mark.parametrize("heads", [2, 3, 4])
 @pytest.mark.parametrize(
     "max_seq_len_q, max_seq_len_k, is_delta_q",
     [
+        (32, 32, False)
+        (99, 99, False),
         (256, 256, False),
+        (367, 367, False),
+        (1024, 1024, False),
+        (2416, 2416, False),
+        (3400, 3400, False),
     ],
 )
 @pytest.mark.parametrize("max_context_len", [0])
@@ -1201,18 +1169,53 @@ def fused_attn(
     "attn_dim, hidden_dim",
     [
         (32, 32),
+        (64, 64),
+        (128, 128),
+        (256, 256),
     ],
 )  # attn_dim & hidden_dim cannot exceed 256
 @pytest.mark.parametrize(
     "has_rab, has_drab, heads_rab",
     [
         (False, False, None),
+        (True, False, None),  # None is heads_rab=heads
+        (True, True, None),
     ],
 )
-@pytest.mark.parametrize("run_benchmark", [None])
+@pytest.mark.parametrize("run_benchmark", [rb])
 @pytest.mark.parametrize("dtype", [torch.bfloat16])  # torch.float16
-@pytest.mark.parametrize("full_batch", [True])
-@pytest.mark.parametrize("alpha", [1.0])
+@pytest.mark.parametrize("full_batch", [True, False])
+@pytest.mark.parametrize("alpha", [1.0, 1024])
+# @pytest.mark.parametrize("batch_size", [2])
+# @pytest.mark.parametrize("heads", [2])
+# @pytest.mark.parametrize(
+#     "max_seq_len_q, max_seq_len_k, is_delta_q",
+#     [
+#         (256, 256, False),
+#     ],
+# )
+# @pytest.mark.parametrize("max_context_len", [0])
+# @pytest.mark.parametrize(
+#     "max_target_len, target_group_size",
+#     [(0, 1)],
+# )
+# @pytest.mark.parametrize("window_size", [(-1, 0)])
+# @pytest.mark.parametrize(
+#     "attn_dim, hidden_dim",
+#     [
+#         (32, 32),
+#     ],
+# )  # attn_dim & hidden_dim cannot exceed 256
+# @pytest.mark.parametrize(
+#     "has_rab, has_drab, heads_rab",
+#     [
+#         (False, False, None),
+#     ],
+# )
+# @pytest.mark.parametrize("run_benchmark", [None])
+# @pytest.mark.parametrize("dtype", [torch.bfloat16])  # torch.float16
+# @pytest.mark.parametrize("full_batch", [True])
+# @pytest.mark.parametrize("alpha", [1.0])
 def test_hstu_lower_triangular_mask(
         batch_size,
         heads,
@@ -1254,75 +1257,92 @@ def test_hstu_lower_triangular_mask(
         is_delta_q,
     )
 
-    # info = {
-    #     "Op_type": "hstu-nv" if run_benchmark == 0 else "hstu-NoOp" if run_benchmark == 1 else "hstu-npu",
-    #     "window_size": str(window_size),
-    #     "max_context_len": max_context_len,
-    #     "max_target_len": max_target_len,
-    #     "target_group_size": target_group_size,
-    #     "batch_size": batch_size,
-    #     "max_seq_len_q": max_seq_len_q,
-    #     "max_seq_len_k": max_seq_len_k,
-    #     "is_delta_q": is_delta_q,
-    #     "dtype": str(dtype),
-    #     "is_rab": has_rab,
-    #     "num_heads": heads,
-    #     "attn_dim": attn_dim,
-    #     "hidden_dim": hidden_dim,
-    #     "alpha": alpha,
-    #     "fwd_time(us)": fwd_time,
-    #     "bwd_time(us)": bwd_time,
-    # }
+    info = {
+        "Op_type": "hstu-nv" if run_benchmark == 0 else "hstu-NoOp" if run_benchmark == 1 else "hstu-npu",
+        "window_size": str(window_size),
+        "max_context_len": max_context_len,
+        "max_target_len": max_target_len,
+        "target_group_size": target_group_size,
+        "batch_size": batch_size,
+        "max_seq_len_q": max_seq_len_q,
+        "max_seq_len_k": max_seq_len_k,
+        "is_delta_q": is_delta_q,
+        "dtype": str(dtype),
+        "is_rab": has_rab,
+        "num_heads": heads,
+        "attn_dim": attn_dim,
+        "hidden_dim": hidden_dim,
+        "alpha": alpha,
+        "fwd_time(us)": fwd_time,
+        "bwd_time(us)": bwd_time,
+    }
 
 
-    # result_df = pd.DataFrame([info])
-    # if run_benchmark == 0:
-    #     hstu_name = 'gpu'
-    # elif run_benchmark == 1:
-    #     hstu_name = 'torch'
-    # elif run_benchmark == 2:
-    #     hstu_name = 'npu'
-    # else:
-    #     pass
-    #
-    # file_name = f'result_{hstu_name}_lower_tri_profiler.csv'
-    # if not os.path.exists(file_name):
-    #     result_df.to_csv(file_name, index=False)
-    # else:
-    #     old_df = pd.read_csv(file_name)
-    #     # 将新数据追加到现有数据中
-    #     new_df = pd.concat([old_df, result_df], ignore_index=True)
-    #     new_df.to_csv(file_name, index=False)
+    result_df = pd.DataFrame([info])
+    if run_benchmark == 0:
+        hstu_name = 'gpu'
+    elif run_benchmark == 1:
+        hstu_name = 'torch'
+    elif run_benchmark == 2:
+        hstu_name = 'npu'
+    else:
+        pass
+
+    file_name = f'result_{hstu_name}_lower_tri_profiler.csv'
+    if not os.path.exists(file_name):
+        result_df.to_csv(file_name, index=False)
+    else:
+        old_df = pd.read_csv(file_name)
+        # 将新数据追加到现有数据中
+        new_df = pd.concat([old_df, result_df], ignore_index=True)
+        new_df.to_csv(file_name, index=False)
 
 
 
-
-'''
 # mask为自定义矩阵矩阵
-# 测试用例按顺序说明：
-# 1、MT shape；2、benchmark 02shape；3、benchmark 03shape
+@pytest.mark.parametrize("batch_size", [4, 8, 32])
+@pytest.mark.parametrize("heads", [2, 3, 4])
 @pytest.mark.parametrize(
-    "batch_size, heads, max_seq_len_q, max_seq_len_k, is_delta_q, max_context_len, max_target_len, target_group_size, \
-     window_size, attn_dim, hidden_dim, has_rab, has_drab, heads_rab, run_benchmark, dtype, full_batch, alpha, tag",
+    "max_seq_len_q, max_seq_len_k, is_delta_q",
     [
-    (
-        8, 3, 0, 0, False, 1991, 425, 1,
-         (-1,0), 256, 256, False, False, None, rb, torch.bfloat16, True, 1.0, "MT"
-    ),
-    (
-        4, 4, 16384, 16384, False, 0, 0, 1,
-        (-1,0), 128, 128, False, False, None, rb, torch.bfloat16, True, 1.0, "benchmark-02shape"
-    ),
-    (
-        32, 4, 1024, 1024, False, 0, 0, 1,
-        (-1,0), 128, 128, False, False, None, rb, torch.bfloat16, True, 1.0, "benchmark-03shape"
-    ),
-    # (
-    #     32, 4, 1024, 1024, False, 0, 0, 1,
-    #     (-1,0), 128, 128, False, False, None, rb, torch.bfloat16, True, 1.0, "JD"
-    # ),
-    ]
+        (32, 32, False)
+        (99, 99, False),
+        (256, 256, False),
+        (367, 367, False),
+        (1024, 1024, False),
+    ],
 )
+@pytest.mark.parametrize("max_context_len", [11, 99, 333])
+@pytest.mark.parametrize(
+    "max_target_len, window_size, target_group_size",
+    [
+        (0, (-1, -1), 1),   # mask为None
+        (0, (-1, 0), 1),    # 下三角+context
+        (0, (111, 11), 1),  # local mask
+        (111, (-1, 0), 11), # target mask
+    ],
+)
+@pytest.mark.parametrize(
+    "attn_dim, hidden_dim",
+    [
+        (32, 32),
+        (64, 64),
+        (128, 128),
+        (256, 256),
+    ],
+)  # attn_dim & hidden_dim cannot exceed 256
+@pytest.mark.parametrize(
+    "has_rab, has_drab, heads_rab",
+    [
+        (False, False, None),
+        (True, False, None),  # None is heads_rab=heads
+        (True, True, None),
+    ],
+)
+@pytest.mark.parametrize("run_benchmark", [rb])
+@pytest.mark.parametrize("dtype", [torch.bfloat16])  # torch.float16
+@pytest.mark.parametrize("full_batch", [True, False])
+@pytest.mark.parametrize("alpha", [1.0, 1024])
 def test_hstu_custom_mask(
         batch_size: int,
         heads: int,
@@ -1408,6 +1428,117 @@ def test_hstu_custom_mask(
         # 将新数据追加到现有数据中
         new_df = pd.concat([old_df, result_df], ignore_index=True)
         new_df.to_csv(file_name, index=False)
-'''
+
+
+# 测试用例按顺序说明：
+# 1、MT shape；2、benchmark 02shape；3、benchmark 03shape；4、JD shape
+@pytest.mark.parametrize(
+    "batch_size, heads, max_seq_len_q, max_seq_len_k, is_delta_q, max_context_len, max_target_len, target_group_size, \
+     window_size, attn_dim, hidden_dim, has_rab, has_drab, heads_rab, run_benchmark, dtype, full_batch, alpha, tag",
+    [
+    (
+        8, 3, 0, 0, False, 1991, 425, 1,
+         (-1,0), 256, 256, False, False, None, rb, torch.bfloat16, True, 1.0, "MT"
+    ),
+    (
+        4, 4, 16384, 16384, False, 0, 0, 1,
+        (-1,0), 128, 128, False, False, None, rb, torch.bfloat16, True, 1.0, "benchmark-02shape"
+    ),
+    (
+        32, 4, 1024, 1024, False, 0, 0, 1,
+        (-1,0), 128, 128, False, False, None, rb, torch.bfloat16, True, 1.0, "benchmark-03shape"
+    ),
+    (
+        24, 4, 2316, 2316, False, 0, 0, 1,
+        (-1,0), 128, 128, False, False, None, rb, torch.bfloat16, True, 1.0, "JD"
+    ),
+    ]
+)
+def test_hstu_customer_shape(
+        batch_size: int,
+        heads: int,
+        heads_rab: Optional[int],
+        max_seq_len_q: int,
+        max_seq_len_k: int,
+        max_context_len: int,
+        max_target_len: int,
+        target_group_size: int,
+        attn_dim: int,
+        hidden_dim: int,
+        alpha: float,
+        has_rab: bool,
+        has_drab: bool,
+        window_size: Tuple[int, int],
+        run_benchmark: Optional[int],
+        dtype: torch.dtype,
+        full_batch: bool,
+        is_delta_q: bool,
+        tag: str,
+):
+    if run_benchmark == 0:
+        torch.cuda.empty_cache()
+
+    fwd_time, bwd_time = fused_attn(
+        batch_size,
+        heads,
+        heads_rab,
+        max_seq_len_q,
+        max_seq_len_k,
+        max_context_len,
+        max_target_len,
+        target_group_size,
+        attn_dim,
+        hidden_dim,
+        alpha,
+        has_rab,
+        has_drab,
+        window_size,
+        run_benchmark,
+        dtype,
+        full_batch,
+        is_delta_q,
+    )
+
+    info = {
+        "Op_type": "hstu-nv" if run_benchmark == 0 else "hstu-NoOp" if run_benchmark == 1 else "hstu-npu",
+        "window_size": str(window_size),
+        "max_context_len": max_context_len,
+        "max_target_len": max_target_len,
+        "target_group_size": target_group_size,
+        "batch_size": batch_size,
+        "max_seq_len_q": max_seq_len_q,
+        "max_seq_len_k": max_seq_len_k,
+        "is_delta_q": is_delta_q,
+        "dtype": str(dtype),
+        "is_rab": has_rab,
+        "num_heads": heads,
+        "attn_dim": attn_dim,
+        "hidden_dim": hidden_dim,
+        "alpha": alpha,
+        "fwd_time(us)": fwd_time,
+        "bwd_time(us)": bwd_time,
+        "tag": tag,
+    }
+
+    result_df = pd.DataFrame([info])
+
+    if run_benchmark == 0:
+        hstu_name = 'gpu'
+    elif run_benchmark == 1:
+        hstu_name = 'torch'
+    elif run_benchmark == 2:
+        hstu_name = 'npu'
+    else:
+        pass
+
+    file_name = f'result_{hstu_name}_customer.csv'
+    if not os.path.exists(file_name):
+        result_df.to_csv(file_name, index=False)
+    else:
+        old_df = pd.read_csv(file_name)
+        # 将新数据追加到现有数据中
+        new_df = pd.concat([old_df, result_df], ignore_index=True)
+        new_df.to_csv(file_name, index=False)
+
 
 
