@@ -83,7 +83,8 @@ class ConfigInitializer:
         self._use_lccl = kwargs.get("use_lccl", False)
 
         if "use_shm_swap" in kwargs:
-            logger.warning("The parameter 'use_shm_swap' has been deprecated and ignored. Please use the environment variable 'USE_SHM_SWAP' instead.")
+            logger.warning("The parameter 'use_shm_swap' has been deprecated and ignored. \
+                            Please use the environment variable 'USE_SHM_SWAP' instead.")
 
         self._use_shm_swap = bool(int(os.getenv("USE_SHM_SWAP", "0")))
 
