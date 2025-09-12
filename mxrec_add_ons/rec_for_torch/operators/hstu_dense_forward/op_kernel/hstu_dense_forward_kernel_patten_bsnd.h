@@ -52,6 +52,15 @@ struct Args {
     GM_ADDR v;
     GM_ADDR attnBias;
     GM_ADDR mask;
+    GM_ADDR seq_offset_q;
+    GM_ADDR seq_offset_k;
+    GM_ADDR seq_offset_t;
+    GM_ADDR kv_cache;
+    GM_ADDR page_offsets;
+    GM_ADDR page_ids;
+    GM_ADDR last_page_len;
+    GM_ADDR num_context;
+    GM_ADDR num_target;
     GM_ADDR attnOutput;
     GM_ADDR workspace;
     GM_ADDR tiling;
