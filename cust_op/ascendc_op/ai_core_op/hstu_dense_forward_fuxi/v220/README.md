@@ -110,11 +110,11 @@ source /usr/local/Ascend/ascend-toolkit/set_env.sh
 ```
 
 ### 编译torch适配层SO
-将RecSDK/cust_op/framework/torch_plugin/torch_library目录上传至目标环境；
-进入torch_library/2.6.0/hstu_dense_forward_fuxi目录
-执行 build build_ops.sh命令完成torch适配层编译
+将RecSDK/cust_op/framework/torch_plugin/torch_library目录上传至目标环境；<br>
+进入torch_library/2.6.0/common目录；<br>
+执行`build build_ops.sh`命令完成torch适配层编译；<br>
 
 ### 执行样例
-进入解压后的torch_plugin/torch_demo/hstu_dense_forward_fuxi目录
-执行pytest test_hstu_forward_jagged_fuxi.py
-该样例只能作为精度测试不能作为性能测试的基准
+将RecSDK/examples/ops/torch/hstu_dense_forward_fuxi目录上传至目标环境，并进入目录；<br>
+执行`pytest test_hstu_forward_jagged_fuxi.py`<br>
+该样例只能作为精度测试不能作为性能测试的基准；<br>
