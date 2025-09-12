@@ -33,6 +33,8 @@ namespace INDEX_T {
     constexpr int INDEX_3 = 3;
     constexpr int INDEX_4 = 4;
     constexpr int INDEX_5 = 5;
+    constexpr int INDEX_6 = 6;
+    constexpr int INDEX_7 = 7;
 }
 
 constexpr int FLOAT_TILING_KEY = 2;
@@ -56,6 +58,8 @@ constexpr int COMPUTE_PIPE_NUM = 3;
 constexpr int TRANS_PIPE_NUM = 4;
 constexpr int TRANS_TASK_NUM = 3;
 
+constexpr int MAX_NUM_CONTEXT = BLOCK_HEIGHT;
+constexpr int MAX_NUM_TARGET = 512;
 }
 
 #endif
