@@ -65,7 +65,7 @@ struct Args {
     // mask
     GM_ADDR numContext;
     GM_ADDR numTarget;
-    
+
     GM_ADDR attnOutput;
     GM_ADDR workspace;
     GM_ADDR tiling;
