@@ -31,7 +31,7 @@ void copy_gm_to_gm(void* source_hbm_ptr, // output
         void* tensor_ptr = target_tensor.data_ptr();
 
         auto offset = size[i].item<int64_t>();
-        auto size_bytes = (size[i+1]-size[i]).item<int64_t>();
+        auto size_bytes = (size[i + 1] - size[i]).item<int64_t>();
         auto grad_accumulate_offset = grad_accumulate_offsets_size[i].item<int64_t>();
 
         aclError ret = aclrtMemcpy(

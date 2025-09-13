@@ -1,7 +1,7 @@
 /**
  * @file backward_codegen_adagrad_unweighted_exact.cpp
  *
- * Copyright (C) 2025. Huawei Technologies Co., Ltd. All rights reserved.
+ * Copyright (C) Huawei Technologies Co., Ltd. 2025. All rights reserved.
  * Copyright (c) Meta Platforms, Inc. and affiliates.
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -31,7 +31,7 @@ void copy_gm_to_gm_aggregation(void* source_hbm_ptr,
         void* tensor_ptr = target_tensor.data_ptr();
 
         auto offset = size[i].item<int64_t>();
-        auto size_bytes = (size[i+1]-size[i]).item<int64_t>();
+        auto size_bytes = (size[i + 1] - size[i]).item<int64_t>();
         auto grad_accumulate_offset = grad_accumulate_offsets_size[i].item<int64_t>();
 
         aclError ret = aclrtMemcpy(
@@ -388,9 +388,9 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_ag
     std::vector<torch::Tensor> reshaped_tensors;
     Tensor unique_offset_slice = unique_offsets * t_max_D;
     for (size_t i = 0; i < grad_accumulate.size(); ++i) {
-        auto slice_size = unique_offset_slice[i+1].item<int64_t>()
-                        - unique_offset_slice[i].item<int64_t>()
-                        + grad_accumulate_offsets[i].item<int64_t>();
+        auto slice_size = unique_offset_slice[i+1].item<int64_t>() -
+                          unique_offset_slice[i].item<int64_t>() +
+                          grad_accumulate_offsets[i].item<int64_t>();
         auto contig = grad_accumulate[i].slice(0, 0, slice_size).view({-1, t_max_D});
         reshaped_tensors.push_back(contig);
     }
