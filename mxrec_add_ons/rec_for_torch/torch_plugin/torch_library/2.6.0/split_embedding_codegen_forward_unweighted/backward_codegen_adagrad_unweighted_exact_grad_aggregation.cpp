@@ -219,6 +219,7 @@ public:
         auto use_optimize = ctx->saved_data["use_optimize"].toBool();
 
         TORCH_CHECK_EQ(grad_outputs.size(), 1);
+        TORCH_CHECK(max_gradient > 0, " The max_gradient must be > 0 ");
         constexpr int32_t BT_block_size = 32;
         constexpr int32_t max_segment_length_per_warp = 32;
 
