@@ -124,11 +124,11 @@ def look_table(indices, offsets, jt_lst, tbe, lookup_params):
     return tbe.weights_dev
 
 
-def concat_tensors_by_category(a):
-    num_categories = len(a[0])
+def concat_tensors_by_category(lookup_tensor):
+    num_categories = len(lookup_tensor[0])
     result = []
     for category_idx in range(num_categories):
-        tensors = [sublist[category_idx] for sublist in a]
+        tensors = [sublist[category_idx] for sublist in lookup_tensor]
         result.append(torch.cat(tensors))
 
     return result
