@@ -19,6 +19,9 @@ from enum import Enum
 
 import tensorflow as tf
 
+from mx_rec.util.global_env_conf import global_env
+
+
 SSD_DATA_PATH = ["ssd_data"]
 
 
@@ -49,7 +52,11 @@ class LearningRateScheduler:
 
 class Config:
     def __init__(self, ) -> None:
-        self.rank_id = int(os.getenv("OMPI_COMM_WORLD_RANK")) if os.getenv("OMPI_COMM_WORLD_RANK") else None
+        if global_env.ompi_comm_world_rank:
+            self.rank_id = int(global_env.ompi_comm_world_rank)
+        else:
+            self.rank_id = None
+
         tmp = os.getenv("TRAIN_RANK_SIZE")
         if tmp is None:
             raise ValueError("please export TRAIN_RANK_SIZE")
