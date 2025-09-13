@@ -115,7 +115,7 @@ class GradientAccumulator(nn.Module):
             for buffer_name, buffer in self.named_buffers():
                 self.register_buffer(
                     buffer_name,
-                    torch.zeros(buffer.numel(), device='cpu', dtype=torch.float32),
+                    torch.zeros(buffer.numel(), device=self.device, dtype=torch.float32),
                     persistent=False
                 ) # 需同时重置累积步数计数器
 
