@@ -24,8 +24,8 @@ void copy_gm_to_gm(void* source_hbm_ptr, // output
                    torch::Tensor size, // unique_offsets_size
                    torch::Tensor grad_accumulate_offsets_size)
 { // grad_accumulate_offsets_size
-    size_t target_tensors = target_tensors.size();
-    if (target_tensors == 0): {
+    size_t target_tensors_size = target_tensors.size();
+    if (target_tensors_size == 0) {
     return;
     }
 
