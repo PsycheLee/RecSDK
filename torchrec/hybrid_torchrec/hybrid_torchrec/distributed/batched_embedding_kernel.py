@@ -113,14 +113,11 @@ class GradientAccumulator(nn.Module):
         """重置所有梯度缓冲区"""
         with torch.no_grad():
             for buffer_name, buffer in self.named_buffers():
-                # 创建新的零张量替换原有缓冲区
-                new_buffer = torch.zeros(
-                    buffer.numel(),
-                    device=self.device,
-                    dtype=torch.float32
-                )
-                setattr(self, buffer_name, new_buffer)
-                # 同时重置累积步数计数器
+                self.register_buffer(
+                    buffer_name,
+                    torch.zeros(buffer.numel(), device='cpu', dtype=torch.float32),
+                    persistent=False
+                ) # 需同时重置累积步数计数器
 
     def zero_parameters(self):
         self.total_index_size = [0 for _ in self.buffer_names]

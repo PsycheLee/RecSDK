@@ -15,12 +15,11 @@ from hybrid_torchrec import optim as hybrid_optim
 from torchrec import optim as trec_optim
 
 
-
 def hybrid_optimizer_type_to_emb_opt_type(
         optimizer_class: Type[torch.optim.Optimizer],
 ) -> Optional[EmbOptimType]:
     # may need to add special handling for them
-    lookup = {
+    optimizer_type = {
         torch.optim.SGD: EmbOptimType.EXACT_SGD,
         torch.optim.Adagrad: EmbOptimType.EXACT_ADAGRAD,
         torch.optim.Adam: EmbOptimType.ADAM,
@@ -28,17 +27,10 @@ def hybrid_optimizer_type_to_emb_opt_type(
         # they accept an **unused kwargs portion, that let us set FBGEMM specific args such as
         # max gradient, etc
         trec_optim.SGD: EmbOptimType.EXACT_SGD,
-        trec_optim.LarsSGD: EmbOptimType.LARS_SGD,
-        trec_optim.LAMB: EmbOptimType.LAMB,
-        trec_optim.PartialRowWiseLAMB: EmbOptimType.PARTIAL_ROWWISE_LAMB,
         trec_optim.Adam: EmbOptimType.ADAM,
-        trec_optim.PartialRowWiseAdam: EmbOptimType.PARTIAL_ROWWISE_ADAM,
         trec_optim.Adagrad: EmbOptimType.EXACT_ADAGRAD,
-        trec_optim.RowWiseAdagrad: EmbOptimType.EXACT_ROWWISE_ADAGRAD,
         hybrid_optim.AccumulateAdagrad: EmbOptimType.EXACT_ADAGRAD,
-        hybrid_optim.AccumulateAdam: EmbOptimType.ADAM,
-        hybrid_optim.AccumulateSGD: EmbOptimType.EXACT_SGD,
     }
-    if optimizer_class not in lookup:
+    if optimizer_class not in optimizer_type:
         raise ValueError(f"Cannot cast {optimizer_class} to an EmbOptimType")
-    return lookup[optimizer_class]
+    return optimizer_type[optimizer_class]
