@@ -30,6 +30,7 @@ from npu_bridge.estimator.npu.npu_config import NPURunConfig
 from rec_sdk_common.communication.hccl.hccl_info import get_rank_id, get_local_rank_size
 from mx_rec.constants.constants import LIBREC_EOS_OPS_SO, LIBREC_TF_REC_V1_CPU_SO
 from mx_rec.core.asc.helper import FeatureSpec, get_asc_insert_func
+from mx_rec.util.global_env_conf import global_env
 from mx_rec.util.ops import import_host_pipeline_ops
 from mx_rec.util.initialize import ConfigInitializer
 
@@ -142,7 +143,11 @@ class LearningRateScheduler:
 
 class Config:
     def __init__(self, ):
-        self.rank_id = int(os.getenv("OMPI_COMM_WORLD_RANK")) if os.getenv("OMPI_COMM_WORLD_RANK") else None
+        if global_env.ompi_comm_world_rank:
+            self.rank_id = int(global_env.ompi_comm_world_rank)
+        else:
+            self.rank_id = None
+
         tmp = os.getenv("TRAIN_RANK_SIZE")
         if tmp is None:
             raise ValueError("please export TRAIN_RANK_SIZE")
