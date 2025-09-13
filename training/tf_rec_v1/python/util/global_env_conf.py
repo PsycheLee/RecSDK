@@ -24,7 +24,8 @@ from rec_sdk_common.constants.constants import (
     ValidatorParams,
     DeviceType,
     CommonEnv,
-    RankTableInfo)
+    RankTableInfo,
+    MPIParams)
 from rec_sdk_common.validator.validator import (
     para_checker_decorator,
     OptionValidator,
@@ -55,6 +56,9 @@ class RecEnv:
     record_key_count: str
     ssd_save_compact_level: str
     use_shm_swap: str
+    ompi_comm_world_size: str
+    ompi_comm_world_local_size: str
+    ompi_comm_world_rank: str
 
 
 def get_global_env_conf() -> RecEnv:
@@ -78,7 +82,10 @@ def get_global_env_conf() -> RecEnv:
         use_combine_faae=os.getenv(EnvOption.USE_COMBINE_FAAE.value, Flag.FALSE.value),
         record_key_count=os.getenv(EnvOption.RECORD_KEY_COUNT.value, Flag.FALSE.value),
         ssd_save_compact_level=os.getenv(EnvOption.SSD_SAVE_COMPACT_LEVEL.value, SsdCompactLevel.FULL_COMPACT.value),
-        use_shm_swap=os.getenv(EnvOption.USE_SHM_SWAP.value, Flag.FALSE.value)
+        use_shm_swap=os.getenv(EnvOption.USE_SHM_SWAP.value, Flag.FALSE.value),
+        ompi_comm_world_size=os.getenv(MPIParams.OMPI_COMM_WORLD_SIZE.value, ""),
+        ompi_comm_world_local_size=os.getenv(MPIParams.OMPI_COMM_WORLD_LOCAL_SIZE.value, ""),
+        ompi_comm_world_rank=os.getenv(MPIParams.OMPI_COMM_WORLD_RANK.value, "")
     )
 
     return rec_env
@@ -106,6 +113,9 @@ def get_global_env_conf() -> RecEnv:
     ("ssd_save_compact_level", Convert2intValidator,
      {"min_value": SsdCompactLevel.NO_COMPACT.value, "max_value": SsdCompactLevel.FULL_COMPACT.value}, ["check_value"]),
     ("use_shm_swap", OptionValidator, {"options": [i.value for i in list(Flag)]}),
+    ("ompi_comm_world_size", Convert2intValidator, {"min_value": 0, "max_value": ValidatorParams.MAX_INT32.value}, ["check_value_if_not_empty"]),
+    ("ompi_comm_world_local_size", Convert2intValidator, {"min_value": 0, "max_value": ValidatorParams.MAX_INT32.value}, ["check_value_if_not_empty"]),
+    ("ompi_comm_world_rank", Convert2intValidator, {"min_value": 0, "max_value": ValidatorParams.MAX_INT32.value}, ["check_value_if_not_empty"]),
 ])
 def check_env(**kwargs):
     pass

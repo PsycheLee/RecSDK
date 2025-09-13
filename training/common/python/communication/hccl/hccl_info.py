@@ -23,6 +23,7 @@ from rec_sdk_common.communication.hccl.hccl_mgmt import _get_rank_info_with_rank
 from rec_sdk_common.constants.constants import RankTableInfo
 from rec_sdk_common.validator.validator import StringValidator
 from rec_sdk_common.validator.safe_checker import str_safe_check
+from mx_rec.util.global_env_conf import global_env
 
 
 def _comm_env_value_str2int(value: str, greater_or_equal: int = 0) -> int:
@@ -43,11 +44,10 @@ def get_rank_id() -> Optional[int]:
     Note: this method should be used after mpi init
     :return: int or None, the rank id of the calling process
     """
-    rank_id = os.getenv(MPIParams.OMPI_COMM_WORLD_RANK.value)
-    if rank_id is None:
+    if not global_env.ompi_comm_world_rank:
         raise RuntimeError("Environment variable RANK_ID has not been exported, please init mpi/hccl first")
 
-    return _comm_env_value_str2int(rank_id, 0)
+    return _comm_env_value_str2int(global_env.ompi_comm_world_rank, 0)
 
 
 def get_rank_size() -> Optional[int]:
@@ -56,10 +56,9 @@ def get_rank_size() -> Optional[int]:
     Note: this method should be used after mpi init
     :return: int, the rank size of the group
     """
-    rank_size = os.getenv(MPIParams.OMPI_COMM_WORLD_SIZE.value)
-    if rank_size is None:
+    if not global_env.ompi_comm_world_size:
         raise RuntimeError("Environment variable RANK_SIZE has not been exported, please init mpi/hccl first")
-    return _comm_env_value_str2int(rank_size, 1)
+    return _comm_env_value_str2int(global_env.ompi_comm_world_size, 1)
 
 
 def get_local_rank_size() -> Optional[int]:
@@ -68,10 +67,9 @@ def get_local_rank_size() -> Optional[int]:
     Note: this method should be used after mpi init
     :return: int, the local rank size of the group
     """
-    local_rank_size = os.getenv(MPIParams.OMPI_COMM_WORLD_LOCAL_SIZE.value)
-    if local_rank_size is None:
+    if not global_env.ompi_comm_world_local_size:
         raise RuntimeError("Environment variable LOCAL_RANK_SIZE has not been exported, please init mpi/hccl first")
-    return _comm_env_value_str2int(local_rank_size, 1)
+    return _comm_env_value_str2int(global_env.ompi_comm_world_local_size, 1)
 
 
 def get_rank_to_device_dict() -> Dict[int, int]:

@@ -615,6 +615,13 @@ class Convert2intValidator(IntValidator):
                                                        invalid_options,
                                                        constrained_options, f"'{name}' cannot be converted to int")
 
+    def check_value_if_not_empty(self):
+        """
+        只有当值不为""或None时才进行数值校验
+        """
+        if self.value:
+            self.check_value()
+
 
 class DirectoryValidator(StringValidator):
     def __init__(self, name, value, max_len=None, min_len=1):
