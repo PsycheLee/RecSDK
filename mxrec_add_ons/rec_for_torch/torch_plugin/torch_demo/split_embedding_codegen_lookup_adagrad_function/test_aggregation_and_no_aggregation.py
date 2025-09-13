@@ -32,13 +32,12 @@ def set_seed(seed=42):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
 
-set_seed(42)
+set_seed()
 
 logging.getLogger().setLevel(logging.INFO)
-DEVICEID = "npu:0"
+DEVICEID = "npu"
 EPOCH = 4
 ACCUMULATE_STEP = 5
-torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
 TORCH_POOLING_MODE_TO_FBGEMM = {
     PoolingType.SUM: PoolingMode.SUM,
