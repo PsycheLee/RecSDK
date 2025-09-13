@@ -81,6 +81,7 @@ private:
     JaggedTaskArgs computeTaskInfo[COMPUTE_PIPE_NUM];
     JaggedTaskArgs trasnTaskInfo[TRANS_PIPE_NUM];
     GlobalTensor<int64_t> blockNumberGt;
+    GlobalTensor<int64_t> seqOffsetsGt;
 };
 
 template <typename qType>
@@ -265,8 +266,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType>::FillTaskInfo(uint32_
 
     taskId = taskId % COMPUTE_PIPE_NUM;
 
-    auto nextBatchSeqOffset = this->seqOffsets[batchId + 1];
-    auto currentBatchSeqOffset = this->seqOffsets[batchId];
+    auto nextBatchSeqOffset = this->seqOffsetsGt.GetValue(batchId + 1);
+    auto currentBatchSeqOffset = this->seqOffsetsGt.GetValue(batchId);
 
     computeTaskInfo[taskId].seqGlobalOffset = seqGlobalOffset;
     computeTaskInfo[taskId].batchId = batchId;
@@ -349,7 +350,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType>::GetTaskInfo(uint32_t
         uint32_t batchId = index / this->headNum;
         uint32_t headId = index % this->headNum;
 
-        uint32_t batchSeqSize = this->seqOffsets[batchId + 1] - this->seqOffsets[batchId];
+        uint32_t batchSeqSize = this->seqOffsetsGt.GetValue(batchId + 1) - this->seqOffsetsGt.GetValue(batchId);
         uint32_t batchBlkSize = (batchSeqSize + this->blockHeight - 1) / this->blockHeight;
 
         if (sBlkId < (offsetOfBlk + batchBlkSize)) {
@@ -376,39 +377,36 @@ HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *_
     this->headDim = this->xDim3;
     this->maxSeqLen = tilingDataPtr->maxSeqLen;
 
-    uint32_t totalBatchSize = this->xDim0 * this->xDim2;
-    uint32_t totalGtSize = totalBatchSize + coreNum * CONST_2; // blocknum per batch, startblockid, endblockid
-    for (auto i = 0; i < this->xDim0 + 1; i++) {
-        this->seqOffsets[i] = tilingDataPtr->seqOffset[i];
-    }
+    uint32_t bxn = this->batchSize * this->headNum;
+    uint32_t totalGtSize = bxn + coreNum * 2;  // blocknum per batch, startblockid, endblockid
+    // for (auto i = 0; i < this->xDim0 + 1; i++) {
+    //     this->seqOffsets[i] = tilingDataPtr->seqOffset[i];
+    // }
+    GlobalTensor<int64_t> numContextGt;
+    GlobalTensor<int64_t> numTargetGt;
+    
     blockNumberGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->workspace), totalGtSize);
+    seqOffsetsGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->seqOffsetQ), this->batchSize + 1);
+    numContextGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->numContext), this->batchSize);
+    numTargetGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->numTarget), this->batchSize);
     if (GetBlockIdx() == 0) {
         auto tmpLt = this->tmpBuff.template AllocTensor<int32_t>();
         auto dstLt = this->queOut.template AllocTensor<int64_t>();
-        int32_t initVal = 0;
-        Duplicate(tmpLt, initVal, coreNum * CONST_2);
-        Cast(dstLt, tmpLt, RoundMode::CAST_NONE, coreNum * CONST_2);
-        DataCopy(blockNumberGt[totalBatchSize], dstLt, coreNum * CONST_2);
+        // 清空blockNumberGt，防止任务量较少时，blockNumberGt中存在脏数据
+        Duplicate(tmpLt, (int32_t) 0, coreNum * 2);
+        Cast(dstLt, tmpLt, RoundMode::CAST_NONE, coreNum * 2);
+        DataCopy(blockNumberGt[bxn], dstLt, coreNum * 2);
 
-        auto taskAssigner = BlockTaskAssign(this->seqOffsets,
-                                            coreNum,
-                                            this->blockHeight,
-                                            this->batchSize,
-                                            this->headNum,
-                                            blockNumberGt);
-        if (this->maskType == CausalMaskT::MASK_TRIL) {
-            taskAssigner.ComputeCausal();
-        } else {
-            taskAssigner.Compute();
-        }
+        auto taskAssigner = BlockTaskAssign<this->maskType, coreNum, this->blockHeight, this->batchSize, this->headNum, this->targetGroupSize>(blockNumberGt, seqOffsetsGt, numContextGt, numTargetGt);
+        taskAssigner.Compute();
 
         this->tmpBuff.template FreeTensor(tmpLt);
         this->queOut.template FreeTensor(dstLt);
     }
     SyncAll();
     
-    this->sBlkId = blockNumberGt.GetValue(totalBatchSize + blockId);
-    this->eBlkId = blockNumberGt.GetValue(totalBatchSize + blockId + coreNum);
+    this->sBlkId = blockNumberGt.GetValue(bxn + blockId);
+    this->eBlkId = blockNumberGt.GetValue(bxn + blockId + coreNum);
     if (this->sBlkId == this->eBlkId && this->eBlkId == 0) {
         return -1;
     }
