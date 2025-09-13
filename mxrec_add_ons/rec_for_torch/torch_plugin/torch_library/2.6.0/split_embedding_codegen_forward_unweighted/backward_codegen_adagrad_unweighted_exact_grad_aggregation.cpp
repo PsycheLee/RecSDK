@@ -20,32 +20,6 @@ using tensor_list = std::vector<at::Tensor>;
 using Tensor = at::Tensor;
 using namespace at;
 
-void copy_gm_to_gm_aggregation(void* source_hbm_ptr,
-    const tensor_list& target_tensors,
-    Tensor size,
-    Tensor grad_accumulate_offsets_size)
-{
-    for (size_t i = 0; i < target_tensors.size(); ++i) {
-        const auto& target_tensor = target_tensors[i];
-
-        void* tensor_ptr = target_tensor.data_ptr();
-
-        auto offset = size[i].item<int64_t>();
-        auto size_bytes = (size[i + 1] - size[i]).item<int64_t>();
-        auto grad_accumulate_offset = grad_accumulate_offsets_size[i].item<int64_t>();
-
-        aclError ret = aclrtMemcpy(
-            tensor_ptr + grad_accumulate_offset,
-            size_bytes,
-            reinterpret_cast<char*>(source_hbm_ptr) + offset,
-            size_bytes,
-            ACL_MEMCPY_DEVICE_TO_DEVICE);
-        if (ret != ACL_SUCCESS) {
-            const char* error_msg = aclGetRecentErrMsg();
-            AT_ERROR("D2D copy failed for tensor ", i, ": ", error_msg);
-        }
-    }
-}
 
 namespace fbgemm_npu_lookups {
 Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation(
@@ -375,7 +349,7 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_ag
     Tensor grad_accumulate_offsets_size = grad_accumulate_offsets * output.element_size();
 
     void* new_tensor_device_ptr = output.data_ptr(); // 获取output的设备指针
-    copy_gm_to_gm_aggregation(
+    copy_gm_to_gm(
         new_tensor_device_ptr,
         grad_accumulate,
         unique_offsets_size,
