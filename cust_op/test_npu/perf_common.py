@@ -2,7 +2,7 @@ import torch
 import torch_npu
 
 RUN_ITERS = 100
-WARMUP_ITERS = 10
+WARMUP_ITERS = 100
 
 def profile_event_npu(func, *args, **kwargs):
 

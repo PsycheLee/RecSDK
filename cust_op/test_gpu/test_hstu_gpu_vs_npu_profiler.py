@@ -1154,7 +1154,7 @@ def fused_attn(
 @pytest.mark.parametrize(
     "max_seq_len_q, max_seq_len_k, is_delta_q",
     [
-        (32, 32, False)
+        (32, 32, False),
         (99, 99, False),
         (256, 256, False),
         (367, 367, False),

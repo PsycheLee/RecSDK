@@ -4,7 +4,7 @@ import torch
 
 
 RUN_ITERS = 100
-WARMUP_ITERS = 10
+WARMUP_ITERS = 100
 
 def profile_core_gpu(func, *args, **kwargs):
 
