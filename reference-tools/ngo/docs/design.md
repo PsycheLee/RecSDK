@@ -146,40 +146,47 @@ graph TB
 graph TB
     subgraph "用户接口层"
         UI[User Interface]
-        API[API Interface]
     end
     
     subgraph "业务逻辑层"
         OM[Optimizer Manager]
+        PAM[Pass Manager]
         PM[Pattern Manager]
         SM[Similarity Manager]
     end
     
     subgraph "数据处理层"
         GP[Graph Processor]
+        PAP[Pass Processor]
         PP[Pattern Processor]
         SP[Statistics Processor]
     end
     
     subgraph "存储层"
         GS[Graph Storage]
+        PAS[Pass Storage]
         PS[Pattern Storage]
         RS[Result Storage]
     end
     
     UI --> OM
-    API --> OM
     OM --> PM
     OM --> SM
+    OM --> PAM
     PM --> PP
     SM --> SP
+    PAM --> PAP
     OM --> GP
     GP --> GS
     PP --> PS
     SP --> RS
+    PAP --> PAS
 ```
 
 ### 3.8.2 开发视图
+
+
+
 
 ```mermaid
 graph LR
@@ -559,6 +566,24 @@ graph TB
     ME --> P1
     ME --> P2
     ME --> P3
+```
+
+```mermaid
+sequenceDiagram
+    participant G as 输入图
+    participant P as Pattern匹配器
+    participant M as 匹配算法
+    participant R as 替换引擎
+    participant V as 验证器
+    participant O as 输出图
+    
+    G->>P: 传入计算图
+    P->>M: 执行Pattern匹配
+    M->>P: 返回匹配结果
+    P->>R: 执行算子替换
+    R->>V: 验证替换结果
+    V->>R: 返回验证结果
+    R->>O: 生成优化后图
 ```
 
 #### 4.3.3.2 Pattern匹配流程
