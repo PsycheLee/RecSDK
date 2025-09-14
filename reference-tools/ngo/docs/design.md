@@ -654,16 +654,17 @@ sequenceDiagram
 
 ### 4.4.1 功能概述
 
-图相似度匹配系统提供计算图结构分析和相似度计算能力，帮助开发者理解模型结构特征，并提供优化建议。该系统能够将模型结构与典型子结构进行对比，识别优化机会。
+图相似度匹配系统提供基于torch.fx的图结构分析和相似度计算能力，专门优化支持大规模计算图（上万个算子）与小规模子结构（一百以下算子）的匹配场景。该系统能够将torch.fx.GraphModule或torch.fx.Graph与典型子结构进行对比，为开发者提供模型结构分析和优化建议。
 
 ### 4.4.2 实现思路
 
-基于图神经网络和传统图算法相结合的方法：
+基于torch.fx数据结构和优化的子图匹配算法：
 
-1. **图特征提取**：提取计算图的结构特征
-2. **相似度计算**：使用多种算法计算图间相似度
-3. **模式识别**：识别典型的子图结构
-4. **优化建议**：基于相似度分析提供优化建议
+1. **图数据结构**：直接基于torch.fx.Graph和torch.fx.GraphModule，充分利用PyTorch的图表示能力
+2. **分层匹配策略**：针对大规模图与小规模子结构的场景，采用分层匹配策略提高效率
+3. **特征提取**：提取torch.fx节点的算子类型、输入输出关系、元数据等特征
+4. **高效匹配算法**：针对大规模图优化匹配算法，支持快速子图同构检测
+5. **优化建议**：基于匹配结果提供具体的模型结构优化建议
 
 ### 4.4.3 实现设计
 
@@ -674,6 +675,12 @@ graph TB
     subgraph "相似度管理器"
         SM[Similarity Manager]
         SR[Structure Registry]
+    end
+    
+    subgraph "torch.fx处理层"
+        GP[Graph Processor]
+        FP[Feature Processor]
+        MP[Matching Processor]
     end
     
     subgraph "分析引擎"
@@ -688,8 +695,11 @@ graph TB
         S3[典型子结构3]
     end
     
+    SM --> GP
     SM --> SR
-    SM --> FE
+    GP --> FP
+    FP --> MP
+    MP --> FE
     FE --> SC
     SC --> OA
     SR --> S1
@@ -697,13 +707,88 @@ graph TB
     SR --> S3
 ```
 
+**torch.fx集成架构**：
+
+```mermaid
+graph LR
+    subgraph "输入层"
+        GM[torch.fx.GraphModule]
+        G[torch.fx.Graph]
+    end
+    
+    subgraph "处理层"
+        NP[Node Processor]
+        EP[Edge Processor]
+        AP[Attribute Processor]
+    end
+    
+    subgraph "匹配层"
+        HM[Hierarchical Matcher]
+        FM[Feature Matcher]
+        SM[Structure Matcher]
+    end
+    
+    subgraph "输出层"
+        SR[Similarity Result]
+        OR[Optimization Result]
+    end
+    
+    GM --> NP
+    G --> NP
+    NP --> EP
+    EP --> AP
+    AP --> HM
+    HM --> FM
+    HM --> SM
+    FM --> SR
+    SM --> SR
+    SR --> OR
+```
+
 #### 4.4.3.2 相似度分析流程
 
-1. **图解析**：解析计算图结构，提取特征信息
-2. **特征计算**：计算图的拓扑结构和语义特征
-3. **相似度匹配**：与典型子结构进行相似度计算
-4. **结果分析**：生成相似度分析报告
-5. **建议生成**：基于分析结果提供优化建议
+```mermaid
+sequenceDiagram
+    participant GM as torch.fx.GraphModule
+    participant GP as Graph Processor
+    participant FE as Feature Extractor
+    participant HM as Hierarchical Matcher
+    participant SC as Similarity Calculator
+    participant OA as Optimization Advisor
+    participant RR as Result Reporter
+    
+    GM->>GP: 传入GraphModule或Graph
+    GP->>GP: 解析torch.fx节点和边关系
+    GP->>FE: 提取节点特征和图结构特征
+    FE->>HM: 生成特征向量送入分层匹配器
+    HM->>HM: 执行大规模图与小规模子结构匹配
+    HM->>SC: 计算相似度得分
+    SC->>OA: 基于相似度生成优化建议
+    OA->>RR: 生成完整的分析报告
+    RR-->>GM: 返回匹配结果和优化建议
+```
+
+**大规模图与小规模子结构匹配策略**：
+
+1. **预处理阶段**：
+   - 接收torch.fx.GraphModule或torch.fx.Graph作为输入
+   - 解析节点类型、输入输出关系、属性信息
+   - 构建图的邻接表和特征矩阵
+
+2. **分层匹配阶段**：
+   - **第一层过滤**：基于节点类型快速筛选候选区域
+   - **第二层结构匹配**：在候选区域中进行子图同构匹配
+   - **第三层特征相似度**：计算结构相似度和语义相似度
+
+3. **优化处理阶段**：
+   - 采用剪枝策略减少不必要的计算
+   - 利用索引结构加速大规模图的查询
+   - 支持并行处理提高匹配效率
+
+4. **结果生成阶段**：
+   - 生成相似度评分和匹配位置信息
+   - 提供结构优化建议和性能提升预期
+   - 输出可视化的匹配结果报告
 
 ### 4.4.4 实现接口设计
 
@@ -711,37 +796,71 @@ graph TB
 
 | 接口名称 | 接口描述 |
 | --- | --- |
-| `SimilarityManager` | 相似度系统管理类，负责图结构分析和相似度计算 |
+| `SimilarityManager` | 基于torch.fx的相似度系统管理类，负责图结构分析和相似度计算 |
 
 #### 4.4.4.2 主要方法
 
 | 方法名 | 描述 | input参数 | output参数 | 规格、约束和注意事项 |
 | --- | --- | --- | --- | --- |
-| `analyze_similarity()` | 分析图相似度 | graph: fx.Graph, reference_structures: list | SimilarityResult: 相似度结果 | 返回详细的相似度分析报告 |
-| `register_structure()` | 注册典型子结构 | structure: GraphStructure | bool: 注册是否成功 | 结构必须包含详细的特征描述 |
-| `get_optimization_suggestions()` | 获取优化建议 | graph: fx.Graph | List[Suggestion]: 优化建议列表 | 基于相似度分析提供具体建议 |
+| `analyze_similarity()` | 分析torch.fx图相似度 | graph: Union[torch.fx.Graph, torch.fx.GraphModule], reference_structures: List[GraphStructure], config: SimilarityConfig | SimilarityResult: 相似度结果 | 支持Graph和GraphModule输入，优化大规模图匹配性能 |
+| `register_structure()` | 注册典型子结构 | structure: GraphStructure, metadata: StructureMetadata | bool: 注册是否成功 | 结构支持torch.fx节点定义，包含约束条件 |
+| `find_subgraph_matches()` | 在大图中查找子结构匹配 | target_graph: torch.fx.GraphModule, pattern_graph: torch.fx.Graph, threshold: float | List[SubgraphMatch]: 匹配结果列表 | 专门优化大规模图与小规模子结构匹配 |
+| `get_optimization_suggestions()` | 获取优化建议 | graph: Union[torch.fx.Graph, torch.fx.GraphModule], analysis_config: AnalysisConfig | List[OptimizationSuggestion]: 优化建议列表 | 基于torch.fx图结构分析提供具体建议 |
+| `batch_analyze()` | 批量分析多个图的相似度 | graphs: List[torch.fx.GraphModule], patterns: List[GraphStructure] | BatchAnalysisResult: 批量分析结果 | 支持大规模并行处理 |
+
+#### 4.4.4.3 torch.fx专用方法
+
+| 方法名 | 描述 | input参数 | output参数 | 规格、约束和注意事项 |
+| --- | --- | --- | --- | --- |
+| `extract_fx_features()` | 提取torch.fx图特征 | graph: torch.fx.GraphModule, feature_types: List[FeatureType] | FeatureMatrix: 特征矩阵 | 支持节点类型、连接关系、属性等特征提取 |
+| `compare_fx_structures()` | 比较两个torch.fx图结构 | graph1: torch.fx.Graph, graph2: torch.fx.Graph, comparison_type: ComparisonType | StructureComparison: 结构比较结果 | 支持多种比较维度和算法 |
+| `optimize_fx_graph()` | 基于相似度分析优化图 | graph: torch.fx.GraphModule, optimization_strategy: OptimizationStrategy | OptimizedGraph: 优化后的图 | 返回优化建议和性能提升预期 |
 
 ### 4.4.5 功能规格设计
 
-#### 4.4.5.1 相似度计算规格
+#### 4.4.5.1 torch.fx图处理规格
 
-**功能规格设计**：实现多种相似度计算算法，提供全面的图结构分析能力。
-
-**功能规格分解**：
-
-| 功能规格名称 | 功能规格描述 | 规格分解描述 |
-| --- | --- | --- |
-| 多算法相似度计算 | 支持多种相似度计算方法 | 1. 实现基于结构特征的相似度<br>2. 实现基于语义特征的相似度<br>3. 提供相似度结果融合机制 |
-
-#### 4.4.5.2 优化建议规格
-
-**功能规格设计**：基于相似度分析提供具体的优化建议。
+**功能规格设计**：实现基于torch.fx数据结构的图处理能力，支持大规模图和小规模子结构的分析。
 
 **功能规格分解**：
 
 | 功能规格名称 | 功能规格描述 | 规格分解描述 |
 | --- | --- | --- |
-| 智能优化建议 | 生成结构化优化建议 | 1. 实现建议生成算法<br>2. 提供建议优先级排序<br>3. 支持建议的可视化展示 |
+| torch.fx集成能力 | 完全兼容torch.fx.Graph和GraphModule | 1. 实现torch.fx节点的解析和处理<br>2. 支持GraphModule的完整图结构分析<br>3. 保持与torch.fx生态的兼容性 |
+| 大规模图处理能力 | 支持上万个算子的大规模图分析 | 1. 实现内存高效的图数据结构<br>2. 支持增量式图处理<br>3. 提供图分片和并行处理能力 |
+
+#### 4.4.5.2 大规模图与小规模子结构匹配规格
+
+**功能规格设计**：专门优化大规模图与小规模子结构的匹配性能。
+
+**功能规格分解**：
+
+| 功能规格名称 | 功能规格描述 | 规格分解描述 |
+| --- | --- | --- |
+| 分层匹配机制 | 针对不同规模图的优化匹配策略 | 1. 实现基于节点类型的快速过滤<br>2. 支持候选区域的智能筛选<br>3. 提供多层匹配策略 |
+| 高效子图同构 | 大规模图中的子图匹配算法 | 1. 实现基于VF2的优化算法<br>2. 支持剪枝和索引加速<br>3. 提供近似匹配和精确匹配选项 |
+
+#### 4.4.5.3 性能优化规格
+
+**功能规格设计**：确保匹配算法在大规模图场景下的性能表现。
+
+**功能规格分解**：
+
+| 功能规格名称 | 功能规格描述 | 规格分解描述 |
+| --- | --- | --- |
+| 内存优化 | 大规模图的内存高效处理 | 1. 实现图数据的压缩存储<br>2. 支持流式图处理<br>3. 提供内存使用监控 |
+| 并行处理 | 多线程/多进程并行匹配 | 1. 实现任务并行化<br>2. 支持GPU加速（可选）<br>3. 提供负载均衡机制 |
+
+#### 4.4.5.4 优化建议规格
+
+**功能规格设计**：基于torch.fx图分析提供具体的优化建议。
+
+**功能规格分解**：
+
+| 功能规格名称 | 功能规格描述 | 规格分解描述 |
+| --- | --- | --- |
+| 智能优化建议 | 基于torch.fx结构分析的优化建议 | 1. 实现基于匹配结果的建议生成<br>2. 提供性能提升预期评估<br>3. 支持建议的优先级排序 |
+| 可视化展示 | 匹配结果和建议的可视化 | 1. 实现torch.fx图的可视化渲染<br>2. 支持匹配位置的高亮显示<br>3. 提供交互式的分析界面 |
 
 ### 4.4.6 DFX分析
 

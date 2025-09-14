@@ -523,88 +523,202 @@ sequenceDiagram
 
 ### 4.4.1 功能概述
 
-图相似度匹配系统分析模型结构与典型子结构的相似度，为模型开发者提供优化建议。系统支持注册模型典型子结构，并与已有Pattern关联，提供模型结构分析和优化建议。
+图相似度匹配系统基于torch.fx.GraphModule和torch.fx.Graph数据结构，分析大模型图（上万个算子）与小子结构图（一百以下算子）的相似度，为模型开发者提供优化建议。系统支持注册模型典型子结构，并与已有Pattern关联，提供高效的大图匹配小子结构的算法实现。
 
 ### 4.4.2 实现思路
 
-采用图相似度算法和机器学习方法，主要技术方案包括：
+针对大图匹配小子结构的场景，采用分层匹配和索引优化策略，主要技术方案包括：
 
-1. **图表示学习**：将计算图转换为向量表示
-2. **相似度计算**：使用多种相似度度量方法
-3. **结构分析**：分析模型的关键子结构
-4. **优化建议**：基于相似度分析提供优化建议
+1. **图结构解析**：基于torch.fx.Graph的节点和边结构进行解析
+2. **分层索引构建**：为大图构建多级索引，支持快速子图匹配
+3. **高效匹配算法**：使用改进的子图同构算法，支持大图匹配小子结构
+4. **相似度计算**：基于结构匹配度和语义相似度计算综合相似度分数
+5. **优化建议生成**：基于匹配结果提供具体的优化建议
 
 ### 4.4.3 实现设计
+
+#### 4.4.3.1 核心算法架构
 
 ```mermaid
 graph TB
     subgraph "输入层"
-        A[模型图] --> B[图预处理]
+        A[torch.fx.GraphModule] --> B[图结构解析器]
+        C[子结构图] --> B
     end
     
-    subgraph "特征提取层"
-        B --> C[节点特征提取]
-        B --> D[边特征提取]
-        B --> E[结构特征提取]
-    end
-    
-    subgraph "相似度计算层"
-        C --> F[图嵌入算法]
-        D --> F
+    subgraph "索引构建层"
+        B --> D[节点特征提取]
+        B --> E[边关系分析]
+        D --> F[多级索引构建]
         E --> F
-        F --> G[相似度计算]
     end
     
-    subgraph "分析建议层"
-        G --> H[相似度分析]
-        H --> I[优化建议生成]
+    subgraph "匹配算法层"
+        F --> G[子图同构匹配]
+        G --> H[结构相似度计算]
+        H --> I[语义相似度计算]
+    end
+    
+    subgraph "结果分析层"
+        I --> J[综合相似度评分]
+        J --> K[匹配结果排序]
+        K --> L[优化建议生成]
     end
 ```
 
+#### 4.4.3.2 大图匹配小子结构算法设计
+
+**算法核心思想**：
+1. **分层索引策略**：为大图构建基于算子类型、度数、邻居特征的多级索引
+2. **候选集过滤**：使用索引快速过滤出可能的匹配候选区域
+3. **精确匹配验证**：在候选区域内进行精确的子图同构匹配
+4. **相似度计算**：基于结构匹配度和语义相似度计算综合分数
+
+**具体实现步骤**：
+
+```python
+class LargeGraphSimilarityMatcher:
+    def __init__(self):
+        self.node_index = {}  # 基于算子类型的索引
+        self.degree_index = {}  # 基于节点度数的索引
+        self.neighbor_index = {}  # 基于邻居特征的索引
+        
+    def build_multi_level_index(self, graph: torch.fx.Graph):
+        """为大图构建多级索引"""
+        for node in graph.nodes:
+            # 算子类型索引
+            op_type = node.op
+            if op_type not in self.node_index:
+                self.node_index[op_type] = []
+            self.node_index[op_type].append(node)
+            
+            # 度数索引
+            degree = len(list(node.users)) + len(list(node.args))
+            if degree not in self.degree_index:
+                self.degree_index[degree] = []
+            self.degree_index[degree].append(node)
+            
+            # 邻居特征索引
+            neighbor_signature = self._get_neighbor_signature(node)
+            if neighbor_signature not in self.neighbor_index:
+                self.neighbor_index[neighbor_signature] = []
+            self.neighbor_index[neighbor_signature].append(node)
+    
+    def find_similar_subgraphs(self, target_graph: torch.fx.Graph, 
+                              query_subgraph: torch.fx.Graph, 
+                              threshold: float = 0.8):
+        """查找相似子图"""
+        # 1. 构建目标图索引
+        self.build_multi_level_index(target_graph)
+        
+        # 2. 分析查询子图特征
+        query_features = self._analyze_subgraph_features(query_subgraph)
+        
+        # 3. 候选集过滤
+        candidates = self._filter_candidates(query_features)
+        
+        # 4. 精确匹配验证
+        matches = []
+        for candidate_region in candidates:
+            similarity = self._compute_structural_similarity(
+                candidate_region, query_subgraph)
+            if similarity >= threshold:
+                matches.append({
+                    'region': candidate_region,
+                    'similarity': similarity,
+                    'position': self._get_region_position(candidate_region)
+                })
+        
+        # 5. 结果排序
+        return sorted(matches, key=lambda x: x['similarity'], reverse=True)
+    
+    def _compute_structural_similarity(self, region: torch.fx.Graph, 
+                                     query: torch.fx.Graph) -> float:
+        """计算结构相似度"""
+        # 节点匹配度
+        node_similarity = self._compute_node_similarity(region, query)
+        
+        # 边匹配度
+        edge_similarity = self._compute_edge_similarity(region, query)
+        
+        # 语义相似度
+        semantic_similarity = self._compute_semantic_similarity(region, query)
+        
+        # 综合相似度
+        return (node_similarity * 0.4 + 
+                edge_similarity * 0.4 + 
+                semantic_similarity * 0.2)
+```
+
+#### 4.4.3.3 性能优化策略
+
+1. **索引优化**：
+   - 使用哈希表实现O(1)的索引查找
+   - 支持增量索引更新，避免重复构建
+   - 内存友好的索引结构设计
+
+2. **匹配优化**：
+   - 早期终止策略：相似度低于阈值时提前终止
+   - 并行匹配：支持多线程并行处理不同候选区域
+   - 缓存机制：缓存频繁查询的子图特征
+
+3. **内存优化**：
+   - 图分块处理：将大图分块处理，减少内存占用
+   - 懒加载：按需加载图节点和边信息
+   - 垃圾回收：及时释放不再使用的索引和缓存
+
 ### 4.4.4 实现接口设计
 
-| 接口名称                     | 接口描述       | input参数                            | output参数 | 规格、约束和注意事项                  |
-| ---------------------------- | -------------- | ------------------------------------ | ---------- | ------------------------------------- |
-| register_subgraph            | 注册典型子结构 | subgraph_def: dict, pattern_id: str  | None       | 子结构定义必须包含图结构和关联Pattern |
-| compute_similarity           | 计算图相似度   | graph1: Graph, graph2: Graph         | float      | 返回0-1之间的相似度分数               |
-| analyze_model_structure      | 分析模型结构   | model_graph: Graph                   | dict       | 返回结构分析结果和优化建议            |
-| get_optimization_suggestions | 获取优化建议   | model_graph: Graph, threshold: float | list       | 基于相似度阈值返回优化建议列表        |
+| 接口名称                      | 接口描述       | input参数                                                                      | output参数 | 规格、约束和注意事项                           |
+| ----------------------------- | -------------- | ------------------------------------------------------------------------------ | ---------- | ---------------------------------------------- |
+| register_subgraph             | 注册典型子结构 | subgraph: torch.fx.Graph, pattern_id: str, metadata: dict                      | None       | 子结构必须基于torch.fx.Graph，支持算子数量限制 |
+| build_graph_index             | 构建图索引     | graph_module: torch.fx.GraphModule                                             | GraphIndex | 为大图构建多级索引，支持快速子图匹配           |
+| find_similar_subgraphs        | 查找相似子图   | target_graph: torch.fx.Graph, query_subgraph: torch.fx.Graph, threshold: float | list       | 返回匹配的子图位置和相似度分数                 |
+| compute_structural_similarity | 计算结构相似度 | graph1: torch.fx.Graph, graph2: torch.fx.Graph                                 | float      | 基于节点和边结构计算相似度，返回0-1分数        |
+| analyze_model_structure       | 分析模型结构   | model_graph: torch.fx.GraphModule                                              | dict       | 返回结构分析结果和优化建议                     |
+| get_optimization_suggestions  | 获取优化建议   | model_graph: torch.fx.GraphModule, threshold: float                            | list       | 基于相似度阈值返回优化建议列表                 |
 
 ### 4.4.5 功能规格设计
 
 #### 4.4.5.1 图相似度匹配系统功能规格分解
 
-**功能规格设计**：图相似度匹配系统需要提供准确的相似度计算和有用的优化建议。
+**功能规格设计**：图相似度匹配系统需要提供高效的大图匹配小子结构算法和准确的相似度计算。
 
 **功能规格分解**：
 
-| 功能规格名称   | 功能规格描述               | 规格分解描述                                    |
-| -------------- | -------------------------- | ----------------------------------------------- |
-| 子结构注册管理 | 支持典型子结构的注册和关联 | 提供注册接口，维护子结构库，支持与Pattern的关联 |
-| 相似度计算算法 | 实现多种图相似度计算方法   | 支持结构相似度、语义相似度等多种度量            |
-| 模型结构分析   | 分析模型的关键子结构和特征 | 识别模型中的关键模式，提供结构统计信息          |
-| 优化建议生成   | 基于相似度分析生成优化建议 | 提供具体的优化建议和实现方案                    |
+| 功能规格名称   | 功能规格描述                                   | 规格分解描述                                       |
+| -------------- | ---------------------------------------------- | -------------------------------------------------- |
+| torch.fx图解析 | 支持torch.fx.GraphModule和torch.fx.Graph的解析 | 提供图结构解析器，提取节点和边信息，支持大图处理   |
+| 多级索引构建   | 为大图构建高效的多级索引结构                   | 实现基于算子类型、连接关系的多级索引，支持快速匹配 |
+| 子图匹配算法   | 实现高效的大图匹配小子结构算法                 | 使用改进的子图同构算法，支持上万个算子的大图匹配   |
+| 相似度计算引擎 | 计算结构相似度和语义相似度                     | 基于节点匹配度、边匹配度、算子语义计算综合相似度   |
+| 子结构注册管理 | 支持典型子结构的注册和关联                     | 提供注册接口，维护子结构库，支持与Pattern的关联    |
+| 优化建议生成   | 基于相似度分析生成优化建议                     | 提供具体的优化建议和实现方案                       |
 
 ### 4.4.6 DFX分析
 
 #### 4.4.6.1 安全性
-该功能实现方案不涉及特别的安全需求，但需要保护模型结构信息的隐私。
+该功能实现方案不涉及特别的安全需求，但需要保护模型结构信息的隐私，确保torch.fx图数据的安全处理。
 
 #### 4.4.6.2 可靠性
 通过FMEA分析，系统需要处理以下故障模式：
+- 大图索引构建失败：提供分块索引和增量构建机制
+- 子图匹配超时：实现超时控制和分阶段匹配
+- 内存不足：实现内存管理和图分块处理
 - 相似度计算异常：提供异常处理和降级方案
-- 内存不足：实现内存管理和优化
-- 算法收敛失败：提供多种算法选择和参数调优
 
 #### 4.4.6.3 可用性/性能指标
-- 相似度计算时间不超过模型编译时间的5%
-- 支持分析的模型大小不超过1000个节点
+- 大图索引构建时间不超过图编译时间的10%
+- 支持分析的模型大小可达10万个节点
+- 子图匹配时间与子图大小线性相关，支持100个节点以下的子图快速匹配
 - 相似度计算准确率不低于90%
+- 支持并发处理多个大图的相似度分析
 
 #### 4.4.6.4 可服务性
-- 支持相似度算法的在线调优
-- 提供相似度分析的可视化工具
-- 支持批量模型分析
+- 支持相似度算法的在线调优和参数优化
+- 提供相似度分析的可视化工具和交互界面
+- 支持批量模型分析和结果导出
+- 提供图索引的持久化存储和增量更新
 
 ## 4.5 推荐模型Benchmark系统功能实现
 
