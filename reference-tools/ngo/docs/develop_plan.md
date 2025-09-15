@@ -2453,6 +2453,20 @@ ngo/
 │   ├── calculator.py     # 相似度计算
 │   ├── large_graph_matcher.py # 大图匹配
 │   └── substructure_manager.py # 子结构管理
+├── utils/                # 工具类
+│   ├── __init__.py
+│   ├── graph_utils.py    # 图操作工具
+│   ├── visualization.py # 可视化工具
+│   ├── metrics.py        # 性能指标工具
+│   ├── logger.py         # 日志工具
+│   └── profiler.py       # 性能分析工具
+├── examples/             # 示例代码
+│   ├── __init__.py
+│   ├── basic_usage.py    # 基本使用示例
+│   ├── custom_pass.py    # 自定义Pass示例
+│   ├── custom_pattern.py # 自定义Pattern示例
+│   ├── advanced_optimization.py # 高级优化示例
+│   └── benchmark.py      # 性能基准示例
 ├── config/               # 配置文件
 │   └── optimizer.toml    # 优化器配置
 ├── tests/                # 测试代码
@@ -2460,6 +2474,7 @@ ngo/
 │   ├── passes/
 │   ├── patterns/
 │   ├── similarity/
+│   ├── utils/
 │   ├── integration/
 │   └── performance/
 └── docs/                 # 文档
@@ -2480,6 +2495,8 @@ ngo/
 - 编写集成测试验证组件交互，集成测试覆盖主要使用场景
 - 性能测试验证优化效果
 - 所有测试必须能够独立运行
+- utils工具类需要完整的功能测试和边界条件测试
+- examples示例代码需要作为集成测试的一部分，确保代码可正常运行
 
 #### 8.2.3 文档规范
 - 每个模块都需要文档
@@ -2487,20 +2504,26 @@ ngo/
 - 提供使用示例和最佳实践
 - API文档必须完整准确，维护API文档
 - 编写开发指南
+- utils工具类需要详细的API文档和使用示例
+- examples示例代码需要包含完整的文档说明，展示各种使用场景
+- 可视化工具需要提供使用指南和示例输出
 
 ### 8.3 调试和优化
 
 #### 8.3.1 调试工具
 - 使用pdb进行调试
-- 添加详细的日志记录
-- 实现可视化调试工具
-- 使用性能分析工具
+- 添加详细的日志记录（使用utils.logger）
+- 实现可视化调试工具（使用utils.visualization）
+- 使用性能分析工具（使用utils.profiler）
+- 利用utils.graph_utils进行图结构分析和验证
 
 #### 8.3.2 性能优化
-- 使用性能分析工具识别瓶颈
+- 使用性能分析工具识别瓶颈（使用utils.metrics和utils.profiler）
 - 优化算法复杂度
 - 实现并行处理
 - 使用缓存机制
+- 利用utils.visualization进行性能数据可视化分析
+- 参考examples中的性能分析示例进行优化验证
 
 ### 8.4 持续集成
 
@@ -2509,12 +2532,1250 @@ ngo/
 - 检查代码覆盖率
 - 运行性能基准测试
 - 生成测试报告
+- 自动运行examples示例代码验证功能完整性
+- 使用utils.metrics收集CI过程中的性能数据
 
 #### 8.4.2 质量保证
 - 代码审查流程
 - 自动化测试
 - 性能回归检测
 - 文档更新检查
+
+## 8.5 工具类实现
+
+本节详细实现了NGO项目的核心工具类，这些工具类为整个系统提供了图操作、可视化、性能监控、日志记录和性能分析等功能。所有工具类都在examples目录中有相应的使用示例，开发者可以通过examples学习如何使用这些工具。
+
+### 8.5.1 图操作工具 (graph_utils.py)
+```python
+# ngo/utils/graph_utils.py
+from typing import List, Dict, Any, Optional, Set, Tuple
+from torch.fx import Graph, Node, GraphModule
+import torch
+
+class GraphUtils:
+    """图操作工具类"""
+    
+    @staticmethod
+    def count_nodes(graph: Graph) -> int:
+        """计算图中节点数量"""
+        return len(list(graph.nodes))
+    
+    @staticmethod
+    def count_edges(graph: Graph) -> int:
+        """计算图中边数量"""
+        edge_count = 0
+        for node in graph.nodes:
+            edge_count += len([arg for arg in node.args if isinstance(arg, Node)])
+            edge_count += len([kwarg for kwarg in node.kwargs.values() if isinstance(kwarg, Node)])
+        return edge_count // 2
+    
+    @staticmethod
+    def get_node_types(graph: Graph) -> Dict[str, int]:
+        """获取节点类型分布"""
+        type_count = {}
+        for node in graph.nodes:
+            node_type = type(node).__name__
+            type_count[node_type] = type_count.get(node_type, 0) + 1
+        return type_count
+    
+    @staticmethod
+    def get_operation_types(graph: Graph) -> Dict[str, int]:
+        """获取操作类型分布"""
+        op_count = {}
+        for node in graph.nodes:
+            if node.op == 'call_function':
+                op_name = node.target.__name__ if hasattr(node.target, '__name__') else str(node.target)
+            elif node.op == 'call_module':
+                op_name = str(node.target)
+            else:
+                op_name = node.op
+            op_count[op_name] = op_count.get(op_name, 0) + 1
+        return op_count
+    
+    @staticmethod
+    def find_nodes_by_type(graph: Graph, node_type: str) -> List[Node]:
+        """根据类型查找节点"""
+        return [node for node in graph.nodes if type(node).__name__ == node_type]
+    
+    @staticmethod
+    def find_nodes_by_op(graph: Graph, op_type: str) -> List[Node]:
+        """根据操作类型查找节点"""
+        return [node for node in graph.nodes if node.op == op_type]
+    
+    @staticmethod
+    def get_node_inputs(node: Node) -> List[Node]:
+        """获取节点的输入节点"""
+        inputs = []
+        for arg in node.args:
+            if isinstance(arg, Node):
+                inputs.append(arg)
+        for kwarg in node.kwargs.values():
+            if isinstance(kwarg, Node):
+                inputs.append(kwarg)
+        return inputs
+    
+    @staticmethod
+    def get_node_outputs(node: Node) -> List[Node]:
+        """获取节点的输出节点"""
+        return list(node.users)
+    
+    @staticmethod
+    def extract_subgraph(graph: Graph, nodes: List[Node]) -> Graph:
+        """提取子图"""
+        # 创建新图
+        subgraph = Graph()
+        
+        # 节点映射
+        node_map = {}
+        
+        # 复制节点
+        for node in nodes:
+            with subgraph.inserting_before(None):
+                new_node = subgraph.node_copy(node)
+            node_map[node] = new_node
+        
+        # 重建连接
+        for node, new_node in node_map.items():
+            # 更新参数
+            new_args = []
+            for arg in node.args:
+                if isinstance(arg, Node) and arg in node_map:
+                    new_args.append(node_map[arg])
+                else:
+                    new_args.append(arg)
+            new_node.args = tuple(new_args)
+            
+            # 更新关键字参数
+            new_kwargs = {}
+            for key, value in node.kwargs.items():
+                if isinstance(value, Node) and value in node_map:
+                    new_kwargs[key] = node_map[value]
+                else:
+                    new_kwargs[key] = value
+            new_node.kwargs = new_kwargs
+        
+        return subgraph
+    
+    @staticmethod
+    def validate_graph_integrity(graph: Graph) -> bool:
+        """验证图完整性"""
+        try:
+            # 检查所有节点
+            for node in graph.nodes:
+                # 检查参数
+                for arg in node.args:
+                    if isinstance(arg, Node):
+                        if arg not in list(graph.nodes):
+                            return False
+                
+                # 检查关键字参数
+                for kwarg in node.kwargs.values():
+                    if isinstance(kwarg, Node):
+                        if kwarg not in list(graph.nodes):
+                            return False
+            
+            return True
+        except Exception:
+            return False
+    
+    @staticmethod
+    def get_graph_statistics(graph: Graph) -> Dict[str, Any]:
+        """获取图统计信息"""
+        return {
+            'node_count': GraphUtils.count_nodes(graph),
+            'edge_count': GraphUtils.count_edges(graph),
+            'node_types': GraphUtils.get_node_types(graph),
+            'operation_types': GraphUtils.get_operation_types(graph),
+            'density': GraphUtils.calculate_graph_density(graph),
+            'avg_degree': GraphUtils.calculate_average_degree(graph)
+        }
+    
+    @staticmethod
+    def calculate_graph_density(graph: Graph) -> float:
+        """计算图密度"""
+        n = GraphUtils.count_nodes(graph)
+        if n <= 1:
+            return 0.0
+        m = GraphUtils.count_edges(graph)
+        max_edges = n * (n - 1) / 2
+        return m / max_edges if max_edges > 0 else 0.0
+    
+    @staticmethod
+    def calculate_average_degree(graph: Graph) -> float:
+        """计算平均度数"""
+        total_degree = 0
+        node_count = GraphUtils.count_nodes(graph)
+        
+        if node_count == 0:
+            return 0.0
+        
+        for node in graph.nodes:
+            degree = len(GraphUtils.get_node_inputs(node)) + len(GraphUtils.get_node_outputs(node))
+            total_degree += degree
+        
+        return total_degree / node_count
+
+class GraphComparator:
+    """图比较工具类"""
+    
+    @staticmethod
+    def are_isomorphic(graph1: Graph, graph2: Graph) -> bool:
+        """检查两个图是否同构"""
+        # 简化的同构检查
+        stats1 = GraphUtils.get_graph_statistics(graph1)
+        stats2 = GraphUtils.get_graph_statistics(graph2)
+        
+        return (
+            stats1['node_count'] == stats2['node_count'] and
+            stats1['edge_count'] == stats2['edge_count'] and
+            stats1['node_types'] == stats2['node_types'] and
+            stats1['operation_types'] == stats2['operation_types']
+        )
+    
+    @staticmethod
+    def calculate_similarity(graph1: Graph, graph2: Graph) -> float:
+        """计算图相似度"""
+        stats1 = GraphUtils.get_graph_statistics(graph1)
+        stats2 = GraphUtils.get_graph_statistics(graph2)
+        
+        # 简化的相似度计算
+        node_count_sim = 1.0 - abs(stats1['node_count'] - stats2['node_count']) / max(stats1['node_count'], stats2['node_count'])
+        edge_count_sim = 1.0 - abs(stats1['edge_count'] - stats2['edge_count']) / max(stats1['edge_count'], stats2['edge_count'])
+        
+        return (node_count_sim + edge_count_sim) / 2.0
+```
+
+### 8.5.2 可视化工具 (visualization.py)
+```python
+# ngo/utils/visualization.py
+from typing import Dict, List, Any, Optional
+from torch.fx import Graph, Node, GraphModule
+import graphviz
+import matplotlib.pyplot as plt
+import networkx as nx
+import json
+
+class GraphVisualizer:
+    """图可视化工具"""
+    
+    def __init__(self):
+        self.output_dir = "graph_visualizations"
+    
+    def render_graph(self, graph: Graph, output_name: str = "graph", 
+                    format: str = "png", engine: str = "dot") -> str:
+        """渲染图为图像"""
+        dot = graphviz.Digraph(comment="NGO Graph Visualization", engine=engine)
+        
+        # 添加节点
+        for i, node in enumerate(graph.nodes):
+            node_label = self._get_node_label(node)
+            node_attrs = self._get_node_attributes(node)
+            
+            dot.node(str(i), node_label, **node_attrs)
+        
+        # 添加边
+        for i, node in enumerate(graph.nodes):
+            for j, arg in enumerate(node.args):
+                if isinstance(arg, Node):
+                    source_idx = list(graph.nodes).index(arg)
+                    dot.edge(str(source_idx), str(i), label=f"arg{j}")
+            
+            for key, value in node.kwargs.items():
+                if isinstance(value, Node):
+                    source_idx = list(graph.nodes).index(value)
+                    dot.edge(str(source_idx), str(i), label=f"kwarg_{key}")
+        
+        # 渲染图像
+        output_path = dot.render(filename=output_name, directory=self.output_dir, 
+                               format=format, cleanup=True)
+        return output_path
+    
+    def _get_node_label(self, node: Node) -> str:
+        """获取节点标签"""
+        if node.op == 'placeholder':
+            return f"Input\\n{node.name}"
+        elif node.op == 'get_attr':
+            return f"GetAttr\\n{node.target}"
+        elif node.op == 'call_function':
+            return f"Function\\n{node.target.__name__ if hasattr(node.target, '__name__') else str(node.target)}"
+        elif node.op == 'call_method':
+            return f"Method\\n{node.target}"
+        elif node.op == 'call_module':
+            return f"Module\\n{node.target}"
+        elif node.op == 'output':
+            return "Output"
+        else:
+            return f"Unknown\\n{node.op}"
+    
+    def _get_node_attributes(self, node: Node) -> Dict[str, str]:
+        """获取节点属性"""
+        attrs = {
+            'shape': 'box',
+            'style': 'rounded,filled',
+            'fontname': 'Arial'
+        }
+        
+        # 根据节点类型设置颜色
+        if node.op == 'placeholder':
+            attrs['fillcolor'] = 'lightgreen'
+        elif node.op == 'get_attr':
+            attrs['fillcolor'] = 'lightblue'
+        elif node.op in ['call_function', 'call_method', 'call_module']:
+            attrs['fillcolor'] = 'lightyellow'
+        elif node.op == 'output':
+            attrs['fillcolor'] = 'lightcoral'
+        else:
+            attrs['fillcolor'] = 'lightgray'
+        
+        return attrs
+    
+    def create_interactive_graph(self, graph: Graph, output_file: str = "interactive_graph.html") -> str:
+        """创建交互式图可视化"""
+        try:
+            import plotly.graph_objects as go
+            import plotly.offline as pyo
+            
+            # 创建NetworkX图
+            G = nx.DiGraph()
+            
+            # 添加节点
+            for i, node in enumerate(graph.nodes):
+                G.add_node(i, label=self._get_node_label(node), 
+                          type=node.op, pos=(i % 5, i // 5))
+            
+            # 添加边
+            for i, node in enumerate(graph.nodes):
+                for arg in node.args:
+                    if isinstance(arg, Node):
+                        source_idx = list(graph.nodes).index(arg)
+                        G.add_edge(source_idx, i)
+                
+                for value in node.kwargs.values():
+                    if isinstance(value, Node):
+                        source_idx = list(graph.nodes).index(value)
+                        G.add_edge(source_idx, i)
+            
+            # 创建边轨迹
+            edge_trace = []
+            for edge in G.edges():
+                x0, y0 = G.nodes[edge[0]]['pos']
+                x1, y1 = G.nodes[edge[1]]['pos']
+                edge_trace.append(go.Scatter(
+                    x=[x0, x1, None], y=[y0, y1, None],
+                    line=dict(width=1, color='#888'),
+                    hoverinfo='none',
+                    mode='lines'
+                ))
+            
+            # 创建节点轨迹
+            node_trace = []
+            for node in G.nodes():
+                x, y = G.nodes[node]['pos']
+                node_trace.append(go.Scatter(
+                    x=[x], y=[y],
+                    text=G.nodes[node]['label'],
+                    mode='markers+text',
+                    hoverinfo='text',
+                    textposition='middle center',
+                    marker=dict(
+                        size=30,
+                        color=self._get_node_color(G.nodes[node]['type']),
+                        line=dict(width=2, color='black')
+                    )
+                ))
+            
+            # 创建图形
+            fig = go.Figure(data=edge_trace + node_trace,
+                           layout=go.Layout(
+                               title='Interactive Graph Visualization',
+                               showlegend=False,
+                               hovermode='closest',
+                               margin=dict(b=20, l=5, r=5, t=40),
+                               xaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+                               yaxis=dict(showgrid=False, zeroline=False, showticklabels=False)
+                           ))
+            
+            # 保存HTML文件
+            pyo.plot(fig, filename=output_file, auto_open=False)
+            return output_file
+            
+        except ImportError:
+            print("Plotly not available. Skipping interactive visualization.")
+            return ""
+    
+    def _get_node_color(self, node_type: str) -> str:
+        """获取节点颜色"""
+        color_map = {
+            'placeholder': 'lightgreen',
+            'get_attr': 'lightblue',
+            'call_function': 'lightyellow',
+            'call_method': 'lightyellow',
+            'call_module': 'lightyellow',
+            'output': 'lightcoral'
+        }
+        return color_map.get(node_type, 'lightgray')
+    
+    def export_graph_json(self, graph: Graph, output_file: str) -> str:
+        """导出图为JSON格式"""
+        graph_data = {
+            'nodes': [],
+            'edges': []
+        }
+        
+        # 添加节点
+        for i, node in enumerate(graph.nodes):
+            graph_data['nodes'].append({
+                'id': i,
+                'op': node.op,
+                'target': str(node.target) if node.target else None,
+                'name': node.name if hasattr(node, 'name') else None,
+                'label': self._get_node_label(node)
+            })
+        
+        # 添加边
+        for i, node in enumerate(graph.nodes):
+            for j, arg in enumerate(node.args):
+                if isinstance(arg, Node):
+                    source_idx = list(graph.nodes).index(arg)
+                    graph_data['edges'].append({
+                        'source': source_idx,
+                        'target': i,
+                        'type': 'arg',
+                        'index': j
+                    })
+            
+            for key, value in node.kwargs.items():
+                if isinstance(value, Node):
+                    source_idx = list(graph.nodes).index(value)
+                    graph_data['edges'].append({
+                        'source': source_idx,
+                        'target': i,
+                        'type': 'kwarg',
+                        'key': key
+                    })
+        
+        # 保存JSON文件
+        with open(output_file, 'w') as f:
+            json.dump(graph_data, f, indent=2)
+        
+        return output_file
+
+class OptimizationVisualizer:
+    """优化过程可视化工具"""
+    
+    def __init__(self):
+        self.optimization_steps = []
+    
+    def record_step(self, step_name: str, graph: Graph, 
+                   execution_time: float, stats: Dict[str, Any]):
+        """记录优化步骤"""
+        self.optimization_steps.append({
+            'step_name': step_name,
+            'graph': graph,
+            'execution_time': execution_time,
+            'stats': stats,
+            'timestamp': len(self.optimization_steps)
+        })
+    
+    def generate_optimization_report(self, output_file: str = "optimization_report.html") -> str:
+        """生成优化报告"""
+        if not self.optimization_steps:
+            return ""
+        
+        try:
+            import plotly.graph_objects as go
+            from plotly.subplots import make_subplots
+            import plotly.offline as pyo
+            
+            # 准备数据
+            step_names = [step['step_name'] for step in self.optimization_steps]
+            execution_times = [step['execution_time'] for step in self.optimization_steps]
+            node_counts = [step['stats'].get('node_count', 0) for step in self.optimization_steps]
+            edge_counts = [step['stats'].get('edge_count', 0) for step in self.optimization_steps]
+            
+            # 创建子图
+            fig = make_subplots(
+                rows=2, cols=2,
+                subplot_titles=('Execution Time', 'Node Count', 'Edge Count', 'Optimization Progress'),
+                specs=[[{"secondary_y": False}, {"secondary_y": False}],
+                       [{"secondary_y": False}, {"secondary_y": False}]]
+            )
+            
+            # 执行时间图
+            fig.add_trace(
+                go.Bar(x=step_names, y=execution_times, name='Execution Time'),
+                row=1, col=1
+            )
+            
+            # 节点数量图
+            fig.add_trace(
+                go.Scatter(x=step_names, y=node_counts, mode='lines+markers', name='Node Count'),
+                row=1, col=2
+            )
+            
+            # 边数量图
+            fig.add_trace(
+                go.Scatter(x=step_names, y=edge_counts, mode='lines+markers', name='Edge Count'),
+                row=2, col=1
+            )
+            
+            # 优化进度图
+            fig.add_trace(
+                go.Scatter(x=step_names, y=range(len(step_names)), mode='lines+markers', name='Progress'),
+                row=2, col=2
+            )
+            
+            # 更新布局
+            fig.update_layout(
+                title_text="Optimization Process Report",
+                showlegend=False,
+                height=800
+            )
+            
+            # 保存HTML文件
+            pyo.plot(fig, filename=output_file, auto_open=False)
+            return output_file
+            
+        except ImportError:
+            print("Plotly not available. Skipping optimization report.")
+            return ""
+```
+
+### 8.5.3 性能指标工具 (metrics.py)
+```python
+# ngo/utils/metrics.py
+from typing import Dict, List, Any, Optional, Tuple
+import time
+import psutil
+import torch
+from torch.fx import Graph, GraphModule
+import numpy as np
+
+class PerformanceMetrics:
+    """性能指标收集工具"""
+    
+    def __init__(self):
+        self.metrics_history = []
+        self.current_session = {}
+    
+    def start_session(self, session_name: str):
+        """开始性能收集会话"""
+        self.current_session = {
+            'session_name': session_name,
+            'start_time': time.time(),
+            'start_memory': psutil.Process().memory_info().rss / 1024 / 1024,  # MB
+            'metrics': []
+        }
+    
+    def record_metric(self, metric_name: str, value: Any, unit: str = ""):
+        """记录性能指标"""
+        if not self.current_session:
+            raise ValueError("No active session. Call start_session() first.")
+        
+        metric = {
+            'name': metric_name,
+            'value': value,
+            'unit': unit,
+            'timestamp': time.time() - self.current_session['start_time']
+        }
+        
+        self.current_session['metrics'].append(metric)
+    
+    def end_session(self):
+        """结束性能收集会话"""
+        if not self.current_session:
+            return
+        
+        self.current_session['end_time'] = time.time()
+        self.current_session['end_memory'] = psutil.Process().memory_info().rss / 1024 / 1024
+        self.current_session['duration'] = self.current_session['end_time'] - self.current_session['start_time']
+        self.current_session['memory_usage'] = self.current_session['end_memory'] - self.current_session['start_memory']
+        
+        self.metrics_history.append(self.current_session.copy())
+        self.current_session = {}
+    
+    def get_session_summary(self, session_name: Optional[str] = None) -> Dict[str, Any]:
+        """获取会话摘要"""
+        if session_name:
+            sessions = [s for s in self.metrics_history if s['session_name'] == session_name]
+        else:
+            sessions = self.metrics_history[-1:] if self.metrics_history else []
+        
+        if not sessions:
+            return {}
+        
+        session = sessions[0]
+        return {
+            'session_name': session['session_name'],
+            'duration': session['duration'],
+            'memory_usage': session['memory_usage'],
+            'metrics_count': len(session['metrics']),
+            'metrics': session['metrics']
+        }
+    
+    def compare_sessions(self, session_names: List[str]) -> Dict[str, Any]:
+        """比较多个会话"""
+        sessions = {}
+        for name in session_names:
+            for session in self.metrics_history:
+                if session['session_name'] == name:
+                    sessions[name] = session
+                    break
+        
+        comparison = {}
+        for name, session in sessions.items():
+            comparison[name] = {
+                'duration': session['duration'],
+                'memory_usage': session['memory_usage'],
+                'metrics': {m['name']: m['value'] for m in session['metrics']}
+            }
+        
+        return comparison
+
+class GraphMetrics:
+    """图指标分析工具"""
+    
+    @staticmethod
+    def calculate_graph_complexity(graph: Graph) -> Dict[str, float]:
+        """计算图复杂度指标"""
+        node_count = len(list(graph.nodes))
+        
+        # 计算边的数量
+        edge_count = 0
+        for node in graph.nodes:
+            edge_count += len([arg for arg in node.args if isinstance(arg, type(node))])
+            edge_count += len([kwarg for kwarg in node.kwargs.values() if isinstance(kwarg, type(node))])
+        
+        # 计算复杂度指标
+        density = GraphMetrics.calculate_density(node_count, edge_count)
+        avg_degree = GraphMetrics.calculate_average_degree(node_count, edge_count)
+        
+        return {
+            'node_count': node_count,
+            'edge_count': edge_count,
+            'density': density,
+            'average_degree': avg_degree,
+            'complexity_score': GraphMetrics.calculate_complexity_score(node_count, edge_count)
+        }
+    
+    @staticmethod
+    def calculate_density(node_count: int, edge_count: int) -> float:
+        """计算图密度"""
+        if node_count <= 1:
+            return 0.0
+        max_edges = node_count * (node_count - 1) / 2
+        return edge_count / max_edges if max_edges > 0 else 0.0
+    
+    @staticmethod
+    def calculate_average_degree(node_count: int, edge_count: int) -> float:
+        """计算平均度数"""
+        return (2 * edge_count) / node_count if node_count > 0 else 0.0
+    
+    @staticmethod
+    def calculate_complexity_score(node_count: int, edge_count: int) -> float:
+        """计算复杂度分数"""
+        # 简化的复杂度计算
+        return node_count * 0.5 + edge_count * 0.3
+    
+    @staticmethod
+    def analyze_optimization_impact(original_graph: Graph, 
+                                 optimized_graph: Graph) -> Dict[str, Any]:
+        """分析优化影响"""
+        original_metrics = GraphMetrics.calculate_graph_complexity(original_graph)
+        optimized_metrics = GraphMetrics.calculate_graph_complexity(optimized_graph)
+        
+        return {
+            'original_complexity': original_metrics,
+            'optimized_complexity': optimized_metrics,
+            'node_reduction': original_metrics['node_count'] - optimized_metrics['node_count'],
+            'edge_reduction': original_metrics['edge_count'] - optimized_metrics['edge_count'],
+            'complexity_reduction': original_metrics['complexity_score'] - optimized_metrics['complexity_score'],
+            'optimization_ratio': optimized_metrics['complexity_score'] / original_metrics['complexity_score'] if original_metrics['complexity_score'] > 0 else 1.0
+        }
+
+class ModelBenchmark:
+    """模型性能基准测试工具"""
+    
+    def __init__(self):
+        self.benchmark_results = []
+    
+    def benchmark_model(self, model: torch.nn.Module, 
+                        input_shapes: List[Tuple],
+                        num_runs: int = 100,
+                        warmup_runs: int = 10) -> Dict[str, Any]:
+        """基准测试模型性能"""
+        device = next(model.parameters()).device
+        results = {}
+        
+        for shape in input_shapes:
+            # 准备输入数据
+            input_data = torch.randn(shape, device=device)
+            
+            # 预热
+            for _ in range(warmup_runs):
+                with torch.no_grad():
+                    _ = model(input_data)
+            
+            # 性能测试
+            torch.cuda.synchronize() if torch.cuda.is_available() else None
+            start_time = time.time()
+            
+            for _ in range(num_runs):
+                with torch.no_grad():
+                    _ = model(input_data)
+            
+            torch.cuda.synchronize() if torch.cuda.is_available() else None
+            end_time = time.time()
+            
+            # 计算指标
+            avg_time = (end_time - start_time) / num_runs
+            throughput = 1.0 / avg_time if avg_time > 0 else 0.0
+            
+            # 内存使用
+            if torch.cuda.is_available():
+                memory_used = torch.cuda.memory_allocated(device) / 1024 / 1024  # MB
+            else:
+                memory_used = psutil.Process().memory_info().rss / 1024 / 1024
+            
+            results[str(shape)] = {
+                'avg_time_ms': avg_time * 1000,
+                'throughput_ops': throughput,
+                'memory_usage_mb': memory_used,
+                'input_shape': shape
+            }
+        
+        return results
+    
+    def compare_models(self, models: Dict[str, torch.nn.Module],
+                      input_shapes: List[Tuple],
+                      num_runs: int = 100) -> Dict[str, Any]:
+        """比较多个模型的性能"""
+        comparison = {}
+        
+        for name, model in models.items():
+            print(f"Benchmarking {name}...")
+            results = self.benchmark_model(model, input_shapes, num_runs)
+            comparison[name] = results
+        
+        # 计算加速比
+        baseline_name = list(comparison.keys())[0]
+        baseline_results = comparison[baseline_name]
+        
+        for name, results in comparison.items():
+            if name != baseline_name:
+                for shape in input_shapes:
+                    shape_key = str(shape)
+                    if shape_key in results and shape_key in baseline_results:
+                        speedup = baseline_results[shape_key]['avg_time_ms'] / results[shape_key]['avg_time_ms']
+                        results[shape_key]['speedup_vs_baseline'] = speedup
+        
+        return comparison
+    
+    def generate_benchmark_report(self, comparison: Dict[str, Any], 
+                                output_file: str = "benchmark_report.html") -> str:
+        """生成基准测试报告"""
+        try:
+            import plotly.graph_objects as go
+            from plotly.subplots import make_subplots
+            import plotly.offline as pyo
+            
+            model_names = list(comparison.keys())
+            input_shapes = [list(model.values())[0].keys()]
+            
+            # 创建性能比较图
+            fig = make_subplots(
+                rows=2, cols=2,
+                subplot_titles=('Execution Time', 'Throughput', 'Memory Usage', 'Speedup'),
+                specs=[[{"secondary_y": False}, {"secondary_y": False}],
+                       [{"secondary_y": False}, {"secondary_y": False}]]
+            )
+            
+            # 执行时间比较
+            for model_name in model_names:
+                times = [results[shape]['avg_time_ms'] for shape in input_shapes[0] for results in [comparison[model_name]]]
+                fig.add_trace(
+                    go.Bar(x=input_shapes[0], y=times, name=model_name),
+                    row=1, col=1
+                )
+            
+            # 吞吐量比较
+            for model_name in model_names:
+                throughput = [results[shape]['throughput_ops'] for shape in input_shapes[0] for results in [comparison[model_name]]]
+                fig.add_trace(
+                    go.Scatter(x=input_shapes[0], y=throughput, mode='lines+markers', name=model_name),
+                    row=1, col=2
+                )
+            
+            # 内存使用比较
+            for model_name in model_names:
+                memory = [results[shape]['memory_usage_mb'] for shape in input_shapes[0] for results in [comparison[model_name]]]
+                fig.add_trace(
+                    go.Bar(x=input_shapes[0], y=memory, name=model_name),
+                    row=2, col=1
+                )
+            
+            # 加速比比较
+            baseline_name = model_names[0]
+            for model_name in model_names[1:]:
+                speedup = [results[shape].get('speedup_vs_baseline', 1.0) for shape in input_shapes[0] for results in [comparison[model_name]]]
+                fig.add_trace(
+                    go.Scatter(x=input_shapes[0], y=speedup, mode='lines+markers', name=f"{model_name} vs {baseline_name}"),
+                    row=2, col=2
+                )
+            
+            # 更新布局
+            fig.update_layout(
+                title_text="Model Performance Benchmark Report",
+                showlegend=True,
+                height=800
+            )
+            
+            # 保存HTML文件
+            pyo.plot(fig, filename=output_file, auto_open=False)
+            return output_file
+            
+        except ImportError:
+            print("Plotly not available. Skipping benchmark report.")
+            return ""
+```
+
+### 8.5.4 日志工具 (logger.py)
+```python
+# ngo/utils/logger.py
+import logging
+import sys
+import os
+from datetime import datetime
+from typing import Optional, Dict, Any
+from pathlib import Path
+
+class NGOLogger:
+    """NGO日志工具"""
+    
+    def __init__(self, name: str = "ngo", level: int = logging.INFO):
+        self.name = name
+        self.level = level
+        self.logger = self._setup_logger()
+    
+    def _setup_logger(self) -> logging.Logger:
+        """设置日志器"""
+        logger = logging.getLogger(self.name)
+        logger.setLevel(self.level)
+        
+        # 避免重复添加处理器
+        if logger.handlers:
+            return logger
+        
+        # 创建格式化器
+        formatter = logging.Formatter(
+            '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+        )
+        
+        # 控制台处理器
+        console_handler = logging.StreamHandler(sys.stdout)
+        console_handler.setLevel(self.level)
+        console_handler.setFormatter(formatter)
+        logger.addHandler(console_handler)
+        
+        # 文件处理器
+        log_dir = Path("logs")
+        log_dir.mkdir(exist_ok=True)
+        
+        log_file = log_dir / f"{self.name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
+        file_handler = logging.FileHandler(log_file)
+        file_handler.setLevel(self.level)
+        file_handler.setFormatter(formatter)
+        logger.addHandler(file_handler)
+        
+        return logger
+    
+    def debug(self, message: str, **kwargs):
+        """调试日志"""
+        self.logger.debug(message, **kwargs)
+    
+    def info(self, message: str, **kwargs):
+        """信息日志"""
+        self.logger.info(message, **kwargs)
+    
+    def warning(self, message: str, **kwargs):
+        """警告日志"""
+        self.logger.warning(message, **kwargs)
+    
+    def error(self, message: str, **kwargs):
+        """错误日志"""
+        self.logger.error(message, **kwargs)
+    
+    def critical(self, message: str, **kwargs):
+        """严重错误日志"""
+        self.logger.critical(message, **kwargs)
+    
+    def log_optimization_step(self, step_name: str, graph_stats: Dict[str, Any], 
+                            execution_time: float, **kwargs):
+        """记录优化步骤"""
+        message = f"Optimization Step: {step_name}"
+        details = {
+            'execution_time': execution_time,
+            'graph_stats': graph_stats,
+            **kwargs
+        }
+        self.info(message, extra={'details': details})
+    
+    def log_performance_metrics(self, metrics: Dict[str, Any], **kwargs):
+        """记录性能指标"""
+        message = "Performance Metrics"
+        self.info(message, extra={'metrics': metrics, **kwargs})
+    
+    def log_error(self, error: Exception, context: Optional[Dict[str, Any]] = None):
+        """记录错误信息"""
+        error_info = {
+            'error_type': type(error).__name__,
+            'error_message': str(error),
+            'context': context or {}
+        }
+        self.error(f"Error occurred: {error_info}")
+
+class OptimizationLogger:
+    """优化过程专用日志工具"""
+    
+    def __init__(self, base_logger: Optional[NGOLogger] = None):
+        self.base_logger = base_logger or NGOLogger("ngo_optimization")
+        self.optimization_history = []
+    
+    def start_optimization(self, model_name: str, input_shape: tuple):
+        """开始优化记录"""
+        self.optimization_history.append({
+            'model_name': model_name,
+            'input_shape': input_shape,
+            'start_time': datetime.now(),
+            'steps': []
+        })
+        
+        self.base_logger.info(f"Starting optimization for model: {model_name}")
+        self.base_logger.info(f"Input shape: {input_shape}")
+    
+    def log_step(self, step_name: str, execution_time: float, 
+                 graph_stats: Dict[str, Any], success: bool = True):
+        """记录优化步骤"""
+        if not self.optimization_history:
+            raise ValueError("No optimization session started")
+        
+        step_info = {
+            'step_name': step_name,
+            'execution_time': execution_time,
+            'graph_stats': graph_stats,
+            'success': success,
+            'timestamp': datetime.now()
+        }
+        
+        self.optimization_history[-1]['steps'].append(step_info)
+        
+        status = "SUCCESS" if success else "FAILED"
+        self.base_logger.log_optimization_step(step_name, graph_stats, execution_time, status=status)
+    
+    def end_optimization(self, success: bool = True):
+        """结束优化记录"""
+        if not self.optimization_history:
+            return
+        
+        session = self.optimization_history[-1]
+        session['end_time'] = datetime.now()
+        session['duration'] = (session['end_time'] - session['start_time']).total_seconds()
+        session['success'] = success
+        
+        total_steps = len(session['steps'])
+        successful_steps = len([s for s in session['steps'] if s['success']])
+        
+        self.base_logger.info(f"Optimization completed: {'SUCCESS' if success else 'FAILED'}")
+        self.base_logger.info(f"Total duration: {session['duration']:.2f}s")
+        self.base_logger.info(f"Steps: {successful_steps}/{total_steps} successful")
+    
+    def get_optimization_summary(self) -> Dict[str, Any]:
+        """获取优化摘要"""
+        if not self.optimization_history:
+            return {}
+        
+        latest_session = self.optimization_history[-1]
+        
+        return {
+            'model_name': latest_session['model_name'],
+            'input_shape': latest_session['input_shape'],
+            'duration': latest_session['duration'],
+            'success': latest_session['success'],
+            'total_steps': len(latest_session['steps']),
+            'successful_steps': len([s for s in latest_session['steps'] if s['success']]),
+            'steps': [
+                {
+                    'name': step['step_name'],
+                    'execution_time': step['execution_time'],
+                    'success': step['success']
+                }
+                for step in latest_session['steps']
+            ]
+        }
+    
+    def export_optimization_log(self, output_file: str) -> str:
+        """导出优化日志"""
+        import json
+        
+        log_data = {
+            'optimization_sessions': self.optimization_history,
+            'export_time': datetime.now().isoformat()
+        }
+        
+        with open(output_file, 'w') as f:
+            json.dump(log_data, f, indent=2, default=str)
+        
+        return output_file
+
+# 全局日志实例
+logger = NGOLogger("ngo")
+optimization_logger = OptimizationLogger(logger)
+```
+
+### 8.5.5 性能分析工具 (profiler.py)
+```python
+# ngo/utils/profiler.py
+import cProfile
+import pstats
+import time
+import threading
+from typing import Dict, List, Any, Optional, Callable
+from contextlib import contextmanager
+import psutil
+import torch
+
+class NGOProfiler:
+    """NGO性能分析工具"""
+    
+    def __init__(self):
+        self.profiles = {}
+        self.current_profile = None
+    
+    def start_profiling(self, name: str):
+        """开始性能分析"""
+        self.current_profile = {
+            'name': name,
+            'start_time': time.time(),
+            'start_memory': psutil.Process().memory_info().rss / 1024 / 1024,  # MB
+            'profiler': cProfile.Profile()
+        }
+        self.current_profile['profiler'].enable()
+    
+    def end_profiling(self) -> Dict[str, Any]:
+        """结束性能分析"""
+        if not self.current_profile:
+            return {}
+        
+        # 停止分析器
+        self.current_profile['profiler'].disable()
+        
+        # 计算统计信息
+        stats = pstats.Stats(self.current_profile['profiler'])
+        stats.sort_stats('cumulative')
+        
+        # 获取内存使用情况
+        end_memory = psutil.Process().memory_info().rss / 1024 / 1024
+        memory_usage = end_memory - self.current_profile['start_memory']
+        
+        # 创建结果
+        result = {
+            'name': self.current_profile['name'],
+            'duration': time.time() - self.current_profile['start_time'],
+            'memory_usage_mb': memory_usage,
+            'total_calls': stats.total_calls,
+            'primitive_calls': stats.prim_calls,
+            'total_time': stats.total_tt,
+            'top_functions': self._get_top_functions(stats, 10)
+        }
+        
+        # 保存结果
+        self.profiles[self.current_profile['name']] = result
+        self.current_profile = None
+        
+        return result
+    
+    @contextmanager
+    def profile(self, name: str):
+        """上下文管理器形式的性能分析"""
+        self.start_profiling(name)
+        try:
+            yield
+        finally:
+            result = self.end_profiling()
+            logger.info(f"Profile '{name}' completed in {result['duration']:.4f}s")
+    
+    def _get_top_functions(self, stats: pstats.Stats, limit: int) -> List[Dict[str, Any]]:
+        """获取最耗时的函数"""
+        functions = []
+        for func, (cc, nc, tt, ct, callers) in stats.stats.items():
+            if len(functions) >= limit:
+                break
+            functions.append({
+                'function': f"{func[2]}:{func[1]}({func[0]})",
+                'calls': nc,
+                'total_time': tt,
+                'cumulative_time': ct
+            })
+        return functions
+    
+    def get_profile_summary(self, name: str) -> Dict[str, Any]:
+        """获取性能分析摘要"""
+        return self.profiles.get(name, {})
+    
+    def compare_profiles(self, names: List[str]) -> Dict[str, Any]:
+        """比较多个性能分析结果"""
+        profiles = {name: self.profiles.get(name) for name in names}
+        
+        comparison = {}
+        for name, profile in profiles.items():
+            if profile:
+                comparison[name] = {
+                    'duration': profile['duration'],
+                    'memory_usage': profile['memory_usage_mb'],
+                    'total_calls': profile['total_calls'],
+                    'total_time': profile['total_time']
+                }
+        
+        return comparison
+    
+    def export_profile_stats(self, name: str, output_file: str) -> str:
+        """导出性能分析统计"""
+        if name not in self.profiles:
+            return ""
+        
+        profile = self.profiles[name]
+        stats = pstats.Stats(profile['profiler'])
+        
+        # 保存统计信息到文件
+        stats.dump_stats(output_file)
+        
+        return output_file
+
+class MemoryProfiler:
+    """内存分析工具"""
+    
+    def __init__(self):
+        self.memory_snapshots = []
+    
+    def take_snapshot(self, name: str):
+        """拍摄内存快照"""
+        process = psutil.Process()
+        memory_info = process.memory_info()
+        
+        snapshot = {
+            'name': name,
+            'timestamp': time.time(),
+            'rss': memory_info.rss / 1024 / 1024,  # MB
+            'vms': memory_info.vms / 1024 / 1024,  # MB
+            'percent': process.memory_percent()
+        }
+        
+        if torch.cuda.is_available():
+            snapshot['cuda_memory'] = torch.cuda.memory_allocated() / 1024 / 1024  # MB
+            snapshot['cuda_cached'] = torch.cuda.memory_reserved() / 1024 / 1024  # MB
+        
+        self.memory_snapshots.append(snapshot)
+    
+    def get_memory_usage(self) -> Dict[str, float]:
+        """获取当前内存使用情况"""
+        process = psutil.Process()
+        memory_info = process.memory_info()
+        
+        usage = {
+            'rss_mb': memory_info.rss / 1024 / 1024,
+            'vms_mb': memory_info.vms / 1024 / 1024,
+            'percent': process.memory_percent()
+        }
+        
+        if torch.cuda.is_available():
+            usage['cuda_memory_mb'] = torch.cuda.memory_allocated() / 1024 / 1024
+            usage['cuda_cached_mb'] = torch.cuda.memory_reserved() / 1024 / 1024
+        
+        return usage
+    
+    def get_memory_timeline(self) -> List[Dict[str, Any]]:
+        """获取内存使用时间线"""
+        return self.memory_snapshots.copy()
+    
+    def analyze_memory_growth(self) -> Dict[str, Any]:
+        """分析内存增长"""
+        if len(self.memory_snapshots) < 2:
+            return {}
+        
+        first = self.memory_snapshots[0]
+        last = self.memory_snapshots[-1]
+        
+        return {
+            'initial_rss_mb': first['rss'],
+            'final_rss_mb': last['rss'],
+            'rss_growth_mb': last['rss'] - first['rss'],
+            'growth_percent': (last['rss'] - first['rss']) / first['rss'] * 100 if first['rss'] > 0 else 0,
+            'duration': last['timestamp'] - first['timestamp']
+        }
+
+class TimingProfiler:
+    """时间分析工具"""
+    
+    def __init__(self):
+        self.timings = {}
+        self.current_timings = {}
+    
+    def start_timing(self, name: str):
+        """开始计时"""
+        self.current_timings[name] = time.time()
+    
+    def end_timing(self, name: str) -> float:
+        """结束计时"""
+        if name not in self.current_timings:
+            return 0.0
+        
+        elapsed = time.time() - self.current_timings[name]
+        del self.current_timings[name]
+        
+        if name not in self.timings:
+            self.timings[name] = []
+        self.timings[name].append(elapsed)
+        
+        return elapsed
+    
+    @contextmanager
+    def time_it(self, name: str):
+        """上下文管理器形式的计时"""
+        self.start_timing(name)
+        try:
+            yield
+        finally:
+            elapsed = self.end_timing(name)
+            logger.debug(f"Timing '{name}': {elapsed:.4f}s")
+    
+    def get_timing_stats(self, name: str) -> Dict[str, float]:
+        """获取计时统计"""
+        if name not in self.timings:
+            return {}
+        
+        times = self.timings[name]
+        return {
+            'count': len(times),
+            'total_time': sum(times),
+            'average_time': sum(times) / len(times),
+            'min_time': min(times),
+            'max_time': max(times)
+        }
+    
+    def get_all_timing_stats(self) -> Dict[str, Dict[str, float]]:
+        """获取所有计时统计"""
+        return {name: self.get_timing_stats(name) for name in self.timings.keys()}
+    
+    def reset_timings(self):
+        """重置计时"""
+        self.timings.clear()
+        self.current_timings.clear()
+
+# 全局分析器实例
+profiler = NGOProfiler()
+memory_profiler = MemoryProfiler()
+timing_profiler = TimingProfiler()
+```
 
 ## 9. 交付物清单
 ### 9.1 代码交付物
@@ -2693,6 +3954,672 @@ profiler.disable()
 stats = pstats.Stats(profiler)
 stats.sort_stats('cumulative')
 stats.print_stats(10)
+```
+
+## 8.6 示例代码实现
+
+本节提供了完整的示例代码，展示了如何使用NGO框架进行各种图优化任务。这些示例涵盖了基础使用、高级优化、模型适配和可视化等方面，为开发者提供了实用的参考实现。所有示例都使用了8.5节中实现的工具类，展示了工具类的实际应用场景。
+
+### 8.6.1 基础使用示例
+
+#### 基本图优化示例
+```python
+# examples/basic_optimization.py
+"""
+基础图优化示例
+演示如何使用NGO进行基本的图优化操作
+"""
+
+import torch
+import torch.nn as nn
+from ngo.core.optimizer import NGOOptimizer
+from ngo.utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+class SimpleModel(nn.Module):
+    """简单的测试模型"""
+    def __init__(self):
+        super().__init__()
+        self.linear1 = nn.Linear(10, 20)
+        self.relu = nn.ReLU()
+        self.linear2 = nn.Linear(20, 5)
+    
+    def forward(self, x):
+        x = self.linear1(x)
+        x = self.relu(x)
+        x = self.linear2(x)
+        return x
+
+def main():
+    # 创建模型
+    model = SimpleModel()
+    
+    # 创建优化器
+    optimizer = NGOOptimizer()
+    
+    # 编译模型
+    logger.info("开始编译模型...")
+    compiled_model = optimizer.compile(model)
+    
+    # 测试推理
+    input_data = torch.randn(1, 10)
+    logger.info("执行推理...")
+    with torch.no_grad():
+        output = compiled_model(input_data)
+    
+    logger.info(f"输出形状: {output.shape}")
+    logger.info("优化完成!")
+
+if __name__ == "__main__":
+    main()
+```
+
+#### 自定义Pass示例
+```python
+# examples/custom_pass.py
+"""
+自定义Pass示例
+演示如何创建和注册自定义优化Pass
+"""
+
+import torch
+import torch.nn as nn
+from torch.fx import Graph, Node
+from ngo.core.pass_manager import PassManager, Pass
+from ngo.utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+class ReLUConvFusionPass(Pass):
+    """ReLU-Conv融合Pass"""
+    
+    def __init__(self):
+        super().__init__("relu_conv_fusion")
+    
+    def run(self, graph: Graph) -> bool:
+        """执行Pass"""
+        modified = False
+        
+        # 遍历所有节点
+        for node in list(graph.nodes):
+            if (node.op == 'call_function' and 
+                node.target == torch.relu and
+                len(node.users) == 1):
+                
+                # 获取下一个节点
+                next_node = list(node.users)[0]
+                
+                if (next_node.op == 'call_function' and 
+                    next_node.target.__name__ == 'conv2d'):
+                    
+                    # 创建融合节点
+                    with graph.inserting_after(next_node):
+                        fused_node = graph.call_function(
+                            self.fused_relu_conv,
+                            (node.args[0],) + next_node.args[1:],
+                            next_node.kwargs
+                        )
+                        
+                        # 替换原始节点
+                        next_node.replace_all_uses_with(fused_node)
+                        graph.erase_node(node)
+                        graph.erase_node(next_node)
+                        modified = True
+        
+        return modified
+    
+    def fused_relu_conv(self, x, *args, **kwargs):
+        """ReLU-Conv融合函数"""
+        return torch.conv2d(torch.relu(x), *args, **kwargs)
+
+def main():
+    # 创建测试模型
+    model = nn.Sequential(
+        nn.Conv2d(3, 32, 3),
+        nn.ReLU(),
+        nn.Conv2d(32, 64, 3),
+        nn.ReLU()
+    )
+    
+    # 创建Pass管理器
+    pass_manager = PassManager()
+    
+    # 注册自定义Pass
+    pass_manager.register_pass(ReLUConvFusionPass())
+    
+    # 创建优化器
+    from ngo.core.optimizer import NGOOptimizer
+    optimizer = NGOOptimizer()
+    optimizer.pass_manager = pass_manager
+    
+    # 编译模型
+    logger.info("开始编译模型...")
+    compiled_model = optimizer.compile(model)
+    
+    logger.info("自定义Pass编译完成!")
+
+if __name__ == "__main__":
+    main()
+```
+
+### 8.6.2 高级优化示例
+
+#### Pattern匹配和替换示例
+```python
+# examples/pattern_matching.py
+"""
+Pattern匹配示例
+演示如何使用Pattern匹配系统进行子图替换
+"""
+
+import torch
+import torch.nn as nn
+from torch.fx import GraphModule
+from ngo.pattern.matcher import PatternMatcher
+from ngo.pattern.replacer import PatternReplacer
+from ngo.utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+class AttentionPattern:
+    """注意力机制Pattern"""
+    
+    def __init__(self):
+        self.pattern_name = "attention"
+    
+    def match(self, graph: GraphModule) -> list:
+        """匹配注意力模式"""
+        matches = []
+        
+        # 查找QKV计算模式
+        for node in graph.graph.nodes:
+            if (node.op == 'call_function' and 
+                node.target.__name__ == 'linear'):
+                
+                # 检查是否有后续的注意力计算
+                for user in node.users:
+                    if self._is_attention_computation(user):
+                        matches.append({
+                            'qkv_node': node,
+                            'attention_node': user,
+                            'pattern': 'attention'
+                        })
+        
+        return matches
+    
+    def _is_attention_computation(self, node) -> bool:
+        """判断是否为注意力计算"""
+        # 简化的注意力计算检测
+        return (node.op == 'call_function' and 
+                'attention' in node.target.__name__.lower())
+
+class AttentionReplacer:
+    """注意力替换器"""
+    
+    def __init__(self):
+        self.replacer_name = "attention_replacer"
+    
+    def replace(self, graph: GraphModule, match: dict) -> bool:
+        """替换注意力计算为优化版本"""
+        qkv_node = match['qkv_node']
+        attention_node = match['attention_node']
+        
+        # 创建优化后的注意力节点
+        with graph.graph.inserting_after(attention_node):
+            optimized_node = graph.graph.call_function(
+                self.optimized_attention,
+                (qkv_node.args[0],),
+                attention_node.kwargs
+            )
+            
+            # 替换原始节点
+            attention_node.replace_all_uses_with(optimized_node)
+            graph.graph.erase_node(attention_node)
+        
+        return True
+    
+    def optimized_attention(self, x, **kwargs):
+        """优化后的注意力函数"""
+        # 这里实现优化后的注意力计算
+        # 可以使用AscendC或其他优化实现
+        return torch.nn.functional.scaled_dot_product_attention(
+            x, x, x, **kwargs
+        )
+
+def main():
+    # 创建测试模型
+    class AttentionModel(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.q_proj = nn.Linear(512, 512)
+            self.k_proj = nn.Linear(512, 512)
+            self.v_proj = nn.Linear(512, 512)
+        
+        def forward(self, x):
+            q = self.q_proj(x)
+            k = self.k_proj(x)
+            v = self.v_proj(x)
+            
+            # 注意力计算
+            attn = torch.matmul(q, k.transpose(-2, -1))
+            attn = torch.softmax(attn, dim=-1)
+            output = torch.matmul(attn, v)
+            
+            return output
+    
+    model = AttentionModel()
+    
+    # 创建Pattern匹配器
+    matcher = PatternMatcher()
+    matcher.register_pattern(AttentionPattern())
+    
+    # 创建替换器
+    replacer = PatternReplacer()
+    replacer.register_replacer(AttentionReplacer())
+    
+    # 创建优化器
+    from ngo.core.optimizer import NGOOptimizer
+    optimizer = NGOOptimizer()
+    optimizer.pattern_matcher = matcher
+    optimizer.pattern_replacer = replacer
+    
+    # 编译模型
+    logger.info("开始编译模型...")
+    compiled_model = optimizer.compile(model)
+    
+    # 测试推理
+    input_data = torch.randn(1, 128, 512)
+    with torch.no_grad():
+        output = compiled_model(input_data)
+    
+    logger.info(f"输出形状: {output.shape}")
+    logger.info("Pattern匹配优化完成!")
+
+if __name__ == "__main__":
+    main()
+```
+
+#### 性能分析示例
+```python
+# examples/performance_analysis.py
+"""
+性能分析示例
+演示如何使用NGO的性能分析工具
+"""
+
+import torch
+import torch.nn as nn
+import time
+import psutil
+from ngo.core.optimizer import NGOOptimizer
+from ngo.utils.metrics import PerformanceMetrics
+from ngo.utils.profiler import Profiler
+from ngo.utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+class BenchmarkModel(nn.Module):
+    """基准测试模型"""
+    def __init__(self):
+        super().__init__()
+        self.embed = nn.Embedding(10000, 512)
+        self.transformer = nn.TransformerEncoder(
+            nn.TransformerEncoderLayer(
+                d_model=512, 
+                nhead=8, 
+                dim_feedforward=2048
+            ),
+            num_layers=6
+        )
+        self.classifier = nn.Linear(512, 10)
+    
+    def forward(self, x):
+        x = self.embed(x)
+        x = x.transpose(0, 1)
+        x = self.transformer(x)
+        x = x.transpose(0, 1)
+        x = x.mean(dim=1)
+        x = self.classifier(x)
+        return x
+
+def run_benchmark(model, input_data, num_runs=100):
+    """运行基准测试"""
+    metrics = PerformanceMetrics()
+    profiler = Profiler()
+    
+    # 预热
+    with torch.no_grad():
+        for _ in range(10):
+            _ = model(input_data)
+    
+    # 内存分析
+    memory_before = psutil.Process().memory_info().rss / 1024 / 1024
+    
+    # 性能测试
+    with profiler.profile("benchmark"):
+        metrics.start_session("benchmark")
+        
+        for i in range(num_runs):
+            start_time = time.time()
+            
+            with torch.no_grad():
+                output = model(input_data)
+            
+            end_time = time.time()
+            
+            metrics.record_metric(
+                "inference_time",
+                end_time - start_time,
+                {"iteration": i}
+            )
+        
+        metrics.end_session()
+    
+    memory_after = psutil.Process().memory_info().rss / 1024 / 1024
+    
+    # 输出结果
+    logger.info("=== 性能分析结果 ===")
+    logger.info(f"总运行时间: {profiler.get_duration('benchmark'):.4f}s")
+    logger.info(f"内存使用: {memory_after - memory_before:.2f}MB")
+    logger.info(f"平均推理时间: {metrics.get_average('inference_time'):.4f}s")
+    logger.info(f"最大推理时间: {metrics.get_max('inference_time'):.4f}s")
+    logger.info(f"最小推理时间: {metrics.get_min('inference_time'):.4f}s")
+    
+    return metrics
+
+def compare_optimization():
+    """比较优化前后的性能"""
+    model = BenchmarkModel()
+    input_data = torch.randint(0, 10000, (32, 128))
+    
+    logger.info("=== 原始模型性能 ===")
+    original_metrics = run_benchmark(model, input_data)
+    
+    # 优化模型
+    logger.info("=== 优化模型性能 ===")
+    optimizer = NGOOptimizer()
+    optimized_model = optimizer.compile(model)
+    optimized_metrics = run_benchmark(optimized_model, input_data)
+    
+    # 比较结果
+    logger.info("=== 性能对比 ===")
+    original_time = original_metrics.get_average('inference_time')
+    optimized_time = optimized_metrics.get_average('inference_time')
+    
+    speedup = original_time / optimized_time
+    logger.info(f"加速比: {speedup:.2f}x")
+    logger.info(f"性能提升: {((speedup - 1) * 100):.2f}%")
+
+if __name__ == "__main__":
+    compare_optimization()
+```
+
+### 8.6.3 模型适配示例
+
+#### 推荐模型适配示例
+```python
+# examples/recommendation_model.py
+"""
+推荐模型适配示例
+演示如何为推荐模型使用NGO优化
+"""
+
+import torch
+import torch.nn as nn
+from torchrec import EmbeddingBagCollection
+from ngo.core.optimizer import NGOOptimizer
+from ngo.utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+class DLRM(nn.Module):
+    """Deep Learning Recommendation Model"""
+    def __init__(self, num_features, embedding_dim, hidden_dims):
+        super().__init__()
+        
+        # Embedding层
+        self.embeddings = nn.ModuleList([
+            nn.EmbeddingBag(10000, embedding_dim, mode='sum')
+            for _ in range(num_features)
+        ])
+        
+        # Dense网络
+        layers = []
+        input_dim = num_features * embedding_dim
+        for hidden_dim in hidden_dims:
+            layers.extend([
+                nn.Linear(input_dim, hidden_dim),
+                nn.ReLU(),
+                nn.Dropout(0.2)
+            ])
+            input_dim = hidden_dim
+        layers.append(nn.Linear(input_dim, 1))
+        
+        self.dense = nn.Sequential(*layers)
+    
+    def forward(self, categorical_features, numerical_features=None):
+        # 处理类别特征
+        embedded_features = []
+        for i, embedding in enumerate(self.embeddings):
+            embedded = embedding(categorical_features[:, i])
+            embedded_features.append(embedded)
+        
+        # 拼接特征
+        if numerical_features is not None:
+            all_features = torch.cat(
+                embedded_features + [numerical_features], dim=1
+            )
+        else:
+            all_features = torch.cat(embedded_features, dim=1)
+        
+        # Dense网络
+        output = self.dense(all_features)
+        return output.sigmoid()
+
+class DLRMOptimizer(NGOOptimizer):
+    """DLRM专用优化器"""
+    
+    def __init__(self):
+        super().__init__()
+        self.setup_dlrm_specific_optimizations()
+    
+    def setup_dlrm_specific_optimizations(self):
+        """设置DLRM特定优化"""
+        # 注册DLRM特定的Pass
+        from ngo.passes.embedding_optimization import EmbeddingOptimizationPass
+        from ngo.passes.feature_interaction import FeatureInteractionPass
+        
+        self.pass_manager.register_pass(EmbeddingOptimizationPass())
+        self.pass_manager.register_pass(FeatureInteractionPass())
+        
+        # 注册DLRM Pattern
+        from ngo.patterns.dlrm_patterns import DLRMEmbeddingPattern
+        from ngo.patterns.dlrm_patterns import DLRMInteractionPattern
+        
+        self.pattern_matcher.register_pattern(DLRMEmbeddingPattern())
+        self.pattern_matcher.register_pattern(DLRMInteractionPattern())
+
+def prepare_dlrm_data():
+    """准备DLRM训练数据"""
+    batch_size = 1024
+    num_features = 26
+    
+    # 模拟类别特征
+    categorical_features = torch.randint(0, 10000, (batch_size, num_features))
+    
+    # 模拟数值特征
+    numerical_features = torch.randn(batch_size, 13)
+    
+    # 模拟标签
+    labels = torch.randint(0, 2, (batch_size, 1)).float()
+    
+    return categorical_features, numerical_features, labels
+
+def train_dlrm_model():
+    """训练DLRM模型"""
+    # 创建模型
+    model = DLRM(
+        num_features=26,
+        embedding_dim=128,
+        hidden_dims=[512, 256, 128]
+    )
+    
+    # 创建优化器
+    optimizer = DLRMOptimizer()
+    
+    # 编译模型
+    logger.info("编译DLRM模型...")
+    compiled_model = optimizer.compile(model)
+    
+    # 准备数据
+    categorical_features, numerical_features, labels = prepare_dlrm_data()
+    
+    # 训练循环
+    criterion = nn.BCELoss()
+    optimizer = torch.optim.Adam(compiled_model.parameters(), lr=0.001)
+    
+    logger.info("开始训练...")
+    compiled_model.train()
+    
+    for epoch in range(10):
+        # 前向传播
+        outputs = compiled_model(categorical_features, numerical_features)
+        loss = criterion(outputs, labels)
+        
+        # 反向传播
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        
+        if epoch % 2 == 0:
+            logger.info(f"Epoch {epoch}, Loss: {loss.item():.4f}")
+    
+    logger.info("训练完成!")
+
+if __name__ == "__main__":
+    train_dlrm_model()
+```
+
+### 8.6.4 可视化示例
+
+#### 图可视化示例
+```python
+# examples/graph_visualization.py
+"""
+图可视化示例
+演示如何使用NGO的可视化工具
+"""
+
+import torch
+import torch.nn as nn
+from ngo.core.optimizer import NGOOptimizer
+from ngo.utils.visualization import GraphVisualizer
+from ngo.utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+class VisualizationModel(nn.Module):
+    """可视化测试模型"""
+    def __init__(self):
+        super().__init__()
+        self.conv1 = nn.Conv2d(3, 32, 3)
+        self.conv2 = nn.Conv2d(32, 64, 3)
+        self.pool = nn.AdaptiveAvgPool2d((1, 1))
+        self.fc = nn.Linear(64, 10)
+    
+    def forward(self, x):
+        x = torch.relu(self.conv1(x))
+        x = torch.relu(self.conv2(x))
+        x = self.pool(x)
+        x = x.view(x.size(0), -1)
+        x = self.fc(x)
+        return x
+
+def visualize_computation_graph():
+    """可视化计算图"""
+    # 创建模型
+    model = VisualizationModel()
+    
+    # 创建优化器
+    optimizer = NGOOptimizer()
+    
+    # 获取计算图
+    graph_model = torch.fx.symbolic_trace(model)
+    
+    # 创建可视化器
+    visualizer = GraphVisualizer()
+    
+    # 生成静态图
+    logger.info("生成静态图...")
+    static_graph_path = visualizer.render_graph(
+        graph_model.graph, 
+        output_name="computation_graph",
+        format="png"
+    )
+    logger.info(f"静态图已保存到: {static_graph_path}")
+    
+    # 生成交互式图
+    logger.info("生成交互式图...")
+    interactive_graph_path = visualizer.create_interactive_graph(
+        graph_model.graph,
+        output_file="interactive_graph.html"
+    )
+    logger.info(f"交互式图已保存到: {interactive_graph_path}")
+    
+    # 生成优化前后对比图
+    logger.info("生成优化前后对比图...")
+    optimized_model = optimizer.compile(model)
+    
+    # 保存可视化结果
+    comparison_path = visualizer.create_comparison_graph(
+        graph_model.graph,
+        optimized_model.graph,
+        output_name="optimization_comparison"
+    )
+    logger.info(f"对比图已保存到: {comparison_path}")
+
+def visualize_performance_metrics():
+    """可视化性能指标"""
+    from ngo.utils.metrics import PerformanceMetrics
+    import matplotlib.pyplot as plt
+    
+    # 创建性能指标收集器
+    metrics = PerformanceMetrics()
+    
+    # 模拟性能数据
+    for i in range(100):
+        metrics.record_metric("latency", 0.1 + 0.05 * torch.rand(1).item())
+        metrics.record_metric("memory", 100 + 50 * torch.rand(1).item())
+    
+    # 生成性能报告
+    report_path = metrics.generate_report("performance_report")
+    logger.info(f"性能报告已保存到: {report_path}")
+    
+    # 生成图表
+    fig, axes = plt.subplots(2, 1, figsize=(10, 8))
+    
+    # 延迟分布
+    latencies = metrics.get_metric_values("latency")
+    axes[0].hist(latencies, bins=20, alpha=0.7, color='blue')
+    axes[0].set_title('Latency Distribution')
+    axes[0].set_xlabel('Latency (ms)')
+    axes[0].set_ylabel('Frequency')
+    
+    # 内存使用
+    memory_usage = metrics.get_metric_values("memory")
+    axes[1].plot(memory_usage, color='green')
+    axes[1].set_title('Memory Usage Over Time')
+    axes[1].set_xlabel('Iteration')
+    axes[1].set_ylabel('Memory (MB)')
+    
+    plt.tight_layout()
+    plt.savefig('performance_metrics.png')
+    logger.info("性能指标图已保存到: performance_metrics.png")
+
+if __name__ == "__main__":
+    visualize_computation_graph()
+    visualize_performance_metrics()
 ```
 
 ## 11. 总结
