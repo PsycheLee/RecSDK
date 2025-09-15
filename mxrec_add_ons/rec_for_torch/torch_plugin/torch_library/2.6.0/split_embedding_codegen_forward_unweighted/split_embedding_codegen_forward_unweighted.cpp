@@ -19,7 +19,7 @@ using tensor_list = std::vector<at::Tensor>;
 using Tensor = at::Tensor;
 using namespace at;
 
-void copy_gm_to_gm(void* source_hbm_ptr, // output
+void copy_gm_to_gm(void* source_memory_ptr, // output
                    const std::vector<torch::Tensor>& target_tensors, // 梯度表
                    torch::Tensor size, // unique_offsets_size
                    torch::Tensor grad_accumulate_offsets_size)
@@ -50,7 +50,7 @@ void copy_gm_to_gm(void* source_hbm_ptr, // output
         aclError ret = aclrtMemcpy(
             tensor_ptr + grad_accumulate_offset,
             size_bytes,
-            reinterpret_cast<char*>(source_hbm_ptr) + offset,
+            reinterpret_cast<char*>(source_memory_ptr) + offset,
             size_bytes,
             ACL_MEMCPY_DEVICE_TO_DEVICE);
         if (ret != ACL_SUCCESS) {
