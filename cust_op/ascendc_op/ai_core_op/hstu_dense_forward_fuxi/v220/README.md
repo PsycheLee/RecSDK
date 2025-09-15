@@ -112,7 +112,7 @@ source /usr/local/Ascend/ascend-toolkit/set_env.sh
 ### 编译torch适配层SO
 将RecSDK/cust_op/framework/torch_plugin/torch_library目录上传至目标环境；<br>
 进入torch_library/2.6.0/common目录；<br>
-执行`build build_ops.sh`命令完成torch适配层编译；<br>
+执行`bash build_ops.sh`命令完成torch适配层编译；<br>
 
 ### 执行样例
 将RecSDK/examples/ops/torch/hstu_dense_forward_fuxi目录上传至目标环境，并进入目录；<br>
