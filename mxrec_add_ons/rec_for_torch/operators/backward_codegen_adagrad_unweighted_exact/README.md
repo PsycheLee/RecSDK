@@ -52,6 +52,11 @@ b) 算子参数说明：
 * momentum1_uvm: 预留参数不支持配置;
 * momentum1_placements: 预留参数不支持配置;
 * momentum1_offsets: 预留参数不支持配置;
+* unique_offsets: 每张表去重后的偏移量，可选参数;
+* unique_ids: 稀疏表查表的索引值，可选参数;
+* unique_inverse: 查询表的索引对应的unique_ids位置，可选参数;
+* table_offsets: 多步梯度累积中稀疏表的偏移量;
+* indice_size_cumsum: 每张表的查表索引个数累加和，可选参数；
 
 * max_D: 表中最大的Embedding Dim;
 * total_hash_size_bits: hash表size和的int值用多少位bit表示;
@@ -66,6 +71,7 @@ b) 算子参数说明：
 * use_homogeneous_placements: 预留参数不支持配置;
 * eps: adagrad的eps;
 * learning_rate: 学习率;
+* use_optimize: 是否做优化器更新，不做梯度累积或者梯度累积最后一步默认为True,梯度累积过程中为False;
 
 c) 算子约束说明：
 
@@ -171,6 +177,11 @@ b) 算子参数说明：
 * momentum2_uvm: 预留参数不支持配置;
 * momentum2_placements: 预留参数不支持配置;
 * momentum2_offsets: 预留参数不支持配置;
+* unique_offsets: 每张表去重后的偏移量，可选参数;
+* unique_ids: 稀疏表查表的索引值，可选参数;
+* unique_inverse: 查询表的索引对应的unique_ids位置，可选参数;
+* table_offsets: 多步梯度累积中稀疏表的偏移量;
+* indice_size_cumsum: 每张表的查表索引个数累加和，可选参数；
 
 
 * max_D: 表中最大的Embedding Dim;
@@ -190,6 +201,7 @@ b) 算子参数说明：
 * beta2
 * iter
 * weight_decay
+* use_optimize: 是否做优化器更新，不做梯度累积或者梯度累积最后一步默认为True,梯度累积过程中为False;
 
 c) 算子约束说明：
 
