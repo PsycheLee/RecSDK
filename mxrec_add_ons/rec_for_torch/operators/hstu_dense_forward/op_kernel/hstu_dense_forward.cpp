@@ -70,17 +70,9 @@ extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q, GM_ADDR k, G
     }
 #else
     if (TILING_KEY_IS(0)) {
-        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<half>>(args);
+        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<DTYPE_Q>>(args);
     } else if (TILING_KEY_IS(1)) {
-        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<bfloat16_t>>(args);
-    } else if (TILING_KEY_IS(2)) {
-        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<float>>(args);
-    } else if (TILING_KEY_IS(3)) {
-        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<half>>(args);
-    } else if (TILING_KEY_IS(4)) {
-        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<bfloat16_t>>(args);
-    } else if (TILING_KEY_IS(5)) {
-        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<float>>(args);
+        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<DTYPE_Q>>(args);
     }
 #endif
 }
