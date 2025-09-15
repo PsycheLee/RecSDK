@@ -1,0 +1,65 @@
+From 28b6c52fc68fb63f30c21e5294a0ec19e9b693b9 Mon Sep 17 00:00:00 2001
+From: liangrenhao <liangrenhao1@huawei.com>
+Date: Mon, 15 Sep 2025 11:16:45 +0800
+Subject: [PATCH] update to npu
+
+Signed-off-by: liangrenhao <liangrenhao1@huawei.com>
+---
+ deepctr_torch/layers/core.py      | 1 +
+ deepctr_torch/models/basemodel.py | 1 +
+ tests/utils.py                    | 8 +++++++-
+ 3 files changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/deepctr_torch/layers/core.py b/deepctr_torch/layers/core.py
+index 717bd7e..3e7c5c5 100644
+--- a/deepctr_torch/layers/core.py
++++ b/deepctr_torch/layers/core.py
+@@ -3,6 +3,7 @@ import math
+ import torch
+ import torch.nn as nn
+ import torch.nn.functional as F
++import torch_npu
+ 
+ from .activation import activation_layer
+ 
+diff --git a/deepctr_torch/models/basemodel.py b/deepctr_torch/models/basemodel.py
+index cd36340..4e51658 100644
+--- a/deepctr_torch/models/basemodel.py
++++ b/deepctr_torch/models/basemodel.py
+@@ -15,6 +15,7 @@ import torch
+ import torch.nn as nn
+ import torch.nn.functional as F
+ import torch.utils.data as Data
++import torch_npu
+ from sklearn.metrics import *
+ from torch.utils.data import DataLoader
+ from tqdm import tqdm
+diff --git a/tests/utils.py b/tests/utils.py
+index 28f3010..0707c19 100644
+--- a/tests/utils.py
++++ b/tests/utils.py
+@@ -9,6 +9,12 @@ from deepctr_torch.inputs import SparseFeat, DenseFeat, VarLenSparseFeat
+ 
+ SAMPLE_SIZE = 64
+ 
++from torch.serialization import add_safe_globals
++from deepctr_troch.models.ifm import IFM
++from torch.nn.models.container import ModuleDict
++
++add_safe_globals([IFM])
++add_safe_globals([ModuleDict])
+ 
+ def gen_sequence(dim, max_len, sample_size):
+     return np.array([np.random.randint(0, dim, max_len) for _ in range(sample_size)]), np.random.randint(1, max_len + 1,
+@@ -172,7 +178,7 @@ def check_model(model, model_name, x, y, check_model_io=True):
+ 
+ 
+ def get_device(use_cuda=True):
+-    device = 'cpu'
++    device = 'npu'
+     if use_cuda and torch.cuda.is_available():
+         print('cuda ready...')
+         device = 'cuda:0'
+-- 
+2.28.0.windows.1
+
