@@ -491,6 +491,9 @@ public:
         auto maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
         auto siluScale = ctx->saved_data["siluScale"].toDouble();
         auto layout = ctx->saved_data["layout"].toStringRef();
+        auto numContext = ctx->saved_data["numContext"].toInt();
+        auto numTarget = ctx->saved_data["numTarget"].toInt();
+        auto targetGroupSize = ctx->saved_data["targetGroupSize"].toInt();
 
         bool hasSeqOffset = ctx->saved_data["hasSeqOffset"].toBool();
         std::vector<int64_t> seqOffsetVec;
@@ -500,15 +503,17 @@ public:
             seqOffset = at::IntArrayRef(seqOffsetVec);
         }
 
-        auto resultTuple = hstu_dense_backward_impl_npu(grad, q, k, v, mask, attnBias, layout, maskType,
-                                                        maxSeqLen, siluScale, seqOffset, 0, 0, 0);
-        
+        auto resultTuple = hstu_dense_backward_impl_npu(grad, q, k, v, mask, attnBias, layout, maskType, maxSeqLen,
+                                                        siluScale, seqOffset, numContext, numTarget, targetGroupSize);
+
         if (attnBias.defined()) {
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
-                    std::get<3>(resultTuple), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor() };
+                    std::get<3>(resultTuple), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), 
+                    at::Tensor(), at::Tensor(), at::Tensor()};
         } else {
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
-                    at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor() };
+                    at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), 
+                    at::Tensor(), at::Tensor(), at::Tensor()};
         }
     }
 };
