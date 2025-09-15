@@ -57,48 +57,52 @@ at::Tensor hstu_paged_forward_impl_npu(
     const at::Tensor& q,
     const at::Tensor& k,
     const at::Tensor& v,
-    const c10::optional<at::Tensor>& kv_cache,
+    const at::Tensor& kv_cache,
     const c10::optional<at::Tensor>& mask,
     const c10::optional<at::Tensor>& attnBias,
     const int64_t maskType,
     const int64_t maxSeqLen,
     const int64_t maxSeqLenK,
     const double siluScale,
-    const c10::optional<at::Tensor>& seqOffset,
-    const c10::optional<at::Tensor>& seqOffsetK,
-    const c10::optional<at::Tensor>& seqOffsetT,
-    const c10::optional<at::Tensor>& Page_offsets,
-    const c10::optional<at::Tensor>& Page_ids,
-    const c10::optional<at::Tensor>& Last_page_len)
+    const at::Tensor& seqOffset,
+    const at::Tensor& seqOffsetK,
+    const at::Tensor& seqOffsetT,
+    const at::Tensor& Page_offsets,
+    const at::Tensor& Page_ids,
+    const at::Tensor& Last_page_len,
+    const at::Tensor& num_target)
 {
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
-    auto acSeqOffset = c10::value_or_else(seqOffset, [] { return at::Tensor(); });
-    auto acSeqOffsetK = c10::value_or_else(seqOffsetK, [] { return at::Tensor(); });
-    TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
+    auto acSeqOffset = seqOffset;
+    auto acSeqOffsetK = seqOffsetK;
+    auto acseqOffsetT = seqOffsetT;
+    TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffsetq params error should have at least two element.");
     TORCH_CHECK(acSeqOffsetK.size(0) >= CONST_2, "acSeqOffsetK params error should have at least two element.");
+    TORCH_CHECK(acseqOffsetT.size(0) >= CONST_2, "acseqOffsetT params error should have at least two element.");
 
     auto denseQ = q.contiguous();
     auto denseK = k.contiguous();
     auto denseV = v.contiguous();
     auto denseBias = c10::value_or_else(attnBias, [] { return at::Tensor(); });
     auto maskNpu = c10::value_or_else(mask, [] { return at::Tensor(); });
-    auto acseqOffsetT = c10::value_or_else(seqOffsetT, [] { return at::Tensor(); });
-    auto pageOffsets = c10::value_or_else(Page_offsets, [] { return at::Tensor(); });
-    auto pageIds = c10::value_or_else(Page_ids, [] { return at::Tensor(); });
-    auto lastPageLen = c10::value_or_else(Last_page_len, [] { return at::Tensor(); });
-    auto kvCacheNpu = c10::value_or_else(kv_cache, [] { return at::Tensor(); });
+    auto pageOffsets = Page_offsets;
+    auto pageIds = Page_ids;
+    auto lastPageLen = Last_page_len;
+    auto kvCacheNpu = kv_cache;
+    auto numTarget = num_target;
 
-    TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN, "maxSeqLen expect in [1, 20480], but value is ",
+    TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN, "maxSeqLenq expect in [1, 20480], but value is ",
                 maxSeqLen);
+    TORCH_CHECK(maxSeqLenK >= MIN_SEQ_LEN && maxSeqLenK <= MAX_SEQ_LEN, "maxSeqLenK expect in [1, 20480], but value is ",
+                maxSeqLenK);
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
 
     auto attnOutput = at::empty_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
     const auto _numContext = at::Tensor();
-    const auto _numTarget = at::Tensor();
-    const auto _target_group_size = int();
+    const auto _actarget_group_size = int();
 
     const char *layout = "jagged";
     EXEC_NPU_CMD(aclnnHstuDenseForward,
@@ -115,13 +119,13 @@ at::Tensor hstu_paged_forward_impl_npu(
                  pageIds,
                  lastPageLen,
                  _numContext,
-                 _numTarget,
+                 numTarget,
                  maskType,
                  maxSeqLen,
                  realSiluScale,
                  layout,
                  maxSeqLenK,
-                 _target_group_size,
+                 _actarget_group_size,
                  attnOutput);
     return attnOutput;
 }
@@ -129,10 +133,10 @@ at::Tensor hstu_paged_forward_impl_npu(
 // 注册算子到mxrec
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
-    m.def("hstu_paged(Tensor q, Tensor k, Tensor v, Tensor? kv_cahce=None, Tensor? mask=None, Tensor? attnBias=None, \
-           int maskType=0, int maxSeqLen=0, int maxSeqLenK=0, float siluScale=0.0, Tensor? seqOffset=None, \
-           Tensor? seqOffsetK=None, Tensor? seqOffsetT=None, Tensor? Page_offsets=None, Tensor? Page_ids=None, \
-           Tensor? Last_page_len=None) -> Tensor");
+    m.def("hstu_paged(Tensor q, Tensor k, Tensor v, Tensor kv_cahce=None, Tensor? mask=None, Tensor? attnBias=None, \
+           int maskType=0, int maxSeqLen=0, int maxSeqLenK=0, float siluScale=0.0, Tensor seqOffset=None, \
+           Tensor seqOffsetK=None, Tensor seqOffsetT=None, Tensor Page_offsets=None, Tensor Page_ids=None, \
+           Tensor Last_page_len=None, Tensor num_target=None) -> Tensor");
 }
 // 将算子名称映射到具体实现
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)

@@ -62,13 +62,13 @@ at::Tensor hstu_varlen_forward_impl_npu(const at::Tensor& q,
                                         const int64_t maxSeqLen,
                                         const int64_t maxSeqLenK,
                                         const double siluScale,
-                                        const c10::optional<at::Tensor>& seqOffset,
-                                        const c10::optional<at::Tensor>& seqOffsetK)
+                                        const at::Tensor& seqOffset,
+                                        const at::Tensor& seqOffsetK)
 {
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
-    auto acSeqOffset = c10::value_or_else(seqOffset, [] { return at::Tensor(); });
-    auto acSeqOffsetK = c10::value_or_else(seqOffsetK, [] { return at::Tensor(); });
+    auto acSeqOffset = seqOffset;
+    auto acSeqOffsetK = seqOffsetK;
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
     TORCH_CHECK(acSeqOffsetK.size(0) >= CONST_2, "acSeqOffsetK params error should have at least two element.");
 
@@ -80,6 +80,8 @@ at::Tensor hstu_varlen_forward_impl_npu(const at::Tensor& q,
 
     TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN, "maxSeqLen expect in [1, 20480], but value is ",
                 maxSeqLen);
+    TORCH_CHECK(maxSeqLenK >= MIN_SEQ_LEN && maxSeqLenK <= MAX_SEQ_LEN, "maxSeqLenK expect in [1, 20480], but value is ",
+                maxSeqLenK);
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
 
     auto attnOutput = at::empty_like(denseQ);
@@ -92,7 +94,8 @@ at::Tensor hstu_varlen_forward_impl_npu(const at::Tensor& q,
     const auto _lastPageLen = at::Tensor();
     const auto _numContext = at::Tensor();
     const auto _numTarget = at::Tensor();
-    const auto _target_group_size = int();
+    const auto _actarget_group_size = int();
+
     const char *layout = "jagged";
     EXEC_NPU_CMD(aclnnHstuDenseForward,
                  denseQ,
@@ -114,7 +117,7 @@ at::Tensor hstu_varlen_forward_impl_npu(const at::Tensor& q,
                  realSiluScale,
                  layout,
                  maxSeqLenK,
-                 _target_group_size,
+                 _actarget_group_size,
                  attnOutput);
     return attnOutput;
 }
@@ -123,8 +126,8 @@ at::Tensor hstu_varlen_forward_impl_npu(const at::Tensor& q,
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
     m.def("hstu_varlen(Tensor q, Tensor k, Tensor v, Tensor? mask=None, Tensor? attnBias=None, \
-           int maskType=0, int maxSeqLen=0, int maxSeqLenK=0, float siluScale=0.0, Tensor? seqOffset=None, \
-           Tensor? seqOffsetK=None) -> Tensor");
+           int maskType=0, int maxSeqLen=0, int maxSeqLenK=0, float siluScale=0.0, Tensor seqOffset=None, \
+           Tensor seqOffsetK=None) -> Tensor");
 }
 // 将算子名称映射到具体实现
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)

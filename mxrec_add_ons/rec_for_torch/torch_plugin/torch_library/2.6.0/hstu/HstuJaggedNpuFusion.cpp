@@ -62,14 +62,14 @@ at::Tensor hstu_jagged_forward_impl_npu(
     const int64_t maskType,
     const int64_t maxSeqLen,
     const double siluScale,
-    const c10::optional<at::Tensor>& seqOffset,
+    const at::Tensor& seqOffset,
     const c10::optional<at::Tensor>& num_context,
     const c10::optional<at::Tensor>& num_target,
-    const int64_t target_group_size)
+    const c10::optional<int64_t>& target_group_size)
 {
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
-    auto acSeqOffset = c10::value_or_else(seqOffset, [] {return at::Tensor(); });
+    auto acSeqOffset = seqOffset;
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
 
     auto denseQ = q.contiguous();
@@ -79,6 +79,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
     auto maskNpu = c10::value_or_else(mask, [] {return at::Tensor(); });
     auto numContext = c10::value_or_else(num_context, [] {return at::Tensor(); });
     auto numTarget = c10::value_or_else(num_target, [] {return at::Tensor(); });
+    auto actarget_group_size = target_group_size.value_or(0);
 
     TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN,
                 "maxSeqLen expect in [1, 20480], but value is ", maxSeqLen);
@@ -118,7 +119,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
                  realSiluScale,
                  layout,
                  maxSeqLenK,
-                 target_group_size,
+                 actarget_group_size,
                  attnOutput);
     return attnOutput;
 }
@@ -133,21 +134,22 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
     const int64_t maskType,
     const int64_t maxSeqLen,
     const double siluScale,
-    const c10::optional<at::Tensor>& seqOffset,
+    const at::Tensor& seqOffset,
     const c10::optional<at::Tensor>& num_context,
     const c10::optional<at::Tensor>& num_target,
-    const int64_t target_group_size)
+    const c10::optional<int64_t>& target_group_size)
 {
     constexpr int dim = 3;
     TORCH_CHECK(grad.dim() == dim, "The grad should be 3D in jagged layout");
 
-    auto acSeqOffset = seqOffset.value_or(at::Tensor());
+    auto acSeqOffset = seqOffset;
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
 
     auto acAttnBias = attnBias.value_or(at::Tensor());
     auto acMask = mask.value_or(at::Tensor());
     auto acNum_context = num_context.value_or(at::Tensor());
     auto acNum_target = num_target.value_or(at::Tensor());
+    auto actarget_group_size = target_group_size.value_or(0);
 
     auto denseGrad = grad.contiguous();
     auto denseQ = q.contiguous();
@@ -198,8 +200,8 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
                  maskType,
                  maxSeqLen,
                  realSiluScale,
-                 seqOffset,
-                 target_group_size,
+                 acSeqOffset,
+                 actarget_group_size,
                  qGradOutput,
                  kGradOutput,
                  vGradOutput,
@@ -216,11 +218,11 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
     m.def("hstu_jagged(Tensor q, Tensor k, Tensor v, Tensor? mask=None, Tensor? attnBias=None, \
-           int maskType=0, int maxSeqLen=0, float siluScale=0.0, Tensor? seqOffset=None, \
-           Tensor? num_context=None, Tensor? num_target=None, int target_group_size=0) -> Tensor");
+           int maskType=0, int maxSeqLen=0, float siluScale=0.0, Tensor seqOffset=None, \
+           Tensor? num_context=None, Tensor? num_target=None, int? target_group_size=0) -> Tensor");
     m.def("hstu_jagged_backward(Tensor grad, Tensor q, Tensor k, Tensor v, Tensor? mask=None, Tensor? attnBias=None, \
-           int maskType=0, int maxSeqLen=0, float siluScale=0.0, Tensor? seqOffset=None, Tensor? num_context=None, \
-           Tensor? num_target=None, int target_group_size=0) -> (Tensor, Tensor, Tensor, Tensor)");
+           int maskType=0, int maxSeqLen=0, float siluScale=0.0, Tensor seqOffset=None, Tensor? num_context=None, \
+           Tensor? num_target=None, int? target_group_size=0) -> (Tensor, Tensor, Tensor, Tensor)");
 }
 //将算子名称映射到具体实现
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
@@ -240,26 +242,20 @@ public:
                               const int64_t maskType,
                               const int64_t maxSeqLen,
                               const double siluScale,
-                              const c10::optional<at::Tensor>& seqOffset,
+                              const at::Tensor& seqOffset,
                               const c10::optional<at::Tensor>& num_context,
                               const c10::optional<at::Tensor>& num_target,
-                              const int64_t target_group_size)
+                              const c10::optional<int64_t>& target_group_size)
     {
         at::AutoDispatchBelowADInplaceOrView guard;
 
         ctx->save_for_backward({ q, k, v, mask.value_or(at::Tensor()), attnBias.value_or(at::Tensor()),
-                                num_context.value_or(at::Tensor()), num_target.value_or(at::Tensor()), seqOffset.value_or(at::Tensor()) });
+                                num_context.value_or(at::Tensor()), num_target.value_or(at::Tensor()), seqOffset});
 
         ctx->saved_data["maskType"] = maskType;
         ctx->saved_data["maxSeqLen"] = maxSeqLen;
         ctx->saved_data["siluScale"] = siluScale;
-        ctx->saved_data["target_group_size"] = target_group_size;
-
-        if (seqOffset.has_value()) {
-            ctx->saved_data["hasSeqOffset"] = true;
-        } else {
-            ctx->saved_data["hasSeqOffset"] = false;
-        }
+        ctx->saved_data["target_group_size"] = target_group_size.value_or(0);
 
         return hstu_jagged_forward_impl_npu(q, k, v, mask, attnBias, maskType,
                                             maxSeqLen, siluScale, seqOffset,
@@ -284,8 +280,6 @@ public:
         auto maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
         auto siluScale = ctx->saved_data["siluScale"].toDouble();
         auto target_group_size = ctx->saved_data["target_group_size"].toInt();
-
-        bool hasSeqOffset = ctx->saved_data["hasSeqOffset"].toBool();
 
         auto resultTuple = hstu_jagged_backward_impl_npu(grad, q, k, v, mask, attnBias, maskType,
                                                          maxSeqLen, siluScale, seqOffset,
@@ -313,10 +307,10 @@ at::Tensor hstu_jagged_autograd(const at::Tensor& q,
                                 const int64_t maskType,
                                 const int64_t maxSeqLen,
                                 const double siluScale,
-                                const c10::optional<at::Tensor>& seqOffset,
+                                const at::Tensor& seqOffset,
                                 const c10::optional<at::Tensor>& num_context,
                                 const c10::optional<at::Tensor>& num_target,
-                                const int64_t target_group_size)
+                                const c10::optional<int64_t>& target_group_size)
 {
     return HstuJaggedNpuFusion::apply(q, k, v, mask, attnBias, maskType,
                                       maxSeqLen, siluScale, seqOffset,
