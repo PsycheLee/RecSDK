@@ -62,7 +62,6 @@ at::Tensor hstu_jagged_forward_impl_npu(
     const int64_t maskType,
     const int64_t maxSeqLen,
     const double siluScale,
-    const std::string layout,
     const c10::optional<at::Tensor>& seqOffset,
     const c10::optional<at::Tensor>& num_context,
     const c10::optional<at::Tensor>& num_target,
@@ -89,14 +88,16 @@ at::Tensor hstu_jagged_forward_impl_npu(
     auto attnOutput = at::empty_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
-    const auto _acSeqOffsetK = at::Tensor();
+    const auto acSeqOffsetK = acSeqOffset;
+    const auto maxSeqLenK = maxSeqLen;
+
     const auto _acseqOffsetT = at::Tensor();
     const auto _kvCacheNpu = at::Tensor();
     const auto _pageOffsets = at::Tensor();
     const auto _pageIds = at::Tensor();
     const auto _lastPageLen = at::Tensor();
-    const auto _maxSeqLenK = int();
 
+    const char *layout = "jagged";
     EXEC_NPU_CMD(aclnnHstuDenseForward,
                  denseQ,
                  denseK,
@@ -104,7 +105,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
                  maskNpu,
                  denseBias,
                  acSeqOffset,
-                 _acSeqOffsetK,
+                 acSeqOffsetK,
                  _acseqOffsetT,
                  _kvCacheNpu,
                  _pageOffsets,
@@ -116,7 +117,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
                  maxSeqLen,
                  realSiluScale,
                  layout,
-                 _maxSeqLenK,
+                 maxSeqLenK,
                  target_group_size,
                  attnOutput);
     return attnOutput;
@@ -132,7 +133,6 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
     const int64_t maskType,
     const int64_t maxSeqLen,
     const double siluScale,
-    const std::string layout,
     const c10::optional<at::Tensor>& seqOffset,
     const c10::optional<at::Tensor>& num_context,
     const c10::optional<at::Tensor>& num_target,
@@ -184,6 +184,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
         attnBiasGradOutput = at::Tensor();
     }
 
+    const char *layout = "jagged";
     EXEC_NPU_CMD(aclnnHstuDenseBackward,
                  denseGrad,
                  denseQ,
@@ -215,10 +216,10 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
     m.def("hstu_jagged(Tensor q, Tensor k, Tensor v, Tensor? mask=None, Tensor? attnBias=None, \
-           int maskType=0, int maxSeqLen=0, float siluScale=0.0, str layout=\"jagged\", Tensor? seqOffset=None, \
+           int maskType=0, int maxSeqLen=0, float siluScale=0.0, Tensor? seqOffset=None, \
            Tensor? num_context=None, Tensor? num_target=None, int target_group_size=0) -> Tensor");
     m.def("hstu_jagged_backward(Tensor grad, Tensor q, Tensor k, Tensor v, Tensor? mask=None, Tensor? attnBias=None, \
-           int maskType=0, int maxSeqLen=0, float siluScale=0.0, str layout=\"jagged\", Tensor? seqOffset=None, Tensor? num_context=None, \
+           int maskType=0, int maxSeqLen=0, float siluScale=0.0, Tensor? seqOffset=None, Tensor? num_context=None, \
            Tensor? num_target=None, int target_group_size=0) -> (Tensor, Tensor, Tensor, Tensor)");
 }
 //将算子名称映射到具体实现

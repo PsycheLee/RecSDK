@@ -62,7 +62,6 @@ at::Tensor hstu_dense_forward_impl_npu(
     const int64_t maskType,
     const int64_t maxSeqLen,
     const double siluScale,
-    const std::string layout,
     const c10::optional<at::Tensor>& seqOffset)
 {
     TORCH_CHECK(q.dim() == CONST_4, "The q should be 4D in dense layout");
@@ -91,7 +90,7 @@ at::Tensor hstu_dense_forward_impl_npu(
     const auto _maxSeqLenK = int();
     const auto _target_group_size = int();
 
-
+    const char *layout = "normal";
     EXEC_NPU_CMD(aclnnHstuDenseForward,
                  denseQ,
                  denseK,
@@ -127,7 +126,6 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     const int64_t maskType,
     const int64_t maxSeqLen,
     const double siluScale,
-    const std::string layout,
     const c10::optional<at::Tensor>& seqOffset)
 {
     constexpr int dim = 4;
@@ -142,7 +140,6 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     auto denseV = v.contiguous();
     auto denseAttnBias = acAttnBias.contiguous();
     auto denseMask = acMask.contiguous();
-
 
     uint32_t batchSize = denseGrad.size(0); // 0 means index 0
     uint32_t seqLen = denseGrad.size(1); // 1 means index 1
@@ -171,6 +168,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     auto _denseNum_target = at::Tensor();
     auto _target_group_size = int();
 
+    const char *layout = "normal";
     EXEC_NPU_CMD(aclnnHstuDenseBackward,
                  denseGrad,
                  denseQ,
@@ -198,9 +196,9 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
     m.def("hstu_dense(Tensor q, Tensor k, Tensor v, Tensor? mask=None, Tensor? attnBias=None, \
-           int maskType=0, int maxSeqLen=0, float siluScale=0.0, str layout=\"normal\", Tensor? seqOffset=None) -> Tensor");
+           int maskType=0, int maxSeqLen=0, float siluScale=0.0, Tensor? seqOffset=None) -> Tensor");
     m.def("hstu_dense_backward(Tensor grad, Tensor q, Tensor k, Tensor v, Tensor? mask, Tensor? attnBias, \
-           int maskType=0, int maxSeqLen=0, float siluScale=0.0, str layout=\"normal\", Tensor? seqOffset=None) -> (Tensor, Tensor, \
+           int maskType=0, int maxSeqLen=0, float siluScale=0.0, Tensor? seqOffset=None) -> (Tensor, Tensor, \
            Tensor, Tensor)");
 }
 //将算子名称映射到具体实现
