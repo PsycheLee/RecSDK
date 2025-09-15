@@ -5,7 +5,7 @@
 
 模型参考的开源链接为 https://github.com/franckLRH/DeepCTR-Torch
 
-克隆源码并固定版本为:Commits on Apr 30, 2024，提交的SHA-1 hash值（提交ID）：4a2cbc8adbdb4565d854a9977ee7b53175c0bc7c
+克隆源码并固定版本为:Commits on Oct 21 2022，提交的SHA-1 hash值（提交ID）：f6854257b1fc29caab655ce72c6b5528b7432574
 
 验证运行的算力平台：Atlas A2系列产品
 ## 软件配套说明
