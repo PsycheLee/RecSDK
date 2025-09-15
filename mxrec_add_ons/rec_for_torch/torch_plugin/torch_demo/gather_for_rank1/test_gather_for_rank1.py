@@ -20,7 +20,7 @@ import pytest
 import torch
 import torch_npu
 import numpy as np
-
+import numpy
 torch.npu.config.allow_internal_format = False
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
