@@ -47,10 +47,10 @@ cp ../deepctr_npu.patch ./ && git apply deepctr_npu.patch
 ## 运行模型
 运行IFM模型：
 ```bash
-ptest tests/models/IFM_test.py
+pytest tests/models/IFM_test.py
 ```
 
 运行Sharedbottom模型：
 ```bash
-ptest tests/models/multitask/SharedBottom_test.py
+pytest tests/models/multitask/SharedBottom_test.py
 ```

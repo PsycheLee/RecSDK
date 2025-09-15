@@ -11,7 +11,7 @@ index 717bd7e..3e7c5c5 100644
  from .activation import activation_layer
  
 diff --git a/deepctr_torch/models/basemodel.py b/deepctr_torch/models/basemodel.py
-index cd36340..4e51658 100644
+index cd36340..3c4d351 100644
 --- a/deepctr_torch/models/basemodel.py
 +++ b/deepctr_torch/models/basemodel.py
 @@ -15,6 +15,7 @@ import torch
@@ -22,6 +22,49 @@ index cd36340..4e51658 100644
  from sklearn.metrics import *
  from torch.utils.data import DataLoader
  from tqdm import tqdm
+@@ -349,6 +350,42 @@ class BaseModel(nn.Module):
+                 y_pred = model(x).cpu().data.numpy()  # .squeeze()
+                 pred_ans.append(y_pred)
+ 
++         # perf code
++        experimental_config = torch_npu.profiler._ExperimentalConfig(
++            export_type=[
++                torch_npu.profiler.ExportType.Text,
++                torch_npu.profiler.ExportType.Db
++                ],
++            profiler_level=torch_npu.profiler.ProfilerLevel.Level1,
++            msprof_tx=False,
++            aic_metrics=torch_npu.profiler.AiCMetrics.AiCoreNone,
++            l2_cache=False,
++            op_attr=False,
++            data_simplification=False,
++            record_op_args=False,
++            gc_detect_threshold=None
++        )
++
++        steps = 10
++        with torch_npu.profiler.profile(
++            activities=[
++                torch_npu.profiler.ProfilerActivity.CPU,
++                torch_npu.profiler.ProfilerActivity.NPU
++                ],
++            schedule=torch_npu.profiler.schedule(wait=3, warmup=0, active=1, repeat=1, skip_first=1),
++            on_trace_ready=torch_npu.profiler.tensorboard_trace_handler("./result"),
++            record_shapes=False,
++            profile_memory=False,
++            with_stack=False,
++            with_modules=False,
++            with_flops=False,
++            experimental_config=experimental_config) as prof:
++            print("profiling start...")
++            for step in range(steps):
++                for _, x_test in enumerate(test_loader):
++                    x = x_test[0].to(self.device).float()
++                    y_pred = model(x).cpu().data.numpy()
++                prof.step()
+         return np.concatenate(pred_ans).astype("float64")
+ 
+     def input_from_feature_columns(self, X, feature_columns, embedding_dict, support_dense=True):
 diff --git a/tests/utils.py b/tests/utils.py
 index 28f3010..149cea1 100644
 --- a/tests/utils.py
