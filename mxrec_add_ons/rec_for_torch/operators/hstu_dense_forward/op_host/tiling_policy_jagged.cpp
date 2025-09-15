@@ -33,8 +33,6 @@ constexpr bool JAGGED_TASK_ASSIGN_DEBUG = false;
 #include <chrono>
 #endif
 
-constexpr uint32_t CONST_2 = 2;
-
 namespace HstuDenseForward {
 
 REGISTER_POLICY(LAYOUT_TYPE::JAGGED, std::make_shared<TilingPolicyJagged>());

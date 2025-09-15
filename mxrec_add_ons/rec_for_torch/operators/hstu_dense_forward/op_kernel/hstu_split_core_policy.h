@@ -29,7 +29,7 @@ using namespace AscendC;
 
 namespace HstuDenseForward {
 template <typename T>
-inline T CeilDiv(T dividend, T divisor)
+__aicore__ inline T CeilDiv(T dividend, T divisor)
 {
     if (divisor == 0) {
         return 0;
@@ -37,18 +37,31 @@ inline T CeilDiv(T dividend, T divisor)
     return (dividend + divisor - 1) / divisor;
 }
 
-template <CausalMaskT maskType, uint32_t coreNum, int64_t blockLen, int64_t batchSize, int64_t headNum, int64_t tgsize>
 class BlockTaskAssign {
 public:
-    __aicore__ inline BlockTaskAssign(GlobalTensor<int64_t> blockNumberGt, 
+    __aicore__ inline BlockTaskAssign(CausalMaskT maskType,
+                                      uint32_t coreNum,
+                                      int64_t blockLen,
+                                      int64_t batchSize,
+                                      int64_t headNum,
+                                      int64_t tgsize,
                                       GlobalTensor<int64_t> seqOffsetsGt,
                                       GlobalTensor<int64_t> numContextGt,
-                                      GlobalTensor<int64_t> numTargetGt)
+                                      GlobalTensor<int64_t> numTargetGt,
+                                      GlobalTensor<int64_t> blockNumberGt)
     {
+        this->maskType = maskType;
+        this->coreNum = coreNum;
+        this->blockLen = blockLen;
+        this->batchSize = batchSize;
+        this->headNum = headNum;
+        this->tgsize = tgsize;
         this->seqOffsetsGt = seqOffsetsGt;
-        this->blockNumberGt = blockNumberGt;
         this->numContextGt = numContextGt;
         this->numTargetGt = numTargetGt;
+
+        this->blockNumberGt = blockNumberGt;
+        this->bxn = batchSize * headNum;
     }
 
     __aicore__ inline void Compute()
@@ -104,7 +117,7 @@ private:
     __aicore__ inline uint32_t ComputeSeqTaskNum(int64_t seqlen, int64_t numBlk, int64_t numCtx, int64_t numTg)
     {
         uint32_t seqTaskNum;
-        if constexpr (maskType == CausalMaskT::MASK_TRIL) {
+        if (maskType == CausalMaskT::MASK_TRIL) {
             seqTaskNum = numBlk * (numBlk + 1) / 2;
             if (numCtx > 0) {
                 seqTaskNum += CeilDiv(seqlen - numTg, blockLen) - 1;  // -1避免重复计算
@@ -119,7 +132,7 @@ private:
     {
         initFlag = true;
         // 得到batch的第一个Q block对应的计算量
-        if constexpr (maskType == CausalMaskT::MASK_TRIL) {
+        if (maskType == CausalMaskT::MASK_TRIL) {
             uint32_t taskNum = 1;
             int64_t batch = batchId / headNum;
             int64_t numCtx = numContextGt.GetValue(batch);
@@ -136,7 +149,7 @@ private:
 
     __aicore__ inline void UpdateTaskNum(uint32_t& taskNum, bool& initFlag)
     {
-        if constexpr (maskType != CausalMaskT::MASK_TRIL) {
+        if (maskType != CausalMaskT::MASK_TRIL) {
             return;
         }
         if (initFlag) {
@@ -146,12 +159,19 @@ private:
         taskNum++;
     }
 
+    CausalMaskT maskType;
+    uint32_t coreNum;
+    int64_t blockLen;
+    int64_t batchSize;
+    int64_t headNum;
+    int64_t tgsize;
+    uint32_t bxn;  // 总序列数
+
     GlobalTensor<int64_t> seqOffsetsGt;
     GlobalTensor<int64_t> numContextGt;
     GlobalTensor<int64_t> numTargetGt;
     GlobalTensor<int64_t> blockNumberGt;
 
-    const uint32_t bxn = batchSize * headNum;  // 总序列数
 };
 }  // namespace HstuDenseForward
 #endif

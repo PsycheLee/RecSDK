@@ -52,7 +52,7 @@ namespace optiling {
     TILING_DATA_FIELD_DEF(float, siluScale);
     TILING_DATA_FIELD_DEF(int64_t, maxSeqLenq);
     TILING_DATA_FIELD_DEF(int64_t, maxSeqLenk);
-    TILING_DATA_FIELD_DEF(int64_t, target_group_size);
+    TILING_DATA_FIELD_DEF(int64_t, targetGroupSize);
 
     END_TILING_DATA_DEF;
     REGISTER_TILING_DATA_CLASS(HstuDenseForward, HstuDenseForwardTilingData)

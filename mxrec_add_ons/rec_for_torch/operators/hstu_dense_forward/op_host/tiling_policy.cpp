@@ -151,8 +151,8 @@ bool TilingPolicy::TilingAttribute(gert::TilingContext *context, optiling::HstuD
     const float *siluScale = attrs->GetAttrPointer<float>(INDEX_T::INDEX_2);
     OPS_CHECK_PTR_NULL(siluScale, return false);
 
-    const uint32_t *target_group_size = attrs->GetAttrPointer<uint32_t>(INDEX_T::INDEX_5);
-    OPS_CHECK_PTR_NULL(target_group_size, return false);
+    const uint32_t *targetGroupSize = attrs->GetAttrPointer<uint32_t>(INDEX_T::INDEX_5);
+    OPS_CHECK_PTR_NULL(targetGroupSize, return false);
 
     auto biasTensor = context->GetOptionalInputTensor(INDEX_T::INDEX_4);
     if (biasTensor == nullptr) {
@@ -166,7 +166,7 @@ bool TilingPolicy::TilingAttribute(gert::TilingContext *context, optiling::HstuD
     tiling.set_maxSeqLen(*maxSeqLen);
     tiling.set_maxSeqLenq(*maxSeqLen);
     tiling.set_maxSeqLenk(*maxSeqLenk);
-    tiling.set_target_group_size(*target_group_size);
+    tiling.set_targetGroupSize(*targetGroupSize);
     return true;
 }
 

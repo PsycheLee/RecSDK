@@ -369,8 +369,8 @@ template <typename qType>
 __aicore__ inline int
 HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *__restrict tilingDataPtr)
 {
-    int blockId = GetBlockIdx();
-    uint32_t coreNum = GetBlockNum() * GetTaskRation();
+    const int blockId = GetBlockIdx();
+    const uint32_t coreNum = GetBlockNum() * GetTaskRation();
     this->batchSize = this->xDim0;
     this->seqLen = this->xDim1;
     this->headNum = this->xDim2;
@@ -385,10 +385,10 @@ HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *_
     GlobalTensor<int64_t> numContextGt;
     GlobalTensor<int64_t> numTargetGt;
     
-    blockNumberGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->workspace), totalGtSize);
     seqOffsetsGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->seqOffsetQ), this->batchSize + 1);
     numContextGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->numContext), this->batchSize);
     numTargetGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->numTarget), this->batchSize);
+    blockNumberGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->workspace), totalGtSize);
     if (GetBlockIdx() == 0) {
         auto tmpLt = this->tmpBuff.template AllocTensor<int32_t>();
         auto dstLt = this->queOut.template AllocTensor<int64_t>();
@@ -397,7 +397,9 @@ HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *_
         Cast(dstLt, tmpLt, RoundMode::CAST_NONE, coreNum * 2);
         DataCopy(blockNumberGt[bxn], dstLt, coreNum * 2);
 
-        auto taskAssigner = BlockTaskAssign<this->maskType, coreNum, this->blockHeight, this->batchSize, this->headNum, this->targetGroupSize>(blockNumberGt, seqOffsetsGt, numContextGt, numTargetGt);
+        auto taskAssigner =
+            BlockTaskAssign(this->maskType, coreNum, this->blockHeight, this->batchSize, this->headNum,
+                            this->targetGroupSize, seqOffsetsGt, numContextGt, numTargetGt, blockNumberGt);
         taskAssigner.Compute();
 
         this->tmpBuff.template FreeTensor(tmpLt);
