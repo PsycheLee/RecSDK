@@ -221,27 +221,22 @@ public:
                               const int64_t maskType,
                               const int64_t maxSeqLen,
                               const double siluScale,
-                              const std::string layout,
                               const c10::optional<at::Tensor>& seqOffset)
     {
         at::AutoDispatchBelowADInplaceOrView guard;
-
         ctx->save_for_backward({ q, k, v, mask.value_or(at::Tensor()), attnBias.value_or(at::Tensor()), seqOffset.value_or(at::Tensor()) });
         ctx->saved_data["maskType"] = maskType;
         ctx->saved_data["maxSeqLen"] = maxSeqLen;
         ctx->saved_data["siluScale"] = siluScale;
-        ctx->saved_data["layout"] = layout;
 
         if (seqOffset.has_value()) {
-            //auto seqOffsetVec = seqOffset->vec();
-            //save_for_backward储存tensor
             ctx->saved_data["hasSeqOffset"] = true;
         } else {
             ctx->saved_data["hasSeqOffset"] = false;
         }
 
         return hstu_dense_forward_impl_npu(q, k, v, mask, attnBias, maskType,
-                                           maxSeqLen, siluScale, layout, seqOffset);
+                                           maxSeqLen, siluScale, seqOffset);
     }
 
     static tensor_list backward(AutogradContext *ctx, tensor_list grad_outputs)
@@ -259,20 +254,19 @@ public:
         auto maskType = ctx->saved_data["maskType"].toInt();
         auto maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
         auto siluScale = ctx->saved_data["siluScale"].toDouble();
-        auto layout = ctx->saved_data["layout"].toStringRef();
 
         bool hasSeqOffset = ctx->saved_data["hasSeqOffset"].toBool();
 
         auto resultTuple = hstu_dense_backward_impl_npu(grad, q, k, v, mask, attnBias, maskType,
-                                                        maxSeqLen, siluScale, layout, seqOffset);
+                                                        maxSeqLen, siluScale, seqOffset);
 
         if (attnBias.defined()) {
-            //返回q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale, layout, seqOffset的梯度
+            //返回q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale, seqOffset的梯度
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
-                    std::get<3>(resultTuple), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor() };
+                    std::get<3>(resultTuple), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor() };
         } else {
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
-                    at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor() };
+                    at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor() };
         }
     }
 };
@@ -286,11 +280,10 @@ at::Tensor hstu_dense_autograd(const at::Tensor& q,
                                const int64_t maskType,
                                const int64_t maxSeqLen,
                                const double siluScale,
-                               const std::string layout,
                                const c10::optional<at::Tensor>& seqOffset)
 {
     return HstuDenseNpuFusion::apply(q, k, v, mask, attnBias, maskType,
-                                     maxSeqLen, siluScale, layout, seqOffset);
+                                     maxSeqLen, siluScale, seqOffset);
 }
 
 //将算子入mxrec库，在test里调用

@@ -240,7 +240,6 @@ public:
                               const int64_t maskType,
                               const int64_t maxSeqLen,
                               const double siluScale,
-                              const std::string layout,
                               const c10::optional<at::Tensor>& seqOffset,
                               const c10::optional<at::Tensor>& num_context,
                               const c10::optional<at::Tensor>& num_target,
@@ -254,19 +253,16 @@ public:
         ctx->saved_data["maskType"] = maskType;
         ctx->saved_data["maxSeqLen"] = maxSeqLen;
         ctx->saved_data["siluScale"] = siluScale;
-        ctx->saved_data["layout"] = layout;
         ctx->saved_data["target_group_size"] = target_group_size;
 
         if (seqOffset.has_value()) {
-            //            auto seqOffsetVec = seqOffset->vec();
-            //            ctx->saved_data["seqOffset"] = seqOffsetVec;
             ctx->saved_data["hasSeqOffset"] = true;
         } else {
             ctx->saved_data["hasSeqOffset"] = false;
         }
 
         return hstu_jagged_forward_impl_npu(q, k, v, mask, attnBias, maskType,
-                                            maxSeqLen, siluScale, layout, seqOffset,
+                                            maxSeqLen, siluScale, seqOffset,
                                             num_context, num_target, target_group_size);
     }
 
@@ -287,24 +283,23 @@ public:
         auto maskType = ctx->saved_data["maskType"].toInt();
         auto maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
         auto siluScale = ctx->saved_data["siluScale"].toDouble();
-        auto layout = ctx->saved_data["layout"].toStringRef();
         auto target_group_size = ctx->saved_data["target_group_size"].toInt();
 
         bool hasSeqOffset = ctx->saved_data["hasSeqOffset"].toBool();
 
         auto resultTuple = hstu_jagged_backward_impl_npu(grad, q, k, v, mask, attnBias, maskType,
-                                                         maxSeqLen, siluScale, layout, seqOffset,
+                                                         maxSeqLen, siluScale, seqOffset,
                                                          num_context, num_target, target_group_size);
 
         // 返回梯度数量必须与前向输入参数数量一致
         if (attnBias.defined()) {
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
                     std::get<3>(resultTuple), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(),
-                    at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor() };
+                    at::Tensor(), at::Tensor(), at::Tensor() };
         } else {
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
                     at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(),
-                    at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor() };
+                    at::Tensor(), at::Tensor(), at::Tensor() };
         }
     }
 };
@@ -318,14 +313,13 @@ at::Tensor hstu_jagged_autograd(const at::Tensor& q,
                                 const int64_t maskType,
                                 const int64_t maxSeqLen,
                                 const double siluScale,
-                                const std::string layout,
                                 const c10::optional<at::Tensor>& seqOffset,
                                 const c10::optional<at::Tensor>& num_context,
                                 const c10::optional<at::Tensor>& num_target,
                                 const int64_t target_group_size)
 {
     return HstuJaggedNpuFusion::apply(q, k, v, mask, attnBias, maskType,
-                                      maxSeqLen, siluScale, layout, seqOffset,
+                                      maxSeqLen, siluScale, seqOffset,
                                       num_context, num_target, target_group_size);
 }
 //将算子入mxrec库，在test里调用

@@ -105,11 +105,11 @@ class TestHstuDenseDemo:
     def custom_op_exec(q, k, v, bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type, seq_offset):
         if enable_bias:
             output = torch.ops.mxrec.hstu_dense(
-                q, k, v, mask, bias, mask_type, max_seq_len, silu_scale, "normal", seq_offset
+                q, k, v, mask, bias, mask_type, max_seq_len, silu_scale, seq_offset
             )
         else:
             output = torch.ops.mxrec.hstu_dense(
-                q, k, v, mask, None, mask_type, max_seq_len, silu_scale, "normal", seq_offset
+                q, k, v, mask, None, mask_type, max_seq_len, silu_scale, seq_offset
             )
 
         torch.npu.synchronize()

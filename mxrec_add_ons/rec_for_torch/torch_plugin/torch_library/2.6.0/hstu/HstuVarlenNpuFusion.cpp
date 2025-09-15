@@ -112,6 +112,7 @@ at::Tensor hstu_varlen_forward_impl_npu(const at::Tensor& q,
                  maskType,
                  maxSeqLen,
                  realSiluScale,
+                 layout,
                  maxSeqLenK,
                  _target_group_size,
                  attnOutput);

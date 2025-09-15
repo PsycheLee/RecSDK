@@ -116,12 +116,12 @@ class TestHstuVarlenDemo:
 
         if enable_bias:
             output = torch.ops.mxrec.hstu_varlen(
-                q_npu, k_npu, v_npu, mask_npu, bias_npu, mask_type, max_seq_len, max_seq_len_k, silu_scale, "jagged",
+                q_npu, k_npu, v_npu, mask_npu, bias_npu, mask_type, max_seq_len, max_seq_len_k, silu_scale,
                 seq_offset, seq_offset_k
             )
         else:
             output = torch.ops.mxrec.hstu_varlen(
-                q_npu, k_npu, v_npu, mask_npu, None, mask_type, max_seq_len, max_seq_len_k, silu_scale, "jagged",
+                q_npu, k_npu, v_npu, mask_npu, None, mask_type, max_seq_len, max_seq_len_k, silu_scale,
                 seq_offset, seq_offset_k
             )
         torch.npu.synchronize()
