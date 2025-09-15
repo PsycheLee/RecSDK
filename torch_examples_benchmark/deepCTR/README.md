@@ -1,4 +1,13 @@
 # DeepCTR仓模型适配NPU
+## 适配说明
+
+本样例的适配对象为DeepCTR仓的多个模型, 将其迁移至NPU侧进行训练/推理;
+
+模型参考的开源链接为 https://github.com/franckLRH/DeepCTR-Torch
+
+克隆源码并固定版本为:Commits on Apr 30, 2024，提交的SHA-1 hash值（提交ID）：4a2cbc8adbdb4565d854a9977ee7b53175c0bc7c
+
+验证运行的算力平台：Atlas A2系列产品
 ## 软件配套说明
 
 | 软件包简称   | 配套版本   |
