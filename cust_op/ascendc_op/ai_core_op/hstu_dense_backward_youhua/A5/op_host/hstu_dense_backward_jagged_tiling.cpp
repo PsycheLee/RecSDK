@@ -17,7 +17,7 @@ See the License for the specific language governing permissions and
 #include <vector>
 #include <numeric>
 
-#include "../../../common/common_host.h"
+#include "common_host.h"
 #include "register/op_def_registry.h"
 #include "hstu_dense_backward_jagged_tiling.h"
 

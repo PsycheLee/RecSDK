@@ -98,9 +98,9 @@ bool BasicShapeCheck(int64_t batchSize, int64_t seqLen, int64_t headNum, int64_t
         return false;
     }
 
-    if (!headRange.Check(headNum)) {
-        return false;
-    }
+//    if (!headRange.Check(headNum)) {
+//        return false;
+//    }
 
     if (!dimRange.Check(dim)) {
         return false;
