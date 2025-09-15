@@ -112,6 +112,9 @@ class TestHstuJaggedDemo:
         v_npu = v.to(f"npu:{device_id}").to(data_type)
         bias_npu = bias.to(f"npu:{device_id}").to(data_type)
         mask_npu = mask.to(f"npu:{device_id}").to(data_type)
+        seq_offset = seq_offset.to(f"npu:{device_id}")
+        num_context = num_context.to(f"npu:{device_id}")
+        num_target = num_target.to(f"npu:{device_id}")
 
         if enable_bias:
             output = torch.ops.mxrec.hstu_jagged(
