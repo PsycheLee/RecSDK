@@ -30,18 +30,18 @@ pip install tensorflow==2.20.0  --no-deps
 代码修改部分已经编写在`deepctr_npu.patch`中，载入命令如下：
 
 ```bash
-git clone https://github.com/alibaba/TorchEasyRec.git
-cd TorchEasyRec && git checkout 9ffe1f09d336d3a5cdb5bb6970aa8cc8bc648b2e
-cp ../torch_easy_rec_npu.patch ./ && git apply torch_easy_rec_npu.patch
+git clone https://github.com/franckLRH/DeepCTR-Torch
+cd DeepCTR-Torch && git checkout f6854257b1fc29caab655ce72c6b5528b7432574
+cp ../deepctr_npu.patch ./ && git apply deepctr_npu.patch
 ```
 
 ## 运行模型
 运行IFM模型：
 ```bash
-python run_ifm.py
+ptest tests/models/IFM_test.py
 ```
 
 运行Sharedbottom模型：
 ```bash
-python run_sharedbottom.py
+ptest tests/models/multitask/SharedBottom_test.py
 ```
