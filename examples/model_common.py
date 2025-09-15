@@ -142,7 +142,13 @@ class LearningRateScheduler:
 
 class Config:
     def __init__(self, ):
-        self.rank_id = int(os.getenv("OMPI_COMM_WORLD_RANK")) if os.getenv("OMPI_COMM_WORLD_RANK") else None
+        try:
+            self.rank_id = get_rank_id()
+        except RuntimeError:
+            self.rank_id = None
+        except ValueError as err:
+            raise ValueError(f"Config get_rank_id ValueError:{err}") from err
+
         tmp = os.getenv("TRAIN_RANK_SIZE")
         if tmp is None:
             raise ValueError("please export TRAIN_RANK_SIZE")
