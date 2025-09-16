@@ -99,10 +99,10 @@ index 28f3010..149cea1 100644
          print('cuda ready...')
          device = 'cuda:0'
 diff --git a/tests/utils_mtl.py b/tests/utils_mtl.py
-index 61020cf..5533f49 100644
+index 61020cf..2f1efbc 100644
 --- a/tests/utils_mtl.py
 +++ b/tests/utils_mtl.py
-@@ -106,7 +106,7 @@ def check_mtl_model(model, model_name, x, y_list, task_types, check_model_io=Tru
+@@ -106,14 +106,14 @@ def check_mtl_model(model, model_name, x, y_list, task_types, check_model_io=Tru
      print(model_name + 'test save load weight pass!')
      if check_model_io:
          torch.save(model, model_name + '.h5')
@@ -111,3 +111,11 @@ index 61020cf..5533f49 100644
          os.remove(model_name + '.h5')
          print(model_name + 'test save load model pass!')
      print(model_name + 'test pass!')
+ 
+ 
+ def get_device(use_cuda=True):
+-    device = 'cpu'
++    device = 'npu'
+     if use_cuda and torch.cuda.is_available():
+         print('cuda ready...')
+         device = 'cuda:0'
