@@ -25,7 +25,7 @@ namespace MatmulTilingCheck {
     const uint32_t TOTAL_L0B_SIZE = 64 * 1024;
     const uint32_t TOTAL_L0C_SIZE = 128 * 1024;
 
-    bool CheckBaseMNK(optiling::TCubeTiling& tiling, int inputDataType, int outputDataType)
+    inline bool CheckBaseMNK(optiling::TCubeTiling& tiling, int inputDataType, int outputDataType)
     {
         int baseM = tiling.get_baseM();
         int baseN = tiling.get_baseN();
