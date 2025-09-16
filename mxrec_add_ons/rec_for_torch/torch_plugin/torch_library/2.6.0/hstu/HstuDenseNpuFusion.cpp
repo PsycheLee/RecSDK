@@ -13,46 +13,9 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
-#include <string>
-#include <algorithm>
-#include <torch/csrc/autograd/custom_function.h>
-#include <torch/library.h>
-
-#include "../common/pytorch_npu_helper.hpp"
-using torch::autograd::AutogradContext;
-using torch::autograd::Function;
-using tensor_list = std::vector<at::Tensor>;
-using namespace at;
-
-constexpr size_t MIN_SEQ_LEN = 1;
-constexpr size_t MAX_SEQ_LEN = 20480;
-constexpr uint32_t MASK_TYPE_TRIL = 0;
-constexpr uint32_t MASK_TYPE_TRIU = 1;
-constexpr uint32_t MASK_TYPE_CUSTOM = 3;
-constexpr uint32_t CONST_4 = 4;
-constexpr uint32_t CONST_3 = 3;
-constexpr uint32_t CONST_2 = 2;
+#include <hstu_common.h>
 
 namespace hstu {
-inline bool MaskCheck(int64_t maskType, uint32_t maskIsDefine)
-{
-    if (maskType < MASK_TYPE_TRIL || maskType > MASK_TYPE_CUSTOM) {
-        printf("maskType expect in [0, 3], but value is %d\n", maskType);
-        return false;
-    }
-
-    if (maskType == MASK_TYPE_TRIU) {
-        printf("maskType current not support triu now, pls use custome mask\n");
-        return false;
-    }
-
-    if (maskType == MASK_TYPE_CUSTOM && !maskIsDefine) {
-        printf("use custome mask must have valide mask tensor \n");
-        return false;
-    }
-    return true;
-}
-
 at::Tensor hstu_dense_forward_impl_npu(
     const at::Tensor& q,
     const at::Tensor& k,
@@ -80,7 +43,7 @@ at::Tensor hstu_dense_forward_impl_npu(
 
     const auto _acSeqOffset = at::Tensor();
     const auto _acSeqOffsetK = at::Tensor();
-    const auto _acseqOffsetT = at::Tensor();
+    const auto _acSeqOffsetT = at::Tensor();
     const auto _kvCacheNpu = at::Tensor();
     const auto _pageOffsets = at::Tensor();
     const auto _pageIds = at::Tensor();
@@ -88,7 +51,7 @@ at::Tensor hstu_dense_forward_impl_npu(
     const auto _numContext = at::Tensor();
     const auto _numTarget = at::Tensor();
     const auto _maxSeqLenK = int();
-    const auto _actarget_group_size = int();
+    const auto _acTargetGroupSize = int();
 
     const char *layout = "normal";
     EXEC_NPU_CMD(aclnnHstuDenseForward,
@@ -99,7 +62,7 @@ at::Tensor hstu_dense_forward_impl_npu(
                  denseBias,
                  _acSeqOffset,
                  _acSeqOffsetK,
-                 _acseqOffsetT,
+                 _acSeqOffsetT,
                  _kvCacheNpu,
                  _pageOffsets,
                  _pageIds,
@@ -111,7 +74,7 @@ at::Tensor hstu_dense_forward_impl_npu(
                  realSiluScale,
                  layout,
                  _maxSeqLenK,
-                 _actarget_group_size,
+                 _acTargetGroupSize,
                  attnOutput);
     return attnOutput;
 }
@@ -163,9 +126,9 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
                                        at::device(denseGrad.device()).dtype(denseGrad.dtype()));
     }
     auto _acSeqOffset = at::Tensor();
-    auto _denseNum_context = at::Tensor();
-    auto _denseNum_target = at::Tensor();
-    auto _actarget_group_size = int();
+    auto _denseNumContext = at::Tensor();
+    auto _denseNumTarget = at::Tensor();
+    auto _acTargetGroupSize = int();
 
     const char *layout = "normal";
     EXEC_NPU_CMD(aclnnHstuDenseBackward,
@@ -175,14 +138,14 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
                  denseV,
                  denseMask,
                  denseAttnBias,
-                 _denseNum_context,
-                 _denseNum_target,
+                 _denseNumContext,
+                 _denseNumTarget,
                  layout,
                  maskType,
                  maxSeqLen,
                  realSiluScale,
                  _acSeqOffset,
-                 _actarget_group_size,
+                 _acTargetGroupSize,
                  qGradOutput,
                  kGradOutput,
                  vGradOutput,
@@ -191,7 +154,6 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     return std::make_tuple(qGradOutput, kGradOutput, vGradOutput, attnBiasGradOutput);
 }
 
-//注册算子到mxrec
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
     m.def("hstu_dense(Tensor q, Tensor k, Tensor v, Tensor? mask=None, Tensor? attnBias=None, \
@@ -199,15 +161,13 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
     m.def("hstu_dense_backward(Tensor grad, Tensor q, Tensor k, Tensor v, Tensor? mask, Tensor? attnBias, \
            int maskType=0, int maxSeqLen=0, float siluScale=0.0) -> (Tensor, Tensor, Tensor, Tensor)");
 }
-//将算子名称映射到具体实现
+
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
 {
     m.impl("hstu_dense", &hstu_dense_forward_impl_npu);
     m.impl("hstu_dense_backward", &hstu_dense_backward_impl_npu);
 }
 
-////////autograd实现
-// 通过继承torch::autograd::Function类实现前反向绑定
 class HstuDenseNpuFusion : public torch::autograd::Function<HstuDenseNpuFusion> {
 public:
     static at::Tensor forward(AutogradContext *ctx,
@@ -259,7 +219,6 @@ public:
     }
 };
 
-// 将HstuDenseNpuFusion封装成hstu_dense_autograd，方便调用
 at::Tensor hstu_dense_autograd(const at::Tensor& q,
                                const at::Tensor& k,
                                const at::Tensor& v,
@@ -273,8 +232,6 @@ at::Tensor hstu_dense_autograd(const at::Tensor& q,
                                      maxSeqLen, siluScale);
 }
 
-//将算子入mxrec库，在test里调用
-//将hstu_dense算子覆盖为具有自动求导功能的hstu_dense算子,不影响hstu_dense的单向使用
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
 {
     m.impl("hstu_dense", &hstu_dense_autograd);
