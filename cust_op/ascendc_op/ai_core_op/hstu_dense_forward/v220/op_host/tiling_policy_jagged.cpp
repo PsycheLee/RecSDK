@@ -336,7 +336,7 @@ bool TilingPolicyJagged::TilingCore(gert::TilingContext* context, optiling::Hstu
 
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t coreNum = ascendPlatform.GetCoreNumAiv();
-    OPS_CHECK(vecCoreNum <= MAX_AIV_NUM, OPS_LOG_E("", "vecCoreNum should be < %d\n", MAX_AIV_NUM),
+    OPS_CHECK(coreNum <= MAX_AIV_NUM, OPS_LOG_E("", "vecCoreNum should be < %d\n", MAX_AIV_NUM),
               return ge::GRAPH_FAILED);
     CallBlockAssign(seqOffsets, coreNum, workTasks, workLoads, tiling);
 

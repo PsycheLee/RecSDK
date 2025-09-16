@@ -18,7 +18,6 @@ See the License for the specific language governing permissions and
 #include <numeric>
 
 #include "common_host.h"
-#include "hstu_dense_backward_tiling_common.h"
 #include "register/op_def_registry.h"
 #include "hstu_dense_backward_jagged_tiling.h"
 
