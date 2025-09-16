@@ -18,6 +18,7 @@ See the License for the specific language governing permissions and
 #include <numeric>
 
 #include "common_host.h"
+#include "hstu_dense_backward_tiling_common.h"
 #include "register/op_def_registry.h"
 #include "hstu_dense_backward_jagged_tiling.h"
 
@@ -248,7 +249,8 @@ ge::graphStatus TilingCore(gert::TilingContext *context,
 {
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t vecCoreNum = ascendPlatform.GetCoreNumAiv();
-
+    OPS_CHECK(vecCoreNum <= MAX_AIV_NUM, OPS_LOG_E("", "vecCoreNum should be < %d\n", MAX_AIV_NUM),
+              return ge::GRAPH_FAILED);
     uint32_t batchSize = tiling.get_batchSize();
     uint32_t headNum = tiling.get_headNum();
     uint32_t blockHeight = tiling.get_blockHeight();
