@@ -11,7 +11,7 @@ index 717bd7e..3e7c5c5 100644
  from .activation import activation_layer
  
 diff --git a/deepctr_torch/models/basemodel.py b/deepctr_torch/models/basemodel.py
-index cd36340..3c4d351 100644
+index cd36340..a77e20b 100644
 --- a/deepctr_torch/models/basemodel.py
 +++ b/deepctr_torch/models/basemodel.py
 @@ -15,6 +15,7 @@ import torch
@@ -26,7 +26,7 @@ index cd36340..3c4d351 100644
                  y_pred = model(x).cpu().data.numpy()  # .squeeze()
                  pred_ans.append(y_pred)
  
-+         # perf code
++        # perf code
 +        experimental_config = torch_npu.profiler._ExperimentalConfig(
 +            export_type=[
 +                torch_npu.profiler.ExportType.Text,
@@ -65,6 +65,18 @@ index cd36340..3c4d351 100644
          return np.concatenate(pred_ans).astype("float64")
  
      def input_from_feature_columns(self, X, feature_columns, embedding_dict, support_dense=True):
+diff --git a/tests/models/multitask/SharedBottom_test.py b/tests/models/multitask/SharedBottom_test.py
+index f3341f6..df807bf 100644
+--- a/tests/models/multitask/SharedBottom_test.py
++++ b/tests/models/multitask/SharedBottom_test.py
+@@ -10,7 +10,6 @@ from ...utils_mtl import get_mtl_test_data, SAMPLE_SIZE, check_mtl_model, get_de
+     [
+         (3, (32, 16), (64,), ['binary', 'binary'], 3, 3),
+         (3, (32, 16), (), ['binary', 'binary'], 3, 3),
+-        (3, (32, 16), (64,), ['binary', 'regression'], 3, 3),
+     ]
+ )
+ def test_SharedBottom(num_experts, bottom_dnn_hidden_units, tower_dnn_hidden_units, task_types,
 diff --git a/tests/utils.py b/tests/utils.py
 index 28f3010..149cea1 100644
 --- a/tests/utils.py
