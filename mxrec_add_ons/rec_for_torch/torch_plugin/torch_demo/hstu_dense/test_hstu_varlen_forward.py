@@ -48,7 +48,7 @@ def allclose(tensor, other, atol, ratio):
     diff_count = torch.sum(diff)
     return diff_count / tensor.numel() < ratio
 
-def jagged_data_gen(batch_size, max_seq_len, num_heads, attention_dim, data_type, mask_type):
+def valen_data_gen(batch_size, max_seq_len, num_heads, attention_dim, data_type, mask_type):
     seq_lens = np.random.randint(1, max_seq_len + 1, (batch_size))
     seq_lens_k = seq_lens+np.random.randint(0, max_seq_len - seq_lens+ 1)
 
@@ -179,7 +179,7 @@ class TestHstuVarlenDemo:
         return atten_output.to(data_type).reshape(-1)
 
     def execute(self, batch_size, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type):
-        q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, max_seq_len_k= jagged_data_gen(batch_size, max_seq_len, head_num, head_dim,
+        q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, max_seq_len_k= valen_data_gen(batch_size, max_seq_len, head_num, head_dim,
                                                                                                    data_type, mask_type)
 
         output = self.custom_op_exec(q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, max_seq_len_k, enable_bias, mask_type, silu_scale,
