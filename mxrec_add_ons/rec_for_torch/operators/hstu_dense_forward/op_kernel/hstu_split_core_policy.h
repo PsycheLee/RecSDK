@@ -43,7 +43,6 @@ public:
                                       int64_t blockLen,
                                       int64_t batchSize,
                                       int64_t headNum,
-                                      int64_t tgsize,
                                       GlobalTensor<oType>& seqOffsetsGt,
                                       GlobalTensor<int64_t>& blockNumberGt)
     {
@@ -52,7 +51,6 @@ public:
         this->blockLen = blockLen;
         this->batchSize = batchSize;
         this->headNum = headNum;
-        this->tgsize = tgsize;
         this->seqOffsetsGt = seqOffsetsGt;
 
         this->blockNumberGt = blockNumberGt;
@@ -82,7 +80,7 @@ public:
         uint32_t batchId = 0;
         uint32_t taskNum = Get1stTaskNum(batchId, initFlag);
         uint32_t processBlockNum = 0;  // 记录Qblock数
-        for (int i = 0; i < this->coreNum && batchId < bxn; i++) {
+        for (uint32_t i = 0; i < this->coreNum && batchId < bxn; i++) {
             blockNumberGt.SetValue(bxn + i, processBlockNum);  // corei的startblockid
             uint32_t workLoads = 0;
             while (workLoads < eachCoreTaskNumLimit) {

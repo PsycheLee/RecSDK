@@ -395,7 +395,7 @@ HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *_
 
         auto taskAssigner =
             BlockTaskAssign(this->maskType, coreNum, this->blockHeight, this->batchSize, this->headNum,
-                            this->targetGroupSize, seqOffsetsGt, blockNumberGt);
+                            seqOffsetsGt, blockNumberGt);
         taskAssigner.Compute();
     }
     SyncAll();
