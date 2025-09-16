@@ -67,18 +67,5 @@ index 4b220ce..4066fe5 100644
 +    if gpu >= 0 and torch.npu.is_available():^M
 +        device = torch.device("npu")^M
      else:
-         device = torch.device("cpu")
+         device = torch.device("cpu")   
      return device
-diff --git a/model_zoo/EulerNet/config/model_config.yaml b/model_zoo/EulerNet/config/model_config.yaml
-index 1b96124..7536c12 100644
---- a/model_zoo/EulerNet/config/model_config.yaml
-+++ b/model_zoo/EulerNet/config/model_config.yaml
-@@ -50,7 +50,7 @@ EulerNet_test:
-     net_regularizer: 0
-     batch_size: 10000
-     embedding_dim: 10
--    epochs: 1
-+    epochs: 10
-     shuffle: True
-     seed: 2021
-     monitor: {'AUC': 1, 'logloss': -1}

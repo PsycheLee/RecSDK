@@ -6,34 +6,13 @@
 模型参考的开源链接为: https://github.com/reczoo/FuxiCTR/tree/main/model_zoo/DMR
 克隆源码并固定版本为:Commits on Jun 17, 2025，提交的SHA-1 hash值（提交ID）：b7dff73
 
-## 代码结构说明
-
+## 配置文件准备
+修改config文件：
+增大epochs数量方便采集正确数据
 ```shell
-├── dmr_npu.patch    # 模型迁移适配patch文件
-├── README.md        # 样例迁移说明文档
+cd /model_zoo/DMR/config
+sed -i '80s/epochs 1/epochs 10/' model_config.yaml
 ```
-
-## 运行环境准备
-请参考：https://gitcode.com/Ascend/RecSDK/tree/develop/torch_examples/README.md
-
-## dmr源码适配
-
-进入当前目录，下载官方模型代码后，并使用patch文件进行修改。
-```shell
-git clone -b main https://github.com/reczoo/FuxiCTR.git
-cd FuxiCTR && git checkout b7dff73
-cp -f ../dmr_npu.patch ./
-git apply dmr_npu.patch
-```
-
-## DMR具有以下依赖项：
-
-Python 3.9+
-pytorch 1.10.0--2.1.2（用于 torch 模型）
-请通过 安装其他必需的软件包。pip install -r requirements.txt
-
-可能出现sklearn版本过高的情况 可通过降版本至 sklearn<1.5 解决
-详情见 https://github.com/reczoo/FuxiCTR/issue/156
 
 ## 在微小数据上运行模型
 此外，用户可以修改数据集配置和模型配置文件，以在自己的数据集上运行或使用新的超参数运行。更多详细信息可以在 README 中找到。
