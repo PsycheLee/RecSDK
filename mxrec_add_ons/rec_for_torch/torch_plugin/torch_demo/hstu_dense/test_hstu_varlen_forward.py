@@ -159,11 +159,11 @@ class TestHstuVarlenDemo:
                                      data_type)
 
         if data_type == torch.bfloat16:
-            res = torch.allclose(output, gloden_res, 1e-2, 1e-2)
+            res = allclose(output, gloden_res, 1e-2, 1e-2)
         elif data_type == torch.float16:
-            res = torch.allclose(output, gloden_res, 1e-3, 1e-3)
+            res = allclose(output, gloden_res, 1e-3, 1e-3)
         else:
-            res = torch.allclose(output, gloden_res, 1e-4, 1e-4)
+            res = allclose(output, gloden_res, 1e-4, 1e-4)
         assert res
 
     @pytest.mark.parametrize("batch_size", [1, 16])
