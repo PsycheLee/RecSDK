@@ -203,8 +203,6 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_normal_bac
     auto denseV = v.contiguous();
     auto denseAttnBias = acAttnBias.contiguous();
     auto denseMask = acMask.contiguous();
-    bool isempty = TensorValidCheck(denseGrad, denseQ, denseV);
-    printf("eeeeeeeeeee\n");
 
     uint32_t batchSize = denseGrad.size(0); // 0 means index 0
     uint32_t seqLen = denseGrad.size(1); // 1 means index 1
@@ -228,6 +226,10 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_normal_bac
         attnBiasGradOutput = at::empty({batchSize, headNum, biasGradSeqLen, biasGradSeqLen},
                                        at::device(denseGrad.device()).dtype(denseGrad.dtype()));
     }
+    check_tensor_non_empty(qGradOutput, "qGradOutput");
+    check_tensor_non_empty(kGradOutput, "kGradOutput");
+    check_tensor_non_empty(vGradOutput, "vGradOutput");
+    check_tensor_non_empty(attnBiasGradOutput, "attnBiasGradOutput");
 
     const char *layout = "normal";
     EXEC_NPU_CMD(aclnnHstuDenseBackward,
@@ -300,10 +302,14 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_jagged_bac
     at::Tensor attnBiasGradOutput;
     if (denseAttnBias.defined()) {
         attnBiasGradOutput = at::empty_like(denseAttnBias);
+        check_tensor_non_empty(denseAttnBias, "denseAttnBias");
     } else {
         attnBiasGradOutput = at::Tensor();
     }
-
+    check_tensor_non_empty(qGradOutput, "qGradOutput");
+    check_tensor_non_empty(kGradOutput, "kGradOutput");
+    check_tensor_non_empty(vGradOutput, "vGradOutput");
+    
     const char *layout = "jagged";
     EXEC_NPU_CMD(aclnnHstuDenseBackward, denseGrad, denseQ, denseK, denseV, denseMask, denseAttnBias, layout, maskType,
         maxSeqLen, realSiluScale, acSeqOffset, qGradOutput, kGradOutput, vGradOutput, attnBiasGradOutput);

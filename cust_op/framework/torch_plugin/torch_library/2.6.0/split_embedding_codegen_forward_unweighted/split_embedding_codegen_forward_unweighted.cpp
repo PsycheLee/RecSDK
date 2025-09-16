@@ -46,16 +46,14 @@ at::Tensor split_embedding_codegen_forward_unweighted_npu(const at::Tensor& dev_
 
     int64_t featCnt = weights_placements.size(0);
     int32_t totalLen = indices.numel();
-    if (featCnt == 0) {
-        return at::Tensor();
-    }
 
-    if (totalLen == 0) {
-        return at::Tensor();
-    }
+    TORCH_CHECK(featCnt > 0, "weights_placements size must be great than 0.");
+    TORCH_CHECK(totalLen > 0, "indices can not be empty tensor.");
+    TORCH_CHECK(offsets.size(0) > 1, "offsets dim_0 must be great than 1.");
+
     int64_t batchSizeRes = (offsets.size(0) - 1) % featCnt;
     TORCH_CHECK(batchSizeRes == 0, "offset size = ", offsets.size(0),
-                " is incorrect for feature count = ", featCnt)
+                " is incorrect for feature count = ", featCnt);
     int64_t batchSize = (offsets.size(0) - 1) / featCnt;
     auto output = at::full({batchSize, totalD}, 0.0, dev_weights.options());
 
