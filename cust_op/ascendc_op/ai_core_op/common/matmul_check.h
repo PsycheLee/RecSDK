@@ -21,23 +21,23 @@ See the License for the specific language governing permissions and
 #include "ops_log.h"
 
 namespace MatmulTilingCheck {
-    const uint32_t TOTAL_L0A_SIZE = 64 * 1024;
-    const uint32_t TOTAL_L0B_SIZE = 64 * 1024;
-    const uint32_t TOTAL_L0C_SIZE = 128 * 1024;
+    const uint32_t TOTAL_BUFFER_SIZE0 = 64 * 1024;
+    const uint32_t TOTAL_BUFFER_SIZE1 = 64 * 1024;
+    const uint32_t TOTAL_BUFFER_SIZE2 = 128 * 1024;
 
     inline bool CheckBaseMNK(optiling::TCubeTiling& tiling, int inputDataType, int outputDataType)
     {
         int baseM = tiling.get_baseM();
         int baseN = tiling.get_baseN();
-        int baseK = tiling.get_baseN();
+        int baseK = tiling.get_baseK();
         int dbL0A = tiling.get_dbL0A();
         int dbL0B = tiling.get_dbL0B();
         int dbL0C = tiling.get_dbL0C();
-        OPS_CHECK(baseM * baseK * inputDataType * dbL0A < TOTAL_L0A_SIZE,
+        OPS_CHECK(baseM * baseK * inputDataType * dbL0A > TOTAL_BUFFER_SIZE0,
                   OPS_LOG_E("", "BaseM * BaseK is out of L0A"), return false);
-        OPS_CHECK(baseN * baseK * inputDataType * dbL0B < TOTAL_L0B_SIZE,
+        OPS_CHECK(baseN * baseK * inputDataType * dbL0B > TOTAL_BUFFER_SIZE1,
                   OPS_LOG_E("", "BaseN * BaseK is out of L0B"), return false);
-        OPS_CHECK(baseM * baseN * outputDataType * dbL0C < TOTAL_L0C_SIZE,
+        OPS_CHECK(baseM * baseN * outputDataType * dbL0C > TOTAL_BUFFER_SIZE2,
                   OPS_LOG_E("", "BaseM * BaseN is out of L0C"), return false);
         return true;
     }
