@@ -92,13 +92,15 @@ NGO与周边系统的关系：
 
 ## 3.7 系统架构图
 
+### 3.7.1 NGO系统整体架构图
+
 ```mermaid
 graph TB
     subgraph "用户层"
         A[模型开发者] --> B[torch.compile接口]
         C[图优化器开发者] --> D[Pass/Pattern注册接口]
     end
-    
+
     subgraph "NGO核心层"
         B --> E[图优化器核心框架]
         D --> E
@@ -106,25 +108,95 @@ graph TB
         E --> G[Pattern匹配引擎]
         E --> H[图相似度分析引擎]
     end
-    
+
     subgraph "优化组件层"
         F --> I[通用优化Pass]
         F --> J[特定场景Pass]
         G --> K[算子融合Pattern]
         H --> M[子结构匹配算法]
     end
-    
+
     subgraph "后端集成层"
         E --> N[TorchInductor后端]
         N --> O[昇腾硬件]
     end
-    
+
     subgraph "监控分析层"
         E --> P[Benchmark系统]
         E --> Q[性能监控看板]
         P --> R[性能数据收集]
         Q --> S[可视化展示]
     end
+```
+
+### 3.7.2 NGO与TorchInductor集成架构图
+
+```mermaid
+graph LR
+    subgraph "用户接口层"
+        A[torch.compile API]
+        B[model: torch.nn.Module]
+    end
+
+    subgraph "Torch编译层"
+        C[torch.fx.GraphModule生成]
+        D[Decomposition分解]
+        E[Backend选择]
+    end
+
+    subgraph "NGO优化层"
+        F[NGO后端适配器]
+        G[图优化器核心框架]
+        H[Pass执行引擎]
+        I[Pattern匹配引擎]
+        J[图相似度分析]
+    end
+
+    subgraph "NGO优化组件"
+        K[通用优化Pass]
+        L[特定场景Pass]
+        M[算子融合Pattern]
+        N[子结构匹配]
+    end
+
+    subgraph "TorchInductor层"
+        O[FX Graph优化]
+        P[Kernel选择]
+        Q[Codegen]
+        R[Triton/AscendC]
+    end
+
+    subgraph "硬件执行层"
+        S[昇腾硬件]
+        T[GPU]
+    end
+
+    A --> C
+    B --> C
+    C --> D
+    D --> E
+    E --> F
+    F --> G
+    G --> H
+    G --> I
+    G --> J
+    H --> K
+    H --> L
+    I --> M
+    J --> N
+    G --> O
+    O --> P
+    P --> Q
+    Q --> R
+    R --> S
+    R --> T
+
+    %% NGO优化点标注
+    style F fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
+    style G fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
+    style H fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
+    style I fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
+    style J fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
 ```
 
 ## 3.8 4+1视图架构
