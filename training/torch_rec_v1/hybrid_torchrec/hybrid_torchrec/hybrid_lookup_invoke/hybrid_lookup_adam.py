@@ -44,7 +44,7 @@ def invoke(
         # optimizer_args
         gradient_clipping=optimizer_args.gradient_clipping, max_gradient=optimizer_args.max_gradient,
         stochastic_rounding=optimizer_args.stochastic_rounding, # if optimizer == none
-        learning_rate=optimizer_args.learning_rate, eps=optimizer_args.eps, beta1=optimizer_args.beta1,
+        learning_rate=common_args.learning_rate, eps=optimizer_args.eps, beta1=optimizer_args.beta1,
         beta2=optimizer_args.beta2, weight_decay=optimizer_args.weight_decay,
         # momentum1
         momentum1_dev=momentum1.dev, momentum1_uvm=momentum1.uvm, momentum1_offsets=momentum1.offsets,

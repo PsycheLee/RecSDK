@@ -130,7 +130,7 @@ def invoke(
         gradient_clipping=optimizer_args.gradient_clipping,
         max_gradient=optimizer_args.max_gradient,
         stochastic_rounding=optimizer_args.stochastic_rounding,  # if optimizer == none
-        learning_rate=optimizer_args.learning_rate,
+        learning_rate=common_args.learning_rate,
         eps=optimizer_args.eps,
         # momentum1
         momentum1_dev=momentum1.dev,

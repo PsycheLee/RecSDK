@@ -46,3 +46,4 @@ class HybridCommonArgs(NamedTuple):
     is_experimental: bool
     use_uniq_cache_locations_bwd: bool
     use_homogeneous_placements: bool
+    learning_rate: float
