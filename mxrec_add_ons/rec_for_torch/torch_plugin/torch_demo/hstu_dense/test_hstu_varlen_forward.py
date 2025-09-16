@@ -113,15 +113,17 @@ class TestHstuVarlenDemo:
         v_npu = v.to(f"npu:{device_id}").to(data_type)
         bias_npu = bias.to(f"npu:{device_id}").to(data_type)
         mask_npu = mask.to(f"npu:{device_id}").to(data_type)
+        seq_offset = seq_offset.to(f"npu:{device_id}")
+        seq_offset_k = seq_offset_k.to(f"npu:{device_id}")
 
         if enable_bias:
             output = torch.ops.mxrec.hstu_varlen(
-                q_npu, k_npu, v_npu, mask_npu, bias_npu, mask_type, max_seq_len, max_seq_len_k, silu_scale, "jagged",
+                q_npu, k_npu, v_npu, mask_npu, bias_npu, mask_type, max_seq_len, max_seq_len_k, silu_scale,
                 seq_offset, seq_offset_k
             )
         else:
             output = torch.ops.mxrec.hstu_varlen(
-                q_npu, k_npu, v_npu, mask_npu, None, mask_type, max_seq_len, max_seq_len_k, silu_scale, "jagged",
+                q_npu, k_npu, v_npu, mask_npu, None, mask_type, max_seq_len, max_seq_len_k, silu_scale,
                 seq_offset, seq_offset_k
             )
         torch.npu.synchronize()

@@ -46,10 +46,6 @@ def skip_seq_len(seq_len):
 
 
 def generate_tensor(batch_size, max_seq_len, num_heads, attention_dim, data_type, mask_type):
-    #生成seq_offset
-    seq_lens = np.full(batch_size, max_seq_len, dtype=np.int64)
-    seq_offset = torch.concat((torch.zeros((1,), dtype=torch.int64), \
-                               torch.cumsum(torch.from_numpy(seq_lens), axis=0))).to(torch.int64)
     total_num = batch_size * max_seq_len * num_heads * attention_dim
 
     q = torch.rand(total_num).reshape(batch_size, max_seq_len, num_heads, attention_dim)
@@ -66,7 +62,7 @@ def generate_tensor(batch_size, max_seq_len, num_heads, attention_dim, data_type
         invalid_attn_mask = torch.randint(0, 2, size=(batch_size, num_heads, max_seq_len, max_seq_len))
     return q.to(data_type).to(f"npu:{device_id}"), k.to(data_type).to(f"npu:{device_id}"), v.to(data_type).to(
         f"npu:{device_id}"), rel_attn_bias.to(data_type).to(f"npu:{device_id}"), invalid_attn_mask.to(data_type).to(
-        f"npu:{device_id}"), seq_offset.to(data_type).to(f"npu:{device_id}")
+        f"npu:{device_id}")
 
 torch.npu.set_device(device_id)
 
@@ -102,25 +98,25 @@ class TestHstuDenseDemo:
         return atten_output.cpu().to(data_type).reshape(-1)
 
     @staticmethod
-    def custom_op_exec(q, k, v, bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type, seq_offset):
+    def custom_op_exec(q, k, v, bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type):
         if enable_bias:
             output = torch.ops.mxrec.hstu_dense(
-                q, k, v, mask, bias, mask_type, max_seq_len, silu_scale, "normal", seq_offset
+                q, k, v, mask, bias, mask_type, max_seq_len, silu_scale
             )
         else:
             output = torch.ops.mxrec.hstu_dense(
-                q, k, v, mask, None, mask_type, max_seq_len, silu_scale, "normal", seq_offset
+                q, k, v, mask, None, mask_type, max_seq_len, silu_scale
             )
 
         torch.npu.synchronize()
         return output.cpu().to(data_type).reshape(-1)
 
     def execute(self, batch_size, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type):
-        q, k, v, bias, mask, seq_offset = generate_tensor(batch_size, max_seq_len, head_num, head_dim, data_type, mask_type)
+        q, k, v, bias, mask = generate_tensor(batch_size, max_seq_len, head_num, head_dim, data_type, mask_type)
 
         torch.npu.synchronize()
 
-        output = self.custom_op_exec(q, k, v, bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type, seq_offset)
+        output = self.custom_op_exec(q, k, v, bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type)
         gloden = self.gloden_op_exec(q, k, v, bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type)
 
         torch.npu.synchronize()
