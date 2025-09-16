@@ -42,7 +42,7 @@ struct JaggedTaskArgs {
     int64_t ioOffset = 0;           // 该基本块的query attenOutput计算偏移
 };
 
-template <typename qType>
+template <typename qType, typename oType>
 class HstuDenseForwardJaggedKernel : public HstuDenseForwardKernelPattenBsnd<qType> {
 public:
     __aicore__ inline HstuDenseForwardJaggedKernel() {}
@@ -81,10 +81,10 @@ private:
     JaggedTaskArgs computeTaskInfo[COMPUTE_PIPE_NUM];
     JaggedTaskArgs trasnTaskInfo[TRANS_PIPE_NUM];
     GlobalTensor<int64_t> blockNumberGt;
-    GlobalTensor<int64_t> seqOffsetsGt;
+    GlobalTensor<oType> seqOffsetsGt;
 };
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void
 HstuDenseForwardJaggedKernel<qType>::Compute(const HstuDenseForwardTilingData *__restrict tilingDataPtr)
 {
@@ -95,8 +95,8 @@ HstuDenseForwardJaggedKernel<qType>::Compute(const HstuDenseForwardTilingData *_
     ComputeAllBlock();
 }
 
-template <typename qType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType>::ComputeSvMatmul(uint32_t taskId)
+template <typename qType, typename oType>
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::ComputeSvMatmul(uint32_t taskId)
 {
     int isAtomic = 1;
     if (computeTaskInfo[taskId].kSeqId == 0) {
@@ -107,16 +107,16 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType>::ComputeSvMatmul(uint
                          computeTaskInfo[taskId].computeASeqLen, this->headDim, computeTaskInfo[taskId].computeBSeqLen);
 }
 
-template <typename qType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType>::ComputeQkMatmul(uint32_t taskId)
+template <typename qType, typename oType>
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::ComputeQkMatmul(uint32_t taskId)
 {
     this->DoQkMatmulImpl(computeTaskInfo[taskId].ioOffset, computeTaskInfo[taskId].kvOffset, taskId,
                          computeTaskInfo[taskId].computeASeqLen, computeTaskInfo[taskId].computeBSeqLen, this->headDim);
 }
 
 
-template <typename qType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType>::ComputeVecScore(uint32_t taskId)
+template <typename qType, typename oType>
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::ComputeVecScore(uint32_t taskId)
 {
     int64_t biasOffset = computeTaskInfo[taskId].batchId * this->headNum * this->maxSeqLen * this->maxSeqLen + \
         computeTaskInfo[taskId].headId * this->maxSeqLen * this->maxSeqLen + \
@@ -130,14 +130,14 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType>::ComputeVecScore(uint
                        computeTaskInfo[taskId].computeBSeqLen);
 }
 
-template <typename qType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType>::TransResult(uint32_t transtaskId)
+template <typename qType, typename oType>
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::TransResult(uint32_t transtaskId)
 {
     this->DoTransSvImpl(transtaskId, trasnTaskInfo[transtaskId].ioOffset, trasnTaskInfo[transtaskId].computeASeqLen);
 }
 
-template <typename qType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType>::ComputeAllBlock()
+template <typename qType, typename oType>
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::ComputeAllBlock()
 {
     GetTaskInfo(this->sBlkId);
 
@@ -256,8 +256,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType>::ComputeAllBlock()
     this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
 }
 
-template <typename qType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType>::FillTaskInfo(uint32_t batchId, uint32_t headId,
+template <typename qType, typename oType>
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::FillTaskInfo(uint32_t batchId, uint32_t headId,
                                                                          int64_t seqGlobalOffset, uint32_t taskId)
 {
     if (batchId >= this->batchSize) {
@@ -296,8 +296,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType>::FillTaskInfo(uint32_
     }
 }
 
-template <typename qType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType>::UpdateTaskInfo(uint32_t taskId)
+template <typename qType, typename oType>
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::UpdateTaskInfo(uint32_t taskId)
 {
     auto batchId = computeTaskInfo[taskId].batchId;
     auto headId = computeTaskInfo[taskId].headId;
@@ -339,8 +339,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType>::UpdateTaskInfo(uint3
     }
 }
 
-template <typename qType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType>::GetTaskInfo(uint32_t sBlkId)
+template <typename qType, typename oType>
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::GetTaskInfo(uint32_t sBlkId)
 {
     uint32_t offsetOfBlk = 0;
     int64_t offsetOfSeq = 0;
@@ -365,7 +365,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType>::GetTaskInfo(uint32_t
     }
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline int
 HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *__restrict tilingDataPtr)
 {
@@ -379,15 +379,13 @@ HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *_
 
     uint32_t bxn = this->batchSize * this->headNum;
     uint32_t totalGtSize = bxn + coreNum * 2;  // blocknum per batch, startblockid, endblockid
-    // for (auto i = 0; i < this->xDim0 + 1; i++) {
-    //     this->seqOffsets[i] = tilingDataPtr->seqOffset[i];
-    // }
-    GlobalTensor<int64_t> numContextGt;
-    GlobalTensor<int64_t> numTargetGt;
+
+    GlobalTensor<oType> numContextGt;
+    GlobalTensor<oType> numTargetGt;
     
-    seqOffsetsGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->seqOffsetQ), this->batchSize + 1);
-    numContextGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->numContext), this->batchSize);
-    numTargetGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->numTarget), this->batchSize);
+    seqOffsetsGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetQ), this->batchSize + 1);
+    numContextGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->numContext), this->batchSize);
+    numTargetGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->numTarget), this->batchSize);
     blockNumberGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->workspace), totalGtSize);
     if (GetBlockIdx() == 0) {
         auto tmpLt = this->tmpBuff.template AllocTensor<int32_t>();
@@ -397,13 +395,13 @@ HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *_
         Cast(dstLt, tmpLt, RoundMode::CAST_NONE, coreNum * 2);
         DataCopy(blockNumberGt[bxn], dstLt, coreNum * 2);
 
+        this->tmpBuff.template FreeTensor(tmpLt);
+        this->queOut.template FreeTensor(dstLt);
+
         auto taskAssigner =
             BlockTaskAssign(this->maskType, coreNum, this->blockHeight, this->batchSize, this->headNum,
                             this->targetGroupSize, seqOffsetsGt, numContextGt, numTargetGt, blockNumberGt);
         taskAssigner.Compute();
-
-        this->tmpBuff.template FreeTensor(tmpLt);
-        this->queOut.template FreeTensor(dstLt);
     }
     SyncAll();
     

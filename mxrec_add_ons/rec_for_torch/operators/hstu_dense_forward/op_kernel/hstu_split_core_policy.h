@@ -37,6 +37,7 @@ __aicore__ inline T CeilDiv(T dividend, T divisor)
     return (dividend + divisor - 1) / divisor;
 }
 
+template <typename oType>
 class BlockTaskAssign {
 public:
     __aicore__ inline BlockTaskAssign(CausalMaskT maskType,
@@ -45,10 +46,10 @@ public:
                                       int64_t batchSize,
                                       int64_t headNum,
                                       int64_t tgsize,
-                                      GlobalTensor<int64_t> seqOffsetsGt,
-                                      GlobalTensor<int64_t> numContextGt,
-                                      GlobalTensor<int64_t> numTargetGt,
-                                      GlobalTensor<int64_t> blockNumberGt)
+                                      GlobalTensor<oType>& seqOffsetsGt,
+                                      GlobalTensor<oType>& numContextGt,
+                                      GlobalTensor<oType>& numTargetGt,
+                                      GlobalTensor<int64_t>& blockNumberGt)
     {
         this->maskType = maskType;
         this->coreNum = coreNum;
@@ -167,9 +168,9 @@ private:
     int64_t tgsize;
     uint32_t bxn;  // 总序列数
 
-    GlobalTensor<int64_t> seqOffsetsGt;
-    GlobalTensor<int64_t> numContextGt;
-    GlobalTensor<int64_t> numTargetGt;
+    GlobalTensor<oType> seqOffsetsGt;
+    GlobalTensor<oType> numContextGt;
+    GlobalTensor<oType> numTargetGt;
     GlobalTensor<int64_t> blockNumberGt;
 
 };

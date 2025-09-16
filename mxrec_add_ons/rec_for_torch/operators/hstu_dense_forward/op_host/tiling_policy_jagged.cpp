@@ -44,14 +44,11 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
     int64_t headDIM;
     int64_t seqLens;
 
-    const gert::RuntimeAttrs* attrs = context->GetAttrs();
-    OPS_CHECK_PTR_NULL(attrs, return false);
-
     auto seqOffsetQShape = context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX)->GetStorageShape();
     batchSize = seqOffsetQShape.GetDim(0) - 1;
 
     OPS_CHECK((batchSize == 0 || batchSize > MAX_BATCH_SIZE),
-        OPS_LOG_E("", "batchSize limit (0, %d], but get %lld\n", MAX_BATCH_SIZE, batchSize), return false);
+              OPS_LOG_E("", "batchSize limit (0, %d], but get %lld\n", MAX_BATCH_SIZE, batchSize), return false);
 
     auto qShape = context->GetInputShape(INPUT_INDEX_T::Q_INDEX)->GetStorageShape();
     auto kShape = context->GetInputShape(INPUT_INDEX_T::K_INDEX)->GetStorageShape();
@@ -66,8 +63,8 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
     tiling.set_dim(headDIM);
     tiling.set_seqLen(seqLens);
 
-    OPS_CHECK(qShape.getDimNum() != JAGGED_DIM_NUM, 
-              OPS_LOG_E("", "Jagged QKV should have 3 dimensions, but get %d", qShape.getDimNum()), return false);
+    OPS_CHECK(qShape.GetDimNum() != JAGGED_DIM_NUM,
+              OPS_LOG_E("", "Jagged QKV should have 3 dimensions, but get %d", qShape.GetDimNum()), return false);
     OPS_CHECK(!(qShape == kShape && qShape == vShape), 
               OPS_LOG_E("", "Q, K, V shape mismatch"), return false);
     OPS_CHECK(!GeneralShapeCheck(batchSize, seqLens, headNum, headDIM),
@@ -107,13 +104,5 @@ bool TilingPolicyJagged::TilingKeySet(gert::TilingContext* context, optiling::Hs
 void TilingPolicyJagged::DumpTiling(optiling::HstuDenseForwardTilingData &tiling)
 {
     this->TilingPolicy::DumpTiling(tiling);
-
-    uint32_t *seqOffset = tiling.get_seqOffset();
-
-    OPS_LOG_D("seq offset:");
-    for (auto i = 0; i < (tiling.get_batchSize() + 1); i++) {
-        OPS_LOG_D("%d ", seqOffset[i]);
-    }
-    OPS_LOG_D("\n");
 }
 }  // namespace HstuDenseForward

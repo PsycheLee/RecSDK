@@ -153,7 +153,6 @@ public:
         attnBias = args.attnBias;
         mask = args.mask;
         seqOffsetQ = args.seqOffsetQ;
-        seqOffsetk = args.seqOffsetK;
 
         attnOutput = args.attnOutput;
         workspace = args.workspace;
@@ -590,7 +589,6 @@ public:
     GM_ADDR attnBias;
     GM_ADDR mask;
     GM_ADDR seqOffsetQ;
-    GM_ADDR seqOffsetK;
 
     GM_ADDR numContext;
     GM_ADDR numTarget;

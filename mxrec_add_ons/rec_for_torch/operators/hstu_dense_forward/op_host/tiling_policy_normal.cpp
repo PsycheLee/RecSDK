@@ -40,8 +40,8 @@ bool TilingPolicyNormal::TilingShape(gert::TilingContext* context, optiling::Hst
     int64_t dim = qShape.GetDim(3);
     tiling.set_dim(dim);
 
-    OPS_CHECK(qShape.getDimNum() != NORMAL_DIM_NUM, 
-              OPS_LOG_E("", "Normal QKV should have 4 dimensions, but get %d", qShape.getDimNum()), return false);
+    OPS_CHECK(qShape.GetDimNum() != NORMAL_DIM_NUM,
+              OPS_LOG_E("", "Normal QKV should have 4 dimensions, but get %d", qShape.GetDimNum()), return false);
     OPS_CHECK(!(qShape == kShape && kShape == vShape), OPS_LOG_E("", "Q, K, V shape mismatch"), return false);
     OPS_CHECK(!GeneralShapeCheck(batchSize, seqLen, headNum, dim), OPS_LOG_E("", "Shape Check failed"), return false);
     return true;
