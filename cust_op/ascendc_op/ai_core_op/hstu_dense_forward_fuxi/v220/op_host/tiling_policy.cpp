@@ -14,11 +14,8 @@ See the License for the specific language governing permissions and
 ==============================================================================*/
 
 #include <cstdint>
-#include "matmul_check.h"
 #include "register/op_def_registry.h"
 #include "tiling_policy.h"
-
-using namespace MatmulTilingCheck;
 
 namespace HstuDenseForwardFuxi {
 

@@ -16,11 +16,9 @@ See the License for the specific language governing permissions and
 #include <cstdint>
 
 #include "register/op_def_registry.h"
-#include "matmul_check.h"
 #include "tiling_policy_factory.h"
 #include "tiling_policy_normal_v200_fuxi.h"
 
-using namespace MatmulTilingCheck;
 
 namespace HstuDenseForwardFuxi {
 REGISTER_POLICY(LAYOUT_TYPE::NORMALV200, std::make_shared<TilingPolicyNormalv200Fuxi>());

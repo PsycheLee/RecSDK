@@ -21,12 +21,10 @@ See the License for the specific language governing permissions and
 #include <functional>
 #include <cassert>
 
-#include "matmul_check.h"
 #include "register/op_def_registry.h"
 #include "tiling_policy_factory.h"
 #include "tiling_policy_jagged.h"
 
-using namespace MatmulTilingCheck;
 constexpr uint32_t CONST_2 = 2;
 constexpr int QKV_DIM = 3;
 
