@@ -1,4 +1,5 @@
 ## FuxiCTR模型库具有以下依赖项：
+GitHub地址：https://github.com/reczoo/FuxiCTR/
 
 Python 3.9+
 pytorch 1.10.0--2.1.2（用于 torch 模型）
