@@ -13,7 +13,7 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
-#include <hstu_common.h>
+#include "hstu_common.h"
 
 namespace hstu {
 at::Tensor hstu_varlen_forward_impl_npu(const at::Tensor& q,

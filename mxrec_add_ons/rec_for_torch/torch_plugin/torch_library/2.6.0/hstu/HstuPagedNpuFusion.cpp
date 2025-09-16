@@ -13,7 +13,7 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
-#include <hstu_common.h>
+#include "hstu_common.h"
 
 namespace hstu {
 at::Tensor hstu_paged_forward_impl_npu(
@@ -47,6 +47,7 @@ at::Tensor hstu_paged_forward_impl_npu(
     auto denseQ = q.contiguous();
     auto denseK = k.contiguous();
     auto denseV = v.contiguous();
+    auto denseKvCache = kvCache.contiguous();
     auto denseBias = c10::value_or_else(attnBias, [] { return at::Tensor(); });
     auto maskNpu = c10::value_or_else(mask, [] { return at::Tensor(); });
 
@@ -72,7 +73,7 @@ at::Tensor hstu_paged_forward_impl_npu(
                  acSeqOffset,
                  acSeqOffsetK,
                  acSeqOffsetT,
-                 kvCacheNpu,
+                 denseKvCache,
                  pageOffsets,
                  pageIds,
                  lastPageLen,
