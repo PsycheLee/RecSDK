@@ -33,6 +33,10 @@ from torchrec_embcache.saver import Saver
 import torchrec
 from torchrec import EmbeddingBagConfig, EmbeddingBagCollection
 import torchrec.distributed
+from torch.distributed.fsdp import (
+    FullyShardedDataParallel as FDSP,
+    StateDictType
+)
 from torchrec.distributed.types import ShardingEnv
 from torchrec.distributed.planner import (
     EmbeddingShardingPlanner,
@@ -234,7 +238,8 @@ class TestModel:
                 results.append(out.detach().cpu())
             logging.info("ddp_model.state_dict %s", ddp_model.state_dict())
             # dense-保存
-            torch.save(ddp_model.state_dict(), f"save_dir/model_{rank}.pt")
+            with FDSP.state_dict_type(ddp_model, StateDictType.LOCAL_STATE_DICT):
+                torch.save(ddp_model.state_dict(), f"save_dir/model_{rank}.pt")
             torch.save(optimizer.state_dict(), f"save_dir/optimizer_{rank}.pt")
 
             saver.save(ddp_model, "save_dir/sparse")
