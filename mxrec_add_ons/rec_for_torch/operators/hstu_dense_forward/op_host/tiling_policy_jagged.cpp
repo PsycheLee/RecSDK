@@ -53,6 +53,11 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
     auto qShape = context->GetInputShape(INPUT_INDEX_T::Q_INDEX)->GetStorageShape();
     auto kShape = context->GetInputShape(INPUT_INDEX_T::K_INDEX)->GetStorageShape();
     auto vShape = context->GetInputShape(INPUT_INDEX_T::V_INDEX)->GetStorageShape();
+
+    OPS_CHECK(qShape.GetDimNum() != JAGGED_DIM_NUM,
+              OPS_LOG_E("", "Jagged QKV should have 3 dimensions, but get %d", qShape.GetDimNum()), return false);
+    OPS_CHECK(!(qShape == kShape && qShape == vShape), OPS_LOG_E("", "Q, K, V shape mismatch"), return false);
+
     // Q: [bs, n, d]
     headNum = qShape.GetDim(1);
     headDIM = qShape.GetDim(2);
@@ -63,9 +68,6 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
     tiling.set_dim(headDIM);
     tiling.set_seqLen(seqLens);
 
-    OPS_CHECK(qShape.GetDimNum() != JAGGED_DIM_NUM,
-              OPS_LOG_E("", "Jagged QKV should have 3 dimensions, but get %d", qShape.GetDimNum()), return false);
-    OPS_CHECK(!(qShape == kShape && qShape == vShape), OPS_LOG_E("", "Q, K, V shape mismatch"), return false);
     OPS_CHECK(!GeneralShapeCheck(batchSize, seqLens, headNum, headDIM),
               OPS_LOG_E("", "Jagged Shape Check failed"), return false);
 

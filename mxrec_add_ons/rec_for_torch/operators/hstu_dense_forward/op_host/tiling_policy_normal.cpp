@@ -30,6 +30,10 @@ bool TilingPolicyNormal::TilingShape(gert::TilingContext* context, optiling::Hst
     auto kShape = context->GetInputShape(INPUT_INDEX_T::K_INDEX)->GetStorageShape();
     auto vShape = context->GetInputShape(INPUT_INDEX_T::V_INDEX)->GetStorageShape();
 
+    OPS_CHECK(qShape.GetDimNum() != NORMAL_DIM_NUM,
+              OPS_LOG_E("", "Normal QKV should have 4 dimensions, but get %d", qShape.GetDimNum()), return false);
+    OPS_CHECK(!(qShape == kShape && kShape == vShape), OPS_LOG_E("", "Q, K, V shape mismatch"), return false);
+    
     // Q: [b, s, n, d]
     int64_t batchSize = qShape.GetDim(0);
     tiling.set_batchSize(batchSize);
@@ -40,9 +44,6 @@ bool TilingPolicyNormal::TilingShape(gert::TilingContext* context, optiling::Hst
     int64_t dim = qShape.GetDim(3);
     tiling.set_dim(dim);
 
-    OPS_CHECK(qShape.GetDimNum() != NORMAL_DIM_NUM,
-              OPS_LOG_E("", "Normal QKV should have 4 dimensions, but get %d", qShape.GetDimNum()), return false);
-    OPS_CHECK(!(qShape == kShape && kShape == vShape), OPS_LOG_E("", "Q, K, V shape mismatch"), return false);
     OPS_CHECK(!GeneralShapeCheck(batchSize, seqLen, headNum, dim), OPS_LOG_E("", "Shape Check failed"), return false);
     return true;
 }
