@@ -65,8 +65,7 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
 
     OPS_CHECK(qShape.GetDimNum() != JAGGED_DIM_NUM,
               OPS_LOG_E("", "Jagged QKV should have 3 dimensions, but get %d", qShape.GetDimNum()), return false);
-    OPS_CHECK(!(qShape == kShape && qShape == vShape), 
-              OPS_LOG_E("", "Q, K, V shape mismatch"), return false);
+    OPS_CHECK(!(qShape == kShape && qShape == vShape), OPS_LOG_E("", "Q, K, V shape mismatch"), return false);
     OPS_CHECK(!GeneralShapeCheck(batchSize, seqLens, headNum, headDIM),
               OPS_LOG_E("", "Jagged Shape Check failed"), return false);
 
@@ -75,8 +74,8 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
         auto numCtxShape = context->GetInputShape(INPUT_INDEX_T::NUM_CONTEXT_INDEX)->GetStorageShape();
         auto numTargetShape = context->GetInputShape(INPUT_INDEX_T::NUM_TARGET_INDEX)->GetStorageShape();
         int64_t batchSizeCtx = numCtxShape.GetDim(0);
-        OPS_CHECK(batchSizeCtx != batchSize, 
-                  OPS_LOG_E("", "The length of num_context expect %d, but get %d", batchSize, batchSizeCtx), 
+        OPS_CHECK(batchSizeCtx != batchSize,
+                  OPS_LOG_E("", "The length of num_context expect %d, but get %d", batchSize, batchSizeCtx),
                   return false);
         OPS_CHECK(numCtxShape != numTargetShape, OPS_LOG_E("", "num_context, num_target shape mismatch"), return false);
     }

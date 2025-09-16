@@ -150,7 +150,6 @@ private:
 
     GlobalTensor<oType> seqOffsetsGt;
     GlobalTensor<int64_t> blockNumberGt;
-
 };
 }  // namespace HstuDenseForward
 #endif
