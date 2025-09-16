@@ -219,7 +219,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     }
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t* currentWorkspace = context->GetWorkspaceSizes(1);
-    OPS_CHECK_PTR_NULL(currentWorkspace, return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
 
     size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
 
