@@ -74,6 +74,8 @@ static ge::graphStatus TilingCommonFunc(gert::TilingContext *context, HstuDenseB
     int64_t workspaceSize = vecCoreNum * totalTempSpaceForOneVec + attnBiasGradTempSpace;
 
     size_t *currentWorkspace = context->GetWorkspaceSizes(INDEX_T::INDEX_1);
+    OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
+
     size_t systemWorkspaceSize = ascendPlatform.GetLibApiWorkSpaceSize();
     currentWorkspace[0] = workspaceSize + systemWorkspaceSize;
 
