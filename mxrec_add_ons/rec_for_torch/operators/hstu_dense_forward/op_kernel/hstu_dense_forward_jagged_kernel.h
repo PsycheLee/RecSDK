@@ -399,6 +399,7 @@ HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *_
         taskAssigner.Compute();
     }
     SyncAll();
+    DataCacheCleanAndInvalid<int64_t, CacheLine::ENTIRE_DATA_CACHE, DcciDst::CACHELINE_OUT>(blockNumberGt);
     
     this->sBlkId = blockNumberGt.GetValue(bxn + blockId);
     this->eBlkId = blockNumberGt.GetValue(bxn + blockId + coreNum);
