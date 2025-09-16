@@ -83,7 +83,7 @@ extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
     if (TILING_KEY_IS(0)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<DTYPE_Q>>(args);
     } else if (TILING_KEY_IS(1)) {
-        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<DTYPE_Q, DTYE_SEQ_OFFSET_Q>>(args);
+        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<DTYPE_Q, DTYPE_SEQ_OFFSET_Q>>(args);
     }
 #endif
 }

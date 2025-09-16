@@ -384,10 +384,8 @@ HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *_
     GlobalTensor<oType> numTargetGt;
     
     seqOffsetsGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetQ), this->batchSize + 1);
-    numContextGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->numContext), this->batchSize);
-    numTargetGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->numTarget), this->batchSize);
     blockNumberGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->workspace), totalGtSize);
-    if (GetBlockIdx() == 0) {
+    if (blockId == 0) {
         auto tmpLt = this->tmpBuff.template AllocTensor<int32_t>();
         auto dstLt = this->queOut.template AllocTensor<int64_t>();
         // 清空blockNumberGt，防止任务量较少时，blockNumberGt中存在脏数据
@@ -400,7 +398,7 @@ HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *_
 
         auto taskAssigner =
             BlockTaskAssign(this->maskType, coreNum, this->blockHeight, this->batchSize, this->headNum,
-                            this->targetGroupSize, seqOffsetsGt, numContextGt, numTargetGt, blockNumberGt);
+                            this->targetGroupSize, seqOffsetsGt, blockNumberGt);
         taskAssigner.Compute();
     }
     SyncAll();
