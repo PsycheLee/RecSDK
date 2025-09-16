@@ -16,8 +16,8 @@ See the License for the specific language governing permissions and
 
 #include <cstdint>
 #include "register/op_def_registry.h"
-#include "tiling_policy.h"
 #include "matmul_check.h"
+#include "tiling_policy.h"
 using namespace MatmulTilingCheck;
 
 namespace HstuDenseForward {
