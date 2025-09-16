@@ -203,6 +203,8 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_normal_bac
     auto denseV = v.contiguous();
     auto denseAttnBias = acAttnBias.contiguous();
     auto denseMask = acMask.contiguous();
+    bool isempty = TensorValidCheck(denseGrad, denseQ, denseV);
+    printf("eeeeeeeeeee\n");
 
     uint32_t batchSize = denseGrad.size(0); // 0 means index 0
     uint32_t seqLen = denseGrad.size(1); // 1 means index 1
