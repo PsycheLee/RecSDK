@@ -14,3 +14,11 @@ python run_expid.py --expid EDCN_test --gpu 0
 ```
 
 Profiler收集到的数据结果会自动保存至EDCN同级目录下生成的 result 文件夹内
+
+## 可修改配置文件
+修改config文件：
+增大epochs数量方便采集正确数据
+```shell
+cd /model_zoo/EDCN/config
+sed -i '33s/epochs 1/epochs 10/' model_config.yaml
+```
