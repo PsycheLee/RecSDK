@@ -18,3 +18,10 @@ git clone -b main https://github.com/reczoo/FuxiCTR.git
 cd FuxiCTR && git checkout b7dff73
 cp -f ../fuxictr_npu.patch ./ && git apply fuxictr_npu.patch
 ```
+
+修改config文件：
+增大epochs数量方便采集正确数据，下面文件目录 MODEL 改为对应的模型名，如DMR
+```shell
+cd /model_zoo/MODEL/config
+sed -i '80s/epochs 1/epochs 10/' model_config.yaml
+```
