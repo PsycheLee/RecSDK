@@ -43,30 +43,4 @@ inline void check_tensor_dim(const at::Tensor& tensor, int64_t expectedDim, cons
 {
     TORCH_CHECK(tensor.dim() == expectedDim, name, " must be ", expectedDim, "D");
 }
-
-// 基础情况
-inline void check_tensor_non_empty() {
-    // 空的基础情况
-}
-
-// 递归情况：处理一对参数（张量和名称）
-template<typename... Args>
-inline void check_tensor_impl(const at::Tensor& tensor, const std::string& name, Args&&... args) {
-    // 检查当前张量
-    TORCH_CHECK(tensor.defined(), name, " tensor must be defined");
-    TORCH_CHECK(tensor.numel() > 0, name, " tensor must be non-empty");
-    
-    // 递归处理剩余参数
-    check_tensor_impl(std::forward<Args>(args)...);
-}
-
-// 公共接口
-template<typename... Args>
-inline void check_tensor_non_empty(Args&&... args) {
-    // 检查参数数量是否为偶数
-    static_assert(sizeof...(args) % 2 == 0, 
-                 "check_tensor_non_empty requires tensor-name pairs");
-    
-    detail::check_tensor_impl(std::forward<Args>(args)...);
-}
 #endif // COMMON_UTILS_H

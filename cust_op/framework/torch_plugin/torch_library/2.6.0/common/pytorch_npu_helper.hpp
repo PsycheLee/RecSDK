@@ -486,11 +486,6 @@ template <typename T> void AddParamToBuf(const T& value)
     MEMCPY_TO_BUF(&value, sizeof(T));
 }
 
-template<typename... Tensor>
-bool TensorValidCheck(const Tensor&... tensors) {
-    return (!tensors.defined() || ... || (tensors.numel() == 0));
-}
-
 void AddParamToBuf(const at::Tensor&);
 void AddParamToBuf(const at::Scalar&);
 void AddParamToBuf(const at::IntArrayRef&);
