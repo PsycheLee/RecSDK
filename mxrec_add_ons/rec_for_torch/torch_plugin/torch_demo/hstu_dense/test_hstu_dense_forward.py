@@ -15,10 +15,7 @@
 # limitations under the License.
 # ==============================================================================
 
-import subprocess
 import sysconfig
-
-import numpy as np
 import pytest
 import torch
 import torch.nn.functional as F
@@ -33,7 +30,6 @@ mask_triu: int = 1
 mask_none: int = 2
 mask_custom: int = 3
 
-
 def get_chip():
     return False
 
@@ -44,6 +40,11 @@ def skip_seq_len(seq_len):
         return True
     return False
 
+def allclose(tensor, other, atol, ratio):
+    assert tensor.shape == other.shape
+    diff = (torch.abs(tensor - other) > atol)
+    diff_count = torch.sum(diff)
+    return diff_count / tensor.numel() < ratio
 
 def generate_tensor(batch_size, max_seq_len, num_heads, attention_dim, data_type, mask_type):
     total_num = batch_size * max_seq_len * num_heads * attention_dim
@@ -68,7 +69,7 @@ torch.npu.set_device(device_id)
 
 class TestHstuDenseDemo:
     @staticmethod
-    def gloden_op_exec(q, k, v, bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type):
+    def gloden(q, k, v, bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type):
         b, n, num_heads, linear_dim = q.shape
         silu_scale = 1 / max_seq_len if silu_scale == 0 else silu_scale
         q = q.permute(0, 2, 1, 3)
@@ -117,16 +118,16 @@ class TestHstuDenseDemo:
         torch.npu.synchronize()
 
         output = self.custom_op_exec(q, k, v, bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type)
-        gloden = self.gloden_op_exec(q, k, v, bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type)
+        gloden_res = self.gloden(q, k, v, bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type)
 
         torch.npu.synchronize()
 
         if data_type == torch.bfloat16:
-            res = torch.allclose(output, gloden, 1e-2, 1e-2)
+            res = torch.allclose(output, gloden_res, 1e-2, 1e-2)
         elif data_type == torch.float16:
-            res = torch.allclose(output, gloden, 1e-3, 1e-3)
+            res = torch.allclose(output, gloden_res, 1e-3, 1e-3)
         else:
-            res = torch.allclose(output, gloden, 1e-4, 1e-4)
+            res = torch.allclose(output, gloden_res, 1e-4, 1e-4)
         assert res
 
     @pytest.mark.parametrize("batch_size", [1, 16])
