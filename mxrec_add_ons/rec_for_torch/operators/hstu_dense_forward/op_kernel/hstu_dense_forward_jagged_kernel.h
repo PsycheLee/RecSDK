@@ -380,9 +380,6 @@ HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *_
     uint32_t bxn = this->batchSize * this->headNum;
     uint32_t totalGtSize = bxn + coreNum * 2;  // blocknum per batch, startblockid, endblockid
 
-    GlobalTensor<oType> numContextGt;
-    GlobalTensor<oType> numTargetGt;
-    
     seqOffsetsGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetQ), this->batchSize + 1);
     blockNumberGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->workspace), totalGtSize);
     if (blockId == 0) {
