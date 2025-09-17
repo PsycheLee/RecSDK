@@ -11,6 +11,7 @@
 #include <torch/library.h>
 #include "torch/extension.h"
 #include "split_embedding_codegen_forward_unweighted.h"
+#include "split_embedding_codegen_common_utils.h"
 #include "../common/pytorch_npu_helper.hpp"
 
 using torch::autograd::Function;
@@ -390,6 +391,9 @@ at::Tensor split_embedding_backward_codegen_adam_unweighted_exact_npu(const Tens
     const int64_t t_max_D = max_D.guard_int(__FILE__, __LINE__);
 
     const at::OptionalDeviceGuard guard(device_of(dev_weights));
+    validate_backward_data_inputs(grad_output, dev_weights, weights_offsets, D_offsets, hash_size_cumsum, indices,
+        offsets, momentum1_dev, momentum2_dev, hash_indices, unique_ids, unique_offsets,
+        unique_inverse, offset_per_key, optim_num = 2);
     // unique查表，则需要将output的形状设置为(unique_ids.numel() * t_max_D)
     int64_t totalEmbed = unique_ids.numel() == 0 ? dev_weights.size(0) : unique_ids.numel() * t_max_D;
     auto output = at::empty({totalEmbed}, dev_weights.options().dtype(at::kFloat));

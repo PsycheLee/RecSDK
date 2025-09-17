@@ -12,6 +12,7 @@
 #include "torch/extension.h"
 #include "../common/pytorch_npu_helper.hpp"
 #include "split_embedding_codegen_forward_unweighted.h"
+#include "split_embedding_codegen_common_utils.h"
 using torch::autograd::Function;
 using torch::autograd::AutogradContext;
 using torch::autograd::variable_list;
@@ -44,10 +45,13 @@ at::Tensor split_embedding_codegen_forward_unweighted_npu(const at::Tensor& dev_
 
     const at::OptionalDeviceGuard guard(device_of(dev_weights));
 
-    int64_t featCnt = weights_placements.size(0);
+    validate_forward_data_input(dev_weights, weights_offsets, D_offsets, indices,
+                                offsets, hash_indices, offset_per_key);
+
+    int64_t featCnt = weights_offsets.size(0);
     int32_t totalLen = indices.numel();
 
-    TORCH_CHECK(featCnt > 0, "weights_placements size must be great than 0.");
+    TORCH_CHECK(featCnt > 0, "weights_offsets size must be great than 0.");
     TORCH_CHECK(totalLen > 0, "indices can not be empty tensor.");
     TORCH_CHECK(offsets.size(0) > 1, "offsets dim_0 must be great than 1.");
 

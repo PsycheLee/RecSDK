@@ -11,6 +11,7 @@
 #include <torch/library.h>
 #include "torch/extension.h"
 #include "split_embedding_codegen_forward_unweighted.h"
+#include "split_embedding_codegen_common_utils.h"
 #include "../common/pytorch_npu_helper.hpp"
 
 using torch::autograd::Function;
@@ -305,12 +306,19 @@ at::Tensor split_embedding_backward_codegen_sgd_unweighted_exact_npu(const Tenso
     const int64_t t_max_D = max_D.guard_int(__FILE__, __LINE__);
 
     const at::OptionalDeviceGuard guard(device_of(dev_weights));
+    const auto _unused = at::Tensor();
+
+    validate_backward_data_inputs(grad_output, dev_weights, weights_offsets, D_offsets, hash_size_cumsum, indices,
+                                  offsets, _unused, _unused, hash_indices, unique_ids, unique_offsets,
+                                  unique_inverse, offset_per_key, optim_num = 0);
+
     auto output = at::empty({dev_weights.size(0)}, dev_weights.options());
 
     int optim_type = static_cast<int>(OptimizerType::SGD);
-    const auto _unused = at::Tensor();
+
     const int iter = 0;
     const float beta = 0;
+
 
     EXEC_NPU_CMD(
         aclnnBackwardCodegenAdagradUnweightedExact, grad_output, dev_weights, uvm_weights, lxu_cache_weights,

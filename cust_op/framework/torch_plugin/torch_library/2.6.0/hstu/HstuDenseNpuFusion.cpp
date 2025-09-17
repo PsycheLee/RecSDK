@@ -336,10 +336,11 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
 {
     TORCH_CHECK(layout == "normal" || layout == "jagged",
         "The layout should be normal/jagged but got ", layout);
-
-    check_tensor_non_empty(qGradOutput, "qGradOutput");
-    check_tensor_non_empty(kGradOutput, "kGradOutput");
-    check_tensor_non_empty(vGradOutput, "vGradOutput");
+    
+    check_tensor_non_empty(grad, "grad");
+    check_tensor_non_empty(q, "q");
+    check_tensor_non_empty(k, "k");
+    check_tensor_non_empty(v, "v");
 
     TORCH_CHECK(q.scalar_type() == at::kHalf || q.scalar_type() == at::kFloat || q.scalar_type() == at::kBFloat16,
                 "float16, float32 or bfloat16 tensor expected but got a tensor with dtype: ", q.scalar_type());
