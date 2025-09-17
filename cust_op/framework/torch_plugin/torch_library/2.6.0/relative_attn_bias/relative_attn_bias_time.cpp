@@ -44,7 +44,6 @@ std::tuple<at::Tensor, at::Tensor> relative_attn_bias_time_impl(const Tensor& ti
 Tensor relative_attn_bias_time_backward_impl(const Tensor& rabTimeGrad, const Tensor& bucketTimestamps,
                                              const int64_t numBuckets)
 {
-
     check_tensor_non_empty(rabTimeGrad, "rabTimeGrad");
     check_tensor_non_empty(bucketTimestamps, "bucketTimestamps");
 

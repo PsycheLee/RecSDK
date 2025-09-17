@@ -162,7 +162,6 @@ public:
             flatten_dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
             total_D, max_D, indices, offsets, pooling_mode, lxu_cache_locations, uvm_cache_stats_, output_dtype,
             is_experimental, hash_indices.value_or(Tensor()), offset_per_key)};
-
     }
 
     static torch::autograd::variable_list backward(torch::autograd::AutogradContext* ctx,
@@ -393,7 +392,7 @@ at::Tensor split_embedding_backward_codegen_adam_unweighted_exact_npu(const Tens
     const at::OptionalDeviceGuard guard(device_of(dev_weights));
     validate_backward_data_inputs(grad_output, dev_weights, weights_offsets, D_offsets, hash_size_cumsum, indices,
         offsets, momentum1_dev, momentum2_dev, hash_indices, unique_ids, unique_offsets,
-        unique_inverse, offset_per_key, optim_num = 2);
+        unique_inverse, offset_per_key, ADAM_OPTIM_NUM);
     // unique查表，则需要将output的形状设置为(unique_ids.numel() * t_max_D)
     int64_t totalEmbed = unique_ids.numel() == 0 ? dev_weights.size(0) : unique_ids.numel() * t_max_D;
     auto output = at::empty({totalEmbed}, dev_weights.options().dtype(at::kFloat));

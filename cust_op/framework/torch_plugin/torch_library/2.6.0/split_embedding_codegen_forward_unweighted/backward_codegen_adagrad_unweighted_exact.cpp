@@ -254,7 +254,7 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu(
 
     validate_backward_data_inputs(grad_output, dev_weights, weights_offsets, D_offsets, hash_size_cumsum, indices,
                                   offsets, momentum1_dev, _unused, hash_indices, unique_ids, unique_offsets,
-                                  unique_inverse, offset_per_key, optim_num = 1);
+                                  unique_inverse, offset_per_key, ADAGRAD_OPTIM_NUM);
 
     // unique查表，则需要将output的形状设置为(unique_ids.numel() * t_max_D)
     int64_t totalEmbed = unique_ids.numel() == 0 ? dev_weights.size(0) : unique_ids.numel() * t_max_D;

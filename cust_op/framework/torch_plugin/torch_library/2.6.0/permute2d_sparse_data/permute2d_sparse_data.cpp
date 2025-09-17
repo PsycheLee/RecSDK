@@ -24,11 +24,10 @@ constexpr int EXPECTED_DIM_2D = 2;
  * @param lengths 长度张量
  * @param values 值张量
  */
- void validate_permute2d_sparse_data_inputs(
+void validate_permute2d_sparse_data_inputs(
     const Tensor &permute,
     const Tensor &lengths,
-    const Tensor &values,
-    )
+    const Tensor &values)
 {
     // ============= 空值检查 =============
     check_tensor_non_empty(permute, "permute");

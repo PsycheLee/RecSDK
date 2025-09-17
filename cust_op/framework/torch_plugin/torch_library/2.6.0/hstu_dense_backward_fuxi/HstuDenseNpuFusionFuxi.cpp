@@ -40,6 +40,7 @@ bool HstuBackMaskCheck(int64_t maskType)
     return true;
 }
 
+
 std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_jagged_backward_impl_npu(
     const at::Tensor& grad,
     const at::Tensor& q,

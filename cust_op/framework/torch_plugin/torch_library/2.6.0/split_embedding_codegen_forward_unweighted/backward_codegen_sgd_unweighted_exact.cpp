@@ -310,7 +310,7 @@ at::Tensor split_embedding_backward_codegen_sgd_unweighted_exact_npu(const Tenso
 
     validate_backward_data_inputs(grad_output, dev_weights, weights_offsets, D_offsets, hash_size_cumsum, indices,
                                   offsets, _unused, _unused, hash_indices, unique_ids, unique_offsets,
-                                  unique_inverse, offset_per_key, optim_num = 0);
+                                  unique_inverse, offset_per_key, 0);
 
     auto output = at::empty({dev_weights.size(0)}, dev_weights.options());
 
@@ -318,7 +318,6 @@ at::Tensor split_embedding_backward_codegen_sgd_unweighted_exact_npu(const Tenso
 
     const int iter = 0;
     const float beta = 0;
-
 
     EXEC_NPU_CMD(
         aclnnBackwardCodegenAdagradUnweightedExact, grad_output, dev_weights, uvm_weights, lxu_cache_weights,

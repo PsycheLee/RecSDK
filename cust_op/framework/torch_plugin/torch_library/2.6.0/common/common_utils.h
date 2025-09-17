@@ -43,4 +43,5 @@ inline void check_tensor_dim(const at::Tensor& tensor, int64_t expectedDim, cons
 {
     TORCH_CHECK(tensor.dim() == expectedDim, name, " must be ", expectedDim, "D");
 }
+
 #endif // COMMON_UTILS_H
