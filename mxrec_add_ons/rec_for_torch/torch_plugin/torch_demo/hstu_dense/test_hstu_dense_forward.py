@@ -14,8 +14,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import pytest
+import torch
+import torch.nn.functional as F
 
-from test_common_utils import *
+from test_common_utils import init, get_chip, allclose, mask_tril, mask_none, mask_custom
 
 init()
 
@@ -34,11 +37,11 @@ def generate_tensor(batch_size, max_seq_len, num_heads, attention_dim, data_type
         invalid_attn_mask = 1 - torch.triu(torch.ones(batch_size, num_heads, max_seq_len, max_seq_len), diagonal=1)
     else:
         invalid_attn_mask = torch.randint(0, 2, size=(batch_size, num_heads, max_seq_len, max_seq_len))
-    return q.to(data_type).to(f"npu:{device_id}"), k.to(data_type).to(f"npu:{device_id}"), v.to(data_type).to(
-        f"npu:{device_id}"), rel_attn_bias.to(data_type).to(f"npu:{device_id}"), invalid_attn_mask.to(data_type).to(
-        f"npu:{device_id}")
+    return q.to(data_type).to("npu"), k.to(data_type).to("npu"), v.to(data_type).to(
+        "npu"), rel_attn_bias.to(data_type).to("npu"), invalid_attn_mask.to(data_type).to(
+        "npu")
 
-torch.npu.set_device(device_id)
+
 
 class TestHstuDenseDemo:
     @staticmethod

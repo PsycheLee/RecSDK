@@ -14,8 +14,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import numpy as np
+import pytest
+import torch
+import torch.nn.functional as F
 
-from test_common_utils import *
+from test_common_utils import init, get_chip, allclose, mask_tril, mask_none, mask_custom
 
 init()
 
@@ -53,8 +57,6 @@ def valen_data_gen(batch_size, max_seq_len, num_heads, attention_dim, data_type,
 
     return q, k, v, seq_offset, seq_offset_k, rel_attn_bias, invalid_attn_mask, max_seq_len, max_seq_len_k
 
-torch.npu.set_device(device_id)
-
 class TestHstuVarlenDemo:
     @staticmethod
     def jagged_to_dense(jagged_tensor, seq_lens, head_nums, atten_dim):
@@ -82,13 +84,13 @@ class TestHstuVarlenDemo:
     @staticmethod
     def custom_op_exec(q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, max_seq_len_k, enable_bias, mask_type, silu_scale,
                        data_type):
-        q_npu = q.to(f"npu:{device_id}").to(data_type)
-        k_npu = k.to(f"npu:{device_id}").to(data_type)
-        v_npu = v.to(f"npu:{device_id}").to(data_type)
-        bias_npu = bias.to(f"npu:{device_id}").to(data_type)
-        mask_npu = mask.to(f"npu:{device_id}").to(data_type)
-        seq_offset = seq_offset.to(f"npu:{device_id}")
-        seq_offset_k = seq_offset_k.to(f"npu:{device_id}")
+        q_npu = q.to("npu").to(data_type)
+        k_npu = k.to("npu").to(data_type)
+        v_npu = v.to("npu").to(data_type)
+        bias_npu = bias.to("npu").to(data_type)
+        mask_npu = mask.to("npu").to(data_type)
+        seq_offset = seq_offset.to("npu")
+        seq_offset_k = seq_offset_k.to("npu")
 
         if enable_bias:
             output = torch.ops.mxrec.hstu_varlen(
@@ -118,11 +120,11 @@ class TestHstuVarlenDemo:
 
         silu_scale = 1 / max_seq_len if silu_scale == 0 else silu_scale
 
-        q_dens = self.jagged_to_dense(q, seq_lens, head_nums, head_dim).to(data_type).to(f"npu:{device_id}")
-        k_dens = self.jagged_to_dense(k, seq_lens_k, head_nums, head_dim).to(data_type).to(f"npu:{device_id}")
-        v_dens = self.jagged_to_dense(v, seq_lens_k, head_nums, head_dim).to(data_type).to(f"npu:{device_id}")
-        mask = mask.to(data_type).to(f"npu:{device_id}")
-        attn_bias = bias.to(data_type).to(f"npu:{device_id}")
+        q_dens = self.jagged_to_dense(q, seq_lens, head_nums, head_dim).to(data_type).to("npu")
+        k_dens = self.jagged_to_dense(k, seq_lens_k, head_nums, head_dim).to(data_type).to("npu")
+        v_dens = self.jagged_to_dense(v, seq_lens_k, head_nums, head_dim).to(data_type).to("npu")
+        mask = mask.to(data_type).to("npu")
+        attn_bias = bias.to(data_type).to("npu")
 
         q_dens = q_dens.permute(0, 2, 1, 3)
         k_dens = k_dens.permute(0, 2, 3, 1)
