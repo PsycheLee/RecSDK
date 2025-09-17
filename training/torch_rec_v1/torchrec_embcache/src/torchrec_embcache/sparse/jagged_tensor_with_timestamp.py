@@ -120,12 +120,12 @@ class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithT
         )
 
     def split(self, segments: List[int]) -> List["KeyedJaggedTensorWithTimestamp"]:
-        return super().split(segments, KeyedJaggedTensorWithTimestamp)
+        return super().split_extend(segments, KeyedJaggedTensorWithTimestamp)
 
     def permute(
         self, indices: List[int], indices_tensor: Optional[torch.Tensor] = None
     ) -> "KeyedJaggedTensorWithTimestamp":
-        return super().permute(
+        return super().permute_extend(
             indices, 
             indices_tensor, 
             KeyedJaggedTensorWithTimestamp,
@@ -133,4 +133,4 @@ class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithT
         )
 
     def pin_memory(self) -> "KeyedJaggedTensorWithTimestamp":
-        return super().pin_memory(KeyedJaggedTensorWithTimestamp)
+        return super().pin_memory_extend(KeyedJaggedTensorWithTimestamp)
