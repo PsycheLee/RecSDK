@@ -257,7 +257,7 @@ class ETA(nn.Module):
         all_embs = []
         for field in self.spec["one_hot_fields"] + self.spec["special_fields"]:
             # 统一嵌入张量维度，去除冗余维度。
-            if embeddings[field].dim() > 3:
+            if embeddings[field].dim() > 100:
                 all_embs.append(embeddings[field].squeeze(1))
             else:
                 all_embs.append(embeddings[field])
