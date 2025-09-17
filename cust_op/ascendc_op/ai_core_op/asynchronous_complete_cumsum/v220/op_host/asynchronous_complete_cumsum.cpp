@@ -80,7 +80,7 @@ namespace ge {
 
         int64_t inputLength = xShape->GetShapeSize();
         OPS_CHECK(inputLength <= 0 || inputLength >= std::numeric_limits<int64_t>::max(),
-            OPS_LOG_E("[ERROR]", "inputLength limit (0, %lld], but get %lld\n", std::numeric_limits<int64_t>::max(),
+            OPS_LOG_E("[ERROR]", "inputLength limit (0, %lld), but get %lld\n", std::numeric_limits<int64_t>::max(),
             inputLength), return ge::GRAPH_FAILED);
         yShape->SetDimNum(1);
         yShape->SetDim(0, inputLength + 1);
