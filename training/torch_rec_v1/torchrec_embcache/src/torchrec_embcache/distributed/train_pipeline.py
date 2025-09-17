@@ -724,7 +724,7 @@ class EmbCacheTrainPipelineSparseDist(TrainPipelineSparseDist[In, Out]):
             # backward
             with record_function("## backward ##"):
                 if self._custom_model_bwd is not None:
-                    self._custom_model_bwd(losses)
+                    self._custom_model_bwd(losses=losses, output=output)
                 else:
                     torch.sum(losses, dim=0).backward()
             # update

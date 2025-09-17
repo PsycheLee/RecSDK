@@ -788,7 +788,7 @@ class EmbCacheShardedEmbeddingCollection(ShardedEmbeddingCollection):
 
         dist_input = kjt_list_split_awaitable.wait().wait()
         post_dist_input = self.post_input_dist(ctx, dist_input).wait()
-        swap_info = self.compute_swap_info_async(post_dist_input).wait()
+        swap_info = self.compute_swap_info_async(post_dist_input).get()
 
         _stb_eb_codegen = self.get_batched_embedding_kernels()[0][0]
         # swapout and host_update
@@ -817,7 +817,7 @@ class EmbCacheShardedEmbeddingCollection(ShardedEmbeddingCollection):
             post_dist_input[0].offset_per_key(),
             post_dist_input[0].hash_indices,
         ).get()
-        post_dist_input[0].unique_inverse = swap_info.batch_offs
+        post_dist_input[0].unique_indices = swap_info.batch_offs
         post_dist_input[0] = post_dist_input[0].to(self._device, non_blocking=True)
 
         for sharding_ctx in ctx.sharding_contexts:
