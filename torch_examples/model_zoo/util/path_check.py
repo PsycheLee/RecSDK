@@ -3,7 +3,9 @@
 # Copyright (c) Huawei Technologies Co.,Ltd. 2025. All rights reserved.
 
 from pathlib import Path
+
 MAX_PATH_LENGTH = 1024
+
 
 def check_input_path_valid(path: str):
     if not path or not isinstance(path, str):
