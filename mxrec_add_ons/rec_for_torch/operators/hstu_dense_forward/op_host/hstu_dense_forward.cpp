@@ -151,9 +151,9 @@ public:
             .FormatList({ge::FORMAT_ND});
         this->Attr("masktype").Int();
         this->Attr("max_seq_q").Int();
+        this->Attr("max_seq_k").Int();
         this->Attr("silu_scale").Float();
         this->Attr("layout").AttrType(OPTIONAL).String("normal");
-        this->Attr("max_seq_k").Int();
         this->Attr("target_group_size").AttrType(OPTIONAL).Int(0);
 
         OpAICoreConfig aicore_config;

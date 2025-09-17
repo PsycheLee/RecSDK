@@ -55,9 +55,9 @@ namespace INPUT_INDEX_T {
 namespace ATTR_INDEX_T {
     constexpr int MASKTYPE_INDEX = 0;
     constexpr int MAX_SEQ_Q_INDEX = 1;
-    constexpr int MAX_SEQ_K_INDEX = 4;
-    constexpr int SILU_SCALE_INDEX = 2;
-    constexpr int LAYOUT_INDEX = 3;
+    constexpr int MAX_SEQ_K_INDEX = 2;
+    constexpr int SILU_SCALE_INDEX = 3;
+    constexpr int LAYOUT_INDEX = 4;
     constexpr int TARGET_GROUP_SIZE_INDEX = 5;
 }
 
