@@ -29,8 +29,10 @@ def init():
 
     torch.npu.set_device(device_id)
 
+
 def get_chip():
     return False
+
 
 def allclose(tensor, other, atol, ratio):
     assert tensor.shape == other.shape

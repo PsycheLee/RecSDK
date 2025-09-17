@@ -42,7 +42,6 @@ def generate_tensor(batch_size, max_seq_len, num_heads, attention_dim, data_type
         "npu")
 
 
-
 class TestHstuDenseDemo:
     @staticmethod
     def gloden(q, k, v, bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type):

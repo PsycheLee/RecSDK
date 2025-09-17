@@ -105,7 +105,6 @@ class TestHstuVarlenDemo:
         torch.npu.synchronize()
         return output.cpu().to(data_type).reshape(-1)
 
-
     def gloden(self, q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, enable_bias, mask_type, silu_scale,
                        data_type):
         head_nums = q.shape[1]

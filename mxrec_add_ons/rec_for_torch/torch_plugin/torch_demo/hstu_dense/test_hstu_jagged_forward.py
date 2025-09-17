@@ -29,7 +29,7 @@ def jagged_data_gen(batch_size, max_seq_len, num_heads, attention_dim, data_type
     seq_offset = torch.concat((torch.zeros((1,), dtype=torch.int64), \
                                torch.cumsum(torch.from_numpy(seq_lens), axis=0))).to(torch.int64)
 
-    #num_context\num_target
+    # num_context\num_target
     num_context = torch.randint(0, 129, (batch_size,), dtype=torch.int64)
     num_target = torch.randint(0, 513, (batch_size,), dtype=torch.int64)
 
@@ -104,7 +104,6 @@ class TestHstuJaggedDemo:
             )
         torch.npu.synchronize()
         return output.cpu().to(data_type).reshape(-1)
-
 
     def gloden(self, q, k, v, seq_offset, bias, mask, max_seq_len, enable_bias, mask_type, silu_scale,
                        data_type):
