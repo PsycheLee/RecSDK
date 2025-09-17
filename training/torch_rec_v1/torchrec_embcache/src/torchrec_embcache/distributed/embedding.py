@@ -769,19 +769,19 @@ class EmbCacheShardedEmbeddingCollection(ShardedEmbeddingCollection):
                 features.values(), features.offset_per_key(), features.timestamps
             )
 
-    def forward(self, *input, **kwargs) -> LazyAwaitable[Out]:
+    def forward(self, *args, **kwargs) -> LazyAwaitable[Out]:
         """
         Executes the input dist, compute, and output dist steps.
 
         Args:
-            *input: input.
+            *args: input.
             **kwargs: keyword arguments.
 
         Returns:
             LazyAwaitable[Out]: awaitable of output from output dist.
         """
         ctx = self.create_context()
-        kjt_list_split_awaitable = self.input_dist(ctx, *input, **kwargs)
+        kjt_list_split_awaitable = self.input_dist(ctx, *args, **kwargs)
         for ind, awaitable in enumerate(kjt_list_split_awaitable.awaitables):
             if isinstance(awaitable, EmbCacheRwSparseFeaturesDistAwaitable):
                 kjt_list_split_awaitable.awaitables[ind] = awaitable.wait()

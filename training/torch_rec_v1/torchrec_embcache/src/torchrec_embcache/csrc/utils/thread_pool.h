@@ -105,7 +105,7 @@ inline uint64_t GetEmbMemoryPoolThreadPoolThreadNum()
             throw std::runtime_error("env EMB_MEMORY_POOL_THREAD_NUM is not a valid number");
         }
         if (embMemoryPoolThreadNum == 0 || embMemoryPoolThreadNum > MAX_EMB_MEMORY_POOL_THREAD_NUM) {
-            LOG_ERROR("env EMB_MEMORY_POOL_THREAD_NUM should be in [1, {}], {} is invalid", 
+            LOG_ERROR("env EMB_MEMORY_POOL_THREAD_NUM should be in [1, {}], {} is invalid",
                       MAX_EMB_MEMORY_POOL_THREAD_NUM, embMemoryPoolThreadNum);
             throw std::runtime_error("env EMB_MEMORY_POOL_THREAD_NUM is invalid");
         }
