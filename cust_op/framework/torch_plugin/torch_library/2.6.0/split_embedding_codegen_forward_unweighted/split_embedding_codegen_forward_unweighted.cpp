@@ -11,8 +11,9 @@
 #include <torch/library.h>
 #include "torch/extension.h"
 #include "../common/pytorch_npu_helper.hpp"
-#include "split_embedding_codegen_forward_unweighted.h"
 #include "split_embedding_codegen_common_utils.h"
+#include "split_embedding_codegen_forward_unweighted.h"
+
 using torch::autograd::Function;
 using torch::autograd::AutogradContext;
 using torch::autograd::variable_list;
@@ -45,7 +46,7 @@ at::Tensor split_embedding_codegen_forward_unweighted_npu(const at::Tensor& dev_
 
     const at::OptionalDeviceGuard guard(device_of(dev_weights));
 
-    validate_forward_data_input(dev_weights, weights_offsets, D_offsets, indices,
+    validate_forward_data_inputs(dev_weights, weights_offsets, D_offsets, indices,
                                 offsets, hash_indices, offset_per_key);
 
     int64_t featCnt = weights_offsets.size(0);

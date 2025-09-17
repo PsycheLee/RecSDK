@@ -89,7 +89,7 @@ public:
         ctx->saved_data["learning_rate"] = learning_rate;
         const auto& flatten_dev_weights = dev_weights;
         // not surport  indice_weights
-        TORCH_CHECK(indice_weights, "indice_weights is unsupported.");
+        TORCH_CHECK(!indice_weights, "indice_weights is unsupported.");
         static auto embedding_codegen_forward_op =
             torch::Dispatcher::singleton()
                 .findSchemaOrThrow("fbgemm::split_embedding_codegen_forward_unweighted_cuda", "")

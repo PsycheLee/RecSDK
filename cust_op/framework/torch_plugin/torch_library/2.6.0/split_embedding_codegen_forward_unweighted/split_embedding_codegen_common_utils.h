@@ -66,7 +66,7 @@ namespace fbgemm_npu_lookups {
         check_tensor_non_empty(offsets, "offsets");
         check_tensor_non_empty(offset_per_key, "offset_per_key");
 
-        if(hash_indices.defined()) {
+        if (hash_indices.defined()) {
             check_tensor_non_empty(hash_indices, "hash_indices");
         }
         if (unique_ids.defined()) {

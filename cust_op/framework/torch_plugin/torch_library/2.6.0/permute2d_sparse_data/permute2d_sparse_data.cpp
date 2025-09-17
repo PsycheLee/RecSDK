@@ -33,11 +33,6 @@ void validate_permute2d_sparse_data_inputs(
     check_tensor_non_empty(permute, "permute");
     check_tensor_non_empty(lengths, "lengths");
     check_tensor_non_empty(values, "values");
-
-    // ============= 维度检查 =============
-    check_tensor_dim(permute, EXPECTED_DIM_2D, "permute");
-    check_tensor_dim(lengths, EXPECTED_DIM_2D, "lengths");
-    check_tensor_dim(values, EXPECTED_DIM_2D, "values");
 }
 
 tuple<Tensor, Tensor, c10::optional<Tensor>> permute2d_sparse_data_impl_npu(
