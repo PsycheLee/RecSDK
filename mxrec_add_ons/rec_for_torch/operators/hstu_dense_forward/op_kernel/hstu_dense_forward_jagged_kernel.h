@@ -386,7 +386,7 @@ HstuDenseForwardJaggedKernel<qType, oType>::PreInit(const HstuDenseForwardTiling
         auto tmpLt = this->tmpBuff.template AllocTensor<int32_t>();
         auto dstLt = this->queOut.template AllocTensor<int64_t>();
         // 清空blockNumberGt，防止任务量较少时，blockNumberGt中存在脏数据
-        Duplicate(tmpLt, (int32_t) 0, coreNum * 2);
+        Duplicate(tmpLt, static_cast<int32_t>(0), coreNum * 2);
         Cast(dstLt, tmpLt, RoundMode::CAST_NONE, coreNum * 2);
         DataCopy(blockNumberGt[bxn], dstLt, coreNum * 2);
 
