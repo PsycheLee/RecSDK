@@ -26,9 +26,6 @@ from setuptools import setup, find_packages
 import pkg_resources
 from setuptools.extern.packaging import version as packaging_version
 
-# Import tensorflow for file operations
-import tensorflow as tf
-
 MIN_SIZE = 1
 MAX_FILE_SIZE = 500 * 1024 * 1024 * 1024
 HDFS_FILE_PREFIX = ["viewfs://", "hdfs://"]
