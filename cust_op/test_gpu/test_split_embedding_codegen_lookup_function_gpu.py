@@ -25,6 +25,7 @@ from torch.optim import Adam, Adagrad, SGD, SparseAdam
 import torchrec
 from torchrec import JaggedTensor, KeyedJaggedTensor, PoolingType
 import perf_common
+from perf_common import RUN_ITERS,WARMUP_ITERS
 
 logging.getLogger().setLevel(logging.INFO)
 DEVICEID = torch.device("cuda:3")
@@ -236,8 +237,8 @@ def compute_gpu_performance(indices, offsets, weights, jt_lst, params):
 
     torch.cuda.synchronize()
 
-    run_iters = 100
-    warmup_iters = 10
+    run_iters = RUN_ITERS
+    warmup_iters = WARMUP_ITERS
     fwd_output_dat = []
     with torch.profiler.profile(
         activities=[torch.profiler.ProfilerActivity.CUDA],

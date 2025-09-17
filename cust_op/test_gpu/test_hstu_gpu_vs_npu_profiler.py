@@ -560,8 +560,13 @@ def fused_attn(
             1,
             2
         ]  # 0 is run hstu-nv and 1 is run hstu-NoOp and 2 is run hstu-npu
-        run_iterations = 100
-        warmup_iterations = 40
+
+        if device_type == "cuda":
+            run_iterations = 100
+            warmup_iterations = 40
+        else:
+            run_iterations = 20
+            warmup_iterations = 20
         wait_iterations = 0
 
         input_datas = []
@@ -829,7 +834,8 @@ def fused_attn(
             fwd_event_stop.record()
 
             torch_npu.npu.synchronize()
-            fwd_time = fwd_event_start.elapsed_time(fwd_event_stop) / run_iterations
+            # ms -> us
+            fwd_time = fwd_event_start.elapsed_time(fwd_event_stop) / run_iterations * 1000
 
             grads = []
             for i in range(run_iterations + warmup_iterations + wait_iterations):
@@ -910,7 +916,8 @@ def fused_attn(
             bwd_event_stop.record()
 
             torch_npu.npu.synchronize()
-            bwd_time = bwd_event_start.elapsed_time(bwd_event_stop) / run_iterations
+            # ms -> us
+            bwd_time = bwd_event_start.elapsed_time(bwd_event_stop) / run_iterations * 1000
 
         return fwd_time, bwd_time
 
