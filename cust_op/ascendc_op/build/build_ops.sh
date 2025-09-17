@@ -21,7 +21,7 @@ if [ "$#" -ne 1 ]; then
     exit 1
 fi
 
-BUILD_VER=${1,,} # To lowercase
+BUILD_VER=${1}
 
 if [ "${BUILD_VER}" == "v220" ]; then
     echo "BUILD_VER: ${BUILD_VER}"
@@ -38,7 +38,7 @@ ASCENDC_OP_DIR=$(dirname "${CUR_DIR}")
 torch_plugin_path="${ASCENDC_OP_DIR}"/../framework/torch_plugin
 ops_path="${ASCENDC_OP_DIR}"/ai_core_op
 
-source /etc/profile
+#source /etc/profile
 
 
 test_list="asynchronous_complete_cumsum
@@ -47,8 +47,8 @@ jagged_to_padded_dense
 split_embedding_codegen_forward_unweighted
 backward_codegen_adagrad_unweighted_exact
 permute2d_sparse_data
-hstu_dense_forward_fuxi
-hstu_dense_backward_fuxi
+hstu_dense_forward
+hstu_dense_backward_youhua
 "
 
 cd "${ASCENDC_OP_DIR}"
@@ -63,55 +63,35 @@ function make_output_dir() {
 }
 
 function compile_ops_A2() {
-    echo "OP Path: $ops_path"
-    for dir in "$ops_path"/*; do
-        cd "$ops_path"
-        if [ -d "$dir" ]; then
-            dir_name=$(basename "$dir")
-            if [[ "$dir_name" == "cmake" || "$dir_name" == "common" ]]; then
-                continue
-            fi
-            cur_ver_op_dir=${dir_name}/${BUILD_VER}
-            echo "Entering directory: $dir_name, DIR: $dir"
-            cd "$cur_ver_op_dir"
-            for item in $test_list; do
-                if [ "$item" == "$dir_name" ]; then
-                    bash ./run.sh ai_core-Ascend910B1
-                    new_op_name=mxrec_opp_"${dir_name}_A2".run
-                    cd "$dir_name"
-                    cp ./build_out/custom_opp*.run  "${new_op_name}"
-                    mv "${new_op_name}" "${opp_output_path}"
-                fi
-            done
-
-        fi
-    done
+  echo "OP Path: $ops_path"
+  cd "$ops_path"
+  for item in $test_list; do
+    cur_ver_op_dir=${item}/${BUILD_VER}
+    cd "$cur_ver_op_dir"
+    echo "Entering directory: $item, DIR: $ops_path/$item"
+    bash ./run.sh ai_core-Ascend910B1
+    new_op_name=mxrec_opp_"${item}_A2".run
+    cd "$item"
+    cp ./build_out/custom_opp*.run  "${new_op_name}"
+    mv "${new_op_name}" "${opp_output_path}"
+    cd "$ops_path"
+  done
 }
 
 function compile_ops_A5() {
-    echo "OP Path: $ops_path"
-    for dir in "$ops_path"/*; do
-        cd "$ops_path"
-        if [ -d "$dir" ]; then
-            dir_name=$(basename "$dir")
-            if [[ "$dir_name" == "cmake" || "$dir_name" == "common" ]]; then
-                continue
-            fi
-            cur_ver_op_dir=${dir_name}/${BUILD_VER}
-            echo "Entering directory: $dir_name, DIR: $dir"
-            cd "$cur_ver_op_dir"
-            for item in $test_list; do
-                if [ "$item" == "$dir_name" ]; then
-                    bash ./run.sh ai_core-Ascend910_95
-                    new_op_name=mxrec_opp_"${dir_name}_A5".run
-                    cd "$dir_name"
-                    cp ./build_out/custom_opp*.run  "${new_op_name}"
-                    mv "${new_op_name}" "${opp_output_path}"
-                fi
-            done
-
-        fi
-    done
+  echo "OP Path: $ops_path"
+  cd "$ops_path"
+  for item in $test_list; do
+    cur_ver_op_dir=${item}/${BUILD_VER}
+    cd "$cur_ver_op_dir"
+    echo "Entering directory: $item, DIR: $ops_path/$item"
+    bash ./run.sh ai_core-Ascend910_95
+    new_op_name=mxrec_opp_"${item}_A5".run
+    cd "$item"
+    cp ./build_out/custom_opp*.run  "${new_op_name}"
+    mv "${new_op_name}" "${opp_output_path}"
+    cd "$ops_path"
+  done
 }
 
 

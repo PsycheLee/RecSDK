@@ -134,7 +134,7 @@ public:
     __aicore__ inline void DataCopyPadLocal2Gm(const GlobalTensor<uint16_t>& gt, const LocalTensor<uint16_t>& lt,
         int64_t len)
     {
-        SetAtomicAdd<uint16_t>();
+        SetAtomicAdd<int16_t>();
         uint64_t mask0 = (1uL << 16) - (1uL << len);
         uint64_t mask[2] = {mask0, 0};
         Duplicate<uint16_t>(lt, 0, mask, 1, 1, 1);
