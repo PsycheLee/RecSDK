@@ -11,6 +11,7 @@
 #include <torch/library.h>
 #include "torch/extension.h"
 #include "../common/pytorch_npu_helper.hpp"
+#include "../common/common_utils.h"
 #include "split_embedding_codegen_forward_unweighted.h"
 using torch::autograd::Function;
 using torch::autograd::AutogradContext;
@@ -21,6 +22,27 @@ using namespace at;
 
 // using namespace fbgemm_gpu;
 namespace fbgemm_npu_lookups {
+
+void validate_forward_data_inputs(
+    const at::Tensor& dev_weights,
+    const at::Tensor& weights_offsets,
+    const at::Tensor& D_offsets,
+    const at::Tensor& indices,
+    const at::Tensor& offsets,
+    const at::Tensor& hash_indices,
+    const at::Tensor& offset_per_key
+    )
+{
+    // ============= 空值检查 =============
+    check_tensor_non_empty(dev_weights, "dev_weights");
+    check_tensor_non_empty(weights_offsets, "weights_offsets");
+    check_tensor_non_empty(D_offsets, "D_offsets");
+    check_tensor_non_empty(indices, "indices");
+    check_tensor_non_empty(offsets, "offsets");
+    check_tensor_non_empty(hash_indices, "hash_indices");
+    check_tensor_non_empty(offset_per_key, "offset_per_key");
+}
+
 at::Tensor split_embedding_codegen_forward_unweighted_npu(const at::Tensor& dev_weights,
                                                           const at::Tensor& uvm_weights,
                                                           const at::Tensor& lxu_cache_weights,
@@ -44,10 +66,13 @@ at::Tensor split_embedding_codegen_forward_unweighted_npu(const at::Tensor& dev_
 
     const at::OptionalDeviceGuard guard(device_of(dev_weights));
 
-    int64_t featCnt = weights_placements.size(0);
+    validate_forward_data_input(dev_weights, weights_offsets, D_offsets, indices,
+                                offsets, hash_indices, offset_per_key);
+
+    int64_t featCnt = weights_offsets.size(0);
     int32_t totalLen = indices.numel();
 
-    TORCH_CHECK(featCnt > 0, "weights_placements size must be great than 0.");
+    TORCH_CHECK(featCnt > 0, "weights_offsets size must be great than 0.");
     TORCH_CHECK(totalLen > 0, "indices can not be empty tensor.");
     TORCH_CHECK(offsets.size(0) > 1, "offsets dim_0 must be great than 1.");
 

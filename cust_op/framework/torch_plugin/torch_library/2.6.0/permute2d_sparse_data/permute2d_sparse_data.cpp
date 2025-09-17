@@ -23,15 +23,12 @@ constexpr int EXPECTED_DIM_2D = 2;
  * @param permute 排列索引张量
  * @param lengths 长度张量
  * @param values 值张量
- * @param weights 可选权重张量
- * @param permuted_lengths_sum 可选排列后长度和
  */
  void validate_permute2d_sparse_data_inputs(
     const Tensor &permute,
     const Tensor &lengths,
     const Tensor &values,
-    const c10::optional<Tensor> &weights,
-    const c10::optional<int64_t> &permuted_lengths_sum)
+    )
 {
     // ============= 空值检查 =============
     check_tensor_non_empty(permute, "permute");
@@ -56,11 +53,11 @@ tuple<Tensor, Tensor, c10::optional<Tensor>> permute2d_sparse_data_impl_npu(
     const c10::optional<Tensor> &weights,
     const c10::optional<int64_t> &permuted_lengths_sum)
 {
+    validate_permute2d_sparse_data_inputs(permute, lengths, values);
     auto permuteConti = permute.contiguous();
     auto lengthsConti = lengths.contiguous();
     auto valuesConti = values.contiguous();
     auto weightsConti = weights.value_or(at::Tensor()).contiguous();
-    validate_permute2d_sparse_data_inputs(permute, lengths, values, weights, permuted_lengths_sum);
 
     const auto T = permute.size(0);
     const auto B = lengths.size(1);

@@ -18,9 +18,9 @@ using namespace at;
 at::Tensor asynchronous_complete_cumsum_npu(const at::Tensor &offset)
 {
     const at::OptionalDeviceGuard guard(device_of(offset));
+    check_tensor_non_empty(offset, "offset");
     auto offset_contin = offset.contiguous();
     auto output = at::empty({offset.size(0) + 1}, offset.options());
-    check_tensor_non_empty(offset, "offset");
     EXEC_NPU_CMD(aclnnAsynchronousCompleteCumsum, offset_contin, output);
     return output;
 }
