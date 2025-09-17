@@ -80,9 +80,9 @@ at::Tensor hstu_jagged_forward_impl_npu(
                  acNumTarget,
                  maskType,
                  maxSeqLen,
+                 maxSeqLenK,
                  realSiluScale,
                  layout,
-                 maxSeqLenK,
                  acTargetGroupSize,
                  attnOutput);
     return attnOutput;

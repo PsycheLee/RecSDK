@@ -81,9 +81,9 @@ at::Tensor hstu_paged_forward_impl_npu(
                  numTarget,
                  maskType,
                  maxSeqLen,
+                 maxSeqLenK,
                  realSiluScale,
                  layout,
-                 maxSeqLenK,
                  _actargetGroupSize,
                  attnOutput);
     return attnOutput;

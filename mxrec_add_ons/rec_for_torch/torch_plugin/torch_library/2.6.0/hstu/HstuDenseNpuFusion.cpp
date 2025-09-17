@@ -71,9 +71,9 @@ at::Tensor hstu_dense_forward_impl_npu(
                  _numTarget,
                  maskType,
                  maxSeqLen,
+                 _maxSeqLenK,
                  realSiluScale,
                  layout,
-                 _maxSeqLenK,
                  _acTargetGroupSize,
                  attnOutput);
     return attnOutput;
