@@ -83,7 +83,7 @@ public:
         for (uint32_t i = 0; i < this->coreNum && batchId < bxn; i++) {
             blockNumberGt.SetValue(bxn + i, processBlockNum);  // corei的startblockid
             uint32_t workLoads = 0;
-            while (workLoads < eachCoreTaskNumLimit) {
+            while (workLoads < eachCoreTaskNumLimit && batchId < bxn) {
                 // 更新状态
                 workLoads += taskNum;
                 processBlockNum++;
@@ -93,9 +93,6 @@ public:
                 blockNumberGt.SetValue(batchId, blockNumberGt.GetValue(batchId) - 1);
                 if (blockNumberGt.GetValue(batchId) == 0) {
                     batchId++;
-                    if (batchId >= bxn) {
-                        break;
-                    }
                     taskNum = Get1stTaskNum(batchId, initFlag);
                 }
             }
@@ -119,6 +116,9 @@ private:
     __aicore__ inline uint32_t Get1stTaskNum(int64_t batchId, bool& initFlag)
     {
         initFlag = true;
+        if (batchId >= bxn) {
+            return 0;
+        }
         // 得到batch的第一个Q block对应的计算量
         if (maskType == CausalMaskT::MASK_TRIL) {
             uint32_t taskNum = 1;
