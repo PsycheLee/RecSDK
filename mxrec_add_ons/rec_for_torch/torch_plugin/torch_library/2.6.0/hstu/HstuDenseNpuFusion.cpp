@@ -34,8 +34,7 @@ at::Tensor hstu_dense_forward_impl_npu(
     auto denseBias = c10::value_or_else(attnBias, [] {return at::Tensor(); });
     auto maskNpu = c10::value_or_else(mask, [] {return at::Tensor(); });
 
-    TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN,
-                "maxSeqLen expect in [1, 20480], but value is ", maxSeqLen);
+    TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "maxSeqLen check failed");
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
 
     auto attnOutput = at::empty_like(denseQ);
@@ -209,7 +208,7 @@ public:
                                                         maxSeqLen, siluScale);
 
         if (attnBias.defined()) {
-            //返回q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale的梯度
+            // 返回q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale的梯度
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
                     std::get<3>(resultTuple), at::Tensor(), at::Tensor(), at::Tensor()};
         } else {

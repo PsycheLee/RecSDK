@@ -51,10 +51,8 @@ at::Tensor hstu_paged_forward_impl_npu(
     auto denseBias = c10::value_or_else(attnBias, [] { return at::Tensor(); });
     auto maskNpu = c10::value_or_else(mask, [] { return at::Tensor(); });
 
-    TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN, "maxSeqLenq expect in [1, 20480], but value is ",
-                maxSeqLen);
-    TORCH_CHECK(maxSeqLenK >= MIN_SEQ_LEN && maxSeqLenK <= MAX_SEQ_LEN, "maxSeqLenK expect in [1, 20480], but value is ",
-                maxSeqLenK);
+    TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "maxSeqLen check failed");
+    TORCH_CHECK(MaxSeqLenCheck(maxSeqLenK), "maxSeqLenK check failed");
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
 
     auto attnOutput = at::empty_like(denseQ);

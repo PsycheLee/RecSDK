@@ -45,9 +45,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
     auto acNumTarget = c10::value_or_else(numTarget, [] {return at::Tensor(); });
     auto acTargetGroupSize = targetGroupSize.value_or(0);
 
-    TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN,
-                "maxSeqLen expect in [1, 20480], but value is ", maxSeqLen);
-
+    TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "MaxSeqLen check failed");
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
 
     auto attnOutput = at::empty_like(denseQ);
@@ -128,8 +126,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
     uint32_t headNum = denseGrad.size(1); // 1 means index 1
     uint32_t headDim = denseGrad.size(2); // 2 means index 2
 
-    TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN,
-                "maxSeqLen expect in [1, 20480], but value is ", maxSeqLen);
+    TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "maxSeqLen check failed");
 
     if (static_cast<uint32_t>(maskType) == MASK_TYPE_CUSTOM) {
         TORCH_CHECK(denseMask.defined(), "use maskType:MASK_CUSTOM, but no mask given\n");
