@@ -19,7 +19,7 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-from test_common_utils import init, get_chip, skip_seq_len, allclose, mask_tril, mask_triu, mask_none, mask_custom
+from test_common_utils import init, get_chip, allclose, mask_tril, mask_triu, mask_none, mask_custom
 
 init()
 
