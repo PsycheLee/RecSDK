@@ -305,7 +305,8 @@ bool TilingPolicyJagged::TilingCore(gert::TilingContext* context, optiling::Hstu
 
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t coreNum = ascendPlatform.GetCoreNumAiv();
-
+    OPS_CHECK(coreNum > MAX_AIV_NUM, OPS_LOG_E("", "vecCoreNum %d should be < %d\n", coreNum, MAX_AIV_NUM),
+              return ge::GRAPH_FAILED);
     CallBlockAssign(seqOffsets, coreNum, workTasks, workLoads, tiling);
 
     uint32_t startBlockId[MAX_AIV_NUM] = {0};
@@ -387,6 +388,18 @@ bool TilingPolicyJagged::TilingMatmul(gert::TilingContext* context,
         return false;
     }
 
+    auto findResult = matmul_tiling::DTYPE_BYTE_TAB.find(dataType);
+    if (findResult == matmul_tiling::DTYPE_BYTE_TAB.end()) {
+        OPS_LOG_E("", "dataType not in DTYPE_BYTE_TAB");
+        return ge::GRAPH_FAILED;
+    }
+    int dataTypeLength = findResult->second;
+    if (!CheckBaseMNK(tiling.qkMatmul, dataTypeLength, sizeof(float)) ||
+        !CheckBaseMNK(tiling.svMatmul, dataTypeLength, sizeof(float)) ||
+        !CheckBaseMNK(tiling.pvMatmul, dataTypeLength, sizeof(float)) ||
+        !CheckBaseMNK(tiling.tvMatmul, dataTypeLength, sizeof(float))) {
+        return ge::GRAPH_FAILED;
+    }
     return true;
 }
 
