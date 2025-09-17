@@ -146,10 +146,9 @@ file_list = glob.glob(os.path.join(".", "data_*.csv"))
 tasks = []
 for file in file_list:
     part = os.path.basename(file).split("_")[1].split(".")[0]
-    if validate_filename(part):
-        output_folder = os.path.join("./aliccp_out", part)
-    else:
+    if not validate_filename(part):
         raise ValueError(f"Invalid file name: {file}")
+    output_folder = os.path.join("./aliccp_out", part)
     if not os.path.exists(output_folder):
         os.makedirs(output_folder)
     output_path = os.path.join(output_folder, os.path.basename(file) + ".hd5")
