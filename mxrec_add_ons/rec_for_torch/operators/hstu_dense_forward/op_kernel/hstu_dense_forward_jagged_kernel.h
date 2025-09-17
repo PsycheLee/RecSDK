@@ -86,7 +86,7 @@ private:
 
 template <typename qType, typename oType>
 __aicore__ inline void
-HstuDenseForwardJaggedKernel<qType>::Compute(const HstuDenseForwardTilingData *__restrict tilingDataPtr)
+HstuDenseForwardJaggedKernel<qType, oType>::Compute(const HstuDenseForwardTilingData *__restrict tilingDataPtr)
 {
     int ret = PreInit(tilingDataPtr);
     if (ret == -1) {
@@ -367,7 +367,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::GetTaskInfo(u
 
 template <typename qType, typename oType>
 __aicore__ inline int
-HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *__restrict tilingDataPtr)
+HstuDenseForwardJaggedKernel<qType, oType>::PreInit(const HstuDenseForwardTilingData *__restrict tilingDataPtr)
 {
     const int blockId = GetBlockIdx();
     const uint32_t coreNum = GetBlockNum() * GetTaskRation();

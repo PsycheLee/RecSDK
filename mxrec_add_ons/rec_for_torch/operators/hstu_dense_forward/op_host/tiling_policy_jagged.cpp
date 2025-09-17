@@ -77,7 +77,7 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
         auto numTargetShape = context->GetInputShape(INPUT_INDEX_T::NUM_TARGET_INDEX)->GetStorageShape();
         int64_t batchSizeCtx = numCtxShape.GetDim(0);
         OPS_CHECK(batchSizeCtx != batchSize,
-                  OPS_LOG_E("", "The length of num_context expect %d, but get %d", batchSize, batchSizeCtx),
+                  OPS_LOG_E("", "The length of num_context expect %lld, but get %lld", batchSize, batchSizeCtx),
                   return false);
         OPS_CHECK(numCtxShape != numTargetShape, OPS_LOG_E("", "num_context, num_target shape mismatch"), return false);
     }
