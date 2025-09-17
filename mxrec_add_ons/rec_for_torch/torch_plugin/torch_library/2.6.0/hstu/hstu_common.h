@@ -1,6 +1,8 @@
 //
 // Created by m00939679 on 25-9-16.
 //
+#ifndef HSTU_COMMON_H
+#define HSTU_COMMON_H
 
 #include <string>
 #include <algorithm>
@@ -22,8 +24,6 @@ constexpr uint32_t CONST_4 = 4;
 constexpr uint32_t CONST_3 = 3;
 constexpr uint32_t CONST_2 = 2;
 
-#ifndef MXREC_MASKCHECK_H
-#define MXREC_MASKCHECK_H
 namespace hstu {
 inline bool MaskCheck(int64_t maskType, uint32_t maskIsDefine)
 {
@@ -33,4 +33,4 @@ inline bool MaskCheck(int64_t maskType, uint32_t maskIsDefine)
     return true;
 }
 }
-#endif  // MXREC_MASKCHECK_H
+#endif  // HSTU_COMMON_H
