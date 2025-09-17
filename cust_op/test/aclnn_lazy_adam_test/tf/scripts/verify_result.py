@@ -33,8 +33,8 @@ def verify_result(real_result, golden):
     result_rtol = np.less_equal(result / np.add(deno, _MINIMUM), _LOSS_THRESHOLD)  # 计算相对误差
     if not result_rtol.all() and not result_atol.all():
         # 误差超出预期时返回打印错误，返回对比失败
-        if np.sum(result_rtol == False) > real_result.size * _LOSS_THRESHOLD \
-                and np.sum(result_atol == False) > real_result.size * _LOSS_THRESHOLD:
+        if (~result_rtol).sum() > real_result.size * _LOSS_THRESHOLD \
+                and (~result_atol).sum() > real_result.size * _LOSS_THRESHOLD:
             logging.error("[ERROR] output verify result error.")
             return False
     logging.info("output verify pass.")

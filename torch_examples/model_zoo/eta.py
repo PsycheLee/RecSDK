@@ -488,7 +488,7 @@ def evaluate(model: ETA, dataloader, device):
 
     auc = roc_auc_score(all_labels, all_probs)
 
-    return{
+    return {
         'loss': avg_loss,
         'auc': auc,
     }

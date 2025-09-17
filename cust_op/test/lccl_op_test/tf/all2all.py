@@ -29,6 +29,8 @@ ops_so = tf.load_op_library("/usr/local/python3.7.5/lib/python3.7/site-packages/
 
 import mxrec_pybind
 
+from .common import verify_result
+
 
 tf.compat.v1.disable_eager_execution()
 logging.basicConfig(level=logging.DEBUG)
@@ -91,21 +93,6 @@ class WideDeep:
                 dim=dim)
             self.all2all_result = tf.reshape(all2all_result_, [-1, dim])
         return self.all2all_result
-
-
-def verify_result(real_result:np.array, golden:np.array):
-    loss = 1e-4
-    minimum = 10e-10
-
-    result = np.abs(real_result - golden)
-    deno = np.maximum(np.abs(real_result), np.abs(golden))
-    result_atol = np.less_equal(result, loss)
-    result_rtol = np.less_equal(result / np.add(deno, minimum), loss)
-    if not result_rtol.all() and not result_atol.all():
-        if np.sum(result_rtol == 0) > real_result.size * loss and \
-            np.sum(result_atol == 0) > real_result.size * loss:
-            raise ValueError("precision error")
-    logging.info("all2all precision test pass")
 
 
 if __name__ == "__main__":
@@ -204,6 +191,6 @@ if __name__ == "__main__":
             expect[i][j] = int(i / send_rows_per_rank) * 100000 + \
                            (i % send_rows_per_rank) + send_rows_per_rank * rank_id
     out = np.array(results.get("all2all_result"))
-    verify_result(out, expect)
+    verify_result(out, expect, "all2all")
 
     logging.info("============end all2all test=============")

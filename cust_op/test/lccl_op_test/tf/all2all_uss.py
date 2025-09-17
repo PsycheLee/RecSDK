@@ -29,6 +29,9 @@ ops_so = tf.load_op_library("/usr/local/python3.7.5/lib/python3.7/site-packages/
 
 import mxrec_pybind
 
+from .common import verify_result
+
+
 tf.compat.v1.disable_eager_execution()
 logging.basicConfig(level=logging.DEBUG)
 
@@ -93,21 +96,6 @@ class WideDeep:
                 dim=dim)
             self.alluss_result = tf.reshape(alluss_result_, [-1, dim])
         return self.alluss_result
-
-
-def verify_result(real_result:np.array, golden:np.array):
-    loss = 1e-4
-    minimum = 10e-10
-    
-    result = np.abs(real_result - golden)
-    deno = np.maximum(np.abs(real_result), np.abs(golden))
-    result_atol = np.less_equal(result, loss)
-    result_rtol = np.less_equal(result / np.add(deno, minimum), loss)
-    if not result_rtol.all() and not result_atol.all():
-        if np.sum(result_rtol == 0) > real_result.size * loss and \
-            np.sum(result_atol == 0) > real_result.size * loss:
-            raise ValueError("precision error")
-    logging.info("AllUss precision test pass")
 
 
 if __name__ == "__main__":
@@ -213,6 +201,6 @@ if __name__ == "__main__":
     for i, value in enumerate(restore_np):
         expect_uss[value] += all2all[i]
     actual = np.array(results.get("alluss_result"))
-    verify_result(actual, expect_uss)
+    verify_result(actual, expect_uss, "AllUss")
 
     logging.info("============end alluss test=============")
