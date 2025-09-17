@@ -23,9 +23,10 @@ from test_common_utils import init, get_chip, allclose, mask_tril, mask_none, ma
 
 init()
 
+
 def valen_data_gen(batch_size, max_seq_len, num_heads, attention_dim, data_type, mask_type):
     seq_lens = np.random.randint(1, max_seq_len + 1, (batch_size))
-    seq_lens_k = seq_lens+np.random.randint(0, max_seq_len - seq_lens+ 1)
+    seq_lens_k = seq_lens + np.random.randint(0, max_seq_len - seq_lens + 1)
 
     seq_offset = torch.concat((torch.zeros((1,), dtype=torch.int64), \
                                torch.cumsum(torch.from_numpy(seq_lens), axis=0))).to(torch.int64)
@@ -57,6 +58,7 @@ def valen_data_gen(batch_size, max_seq_len, num_heads, attention_dim, data_type,
 
     return q, k, v, seq_offset, seq_offset_k, rel_attn_bias, invalid_attn_mask, max_seq_len, max_seq_len_k
 
+
 class TestHstuVarlenDemo:
     @staticmethod
     def jagged_to_dense(jagged_tensor, seq_lens, head_nums, atten_dim):
@@ -82,8 +84,8 @@ class TestHstuVarlenDemo:
         return tensor
 
     @staticmethod
-    def custom_op_exec(q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, max_seq_len_k, enable_bias, mask_type, silu_scale,
-                       data_type):
+    def custom_op_exec(q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, max_seq_len_k, enable_bias,
+                       mask_type, silu_scale, data_type):
         q_npu = q.to("npu").to(data_type)
         k_npu = k.to("npu").to(data_type)
         v_npu = v.to("npu").to(data_type)
@@ -106,7 +108,7 @@ class TestHstuVarlenDemo:
         return output.cpu().to(data_type).reshape(-1)
 
     def gloden(self, q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, enable_bias, mask_type, silu_scale,
-                       data_type):
+               data_type):
         head_nums = q.shape[1]
         head_dim = q.shape[2]
         batch_size = bias.shape[0]
@@ -151,13 +153,13 @@ class TestHstuVarlenDemo:
         return atten_output.to(data_type).reshape(-1)
 
     def execute(self, batch_size, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type):
-        q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, max_seq_len_k= valen_data_gen(batch_size, max_seq_len, head_num, head_dim,
-                                                                                                   data_type, mask_type)
-
-        output = self.custom_op_exec(q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, max_seq_len_k, enable_bias, mask_type, silu_scale,
-                                     data_type)
-        gloden_res = self.gloden(q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, enable_bias, mask_type, silu_scale,
-                                     data_type)
+        q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, max_seq_len_k = valen_data_gen(
+            batch_size, max_seq_len, head_num, head_dim, data_type, mask_type
+        )
+        output = self.custom_op_exec(q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, max_seq_len_k,
+                                     enable_bias, mask_type, silu_scale, data_type)
+        gloden_res = self.gloden(q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, enable_bias,
+                                 mask_type, silu_scale, data_type)
 
         if data_type == torch.bfloat16:
             res = allclose(output, gloden_res, 1e-2, 1e-2)

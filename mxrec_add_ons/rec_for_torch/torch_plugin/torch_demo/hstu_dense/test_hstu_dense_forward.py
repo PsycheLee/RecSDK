@@ -22,6 +22,7 @@ from test_common_utils import init, get_chip, allclose, mask_tril, mask_none, ma
 
 init()
 
+
 def generate_tensor(batch_size, max_seq_len, num_heads, attention_dim, data_type, mask_type):
     total_num = batch_size * max_seq_len * num_heads * attention_dim
 

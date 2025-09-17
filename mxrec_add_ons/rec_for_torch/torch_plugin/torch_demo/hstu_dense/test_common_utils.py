@@ -23,6 +23,7 @@ mask_triu: int = 1
 mask_none: int = 2
 mask_custom: int = 3
 
+
 def init():
     torch.npu.config.allow_internal_format = False
     torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
