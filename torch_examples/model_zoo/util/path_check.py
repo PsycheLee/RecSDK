@@ -8,6 +8,7 @@ _MAX_PATH_LENGTH = 1024
 _DEFAULT_BLACK_DIRS = ["/usr/bin", "/usr/bin", "/usr/sbin", "/etc", "/usr/lib", "/usr/lib64", "/usr/local"]
 _DEFAULT_SENSITIVE_WORDS = ["key", "password", "privatekey"]
 
+
 def check_input_path_valid(path: str):
     if not path or not isinstance(path, str):
         raise TypeError(f"Input path {path} is not valid str")
