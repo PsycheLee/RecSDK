@@ -47,7 +47,7 @@ at::Tensor split_embedding_codegen_forward_unweighted_npu(const at::Tensor& dev_
     const at::OptionalDeviceGuard guard(device_of(dev_weights));
 
     validate_forward_data_inputs(dev_weights, weights_offsets, D_offsets, indices,
-                                offsets, hash_indices, offset_per_key);
+                                 offsets, hash_indices, offset_per_key);
 
     int64_t featCnt = weights_offsets.size(0);
     int32_t totalLen = indices.numel();
