@@ -113,7 +113,7 @@ index e612629..bda0de2 100644
                          dense_inputs,
                          sparse_inputs,
 diff --git a/torchrec_dlrm/dlrm_main.py b/torchrec_dlrm/dlrm_main.py
-index a3d98b6..842f010 100644
+index a3d98b6..f8420f7 100644
 --- a/torchrec_dlrm/dlrm_main.py
 +++ b/torchrec_dlrm/dlrm_main.py
 @@ -4,20 +4,27 @@
@@ -706,11 +706,11 @@ index a3d98b6..842f010 100644
 +        sharders = get_default_hybrid_sharders(host_env)
 +    elif with_embcache:
 +        if use_ec:
-+            from torchrec_embcache.distributed.sharding.embedding_sharder import EmbCacheEmbeddingBagCollectionSharder
++            from torchrec_embcache.distributed.sharding.embedding_sharder import EmbCacheEmbeddingCollectionSharder
 +            cpu_device = torch.device("cpu")
 +            cpu_pg = dist.new_group(backend="gloo")
 +            cpu_env = ShardingEnv.from_process_group(cpu_pg)
-+            embcache_sharder = EmbCacheEmbeddingBagCollectionSharder(
++            embcache_sharder = EmbCacheEmbeddingCollectionSharder(
 +                cpu_device=cpu_device,
 +                cpu_env=cpu_env,
 +                npu_device=device,
@@ -718,11 +718,11 @@ index a3d98b6..842f010 100644
 +            )
 +            sharders = [embcache_sharder]
 +        else:
-+            from torchrec_embcache.distributed.sharding.embedding_sharder import EmbCacheEmbeddingCollectionSharder
++            from torchrec_embcache.distributed.sharding.embedding_sharder import EmbCacheEmbeddingBagCollectionSharder
 +            cpu_device = torch.device("cpu")
 +            cpu_pg = dist.new_group(backend="gloo")
 +            cpu_env = ShardingEnv.from_process_group(cpu_pg)
-+            embcache_sharder = EmbCacheEmbeddingCollectionSharder(
++            embcache_sharder = EmbCacheEmbeddingBagCollectionSharder(
 +                cpu_device=cpu_device,
 +                cpu_env=cpu_env,
 +                npu_device=device,
