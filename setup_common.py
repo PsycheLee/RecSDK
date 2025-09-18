@@ -108,7 +108,7 @@ def run_setup(build_script_name, build_type):
     try:
         validate_read_file(build_script)
     except ValueError as e:
-        raise ValueError(f"Build script validation failed: {e}")
+        raise ValueError(f"Build script validation failed: {e}") from e
     
     res = subprocess.run([build_script], shell=False)
     if res.returncode:
