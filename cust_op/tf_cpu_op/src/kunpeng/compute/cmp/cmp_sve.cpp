@@ -26,7 +26,8 @@ namespace {
 int ParamLengthCheck(const size_t length)
 {
     if (OCK_PREDICT_FALSE(length == 0)) { // 检查 length 是否为 0，避免无效操作
-        return H_OK;
+        ExternalLogger::PrintLog(LogLevel::ERROR, "Length is 0.");
+        return H_INVALID_PARAM;
     }
 
     // 检查 length 是否过大（防止整数溢出）
@@ -35,6 +36,7 @@ int ParamLengthCheck(const size_t length)
         ExternalLogger::PrintLog(LogLevel::ERROR, "Length exceeds maximum safe limit.");
         return H_INVALID_PARAM;
     }
+    return H_OK;
 }
 }
 // Less
