@@ -317,7 +317,7 @@ Tensor split_embedding_codegen_lookup_adagrad_function_pt2(
     const std::optional<Tensor>& indice_weights, const std::optional<Tensor>& feature_requires_grad,
     const int64_t output_dtype = static_cast<int64_t>(SparseType::FP32), const c10::SymInt max_B = -1,
     const c10::SymInt max_B_feature_rank = -1, const c10::SymInt vbe_output_size = -1,
-    TensorList aux_tensor, IntArrayRef aux_int, ArrayRef<double> aux_float, ArrayRef<bool> aux_bool,
+    TensorList aux_tensor, IntArrayRef aux_int, ArrayRef<double> aux_float, std::vector<bool> aux_bool,
     const Tensor& learning_rate_tensor, TensorList momentum1, ArrayRef<double> optim_float)
 {
     // Set to experimental if either the feature is enabled in JK, or the user specifies to use TBEv2
