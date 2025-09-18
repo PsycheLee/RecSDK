@@ -23,13 +23,13 @@ See the License for the specific language governing permissions and
 
 namespace {
     // 数据类型常量
-    constexpr int32_t EMBEDDING_TYPE_INT64 = 1;
-    constexpr int32_t EMBEDDING_TYPE_INT32 = 2;
+    constexpr int32_t EMBEDDING_TYPE_INT64 = 0;
+    constexpr int32_t EMBEDDING_TYPE_INT32 = 1;
 
     // 算法常量
     constexpr int32_t BLOCK_SIZE = 256;                    // 每块元素数量
     constexpr int32_t CACHE_LINE_SIZE = 64;               // Cache Line大小
-    constexpr int32_t RESERVER_UB_SIZE = 20 * 1024;      // UB保留空间
+    constexpr int32_t RESERVERD_UB_SIZE = 20 * 1024;      // UB保留空间
     constexpr int NUM_QUEUE = 2;
     constexpr int UB_ALIGN = 32;
 
@@ -50,10 +50,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     ge::DataType inputDataType = inputTensor->GetDataType();
 
     uint32_t dimNum = context->GetInputShape(0)->GetOriginShape().GetDimNum();
-    if (dimNum != 1) {
-        printf("[ERROR]AsynchronousCompleteCumsum required the dim of input-0 is 1 but %ld ", dimNum);
-        return ge::GRAPH_FAILED;
-    }
+    OPS_LOG_E_IF(dimNum != 1, context, return ge::GRAPH_FAILED, "[ERROR]AsynchronousCompleteCumsum required the dim of input-0 is 1");
 
     uint32_t embeddingType;
     if (inputDataType == ge::DT_INT64) {
@@ -61,7 +58,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     } else if (inputDataType == ge::DT_INT32) {
         embeddingType = EMBEDDING_TYPE_INT32;
     } else {
-        printf("[ERROR]Invalid data type. AsynchronousCompleteCumsum only support int64 and int32.");
+        OPS_LOG_E("[ERROR]Invalid data type. AsynchronousCompleteCumsum only support int64 and int32.", NULL);
         return ge::GRAPH_FAILED;
     }
 
@@ -73,7 +70,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     // 获取UB大小
     uint64_t ubTotal;
     ascendPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubTotal);
-    int64_t ubAvailable = (ubTotal - RESERVER_UB_SIZE) / UB_ALIGN / NUM_QUEUE * UB_ALIGN * NUM_QUEUE;
+    int64_t ubAvailable = (ubTotal - RESERVERD_UB_SIZE) / UB_ALIGN / NUM_QUEUE * UB_ALIGN * NUM_QUEUE;
 
     // 计算分块策略
     int32_t totalBlocks = (inputLength + BLOCK_SIZE - 1) / BLOCK_SIZE;  // 向上取整
@@ -121,15 +118,25 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
 
-    const gert::Shape* inputShape = context->GetInputShape(0);
-    gert::Shape* outputShape = context->GetOutputShape(0);
+    const gert::Shape* xShape = context->GetInputShape(0);
+    OPS_LOG_E_IF_NULL("xShape", xShape, return ge::GRAPH_FAILED);
 
-    OPS_LOG_E_IF_NULL("inputShape", inputShape, return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("outputShape", outputShape, return ge::GRAPH_FAILED);
+    gert::Shape* yShape = context->GetOutputShape(0);
+    OPS_LOG_E_IF_NULL("yShape", yShape, return ge::GRAPH_FAILED);
 
-    int64_t inputLength = inputShape->GetShapeSize();
-    outputShape->SetDimNum(1);
-    outputShape->SetDim(0, inputLength+1);
+    int64_t inputLength = xShape->GetDim(0);
+    int64_t outputDim = 0;
+    if (inputLength == -1) {
+        // 动态shape下，输入shape为-1，输出shape也为-1
+        outputDim = -1;
+    } else {
+        OPS_CHECK(inputLength <= 0 || inputLength >= std::numeric_limits<int64_t>::max(),
+                  OPS_LOG_E("[ERROR]", "inputLength limit (0, %lld), but get %lld\n", std::numeric_limits<int64_t>::max(),
+                            inputLength), return ge::GRAPH_FAILED);
+        outputDim = inputLength + 1;
+    }
+    yShape->SetDimNum(1);
+    yShape->SetDim(0, outputDim);
     return GRAPH_SUCCESS;
 }
 
