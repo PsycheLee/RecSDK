@@ -19,7 +19,25 @@
 #include "rma_log.h"
 #include "rma_swap_multi_tables_tiling.h"
 
+#include <stdexcept>
+
 constexpr int32_t BLOCK_DIM = 48;
+
+namespace {
+    ge::graphStatus ValidateAndConvertGmemAttr(const std::string &gmemAttr, uint64_t &shmSwap)
+    {
+        try {
+            shmSwap = std::stoul(gmemAttr);
+            return GE::GRAPH_SUCCESS;
+        } catch (std::invalid_argument const& ex) {
+            LOG_ERROR("Validate gmemAttr invalid");
+            return ge::GRAPH_FAILED;
+        } catch (std::out_of_range const& ex) {
+            LOG_ERROR("Validate gmemAttr out of range");
+            return ge::GRAPH_FAILED;
+        }
+    }
+}
 
 namespace optiling {
     constexpr int32_t RMA_DIM_MAX = 2;
@@ -65,23 +83,23 @@ namespace optiling {
             LOG_ERROR("Table get gmemAttrIn is null");
             return ge::GRAPH_FAILED;
         }
-        int32_t *shmSwapIn = (int32_t*)(std::stoul(gmemAttrIn));
-        if (shmSwapIn == nullptr) {
+        uint64_t shmSwapIn = 0;
+        if (ValidateGmemAttr(gmemAttrIn, shmSwapIn) == ge::GRAPH_FAILED) {
             LOG_ERROR("Table get shmSwapIn is null");
             return ge::GRAPH_FAILED;
         }
-        tiling.set_shmSwapIn((uint64_t)shmSwapIn);
+        tiling.set_shmSwapIn(shmSwapIn);
         auto gmemAttrOut = attrs->GetStr(2);
         if (gmemAttrOut == nullptr) {
             LOG_ERROR("Table get gmemAttrOut is null");
             return ge::GRAPH_FAILED;
         }
-        int32_t *shmSwapOut = (int32_t *)(std::stoul(gmemAttrOut));
-        if (shmSwapOut == nullptr) {
+        uint64_t shmSwapOut = 0;
+        if (ValidateGmemAttr(gmemAttrOut, shmSwapOut) == ge::Graph_FAILED) {
             LOG_ERROR("Table get shmSwapOut is null");
             return ge::GRAPH_FAILED;
         }
-        tiling.set_shmSwapOut((uint64_t)shmSwapOut);
+        tiling.set_shmSwapOut(hmSwapOut);
         tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
         context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
         auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
