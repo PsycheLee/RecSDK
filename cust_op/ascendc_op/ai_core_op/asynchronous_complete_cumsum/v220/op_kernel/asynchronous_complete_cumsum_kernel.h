@@ -27,7 +27,7 @@ namespace AsynchronousCompleteCumsum {
 // 常量定义
 constexpr int USE_QUEUE_NUM = 2;
 constexpr int32_t BLOCK_SIZE = 256;                  // 每块元素数量
-constexpr int32_t CACHE_LINE_SIZE = 64;               // Cache Line大小
+constexpr size_t CACHE_LINE_SIZE = 64;               // Cache Line大小
 constexpr int32_t DATA_ALIGN_BYTES = 32;             // 数据对齐字节数
 constexpr int32_t RESERVER_UB_SIZE = 20 * 1024;      // UB保留空间
 constexpr int32_t K_THRESHOLD = 48;                   // 中等规模阈值
@@ -55,7 +55,6 @@ public:
         remainderBlocks = tilingData.remainderBlocks;
         coreNum = tilingData.coreNum;
         cache_align = CACHE_LINE_SIZE / sizeof(T);
-        // ubCanUsed = tilingData.ubCanUsed;
         paddedBlocks = tilingData.paddedBlocks;
 
         // 根据负载均衡策略计算每个core的工作分配
@@ -76,12 +75,6 @@ public:
         auto user_workspace = GetUserWorkspace(args.workspace);
         __gm__ T *addr = reinterpret_cast<__gm__ T *>(user_workspace);
         sharedMem.SetGlobalBuffer(addr, totalBlocks * cache_align);
-
-        //        if (coreId == 0 && paddedBlocks > 0) {
-        //            for (int i = totalBlocks; i < paddedBlocks; ++i){
-        //                sharedMem(i * cache_align) = static_cast<T>(0);
-        //            }
-        //        }
 
         // 初始化UB资源
         pipe.InitBuffer(inputQueue, USE_QUEUE_NUM, BLOCK_SIZE * sizeof(T));
@@ -161,6 +154,17 @@ private:
     // 第二阶段：计算完整前缀和，写入最终结果
     __aicore__ inline void CombineResults()
     {
+        // 计算全局前缀和
+        T prefixOffset = static_cast<T>(0);
+        for (int32_t blockIdx = 0; blockIdx < myStartBlock; ++blockIdx) {
+            T blockSum = sharedMem(blockIdx * cache_align);
+            prefixOffset += blockSum;
+        }
+
+        if (myStartBlock == 0 && myBlocksCount > 1) {
+            prefixOffset += sharedMem(0);
+        }
+
         if constexpr (int64_input) {
             CombineResultsInt64();
         } else {
@@ -171,18 +175,10 @@ private:
 
     __aicore__ inline void CombineResultsInt64()
     {
-        // 计算全局前缀和
-        T prefixOffset = static_cast<T>(0);
-        for (int32_t blockIdx = 0; blockIdx < myStartBlock; ++blockIdx) {
-            T blockSum = sharedMem(blockIdx * cache_align);
-            prefixOffset += blockSum;
-        }
-
         for (int32_t i = 0; i < myBlocksCount; i++) {
             int32_t blockIdx = myStartBlock + i;
 
             if (blockIdx == 0 && myBlocksCount > 1) {
-                prefixOffset += sharedMem(blockIdx * cache_align);
                 continue;
             }
 
@@ -195,7 +191,7 @@ private:
                 outputSlice(j) += prefixOffset;
             }
 
-            if (blockIdx == totalBlocks-1) {
+            if (blockIdx == totalBlocks - 1) {
                 outputGT(blockStart + actualSize) += prefixOffset;
             }
 
@@ -206,12 +202,6 @@ private:
 
     __aicore__ inline void CombineResultsInt32()
     {
-        // 计算全局前缀和
-        T prefixOffset = static_cast<T>(0);
-        for (int32_t blockIdx = 0; blockIdx < myStartBlock; ++blockIdx) {
-            T blockSum = sharedMem(blockIdx * cache_align);
-            prefixOffset += blockSum;
-        }
         AscendC::DataCacheCleanAndInvalid<T, AscendC::CacheLine::ENTIRE_DATA_CACHE,
                                           AscendC::DcciDst::CACHELINE_OUT>(sharedMem);
 
@@ -220,7 +210,6 @@ private:
             int32_t blockIdx = myStartBlock + i;
 
             if (blockIdx == 0 && myBlocksCount > 1) {
-                prefixOffset += sharedMem(blockIdx * cache_align);
                 continue;
             }
 
@@ -245,7 +234,7 @@ private:
             outputQueue.FreeTensor(finalResultsCopy);
             inputQueue.FreeTensor(localInCopy);
 
-            if (blockIdx == totalBlocks-1) {
+            if (blockIdx == totalBlocks - 1) {
                 outputGT(blockStart + actualSize) += prefixOffset;
             }
 
