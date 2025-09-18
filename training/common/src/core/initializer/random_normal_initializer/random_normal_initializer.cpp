@@ -28,7 +28,7 @@ RandomNormalInitializer::RandomNormalInitializer(int start, int len, NormalIniti
 
 void RandomNormalInitializer::GenerateData(float* const emb, const int embSize)
 {
-    if (len == 0) {
+    if (len == 0 || emb == nullptr) {
         return;
     }
     if (embSize < (start + len)) {

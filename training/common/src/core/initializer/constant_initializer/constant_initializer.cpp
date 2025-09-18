@@ -27,7 +27,7 @@ ConstantInitializer::ConstantInitializer(int start, int len, float value, float 
 
 void ConstantInitializer::GenerateData(float* const emb, const int embSize)
 {
-    if (len == 0) {
+    if (len == 0 || emb == nullptr) {
         return;
     }
     if (embSize < (start + len)) {
