@@ -21,17 +21,11 @@ See the License for the specific language governing permissions and
 #include "asynchronous_complete_cumsum_tiling.h"
 
 namespace {
-    // 数据类型常量
-    constexpr int32_t EMBEDDING_TYPE_INT64 = 0;
-    constexpr int32_t EMBEDDING_TYPE_INT32 = 1;
-
-    // 算法常量
     constexpr int32_t BLOCK_SIZE = 256;                    // 每块元素数量
     constexpr int32_t CACHE_LINE_SIZE = 64;               // Cache Line大小
     constexpr int32_t RESERVERD_UB_SIZE = 20 * 1024;      // UB保留空间
     constexpr int NUM_QUEUE = 2;
     constexpr int UB_ALIGN = 32;
-
 }
 
 namespace optiling {
@@ -51,11 +45,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint32_t dimNum = context->GetInputShape(0)->GetOriginShape().GetDimNum();
     OPS_LOG_E_IF(dimNum != 1, context, return ge::GRAPH_FAILED, "[ERROR]AsynchronousCompleteCumsum required the dim of input-0 is 1");
 
-    uint32_t embeddingType;
     if (inputDataType == ge::DT_INT64) {
-        embeddingType = EMBEDDING_TYPE_INT64;
+        context->SetTilingKey(0);
     } else if (inputDataType == ge::DT_INT32) {
-        embeddingType = EMBEDDING_TYPE_INT32;
+        context->SetTilingKey(1);
     } else {
         OPS_LOG_E("[ERROR]Invalid data type. AsynchronousCompleteCumsum only support int64 and int32.", NULL);
         return ge::GRAPH_FAILED;
