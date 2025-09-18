@@ -315,8 +315,8 @@ Tensor split_embedding_codegen_lookup_adagrad_function_pt2(
     const Tensor& D_offsets, const c10::SymInt total_D, const c10::SymInt max_D, const Tensor& hash_size_cumsum,
     const int64_t total_hash_size_bits, const Tensor& indices, const Tensor& offsets, const int64_t pooling_mode,
     const std::optional<Tensor>& indice_weights, const std::optional<Tensor>& feature_requires_grad,
-    const int64_t output_dtype = static_cast<int64_t>(SparseType::FP32), const c10::SymInt max_B = -1,
-    const c10::SymInt max_B_feature_rank = -1, const c10::SymInt vbe_output_size = -1,
+    const int64_t output_dtype, const c10::SymInt max_B,
+    const c10::SymInt max_B_feature_rank, const c10::SymInt vbe_output_size,
     TensorList aux_tensor, IntArrayRef aux_int, ArrayRef<double> aux_float, std::vector<bool> aux_bool,
     const Tensor& learning_rate_tensor, TensorList momentum1, ArrayRef<double> optim_float)
 {
