@@ -21,6 +21,23 @@
 
 constexpr int32_t BLOCK_DIM = 48;
 
+namespace {
+    int32_t* ValidateGmemAttr(const std::string &gmemAttr) 
+    {
+        try {
+            uintptr_t addr = std::stoul(gmemAttr);
+            int32_t* shmSwap = static_cast<int32_t*>(static_cast<void*>(addr));
+            return shmSwap;
+        } catch (const std::invalid_argument &e) {
+            LOG_ERROR("Validate gmemAttr invalid");
+            return nullptr;
+        } catch (const std::out_of_range &e) {
+            LOG_ERROR("Validate gmemAttr out of range");
+            return nullptr;
+        }
+    }
+}
+
 namespace optiling {
     constexpr int32_t RMA_DIM_MAX = 2;
     constexpr int32_t RMA_WORK_SPACE_SIZE = 202 * 1024 * 1024;
@@ -65,7 +82,7 @@ namespace optiling {
             LOG_ERROR("Table get gmemAttrIn is null");
             return ge::GRAPH_FAILED;
         }
-        int32_t *shmSwapIn = (int32_t*)(std::stoul(gmemAttrIn));
+        int32_t *shmSwapIn = ValidateGmemAttr(gmemAttrIn);
         if (shmSwapIn == nullptr) {
             LOG_ERROR("Table get shmSwapIn is null");
             return ge::GRAPH_FAILED;
@@ -76,7 +93,7 @@ namespace optiling {
             LOG_ERROR("Table get gmemAttrOut is null");
             return ge::GRAPH_FAILED;
         }
-        int32_t *shmSwapOut = (int32_t *)(std::stoul(gmemAttrOut));
+        int32_t *shmSwapOut = ValidateGmemAttr(gmemAttrOut);
         if (shmSwapOut == nullptr) {
             LOG_ERROR("Table get shmSwapOut is null");
             return ge::GRAPH_FAILED;
