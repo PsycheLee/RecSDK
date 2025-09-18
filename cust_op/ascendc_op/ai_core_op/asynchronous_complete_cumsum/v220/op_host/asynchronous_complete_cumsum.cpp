@@ -16,10 +16,9 @@ See the License for the specific language governing permissions and
 #include <cstdint>
 #include <cmath>
 #include "tiling/platform/platform_ascendc.h"
-#include "asynchronous_complete_cumsum_tiling.h"
 #include "register/op_def_registry.h"
-
 #include "ops_log.h"
+#include "asynchronous_complete_cumsum_tiling.h"
 
 namespace {
     // 数据类型常量
