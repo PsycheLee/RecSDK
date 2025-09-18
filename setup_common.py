@@ -26,13 +26,8 @@ from setuptools import setup, find_packages
 import pkg_resources
 from setuptools.extern.packaging import version as packaging_version
 
-MIN_SIZE = 1
-MAX_FILE_SIZE = 500 * 1024 * 1024 * 1024
-HDFS_FILE_PREFIX = ["viewfs://", "hdfs://"]
 UNSUPPORTED_FILE_MODE_MASK = 0o022
 
-def check_file_system_is_hdfs(file_path):
-    return any(file_path.startswith(prefix) for prefix in HDFS_FILE_PREFIX)
 
 def validate_read_file(read_file_path):
     """
@@ -43,15 +38,6 @@ def validate_read_file(read_file_path):
     if not isinstance(read_file_path, str):
         raise ValueError("parameter value's type is not str")
 
-    # file size check
-    file_stat = tf.io.gfile.stat(read_file_path)
-    if not (MIN_SIZE < file_stat.length <= MAX_FILE_SIZE):
-        raise ValueError(f"file size: {file_stat.length} is invalid, not in ({MIN_SIZE}, {MAX_FILE_SIZE}]")
-
-    # file system check
-    if check_file_system_is_hdfs(read_file_path):
-        return
-    
     # link file check
     if (os.path.abspath(read_file_path) != os.path.realpath(read_file_path)):
         raise ValueError(f"soft link or relative path: {read_file_path} should not be in the path parameter")
