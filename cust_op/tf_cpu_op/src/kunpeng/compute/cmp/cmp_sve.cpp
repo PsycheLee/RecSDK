@@ -22,21 +22,21 @@ See the License for the specific language governing permissions and
 #include "external_logger.h"
 
 namespace ock {
- namespace {
- int ParamLengthCheck(const size_t length) {
-     // 检查 length 是否为 0，避免无效操作
-     if (OCK_PREDICT_FALSE(length == 0)) {
-         return H_OK;
-     }
+namespace {
+int ParamLengthCheck(const size_t length)
+{
+    if (OCK_PREDICT_FALSE(length == 0)) { // 检查 length 是否为 0，避免无效操作
+        return H_OK;
+    }
 
-     // 检查 length 是否过大（防止整数溢出）
-     constexpr size_t MAX_SAFE_LENGTH = SIZE_MAX / sizeof(int32_t);
-     if (OCK_PREDICT_FALSE(length > MAX_SAFE_LENGTH)) {
-         ExternalLogger::PrintLog(LogLevel::ERROR, "Length exceeds maximum safe limit.");
-         return H_INVALID_PARAM;
-     }
- }
- }
+    // 检查 length 是否过大（防止整数溢出）
+    constexpr size_t MAX_SAFE_LENGTH = SIZE_MAX / sizeof(int32_t);
+    if (OCK_PREDICT_FALSE(length > MAX_SAFE_LENGTH)) {
+        ExternalLogger::PrintLog(LogLevel::ERROR, "Length exceeds maximum safe limit.");
+        return H_INVALID_PARAM;
+    }
+}
+}
 // Less
 template <> int Less<int64_t>(int64_t *input0, int64_t *input1, bool *output, const size_t length)
 {
