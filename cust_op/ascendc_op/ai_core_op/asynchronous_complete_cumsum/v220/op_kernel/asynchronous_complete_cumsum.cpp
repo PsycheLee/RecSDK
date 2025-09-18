@@ -20,7 +20,6 @@ See the License for the specific language governing permissions and
 extern "C" __global__ __aicore__ void asynchronous_complete_cumsum(
     GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling)
 {
-
     GET_TILING_DATA(tilingData, tiling);
     AsynchronousCompleteCumsum::Args args{x, y, workspace, tiling};
 
@@ -32,5 +31,4 @@ extern "C" __global__ __aicore__ void asynchronous_complete_cumsum(
         AsynchronousCompleteCumsum::AsynchronousCompleteCumsumKernel<int64_t, true> kernel(args);
         kernel.Compute();
     }
-
 }
