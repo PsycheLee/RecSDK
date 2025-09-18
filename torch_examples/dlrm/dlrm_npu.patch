@@ -113,7 +113,7 @@ index e612629..bda0de2 100644
                          dense_inputs,
                          sparse_inputs,
 diff --git a/torchrec_dlrm/dlrm_main.py b/torchrec_dlrm/dlrm_main.py
-index a3d98b6..be035da 100644
+index a3d98b6..842f010 100644
 --- a/torchrec_dlrm/dlrm_main.py
 +++ b/torchrec_dlrm/dlrm_main.py
 @@ -4,20 +4,27 @@
@@ -507,9 +507,9 @@ index a3d98b6..be035da 100644
 -    ]
 +    if with_embcache:
 +        if use_ec:
-+            from torchrec_embcache.distributed.configs import EmbCacheEmbeddingBagConfig, InitializerType
-+            eb_configs = [
-+                EmbCacheEmbeddingBagConfig(
++            from torchrec_embcache.distributed.configs import EmbCacheEmbeddingConfig, InitializerType
++            ec_configs = [
++                EmbCacheEmbeddingConfig(
 +                    name=f"t_{feature_name}",
 +                    embedding_dim=args.embedding_dim,
 +                    num_embeddings=(
@@ -526,9 +526,9 @@ index a3d98b6..be035da 100644
 +                for feature_idx, feature_name in enumerate(DEFAULT_CAT_NAMES)
 +            ]
 +        else:
-+            from torchrec_embcache.distributed.configs import EmbCacheEmbeddingConfig, InitializerType
-+            ec_configs = [
-+                EmbCacheEmbeddingConfig(
++            from torchrec_embcache.distributed.configs import EmbCacheEmbeddingBagConfig, InitializerType
++            eb_configs = [
++                EmbCacheEmbeddingBagConfig(
 +                    name=f"t_{feature_name}",
 +                    embedding_dim=args.embedding_dim,
 +                    num_embeddings=(
