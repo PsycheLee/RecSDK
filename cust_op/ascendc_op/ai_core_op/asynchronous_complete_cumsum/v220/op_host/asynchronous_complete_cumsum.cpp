@@ -19,7 +19,7 @@ See the License for the specific language governing permissions and
 #include "asynchronous_complete_cumsum_tiling.h"
 #include "register/op_def_registry.h"
 
-#include "../../../common/ops_log.h"
+#include "ops_log.h"
 
 namespace {
     // 数据类型常量
