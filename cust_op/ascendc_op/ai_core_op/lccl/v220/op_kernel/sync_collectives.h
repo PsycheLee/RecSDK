@@ -34,6 +34,12 @@ public:
 
     __aicore__ inline void Init(int rank, int rankSize, GM_ADDR *shareAddrs, int blockIdx, int blockNum)
     {
+        if (rank < 0 || rank > rankSize) {
+            throw std::out_of_range("rank is out of valid range [0, " + std::to_string(rankSize) + "]")
+        }
+        if (blockIdx < 0 || blockIdx > blockNum) {
+            throw std::out_of_range("blockIdx is out of valid range [0, " + std::to_string(blockNum) + "]")
+        }
         this->rank = rank;
         this->rankSize = rankSize;
         this->shareAddrs = shareAddrs;
