@@ -73,7 +73,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int32_t remainderBlocks = totalBlocks % coreNum;                    // 余数块数l
 
     int32_t paddedBlocks = 1;
-    while (paddedBlocks < totalBlocks){
+    while (paddedBlocks < totalBlocks) {
         paddedBlocks <<= 1;
     }
 
@@ -93,7 +93,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_blocksPerCore(blocksPerCore);
     tiling.set_remainderBlocks(remainderBlocks);
     tiling.set_coreNum(coreNum);
-
 
     context->SetBlockDim(coreNum);
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
