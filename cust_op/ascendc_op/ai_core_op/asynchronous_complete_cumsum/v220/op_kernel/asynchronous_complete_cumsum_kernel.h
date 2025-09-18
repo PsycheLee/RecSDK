@@ -27,10 +27,10 @@ namespace AsynchronousCompleteCumsum {
 // 常量定义
 constexpr int USE_QUEUE_NUM = 2;
 constexpr int32_t BLOCK_SIZE = 256;                  // 每块元素数量
-constexpr size_t CACHE_LINE_SIZE = 64;               // Cache Line大小
+constexpr int32_t CACHE_LINE_SIZE = 64;              // Cache Line大小
 constexpr int32_t DATA_ALIGN_BYTES = 32;             // 数据对齐字节数
 constexpr int32_t RESERVER_UB_SIZE = 20 * 1024;      // UB保留空间
-constexpr int32_t K_THRESHOLD = 48;                   // 中等规模阈值
+constexpr int32_t K_THRESHOLD = 48;                  // 中等规模阈值
 
 // 参数结构体
 struct Args {
@@ -54,8 +54,10 @@ public:
         blocksPerCore = tilingData.blocksPerCore;
         remainderBlocks = tilingData.remainderBlocks;
         coreNum = tilingData.coreNum;
-        cache_align = CACHE_LINE_SIZE / sizeof(T);
         paddedBlocks = tilingData.paddedBlocks;
+        static_assert(sizeof(T) == 4 || sizeof(T) == 8, "T must be 4 or 8 bytes");
+        cache_align = CACHE_LINE_SIZE / static_cast<int32_t>(sizeof(T));
+        
 
         // 根据负载均衡策略计算每个core的工作分配
         coreId = GetBlockIdx();
