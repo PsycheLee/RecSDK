@@ -25,9 +25,9 @@ import shutil
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", default="7.2.RC1")
-    parser.add_argument("--discription", default="")
+    parser.add_argument("--description", default="")
 
-    args, unknown = parser.parse_known_args()
+    paras, unknown = parser.parse_known_args()
     # 只允许特定的setuptools参数通过
     allowed_args = []
     for arg in unknown:
@@ -35,7 +35,7 @@ def parse_args():
             allowed_args.append(arg)
 
     sys.argv = [sys.argv[0]] + allowed_args
-    return args
+    return paras
 
 args = parse_args()
 
