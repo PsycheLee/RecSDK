@@ -26,10 +26,10 @@ extern "C" __global__ __aicore__ void asynchronous_complete_cumsum(
     AsynchronousCompleteCumsum::Args args{x, y, workspace, tiling};
 
     // 根据数据类型选择对应的kernel实例
-    if (tilingData.inputType == 2) {  // TYPE_INT32
+    if (tilingData.inputType == 1) {  // TYPE_INT32
         AsynchronousCompleteCumsum::AsynchronousCompleteCumsumKernel<int32_t, false> kernel(args);
         kernel.Compute();
-    } else if (tilingData.inputType == 1) {  // TYPE_INT64
+    } else if (tilingData.inputType == 0) {  // TYPE_INT64
         AsynchronousCompleteCumsum::AsynchronousCompleteCumsumKernel<int64_t, true> kernel(args);
         kernel.Compute();
     }
