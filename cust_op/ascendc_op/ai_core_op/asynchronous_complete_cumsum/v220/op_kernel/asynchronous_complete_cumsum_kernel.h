@@ -99,7 +99,7 @@ public:
 private:
     // 数据拷贝函数
     __aicore__ inline void CopyGm2Local(const LocalTensor<T>& lt,
-                                        const GlobalTensor<T>& gt, int64_t len)
+                                        const GlobalTensor<T>& gt, int32_t len)
     {
         uint32_t alignLen = len * sizeof(T) / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES;
         uint32_t unAlignLen = len * sizeof(T) - alignLen;
@@ -114,7 +114,7 @@ private:
 
 
     __aicore__ inline void CopyLocal2Gm(const GlobalTensor<T>& gt,
-                                        const LocalTensor<T>& lt, int64_t len)
+                                        const LocalTensor<T>& lt, int32_t len)
     {
         uint32_t alignLen = len * sizeof(T) / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES;
         uint32_t unAlignLen = len * sizeof(T) - alignLen;
@@ -132,12 +132,12 @@ private:
         for (int32_t i = 0; i < myBlocksCount; i++) {
             int32_t blockIdx = myStartBlock + i;
 
-            int64_t blockStart = static_cast<int64_t>(blockIdx) * BLOCK_SIZE;
-            int64_t blockEnd = (blockStart + BLOCK_SIZE < inputLength) ? (blockStart + BLOCK_SIZE) : inputLength;
-            int64_t actualSize = blockEnd - blockStart;
+            int32_t blockStart = blockIdx * BLOCK_SIZE;
+            int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength) ? (blockStart + BLOCK_SIZE) : inputLength;
+            int32_t actualSize = blockEnd - blockStart;
 
             T blockSum = static_cast<T>(0);
-            for (int64_t j = 0; j < actualSize; ++j) {
+            for (int32_t j = 0; j < actualSize; ++j) {
                 outputGT(blockStart + j) = blockSum;
                 blockSum += inputGT(blockStart + j);
             }
@@ -168,28 +168,28 @@ private:
         }
 
         if constexpr (int64_input) {
-            CombineResultsInt64();
+            CombineResultsInt64(prefixOffset);
         } else {
-            CombineResultsInt32();
+            CombineResultsInt32(prefixOffset);
         }
     }
 
 
-    __aicore__ inline void CombineResultsInt64()
+    __aicore__ inline void CombineResultsInt64(T prefixOffset)
     {
         for (int32_t i = 0; i < myBlocksCount; i++) {
             int32_t blockIdx = myStartBlock + i;
 
-            if (blockIdx == 0 && myBlocksCount > 1) {
+            if (blockIdx == 0) {
                 continue;
             }
 
-            int64_t blockStart = static_cast<int64_t>(blockIdx) * BLOCK_SIZE;
-            int64_t blockEnd = (blockStart + BLOCK_SIZE < inputLength) ? (blockStart + BLOCK_SIZE) : inputLength;
-            int64_t actualSize = blockEnd - blockStart;
+            int32_t blockStart = blockIdx * BLOCK_SIZE;
+            int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength) ? (blockStart + BLOCK_SIZE) : inputLength;
+            int32_t actualSize = blockEnd - blockStart;
 
             GlobalTensor<T> outputSlice = outputGT[blockStart];
-            for (int64_t j = 0; j < actualSize; ++j) {
+            for (int32_t j = 0; j < actualSize; ++j) {
                 outputSlice(j) += prefixOffset;
             }
 
@@ -202,7 +202,7 @@ private:
     }
 
 
-    __aicore__ inline void CombineResultsInt32()
+    __aicore__ inline void CombineResultsInt32(T prefixOffset)
     {
         AscendC::DataCacheCleanAndInvalid<T, AscendC::CacheLine::ENTIRE_DATA_CACHE,
                                           AscendC::DcciDst::CACHELINE_OUT>(sharedMem);
@@ -210,13 +210,13 @@ private:
         for (int32_t i = 0; i < myBlocksCount; ++i) {
             int32_t blockIdx = myStartBlock + i;
 
-            if (blockIdx == 0 && myBlocksCount > 1) {
+            if (blockIdx == 0) {
                 continue;
             }
 
-            int64_t blockStart = static_cast<int64_t>(blockIdx) * BLOCK_SIZE;
-            int64_t blockEnd = (blockStart + BLOCK_SIZE < inputLength) ? (blockStart + BLOCK_SIZE) : inputLength;
-            int64_t actualSize = blockEnd - blockStart;
+            int32_t blockStart = blockIdx * BLOCK_SIZE;
+            int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength) ? (blockStart + BLOCK_SIZE) : inputLength;
+            int32_t actualSize = blockEnd - blockStart;
 
             GlobalTensor<T> outputSlice = outputGT[blockStart];
             LocalTensor<T> localIn = inputQueue.AllocTensor<T>();
@@ -251,12 +251,12 @@ private:
     GM_ADDR tiling;
 
     // Tiling参数
-    uint32_t inputLength;
+    int32_t inputLength;
     int32_t totalBlocks;
     int32_t blocksPerCore;
     int32_t remainderBlocks;
     int32_t coreNum;
-    uint32_t cache_align;
+    int32_t cache_align;
     int32_t paddedBlocks;
 
     // 当前core信息
