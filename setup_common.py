@@ -54,6 +54,7 @@ def validate_read_file(read_file_path):
     if ((mode & UNSUPPORTED_FILE_MODE_MASK) != 0):
         raise ValueError(f"Current file:{read_file_path}, mode {oct(mode)} is unsupported")
 
+
 # Patch Version class to preserve original version string
 class NoNormalizeVersion(packaging_version.Version):
     def __init__(self, version):
@@ -106,8 +107,8 @@ def run_setup(build_script_name, build_type):
     build_script = os.path.join(script_path, build_script_name)
     try:
         validate_read_file(build_script)
-    except Exception as e:
-        raise RuntimeError(f"Build script validation failed: {e}")
+    except ValueError as e:
+        raise ValueError(f"Build script validation failed: {e}")
     
     res = subprocess.run([build_script], shell=False)
     if res.returncode:
