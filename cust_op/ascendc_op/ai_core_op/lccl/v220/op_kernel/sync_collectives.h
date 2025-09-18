@@ -17,6 +17,7 @@
 #ifndef LCCL_SYNC_H
 #define LCCL_SYNC_H
 
+
 #include "comm_args.h"
 
 using namespace AscendC;
