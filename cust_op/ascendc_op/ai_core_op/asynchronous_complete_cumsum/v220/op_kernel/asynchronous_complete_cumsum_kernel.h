@@ -205,7 +205,6 @@ private:
         AscendC::DataCacheCleanAndInvalid<T, AscendC::CacheLine::ENTIRE_DATA_CACHE,
                                           AscendC::DcciDst::CACHELINE_OUT>(sharedMem);
 
-
         for (int32_t i = 0; i < myBlocksCount; ++i) {
             int32_t blockIdx = myStartBlock + i;
 
