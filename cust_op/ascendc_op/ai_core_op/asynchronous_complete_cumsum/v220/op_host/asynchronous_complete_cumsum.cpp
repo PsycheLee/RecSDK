@@ -124,8 +124,9 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
         outputDim = -1;
     } else {
         OPS_CHECK(inputLength <= 0 || inputLength >= std::numeric_limits<int64_t>::max(),
-                  OPS_LOG_E("[ERROR]", "inputLength limit (0, %lld), but get %lld\n", std::numeric_limits<int64_t>::max(),
-                            inputLength), return ge::GRAPH_FAILED);
+                  OPS_LOG_E("[ERROR]", "inputLength limit (0, %lld), but get %lld\n",
+                            std::numeric_limits<int64_t>::max(), inputLength),
+                  return ge::GRAPH_FAILED);
         outputDim = inputLength + 1;
     }
     yShape->SetDimNum(1);
