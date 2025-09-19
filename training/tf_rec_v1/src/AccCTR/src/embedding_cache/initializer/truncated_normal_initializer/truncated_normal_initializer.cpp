@@ -28,8 +28,8 @@ TruncatedNormalInitializer::TruncatedNormalInitializer(uint32_t start, uint32_t 
         ExternalLogger::PrintLog(LogLevel::WARN, "truncated normal mean param is greater than " +
             std::to_string(NORMAL_MEAN_MAX) + ", and will use " + std::to_string(NORMAL_MEAN_MAX) + ".");
         mean = NORMAL_MEAN_MAX;
-    } else if (initInfo.mean < NORMAL_MEAN_MIN) {
-        ExternalLogger::PrintLog(LogLevel::WARN, "truncated normal mean param is less than " +
+    } else if (initInfo.mean <= NORMAL_MEAN_MIN) {
+        ExternalLogger::PrintLog(LogLevel::WARN, "truncated normal mean param is less than or equal to " +
             std::to_string(NORMAL_MEAN_MIN) + ", and will use " + std::to_string(NORMAL_MEAN_MIN) + ".");
         mean = NORMAL_MEAN_MIN;
     } else {

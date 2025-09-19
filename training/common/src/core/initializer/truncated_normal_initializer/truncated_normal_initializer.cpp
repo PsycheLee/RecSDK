@@ -37,8 +37,9 @@ TruncatedNormalInitializer::TruncatedNormalInitializer(int start, int len, Norma
     if (initInfo.stddev > TRUNCATED_NORMAL_STDDEV_MAX) {
         LOG_WARN("truncated normal stddev param is greater than 100, and will use 100.");
         stddev = TRUNCATED_NORMAL_STDDEV_MAX;
-    } else if (initInfo.stddev < TRUNCATED_NORMAL_STDDEV_MIN) {
-        LOG_WARN("truncated normal stddev param is less than -100, and will use -100.");
+    } else if (initInfo.stddev <= TRUNCATED_NORMAL_STDDEV_MIN) {
+        LOG_WARN("truncated normal stddev param is less than or equal to {}, and will use {}.",
+            TRUNCATED_NORMAL_STDDEV_MIN, TRUNCATED_NORMAL_STDDEV_MIN);
         stddev = TRUNCATED_NORMAL_STDDEV_MIN;
     } else {
         stddev = initInfo.stddev;
