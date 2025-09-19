@@ -33,4 +33,4 @@ namespace optiling {
 
     REGISTER_TILING_DATA_CLASS(AsynchronousCompleteCumsum, AsynchronousCompleteCumsumTilingData)
 }
-#endif // ASYNCHRONOUS_COMPLETE_CUMSUM_
+#endif // ASYNCHRONOUS_COMPLETE_CUMSUM_H
