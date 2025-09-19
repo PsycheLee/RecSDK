@@ -58,7 +58,6 @@ public:
         static_assert(sizeof(T) == 4 || sizeof(T) == 8, "T must be 4 or 8 bytes");
         cache_align = CACHE_LINE_SIZE / static_cast<int32_t>(sizeof(T));
         
-
         // 根据负载均衡策略计算每个core的工作分配
         coreId = GetBlockIdx();
         if (coreId < remainderBlocks) {
@@ -149,7 +148,6 @@ private:
                                               AscendC::DcciDst::CACHELINE_OUT>(sharedMem[blockIdx * cache_align]);
         }
     }
-
 
     // 第二阶段：计算完整前缀和，写入最终结果
     __aicore__ inline void CombineResults()
