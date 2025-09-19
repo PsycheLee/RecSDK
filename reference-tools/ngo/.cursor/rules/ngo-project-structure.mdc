@@ -1,0 +1,48 @@
+---
+alwaysApply: true
+description: NGO项目结构和架构指导
+---
+
+# NGO (NPU Graph Optimizer) 项目结构指导
+
+## 项目概述
+NGO是一个专门针对昇腾硬件平台设计的图优化系统，旨在提升搜广推业务模型在TorchInductor编译生态下的性能表现。
+
+## 核心目录结构
+
+### 主要模块
+- `ngo/core/` - 图优化器核心框架
+- `ngo/passes/` - 图优化Pass系统
+- `ngo/patterns/` - Pattern匹配系统  
+- `ngo/similarity/` - 图相似度匹配系统
+- `ngo/utils/` - 工具函数和辅助模块
+- `ngo/tests/` - 测试代码
+
+### 配置文件
+- `config/optimizer.toml` - 全局优化器配置
+- `config/passes.toml` - Pass配置
+- `config/patterns.toml` - Pattern配置
+
+## 技术栈要求
+- Python 3.11
+- PyTorch 2.6.0+
+- 昇腾硬件平台支持
+- torch.fx 图处理能力
+
+## 架构设计原则
+1. **兼容性原则**：与TorchInductor生态完全兼容
+2. **模块化原则**：各功能模块保持松耦合
+3. **性能优先原则**：所有优化都以提升模型性能为目标
+4. **可扩展性原则**：提供灵活的注册机制
+5. **可测试性原则**：每个组件都支持独立测试
+
+## 关键设计模式
+- **注册器模式**：Pass和Pattern采用插件化设计
+- **策略模式**：不同优化策略可灵活切换
+- **观察者模式**：性能监控和日志记录
+- **工厂模式**：Pass和Pattern的创建
+
+## 参考文档
+- [功能设计说明书](mdc:reference-tools/ngo/docs/final_software_design_document.md)
+- [需求规格说明书](mdc:reference-tools/ngo/docs/final_software_requirements_specification.md)
+- [开发计划](mdc:reference-tools/ngo/docs/develop_plan.md)

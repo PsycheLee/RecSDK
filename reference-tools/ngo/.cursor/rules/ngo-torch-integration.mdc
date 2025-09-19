@@ -1,0 +1,390 @@
+---
+globs: *.py
+description: NGO与TorchInductor集成开发指导
+---
+
+# NGO 与 TorchInductor 集成开发指导
+
+## TorchInductor 集成架构
+
+### 核心集成点
+NGO作为TorchInductor的后端适配器，通过以下方式集成：
+1. **后端注册**：注册为torch.compile的后端
+2. **图处理**：处理torch.fx.GraphModule
+3. **优化执行**：在编译过程中执行优化Pass和Pattern
+4. **结果返回**：返回优化后的编译结果
+
+### 集成接口设计
+```python
+import torch
+from torch._inductor.compile_fx import compile_fx
+from ngo.core.optimizer import NGOOptimizer
+
+class NGOBackend:
+    """NGO后端适配器"""
+    
+    def __init__(self):
+        self.optimizer = NGOOptimizer()
+    
+    def compile(self, graph_module: torch.fx.GraphModule, 
+                example_inputs: List[torch.Tensor]) -> torch._inductor.output_code.OutputCode:
+        """编译图模块
+        
+        Args:
+            graph_module: torch.fx图模块
+            example_inputs: 示例输入
+            
+        Returns:
+            编译后的输出代码
+        """
+        # 1. 执行NGO优化
+        optimized_graph = self.optimizer.optimize(graph_module)
+        
+        # 2. 调用原始TorchInductor编译
+        return compile_fx(optimized_graph, example_inputs)
+```
+
+## torch.fx 图处理规范
+
+### 图遍历和操作
+```python
+import torch.fx
+from torch.fx import GraphModule
+
+def analyze_graph_structure(graph_module: GraphModule) -> Dict[str, Any]:
+    """分析图结构
+    
+    Args:
+        graph_module: torch.fx图模块
+        
+    Returns:
+        图结构分析结果
+    """
+    analysis = {
+        "node_count": 0,
+        "node_types": {},
+        "connections": []
+    }
+    
+    for node in graph_module.graph.nodes:
+        analysis["node_count"] += 1
+        node_type = node.op
+        
+        if node_type not in analysis["node_types"]:
+            analysis["node_types"][node_type] = 0
+        analysis["node_types"][node_type] += 1
+        
+        # 记录连接关系
+        for user in node.users:
+            analysis["connections"].append((node.name, user.name))
+    
+    return analysis
+```
+
+### 图修改和替换
+```python
+def replace_node_pattern(graph_module: GraphModule, 
+                        pattern: Callable, 
+                        replacement: Callable) -> GraphModule:
+    """替换图中的节点模式
+    
+    Args:
+        graph_module: 输入图模块
+        pattern: 匹配模式函数
+        replacement: 替换函数
+        
+    Returns:
+        修改后的图模块
+    """
+    # 创建新的图
+    new_graph = torch.fx.Graph()
+    
+    # 复制节点并应用替换
+    for node in graph_module.graph.nodes:
+        if pattern(node):
+            # 应用替换逻辑
+            new_node = replacement(node)
+            new_graph.node_copy(new_node)
+        else:
+            new_graph.node_copy(node)
+    
+    return GraphModule(graph_module, new_graph)
+```
+
+## Pass 开发与 torch.fx 集成
+
+### Pass基类实现
+```python
+from abc import ABC, abstractmethod
+from typing import Any, Dict, List, Optional
+import torch.fx
+from torch.fx import GraphModule
+
+class FXPass(ABC):
+    """基于torch.fx的Pass基类"""
+    
+    def __init__(self, name: str, priority: int = 0):
+        self.name = name
+        self.priority = priority
+        self.enabled = True
+    
+    @abstractmethod
+    def apply(self, graph_module: GraphModule) -> GraphModule:
+        """应用Pass到图模块
+        
+        Args:
+            graph_module: 输入图模块
+            
+        Returns:
+            优化后的图模块
+        """
+        pass
+    
+    def validate_graph(self, graph_module: GraphModule) -> bool:
+        """验证图的有效性"""
+        try:
+            # 基本验证：检查图是否可以执行
+            graph_module.graph.lint()
+            return True
+        except Exception:
+            return False
+```
+
+### 具体Pass实现示例
+```python
+class DeadCodeEliminationPass(FXPass):
+    """死代码消除Pass"""
+    
+    def __init__(self):
+        super().__init__("dead_code_elimination", priority=100)
+    
+    def apply(self, graph_module: GraphModule) -> GraphModule:
+        """消除死代码"""
+        # 找到所有输出节点
+        output_nodes = set()
+        for node in graph_module.graph.nodes:
+            if node.op == "output":
+                output_nodes.update(node.args[0])
+        
+        # 标记可达节点
+        reachable = set()
+        def mark_reachable(node):
+            if node in reachable:
+                return
+            reachable.add(node)
+            for user in node.users:
+                mark_reachable(user)
+        
+        for output_node in output_nodes:
+            mark_reachable(output_node)
+        
+        # 删除不可达节点
+        nodes_to_remove = []
+        for node in graph_module.graph.nodes:
+            if node not in reachable and node.op != "placeholder":
+                nodes_to_remove.append(node)
+        
+        for node in nodes_to_remove:
+            graph_module.graph.erase_node(node)
+        
+        return graph_module
+```
+
+## Pattern 匹配与 torch.fx
+
+### Pattern定义
+```python
+from typing import List, Tuple, Optional
+import torch.fx
+
+class FXPattern:
+    """基于torch.fx的Pattern定义"""
+    
+    def __init__(self, name: str, pattern_graph: torch.fx.Graph):
+        self.name = name
+        self.pattern_graph = pattern_graph
+        self.pattern_nodes = list(pattern_graph.nodes)
+    
+    def match(self, target_graph: torch.fx.Graph) -> List[Dict[str, torch.fx.Node]]:
+        """在目标图中匹配Pattern
+        
+        Args:
+            target_graph: 目标图
+            
+        Returns:
+            匹配结果列表
+        """
+        matches = []
+        
+        # 使用子图同构算法进行匹配
+        for candidate_nodes in self._find_candidate_subgraphs(target_graph):
+            if self._is_isomorphic(candidate_nodes, self.pattern_nodes):
+                matches.append({
+                    "pattern_name": self.name,
+                    "matched_nodes": candidate_nodes,
+                    "confidence": 1.0
+                })
+        
+        return matches
+    
+    def _find_candidate_subgraphs(self, graph: torch.fx.Graph) -> List[List[torch.fx.Node]]:
+        """查找候选子图"""
+        # 实现候选子图查找逻辑
+        pass
+    
+    def _is_isomorphic(self, nodes1: List[torch.fx.Node], 
+                      nodes2: List[torch.fx.Node]) -> bool:
+        """检查两个子图是否同构"""
+        # 实现子图同构检查逻辑
+        pass
+```
+
+### Pattern替换
+```python
+class PatternReplacer:
+    """Pattern替换器"""
+    
+    def __init__(self):
+        self.patterns = {}
+    
+    def register_pattern(self, pattern: FXPattern, 
+                        replacement_func: Callable):
+        """注册Pattern和替换函数"""
+        self.patterns[pattern.name] = {
+            "pattern": pattern,
+            "replacement": replacement_func
+        }
+    
+    def apply_replacements(self, graph_module: GraphModule) -> GraphModule:
+        """应用所有注册的Pattern替换"""
+        modified = True
+        iteration = 0
+        max_iterations = 10
+        
+        while modified and iteration < max_iterations:
+            modified = False
+            iteration += 1
+            
+            for pattern_name, pattern_info in self.patterns.items():
+                pattern = pattern_info["pattern"]
+                replacement = pattern_info["replacement"]
+                
+                matches = pattern.match(graph_module.graph)
+                if matches:
+                    # 应用替换
+                    graph_module = replacement(graph_module, matches)
+                    modified = True
+                    break
+        
+        return graph_module
+```
+
+## 性能优化指导
+
+### 图处理性能
+```python
+def optimize_graph_processing(graph_module: GraphModule) -> GraphModule:
+    """优化图处理性能"""
+    
+    # 1. 预计算图结构信息
+    node_map = {node.name: node for node in graph_module.graph.nodes}
+    user_map = {node.name: list(node.users) for node in graph_module.graph.nodes}
+    
+    # 2. 批量处理相似操作
+    grouped_nodes = group_similar_nodes(graph_module.graph.nodes)
+    
+    # 3. 并行处理独立子图
+    independent_subgraphs = find_independent_subgraphs(graph_module)
+    
+    return graph_module
+```
+
+### 内存管理
+```python
+import gc
+import torch
+
+def memory_efficient_graph_processing(graph_module: GraphModule):
+    """内存高效的图处理"""
+    
+    # 1. 及时释放中间结果
+    intermediate_results = {}
+    
+    try:
+        # 处理逻辑
+        result = process_graph(graph_module)
+        return result
+    finally:
+        # 清理中间结果
+        intermediate_results.clear()
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+```
+
+## 调试和诊断
+
+### 图可视化
+```python
+def visualize_graph(graph_module: GraphModule, save_path: str = None):
+    """可视化图结构"""
+    try:
+        from torch.fx.passes.graph_drawer import FxGraphDrawer
+        drawer = FxGraphDrawer(graph_module, "ngo_optimized_graph")
+        drawer.get_dot_graph().render(save_path or "graph_visualization")
+    except ImportError:
+        print("torch.fx.passes.graph_drawer not available")
+```
+
+### 性能分析
+```python
+import time
+from contextlib import contextmanager
+
+@contextmanager
+def profile_pass(pass_name: str):
+    """Pass性能分析上下文管理器"""
+    start_time = time.time()
+    start_memory = torch.cuda.memory_allocated() if torch.cuda.is_available() else 0
+    
+    try:
+        yield
+    finally:
+        end_time = time.time()
+        end_memory = torch.cuda.memory_allocated() if torch.cuda.is_available() else 0
+        
+        print(f"Pass '{pass_name}' 执行时间: {end_time - start_time:.4f}s")
+        print(f"Pass '{pass_name}' 内存使用: {(end_memory - start_memory) / 1024**2:.2f}MB")
+```
+
+## 兼容性保证
+
+### 版本兼容性检查
+```python
+def check_torch_compatibility():
+    """检查PyTorch版本兼容性"""
+    import torch
+    from packaging import version
+    
+    required_version = "2.6.0"
+    current_version = torch.__version__
+    
+    if version.parse(current_version) < version.parse(required_version):
+        raise RuntimeError(
+            f"NGO requires PyTorch >= {required_version}, "
+            f"but found {current_version}"
+        )
+```
+
+### 功能降级处理
+```python
+def safe_torch_fx_operation(operation_func, fallback_func=None):
+    """安全的torch.fx操作包装器"""
+    try:
+        return operation_func()
+    except Exception as e:
+        if fallback_func:
+            return fallback_func()
+        else:
+            raise RuntimeError(f"torch.fx操作失败: {e}") from e
+```

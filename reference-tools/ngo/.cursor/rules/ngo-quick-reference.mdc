@@ -1,0 +1,113 @@
+---
+alwaysApply: true
+description: NGO项目快速参考指南
+---
+
+# NGO 项目快速参考指南
+
+## 项目简介
+NGO (NPU Graph Optimizer) 是一个专门针对昇腾硬件平台设计的图优化系统，旨在提升搜广推业务模型在TorchInductor编译生态下的性能表现。
+
+## 核心组件
+
+### 1. 图优化器核心框架 (`ngo/core/`)
+- 与torch compile后端的集成
+- Pass和Pattern的注册管理
+- 优化流程的调度和执行
+
+### 2. 图优化Pass系统 (`ngo/passes/`)
+- 通用和特定场景的图优化Pass
+- 图结构分析、优化和调试
+- 插件化架构支持
+
+### 3. Pattern匹配系统 (`ngo/patterns/`)
+- 算子融合和替换
+- 高性能融合算子支持 (AscendC/Triton)
+- 子图匹配和替换
+
+### 4. 图相似度匹配系统 (`ngo/similarity/`)
+- 基于torch.fx的图结构分析
+- 大规模图与小规模子结构匹配
+- 优化建议生成
+
+## 技术栈
+- **Python**: 3.11
+- **PyTorch**: 2.6.0+
+- **硬件平台**: 昇腾硬件 (Atlas 800T/I A2, Atlas 200T A2 Box16)
+- **图处理**: torch.fx.GraphModule
+
+## 快速开始
+
+### 基本使用
+```python
+import torch
+from ngo.core.optimizer import NGOOptimizer
+
+# 创建优化器
+optimizer = NGOOptimizer()
+
+# 编译模型
+model = torch.nn.Linear(128, 64)
+example_inputs = [torch.randn(32, 128)]
+compiled_model = optimizer.compile(model, example_inputs)
+```
+
+### 注册自定义Pass
+```python
+from ngo.passes.base import FXPass
+
+class CustomPass(FXPass):
+    def apply(self, graph_module):
+        # 实现优化逻辑
+        return graph_module
+
+# 注册Pass
+optimizer.register_pass(CustomPass("custom_pass", priority=10))
+```
+
+### 注册自定义Pattern
+```python
+from ngo.patterns.base import FXPattern
+
+class CustomPattern(FXPattern):
+    def match(self, target_graph):
+        # 实现匹配逻辑
+        return matches
+    
+    def replace(self, graph_module, matches):
+        # 实现替换逻辑
+        return graph_module
+
+# 注册Pattern
+optimizer.register_pattern(CustomPattern("custom_pattern", priority=20))
+```
+
+## 开发规范要点
+
+### 代码风格
+- 遵循 PEP 8
+- 使用类型注解
+- 详细的文档字符串
+- 结构化日志记录
+
+### 测试要求
+- 每个组件必须有单元测试
+- 测试覆盖率不低于80%
+- 使用pytest框架
+- 性能基准测试
+
+### 配置管理
+- 使用TOML格式配置文件
+- 支持动态配置更新
+- 组件启用/禁用控制
+
+## 相关规则文件
+- [项目结构指导](mdc:.cursor/rules/ngo-project-structure.mdc)
+- [开发标准](mdc:.cursor/rules/ngo-development-standards.mdc)
+- [TorchInductor集成](mdc:.cursor/rules/ngo-torch-integration.mdc)
+- [测试标准](mdc:.cursor/rules/ngo-testing-standards.mdc)
+
+## 参考文档
+- [功能设计说明书](mdc:reference-tools/ngo/docs/final_software_design_document.md)
+- [需求规格说明书](mdc:reference-tools/ngo/docs/final_software_requirements_specification.md)
+- [开发计划](mdc:reference-tools/ngo/docs/develop_plan.md)

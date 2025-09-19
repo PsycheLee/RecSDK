@@ -1,0 +1,198 @@
+---
+globs: *.py
+description: NGO项目Python开发标准和最佳实践
+---
+
+# NGO 开发标准和最佳实践
+
+## 代码风格和规范
+
+### Python代码规范
+- 遵循 PEP 8 代码风格
+- 使用类型注解 (Type Hints)
+- 函数和类必须有详细的文档字符串
+- 变量命名使用 snake_case，类名使用 PascalCase
+
+### 导入规范
+```python
+# 标准库导入
+import os
+import sys
+from typing import Dict, List, Optional, Any
+
+# 第三方库导入
+import torch
+import torch.fx
+from torch.fx import GraphModule
+
+# 本地模块导入
+from ngo.core.base import OptimizerComponent
+from ngo.utils.logger import get_logger
+```
+
+## 组件开发规范
+
+### Pass开发规范
+```python
+from ngo.core.base import OptimizerComponent
+from ngo.core.context import OptimizationContext
+
+class CustomPass(OptimizerComponent):
+    """自定义Pass示例
+    
+    Args:
+        name: Pass名称
+        priority: 执行优先级
+    """
+    
+    def __init__(self, name: str = "custom_pass", priority: int = 0):
+        super().__init__(name, priority)
+    
+    def execute(self, context: OptimizationContext) -> torch.fx.GraphModule:
+        """执行Pass逻辑
+        
+        Args:
+            context: 优化上下文
+            
+        Returns:
+            优化后的图模块
+        """
+        # Pass实现逻辑
+        pass
+    
+    def validate(self, context: OptimizationContext) -> bool:
+        """验证执行条件"""
+        return True
+```
+
+### Pattern开发规范
+```python
+from ngo.core.base import OptimizerComponent
+from ngo.patterns.matcher import PatternMatcher
+
+class CustomPattern(OptimizerComponent):
+    """自定义Pattern示例"""
+    
+    def __init__(self, name: str = "custom_pattern", priority: int = 0):
+        super().__init__(name, priority)
+        self.matcher = PatternMatcher()
+    
+    def execute(self, context: OptimizationContext) -> torch.fx.GraphModule:
+        """执行Pattern匹配和替换"""
+        # Pattern实现逻辑
+        pass
+```
+
+## 错误处理和日志
+
+### 异常处理
+```python
+import logging
+from ngo.utils.exceptions import NGOError, PassExecutionError
+
+logger = logging.getLogger(__name__)
+
+def safe_execute(func):
+    """安全执行装饰器"""
+    def wrapper(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except Exception as e:
+            logger.error(f"执行失败: {func.__name__}, 错误: {e}")
+            raise PassExecutionError(f"Pass执行失败: {e}") from e
+    return wrapper
+```
+
+### 日志记录
+```python
+from ngo.utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+# 使用结构化日志
+logger.info("Pass开始执行", extra={
+    "pass_name": self.name,
+    "graph_nodes": len(context.graph.nodes)
+})
+```
+
+## 性能优化指导
+
+### 内存管理
+- 及时释放不再使用的图对象
+- 使用生成器处理大型数据集
+- 避免在循环中创建大量临时对象
+
+### 计算优化
+- 优先使用向量化操作
+- 合理使用缓存机制
+- 避免重复计算
+
+## 配置管理
+
+### 配置文件格式
+```toml
+# config/optimizer.toml
+[core]
+debug = false
+log_level = "INFO"
+
+[passes]
+enabled = ["pass1", "pass2"]
+priority = { pass1 = 10, pass2 = 20 }
+
+[patterns]
+enabled = ["pattern1", "pattern2"]
+threshold = 0.8
+```
+
+### 配置使用
+```python
+from ngo.config.manager import ConfigManager
+
+config = ConfigManager()
+pass_config = config.get_component_config("passes")
+```
+
+## 文档要求
+
+### 函数文档
+```python
+def optimize_graph(graph: torch.fx.GraphModule, 
+                  config: Dict[str, Any]) -> torch.fx.GraphModule:
+    """优化计算图
+    
+    Args:
+        graph: 输入的计算图模块
+        config: 优化配置参数
+        
+    Returns:
+        优化后的计算图模块
+        
+    Raises:
+        NGOError: 当优化过程出现错误时
+        
+    Example:
+        >>> graph = torch.fx.symbolic_trace(model)
+        >>> optimized = optimize_graph(graph, {"passes": ["pass1"]})
+    """
+```
+
+## 测试要求
+
+### 单元测试
+- 每个Pass和Pattern都必须有对应的单元测试
+- 测试覆盖率不低于80%
+- 使用pytest框架
+
+### 测试文件命名
+- 测试文件以 `test_` 开头
+- 测试类以 `Test` 开头
+- 测试方法以 `test_` 开头
+
+## 版本兼容性
+
+### 向后兼容
+- 新版本必须保持与旧版本的API兼容性
+- 废弃的API需要提供迁移指南
+- 配置文件格式变更需要提供转换工具

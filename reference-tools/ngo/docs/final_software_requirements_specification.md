@@ -3,9 +3,9 @@
 
 ## 1.5 摘要
 
-在TorchInductor编译优化生态下，针对搜广推业务模型场景，利用通用和昇腾专有的优化技术，完善昇腾生态上的图优化能力，提升搜广推业务模型的泛化性能。
+在TorchInductor编译优化生态下，针对搜广推业务模型场景，利用通用和昇腾专有的优化技术，完善昇腾生态上的图优化能力，提升搜广推业务模型的泛化性能。NGO采用自定义后端方式与torch compile集成，不改动torch compile的对外接口，优化后的结果作为torchinductor后端的输入。
 
-In the TorchInductor compilation and optimization ecosystem, for the industrial search, advertising and recommendation scenario, we utilize general and Ascend-specific optimization technologies to improve the graph compilation and optimization capabilities of the Ascend ecosystem and enhance the generalization performance of the industrial search, advertising and recommendation model.
+In the TorchInductor compilation and optimization ecosystem, for the industrial search, advertising and recommendation scenario, we utilize general and Ascend-specific optimization technologies to improve the graph compilation and optimization capabilities of the Ascend ecosystem and enhance the generalization performance of the industrial search, advertising and recommendation model. NGO integrates with torch compile using a custom backend approach without modifying torch compile's external interfaces, with optimized results as input to the torchinductor backend.
 
 # 2. 简介
 
@@ -25,7 +25,7 @@ Pytorch社区在2.0版本后发布了TorchInductor编译器后端，大大缓解
 
 ## 2.2 范围
 
-针对TorchInductor开源社区方案，提供适配昇腾生态的图优化器，即npu_graph_optimizer(NGO)。此图优化器，兼容当前昇腾适配的TorchInductor方案。同时，参照Pytorch社区的Performance Dashboard构造搜广推模型特定领域的Performance Dashboard。
+针对TorchInductor开源社区方案，提供适配昇腾生态的图优化器，即npu_graph_optimizer(NGO)。此图优化器，采用自定义后端方式与torch compile集成，不改动torch compile的对外接口，优化后的结果作为torchinductor后端的输入，兼容当前昇腾适配的TorchInductor方案。同时，参照Pytorch社区的Performance Dashboard构造搜广推模型特定领域的Performance Dashboard。
 
 提供的npu_graph_optimizer，在和TorchInductor编译后端解耦的同时，能够补充额外的图优化能力，提升搜广推模型的泛化性能。
 
@@ -44,7 +44,7 @@ Performance Dashboard，提供昇腾生态下，看护搜广推模型在图优�
 - 图优化Pass系统
 - pattern匹配系统（融合大算子替换）
 - 图相似度匹配系统
-- 与TorchInductor等后端无缝集成
+- 采用自定义后端方式与torch compile集成，不改动torch compile对外接口，优化后的结果作为torchinductor后端的输入
 
 ## 3.3 系统开发环境
 
@@ -68,7 +68,7 @@ Performance Dashboard，提供昇腾生态下，看护搜广推模型在图优�
 - IR描述：
   - 【目标市场&客户】字节、京东、美团、腾讯等 
   - 【需求背景】TorchInductor编译优化生态下，针对搜广推业务模型场景，利用通用和昇腾专有的优化技术，完善昇腾生态上的图优化能力，提升搜广推业务模型的泛化性能。
-  - 【需求描述】提供兼容torch compile后端的图优化器：可以注册通用/特定场景的图优化Pass，可以注册pattern替换手工优化的高性能融合算子（AscendC/Triton）,可以根据模型结构和已注册的pattern进行相似度匹配计算。
+  - 【需求描述】提供兼容torch compile后端的图优化器：采用自定义后端方式与torch compile集成，不改动torch compile的对外接口，优化后的结果作为torchinductor后端的输入，可以注册通用/特定场景的图优化Pass，可以注册pattern替换手工优化的高性能融合算子（AscendC/Triton）,可以根据模型结构和已注册的pattern进行相似度匹配计算。
   - 【需求价值】生态拓展/性能优化
   - 【交付目标】开源&社区
 
@@ -323,11 +323,11 @@ pattern替换运行成功，无报错
 
 # 7. 系统需求列表
 
-| IR名称                                                   | SR名称            | SR描述                                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 兼容支持torch compile后端的图优化器                               | 图优化器核心框架        | 【目标市场&客户】字节、京东、美团、腾讯等<br/>【需求背景】TorchInductor编译优化生态下，针对搜广推业务模型场景，利用通用和昇腾专有的优化技术，完善昇腾生态上的图优化能力，提升搜广推业务模型的泛化性能。<br/>【需求描述】提供兼容torch compile后端的图优化器核心框架：支持作为torch compile后端集成，提供图优化器注册和调用机制，确保模型性能不劣化、精度不下降，支持版本升级和功能向后兼容。<br/>【需求价值】生态拓展/性能优化<br/>【交付目标】开源&社区                  |
-| 兼容支持torch compile后端的图优化器                               | 图优化Pass系统       | 【目标市场&客户】字节、京东、美团、腾讯等<br/>【需求背景】TorchInductor编译优化生态下，针对搜广推业务模型场景，利用通用和昇腾专有的优化技术，完善昇腾生态上的图优化能力，提升搜广推业务模型的泛化性能。<br/>【需求描述】提供图优化Pass注册和执行系统：支持注册通用/特定场景的图优化Pass，用于分析图结构、优化计算图、调试等目的，提供Pass单例测试能力，确保Pass运行无异常。<br/>【需求价值】生态拓展/性能优化<br/>【交付目标】开源&社区                               |
-| 兼容支持torch compile后端的图优化器                               | Pattern匹配系统     | 【目标市场&客户】字节、京东、美团、腾讯等<br/>【需求背景】TorchInductor编译优化生态下，针对搜广推业务模型场景，利用通用和昇腾专有的优化技术，完善昇腾生态上的图优化能力，提升搜广推业务模型的泛化性能。<br/>【需求描述】提供Pattern匹配和替换系统：支持注册pattern替换手工优化的高性能融合算子（AscendC/Triton），提供Pattern单例测试能力，确保Pattern运行无异常，支持关闭Pattern替换保持原始调用逻辑。<br/>【需求价值】生态拓展/性能优化<br/>【交付目标】开源&社区 |
-| 兼容支持torch compile后端的图优化器                               | 图相似度匹配系统        | 【目标市场&客户】字节、京东、美团、腾讯等<br/>【需求背景】TorchInductor编译优化生态下，针对搜广推业务模型场景，利用通用和昇腾专有的优化技术，完善昇腾生态上的图优化能力，提升搜广推业务模型的泛化性能。<br/>【需求描述】提供图相似度匹配系统：支持注册模型典型子结构，和已有pattern关联注册，用于分析模型结构和典型子结构的相似度，提供模型开发者建议修改模型以提升模型性能，支持子结构单独注册使用图结构分析功能。<br/>【需求价值】生态拓展/性能优化<br/>【交付目标】开源&社区                |
-| pytorch推荐模型benchmark构建                                 | 推荐模型Benchmark系统 | 【目标市场&客户】内部使用<br/>【需求背景】构建pytorch推荐场景，E2E功能、性能、精度出口基线。<br/>【需求描述】收集典型开源推荐模型，按照"代码0改动"的形式进行NPU迁移适配。精度和开源模型参考实现对齐。进行egaer模式、torch.compile模式适配。每个模型提供单独的运行脚本，适配不同运行模式和配置，可以收集性能、精度等数据。<br/>【需求价值】质量看护/性能、精度分析<br/>【交付目标】开源&参考设计                                                 |
-| 基于TorchInductor Performance DashBoard的推荐benchmark可视化看板 | 性能可视化看板系统       | 【目标市场&客户】内部使用<br/>【需求背景】可视化观测模型/pattern的功能、性能、精度结果。<br/>【需求描述】参照TorchInductor Performance DashBoard方案构筑可视化看板。看护指标包含通过率、加速比、精度，模型运行模式包含训练、推理，设备包含A2/A5，模型运行配置包含egaer、torch compile（reduce-overhead/default）<br/>【需求价值】质量看护/性能、精度分析<br/>【交付目标】开源&参考设计                          |
+| IR名称                                                           | SR名称                | SR描述                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 兼容支持torch compile后端的图优化器                              | 图优化器核心框架      | 【目标市场&客户】字节、京东、美团、腾讯等<br/>【需求背景】TorchInductor编译优化生态下，针对搜广推业务模型场景，利用通用和昇腾专有的优化技术，完善昇腾生态上的图优化能力，提升搜广推业务模型的泛化性能。<br/>【需求描述】提供兼容torch compile后端的图优化器核心框架：采用自定义后端方式与torch compile集成，不改动torch compile的对外接口，优化后的结果作为torchinductor后端的输入，提供图优化器注册和调用机制，确保模型性能不劣化、精度不下降，支持版本升级和功能向后兼容。<br/>【需求价值】生态拓展/性能优化<br/>【交付目标】开源&社区 |
+| 兼容支持torch compile后端的图优化器                              | 图优化Pass系统        | 【目标市场&客户】字节、京东、美团、腾讯等<br/>【需求背景】TorchInductor编译优化生态下，针对搜广推业务模型场景，利用通用和昇腾专有的优化技术，完善昇腾生态上的图优化能力，提升搜广推业务模型的泛化性能。<br/>【需求描述】提供图优化Pass注册和执行系统：支持注册通用/特定场景的图优化Pass，用于分析图结构、优化计算图、调试等目的，提供Pass单例测试能力，确保Pass运行无异常。<br/>【需求价值】生态拓展/性能优化<br/>【交付目标】开源&社区                                                                                                  |
+| 兼容支持torch compile后端的图优化器                              | Pattern匹配系统       | 【目标市场&客户】字节、京东、美团、腾讯等<br/>【需求背景】TorchInductor编译优化生态下，针对搜广推业务模型场景，利用通用和昇腾专有的优化技术，完善昇腾生态上的图优化能力，提升搜广推业务模型的泛化性能。<br/>【需求描述】提供Pattern匹配和替换系统：支持注册pattern替换手工优化的高性能融合算子（AscendC/Triton），提供Pattern单例测试能力，确保Pattern运行无异常，支持关闭Pattern替换保持原始调用逻辑。<br/>【需求价值】生态拓展/性能优化<br/>【交付目标】开源&社区                                                                      |
+| 兼容支持torch compile后端的图优化器                              | 图相似度匹配系统      | 【目标市场&客户】字节、京东、美团、腾讯等<br/>【需求背景】TorchInductor编译优化生态下，针对搜广推业务模型场景，利用通用和昇腾专有的优化技术，完善昇腾生态上的图优化能力，提升搜广推业务模型的泛化性能。<br/>【需求描述】提供图相似度匹配系统：支持注册模型典型子结构，和已有pattern关联注册，用于分析模型结构和典型子结构的相似度，提供模型开发者建议修改模型以提升模型性能，支持子结构单独注册使用图结构分析功能。<br/>【需求价值】生态拓展/性能优化<br/>【交付目标】开源&社区                                                          |
+| pytorch推荐模型benchmark构建                                     | 推荐模型Benchmark系统 | 【目标市场&客户】内部使用<br/>【需求背景】构建pytorch推荐场景，E2E功能、性能、精度出口基线。<br/>【需求描述】收集典型开源推荐模型，按照"代码0改动"的形式进行NPU迁移适配。精度和开源模型参考实现对齐。进行egaer模式、torch.compile模式适配。每个模型提供单独的运行脚本，适配不同运行模式和配置，可以收集性能、精度等数据。<br/>【需求价值】质量看护/性能、精度分析<br/>【交付目标】开源&参考设计                                                                                                                                          |
+| 基于TorchInductor Performance DashBoard的推荐benchmark可视化看板 | 性能可视化看板系统    | 【目标市场&客户】内部使用<br/>【需求背景】可视化观测模型/pattern的功能、性能、精度结果。<br/>【需求描述】参照TorchInductor Performance DashBoard方案构筑可视化看板。看护指标包含通过率、加速比、精度，模型运行模式包含训练、推理，设备包含A2/A5，模型运行配置包含egaer、torch compile（reduce-overhead/default）<br/>【需求价值】质量看护/性能、精度分析<br/>【交付目标】开源&参考设计                                                                                                                                                   |

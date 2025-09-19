@@ -1,0 +1,458 @@
+---
+globs: test_*.py,*_test.py
+description: NGO项目测试标准和最佳实践
+---
+
+# NGO 测试标准和最佳实践
+
+## 测试框架和工具
+
+### 主要测试框架
+- **pytest**: 主要测试框架
+- **torch.testing**: PyTorch测试工具
+- **unittest.mock**: 模拟和打桩
+- **pytest-cov**: 代码覆盖率
+- **pytest-benchmark**: 性能基准测试
+
+### 测试依赖安装
+```bash
+pip install pytest pytest-cov pytest-benchmark pytest-mock
+pip install torch-testing
+```
+
+## 测试目录结构
+
+```
+ngo/tests/
+├── unit/                    # 单元测试
+│   ├── test_core/          # 核心模块测试
+│   ├── test_passes/        # Pass测试
+│   ├── test_patterns/      # Pattern测试
+│   └── test_similarity/    # 相似度测试
+├── integration/            # 集成测试
+│   ├── test_torch_integration.py
+│   └── test_end_to_end.py
+├── performance/            # 性能测试
+│   ├── test_benchmark.py
+│   └── test_memory_usage.py
+├── fixtures/               # 测试夹具
+│   ├── sample_models.py
+│   └── test_data.py
+└── conftest.py            # pytest配置
+```
+
+## 单元测试规范
+
+### Pass测试模板
+```python
+import pytest
+import torch
+import torch.fx
+from ngo.passes.base import FXPass
+from ngo.tests.fixtures.sample_models import create_sample_model
+
+class TestCustomPass:
+    """自定义Pass测试类"""
+    
+    @pytest.fixture
+    def sample_graph(self):
+        """创建示例图"""
+        model = create_sample_model()
+        return torch.fx.symbolic_trace(model)
+    
+    @pytest.fixture
+    def custom_pass(self):
+        """创建Pass实例"""
+        return CustomPass()
+    
+    def test_pass_initialization(self, custom_pass):
+        """测试Pass初始化"""
+        assert custom_pass.name == "custom_pass"
+        assert custom_pass.priority == 0
+        assert custom_pass.enabled is True
+    
+    def test_pass_execution(self, custom_pass, sample_graph):
+        """测试Pass执行"""
+        # 执行前验证
+        original_node_count = len(sample_graph.graph.nodes)
+        
+        # 执行Pass
+        optimized_graph = custom_pass.apply(sample_graph)
+        
+        # 验证结果
+        assert isinstance(optimized_graph, torch.fx.GraphModule)
+        assert len(optimized_graph.graph.nodes) <= original_node_count
+    
+    def test_pass_with_invalid_input(self, custom_pass):
+        """测试Pass处理无效输入"""
+        with pytest.raises(ValueError):
+            custom_pass.apply(None)
+    
+    def test_pass_validation(self, custom_pass, sample_graph):
+        """测试Pass验证逻辑"""
+        assert custom_pass.validate_graph(sample_graph) is True
+        
+        # 测试无效图
+        invalid_graph = torch.fx.GraphModule({}, torch.fx.Graph())
+        assert custom_pass.validate_graph(invalid_graph) is False
+```
+
+### Pattern测试模板
+```python
+import pytest
+import torch
+import torch.fx
+from ngo.patterns.base import FXPattern
+from ngo.patterns.matcher import PatternMatcher
+
+class TestCustomPattern:
+    """自定义Pattern测试类"""
+    
+    @pytest.fixture
+    def pattern_graph(self):
+        """创建Pattern图"""
+        graph = torch.fx.Graph()
+        
+        # 添加Pattern节点
+        input_node = graph.placeholder("input")
+        conv_node = graph.call_function(torch.nn.functional.conv2d, (input_node,))
+        relu_node = graph.call_function(torch.nn.functional.relu, (conv_node,))
+        graph.output(relu_node)
+        
+        return graph
+    
+    @pytest.fixture
+    def target_graph(self):
+        """创建目标图"""
+        model = create_conv_relu_model()
+        return torch.fx.symbolic_trace(model)
+    
+    @pytest.fixture
+    def custom_pattern(self, pattern_graph):
+        """创建Pattern实例"""
+        return FXPattern("conv_relu", pattern_graph)
+    
+    def test_pattern_matching(self, custom_pattern, target_graph):
+        """测试Pattern匹配"""
+        matches = custom_pattern.match(target_graph.graph)
+        
+        assert len(matches) > 0
+        for match in matches:
+            assert "matched_nodes" in match
+            assert "confidence" in match
+            assert match["confidence"] > 0.5
+    
+    def test_pattern_replacement(self, custom_pattern, target_graph):
+        """测试Pattern替换"""
+        matcher = PatternMatcher()
+        matcher.register_pattern(custom_pattern, self._replacement_func)
+        
+        original_node_count = len(target_graph.graph.nodes)
+        optimized_graph = matcher.apply_replacements(target_graph)
+        
+        # 验证替换结果
+        assert isinstance(optimized_graph, torch.fx.GraphModule)
+        # 替换后节点数应该减少
+        assert len(optimized_graph.graph.nodes) < original_node_count
+    
+    def _replacement_func(self, graph_module, matches):
+        """替换函数"""
+        # 实现替换逻辑
+        return graph_module
+```
+
+## 集成测试规范
+
+### TorchInductor集成测试
+```python
+import pytest
+import torch
+from ngo.core.optimizer import NGOOptimizer
+from ngo.tests.fixtures.sample_models import create_dlrm_model
+
+class TestTorchIntegration:
+    """TorchInductor集成测试"""
+    
+    @pytest.fixture
+    def ngo_optimizer(self):
+        """创建NGO优化器"""
+        return NGOOptimizer()
+    
+    @pytest.fixture
+    def sample_model(self):
+        """创建示例模型"""
+        return create_dlrm_model()
+    
+    def test_torch_compile_integration(self, ngo_optimizer, sample_model):
+        """测试torch.compile集成"""
+        # 准备输入数据
+        example_inputs = [torch.randn(32, 128)]
+        
+        # 使用NGO优化器编译
+        compiled_model = ngo_optimizer.compile(sample_model, example_inputs)
+        
+        # 验证编译结果
+        assert compiled_model is not None
+        
+        # 测试推理
+        with torch.no_grad():
+            output = compiled_model(*example_inputs)
+            assert output.shape[0] == 32
+    
+    def test_optimization_preserves_accuracy(self, ngo_optimizer, sample_model):
+        """测试优化保持精度"""
+        example_inputs = [torch.randn(32, 128)]
+        
+        # 原始模型输出
+        with torch.no_grad():
+            original_output = sample_model(*example_inputs)
+        
+        # 优化后模型输出
+        compiled_model = ngo_optimizer.compile(sample_model, example_inputs)
+        with torch.no_grad():
+            optimized_output = compiled_model(*example_inputs)
+        
+        # 验证精度保持
+        torch.testing.assert_close(original_output, optimized_output, rtol=1e-5, atol=1e-6)
+```
+
+## 性能测试规范
+
+### 基准测试
+```python
+import pytest
+import torch
+import time
+from ngo.tests.fixtures.sample_models import create_large_model
+
+class TestPerformance:
+    """性能测试类"""
+    
+    @pytest.fixture
+    def large_model(self):
+        """创建大型模型"""
+        return create_large_model()
+    
+    @pytest.mark.benchmark
+    def test_optimization_speed(self, benchmark, large_model):
+        """测试优化速度"""
+        example_inputs = [torch.randn(64, 256)]
+        
+        def optimization_func():
+            optimizer = NGOOptimizer()
+            return optimizer.compile(large_model, example_inputs)
+        
+        result = benchmark(optimization_func)
+        assert result is not None
+    
+    @pytest.mark.benchmark
+    def test_memory_usage(self, large_model):
+        """测试内存使用"""
+        import psutil
+        import os
+        
+        process = psutil.Process(os.getpid())
+        initial_memory = process.memory_info().rss / 1024 / 1024  # MB
+        
+        # 执行优化
+        optimizer = NGOOptimizer()
+        example_inputs = [torch.randn(64, 256)]
+        compiled_model = optimizer.compile(large_model, example_inputs)
+        
+        peak_memory = process.memory_info().rss / 1024 / 1024  # MB
+        memory_increase = peak_memory - initial_memory
+        
+        # 内存增长不应超过500MB
+        assert memory_increase < 500
+    
+    def test_optimization_effectiveness(self, large_model):
+        """测试优化效果"""
+        example_inputs = [torch.randn(64, 256)]
+        
+        # 原始模型性能
+        start_time = time.time()
+        with torch.no_grad():
+            _ = large_model(*example_inputs)
+        original_time = time.time() - start_time
+        
+        # 优化后模型性能
+        optimizer = NGOOptimizer()
+        compiled_model = optimizer.compile(large_model, example_inputs)
+        
+        start_time = time.time()
+        with torch.no_grad():
+            _ = compiled_model(*example_inputs)
+        optimized_time = time.time() - start_time
+        
+        # 验证性能提升
+        speedup = original_time / optimized_time
+        assert speedup > 1.0, f"优化后性能未提升，加速比: {speedup:.2f}"
+```
+
+## 测试夹具和工具
+
+### 通用测试夹具
+```python
+# ngo/tests/conftest.py
+import pytest
+import torch
+import torch.fx
+from ngo.tests.fixtures.sample_models import *
+
+@pytest.fixture(scope="session")
+def device():
+    """测试设备"""
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    return torch.device("cpu")
+
+@pytest.fixture
+def sample_tensor(device):
+    """示例张量"""
+    return torch.randn(32, 128, device=device)
+
+@pytest.fixture
+def simple_model():
+    """简单模型"""
+    return torch.nn.Sequential(
+        torch.nn.Linear(128, 64),
+        torch.nn.ReLU(),
+        torch.nn.Linear(64, 32)
+    )
+
+@pytest.fixture
+def traced_model(simple_model):
+    """追踪后的模型"""
+    return torch.fx.symbolic_trace(simple_model)
+```
+
+### 模型夹具
+```python
+# ngo/tests/fixtures/sample_models.py
+import torch
+import torch.nn as nn
+
+def create_sample_model():
+    """创建示例模型"""
+    return nn.Sequential(
+        nn.Linear(128, 64),
+        nn.ReLU(),
+        nn.Linear(64, 32),
+        nn.Softmax(dim=1)
+    )
+
+def create_conv_relu_model():
+    """创建Conv+ReLU模型"""
+    return nn.Sequential(
+        nn.Conv2d(3, 64, 3, padding=1),
+        nn.ReLU(),
+        nn.Conv2d(64, 128, 3, padding=1),
+        nn.ReLU(),
+        nn.AdaptiveAvgPool2d(1),
+        nn.Flatten(),
+        nn.Linear(128, 10)
+    )
+
+def create_dlrm_model():
+    """创建DLRM模型"""
+    class DLRM(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.embedding = nn.Embedding(1000, 128)
+            self.dense = nn.Linear(128, 64)
+            self.output = nn.Linear(64, 1)
+        
+        def forward(self, x):
+            embedded = self.embedding(x)
+            dense_out = self.dense(embedded)
+            return self.output(dense_out)
+    
+    return DLRM()
+```
+
+## 测试配置
+
+### pytest配置
+```ini
+# pytest.ini
+[tool:pytest]
+testpaths = ngo/tests
+python_files = test_*.py *_test.py
+python_classes = Test*
+python_functions = test_*
+addopts = 
+    -v
+    --tb=short
+    --strict-markers
+    --cov=ngo
+    --cov-report=html
+    --cov-report=term-missing
+    --cov-fail-under=80
+markers =
+    slow: marks tests as slow
+    benchmark: marks tests as benchmark tests
+    integration: marks tests as integration tests
+    unit: marks tests as unit tests
+```
+
+### 测试运行脚本
+```bash
+#!/bin/bash
+# run_tests.sh
+
+echo "运行单元测试..."
+pytest ngo/tests/unit/ -m "not slow" -v
+
+echo "运行集成测试..."
+pytest ngo/tests/integration/ -v
+
+echo "运行性能测试..."
+pytest ngo/tests/performance/ -m benchmark -v
+
+echo "生成覆盖率报告..."
+pytest --cov=ngo --cov-report=html
+```
+
+## 测试最佳实践
+
+### 测试命名规范
+- 测试文件：`test_module_name.py`
+- 测试类：`TestClassName`
+- 测试方法：`test_functionality_description`
+
+### 测试组织原则
+1. **单一职责**：每个测试只验证一个功能点
+2. **独立性**：测试之间不应有依赖关系
+3. **可重复性**：测试结果应该一致
+4. **快速执行**：单元测试应该快速完成
+
+### 断言使用
+```python
+# 使用具体的断言方法
+torch.testing.assert_close(actual, expected, rtol=1e-5, atol=1e-6)
+assert actual.shape == expected.shape
+assert actual.dtype == expected.dtype
+
+# 避免使用assert True/False
+# 错误示例
+assert result is not None  # 不够具体
+
+# 正确示例
+assert isinstance(result, torch.fx.GraphModule)
+assert len(result.graph.nodes) > 0
+```
+
+### 异常测试
+```python
+def test_invalid_input_raises_error():
+    """测试无效输入抛出异常"""
+    with pytest.raises(ValueError, match="Invalid input"):
+        function_with_validation(None)
+
+def test_specific_exception_type():
+    """测试特定异常类型"""
+    with pytest.raises(NGOError) as exc_info:
+        ngo_function()
+    
+    assert "specific error message" in str(exc_info.value)
+```
