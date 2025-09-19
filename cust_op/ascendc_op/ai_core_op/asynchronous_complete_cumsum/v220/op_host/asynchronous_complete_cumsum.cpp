@@ -83,6 +83,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     // 每个块需要一个cache line（64字节）来避免false sharing
     // 实际只用每个cache line的前sizeof(T)字节存储部分和
     size_t* workspaceSize = context->GetWorkspaceSizes(1);
+    OPS_LOG_E_IF_NULL("workspaceSize", workspaceSize, return ge::GRAPH_FAILED);
     size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
     int64_t userWorkspaceSize = totalBlocks * CACHE_LINE_SIZE;  // 每个块一个完整cache line
     workspaceSize[0] = systemWorkspacesSize + userWorkspaceSize;
