@@ -56,7 +56,7 @@ public:
         coreNum = tilingData.coreNum;
         paddedBlocks = tilingData.paddedBlocks;
         
-        static_assert(sizeof(T) == sizeof(int32_T) || sizeof(T) == sizeof(int64_T), "T must be 4 or 8 bytes");
+        static_assert(sizeof(T) == sizeof(int32_t) || sizeof(T) == sizeof(int64_t), "T must be 4 or 8 bytes");
         cache_align = CACHE_LINE_SIZE / static_cast<int32_t>(sizeof(T));
         
         // 根据负载均衡策略计算每个core的工作分配
