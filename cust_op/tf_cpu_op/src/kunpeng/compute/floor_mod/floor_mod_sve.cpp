@@ -34,10 +34,16 @@ template <> int FloorMod<float>(float *input, float *mod, float *output, const s
 
     size_t i = 0;
     const size_t lanes = svlen(svfloat32_t());
+    const svfloat32_t zero_vec = svdup_f32(0.0f);
     for (; i < length; i += lanes) {
         const svbool_t pg = svwhilelt_b32(i, length);
         svfloat32_t input_vec = svld1_f32(pg, input + i);
         svfloat32_t mod_vec = svld1_f32(pg, mod + i);
+        svbool_t zero_mask = svcmpeq_f32(pg, mod_vec, zero_vec);
+        if (svptest_any(pg, zero_mask)) {
+            ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in FloorMod Op.");
+            return H_DIV_BY_ZERO;
+        }
         svfloat32_t div_vec = svdiv_f32_z(pg, input_vec, mod_vec);
         svfloat32_t trunc_vec = svrintz_f32_z(pg, div_vec);
         svfloat32_t mult_vec = svmul_f32_z(pg, mod_vec, trunc_vec);
@@ -57,10 +63,16 @@ template <> int FloorMod<double>(double *input, double *mod, double *output, con
 
     size_t i = 0;
     const size_t lanes = svlen(svfloat64_t());
+    const svfloat64_t zero_vec = svdup_f64(0.0);
     for (; i < length; i += lanes) {
         const svbool_t pg = svwhilelt_b64(i, length);
         svfloat64_t input_vec = svld1_f64(pg, input + i);
         svfloat64_t mod_vec = svld1_f64(pg, mod + i);
+        svbool_t zero_mask = svcmpeq_f64(pg, mod_vec, zero_vec);
+        if (svptest_any(pg, zero_mask)) {
+            ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in FloorMod Op.");
+            return H_DIV_BY_ZERO;
+        }
         svfloat64_t div_vec = svdiv_f64_z(pg, input_vec, mod_vec);
         svfloat64_t trunc_vec = svrintz_f64_z(pg, div_vec);
         svfloat64_t mult_vec = svmul_f64_z(pg, mod_vec, trunc_vec);
@@ -80,10 +92,16 @@ template <> int FloorMod<float>(float input, float *mod, float *output, const si
 
     size_t i = 0;
     const size_t lanes = svlen(svfloat32_t());
+    const svfloat32_t zero_vec = svdup_f32(0.0f);
     svfloat32_t input_vec = svdup_f32(input);
     for (; i < length; i += lanes) {
         const svbool_t pg = svwhilelt_b32(i, length);
         svfloat32_t mod_vec = svld1_f32(pg, mod + i);
+        svbool_t zero_mask = svcmpeq_f32(pg, mod_vec, zero_vec);
+        if (svptest_any(pg, zero_mask)) {
+            ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in FloorMod Op.");
+            return H_DIV_BY_ZERO;
+        }
         svfloat32_t div_vec = svdiv_f32_z(pg, input_vec, mod_vec);
         svfloat32_t trunc_vec = svrintz_f32_z(pg, div_vec);
         svfloat32_t mult_vec = svmul_f32_z(pg, mod_vec, trunc_vec);
@@ -103,10 +121,16 @@ template <> int FloorMod<double>(double input, double *mod, double *output, cons
 
     size_t i = 0;
     const size_t lanes = svlen(svfloat64_t());
+    const svfloat64_t zero_vec = svdup_f64(0.0);
     svfloat64_t input_vec = svdup_f64(input);
     for (; i < length; i += lanes) {
         const svbool_t pg = svwhilelt_b64(i, length);
         svfloat64_t mod_vec = svld1_f64(pg, mod + i);
+        svbool_t zero_mask = svcmpeq_f64(pg, mod_vec, zero_vec);
+        if (svptest_any(pg, zero_mask)) {
+            ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in FloorMod Op.");
+            return H_DIV_BY_ZERO;
+        }
         svfloat64_t div_vec = svdiv_f64_z(pg, input_vec, mod_vec);
         svfloat64_t trunc_vec = svrintz_f64_z(pg, div_vec);
         svfloat64_t mult_vec = svmul_f64_z(pg, mod_vec, trunc_vec);
@@ -126,10 +150,16 @@ template <> int FloorMod<float>(float *input, float mod, float *output, const si
 
     size_t i = 0;
     const size_t lanes = svlen(svfloat32_t());
+    const svfloat32_t zero_vec = svdup_f32(0.0f);
     svfloat32_t mod_vec = svdup_f32(mod);
     for (; i < length; i += lanes) {
         const svbool_t pg = svwhilelt_b32(i, length);
         svfloat32_t input_vec = svld1_f32(pg, input + i);
+        svbool_t zero_mask = svcmpeq_f32(pg, mod_vec, zero_vec);
+        if (svptest_any(pg, zero_mask)) {
+            ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in FloorMod Op.");
+            return H_DIV_BY_ZERO;
+        }
         svfloat32_t div_vec = svdiv_f32_z(pg, input_vec, mod_vec);
         svfloat32_t trunc_vec = svrintz_f32_z(pg, div_vec);
         svfloat32_t mult_vec = svmul_f32_z(pg, mod_vec, trunc_vec);
@@ -149,10 +179,16 @@ template <> int FloorMod<double>(double *input, double mod, double *output, cons
 
     size_t i = 0;
     const size_t lanes = svlen(svfloat64_t());
+    const svfloat64_t zero_vec = svdup_f64(0.0);
     svfloat64_t mod_vec = svdup_f64(mod);
     for (; i < length; i += lanes) {
         const svbool_t pg = svwhilelt_b64(i, length);
         svfloat64_t input_vec = svld1_f64(pg, input + i);
+        svbool_t zero_mask = svcmpeq_f64(pg, mod_vec, zero_vec);
+        if (svptest_any(pg, zero_mask)) {
+            ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in FloorMod Op.");
+            return H_DIV_BY_ZERO;
+        }
         svfloat64_t div_vec = svdiv_f64_z(pg, input_vec, mod_vec);
         svfloat64_t trunc_vec = svrintz_f64_z(pg, div_vec);
         svfloat64_t mult_vec = svmul_f64_z(pg, mod_vec, trunc_vec);
