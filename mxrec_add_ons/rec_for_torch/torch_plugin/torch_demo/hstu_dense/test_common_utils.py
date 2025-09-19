@@ -14,16 +14,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import dataclasses
 import sysconfig
 from enum import Enum
 
 import torch
 
-device_id: int = 0
+BLOCK_HEIGHT: int = 256
+MAX_NUM_TARGET: int = 512
 
 torch.npu.config.allow_internal_format = False
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
+device_id: int = 0
 torch.npu.set_device(device_id)
 
 
@@ -66,3 +69,22 @@ def dense_to_jagged(q, dense_tensor, seq_lens):
         offset = offset + seq_len
 
     return tensor
+
+
+@dataclasses.dataclass
+class QKVShapeInfo:
+    float_type: torch.dtype
+    int_type: torch.dtype
+    batch_size: int
+    num_heads: int
+    attention_dim: int
+    max_seq_len: int
+    min_seq_len: int = 1
+
+
+@dataclasses.dataclass
+class MaskGenInfo:
+    mask_type: int | MaskType
+    max_num_context: int
+    max_num_target: int
+    target_group_size: int
