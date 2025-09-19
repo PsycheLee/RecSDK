@@ -43,7 +43,8 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     ge::DataType inputDataType = inputTensor->GetDataType();
 
     uint32_t dimNum = context->GetInputShape(0)->GetOriginShape().GetDimNum();
-    OPS_LOG_E_IF(dimNum != 1, context, return ge::GRAPH_FAILED, "[ERROR]AsynchronousCompleteCumsum required the dim of input-0 is 1");
+    OPS_LOG_E_IF(dimNum != 1, context, return ge::GRAPH_FAILED,
+                 "[ERROR]AsynchronousCompleteCumsum required the dim of input-0 is 1");
 
     if (inputDataType == ge::DT_INT64) {
         context->SetTilingKey(0);
@@ -57,8 +58,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     // 获取平台信息
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t coreNum = ascendPlatform.GetCoreNumAiv();
-    OPS_LOG_E_IF(coreNum == 0, context, return ge::GRAPH_FAILED, "[ERROR] need more than 0 ai core");
-
+    
     // 获取UB大小
     uint64_t ubTotal;
     ascendPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubTotal);
@@ -69,6 +69,8 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     if (totalBlocks < coreNum) {
         coreNum = totalBlocks;
     }
+    
+    OPS_LOG_E_IF(coreNum == 0, context, return ge::GRAPH_FAILED, "[ERROR] need more than 0 ai core");
     int32_t blocksPerCore = totalBlocks / coreNum;                      // 每核基础块数k
     int32_t remainderBlocks = totalBlocks % coreNum;                    // 余数块数l
 
