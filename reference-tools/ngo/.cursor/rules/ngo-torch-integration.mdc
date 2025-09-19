@@ -1,18 +1,21 @@
 ---
 globs: *.py
-description: NGO与TorchInductor集成开发指导
+description: NGO与Torch Compile集成开发指导
 ---
 
-# NGO 与 TorchInductor 集成开发指导
+# NGO 与 Torch Compile 集成开发指导
 
-## TorchInductor 集成架构
+## Torch Compile 集成架构
+
+### 核心集成原则
+NGO采用自定义后端方式与torch compile集成，不改动torch compile的对外接口，优化后的结果作为torchinductor后端的输入。
 
 ### 核心集成点
-NGO作为TorchInductor的后端适配器，通过以下方式集成：
-1. **后端注册**：注册为torch.compile的后端
-2. **图处理**：处理torch.fx.GraphModule
-3. **优化执行**：在编译过程中执行优化Pass和Pattern
-4. **结果返回**：返回优化后的编译结果
+NGO在torch compile编译流程中作为预处理阶段存在：
+1. **自定义后端注册**：注册为torch.compile的自定义后端
+2. **图预处理**：在torchinductor处理前对torch.fx.GraphModule进行优化
+3. **优化执行**：执行注册的Pass和Pattern进行图优化
+4. **结果传递**：将优化后的图传递给torchinductor后端进行后续编译
 
 ### 集成接口设计
 ```python
@@ -21,27 +24,54 @@ from torch._inductor.compile_fx import compile_fx
 from ngo.core.optimizer import NGOOptimizer
 
 class NGOBackend:
-    """NGO后端适配器"""
-    
+    """NGO自定义后端适配器"""
+
     def __init__(self):
         self.optimizer = NGOOptimizer()
-    
-    def compile(self, graph_module: torch.fx.GraphModule, 
+
+    def compile(self, graph_module: torch.fx.GraphModule,
                 example_inputs: List[torch.Tensor]) -> torch._inductor.output_code.OutputCode:
         """编译图模块
-        
+
         Args:
             graph_module: torch.fx图模块
             example_inputs: 示例输入
-            
+
         Returns:
             编译后的输出代码
         """
-        # 1. 执行NGO优化
+        # 1. 执行NGO图优化（预处理阶段）
         optimized_graph = self.optimizer.optimize(graph_module)
-        
-        # 2. 调用原始TorchInductor编译
+
+        # 2. 将优化后的图传递给torchinductor后端进行编译
         return compile_fx(optimized_graph, example_inputs)
+
+    def __call__(self, graph_module: torch.fx.GraphModule,
+                 example_inputs: List[torch.Tensor]) -> torch._inductor.output_code.OutputCode:
+        """支持torch.compile直接调用"""
+        return self.compile(graph_module, example_inputs)
+
+# 注册NGO为torch.compile的自定义后端
+def register_ngo_backend():
+    """注册NGO后端"""
+    ngo_backend = NGOBackend()
+    torch._dynamo.backends.register_backend("ngo", ngo_backend)
+```
+
+### 使用方式
+```python
+import torch
+from ngo import register_ngo_backend
+
+# 注册NGO后端
+register_ngo_backend()
+
+# 使用NGO优化进行模型编译
+model = MyModel()
+optimized_model = torch.compile(model, backend="ngo")
+
+# 模型会经过NGO优化后再传递给torchinductor
+output = optimized_model(inputs)
 ```
 
 ## torch.fx 图处理规范
@@ -387,4 +417,97 @@ def safe_torch_fx_operation(operation_func, fallback_func=None):
             return fallback_func()
         else:
             raise RuntimeError(f"torch.fx操作失败: {e}") from e
+```
+
+### TorchInductor集成最佳实践
+```python
+class NGOTorchInductorIntegration:
+    """NGO与TorchInductor集成最佳实践"""
+
+    def __init__(self):
+        self.backend = NGOBackend()
+
+    def optimize_and_compile(self, model: torch.nn.Module,
+                           example_inputs: List[torch.Tensor],
+                           **compile_kwargs):
+        """优化并编译模型
+
+        Args:
+            model: 待优化的模型
+            example_inputs: 示例输入
+            **compile_kwargs: torch.compile的额外参数
+
+        Returns:
+            编译后的模型
+        """
+        # 1. 使用NGO后端进行编译
+        compiled_model = torch.compile(
+            model,
+            backend="ngo",
+            **compile_kwargs
+        )
+
+        return compiled_model
+
+    def benchmark_model(self, model: torch.nn.Module,
+                       inputs: torch.Tensor,
+                       num_runs: int = 100):
+        """性能基准测试"""
+        import time
+
+        # 编译模型
+        compiled_model = self.optimize_and_compile(model, [inputs])
+
+        # 预热
+        for _ in range(10):
+            _ = compiled_model(inputs)
+
+        # 基准测试
+        start_time = time.time()
+        for _ in range(num_runs):
+            _ = compiled_model(inputs)
+        end_time = time.time()
+
+        avg_time = (end_time - start_time) / num_runs
+        print(f"平均推理时间: {avg_time:.4f}s")
+
+        return avg_time
+```
+
+### 错误处理和调试
+```python
+class NGODebuggingTools:
+    """NGO调试工具"""
+
+    @staticmethod
+    def debug_compilation_flow(model: torch.nn.Module, inputs: torch.Tensor):
+        """调试编译流程"""
+        print("=== NGO编译流程调试 ===")
+
+        # 1. 检查原始模型
+        print(f"原始模型节点数: {len(list(model.graph.nodes)) if hasattr(model, 'graph') else 'N/A'}")
+
+        # 2. 获取FX图
+        try:
+            gm = torch.fx.symbolic_trace(model)
+            print(f"FX图节点数: {len(list(gm.graph.nodes))}")
+        except Exception as e:
+            print(f"FX图跟踪失败: {e}")
+            return
+
+        # 3. 检查NGO优化
+        try:
+            optimizer = NGOOptimizer()
+            optimized_gm = optimizer.optimize(gm)
+            print(f"NGO优化后节点数: {len(list(optimized_gm.graph.nodes))}")
+        except Exception as e:
+            print(f"NGO优化失败: {e}")
+            return
+
+        # 4. 检查TorchInductor编译
+        try:
+            compiled = torch.compile(optimized_gm, backend="inductor")
+            print("TorchInductor编译成功")
+        except Exception as e:
+            print(f"TorchInductor编译失败: {e}")
 ```
