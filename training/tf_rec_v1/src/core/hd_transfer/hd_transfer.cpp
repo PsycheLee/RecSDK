@@ -127,14 +127,15 @@ void HDTransfer::CreateChannel(const uint32_t localRankId, const string& embName
         std::string sendName =
             StringFormat("%s_%s_%d", embName.c_str(), TransferChannel2Str(channel).c_str(), channelNum);
 
+        acltdtChannelHandle* handle = nullptr;
         if (TransferChannel2Str(channel) == "all2all" || TransferChannel2Str(channel) == "restore" ||
             TransferChannel2Str(channel) == "lookup" || TransferChannel2Str(channel) == "restore_second" ||
             TransferChannel2Str(channel) == "uniquekeys" || TransferChannel2Str(channel) == "evict" ||
             TransferChannel2Str(channel) == "swap" || TransferChannel2Str(channel) == "mask" ||
             TransferChannel2Str(channel) == "recvshape") {
-            acltdtChannelHandle* handle = TDT_CREATE_CHANNEL(localRankId, sendName.c_str(), channelSize);
+            handle = TDT_CREATE_CHANNEL(localRankId, sendName.c_str(), channelSize);
         } else {
-            acltdtChannelHandle* handle = TDT_CREATE_CHANNEL(localRankId, sendName.c_str(), PING_PONG_SIZE);
+            handle = TDT_CREATE_CHANNEL(localRankId, sendName.c_str(), PING_PONG_SIZE);
         }
 
         if (handle == nullptr) {
