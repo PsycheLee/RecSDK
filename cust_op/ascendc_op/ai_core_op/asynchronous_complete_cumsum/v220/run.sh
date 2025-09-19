@@ -18,7 +18,8 @@ set -e
 
 
 # 查找msopgen的路径，加入到环境变量PATH中
-msopgen_path=$(find /usr/local/Ascend/ -name msopgen | grep bin)
+# msopgen_path=$(find /usr/local/Ascend/ -name msopgen | grep bin)
+msopgen_path=$(find /usr/local/ -name msopgen | grep bin)
 parent_dir=$(dirname "$msopgen_path")
 export PATH=$parent_dir:$PATH
 
@@ -44,7 +45,8 @@ validate_ai_core() {
     return 1
 }
 
-ai_core="ai_core-Ascend910B1"
+# ai_core="ai_core-Ascend910B1"
+ai_core="ai_core-Ascend910_95"
 if [ "$#" -eq 1 ]; then
   ai_core="$1"
   validate_ai_core $ai_core
@@ -52,7 +54,8 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./asynchronous_complete_cumsum
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i asynchronous_complete_cumsum.json -f tf -c ${ai_core} -lan cpp -out ./asynchronous_complete_cumsum -m 0 -op AsynchronousCompleteCumsum
+# python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i asynchronous_complete_cumsum.json -f tf -c ${ai_core} -lan cpp -out ./asynchronous_complete_cumsum -m 0 -op AsynchronousCompleteCumsum
+python3 $msopgen_path gen -i asynchronous_complete_cumsum.json -f tf -c ${ai_core} -lan cpp -out ./asynchronous_complete_cumsum -m 0 -op AsynchronousCompleteCumsum
 rm -rf asynchronous_complete_cumsum/op_kernel/*.h
 rm -rf asynchronous_complete_cumsum/op_kernel/*.cpp
 rm -rf asynchronous_complete_cumsum/host/*.h
@@ -71,7 +74,7 @@ fi
 sed -i 's/--nomd5/--nomd5 --nocrc/g' ./cmake/makeself.cmake
 
 # 修改cann安装路径
-sed -i 's:"/usr/local/Ascend/latest":"/usr/local/Ascend/ascend-toolkit/latest":g' CMakePresets.json
+# sed -i 's:"/usr/local/Ascend/latest":"/usr/local/Ascend/ascend-toolkit/latest":g' CMakePresets.json
 # 修改vendor_name 防止覆盖之前vendor_name为customize的算子;
 # vendor_name需要和aclnn中的CMakeLists.txt中的CUST_PKG_PATH值同步，不同步aclnn会调用失败;
 # vendor_name字段值不能包含customize；包含会导致多算子部署场景CANN的vendors路径下config.ini文件内容截取错误
