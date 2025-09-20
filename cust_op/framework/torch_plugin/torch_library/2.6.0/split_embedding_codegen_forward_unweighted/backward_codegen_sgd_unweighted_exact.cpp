@@ -412,8 +412,6 @@ Tensor split_embedding_codegen_lookup_sgd_function_pt2(
         lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient, stochastic_rounding, is_experimental,
         use_uniq_cache_locations_bwd, use_homogeneous_placements, learning_rate)[0];
 }
-}
-
 }; // namespace fbgemm_npu_lookups
 
 // dispatch for FBGEMM 1.1.0 interface to NPU op
@@ -513,7 +511,7 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
     m.impl("split_embedding_codegen_lookup_sgd_function_pt2",
            torch::dispatch(c10::DispatchKey::Autograd,
                            TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_sgd_function_pt2)));
-    m.impl("split_embedding_codegen_lookup_sgd_function",
+    m.impl("split_embedding_codegen_lookup_sgd_function_pt2",
            torch::dispatch(c10::DispatchKey::PrivateUse1,
                            TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_sgd_function_pt2)));
 }
