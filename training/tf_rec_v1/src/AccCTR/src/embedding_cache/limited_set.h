@@ -37,13 +37,11 @@ public:
         for (auto &node : nodes) {
             try {
                 node = new Node(NODE_DEFAULT_VALUE);
-            }
-            catch (const std::bad_alloc& e) {
+            } catch (const std::bad_alloc& e) {
                 for (auto& n : nodes) {
                     delete n;
                     n = nullptr;
-                }
-                throw std::runtime_error(
+                } throw std::runtime_error(
                     std::string("Memory allocation failed: ") + e.what() +
                     " (possible insufficient memory or maxRange too large)."
                 );
