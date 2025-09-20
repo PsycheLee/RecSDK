@@ -72,6 +72,7 @@ public:
         maxSeqLen = tilingData.maxSeqLen;
         biasGradSeqLen = tilingData.biasGradSeqLen;
         siluScale = tilingData.siluScale;
+        targetGroupSize = tilingData.targetGroupSize;
 
         blockHeight = tilingData.blockHeight;
 
@@ -956,6 +957,7 @@ public:
     int32_t enableContextMask;
     int32_t enableTargetMask;
     float siluScale;
+    int32_t targetGroupSize;
 
     int32_t isNormal;
     uint32_t aivNum;
