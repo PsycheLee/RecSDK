@@ -188,14 +188,12 @@ class TestHstuJaggedDemo:
                 v_npu,
                 mask_npu,
                 bias_npu,
-                None,
-                None,
-                "jagged",
                 mask_type,
                 max_seq_len,
                 silu_scale,
                 seq_offset,
-
+                None,
+                None,
                 target_group_size,
             )
         else:
@@ -206,13 +204,12 @@ class TestHstuJaggedDemo:
                 v_npu,
                 mask_npu,
                 None,
-                None,
-                None,
-                "jagged",
                 mask_type,
                 max_seq_len,
                 silu_scale,
                 seq_offset,
+                None,
+                None,
                 target_group_size,
             )
 
