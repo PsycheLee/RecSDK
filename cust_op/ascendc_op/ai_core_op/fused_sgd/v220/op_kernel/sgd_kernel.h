@@ -64,6 +64,9 @@ private:
         Base::nLoopBs = ubFreeByteSize / (Base::alignDimSize * (UB_BUFFER_SIZE * sizeof(T1)) + sizeof(T2));
         Base::nLoopBs = Base::nLoopBs / Base::T2_DATA_BLOCK * Base::T2_DATA_BLOCK;
         ASSERT(Base::nLoopBs != 0 && "nLoopBs cant be zeros!");
+        if (Base::nLoopBs == 0) {
+            throw std::invalid_argument("Invalid Base::nLoopBs");
+        }
 
         Base::pipe.InitBuffer(Base::gradQue, Base::BUFFER_NUM, Base::nLoopBs * Base::alignDimSize * sizeof(T1));
         Base::pipe.InitBuffer(Base::indicesQue, Base::BUFFER_NUM, Base::nLoopBs * sizeof(T2));
@@ -143,6 +146,9 @@ private:
         Base::nLoopBs = ubFreeByteSize / (Base::alignDimSize * (UB_BUFFER_SIZE * sizeof(T1)) + sizeof(T2));
         Base::nLoopBs = Base::nLoopBs / Base::T2_DATA_BLOCK * Base::T2_DATA_BLOCK;
         ASSERT(Base::nLoopBs != 0 && "nLoopBs cant be zeros!");
+        if (Base::nLoopBs == 0) {
+            throw std::invalid_argument("Invalid Base::nLoopBs");
+        }
 
         Base::pipe.InitBuffer(varQue, Base::BUFFER_NUM, Base::nLoopBs * Base::alignDimSize * sizeof(T1));
         Base::pipe.InitBuffer(Base::gradQue, Base::BUFFER_NUM, Base::nLoopBs * Base::alignDimSize * sizeof(T1));
