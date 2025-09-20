@@ -40,9 +40,8 @@ template <> int FloorMod<float>(float *input, float *mod, float *output, const s
         svfloat32_t input_vec = svld1_f32(pg, input + i);
         svfloat32_t mod_vec = svld1_f32(pg, mod + i);
         svbool_t zero_mask = svcmpeq_f32(pg, mod_vec, zero_vec);
-        if (svptest_any(pg, zero_mask)) {
-            ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in FloorMod Op.");
-            return H_DIV_BY_ZERO;
+        if (int err = CheckSveHasZeroElement(pg, zero_mask, "FloorMod")) {
+            return err;
         }
         svfloat32_t div_vec = svdiv_f32_z(pg, input_vec, mod_vec);
         svfloat32_t trunc_vec = svrintz_f32_z(pg, div_vec);
@@ -69,9 +68,8 @@ template <> int FloorMod<double>(double *input, double *mod, double *output, con
         svfloat64_t input_vec = svld1_f64(pg, input + i);
         svfloat64_t mod_vec = svld1_f64(pg, mod + i);
         svbool_t zero_mask = svcmpeq_f64(pg, mod_vec, zero_vec);
-        if (svptest_any(pg, zero_mask)) {
-            ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in FloorMod Op.");
-            return H_DIV_BY_ZERO;
+        if (int err = CheckSveHasZeroElement(pg, zero_mask, "FloorMod")) {
+            return err;
         }
         svfloat64_t div_vec = svdiv_f64_z(pg, input_vec, mod_vec);
         svfloat64_t trunc_vec = svrintz_f64_z(pg, div_vec);
@@ -98,9 +96,8 @@ template <> int FloorMod<float>(float input, float *mod, float *output, const si
         const svbool_t pg = svwhilelt_b32(i, length);
         svfloat32_t mod_vec = svld1_f32(pg, mod + i);
         svbool_t zero_mask = svcmpeq_f32(pg, mod_vec, zero_vec);
-        if (svptest_any(pg, zero_mask)) {
-            ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in FloorMod Op.");
-            return H_DIV_BY_ZERO;
+        if (int err = CheckSveHasZeroElement(pg, zero_mask, "FloorMod")) {
+            return err;
         }
         svfloat32_t div_vec = svdiv_f32_z(pg, input_vec, mod_vec);
         svfloat32_t trunc_vec = svrintz_f32_z(pg, div_vec);
@@ -127,9 +124,8 @@ template <> int FloorMod<double>(double input, double *mod, double *output, cons
         const svbool_t pg = svwhilelt_b64(i, length);
         svfloat64_t mod_vec = svld1_f64(pg, mod + i);
         svbool_t zero_mask = svcmpeq_f64(pg, mod_vec, zero_vec);
-        if (svptest_any(pg, zero_mask)) {
-            ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in FloorMod Op.");
-            return H_DIV_BY_ZERO;
+        if (int err = CheckSveHasZeroElement(pg, zero_mask, "FloorMod")) {
+            return err;
         }
         svfloat64_t div_vec = svdiv_f64_z(pg, input_vec, mod_vec);
         svfloat64_t trunc_vec = svrintz_f64_z(pg, div_vec);
@@ -156,9 +152,8 @@ template <> int FloorMod<float>(float *input, float mod, float *output, const si
         const svbool_t pg = svwhilelt_b32(i, length);
         svfloat32_t input_vec = svld1_f32(pg, input + i);
         svbool_t zero_mask = svcmpeq_f32(pg, mod_vec, zero_vec);
-        if (svptest_any(pg, zero_mask)) {
-            ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in FloorMod Op.");
-            return H_DIV_BY_ZERO;
+        if (int err = CheckSveHasZeroElement(pg, zero_mask, "FloorMod")) {
+            return err;
         }
         svfloat32_t div_vec = svdiv_f32_z(pg, input_vec, mod_vec);
         svfloat32_t trunc_vec = svrintz_f32_z(pg, div_vec);
@@ -185,9 +180,8 @@ template <> int FloorMod<double>(double *input, double mod, double *output, cons
         const svbool_t pg = svwhilelt_b64(i, length);
         svfloat64_t input_vec = svld1_f64(pg, input + i);
         svbool_t zero_mask = svcmpeq_f64(pg, mod_vec, zero_vec);
-        if (svptest_any(pg, zero_mask)) {
-            ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in FloorMod Op.");
-            return H_DIV_BY_ZERO;
+        if (int err = CheckSveHasZeroElement(pg, zero_mask, "FloorMod")) {
+            return err;
         }
         svfloat64_t div_vec = svdiv_f64_z(pg, input_vec, mod_vec);
         svfloat64_t trunc_vec = svrintz_f64_z(pg, div_vec);

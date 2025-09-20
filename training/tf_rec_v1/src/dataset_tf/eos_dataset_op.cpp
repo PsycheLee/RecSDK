@@ -70,10 +70,6 @@ int CheckCommFinished(MPI_Request& req, int channelId)
         if (tc.ElapsedSec() >= EOS_TIMEOUT) {
             tc = TimeCost();
             LOG_DEBUG("Channel: {} all_reduce execute timeout, invoked by rank: {}", channelId, g_rankId);
-            MPI_Cancel(&req);
-            MPI_Wait(&req, MPI_STATUS_IGNORE);
-            MPI_Request_free(&req);
-            return -1;
         }
     }
 }
@@ -224,16 +220,7 @@ private:
                 MPI_Request req;
                 MPI_Iallreduce(MPI_IN_PLACE, &getNextStatus, 1, MPI_INT, MPI_SUM, g_comm[channelId],
                                &req);
-                int checkResult = CheckCommFinished(req, channelId);
-                req = MPI_REQUEST_NULL;
-
-                if (checkResult == -1) {
-                    auto error = Error(ModuleName::M_DATASET_OPS, ErrorType::MPI_ERROR,
-                                               StringFormat("Channel:%d, check failed, MPI all_reduce execute timeout",
-                                               channelId));
-                    LOG_ERROR(error.ToString());
-                    throw std::runtime_error(error.ToString());
-                }
+                CheckCommFinished(req, channelId);
 
                 keyProcess->EnqueueEosBatch(iter_times_, dataset()->channelId_);
 
@@ -247,16 +234,7 @@ private:
 
             MPI_Request req;
             MPI_Iallreduce(MPI_IN_PLACE, &getNextStatus, 1, MPI_INT, MPI_SUM, g_comm[channelId], &req);
-            int checkResult = CheckCommFinished(req, channelId);
-            req = MPI_REQUEST_NULL;
-
-            if (checkResult == -1) {
-                auto error = Error(ModuleName::M_DATASET_OPS, ErrorType::MPI_ERROR,
-                                           StringFormat("Channel:%d, check failed, MPI all_reduce execute timeout",
-                                           channelId));
-                LOG_ERROR(error.ToString());
-                throw std::runtime_error(error.ToString());
-            }
+            CheckCommFinished(req, channelId);
 
             if (getNextStatus < g_rankSize) {
                 *end_of_sequence = true;
