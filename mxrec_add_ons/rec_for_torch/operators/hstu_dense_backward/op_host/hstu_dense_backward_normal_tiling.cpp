@@ -89,6 +89,20 @@ ge::graphStatus CheckMaskTypeAndBias(gert::TilingContext *context,
                     return ge::GRAPH_FAILED);
     }
 
+    auto contextMask = context->GetOptionalInputTensor(INDEX_T::INDEX_6);
+    if (contextMask == nullptr) {
+        tiling.set_enableContextMask(0);
+    } else {
+        tiling.set_enableContextMask(1);
+    }
+
+    auto targetMask = context->GetOptionalInputTensor(INDEX_T::INDEX_6);
+    if (contextMask == nullptr) {
+        tiling.set_enableTargetMask(0);
+    } else {
+        tiling.set_enableTargetMask(1);
+    }
+
     if (IfMask(maskType, MaskType::MASK_CUSTOM)) {
         auto mask = context->GetOptionalInputTensor(INDEX_T::INDEX_4);
         OPS_CHECK(mask == nullptr,

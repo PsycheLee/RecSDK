@@ -45,6 +45,8 @@ TILING_DATA_FIELD_DEF_ARR(uint32_t, MAX_AIV_NUM, eachCoreEndRowBlockId);
 
 TILING_DATA_FIELD_DEF(int32_t, maskType);
 TILING_DATA_FIELD_DEF(int32_t, enableBias);
+TILING_DATA_FIELD_DEF(int32_t, enableContextMask);
+TILING_DATA_FIELD_DEF(int32_t, enableTargetMask);
 TILING_DATA_FIELD_DEF(int32_t, maxSeqLen);
 TILING_DATA_FIELD_DEF(int32_t, biasGradSeqLen);
 TILING_DATA_FIELD_DEF(float, siluScale);
