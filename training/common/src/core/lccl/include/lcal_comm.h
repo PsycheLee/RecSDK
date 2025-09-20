@@ -25,6 +25,7 @@
 #include <vector>
 #include <string>
 #include <unordered_map>
+#include <memory>
 
 #include <hccl.h>
 
@@ -70,7 +71,7 @@ public:
     CommArgs commArgs_ = {};  // host
     int8_t* commArgsPtr_ = nullptr;  // device
     LcalUniqueId commId_ = {};
-    LcalSockExchange* socketExchange_ = nullptr;
+    std::unique_ptr<LcalSockExchange> socketExchange_;
 
 GTEST_PRIVATE:
     virtual int SetMemoryName(std::string& name);

@@ -205,14 +205,13 @@ int LcalComm::Init()
         return LCAL_ERROR_PARA_CHECK_FAIL;
     }
     if (LcalSockExchange::CheckValid(commId_)) {
-        socketExchange_ = new LcalSockExchange(rank_, rankSize_, commId_);
+        socketExchange_ = std::make_unique<LcalSockExchange>(rank_, rankSize_, commId_);
     } else {
-        socketExchange_ = new LcalSockExchange(rank_, rankSize_, rankList_);
+        socketExchange_ = std::make_unique<LcalSockExchange>(rank_, rankSize_, rankList_);
     }
+
     int ret = GatherDevId();
     if (ret != LCAL_SUCCESS) {
-        delete socketExchange_;
-        socketExchange_ = nullptr;
         ASD_LOG(ERROR) << "init context failed! ret: " << ret;
         return ret;
     }
@@ -619,10 +618,6 @@ LcalComm::~LcalComm()
 {
     CloseIpcMem();
     FreePeerMem(peerMem_[rank_]);
-    if (socketExchange_) {
-        delete socketExchange_;
-        socketExchange_ = nullptr;
-    }
     FreePeerMem(commArgsPtr_);
 }
 
