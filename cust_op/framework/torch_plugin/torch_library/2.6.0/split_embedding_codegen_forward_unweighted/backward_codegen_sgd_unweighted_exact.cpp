@@ -37,9 +37,10 @@ constexpr size_t AUX_TENSOR_SIZE = 6;
 constexpr int64_t LXU_CACHE_LOCATIONS_INDEX = 3;
 constexpr int64_t UVM_CACHE_STATS_INDEX = 4;
 
-// aux_bool: is_experimental_tbem, use_uniq_cache_locations_bwd, use_homogeneous_placements, apply_global_weight_decay,
+// aux_bool: is_experimental_tbe, use_uniq_cache_locations_bwd, use_homogeneous_placements, apply_global_weight_decay,
 //           gradient_clipping, stochastic_rounding, mixed_D
 constexpr size_t AUX_BOOL_SIZE = 7;
+constexpr int64_t IS_EXPERIMENTAL_TBE_INDEX = 0;
 constexpr int64_t USE_UNIQ_CACHE_LOCATIONS_BWD_INDEX = 1;
 constexpr int64_t USE_HOMOGENEOUS_PLACEMENTS_INDEX = 2;
 constexpr int64_t GRADIENT_CLIPPING_INDEX = 4;
@@ -374,8 +375,6 @@ Tensor split_embedding_codegen_lookup_sgd_function_pt2(
     const c10::SymInt max_B = -1, const c10::SymInt max_B_feature_rank = -1,
     const c10::SymInt vbe_output_size = -1)
 {
-    // Set to experimental if either the feature is enabled in JK, or the user specifies to use TBEv2
-    bool is_experimental = false;
     check_param_len(weights.size(), WEIGHTS_SIZE, "weights");
     // weights data: dev_weights uvm_weights weights_placements weights_offsets lxu_cache_weights
     auto& dev_weights = weights[DEV_WEIGHTS_INDEX];
@@ -397,6 +396,7 @@ Tensor split_embedding_codegen_lookup_sgd_function_pt2(
         at::empty({0}, dev_weights.options().dtype(at::kInt)));
 
     check_param_len(aux_bool.size(), AUX_BOOL_SIZE, "aux_bool");
+    bool is_experimental_tbe = aux_bool[IS_EXPERIMENTAL_TBE_INDEX];  // there is a diff with original cuda
     bool use_uniq_cache_locations_bwd = aux_bool[USE_UNIQ_CACHE_LOCATIONS_BWD_INDEX];
     bool use_homogeneous_placements = aux_bool[USE_HOMOGENEOUS_PLACEMENTS_INDEX];
     bool gradient_clipping = aux_bool[GRADIENT_CLIPPING_INDEX];
@@ -411,7 +411,7 @@ Tensor split_embedding_codegen_lookup_sgd_function_pt2(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
         unique_ids, unique_offsets, unique_inverse, offsets, pooling_mode, indice_weights, feature_requires_grad,
-        lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient, stochastic_rounding, is_experimental,
+        lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient, stochastic_rounding, is_experimental_tbe,
         use_uniq_cache_locations_bwd, use_homogeneous_placements, learning_rate)[0];
 }
 }; // namespace fbgemm_npu_lookups
