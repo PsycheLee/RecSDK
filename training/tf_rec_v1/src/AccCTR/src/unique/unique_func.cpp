@@ -96,6 +96,9 @@ void Dedup::Clear(uint64_t newBucketCountPowerOf2)
             throw AllocError();
         }
     }
+    if (table_ == nullptr) {
+        throw AllocError();
+    }
     bzero(table_, sizeof(Meta<n>) * bucketCount_);
     overflow_.clear();
 }
