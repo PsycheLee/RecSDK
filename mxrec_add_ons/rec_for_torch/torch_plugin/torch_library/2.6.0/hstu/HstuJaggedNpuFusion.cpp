@@ -49,7 +49,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
     if (static_cast<uint32_t>(maskType) == MASK_TYPE_CUSTOM) {
         // mask dim 2 must be equal to maxSeqLen
-        TORCH_CHECK(denseMask.size(2) == maxSeqLen, "mask size 2 should be equal to maxSeqLen\n");
+        TORCH_CHECK(maskNpu.size(2) == maxSeqLen, "mask size 2 should be equal to maxSeqLen\n");
     }
 
     auto attnOutput = at::empty_like(denseQ);

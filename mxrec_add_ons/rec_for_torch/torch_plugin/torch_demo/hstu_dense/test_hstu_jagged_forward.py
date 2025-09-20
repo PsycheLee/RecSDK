@@ -24,6 +24,7 @@ from test_target_mask import cached_create_causal_mask, ScoreShapeParam
 
 BLOCK_HEIGHT: int = 256
 
+
 def skip_duplicate_cases(mask_type, max_num_context, max_num_target, target_group_size) -> bool:
     return bool(
         mask_type != MaskType.TRIL and (max_num_context > 0 or max_num_target > 0 or target_group_size > 1)
@@ -35,15 +36,15 @@ def jagged_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enable
     batch_size = qkv_shape_info.batch_size
     max_num_context, max_num_target = mask_info.max_num_context, mask_info.max_num_target
     num_context = torch.randint(0, max_num_context + 1, (batch_size,), dtype=int_type)
-    num_target = torch.randint(0, max_num_target + 1, (batch_size,), dtype=int_type) 
-    
+    num_target = torch.randint(0, max_num_target + 1, (batch_size,), dtype=int_type)
+
     float_type = qkv_shape_info.float_type
     min_seq_len, max_seq_len = qkv_shape_info.min_seq_len, qkv_shape_info.max_seq_len
 
     seq_lens = torch.randint(min_seq_len, max_seq_len + 1, (batch_size,))
     if mask_info.mask_type == MaskType.TRIL:
         seq_lens += num_context + num_target
-    seq_offset = torch.concat((torch.zeros((1,), dtype=int_type), torch.cumsum(seq_lens, dim=0))).to(int_type)
+    seq_offset = torch.concat((torch.zeros((1,)), torch.cumsum(seq_lens, dim=0))).to(int_type)
     max_seq_len, total_seqs = max(seq_lens.tolist()), sum(seq_lens.tolist())
 
     num_heads, attention_dim = qkv_shape_info.num_heads, qkv_shape_info.attention_dim
@@ -71,9 +72,12 @@ def jagged_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enable
                 target_group_size=mask_info.target_group_size
             )
             mask[batch_id, :, :seq_len, :seq_len] = cached_create_causal_mask(score_shape_param)
-    else:
+        mask = mask.cpu().to(float_type)
+    elif mask_info.mask_type == MaskType.CUSTOM:
         mask = torch.randint(0, 2, size=(batch_size, num_heads, max_seq_len, max_seq_len))
-    mask = mask.cpu().to(int_type)
+        mask = mask.cpu().to(float_type)
+    else:
+        mask = None
 
     qkv_tensors = (q, k, v, seq_offset)
     mask_tensors = (mask_info.mask_type, mask, num_context, num_target, mask_info.target_group_size)
@@ -98,7 +102,7 @@ class TestHstuJaggedDemo:
         output = torch.ops.mxrec.hstu_jagged(
             q_npu, k_npu, v_npu, mask_npu, bias_npu, mask_type, max_seq_len, silu_scale, seq_offset,
             num_context, num_target, target_group_size
-            )
+        )
         torch.npu.synchronize()
         return output.cpu()
 
@@ -181,9 +185,9 @@ class TestHstuJaggedDemo:
                                       num_heads=head_num,
                                       attention_dim=head_dim)
         mask_info = MaskGenInfo(mask_type=mask_type,
-                              max_num_context=max_num_context,
-                              max_num_target=max_num_target,
-                              target_group_size=target_group_size)
+                                max_num_context=max_num_context,
+                                max_num_target=max_num_target,
+                                target_group_size=target_group_size)
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale)
 
     @pytest.mark.parametrize("head_num", [2])
@@ -207,9 +211,9 @@ class TestHstuJaggedDemo:
                                       num_heads=head_num,
                                       attention_dim=head_dim)
         mask_info = MaskGenInfo(mask_type=mask_type,
-                              max_num_context=max_num_context,
-                              max_num_target=max_num_target,
-                              target_group_size=target_group_size)
+                                max_num_context=max_num_context,
+                                max_num_target=max_num_target,
+                                target_group_size=target_group_size)
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale)
 
     @pytest.mark.parametrize("head_num", [2])
@@ -224,7 +228,8 @@ class TestHstuJaggedDemo:
     @pytest.mark.parametrize("float_data_type", [torch.float32, torch.float16, torch.bfloat16])
     @pytest.mark.parametrize("int_data_type", [torch.int64, torch.int32])
     def test_hstu_jagged_forward_2048bs(self, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
-                                        float_data_type, int_data_type, target_group_size, max_num_context, max_num_target):
+                                        float_data_type, int_data_type, target_group_size, max_num_context,
+                                        max_num_target):
         if skip_duplicate_cases(mask_type, max_num_context, max_num_target, target_group_size):
             pytest.skip("This test case is Skipped for duplicate cases.")
         qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
@@ -234,7 +239,7 @@ class TestHstuJaggedDemo:
                                       num_heads=head_num,
                                       attention_dim=head_dim)
         mask_info = MaskGenInfo(mask_type=mask_type,
-                              max_num_context=max_num_context,
-                              max_num_target=max_num_target,
-                              target_group_size=target_group_size)
+                                max_num_context=max_num_context,
+                                max_num_target=max_num_target,
+                                target_group_size=target_group_size)
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale)
