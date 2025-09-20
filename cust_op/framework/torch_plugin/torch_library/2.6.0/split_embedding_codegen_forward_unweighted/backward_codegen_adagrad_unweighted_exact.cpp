@@ -344,8 +344,8 @@ Tensor split_embedding_codegen_lookup_adagrad_function_pt2(
 
     check_param_len(aux_tensor.size(), AUX_TENSOR_SIZE, "aux_tensor");
     // B_offsets, vbe_output_offsets_feature_rank, vbe_B_offsets_rank_per_feature, lxu_cache_locations, uvm_cache_stats, prev_iter_dev
-    auto& lxu_cache_locations = aux_tensor[LXU_CACHE_LOCATIONS_INDEX].value_or(at::empty({0}, dev_weights.options().dtypr(at::kInt)));
-    auto& uvm_cache_stats = aux_tensor[UVM_CACHE_STATS_INDEX].value_or(at::empty({0}, dev_weights.options().dtypr(at::kInt)));
+    auto& lxu_cache_locations = aux_tensor[LXU_CACHE_LOCATIONS_INDEX].value_or(at::empty({0}, dev_weights.options().dtype(at::kInt)));
+    auto& uvm_cache_stats = aux_tensor[UVM_CACHE_STATS_INDEX].value_or(at::empty({0}, dev_weights.options().dtype(at::kInt)));
 
     // aux_bool  List[bool], len=7, data list:
     //  is_experimental_tbem, use_uniq_cache_locations_bwd, use_homogeneous_placements, apply_global_weight_decay,
