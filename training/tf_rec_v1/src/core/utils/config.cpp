@@ -13,8 +13,14 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
+#include <climits>
 #include <cstdlib>
+#include <cerrno>
+#include <stdexcept>
+#include <string>
+
 #include "log/logger.h"
+#include "error/error.h"
 #include "config.h"
 
 using namespace std;
@@ -33,73 +39,99 @@ namespace MxRec {
     bool GlobalEnv::useShmSwap = false;     // By default, the switchover of shared memory is disabled
     int GlobalEnv::ssdSaveCompactLevel = 2;  // 0:完全不压缩；1：只压缩超阈值的文件；2：所有文件都压缩
 
+    // 内部工具函数：严格字符串转 int，保持 std::stoi 行为，并统一报错风格
+    static int StrToIntStrict(const char* str, const char* envName)
+    {
+        if (str == nullptr) {
+            auto error = Error(ModuleName::M_CONFIG, ErrorType::INVALID_ARGUMENT,
+                               StringFormat("Invalid value for %s: null.", envName));
+            LOG_ERROR(error.ToString());
+            throw std::runtime_error(error.ToString());
+        }
+
+        errno = 0;
+        char* endptr = nullptr;
+        long val = strtol(str, &endptr, 10);
+
+        // 转换失败、存在多余字符、或溢出
+        if (endptr == str || *endptr != '\0' || errno == ERANGE ||
+            val > INT_MAX || val < INT_MIN) {
+            auto error = Error(ModuleName::M_CONFIG, ErrorType::INVALID_ARGUMENT,
+                               StringFormat("Invalid value for %s: %s.", envName, str));
+            LOG_ERROR(error.ToString());
+            throw std::runtime_error(error.ToString());
+        }
+
+        return static_cast<int>(val);
+    }
+
     /// 配置环境变量，Python侧已经做了变量值校验，CPP侧直接使用即可；bool类型，1代表true，0代表false
     void ConfigGlobalEnv()
     {
         // 设置ACL超时时间
         const char *envAclTimeout = getenv(RecEnvNames::ACL_TIMEOUT);
         if (envAclTimeout != nullptr) {
-            GlobalEnv::aclTimeout = static_cast<int>(strtol(envAclTimeout, nullptr, 10));
+            GlobalEnv::aclTimeout = StrToIntStrict(envAclTimeout, RecEnvNames::ACL_TIMEOUT);
         }
 
         // 设置ACL通道深度
         const char *envHDChannelSize = getenv(RecEnvNames::HD_CHANNEL_SIZE);
         if (envHDChannelSize != nullptr) {
-            GlobalEnv::hdChannelSize = static_cast<int>(strtol(envHDChannelSize, nullptr, 10));
+            GlobalEnv::hdChannelSize = StrToIntStrict(envHDChannelSize, RecEnvNames::HD_CHANNEL_SIZE);
         }
 
         // 设置数据处理线程数
         const char *envKPNum = getenv(RecEnvNames::KEY_PROCESS_THREAD_NUM);
         if (envKPNum != nullptr) {
-            GlobalEnv::keyProcessThreadNum = static_cast<int>(strtol(envKPNum, nullptr, 10));
+            GlobalEnv::keyProcessThreadNum = StrToIntStrict(envKPNum, RecEnvNames::KEY_PROCESS_THREAD_NUM);
         }
 
         // 设置去重处理线程数
         const char *envUniqNum = getenv(RecEnvNames::MAX_UNIQUE_THREAD_NUM);
         if (envUniqNum != nullptr) {
-            GlobalEnv::maxUniqueThreadNum = static_cast<int>(strtol(envUniqNum, nullptr, 10));
+            GlobalEnv::maxUniqueThreadNum = StrToIntStrict(envUniqNum, RecEnvNames::MAX_UNIQUE_THREAD_NUM);
         }
 
         // 设置是否使用fast unique库进行去重
         const char *envFastUnique = getenv(RecEnvNames::FAST_UNIQUE);
         if (envFastUnique != nullptr) {
-            GlobalEnv::fastUnique = (strtol(envFastUnique, nullptr, 10) == 1); // LCOV_EXCL_BR_LINE
+            GlobalEnv::fastUnique = (StrToIntStrict(envFastUnique, RecEnvNames::FAST_UNIQUE) == 1); // LCOV_EXCL_BR_LINE
         }
 
         // 设置hot emb更新步数
         const char *envHotEmbStep = getenv(RecEnvNames::HOT_EMB_UPDATE_STEP);
         if (envHotEmbStep != nullptr) {
-            GlobalEnv::hotEmbUpdateStep = static_cast<int>(strtol(envHotEmbStep, nullptr, 10));
+            GlobalEnv::hotEmbUpdateStep = StrToIntStrict(envHotEmbStep, RecEnvNames::HOT_EMB_UPDATE_STEP);
         }
 
         // 设置日志级别
         const char *envLogLevel = getenv(RecEnvNames::GLOG_STDERR_THRESHOLD);
         if (envLogLevel != nullptr) {
-            GlobalEnv::glogStderrthreshold = static_cast<int>(strtol(envLogLevel, nullptr, 10));
+            GlobalEnv::glogStderrthreshold = StrToIntStrict(envLogLevel, RecEnvNames::GLOG_STDERR_THRESHOLD);
         }
 
         // 设置特征准入统计模式
         const char *envFAAEMode = getenv(RecEnvNames::USE_COMBINE_FAAE);
         if (envFAAEMode != nullptr) {
-            GlobalEnv::useCombineFaae = (strtol(envFAAEMode, nullptr, 10) == 1); // LCOV_EXCL_BR_LINE
+            GlobalEnv::useCombineFaae = (StrToIntStrict(envFAAEMode, RecEnvNames::USE_COMBINE_FAAE) == 1); // LCOV_EXCL_BR_LINE
         }
 
         // 设置打开记录开关，记录batch中key与出现的count的数目
         const char *envRecordKeyCount = getenv(RecEnvNames::RECORD_KEY_COUNT);
         if (envRecordKeyCount != nullptr) {
-            GlobalEnv::recordKeyCount = (strtol(envRecordKeyCount, nullptr, 10) == 1); // LCOV_EXCL_BR_LINE
+            GlobalEnv::recordKeyCount = (StrToIntStrict(envRecordKeyCount, RecEnvNames::RECORD_KEY_COUNT) == 1); // LCOV_EXCL_BR_LINE
         }
 
         // Set the swap in/out switch of shared memory
         const char *envUseShmSwap = getenv(RecEnvNames::USE_SHM_SWAP);
         if (envUseShmSwap != nullptr) {
-            GlobalEnv::useShmSwap = (strtol(envUseShmSwap, nullptr, 10) == 1); // LCOV_EXCL_BR_LINE
+            GlobalEnv::useShmSwap = (StrToIntStrict(envUseShmSwap, RecEnvNames::USE_SHM_SWAP) == 1); // LCOV_EXCL_BR_LINE
         }
 
         // 设置SSD保存时的压缩等级
         const char *envSsdSaveCompactLevel = getenv(RecEnvNames::SSD_SAVE_COMPACT_LEVEL);
         if (envSsdSaveCompactLevel != nullptr) {
-            GlobalEnv::ssdSaveCompactLevel = static_cast<int>(strtol(envSsdSaveCompactLevel, nullptr, 10));
+            GlobalEnv::ssdSaveCompactLevel = StrToIntStrict(envSsdSaveCompactLevel, RecEnvNames::SSD_SAVE_COMPACT_LEVEL);
         }
     }
 
@@ -119,4 +151,4 @@ namespace MxRec {
                   RecEnvNames::USE_SHM_SWAP, GlobalEnv::useShmSwap,
                   RecEnvNames::SSD_SAVE_COMPACT_LEVEL, GlobalEnv::ssdSaveCompactLevel);
     }
-}
+} // namespace MxRec
