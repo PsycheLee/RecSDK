@@ -240,23 +240,23 @@ public:
             .FormatList({ge::FORMAT_ND});
         this->Input("q")
             .ParamType(REQUIRED)
-            .Follow("q", FollowType::DTYPE)
+            .Follow("grad", FollowType::DTYPE)
             .FormatList({ge::FORMAT_ND});
         this->Input("k")
             .ParamType(REQUIRED)
-            .Follow("q", FollowType::DTYPE)
+            .Follow("grad", FollowType::DTYPE)
             .FormatList({ge::FORMAT_ND});
         this->Input("v")
             .ParamType(REQUIRED)
-            .Follow("q", FollowType::DTYPE)
+            .Follow("grad", FollowType::DTYPE)
             .FormatList({ge::FORMAT_ND});
         this->Input("mask")
             .ParamType(OPTIONAL)
-            .Follow("q", FollowType::DTYPE)
+            .Follow("grad", FollowType::DTYPE)
             .FormatList({ge::FORMAT_ND});
         this->Input("attn_bias")
             .ParamType(OPTIONAL)
-            .Follow("q", FollowType::DTYPE)
+            .Follow("grad", FollowType::DTYPE)
             .FormatList({ge::FORMAT_ND});
         this->Input("num_context")
             .ParamType(OPTIONAL)
@@ -268,25 +268,21 @@ public:
             .FormatList({ge::FORMAT_ND});
 
         this->Output("q_grad")
-            .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
+            .ParamType(OPTIONAL)
+            .Follow("grad", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
         this->Output("k_grad")
-            .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
+            .ParamType(OPTIONAL)
+            .Follow("grad", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
         this->Output("v_grad")
-            .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
+            .ParamType(OPTIONAL)
+            .Follow("grad", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
         this->Output("attn_bias_grad")
             .ParamType(OPTIONAL)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
+            .Follow("grad", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
 
         this->Attr("layout").String("normal");
         this->Attr("mask_type").Int();
