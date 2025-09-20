@@ -70,7 +70,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         coreNum = totalBlocks;
     }
     
-    OPS_LOG_E_IF(coreNum == 0, context, return ge::GRAPH_FAILED, "[ERROR] need more than 0 ai core");
+    if (coreNum == 0) {
+        OPS_LOG_E(context, "[ERROR] need more than 0 ai core");
+        return ge::GRAPH_FAILED;
+    }
     int32_t blocksPerCore = totalBlocks / coreNum;                      // 每核基础块数k
     int32_t remainderBlocks = totalBlocks % coreNum;                    // 余数块数l
 
