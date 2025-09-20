@@ -15,7 +15,7 @@
 # ==============================================================================
 local_rank_size=$1
 py=$2
-version=$3
+version=${3:-tf1}
 
 case "$py" in
     all2all.py|all2all_uss.py|gather_all2all.py)

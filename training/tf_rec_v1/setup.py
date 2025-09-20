@@ -63,7 +63,7 @@ setup(
     version=args.version,
     author='HUAWEI Inc',
     description='MindSDK Recommend',
-    long_description=args.discription,
+    long_description=args.description,
     # include mx_rec
     packages=find_packages(
         where=".",
