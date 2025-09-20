@@ -32,6 +32,10 @@ namespace optiling {
         int rank = static_cast<int>(*rank_);
         int rankSize = static_cast<int>(*rankSize_);
 
+        if (rank < 0 || rank >= rankSize) {
+            return ge::GRAPH_FAILED;
+        }
+
         tiling.set_rank(rank);
         tiling.set_rankSize(rankSize);
 

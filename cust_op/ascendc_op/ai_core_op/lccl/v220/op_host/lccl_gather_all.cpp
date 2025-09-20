@@ -39,6 +39,10 @@ namespace optiling {
 
         const gert::StorageShape* rev_shape = context->GetInputShape(4); // get emb row num
 
+        if (rank < 0 || rank >= rankSize) {
+            return ge::GRAPH_FAILED;
+        }
+
         tiling.set_rank(rank);
         tiling.set_dim(dim);
         tiling.set_rankSize(rankSize);
