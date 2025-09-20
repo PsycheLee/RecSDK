@@ -287,9 +287,9 @@ public:
         this->Attr("layout").String("normal");
         this->Attr("mask_type").Int();
         this->Attr("max_seq_len").Int();
-        this->Attr("target_group_size").Int();
         this->Attr("silu_scale").Float();
         this->Attr("seq_offsets").AttrType(OPTIONAL).ListInt();
+        this->Attr("target_group_size").AttrType(OPTIONAL).Int(0);
 
         OpAICoreConfig aicore_config;
         aicore_config.DynamicCompileStaticFlag(true)
