@@ -113,6 +113,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
     auto seqOffsetCpu = seqOffset.to(torch::kInt64).detach().cpu().contiguous();
     auto data_ptr = seqOffsetCpu.data_ptr<int64_t>();
     auto seqOffsetList = std::vector<int64_t>(data_ptr, data_ptr + seqOffsetCpu.numel());
+    at::IntArrayRef seqOffsetListSafRef = seqOffsetList;
 
     // 判断NumContext为int64类型
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
