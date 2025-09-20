@@ -107,6 +107,7 @@ def jagged_data_gen(
 
     return grad, q, k, v, bias, mask, max_seq_len, seq_offset
 
+
 torch.npu.set_device(device_id)
 
 
