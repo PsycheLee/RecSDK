@@ -9,7 +9,9 @@
  */
 #include <torch/csrc/autograd/custom_function.h>
 #include <torch/library.h>
-#include "torch/extension.h"
+#include <torch/extension.h>
+
+#include "backward_constant.h"
 #include "split_embedding_codegen_forward_unweighted.h"
 #include "../common/common_utils.h"
 #include "../common/pytorch_npu_helper.hpp"
@@ -20,36 +22,7 @@ using torch::autograd::variable_list;
 using tensor_list = std::vector<at::Tensor>;
 using Tensor = at::Tensor;
 using namespace at;
-
-namespace {
-// for FGBGEMM 1.2.0 param index and size.
-// weight: dev_weights uvm_weights weights_placements weights_offsets lxu_cache_weights
-constexpr size_t WEIGHTS_SIZE = 5;
-constexpr int64_t DEV_WEIGHTS_INDEX = 0;
-constexpr int64_t UVM_WEIGHTS_INDEX = 1;
-constexpr int64_t WEIGHTS_PLACEMENTS_INDEX = 2;
-constexpr int64_t WEIGHTS_OFFSETS_INDEX = 3;
-constexpr int64_t LXU_CACHE_WEIGHTS_INDEX = 4;
-
-// aux_tensor: B_offsets, vbe_output_offsets_feature_rank, vbe_B_offsets_rank_per_feature, lxu_cache_locations,
-//             uvm_cache_stats, prev_iter_dev
-constexpr size_t AUX_TENSOR_SIZE = 6;
-constexpr int64_t LXU_CACHE_LOCATIONS_INDEX = 3;
-constexpr int64_t UVM_CACHE_STATS_INDEX = 4;
-
-// aux_bool: is_experimental_tbe, use_uniq_cache_locations_bwd, use_homogeneous_placements, apply_global_weight_decay,
-//           gradient_clipping, stochastic_rounding, mixed_D
-constexpr size_t AUX_BOOL_SIZE = 7;
-constexpr int64_t IS_EXPERIMENTAL_TBE_INDEX = 0;
-constexpr int64_t USE_UNIQ_CACHE_LOCATIONS_BWD_INDEX = 1;
-constexpr int64_t USE_HOMOGENEOUS_PLACEMENTS_INDEX = 2;
-constexpr int64_t GRADIENT_CLIPPING_INDEX = 4;
-constexpr int64_t STOCHASTIC_ROUNDING_INDEX = 5;
-
-// aux_float: gwd_lower_bound, max_gradient
-constexpr size_t AUX_FLOAT_SIZE = 2;
-constexpr int64_t MAX_GRADIENT_INDEX = 1;
-}
+using namespace optim_param_idx_fgbemm_120;
 
 namespace fbgemm_npu_lookups {
 
