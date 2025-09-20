@@ -174,6 +174,7 @@ class TestHstuJaggedDemo:
         q_npu = q.to(f"npu:{device_id}")
         k_npu = k.to(f"npu:{device_id}")
         v_npu = v.to(f"npu:{device_id}")
+        seq_offset = torch.LongTensor(seq_offset).to(f"npu:{device_id}")
         bias_npu = bias.to(f"npu:{device_id}")
 
         mask_npu = None
@@ -181,7 +182,7 @@ class TestHstuJaggedDemo:
             mask_npu = mask.to(f"npu:{device_id}")
 
         if enable_bias:
-            q_grad, k_grad, v_grad, bias_grad = torch.ops.mxrec.hstu_dense_backward(
+            q_grad, k_grad, v_grad, bias_grad = torch.ops.mxrec.hstu_jagged_backward(
                 grad_npu,
                 q_npu,
                 k_npu,
@@ -197,7 +198,7 @@ class TestHstuJaggedDemo:
                 target_group_size,
             )
         else:
-            q_grad, k_grad, v_grad, bias_grad = torch.ops.mxrec.hstu_dense_backward(
+            q_grad, k_grad, v_grad, bias_grad = torch.ops.mxrec.hstu_jagged_backward(
                 grad_npu,
                 q_npu,
                 k_npu,
