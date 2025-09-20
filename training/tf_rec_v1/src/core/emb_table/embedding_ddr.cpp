@@ -314,11 +314,6 @@ void EmbeddingDDR::SyncLatestEmbedding(const int pythonBatchId)
     LOG_INFO("Start SyncLatestEmbedding, table:{}, pythonBatchId:{}, total swapOutKeys.size:{}.",
              name, pythonBatchId, swapOutKeys.size());
     if (swapOutKeys.empty()) {
-        if (hdTransfer == nullptr) {
-            auto error = Error(ModuleName::M_EMB_TABLE, ErrorType::NULL_PTR, "HDTransfer pointer is null, table:%s, batchId:%d, syncBatchId:%zu. ");
-            LOG_ERROR(error.ToString());
-            throw runtime_error(error.ToString());
-        }
         auto size = hdTransfer->RecvAcl(TransferChannel::SAVE_D2H, TRAIN_CHANNEL_ID, name, 0, -1);
         LOG_INFO("Receive D2H data, table:{}, acl dataset size:{}.", name, size);
         auto aclData = acltdtGetDataItem(hdTransfer->aclDatasets[name][0], 0);
