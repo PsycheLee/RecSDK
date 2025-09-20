@@ -66,7 +66,7 @@ namespace MxRec {
     /// 配置环境变量，Python侧已经做了变量值校验，CPP侧直接使用即可；bool类型，1代表true，0代表false
     void ConfigGlobalEnv()
     {
-        int value;
+        int value = 0;
 
         // 设置ACL超时时间
         const char *envAclTimeout = getenv(RecEnvNames::ACL_TIMEOUT);
