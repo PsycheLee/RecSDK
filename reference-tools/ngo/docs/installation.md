@@ -297,23 +297,6 @@ ngo.config.set('optimization.max_memory', '8GB')
 ngo.config.set('optimization.cache_enabled', True)
 ```
 
-## 获取帮助
-
-### 文档
-- [用户指南](https://ngo.readthedocs.io/en/latest/user-guide/)
-- [API 参考](https://ngo.readthedocs.io/en/latest/api/)
-- [示例代码](https://ngo.readthedocs.io/en/latest/examples/)
-
-### 支持
-- [GitHub Issues](https://github.com/example/ngo/issues)
-- [GitHub Discussions](https://github.com/example/ngo/discussions)
-- 邮箱：ngo-dev@example.com
-
-### 社区
-- 加入我们的 [Slack 频道](https://ngo-community.slack.com)
-- 参与 [GitHub Discussions](https://github.com/example/ngo/discussions)
-- 关注我们的 [博客](https://ngo-blog.example.com)
-
 ---
 
 选择最适合您需求的安装方式，开始使用 NGO 进行图优化吧！
