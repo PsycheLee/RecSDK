@@ -211,6 +211,8 @@ int LcalComm::Init()
     }
     int ret = GatherDevId();
     if (ret != LCAL_SUCCESS) {
+        delete socketExchange_;
+        socketExchange_ = nullptr;
         ASD_LOG(ERROR) << "init context failed! ret: " << ret;
         return ret;
     }
@@ -218,12 +220,16 @@ int LcalComm::Init()
     ASD_LOG(INFO) << "rank " << rank_ << "/" << rankSize_ << " running devId:" << devId_;
 
     if (InitCommon() != LCAL_SUCCESS) {
+        delete socketExchange_;
+        socketExchange_ = nullptr;
         ASD_LOG(ERROR) << "init common failed!";
         return LCAL_ERROR_INTERNAL;
     }
 
     ASD_LOG(DEBUG) << "Start InitCommMem localRankSize_ -> " << localRankSize_ << ", localRank_ -> " << localRank_;
     if (InitCommMem() != LCAL_SUCCESS) {
+        delete socketExchange_;
+        socketExchange_ = nullptr;
         ASD_LOG(ERROR) << "InitCommMem failed!";
         return LCAL_ERROR_INTERNAL;
     }
