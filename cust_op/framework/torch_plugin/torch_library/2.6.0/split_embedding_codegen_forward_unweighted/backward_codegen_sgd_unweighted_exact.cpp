@@ -391,8 +391,10 @@ Tensor split_embedding_codegen_lookup_sgd_function_pt2(
     std::optional<at::Tensor> unique_inverse;
 
     check_param_len(aux_tensor.size(), AUX_TENSOR_SIZE, "aux_tensor");
-    auto lxu_cache_locations = aux_tensor[LXU_CACHE_LOCATIONS_INDEX].value_or(at::empty({0}, dev_weights.options().dtype(at::kInt)));
-    auto uvm_cache_stats = aux_tensor[UVM_CACHE_STATS_INDEX].value_or(at::empty({0}, dev_weights.options().dtype(at::kInt)));
+    auto lxu_cache_locations = aux_tensor[LXU_CACHE_LOCATIONS_INDEX].value_or(
+        at::empty({0}, dev_weights.options().dtype(at::kInt)));
+    auto uvm_cache_stats = aux_tensor[UVM_CACHE_STATS_INDEX].value_or(
+        at::empty({0}, dev_weights.options().dtype(at::kInt)));
 
     check_param_len(aux_bool.size(), AUX_BOOL_SIZE, "aux_bool");
     bool use_uniq_cache_locations_bwd = aux_bool[USE_UNIQ_CACHE_LOCATIONS_BWD_INDEX];

@@ -49,7 +49,7 @@ constexpr int64_t STOCHASTIC_ROUNDING_INDEX = 5;
 constexpr size_t AUX_FLOAT_SIZE = 2;
 constexpr int64_t MAX_GRADIENT_INDEX = 1;
 
-// momentum1: momentum1.dev, momentum1.uvm, momentum1.placements, momentum1.offsets,
+// momentum1: momentum1.dev, momentum1.uvm, momentum1.placements, momentum1.offsets
 constexpr size_t MOMENTUM1_SIZE = 4;
 constexpr int64_t MOMENTUM1_DEV_INDEX = 0;
 constexpr int64_t MOMENTUM1_UVM_INDEX = 1;
