@@ -130,8 +130,7 @@ private:
             int32_t blockIdx = myStartBlock + i;
 
             int32_t blockStart = blockIdx * BLOCK_SIZE;
-            int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength)
-                                   ? (blockStart + BLOCK_SIZE) : inputLength;
+            int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength) ? (blockStart + BLOCK_SIZE) : inputLength;
             int32_t actualSize = blockEnd - blockStart;
 
             T blockSum = static_cast<T>(0);
@@ -181,8 +180,7 @@ private:
             }
 
             int32_t blockStart = blockIdx * BLOCK_SIZE;
-            int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength)
-                                   ? (blockStart + BLOCK_SIZE) : inputLength;
+            int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength) ? (blockStart + BLOCK_SIZE) : inputLength;
             int32_t actualSize = blockEnd - blockStart;
 
             GlobalTensor<T> outputSlice = outputGT[blockStart];
@@ -211,8 +209,7 @@ private:
             }
 
             int32_t blockStart = blockIdx * BLOCK_SIZE;
-            int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength)
-                                   ? (blockStart + BLOCK_SIZE) : inputLength;
+            int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength) ? (blockStart + BLOCK_SIZE) : inputLength;
             int32_t actualSize = blockEnd - blockStart;
 
             GlobalTensor<T> outputSlice = outputGT[blockStart];
