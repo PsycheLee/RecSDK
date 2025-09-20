@@ -34,13 +34,13 @@ cp -f ../gr_nv2npu.patch ./ && git apply gr_nv2npu.patch
 
 1. 拷贝run.sh到hstu目录：
 ```shell
-cp run.sh ./recsys-examples/examples/hstu/
-cd recsys-examples/examples/hstu
+cp ../run.sh ./examples/hstu/
+cd ./examples/hstu
 ```
 
 2. 从 https://huggingface.co/meta-llama/Llama-2-7b 下载`llama2-tokenizer.model`文件，并拷贝到hstu目录。
 
-3. 参考 https://github.com/NVIDIA/recsys-examples/blob/v25.05/examples/hstu/README.md#dataset-preprocessing 准备数据集。
+3. 参考 https://github.com/NVIDIA/recsys-examples/blob/v25.05/examples/hstu/README.md#dataset-preprocessing 准备数据集(示例为ml-20m数据集)。
 
 4. 执行命令：
 ```shell

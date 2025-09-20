@@ -1811,10 +1811,10 @@ index 0000000..27f82b8
 +
 diff --git a/examples/hstu/ops/pt_ops/pt_jagged_dense_convert.py b/examples/hstu/ops/pt_ops/pt_jagged_dense_convert.py
 new file mode 100644
-index 0000000..e53bddb
+index 0000000..2215235
 --- /dev/null
 +++ b/examples/hstu/ops/pt_ops/pt_jagged_dense_convert.py
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,72 @@
 +# -*- coding: utf-8 -*-
 +# Copyright (c) Meta Platforms, Inc. and affiliates.
 +# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
@@ -1830,6 +1830,7 @@ index 0000000..e53bddb
 +# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 +# See the License for the specific language governing permissions and
 +# limitations under the License.
++import torch
 +
 +
 +def jagged_to_padded_dense(values, offsets, max_lengths, padding_value) -> torch.Tensor:
