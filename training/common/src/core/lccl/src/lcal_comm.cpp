@@ -206,12 +206,12 @@ int LcalComm::Init()
     }
     if (LcalSockExchange::CheckValid(commId_)) {
         socketExchange_ = new LcalSockExchange(rank_, rankSize_, commId_);
-        if (socketExchange_ == nullptr) {
-            ASD_LOG(ERROR) << "Failed to allocate memory for LcalSockExchange";
-            return LCAL_ERROR_INTERNAL;
-        }
     } else {
         socketExchange_ = new LcalSockExchange(rank_, rankSize_, rankList_);
+    }
+    if (socketExchange_ == nullptr) {
+        ASD_LOG(ERROR) << "Failed to allocate memory for LcalSockExchange";
+        return LCAL_ERROR_INTERNAL;
     }
     int ret = GatherDevId();
     if (ret != LCAL_SUCCESS) {

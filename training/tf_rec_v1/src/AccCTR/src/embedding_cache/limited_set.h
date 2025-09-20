@@ -35,16 +35,18 @@ public:
     {
         nodes.resize(maxRange);
         for (auto &node : nodes) {
-            node = new Node(NODE_DEFAULT_VALUE);
-            if (node == nullptr) {
-                // 清理已分配的nodes中的内存
+            try {
+                node = new Node(NODE_DEFAULT_VALUE);
+            }
+            catch (const std::bad_alloc& e) {
                 for (auto& n : nodes) {
-                    if (n != nullptr) {
-                        delete n;
-                        n = nullptr;
-                    }
+                    delete n;
+                    n = nullptr;
                 }
-                throw std::bad_alloc();
+                throw std::runtime_error(
+                    std::string("Memory allocation failed: ") + e.what() +
+                    " (possible insufficient memory or maxRange too large)."
+                );
             }
         }
         head->next = tail;
