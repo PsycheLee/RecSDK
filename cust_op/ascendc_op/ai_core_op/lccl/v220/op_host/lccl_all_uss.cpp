@@ -37,6 +37,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     const gert::StorageShape* rev_shape = context->GetInputShape(4);  // Get embedding row num.
 
+    if (rank < 0 || rank >= rankSize) {
+        return ge::GRAPH_FAILED;
+    }
+
     tiling.set_rank(rank);
     tiling.set_dim(dim);
     tiling.set_rankSize(rankSize);
