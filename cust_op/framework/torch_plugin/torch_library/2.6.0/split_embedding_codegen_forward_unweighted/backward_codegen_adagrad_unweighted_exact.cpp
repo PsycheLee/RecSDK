@@ -11,6 +11,7 @@
 #include <torch/library.h>
 #include "torch/extension.h"
 #include "split_embedding_codegen_forward_unweighted.h"
+#include "../common/common_utils.h"
 #include "../common/pytorch_npu_helper.hpp"
 
 using torch::autograd::AutogradContext;
@@ -20,7 +21,7 @@ using tensor_list = std::vector<at::Tensor>;
 using Tensor = at::Tensor;
 using namespace at;
 
-namespace fbgemm_npu_lookups {
+namespace {
 // for FGBGEMM 1.2.0 param index and size.
 // weight: dev_weights uvm_weights weights_placements weights_offsets lxu_cache_weights
 constexpr size_t WEIGHTS_SIZE = 5;
@@ -30,25 +31,33 @@ constexpr int64_t WEIGHTS_PLACEMENTS_INDEX = 2;
 constexpr int64_t WEIGHTS_OFFSETS_INDEX = 3;
 constexpr int64_t LXU_CACHE_WEIGHTS_INDEX = 4;
 
-// lxu_cache_locations, uvm_cache_stats
+// aux_tensor: B_offsets, vbe_output_offsets_feature_rank, vbe_B_offsets_rank_per_feature, lxu_cache_locations,
+//             uvm_cache_stats, prev_iter_dev
 constexpr size_t AUX_TENSOR_SIZE = 6;
 constexpr int64_t LXU_CACHE_LOCATIONS_INDEX = 3;
 constexpr int64_t UVM_CACHE_STATS_INDEX = 4;
-// aux_tensor
+
+// aux_bool: is_experimental_tbem, use_uniq_cache_locations_bwd, use_homogeneous_placements, apply_global_weight_decay,
+//           gradient_clipping, stochastic_rounding, mixed_D
 constexpr size_t AUX_BOOL_SIZE = 7;
 constexpr int64_t USE_UNIQ_CACHE_LOCATIONS_BWD_INDEX = 1;
 constexpr int64_t USE_HOMOGENEOUS_PLACEMENTS_INDEX = 2;
 constexpr int64_t GRADIENT_CLIPPING_INDEX = 4;
 constexpr int64_t STOCHASTIC_ROUNDING_INDEX = 5;
-// aux_float
+
+// aux_float: gwd_lower_bound, max_gradient
 constexpr size_t AUX_FLOAT_SIZE = 2;
 constexpr int64_t MAX_GRADIENT_INDEX = 1;
-// momentum1 tensor list
+
+// momentum1: momentum1.dev, momentum1.uvm, momentum1.placements, momentum1.offsets,
 constexpr size_t MOMENTUM1_SIZE = 4;
 constexpr int64_t MOMENTUM1_DEV_INDEX = 0;
 constexpr int64_t MOMENTUM1_UVM_INDEX = 1;
 constexpr int64_t MOMENTUM1_PLACEMENTS_INDEX = 2;
 constexpr int64_t MOMENTUM1_OFFSETS_INDEX = 3;
+}
+
+namespace fbgemm_npu_lookups {
 
 Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_cuda(
     const Tensor& grad_output, const Tensor& dev_weights, const Tensor& uvm_weights, const Tensor& lxu_cache_weights,
@@ -305,62 +314,48 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu(
     return at::Tensor();
 }
 
-void check_param_len(size_t list_size, size_t expect_size, std::string msg)
-{
-    TORCH_CHECK(list_size == expect_size, msg, ".size() must be ", expect_size, ", but got ", list_size)
-}
-
 Tensor split_embedding_codegen_lookup_adagrad_function_pt2(
     const Tensor& placeholder_autograd_tensor, TensorList weights,
     const Tensor& D_offsets, const c10::SymInt total_D, const c10::SymInt max_D, const Tensor& hash_size_cumsum,
     const int64_t total_hash_size_bits, const Tensor& indices, const Tensor& offsets, const int64_t pooling_mode,
     const std::optional<Tensor>& indice_weights, const std::optional<Tensor>& feature_requires_grad,
-    const int64_t output_dtype,
-    const std::vector<std::optional<Tensor>>& aux_tensor,
-    const std::vector<int64_t>& aux_int,
-    const std::vector<double>& aux_float,
-    c10::List<bool> aux_bool,
-    TensorList momentum1,
-    Tensor learning_rate_tensor,
-    std::vector<double> optim_float,
-    const c10::SymInt max_B = -1,
-    const c10::SymInt max_B_feature_rank = -1,
-    const c10::SymInt vbe_output_size = -1)
+    const int64_t output_dtype, const std::vector<std::optional<Tensor>>& aux_tensor,
+    const std::vector<int64_t>& aux_int, const std::vector<double>& aux_float, c10::List<bool> aux_bool,
+    TensorList momentum1, Tensor learning_rate_tensor, std::vector<double> optim_float, const c10::SymInt max_B = -1,
+    const c10::SymInt max_B_feature_rank = -1, const c10::SymInt vbe_output_size = -1)
 {
-    // Set to experimental if either the feature is enabled in JK, or the user specifies to use TBEv2
-    bool is_experimental = false;
+    // unpacking from weights: dev_weights uvm_weights weights_placements weights_offsets lxu_cache_weights
     check_param_len(weights.size(), WEIGHTS_SIZE, "weights");
-    // weights data: dev_weights uvm_weights weights_placements weights_offsets lxu_cache_weights
     auto& dev_weights = weights[DEV_WEIGHTS_INDEX];
     auto& uvm_weights = weights[UVM_WEIGHTS_INDEX];
     auto& weights_placements = weights[WEIGHTS_PLACEMENTS_INDEX];
     auto& weights_offsets = weights[WEIGHTS_OFFSETS_INDEX];
     auto& lxu_cache_weights = weights[LXU_CACHE_WEIGHTS_INDEX];
+
     // fake tensor
     std::optional<at::Tensor> hash_indices;
     std::optional<at::Tensor> unique_ids;
     std::optional<at::Tensor> unique_offsets;
     std::optional<at::Tensor> unique_inverse;
 
+    // unpacking from aux_tensor
     check_param_len(aux_tensor.size(), AUX_TENSOR_SIZE, "aux_tensor");
-    // B_offsets, vbe_output_offsets_feature_rank, vbe_B_offsets_rank_per_feature, lxu_cache_locations, uvm_cache_stats, prev_iter_dev
-    auto lxu_cache_locations = aux_tensor[LXU_CACHE_LOCATIONS_INDEX].value_or(at::empty({0}, dev_weights.options().dtype(at::kInt)));
-    auto uvm_cache_stats = aux_tensor[UVM_CACHE_STATS_INDEX].value_or(at::empty({0}, dev_weights.options().dtype(at::kInt)));
+    auto lxu_cache_locations = aux_tensor[LXU_CACHE_LOCATIONS_INDEX].value_or(
+        at::empty({0}, dev_weights.options().dtype(at::kInt)));
+    auto uvm_cache_stats = aux_tensor[UVM_CACHE_STATS_INDEX].value_or(
+        at::empty({0}, dev_weights.options().dtype(at::kInt)));
 
-    // aux_bool  List[bool], len=7, data list:
-    //  is_experimental_tbem, use_uniq_cache_locations_bwd, use_homogeneous_placements, apply_global_weight_decay,
-    //  gradient_clipping, stochastic_rounding, mixed_D
+    // unpacking from aux_bool
     check_param_len(aux_bool.size(), AUX_BOOL_SIZE, "aux_bool");
     bool use_uniq_cache_locations_bwd = aux_bool[USE_UNIQ_CACHE_LOCATIONS_BWD_INDEX];
     bool use_homogeneous_placements = aux_bool[USE_HOMOGENEOUS_PLACEMENTS_INDEX];
     bool gradient_clipping = aux_bool[GRADIENT_CLIPPING_INDEX];
     bool stochastic_rounding = aux_bool[STOCHASTIC_ROUNDING_INDEX];
 
-    // aux_float  List[float], len=2, gwd_lower_bound, max_gradient
     check_param_len(aux_float.size(), AUX_FLOAT_SIZE, "aux_float");
     double max_gradient = aux_float[MAX_GRADIENT_INDEX];
 
-    // momentum1  Lsit[Tensor],len=4, momentum1.dev, momentum1.uvm, momentum1.placements, momentum1.offsets,
+    // unpacking from momentum1
     check_param_len(momentum1.size(), MOMENTUM1_SIZE, "momentum1");
     auto& momentum1_dev = momentum1[MOMENTUM1_DEV_INDEX];
     auto& momentum1_uvm = momentum1[MOMENTUM1_UVM_INDEX];
@@ -371,12 +366,13 @@ Tensor split_embedding_codegen_lookup_adagrad_function_pt2(
     double eps = optim_float[0];
     check_param_len(learning_rate_tensor.numel(), 1, "learning_rate_tensor");
     double learning_rate = static_cast<double>(learning_rate_tensor.data_ptr<float>()[0]);
+
     return SplitLookupAdagrad::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices,
         hash_indices, unique_ids, unique_offsets, unique_inverse,
         offsets, pooling_mode, indice_weights, feature_requires_grad,
-        lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient, stochastic_rounding, is_experimental,
+        lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient, stochastic_rounding, false,
         use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev, momentum1_uvm, momentum1_placements,
         momentum1_offsets, eps, learning_rate)[0];
 }
@@ -479,32 +475,6 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
 // dispatch FBGEMM 1.2.0 interface to NPU op
 TORCH_LIBRARY_FRAGMENT(fbgemm, m)
 {
-//    m.def("split_embedding_codegen_lookup_adagrad_function_pt2("
-//          "    Tensor placeholder_autograd_tensor, "
-//          "    Tensor[] weights, "
-//          "    Tensor D_offsets, "
-//          "    SymInt total_D, "
-//          "    SymInt max_D, "
-//          "    Tensor hash_size_cumsum, "
-//          "    int total_hash_size_bits, "
-//          "    Tensor indices, "
-//          "    Tensor offsets, "
-//          "    int pooling_mode, "
-//          "    Tensor? indice_weights, "
-//          "    Tensor? feature_requires_grad, "
-//          "    int output_dtype=0, "
-//          "    SymInt max_B=-1, "
-//          "    SymInt max_B_feature_rank=-1, "
-//          "    SymInt vbe_output_size=-1, "
-//          "    Tensor[] aux_tensor, "
-//          "    SymInt[] aux_int, "
-//          "    float[] aux_float, "
-//          "    bool[] aux_bool, "
-//          "    Tensor learning_rate_tensor, "
-//          "    Tensor[] momentum1, "
-//          "    float[] optim_float "
-//          ") -> Tensor");
-
     m.impl("split_embedding_codegen_lookup_adagrad_function_pt2",
            torch::dispatch(c10::DispatchKey::Autograd,
                            TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_adagrad_function_pt2)));
