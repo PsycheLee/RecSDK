@@ -533,6 +533,11 @@ void EmbeddingDDR::BatchSynchronization(int pythonBatchId, vector<uint64_t>& swa
 
         LOG_INFO("Start update embedding from device, table:{}, batchId:{}, syncBatchId:{}, syncPosCnt:{}",
                  name, pythonBatchId, syncBatchId, syncPosCnt);
+        if (hdTransfer == nullptr) {
+            auto error = Error(ModuleName::M_EMB_TABLE, ErrorType::NULL_PTR, "HDTransfer pointer is null.");
+            LOG_ERROR(error.ToString());
+            throw runtime_error(error.ToString());
+        }
         auto size = hdTransfer->RecvAcl(TransferChannel::SAVE_D2H, TRAIN_CHANNEL_ID, name, 0, -1);
         LOG_DEBUG("Receive D2H data, table:{}, batchId:{}, syncBatchId:{}, acl dataset size:{}.",
                   name, pythonBatchId, syncBatchId, size);
