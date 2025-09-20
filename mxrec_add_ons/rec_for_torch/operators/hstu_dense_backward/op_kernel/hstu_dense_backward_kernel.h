@@ -991,8 +991,8 @@ public:
     GlobalTensor<qType> v;
     GlobalTensor<qType> attnBias;
     GlobalTensor<qType> mask;
-    GlobalTensor<qType> numContextGt;
-    GlobalTensor<qType> numTargetGt;
+    GlobalTensor<int64_t> numContextGt;
+    GlobalTensor<int64_t> numTargetGt;
 
     GlobalTensor<qType> qGrad;
     GlobalTensor<qType> kGrad;
