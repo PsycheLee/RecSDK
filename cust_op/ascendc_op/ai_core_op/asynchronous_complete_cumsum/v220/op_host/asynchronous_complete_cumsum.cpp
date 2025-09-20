@@ -93,7 +93,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     AsynchronousCompleteCumsumTilingData tiling;
     tiling.set_totalLength(inputLength);
-    tiling.set_inputType(embeddingType);
     tiling.set_totalBlocks(totalBlocks);
     tiling.set_paddedBlocks(paddedBlocks);
     tiling.set_blocksPerCore(blocksPerCore);
