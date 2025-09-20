@@ -1,6 +1,12 @@
-//
-// Created by penghuiyang on 2025/9/20.
-//
+/**
+* @file backward_constant.h
+*
+* Copyright (C) 2025. Huawei Technologies Co., Ltd. All rights reserved.
+* Copyright (c) Meta Platforms, Inc. and affiliates.
+* This program is distributed in the hope that it will be useful,
+* but WITHOUT ANY WARRANTY; without even the implied warranty of
+* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+*/
 
 #ifndef MXREC_BACKWARD_CONSTANT_H
 #define MXREC_BACKWARD_CONSTANT_H
