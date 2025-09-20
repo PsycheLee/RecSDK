@@ -181,7 +181,7 @@ private:
             }
 
             int32_t blockStart = blockIdx * BLOCK_SIZE;
-            int32_t blockEnd = int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength)
+            int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength)
                                    ? (blockStart + BLOCK_SIZE) : inputLength;
             int32_t actualSize = blockEnd - blockStart;
 
@@ -211,7 +211,7 @@ private:
             }
 
             int32_t blockStart = blockIdx * BLOCK_SIZE;
-            int32_t blockEnd = int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength)
+            int32_t blockEnd = (blockStart + BLOCK_SIZE < inputLength)
                                    ? (blockStart + BLOCK_SIZE) : inputLength;
             int32_t actualSize = blockEnd - blockStart;
 
