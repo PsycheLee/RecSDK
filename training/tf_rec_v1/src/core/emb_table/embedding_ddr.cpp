@@ -314,6 +314,16 @@ void EmbeddingDDR::SyncLatestEmbedding(const int pythonBatchId)
     LOG_INFO("Start SyncLatestEmbedding, table:{}, pythonBatchId:{}, total swapOutKeys.size:{}.",
              name, pythonBatchId, swapOutKeys.size());
     if (swapOutKeys.empty()) {
+        // 校验hdTransfer指针是否为空，避免空指针访问
+        if (hdTransfer == nullptr) {
+            auto error = Error(ModuleName::M_EMB_TABLE, ErrorType::NULL_PTR,
+                               StringFormat("HDTransfer pointer is null, table:%s, batchId:%d. "
+                                           "Please ensure HDTransfer is properly initialized before calling SyncLatestEmbedding.",
+                                           name.c_str(), pythonBatchId));
+            LOG_ERROR(error.ToString());
+            throw runtime_error(error.ToString());
+        }
+        
         auto size = hdTransfer->RecvAcl(TransferChannel::SAVE_D2H, TRAIN_CHANNEL_ID, name, 0, -1);
         LOG_INFO("Receive D2H data, table:{}, acl dataset size:{}.", name, size);
         auto aclData = acltdtGetDataItem(hdTransfer->aclDatasets[name][0], 0);
@@ -533,6 +543,11 @@ void EmbeddingDDR::BatchSynchronization(int pythonBatchId, vector<uint64_t>& swa
 
         LOG_INFO("Start update embedding from device, table:{}, batchId:{}, syncBatchId:{}, syncPosCnt:{}",
                  name, pythonBatchId, syncBatchId, syncPosCnt);
+        if (hdTransfer == nullptr) {
+            auto error = Error(ModuleName::M_EMB_TABLE, ErrorType::NULL_PTR, "HDTransfer pointer is null, table:%s, batchId:%d, syncBatchId:%zu. ");
+            LOG_ERROR(error.ToString());
+            throw runtime_error(error.ToString());
+        }
         auto size = hdTransfer->RecvAcl(TransferChannel::SAVE_D2H, TRAIN_CHANNEL_ID, name, 0, -1);
         LOG_DEBUG("Receive D2H data, table:{}, batchId:{}, syncBatchId:{}, acl dataset size:{}.",
                   name, pythonBatchId, syncBatchId, size);
