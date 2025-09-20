@@ -24,14 +24,107 @@
 - 功能测试：验证端到端流程
 - 性能测试：验证优化效果
 
-## 2. 图优化器核心框架开发
+## 2. 开发指导
 
-### 2.1 阶段目标
+### 2.1 开发环境设置
+
+#### 2.1.1 环境要求
+- Python 3.11+
+- PyTorch 2.6.0+
+- 昇腾硬件支持
+- 测试依赖：pytest, pytest-cov
+
+#### 2.1.2 项目结构
+```
+ngo/
+├── src/                    # 源代码目录
+│   ├── core/              # 核心框架
+│   │   ├── config/        # 配置管理
+│   │   ├── registry/      # 组件注册
+│   │   └── engine/        # 执行引擎
+│   ├── passes/            # Pass系统
+│   │   ├── base/          # Pass基类
+│   │   ├── manager/       # Pass管理器
+│   │   └── common/        # 常用Pass
+│   ├── patterns/          # Pattern系统
+│   │   ├── base/          # Pattern基类
+│   │   ├── manager/       # Pattern管理器
+│   │   └── common/        # 常用Pattern
+│   ├── similarity/        # 相似度系统
+│   │   ├── extractor/     # 特征提取器
+│   │   ├── engine/        # 相似度计算引擎
+│   │   └── manager/       # 子结构管理器
+│   └── utils/             # 工具类
+│       ├── graph/         # 图操作工具
+│       ├── visualization/ # 可视化工具
+│       ├── metrics/       # 性能指标工具
+│       ├── logging/       # 日志工具
+│       └── profiling/     # 性能分析工具
+├── tests/                 # 测试目录
+│   ├── unit/             # 单元测试
+│   ├── integration/      # 集成测试
+│   └── performance/      # 性能测试
+├── examples/             # 示例代码
+├── docs/                 # 文档
+└── scripts/              # 构建脚本
+```
+
+### 2.2 开发规范
+
+#### 6.2.1 代码风格
+- 遵循PEP 8规范
+- 使用类型注解
+- 函数和类必须有文档字符串
+- 变量和函数命名使用下划线分隔
+
+#### 6.2.2 测试规范
+- 每个模块必须有对应的单元测试
+- 测试覆盖率要求 > 85%
+- 使用pytest作为测试框架
+- 集成测试验证组件间交互
+
+#### 6.2.3 文档规范
+- 每个公共接口必须有文档字符串
+- 复杂算法需要添加注释说明
+- 更新代码时同步更新文档
+- 使用Markdown格式编写文档
+
+### 2.3 调试和优化
+
+#### 2.3.1 调试工具
+- 使用Python内置调试器pdb
+- 集成PyTorch的调试工具
+- 使用日志系统记录关键信息
+- 实现性能分析工具
+
+#### 2.3.2 性能优化
+- 使用PyTorch Profiler分析性能瓶颈
+- 实现内存使用监控
+- 优化图遍历算法
+- 使用并行处理提升效率
+
+### 2.4 持续集成
+
+#### 2.4.1 CI流程
+- 代码提交触发自动测试
+- 运行单元测试和集成测试
+- 生成测试覆盖率报告
+- 自动构建和部署
+
+#### 2.4.2 质量保证
+- 代码审查流程
+- 自动化测试
+- 性能回归检测
+- 文档更新检查
+
+## 3. 图优化器核心框架开发
+
+### 6.1 阶段目标
 构建图优化器的核心框架，提供与torch compile的集成能力和组件管理功能。
 
-### 2.2 开发步骤
+### 4.2 开发步骤
 
-#### 2.2.1 步骤1：基础架构设计（1周）
+#### 6.2.1 步骤1：基础架构设计（1周）
 **开发内容：**
 - 设计核心框架架构
 - 定义基础接口和抽象类
@@ -71,7 +164,7 @@ class OptimizerComponent(ABC):
 python -m pytest tests/core/test_base.py -v
 ```
 
-#### 2.2.2 步骤2：配置管理系统（2天）
+#### 6.2.2 步骤2：配置管理系统（2天）
 **开发内容：**
 - 实现配置文件解析和管理
 - 支持toml格式的配置文件
@@ -116,7 +209,7 @@ class ConfigManager:
 python -m pytest tests/config/test_manager.py -v
 ```
 
-#### 2.2.3 步骤3：组件注册系统（3天）
+#### 6.2.3 步骤3：组件注册系统（3天）
 **开发内容：**
 - 实现组件注册和发现机制
 - 支持优先级管理
@@ -164,7 +257,7 @@ class ComponentRegistry:
 python -m pytest tests/core/test_registry.py -v
 ```
 
-#### 2.2.4 步骤4：执行引擎（3天）
+#### 6.2.4 步骤4：执行引擎（3天）
 **开发内容：**
 - 实现优化流程执行引擎
 - 支持错误处理和回滚机制
@@ -221,7 +314,7 @@ class OptimizationEngine:
 python -m pytest tests/core/test_engine.py -v
 ```
 
-#### 2.2.5 步骤5：与TorchInductor集成（4天）
+#### 6.2.5 步骤5：与TorchInductor集成（4天）
 **开发内容：**
 - 实现与torch.compile的集成接口
 - 支持昇腾后端适配
@@ -271,21 +364,21 @@ def register_ngo_backend():
 python -m pytest tests/integration/test_torch_integration.py -v
 ```
 
-### 2.3 验收标准
+### 6.3 验收标准
 - [ ] 核心框架架构设计完整
 - [ ] 组件注册和发现机制正常工作
 - [ ] 执行引擎能够按优先级执行组件
 - [ ] 与torch.compile集成成功
 - [ ] 基础单元测试覆盖率 > 90%
 
-## 3. 图优化Pass系统开发
+## 4. 图优化Pass系统开发
 
-### 3.1 阶段目标
+### 6.1 阶段目标
 构建完整的图优化Pass系统，支持通用和特定场景的图优化Pass。
 
-### 3.2 开发步骤
+### 4.2 开发步骤
 
-#### 3.2.1 步骤1：Pass基类设计（2天）
+#### 6.2.1 步骤1：Pass基类设计（2天）
 **开发内容：**
 - 设计Pass基类和接口
 - 定义Pass生命周期
@@ -350,7 +443,7 @@ class BasePass(OptimizerComponent):
 python -m pytest tests/passes/test_base.py -v
 ```
 
-#### 3.2.2 步骤2：Pass管理器（3天）
+#### 6.2.2 步骤2：Pass管理器（3天）
 **开发内容：**
 - 实现Pass管理器
 - 支持Pass注册和调度
@@ -440,7 +533,7 @@ class PassManager:
 python -m pytest tests/passes/test_manager.py -v
 ```
 
-#### 3.2.3 步骤3：常用Pass实现（5天）
+#### 6.2.3 步骤3：常用Pass实现（5天）
 **开发内容：**
 - 实现常用的图优化Pass
 - 包括死代码消除、常量折叠等
@@ -544,21 +637,21 @@ class ConstantFoldingPass(BasePass):
 python -m pytest tests/passes/test_common.py -v
 ```
 
-### 3.3 验收标准
+### 6.3 验收标准
 - [ ] Pass基类设计完整，支持生命周期管理
 - [ ] Pass管理器能够正确注册和执行Pass
 - [ ] 常用优化Pass功能正确
 - [ ] Pass执行状态监控正常
 - [ ] 单元测试覆盖率 > 90%
 
-## 4. Pattern匹配系统开发
+## 5. Pattern匹配系统开发
 
-### 4.1 阶段目标
+### 6.1 阶段目标
 构建Pattern匹配系统，支持计算图中的模式识别和替换。
 
 ### 4.2 开发步骤
 
-#### 4.2.1 步骤1：Pattern基类设计（2天）
+#### 6.2.1 步骤1：Pattern基类设计（2天）
 **开发内容：**
 - 设计Pattern基类和接口
 - 定义Pattern匹配规则
@@ -633,7 +726,7 @@ class BasePattern(OptimizerComponent):
 python -m pytest tests/patterns/test_base.py -v
 ```
 
-#### 4.2.2 步骤2：多策略Pattern基类设计（4天）
+#### 6.2.2 步骤2：多策略Pattern基类设计（4天）
 **开发内容：**
 - 重新设计Pattern基类支持多策略
 - 实现策略模式架构
@@ -795,7 +888,7 @@ class BasePattern(OptimizerComponent):
 python -m pytest tests/patterns/test_base.py -v
 ```
 
-#### 4.2.3 步骤3：Pattern管理器（3天）
+#### 6.2.3 步骤3：Pattern管理器（3天）
 **开发内容：**
 - 实现Pattern管理器
 - 支持多策略Pattern注册和调度
@@ -961,7 +1054,7 @@ class PatternManager:
 python -m pytest tests/patterns/test_manager.py -v
 ```
 
-#### 4.2.4 步骤4：常用多策略Pattern实现（4天）
+#### 6.2.4 步骤4：常用多策略Pattern实现（4天）
 **开发内容：**
 - 实现支持多策略的常用优化Pattern
 - 包括算子融合、布局转换等
@@ -1284,21 +1377,21 @@ class MatmulFusionPattern(BasePattern):
 python -m pytest tests/patterns/test_common.py -v
 ```
 
-### 4.3 验收标准
+### 6.3 验收标准
 - [ ] Pattern基类设计完整，支持多策略架构
 - [ ] 策略模式实现正确，支持策略组合
 - [ ] Pattern管理器能够正确注册和执行多策略Pattern
 - [ ] 常用优化Pattern功能正确，支持多种融合策略
 - [ ] 单元测试覆盖率 > 90%
 
-## 5. 图相似度匹配系统开发
+## 6. 图相似度匹配系统开发
 
-### 5.1 阶段目标
+### 6.1 阶段目标
 构建图相似度匹配系统，支持基于torch.fx的大规模图与小规模子结构匹配。
 
-### 5.2 开发步骤
+### 6.2 开发步骤
 
-#### 5.2.1 步骤1：图特征提取器（3天）
+#### 6.2.1 步骤1：图特征提取器（3天）
 **开发内容：**
 - 实现torch.fx图特征提取
 - 支持节点特征和结构特征
@@ -1407,7 +1500,7 @@ class GraphFeatureExtractor:
 python -m pytest tests/similarity/test_extractor.py -v
 ```
 
-#### 5.2.2 步骤2：相似度计算引擎（3天）
+#### 6.2.2 步骤2：相似度计算引擎（3天）
 **开发内容：**
 - 实现多种相似度计算算法
 - 支持结构相似度和语义相似度
@@ -1555,7 +1648,7 @@ class SimilarityCalculator:
 python -m pytest tests/similarity/test_calculator.py -v
 ```
 
-#### 5.2.3 步骤3：大规模图匹配优化（4天）
+#### 6.2.3 步骤3：大规模图匹配优化（4天）
 **开发内容：**
 - 实现大规模图的高效匹配算法
 - 支持索引优化和并行处理
@@ -1719,7 +1812,7 @@ class LargeGraphMatcher:
 python -m pytest tests/similarity/test_large_graph_matcher.py -v
 ```
 
-#### 5.2.4 步骤4：子结构管理器（2天）
+#### 6.2.4 步骤4：子结构管理器（2天）
 **开发内容：**
 - 实现典型子结构管理
 - 支持子结构注册和查询
@@ -1860,692 +1953,27 @@ class SubstructureManager:
 python -m pytest tests/similarity/test_substructure_manager.py -v
 ```
 
-### 5.3 验收标准
+### 6.3 验收标准
 - [ ] 图特征提取器功能正确
 - [ ] 相似度计算算法准确
 - [ ] 大规模图匹配优化有效
 - [ ] 子结构管理器功能完整
 - [ ] 单元测试覆盖率 > 90%
 
-## 6. 集成测试和验证
+## 7. 工具类系统开发
 
-### 6.1 阶段目标
-进行系统集成测试，验证各组件协同工作的正确性。
+### 7.1 阶段目标
+开发NGO项目的核心工具类系统，为整个优化器提供图操作、可视化、性能监控、日志记录和性能分析等基础功能支持。
 
-### 6.2 测试步骤
+### 7.2 开发步骤
 
-#### 6.2.1 步骤1：组件集成测试（3天）
-**测试内容：**
-- 核心框架与Pass系统集成
-- 核心框架与Pattern系统集成
-- 核心框架与相似度系统集成
-- 各系统间的协同工作
+#### 7.2.1 步骤1：图操作工具开发（2天）
+**开发内容：**
+- 实现图结构分析和操作工具
+- 提供节点和边的统计功能
+- 实现图遍历和搜索算法
 
-**测试实现：**
-```python
-# tests/integration/test_component_integration.py
-import pytest
-import torch
-import torch.nn as nn
-from torch.fx import GraphModule
-from ngo.core.engine import OptimizationEngine
-from ngo.passes.manager import PassManager
-from ngo.patterns.manager import PatternManager
-from ngo.similarity.substructure_manager import SubstructureManager
-
-class TestComponentIntegration:
-    
-    def test_pass_pattern_integration(self):
-        """测试Pass和Pattern系统集成"""
-        # 创建测试模型
-        model = self._create_test_model()
-        
-        # 创建管理器
-        pass_manager = PassManager()
-        pattern_manager = PatternManager()
-        
-        # 注册测试组件
-        pass_manager.register_pass(DeadCodeEliminationPass)
-        pattern_manager.register_pattern(ConvBNFusionPattern)
-        pattern_manager.register_strategy(ConvBNStrategy)
-        pattern_manager.register_strategy(ConvBNReluStrategy)
-        
-        # 创建组件实例
-        dce_pass = pass_manager.create_pass_instance("DeadCodeEliminationPass")
-        convbn_pattern = pattern_manager.create_pattern_instance("ConvBNFusionPattern")
-        
-        # 向Pattern添加策略
-        pattern_manager.add_strategy_to_pattern("ConvBNFusionPattern", "ConvBNStrategy")
-        pattern_manager.add_strategy_to_pattern("ConvBNFusionPattern", "ConvBNReluStrategy")
-        
-        # 创建优化引擎
-        engine = OptimizationEngine()
-        engine.add_component(dce_pass)
-        engine.add_component(convbn_pattern)
-        
-        # 执行优化
-        optimized_model = engine.execute(model)
-        
-        # 验证结果
-        assert optimized_model is not None
-        assert isinstance(optimized_model, torch.nn.Module)
-        
-        # 验证多策略功能
-        pattern_info = pattern_manager.get_pattern_info("ConvBNFusionPattern")
-        assert pattern_info is not None
-        assert pattern_info['strategies']['strategy_count'] == 2
-    
-    def test_similarity_pattern_integration(self):
-        """测试相似度系统和Pattern系统集成"""
-        # 创建测试模型
-        model = self._create_test_model()
-        
-        # 创建管理器
-        similarity_manager = SubstructureManager()
-        pattern_manager = PatternManager()
-        
-        # 注册子结构
-        graph_module = torch.fx.symbolic_trace(model)
-        similarity_manager.register_substructure(
-            "test_substructure", graph_module
-        )
-        
-        # 关联Pattern
-        similarity_manager.associate_with_pattern(
-            "test_substructure", "ConvBNPattern"
-        )
-        
-        # 获取优化建议
-        suggestions = similarity_manager.get_optimization_suggestions(graph_module)
-        
-        # 验证结果
-        assert len(suggestions) >= 0
-    
-    def _create_test_model(self):
-        """创建测试模型"""
-        class TestModel(nn.Module):
-            def __init__(self):
-                super().__init__()
-                self.conv = nn.Conv2d(3, 64, 3)
-                self.bn = nn.BatchNorm2d(64)
-                self.relu = nn.ReLU()
-            
-            def forward(self, x):
-                x = self.conv(x)
-                x = self.bn(x)
-                x = self.relu(x)
-                return x
-        
-        return TestModel()
-```
-
-**验证命令：**
-```bash
-python -m pytest tests/integration/test_component_integration.py -v
-```
-
-#### 6.2.2 步骤2：端到端测试（3天）
-**测试内容：**
-- 完整的优化流程测试
-- 实际模型优化效果测试
-- 性能基准测试
-
-**测试实现：**
-```python
-# tests/integration/test_end_to_end.py
-import pytest
-import torch
-import torch.nn as nn
-import time
-from ngo.core.torch_integration import NGOBackend
-
-class TestEndToEnd:
-    
-    def test_model_optimization_pipeline(self):
-        """测试完整的模型优化流程"""
-        # 创建测试模型
-        model = self._create_complex_model()
-        
-        # 创建输入数据
-        example_inputs = torch.randn(1, 3, 224, 224)
-        
-        # 原始模型性能
-        start_time = time.time()
-        original_output = model(example_inputs)
-        original_time = time.time() - start_time
-        
-        # 使用NGO优化
-        ngo_backend = NGOBackend()
-        optimized_model = ngo_backend.compile(model, example_inputs)
-        
-        # 优化后模型性能
-        start_time = time.time()
-        optimized_output = optimized_model(example_inputs)
-        optimized_time = time.time() - start_time
-        
-        # 验证结果
-        assert torch.allclose(original_output, optimized_output, atol=1e-6)
-        print(f"Original time: {original_time:.4f}s")
-        print(f"Optimized time: {optimized_time:.4f}s")
-    
-    def test_multiple_model_optimization(self):
-        """测试多个模型的优化"""
-        models = [
-            self._create_simple_cnn(),
-            self._create_complex_model(),
-            self._create_resnet_like_model()
-        ]
-        
-        for i, model in enumerate(models):
-            print(f"Testing model {i+1}")
-            
-            example_inputs = torch.randn(1, 3, 224, 224)
-            
-            # 使用NGO优化
-            ngo_backend = NGOBackend()
-            optimized_model = ngo_backend.compile(model, example_inputs)
-            
-            # 验证功能正确性
-            original_output = model(example_inputs)
-            optimized_output = optimized_model(example_inputs)
-            
-            assert torch.allclose(original_output, optimized_output, atol=1e-6)
-    
-    def _create_complex_model(self):
-        """创建复杂测试模型"""
-        class ComplexModel(nn.Module):
-            def __init__(self):
-                super().__init__()
-                self.features = nn.Sequential(
-                    nn.Conv2d(3, 64, 3, padding=1),
-                    nn.BatchNorm2d(64),
-                    nn.ReLU(inplace=True),
-                    nn.Conv2d(64, 128, 3, padding=1),
-                    nn.BatchNorm2d(128),
-                    nn.ReLU(inplace=True),
-                    nn.MaxPool2d(2, 2),
-                    nn.Conv2d(128, 256, 3, padding=1),
-                    nn.BatchNorm2d(256),
-                    nn.ReLU(inplace=True),
-                    nn.Conv2d(256, 256, 3, padding=1),
-                    nn.BatchNorm2d(256),
-                    nn.ReLU(inplace=True),
-                    nn.MaxPool2d(2, 2),
-                )
-                self.classifier = nn.Sequential(
-                    nn.Linear(256 * 56 * 56, 1024),
-                    nn.ReLU(inplace=True),
-                    nn.Dropout(0.5),
-                    nn.Linear(1024, 10)
-                )
-            
-            def forward(self, x):
-                x = self.features(x)
-                x = x.view(x.size(0), -1)
-                x = self.classifier(x)
-                return x
-        
-        return ComplexModel()
-    
-    def _create_simple_cnn(self):
-        """创建简单CNN模型"""
-        class SimpleCNN(nn.Module):
-            def __init__(self):
-                super().__init__()
-                self.conv1 = nn.Conv2d(3, 32, 3)
-                self.conv2 = nn.Conv2d(32, 64, 3)
-                self.fc = nn.Linear(64 * 220 * 220, 10)
-            
-            def forward(self, x):
-                x = torch.relu(self.conv1(x))
-                x = torch.relu(self.conv2(x))
-                x = x.view(x.size(0), -1)
-                x = self.fc(x)
-                return x
-        
-        return SimpleCNN()
-    
-    def _create_resnet_like_model(self):
-        """创建类ResNet模型"""
-        class ResNetLike(nn.Module):
-            def __init__(self):
-                super().__init__()
-                self.conv1 = nn.Conv2d(3, 64, 7, stride=2, padding=3)
-                self.bn1 = nn.BatchNorm2d(64)
-                self.relu = nn.ReLU(inplace=True)
-                self.maxpool = nn.MaxPool2d(3, stride=2, padding=1)
-                
-                # 简化的残差块
-                self.layer1 = self._make_layer(64, 64, 2)
-                self.layer2 = self._make_layer(64, 128, 2, stride=2)
-                
-                self.avgpool = nn.AdaptiveAvgPool2d((1, 1))
-                self.fc = nn.Linear(128, 10)
-            
-            def _make_layer(self, in_channels, out_channels, blocks, stride=1):
-                layers = []
-                layers.append(self._make_residual_block(in_channels, out_channels, stride))
-                for _ in range(1, blocks):
-                    layers.append(self._make_residual_block(out_channels, out_channels))
-                return nn.Sequential(*layers)
-            
-            def _make_residual_block(self, in_channels, out_channels, stride=1):
-                return nn.Sequential(
-                    nn.Conv2d(in_channels, out_channels, 3, stride=stride, padding=1),
-                    nn.BatchNorm2d(out_channels),
-                    nn.ReLU(inplace=True),
-                    nn.Conv2d(out_channels, out_channels, 3, padding=1),
-                    nn.BatchNorm2d(out_channels)
-                )
-            
-            def forward(self, x):
-                x = self.conv1(x)
-                x = self.bn1(x)
-                x = self.relu(x)
-                x = self.maxpool(x)
-                
-                x = self.layer1(x)
-                x = self.layer2(x)
-                
-                x = self.avgpool(x)
-                x = x.view(x.size(0), -1)
-                x = self.fc(x)
-                
-                return x
-        
-        return ResNetLike()
-```
-
-**验证命令：**
-```bash
-python -m pytest tests/integration/test_end_to_end.py -v
-```
-
-#### 6.2.3 步骤3：性能基准测试（2天）
-**测试内容：**
-- 优化前后性能对比
-- 内存使用情况测试
-- 大规模模型测试
-
-**测试实现：**
-```python
-# tests/performance/test_benchmark.py
-import pytest
-import torch
-import torch.nn as nn
-import time
-import psutil
-import gc
-from ngo.core.torch_integration import NGOBackend
-
-class TestPerformanceBenchmark:
-    
-    @pytest.mark.benchmark
-    def test_optimization_performance(self):
-        """测试优化性能"""
-        # 创建不同规模的模型
-        models = [
-            ("Small", self._create_small_model()),
-            ("Medium", self._create_medium_model()),
-            ("Large", self._create_large_model())
-        ]
-        
-        results = []
-        
-        for model_name, model in models:
-            print(f"\nTesting {model_name} model")
-            
-            # 获取初始内存使用
-            initial_memory = psutil.Process().memory_info().rss / 1024 / 1024
-            
-            # 原始模型性能
-            example_inputs = torch.randn(1, 3, 224, 224)
-            
-            start_time = time.time()
-            original_output = model(example_inputs)
-            original_time = time.time() - start_time
-            
-            # 使用NGO优化
-            ngo_backend = NGOBackend()
-            
-            opt_start_time = time.time()
-            optimized_model = ngo_backend.compile(model, example_inputs)
-            opt_time = time.time() - opt_start_time
-            
-            # 优化后模型性能
-            start_time = time.time()
-            optimized_output = optimized_model(example_inputs)
-            optimized_time = time.time() - start_time
-            
-            # 获取最终内存使用
-            final_memory = psutil.Process().memory_info().rss / 1024 / 1024
-            
-            # 验证正确性
-            assert torch.allclose(original_output, optimized_output, atol=1e-6)
-            
-            # 记录结果
-            result = {
-                'model_name': model_name,
-                'original_time': original_time,
-                'optimized_time': optimized_time,
-                'optimization_time': opt_time,
-                'speedup': original_time / optimized_time,
-                'memory_usage': final_memory - initial_memory
-            }
-            results.append(result)
-            
-            print(f"Original time: {original_time:.4f}s")
-            print(f"Optimized time: {optimized_time:.4f}s")
-            print(f"Speedup: {result['speedup']:.2f}x")
-            print(f"Memory usage: {result['memory_usage']:.2f}MB")
-        
-        # 输出基准测试结果
-        print("\n=== Benchmark Results ===")
-        for result in results:
-            print(f"\n{result['model_name']} Model:")
-            print(f"  Original time: {result['original_time']:.4f}s")
-            print(f"  Optimized time: {result['optimized_time']:.4f}s")
-            print(f"  Speedup: {result['speedup']:.2f}x")
-            print(f"  Optimization time: {result['optimization_time']:.4f}s")
-            print(f"  Memory usage: {result['memory_usage']:.2f}MB")
-        
-        return results
-    
-    def _create_small_model(self):
-        """创建小规模模型"""
-        return nn.Sequential(
-            nn.Conv2d(3, 32, 3),
-            nn.ReLU(),
-            nn.Conv2d(32, 64, 3),
-            nn.ReLU(),
-            nn.AdaptiveAvgPool2d((1, 1)),
-            nn.Flatten(),
-            nn.Linear(64, 10)
-        )
-    
-    def _create_medium_model(self):
-        """创建中等规模模型"""
-        return nn.Sequential(
-            nn.Conv2d(3, 64, 3, padding=1),
-            nn.BatchNorm2d(64),
-            nn.ReLU(),
-            nn.Conv2d(64, 128, 3, padding=1),
-            nn.BatchNorm2d(128),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-            nn.Conv2d(128, 256, 3, padding=1),
-            nn.BatchNorm2d(256),
-            nn.ReLU(),
-            nn.AdaptiveAvgPool2d((1, 1)),
-            nn.Flatten(),
-            nn.Linear(256, 10)
-        )
-    
-    def _create_large_model(self):
-        """创建大规模模型"""
-        class LargeModel(nn.Module):
-            def __init__(self):
-                super().__init__()
-                self.features = nn.Sequential(
-                    nn.Conv2d(3, 64, 3, padding=1),
-                    nn.BatchNorm2d(64),
-                    nn.ReLU(),
-                    nn.Conv2d(64, 64, 3, padding=1),
-                    nn.BatchNorm2d(64),
-                    nn.ReLU(),
-                    nn.MaxPool2d(2),
-                    nn.Conv2d(64, 128, 3, padding=1),
-                    nn.BatchNorm2d(128),
-                    nn.ReLU(),
-                    nn.Conv2d(128, 128, 3, padding=1),
-                    nn.BatchNorm2d(128),
-                    nn.ReLU(),
-                    nn.MaxPool2d(2),
-                    nn.Conv2d(128, 256, 3, padding=1),
-                    nn.BatchNorm2d(256),
-                    nn.ReLU(),
-                    nn.Conv2d(256, 256, 3, padding=1),
-                    nn.BatchNorm2d(256),
-                    nn.ReLU(),
-                    nn.Conv2d(256, 256, 3, padding=1),
-                    nn.BatchNorm2d(256),
-                    nn.ReLU(),
-                    nn.MaxPool2d(2),
-                )
-                self.classifier = nn.Sequential(
-                    nn.Linear(256 * 28 * 28, 1024),
-                    nn.ReLU(),
-                    nn.Dropout(0.5),
-                    nn.Linear(1024, 512),
-                    nn.ReLU(),
-                    nn.Dropout(0.5),
-                    nn.Linear(512, 10)
-                )
-            
-            def forward(self, x):
-                x = self.features(x)
-                x = x.view(x.size(0), -1)
-                x = self.classifier(x)
-                return x
-        
-        return LargeModel()
-```
-
-**验证命令：**
-```bash
-python -m pytest tests/performance/test_benchmark.py -v --benchmark-only
-```
-
-### 6.3 验收标准
-- [ ] 组件集成测试全部通过
-- [ ] 端到端测试验证功能正确性
-- [ ] 性能基准测试显示优化效果
-- [ ] 内存使用在合理范围内
-- [ ] 所有测试用例覆盖率 > 85%
-
-## 7. 开发里程碑和时间规划
-
-### 7.1 开发里程碑
-
-#### 里程碑1：核心框架完成（第1-2周）
-- [ ] 基础架构设计
-- [ ] 配置管理系统
-- [ ] 组件注册系统
-- [ ] 执行引擎
-- [ ] TorchInductor集成
-
-#### 里程碑2：Pass系统完成（第3-4周）
-- [ ] Pass基类设计
-- [ ] Pass管理器
-- [ ] 常用Pass实现
-- [ ] Pass系统测试
-
-#### 里程碑3：Pattern系统完成（第5-6周）
-- [ ] 多策略Pattern基类设计
-- [ ] 策略模式架构实现
-- [ ] Pattern管理器（支持多策略）
-- [ ] 常用多策略Pattern实现
-- [ ] Pattern系统测试
-
-#### 里程碑4：相似度系统完成（第7-8周）
-- [ ] 图特征提取器
-- [ ] 相似度计算引擎
-- [ ] 大规模图匹配优化
-- [ ] 子结构管理器
-- [ ] 相似度系统测试
-
-#### 里程碑5：集成测试完成（第9-10周）
-- [ ] 组件集成测试
-- [ ] 端到端测试
-- [ ] 性能基准测试
-- [ ] 文档完善
-
-### 7.2 时间规划
-
-| 阶段 | 开始时间 | 结束时间 | 持续时间 | 负责人 |
-|------|----------|----------|----------|--------|
-| 核心框架开发 | 第1周 | 第2周 | 2周 | 开发团队 |
-| Pass系统开发 | 第3周 | 第4周 | 2周 | 开发团队 |
-| Pattern系统开发 | 第5周 | 第6周 | 2周 | 开发团队 |
-| 相似度系统开发 | 第7周 | 第8周 | 2周 | 开发团队 |
-| 集成测试 | 第9周 | 第10周 | 2周 | 测试团队 |
-| 文档和部署 | 第10周 | 第10周 | 1周 | 开发团队 |
-
-### 7.3 风险管理
-
-#### 风险1：TorchInductor兼容性问题
-- **风险等级**：高
-- **影响**：可能导致集成失败
-- **应对策略**：
-  - 深入研究TorchInductor源码
-  - 建立兼容性测试套件
-  - 准备备用集成方案
-
-#### 风险2：大规模图匹配性能问题
-- **风险等级**：中
-- **影响**：可能导致优化时间过长
-- **应对策略**：
-  - 优化匹配算法
-  - 实现并行处理
-  - 设置合理的匹配阈值
-
-#### 风险3：优化结果正确性保证
-- **风险等级**：高
-- **影响**：可能导致模型功能异常
-- **应对策略**：
-  - 实现严格的验证机制
-  - 建立完善的测试用例
-  - 支持优化结果的回滚
-
-## 8. 开发指导
-
-### 8.1 开发环境设置
-
-#### 8.1.1 环境要求
-- Python 3.11+
-- PyTorch 2.6.0+
-- 昇腾硬件支持
-- 测试依赖：pytest, pytest-cov
-
-#### 8.1.2 项目结构
-```
-ngo/
-├── core/                  # 核心框架
-│   ├── __init__.py
-│   ├── base.py           # 基础组件
-│   ├── engine.py         # 执行引擎
-│   ├── registry.py       # 组件注册
-│   └── torch_integration.py # Torch集成
-├── passes/               # Pass系统
-│   ├── __init__.py
-│   ├── base.py           # Pass基类
-│   ├── manager.py        # Pass管理器
-│   └── common.py         # 常用Pass
-├── patterns/             # Pattern系统
-│   ├── __init__.py
-│   ├── base.py           # Pattern基类
-│   ├── matcher.py        # 匹配算法
-│   ├── manager.py        # Pattern管理器
-│   └── common.py         # 常用Pattern
-├── similarity/           # 相似度系统
-│   ├── __init__.py
-│   ├── extractor.py      # 特征提取
-│   ├── calculator.py     # 相似度计算
-│   ├── large_graph_matcher.py # 大图匹配
-│   └── substructure_manager.py # 子结构管理
-├── utils/                # 工具类
-│   ├── __init__.py
-│   ├── graph_utils.py    # 图操作工具
-│   ├── visualization.py # 可视化工具
-│   ├── metrics.py        # 性能指标工具
-│   ├── logger.py         # 日志工具
-│   └── profiler.py       # 性能分析工具
-├── examples/             # 示例代码
-│   ├── __init__.py
-│   ├── basic_usage.py    # 基本使用示例
-│   ├── custom_pass.py    # 自定义Pass示例
-│   ├── custom_pattern.py # 自定义Pattern示例
-│   ├── advanced_optimization.py # 高级优化示例
-│   └── benchmark.py      # 性能基准示例
-├── config/               # 配置文件
-│   └── optimizer.toml    # 优化器配置
-├── tests/                # 测试代码
-│   ├── core/
-│   ├── passes/
-│   ├── patterns/
-│   ├── similarity/
-│   ├── utils/
-│   ├── integration/
-│   └── performance/
-└── docs/                 # 文档
-```
-
-### 8.2 开发规范
-
-#### 8.2.1 代码风格
-- 遵循PEP 8规范
-- 使用类型注解
-- 函数和类必须有详细的文档字符串
-- 保持函数简洁单一职责
-
-#### 8.2.2 测试规范
-- 每个组件都需要单元测试
-- 测试覆盖率 > 90%
-- 使用pytest进行测试
-- 编写集成测试验证组件交互，集成测试覆盖主要使用场景
-- 性能测试验证优化效果
-- 所有测试必须能够独立运行
-- utils工具类需要完整的功能测试和边界条件测试
-- examples示例代码需要作为集成测试的一部分，确保代码可正常运行
-
-#### 8.2.3 文档规范
-- 每个模块都需要文档
-- 代码注释清晰易懂
-- 提供使用示例和最佳实践
-- API文档必须完整准确，维护API文档
-- 编写开发指南
-- utils工具类需要详细的API文档和使用示例
-- examples示例代码需要包含完整的文档说明，展示各种使用场景
-- 可视化工具需要提供使用指南和示例输出
-
-### 8.3 调试和优化
-
-#### 8.3.1 调试工具
-- 使用pdb进行调试
-- 添加详细的日志记录（使用utils.logger）
-- 实现可视化调试工具（使用utils.visualization）
-- 使用性能分析工具（使用utils.profiler）
-- 利用utils.graph_utils进行图结构分析和验证
-
-#### 8.3.2 性能优化
-- 使用性能分析工具识别瓶颈（使用utils.metrics和utils.profiler）
-- 优化算法复杂度
-- 实现并行处理
-- 使用缓存机制
-- 利用utils.visualization进行性能数据可视化分析
-- 参考examples中的性能分析示例进行优化验证
-
-### 8.4 持续集成
-
-#### 8.4.1 CI流程
-- 代码提交后自动运行测试
-- 检查代码覆盖率
-- 运行性能基准测试
-- 生成测试报告
-- 自动运行examples示例代码验证功能完整性
-- 使用utils.metrics收集CI过程中的性能数据
-
-#### 8.4.2 质量保证
-- 代码审查流程
-- 自动化测试
-- 性能回归检测
-- 文档更新检查
-
-## 8.5 工具类实现
-
-本节详细实现了NGO项目的核心工具类，这些工具类为整个系统提供了图操作、可视化、性能监控、日志记录和性能分析等功能。所有工具类都在examples目录中有相应的使用示例，开发者可以通过examples学习如何使用这些工具。
-
-### 8.5.1 图操作工具 (graph_utils.py)
+**具体实现：**
 ```python
 # ngo/utils/graph_utils.py
 from typing import List, Dict, Any, Optional, Set, Tuple
@@ -2745,7 +2173,23 @@ class GraphComparator:
         return (node_count_sim + edge_count_sim) / 2.0
 ```
 
-### 8.5.2 可视化工具 (visualization.py)
+**验证方式：**
+- [ ] 图统计功能正确性测试
+- [ ] 图遍历算法验证
+- [ ] 图相似度计算准确性测试
+
+**验证命令：**
+```bash
+python -m pytest tests/utils/test_graph_utils.py -v
+```
+
+#### 7.2.2 步骤2：可视化工具开发（2天）
+**开发内容：**
+- 实现图结构可视化功能
+- 提供多种可视化输出格式
+- 支持图优化前后对比展示
+
+**具体实现：**
 ```python
 # ngo/utils/visualization.py
 from typing import Dict, List, Any, Optional
@@ -3041,7 +2485,23 @@ class OptimizationVisualizer:
             return ""
 ```
 
-### 8.5.3 性能指标工具 (metrics.py)
+**验证方式：**
+- [ ] 图可视化功能测试
+- [ ] 多种输出格式验证
+- [ ] 优化对比展示测试
+
+**验证命令：**
+```bash
+python -m pytest tests/utils/test_visualization.py -v
+```
+
+#### 7.2.3 步骤3：性能指标工具开发（2天）
+**开发内容：**
+- 实现性能监控和指标收集
+- 提供内存和计算资源监控
+- 支持性能基准测试
+
+**具体实现：**
 ```python
 # ngo/utils/metrics.py
 from typing import Dict, List, Any, Optional, Tuple
@@ -3339,7 +2799,23 @@ class ModelBenchmark:
             return ""
 ```
 
-### 8.5.4 日志工具 (logger.py)
+**验证方式：**
+- [ ] 性能指标收集准确性测试
+- [ ] 内存监控功能验证
+- [ ] 基准测试功能测试
+
+**验证命令：**
+```bash
+python -m pytest tests/utils/test_metrics.py -v
+```
+
+#### 7.2.4 步骤4：日志工具开发（1天）
+**开发内容：**
+- 实现统一的日志管理系统
+- 支持多级别日志输出
+- 提供日志文件管理功能
+
+**具体实现：**
 ```python
 # ngo/utils/logger.py
 import logging
@@ -3532,7 +3008,23 @@ logger = NGOLogger("ngo")
 optimization_logger = OptimizationLogger(logger)
 ```
 
-### 8.5.5 性能分析工具 (profiler.py)
+**验证方式：**
+- [ ] 日志输出功能测试
+- [ ] 多级别日志验证
+- [ ] 日志文件管理测试
+
+**验证命令：**
+```bash
+python -m pytest tests/utils/test_logger.py -v
+```
+
+#### 7.2.5 步骤5：性能分析工具开发（2天）
+**开发内容：**
+- 实现代码性能分析功能
+- 提供内存和CPU使用监控
+- 支持性能瓶颈识别
+
+**具体实现：**
 ```python
 # ngo/utils/profiler.py
 import cProfile
@@ -3777,26 +3269,520 @@ memory_profiler = MemoryProfiler()
 timing_profiler = TimingProfiler()
 ```
 
-## 9. 交付物清单
-### 9.1 代码交付物
-- NGO核心框架代码
-- Pass系统实现代码
-- Pattern匹配系统代码
-- 图相似度匹配系统代码
-- 单元测试和集成测试代码
+**验证方式：**
+- [ ] 性能分析功能测试
+- [ ] 内存监控准确性验证
+- [ ] 性能瓶颈识别测试
 
-### 9.2 文档交付物
-- API参考文档
-- 用户使用指南
-- 开发者指南
-- 性能测试报告
-- 部署和配置指南
+**验证命令：**
+```bash
+python -m pytest tests/utils/test_profiler.py -v
+```
 
-### 9.3 示例交付物
-- 基础使用示例
-- 高级功能示例
-- 性能优化示例
-- 故障排除示例
+### 7.3 验收标准
+- [ ] 所有工具类功能完整实现
+- [ ] 工具类单元测试覆盖率≥90%
+- [ ] 工具类集成测试通过
+- [ ] 工具类性能基准测试通过
+- [ ] 工具类文档完整
+
+## 8. 集成测试和验证
+
+### 8.1 阶段目标
+进行系统集成测试，验证各组件协同工作的正确性。
+
+### 8.2 测试步骤
+
+#### 8.2.1 步骤1：组件集成测试（3天）
+**测试内容：**
+- 核心框架与Pass系统集成
+- 核心框架与Pattern系统集成
+- 核心框架与相似度系统集成
+- 各系统间的协同工作
+
+**测试实现：**
+```python
+# tests/integration/test_component_integration.py
+import pytest
+import torch
+import torch.nn as nn
+from torch.fx import GraphModule
+from ngo.core.engine import OptimizationEngine
+from ngo.passes.manager import PassManager
+from ngo.patterns.manager import PatternManager
+from ngo.similarity.substructure_manager import SubstructureManager
+
+class TestComponentIntegration:
+    
+    def test_pass_pattern_integration(self):
+        """测试Pass和Pattern系统集成"""
+        # 创建测试模型
+        model = self._create_test_model()
+        
+        # 创建管理器
+        pass_manager = PassManager()
+        pattern_manager = PatternManager()
+        
+        # 注册测试组件
+        pass_manager.register_pass(DeadCodeEliminationPass)
+        pattern_manager.register_pattern(ConvBNFusionPattern)
+        pattern_manager.register_strategy(ConvBNStrategy)
+        pattern_manager.register_strategy(ConvBNReluStrategy)
+        
+        # 创建组件实例
+        dce_pass = pass_manager.create_pass_instance("DeadCodeEliminationPass")
+        convbn_pattern = pattern_manager.create_pattern_instance("ConvBNFusionPattern")
+        
+        # 向Pattern添加策略
+        pattern_manager.add_strategy_to_pattern("ConvBNFusionPattern", "ConvBNStrategy")
+        pattern_manager.add_strategy_to_pattern("ConvBNFusionPattern", "ConvBNReluStrategy")
+        
+        # 创建优化引擎
+        engine = OptimizationEngine()
+        engine.add_component(dce_pass)
+        engine.add_component(convbn_pattern)
+        
+        # 执行优化
+        optimized_model = engine.execute(model)
+        
+        # 验证结果
+        assert optimized_model is not None
+        assert isinstance(optimized_model, torch.nn.Module)
+        
+        # 验证多策略功能
+        pattern_info = pattern_manager.get_pattern_info("ConvBNFusionPattern")
+        assert pattern_info is not None
+        assert pattern_info['strategies']['strategy_count'] == 2
+    
+    def test_similarity_pattern_integration(self):
+        """测试相似度系统和Pattern系统集成"""
+        # 创建测试模型
+        model = self._create_test_model()
+        
+        # 创建管理器
+        similarity_manager = SubstructureManager()
+        pattern_manager = PatternManager()
+        
+        # 注册子结构
+        graph_module = torch.fx.symbolic_trace(model)
+        similarity_manager.register_substructure(
+            "test_substructure", graph_module
+        )
+        
+        # 关联Pattern
+        similarity_manager.associate_with_pattern(
+            "test_substructure", "ConvBNPattern"
+        )
+        
+        # 获取优化建议
+        suggestions = similarity_manager.get_optimization_suggestions(graph_module)
+        
+        # 验证结果
+        assert len(suggestions) >= 0
+    
+    def _create_test_model(self):
+        """创建测试模型"""
+        class TestModel(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.conv = nn.Conv2d(3, 64, 3)
+                self.bn = nn.BatchNorm2d(64)
+                self.relu = nn.ReLU()
+            
+            def forward(self, x):
+                x = self.conv(x)
+                x = self.bn(x)
+                x = self.relu(x)
+                return x
+        
+        return TestModel()
+```
+
+**验证命令：**
+```bash
+python -m pytest tests/integration/test_component_integration.py -v
+```
+
+#### 8.2.2 步骤2：端到端测试（3天）
+**测试内容：**
+- 完整的优化流程测试
+- 实际模型优化效果测试
+- 性能基准测试
+
+**测试实现：**
+```python
+# tests/integration/test_end_to_end.py
+import pytest
+import torch
+import torch.nn as nn
+import time
+from ngo.core.torch_integration import NGOBackend
+
+class TestEndToEnd:
+    
+    def test_model_optimization_pipeline(self):
+        """测试完整的模型优化流程"""
+        # 创建测试模型
+        model = self._create_complex_model()
+        
+        # 创建输入数据
+        example_inputs = torch.randn(1, 3, 224, 224)
+        
+        # 原始模型性能
+        start_time = time.time()
+        original_output = model(example_inputs)
+        original_time = time.time() - start_time
+        
+        # 使用NGO优化
+        ngo_backend = NGOBackend()
+        optimized_model = ngo_backend.compile(model, example_inputs)
+        
+        # 优化后模型性能
+        start_time = time.time()
+        optimized_output = optimized_model(example_inputs)
+        optimized_time = time.time() - start_time
+        
+        # 验证优化效果
+        assert optimized_time < original_time * 1.1  # 允许10%的性能波动
+        assert torch.allclose(original_output, optimized_output, atol=1e-5)
+    
+    def _create_complex_model(self):
+        """创建复杂测试模型"""
+        class ComplexModel(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.conv1 = nn.Conv2d(3, 64, 3, padding=1)
+                self.bn1 = nn.BatchNorm2d(64)
+                self.conv2 = nn.Conv2d(64, 128, 3, padding=1)
+                self.bn2 = nn.BatchNorm2d(128)
+                self.conv3 = nn.Conv2d(128, 256, 3, padding=1)
+                self.bn3 = nn.BatchNorm2d(256)
+                self.relu = nn.ReLU()
+                self.avgpool = nn.AdaptiveAvgPool2d((1, 1))
+                self.fc = nn.Linear(256, 1000)
+            
+            def forward(self, x):
+                x = self.relu(self.bn1(self.conv1(x)))
+                x = self.relu(self.bn2(self.conv2(x)))
+                x = self.relu(self.bn3(self.conv3(x)))
+                x = self.avgpool(x)
+                x = x.view(x.size(0), -1)
+                x = self.fc(x)
+                return x
+        
+        return ComplexModel()
+```
+
+**验证命令：**
+```bash
+python -m pytest tests/integration/test_end_to_end.py -v
+```
+
+#### 8.2.3 步骤3：性能基准测试（2天）
+**测试内容：**
+- 性能基准测试框架
+- 多模型性能对比
+- 优化效果量化分析
+
+**测试实现：**
+```python
+# tests/integration/test_performance_benchmark.py
+import pytest
+import torch
+import torch.nn as nn
+import time
+import statistics
+from ngo.core.torch_integration import NGOBackend
+
+class TestPerformanceBenchmark:
+    
+    def test_optimization_performance_improvement(self):
+        """测试优化性能提升"""
+        models = [
+            self._create_resnet_like_model(),
+            self._create_densenet_like_model(),
+            self._create_mobilenet_like_model()
+        ]
+        
+        ngo_backend = NGOBackend()
+        results = []
+        
+        for model in models:
+            # 测试原始模型
+            original_time = self._benchmark_model(model, iterations=100)
+            
+            # 测试优化模型
+            example_inputs = torch.randn(1, 3, 224, 224)
+            optimized_model = ngo_backend.compile(model, example_inputs)
+            optimized_time = self._benchmark_model(optimized_model, iterations=100)
+            
+            # 计算性能提升
+            speedup = original_time / optimized_time
+            results.append({
+                'model': model.__class__.__name__,
+                'original_time': original_time,
+                'optimized_time': optimized_time,
+                'speedup': speedup
+            })
+        
+        # 验证性能提升
+        avg_speedup = statistics.mean([r['speedup'] for r in results])
+        assert avg_speedup > 1.0, f"平均加速比应该大于1.0，实际为{avg_speedup}"
+    
+    def _benchmark_model(self, model, iterations=100):
+        """模型性能基准测试"""
+        model.eval()
+        example_inputs = torch.randn(1, 3, 224, 224)
+        
+        # 预热
+        for _ in range(10):
+            with torch.no_grad():
+                _ = model(example_inputs)
+        
+        # 正式测试
+        times = []
+        for _ in range(iterations):
+            start_time = time.time()
+            with torch.no_grad():
+                _ = model(example_inputs)
+            times.append(time.time() - start_time)
+        
+        return statistics.mean(times)
+    
+    def _create_resnet_like_model(self):
+        """创建ResNet风格模型"""
+        class ResNetLike(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.conv1 = nn.Conv2d(3, 64, 7, stride=2, padding=3)
+                self.bn1 = nn.BatchNorm2d(64)
+                self.relu = nn.ReLU()
+                self.maxpool = nn.MaxPool2d(3, stride=2, padding=1)
+                
+                self.layer1 = self._make_layer(64, 64, 2)
+                self.layer2 = self._make_layer(64, 128, 2, stride=2)
+                self.layer3 = self._make_layer(128, 256, 2, stride=2)
+                
+                self.avgpool = nn.AdaptiveAvgPool2d((1, 1))
+                self.fc = nn.Linear(256, 1000)
+            
+            def _make_layer(self, in_channels, out_channels, blocks, stride=1):
+                layers = []
+                layers.append(nn.Conv2d(in_channels, out_channels, 3, stride=stride, padding=1))
+                layers.append(nn.BatchNorm2d(out_channels))
+                layers.append(nn.ReLU())
+                
+                for _ in range(1, blocks):
+                    layers.append(nn.Conv2d(out_channels, out_channels, 3, padding=1))
+                    layers.append(nn.BatchNorm2d(out_channels))
+                    layers.append(nn.ReLU())
+                
+                return nn.Sequential(*layers)
+            
+            def forward(self, x):
+                x = self.conv1(x)
+                x = self.bn1(x)
+                x = self.relu(x)
+                x = self.maxpool(x)
+                
+                x = self.layer1(x)
+                x = self.layer2(x)
+                x = self.layer3(x)
+                
+                x = self.avgpool(x)
+                x = x.view(x.size(0), -1)
+                x = self.fc(x)
+                return x
+        
+        return ResNetLike()
+    
+    def _create_densenet_like_model(self):
+        """创建DenseNet风格模型"""
+        class DenseNetLike(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.conv1 = nn.Conv2d(3, 64, 7, stride=2, padding=3)
+                self.bn1 = nn.BatchNorm2d(64)
+                self.relu = nn.ReLU()
+                self.maxpool = nn.MaxPool2d(3, stride=2, padding=1)
+                
+                self.dense1 = self._make_dense_block(64, 32, 4)
+                self.trans1 = self._make_transition(64 + 32*4, 128)
+                self.dense2 = self._make_dense_block(128, 32, 4)
+                self.trans2 = self._make_transition(128 + 32*4, 256)
+                
+                self.avgpool = nn.AdaptiveAvgPool2d((1, 1))
+                self.fc = nn.Linear(256, 1000)
+            
+            def _make_dense_block(self, in_channels, growth_rate, num_layers):
+                layers = []
+                for i in range(num_layers):
+                    layers.append(nn.Conv2d(in_channels + i * growth_rate, growth_rate, 3, padding=1))
+                    layers.append(nn.BatchNorm2d(growth_rate))
+                    layers.append(nn.ReLU())
+                return nn.Sequential(*layers)
+            
+            def _make_transition(self, in_channels, out_channels):
+                return nn.Sequential(
+                    nn.Conv2d(in_channels, out_channels, 1),
+                    nn.BatchNorm2d(out_channels),
+                    nn.ReLU(),
+                    nn.AvgPool2d(2, stride=2)
+                )
+            
+            def forward(self, x):
+                x = self.conv1(x)
+                x = self.bn1(x)
+                x = self.relu(x)
+                x = self.maxpool(x)
+                
+                x = self.dense1(x)
+                x = self.trans1(x)
+                x = self.dense2(x)
+                x = self.trans2(x)
+                
+                x = self.avgpool(x)
+                x = x.view(x.size(0), -1)
+                x = self.fc(x)
+                return x
+        
+        return DenseNetLike()
+    
+    def _create_mobilenet_like_model(self):
+        """创建MobileNet风格模型"""
+        class MobileNetLike(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.conv1 = nn.Conv2d(3, 32, 3, stride=2, padding=1)
+                self.bn1 = nn.BatchNorm2d(32)
+                self.relu = nn.ReLU()
+                
+                self.dwconv1 = nn.Conv2d(32, 32, 3, padding=1, groups=32)
+                self.bn2 = nn.BatchNorm2d(32)
+                self.pwconv1 = nn.Conv2d(32, 64, 1)
+                self.bn3 = nn.BatchNorm2d(64)
+                
+                self.dwconv2 = nn.Conv2d(64, 64, 3, stride=2, padding=1, groups=64)
+                self.bn4 = nn.BatchNorm2d(64)
+                self.pwconv2 = nn.Conv2d(64, 128, 1)
+                self.bn5 = nn.BatchNorm2d(128)
+                
+                self.avgpool = nn.AdaptiveAvgPool2d((1, 1))
+                self.fc = nn.Linear(128, 1000)
+            
+            def forward(self, x):
+                x = self.relu(self.bn1(self.conv1(x)))
+                
+                x = self.relu(self.bn2(self.dwconv1(x)))
+                x = self.relu(self.bn3(self.pwconv1(x)))
+                
+                x = self.relu(self.bn4(self.dwconv2(x)))
+                x = self.relu(self.bn5(self.pwconv2(x)))
+                
+                x = self.avgpool(x)
+                x = x.view(x.size(0), -1)
+                x = self.fc(x)
+                return x
+        
+        return MobileNetLike()
+```
+
+**验证命令：**
+```bash
+python -m pytest tests/integration/test_performance_benchmark.py -v
+```
+
+### 8.3 验收标准
+- [ ] 所有集成测试通过
+- [ ] 端到端测试通过
+- [ ] 性能基准测试通过
+- [ ] 测试覆盖率≥85%
+- [ ] 性能提升≥10%
+
+## 9. 开发里程碑和时间规划
+
+
+### 9.1 开发里程碑
+
+#### 里程碑1：核心框架完成（第1-2周）
+- [ ] 基础架构设计
+- [ ] 配置管理系统
+- [ ] 组件注册系统
+- [ ] 执行引擎
+- [ ] TorchInductor集成
+
+#### 里程碑2：Pass系统完成（第3-4周）
+- [ ] Pass基类设计
+- [ ] Pass管理器
+- [ ] 常用Pass实现
+- [ ] Pass系统测试
+
+#### 里程碑3：Pattern系统完成（第5-6周）
+- [ ] 多策略Pattern基类设计
+- [ ] 策略模式架构实现
+- [ ] Pattern管理器（支持多策略）
+- [ ] 常用多策略Pattern实现
+- [ ] Pattern系统测试
+
+#### 里程碑4：相似度系统完成（第7-8周）
+- [ ] 图特征提取器
+- [ ] 相似度计算引擎
+- [ ] 大规模图匹配优化
+- [ ] 子结构管理器
+- [ ] 相似度系统测试
+
+#### 里程碑5：工具类系统完成（第9周）
+- [ ] 图操作工具开发
+- [ ] 可视化工具开发
+- [ ] 性能指标工具开发
+- [ ] 日志工具开发
+- [ ] 性能分析工具开发
+- [ ] 工具类系统测试
+
+#### 里程碑6：集成测试完成（第10-11周）
+- [ ] 组件集成测试
+- [ ] 端到端测试
+- [ ] 性能基准测试
+- [ ] 文档完善
+
+### 9.2 时间规划
+
+| 阶段            | 开始时间 | 结束时间 | 持续时间 | 负责人   |
+| --------------- | -------- | -------- | -------- | -------- |
+| 核心框架开发    | 第1周    | 第2周    | 2周      | 开发团队 |
+| Pass系统开发    | 第3周    | 第4周    | 2周      | 开发团队 |
+| Pattern系统开发 | 第5周    | 第6周    | 2周      | 开发团队 |
+| 相似度系统开发  | 第7周    | 第8周    | 2周      | 开发团队 |
+| 工具类系统开发  | 第9周    | 第9周    | 1周      | 开发团队 |
+| 集成测试        | 第10周   | 第11周   | 2周      | 测试团队 |
+| 文档和部署      | 第11周   | 第11周   | 1周      | 开发团队 |
+
+### 9.3 风险管理
+
+#### 风险1：TorchInductor兼容性问题
+- **风险等级**：高
+- **影响**：可能导致集成失败
+- **应对策略**：
+  - 深入研究TorchInductor源码
+  - 建立兼容性测试套件
+  - 准备备用集成方案
+
+#### 风险2：大规模图匹配性能问题
+- **风险等级**：中
+- **影响**：可能导致优化时间过长
+- **应对策略**：
+  - 优化匹配算法
+  - 实现并行处理
+  - 设置合理的匹配阈值
+
+#### 风险3：优化结果正确性保证
+- **风险等级**：高
+- **影响**：可能导致模型功能异常
+- **应对策略**：
+  - 实现严格的验证机制
+  - 建立完善的测试用例
+  - 支持优化结果的回滚
+
 
 ## 10. 部署和使用指南
 
@@ -3956,11 +3942,11 @@ stats.sort_stats('cumulative')
 stats.print_stats(10)
 ```
 
-## 8.6 示例代码实现
+## 11. 示例代码实现
 
-本节提供了完整的示例代码，展示了如何使用NGO框架进行各种图优化任务。这些示例涵盖了基础使用、高级优化、模型适配和可视化等方面，为开发者提供了实用的参考实现。所有示例都使用了8.5节中实现的工具类，展示了工具类的实际应用场景。
+本节提供了完整的示例代码，展示了如何使用NGO框架进行各种图优化任务。这些示例涵盖了基础使用、高级优化、模型适配和可视化等方面，为开发者提供了实用的参考实现。所有示例都使用了第7节中实现的工具类，展示了工具类的实际应用场景。
 
-### 8.6.1 基础使用示例
+### 11.1 基础使用示例
 
 #### 基本图优化示例
 ```python
@@ -4103,7 +4089,7 @@ if __name__ == "__main__":
     main()
 ```
 
-### 8.6.2 高级优化示例
+### 11.2 高级优化示例
 
 #### Pattern匹配和替换示例
 ```python
@@ -4355,7 +4341,7 @@ if __name__ == "__main__":
     compare_optimization()
 ```
 
-### 8.6.3 模型适配示例
+### 11.3 模型适配示例
 
 #### 推荐模型适配示例
 ```python
@@ -4501,7 +4487,7 @@ if __name__ == "__main__":
     train_dlrm_model()
 ```
 
-### 8.6.4 可视化示例
+### 11.4 可视化示例
 
 #### 图可视化示例
 ```python
@@ -4622,7 +4608,7 @@ if __name__ == "__main__":
     visualize_performance_metrics()
 ```
 
-## 11. 总结
+## 12. 总结
 
 本开发计划提供了NGO项目的详细开发指南，涵盖了从需求分析到部署使用的完整流程。每个开发步骤都包含具体的实现指导、验证方式和验收标准，确保开发过程的规范性和可验证性。
 
