@@ -567,7 +567,11 @@ void MapperBase::FreeOverFlowedEntries()
 FkvState MapperBase::PutKeyValue(uint64_t key, uint64_t& value, EmbCache::NetHashBucket *buck,
     const std::function<BeforePutFuncState()>& beforePutFunc)
 {
-        /* try 8192 times */
+    if (buck == nullptr) {
+        ock::ExternalLogger::PrintLog(ock::LogLevel::ERROR, "buck pointer is null, cannot allocate new bucket");
+        return FkvState::FKV_FAIL;
+    }
+    /* try 8192 times */
     for (uint16_t i = 0; i < 8192; i++) {
         /* loop all buckets linked */
         while (buck != nullptr) {
