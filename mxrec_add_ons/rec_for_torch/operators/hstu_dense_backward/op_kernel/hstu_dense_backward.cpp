@@ -26,7 +26,7 @@ extern "C" __global__ __aicore__ void hstu_dense_backward(
     GM_ADDR qGrad, GM_ADDR kGrad, GM_ADDR vGrad, GM_ADDR attnBiasGrad,
     GM_ADDR workspace, GM_ADDR tiling)
 {
-    HstuDenseBackward::Args args{grad, q, k, v, mask, attnBias,  qGrad, kGrad, vGrad, attnBiasGrad, workspace, tiling};
+    HstuDenseBackward::Args args{grad, q, k, v, mask, attnBias, numContext, numTarget, qGrad, kGrad, vGrad, attnBiasGrad, workspace, tiling};
 
     if (TILING_KEY_IS(5)) {
         HstuDenseBackward::HstuDenseBackwardJaggedKernel<float> kernel;
