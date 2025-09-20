@@ -264,9 +264,9 @@ class TestHstuAutogradJagged:
         bias.retain_grad()
 
         if enable_bias:
-            output = torch.ops.mxrec.hstu_dense(q, k, v, mask, bias, mask_type, max_seq_len, silu_scale, seq_offset)
+            output = torch.ops.mxrec.hstu_jagged(q, k, v, mask, bias, mask_type, max_seq_len, silu_scale, seq_offset)
         else:
-            output = torch.ops.mxrec.hstu_dense(q, k, v, mask, None, mask_type, max_seq_len, silu_scale, seq_offset)
+            output = torch.ops.mxrec.hstu_jagged(q, k, v, mask, None, mask_type, max_seq_len, silu_scale, seq_offset)
 
         torch.npu.synchronize()
 
