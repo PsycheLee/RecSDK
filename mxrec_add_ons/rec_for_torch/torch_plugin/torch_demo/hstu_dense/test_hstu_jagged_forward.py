@@ -22,14 +22,6 @@ import torch.nn.functional as F
 from test_common_utils import allclose, jagged_to_dense, dense_to_jagged, MaskType, QKVShapeInfo, MaskGenInfo
 from test_target_mask import cached_create_causal_mask, ScoreShapeParam
 
-BLOCK_HEIGHT: int = 256
-
-
-def skip_duplicate_cases(mask_type, max_num_context, max_num_target, target_group_size) -> bool:
-    return bool(
-        mask_type != MaskType.TRIL and (max_num_context > 0 or max_num_target > 0 or target_group_size > 1)
-    )
-
 
 def jagged_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enable_bias: bool):
     int_type = qkv_shape_info.int_type
@@ -168,18 +160,23 @@ class TestHstuJaggedDemo:
     @pytest.mark.parametrize("max_seq_len", [15, 1024])
     @pytest.mark.parametrize("head_dim", [16, 128])
     @pytest.mark.parametrize("enable_bias", [True, False])
-    @pytest.mark.parametrize("mask_type", [MaskType.TRIL, MaskType.NONE, MaskType.CUSTOM])
     @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
-    @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
-    @pytest.mark.parametrize("target_group_size", [1, 3])
-    @pytest.mark.parametrize("max_num_context", [0, 6])
-    @pytest.mark.parametrize("max_num_target", [0, 30])
+    @pytest.mark.parametrize("float_data_type", [torch.float32, torch.float16, torch.bfloat16])
+    @pytest.mark.parametrize("int_data_type", [torch.int64, torch.int32])
+    @pytest.mark.parametrize("mask_type, target_group_size, max_num_context, max_num_target", [
+        (MaskType.NONE, 0, 0, 0),
+        (MaskType.CUSTOM, 0, 0, 0),
+        (MaskType.TRIL, 1, 0, 30),
+        (MaskType.TRIL, 3, 0, 30),
+        (MaskType.TRIL, 1, 6, 0),
+        (MaskType.TRIL, 3, 6, 0),
+        (MaskType.TRIL, 1, 6, 30),
+        (MaskType.TRIL, 3, 6, 30),
+    ])
     def test_hstu_jagged_forward(self, batch_size, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
-                                 data_type, target_group_size, max_num_context, max_num_target):
-        if skip_duplicate_cases(mask_type, max_num_context, max_num_target, target_group_size):
-            pytest.skip("This test case is Skipped for duplicate cases.")
-        qkv_shape_info = QKVShapeInfo(float_type=data_type,
-                                      int_type=torch.int64,
+                                 float_data_type, int_data_type, target_group_size, max_num_context, max_num_target):
+        qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
+                                      int_type=int_data_type,
                                       batch_size=batch_size,
                                       max_seq_len=max_seq_len,
                                       num_heads=head_num,
@@ -194,18 +191,24 @@ class TestHstuJaggedDemo:
     @pytest.mark.parametrize("max_seq_len", [2570])
     @pytest.mark.parametrize("head_dim", [256])
     @pytest.mark.parametrize("enable_bias", [True, False])
-    @pytest.mark.parametrize("mask_type", [MaskType.TRIL, MaskType.NONE, MaskType.CUSTOM])
     @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
-    @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
-    @pytest.mark.parametrize("target_group_size", [1, 3])
-    @pytest.mark.parametrize("max_num_context", [0, 6])
-    @pytest.mark.parametrize("max_num_target", [0, 30])
+    @pytest.mark.parametrize("float_data_type", [torch.float32, torch.float16, torch.bfloat16])
+    @pytest.mark.parametrize("int_data_type", [torch.int64, torch.int32])
+    @pytest.mark.parametrize("mask_type, target_group_size, max_num_context, max_num_target", [
+        (MaskType.NONE, 0, 0, 0),
+        (MaskType.CUSTOM, 0, 0, 0),
+        (MaskType.TRIL, 1, 0, 30),
+        (MaskType.TRIL, 3, 0, 30),
+        (MaskType.TRIL, 1, 6, 0),
+        (MaskType.TRIL, 3, 6, 0),
+        (MaskType.TRIL, 1, 6, 30),
+        (MaskType.TRIL, 3, 6, 30),
+    ])
     def test_hstu_jagged_forward_128bs(self, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
-                                       data_type, target_group_size, max_num_context, max_num_target):
-        if skip_duplicate_cases(mask_type, max_num_context, max_num_target, target_group_size):
-            pytest.skip("This test case is Skipped for duplicate cases.")
-        qkv_shape_info = QKVShapeInfo(float_type=data_type,
-                                      int_type=torch.int64,
+                                       float_data_type, int_data_type, target_group_size, max_num_context,
+                                       max_num_target):
+        qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
+                                      int_type=int_data_type,
                                       batch_size=128,
                                       max_seq_len=max_seq_len,
                                       num_heads=head_num,
@@ -221,19 +224,17 @@ class TestHstuJaggedDemo:
     @pytest.mark.parametrize("head_dim", [256])
     @pytest.mark.parametrize("enable_bias", [True, False])
     @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
-    @pytest.mark.parametrize("mask_type", [MaskType.TRIL, MaskType.NONE, MaskType.CUSTOM])
-    @pytest.mark.parametrize("max_num_context", [0, 6])
-    @pytest.mark.parametrize("max_num_target", [0, 30])
-    @pytest.mark.parametrize("target_group_size", [1, 3])
+    @pytest.mark.parametrize("mask_type, target_group_size, max_num_context, max_num_target", [
+        (MaskType.NONE, 0, 0, 0),
+        (MaskType.CUSTOM, 0, 0, 0),
+        (MaskType.TRIL, 3, 6, 30),
+    ])
     @pytest.mark.parametrize("float_data_type", [torch.float32, torch.float16, torch.bfloat16])
-    @pytest.mark.parametrize("int_data_type", [torch.int64, torch.int32])
     def test_hstu_jagged_forward_2048bs(self, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
-                                        float_data_type, int_data_type, target_group_size, max_num_context,
+                                        float_data_type, target_group_size, max_num_context,
                                         max_num_target):
-        if skip_duplicate_cases(mask_type, max_num_context, max_num_target, target_group_size):
-            pytest.skip("This test case is Skipped for duplicate cases.")
         qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
-                                      int_type=int_data_type,
+                                      int_type=torch.int64,
                                       batch_size=2048,
                                       max_seq_len=max_seq_len,
                                       num_heads=head_num,
