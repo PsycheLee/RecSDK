@@ -411,6 +411,8 @@ python -m pytest tests/core/test_engine.py -v
 import torch
 from torch._inductor.compile import compile
 from typing import Any, Dict, Optional
+from ngo.core.registry import PassRegistry, PatternRegistry
+from ngo.core.engine import OptimizationEngine
 
 class NGOBackend:
     """NGO TorchInductor后端"""
@@ -420,12 +422,20 @@ class NGOBackend:
         self._setup_components()
     
     def _setup_components(self):
-        """设置优化组件"""
-        # 这里将注册具体的Pass和Pattern组件
-        pass
+        """设置优化组件 - 自动注册所有装饰器标记的组件"""
+        # 导入时自动注册所有pass和pattern
+        from ngo.passes import *  # 触发装饰器注册
+        from ngo.patterns import *  # 触发装饰器注册
+        
+        # 从注册表获取所有组件
+        for pass_class in PassRegistry.get_all_passes():
+            self.engine.pass_manager.register_pass(pass_class)
+        
+        for pattern_class in PatternRegistry.get_all_patterns():
+            self.engine.pattern_manager.register_pattern(pattern_class)
     
     def compile(self, model: torch.nn.Module, example_inputs: Any, **kwargs) -> Any:
-        """编译模型"""
+        """编译模型 - 作为torch.compile的后端"""
         # 首先执行NGO优化
         optimized_model = self.engine.execute(model)
         
@@ -433,10 +443,13 @@ class NGOBackend:
         return compile(optimized_model, example_inputs, **kwargs)
 
 def register_ngo_backend():
-    """注册NGO后端"""
+    """注册NGO后端到torch.compile"""
     torch._inductor.compile.register_backend_for_device(
-        "ascend", NGOBackend
+        "ngo", NGOBackend
     )
+
+# 自动注册后端
+register_ngo_backend()
 ```
 
 **验证方式：**
@@ -3519,8 +3532,7 @@ class TestEndToEnd:
         original_time = time.time() - start_time
         
         # 使用NGO优化
-        ngo_backend = NGOBackend()
-        optimized_model = ngo_backend.compile(model, example_inputs)
+        optimized_model = torch.compile(model, backend="ngo")
         
         # 优化后模型性能
         start_time = time.time()
@@ -3589,7 +3601,6 @@ class TestPerformanceBenchmark:
             self._create_mobilenet_like_model()
         ]
         
-        ngo_backend = NGOBackend()
         results = []
         
         for model in models:
@@ -3598,7 +3609,7 @@ class TestPerformanceBenchmark:
             
             # 测试优化模型
             example_inputs = torch.randn(1, 3, 224, 224)
-            optimized_model = ngo_backend.compile(model, example_inputs)
+            optimized_model = torch.compile(model, backend="ngo")
             optimized_time = self._benchmark_model(optimized_model, iterations=100)
             
             # 计算性能提升
@@ -3832,20 +3843,23 @@ model = nn.Sequential(
     nn.ReLU()
 )
 
-# 使用NGO优化
-ngo_backend = NGOBackend()
+# 使用torch.compile与NGO后端
 example_inputs = torch.randn(1, 3, 224, 224)
-optimized_model = ngo_backend.compile(model, example_inputs)
+optimized_model = torch.compile(model, backend="ngo")
 
 # 使用优化后的模型
 output = optimized_model(example_inputs)
 ```
 
-#### 10.2.2 自定义Pass
+#### 10.2.2 装饰器注册机制
 ```python
 from ngo.passes.base import BasePass
-from torch.fx import GraphModule
+from ngo.patterns.base import BasePattern, BaseStrategy
+from ngo.core.registry import register_pass, register_pattern, register_strategy
+from torch.fx import GraphModule, Graph
 
+# 使用装饰器注册Pass
+@register_pass(priority=50)
 class CustomPass(BasePass):
     def __init__(self):
         super().__init__("CustomPass", priority=50)
@@ -3854,16 +3868,8 @@ class CustomPass(BasePass):
         # 实现自定义优化逻辑
         return graph_module
 
-# 注册自定义Pass
-pass_manager = PassManager()
-pass_manager.register_pass(CustomPass)
-```
-
-#### 10.2.3 自定义Pattern（支持多策略）
-```python
-from ngo.patterns.base import BasePattern, BaseStrategy
-from torch.fx import Graph
-
+# 使用装饰器注册Strategy
+@register_strategy(priority=100)
 class CustomStrategy(BaseStrategy):
     def __init__(self):
         super().__init__("CustomStrategy")
@@ -3884,6 +3890,8 @@ class CustomStrategy(BaseStrategy):
             pass
         return graph
 
+# 使用装饰器注册Pattern
+@register_pattern(priority=100)
 class CustomPattern(BasePattern):
     def __init__(self):
         super().__init__("CustomPattern", priority=100)
@@ -3896,14 +3904,145 @@ class CustomPattern(BasePattern):
         # 实现自定义验证逻辑
         return True
 
-# 注册自定义Pattern和策略
-pattern_manager = PatternManager()
-pattern_manager.register_pattern(CustomPattern)
-pattern_manager.register_strategy(CustomStrategy)
+# 导入NGOBackend时自动注册所有装饰器标记的组件
+from ngo.core.torch_integration import NGOBackend  # 这里会自动注册所有pass和pattern
+```
 
-# 创建Pattern实例并配置策略
-custom_pattern = pattern_manager.create_pattern_instance("CustomPattern")
-pattern_manager.add_strategy_to_pattern("CustomPattern", "CustomStrategy")
+#### 10.2.4 装饰器注册机制实现
+```python
+# ngo/core/registry.py
+"""
+装饰器注册机制实现
+支持自动注册Pass、Pattern和Strategy
+"""
+
+from typing import Dict, List, Type, Any
+from functools import wraps
+
+class PassRegistry:
+    """Pass注册表"""
+    _passes: Dict[str, Type] = {}
+    
+    @classmethod
+    def register(cls, name: str, pass_class: Type, priority: int = 50):
+        """注册Pass类"""
+        cls._passes[name] = {
+            'class': pass_class,
+            'priority': priority
+        }
+    
+    @classmethod
+    def get_all_passes(cls) -> List[Type]:
+        """获取所有注册的Pass类"""
+        return [info['class'] for info in cls._passes.values()]
+    
+    @classmethod
+    def get_pass_by_name(cls, name: str) -> Type:
+        """根据名称获取Pass类"""
+        return cls._passes.get(name, {}).get('class')
+
+class PatternRegistry:
+    """Pattern注册表"""
+    _patterns: Dict[str, Type] = {}
+    
+    @classmethod
+    def register(cls, name: str, pattern_class: Type, priority: int = 50):
+        """注册Pattern类"""
+        cls._patterns[name] = {
+            'class': pattern_class,
+            'priority': priority
+        }
+    
+    @classmethod
+    def get_all_patterns(cls) -> List[Type]:
+        """获取所有注册的Pattern类"""
+        return [info['class'] for info in cls._patterns.values()]
+
+class StrategyRegistry:
+    """Strategy注册表"""
+    _strategies: Dict[str, Type] = {}
+    
+    @classmethod
+    def register(cls, name: str, strategy_class: Type, priority: int = 50):
+        """注册Strategy类"""
+        cls._strategies[name] = {
+            'class': strategy_class,
+            'priority': priority
+        }
+    
+    @classmethod
+    def get_all_strategies(cls) -> List[Type]:
+        """获取所有注册的Strategy类"""
+        return [info['class'] for info in cls._strategies.values()]
+
+# 装饰器函数
+def register_pass(priority: int = 50):
+    """Pass注册装饰器"""
+    def decorator(pass_class):
+        name = pass_class.__name__
+        PassRegistry.register(name, pass_class, priority)
+        return pass_class
+    return decorator
+
+def register_pattern(priority: int = 50):
+    """Pattern注册装饰器"""
+    def decorator(pattern_class):
+        name = pattern_class.__name__
+        PatternRegistry.register(name, pattern_class, priority)
+        return pattern_class
+    return decorator
+
+def register_strategy(priority: int = 50):
+    """Strategy注册装饰器"""
+    def decorator(strategy_class):
+        name = strategy_class.__name__
+        StrategyRegistry.register(name, strategy_class, priority)
+        return strategy_class
+    return decorator
+```
+
+#### 10.2.3 使用torch.compile的高级配置
+```python
+import torch
+import torch.nn as nn
+from ngo.core.torch_integration import NGOBackend
+
+# 创建复杂模型
+class ComplexModel(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.conv1 = nn.Conv2d(3, 64, 3, padding=1)
+        self.bn1 = nn.BatchNorm2d(64)
+        self.conv2 = nn.Conv2d(64, 128, 3, padding=1)
+        self.bn2 = nn.BatchNorm2d(128)
+        self.fc = nn.Linear(128, 10)
+    
+    def forward(self, x):
+        x = torch.relu(self.bn1(self.conv1(x)))
+        x = torch.relu(self.bn2(self.conv2(x)))
+        x = torch.adaptive_avg_pool2d(x, (1, 1))
+        x = x.view(x.size(0), -1)
+        x = self.fc(x)
+        return x
+
+# 使用torch.compile配置NGO后端
+model = ComplexModel()
+example_inputs = torch.randn(1, 3, 224, 224)
+
+# 配置编译选项
+compiled_model = torch.compile(
+    model, 
+    backend="ngo",
+    mode="max-autotune",  # 最大优化模式
+    options={
+        "ngo.enable_verification": True,
+        "ngo.fallback_to_original": True,
+        "ngo.max_execution_time": 300
+    }
+)
+
+# 使用优化后的模型
+output = compiled_model(example_inputs)
 ```
 
 ### 10.3 监控和调试
@@ -3958,7 +4097,7 @@ stats.print_stats(10)
 
 import torch
 import torch.nn as nn
-from ngo.core.optimizer import NGOOptimizer
+from ngo.core.torch_integration import NGOBackend  # 导入时自动注册所有pass和pattern
 from ngo.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -3981,12 +4120,9 @@ def main():
     # 创建模型
     model = SimpleModel()
     
-    # 创建优化器
-    optimizer = NGOOptimizer()
-    
-    # 编译模型
+    # 使用torch.compile与NGO后端
     logger.info("开始编译模型...")
-    compiled_model = optimizer.compile(model)
+    compiled_model = torch.compile(model, backend="ngo")
     
     # 测试推理
     input_data = torch.randn(1, 10)
@@ -4012,19 +4148,24 @@ if __name__ == "__main__":
 import torch
 import torch.nn as nn
 from torch.fx import Graph, Node
-from ngo.core.pass_manager import PassManager, Pass
+from ngo.passes.base import BasePass
+from ngo.core.registry import register_pass
+from ngo.core.torch_integration import NGOBackend  # 导入时自动注册所有pass和pattern
 from ngo.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
-class ReLUConvFusionPass(Pass):
+# 使用装饰器注册自定义Pass
+@register_pass(priority=50)
+class ReLUConvFusionPass(BasePass):
     """ReLU-Conv融合Pass"""
     
     def __init__(self):
-        super().__init__("relu_conv_fusion")
+        super().__init__("relu_conv_fusion", priority=50)
     
-    def run(self, graph: Graph) -> bool:
+    def apply(self, graph_module) -> bool:
         """执行Pass"""
+        graph = graph_module.graph
         modified = False
         
         # 遍历所有节点
@@ -4068,21 +4209,16 @@ def main():
         nn.ReLU()
     )
     
-    # 创建Pass管理器
-    pass_manager = PassManager()
-    
-    # 注册自定义Pass
-    pass_manager.register_pass(ReLUConvFusionPass())
-    
-    # 创建优化器
-    from ngo.core.optimizer import NGOOptimizer
-    optimizer = NGOOptimizer()
-    optimizer.pass_manager = pass_manager
-    
-    # 编译模型
+    # 使用torch.compile与NGO后端（自动包含注册的Pass）
     logger.info("开始编译模型...")
-    compiled_model = optimizer.compile(model)
+    compiled_model = torch.compile(model, backend="ngo")
     
+    # 测试推理
+    input_data = torch.randn(1, 3, 224, 224)
+    with torch.no_grad():
+        output = compiled_model(input_data)
+    
+    logger.info(f"输出形状: {output.shape}")
     logger.info("自定义Pass编译完成!")
 
 if __name__ == "__main__":
@@ -4101,25 +4237,31 @@ Pattern匹配示例
 
 import torch
 import torch.nn as nn
-from torch.fx import GraphModule
-from ngo.pattern.matcher import PatternMatcher
-from ngo.pattern.replacer import PatternReplacer
+from torch.fx import GraphModule, Graph, Node
+from ngo.patterns.base import BasePattern, BaseStrategy
+from ngo.core.registry import register_pattern, register_strategy
+from ngo.core.torch_integration import NGOBackend  # 导入时自动注册所有pass和pattern
 from ngo.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
-class AttentionPattern:
-    """注意力机制Pattern"""
+# 使用装饰器注册注意力策略
+@register_strategy(priority=100)
+class AttentionStrategy(BaseStrategy):
+    """注意力机制策略"""
     
     def __init__(self):
-        self.pattern_name = "attention"
+        super().__init__("attention_strategy")
     
-    def match(self, graph: GraphModule) -> list:
+    def get_priority(self) -> int:
+        return 100
+    
+    def match(self, graph: Graph) -> List[Dict[str, Node]]:
         """匹配注意力模式"""
         matches = []
         
         # 查找QKV计算模式
-        for node in graph.graph.nodes:
+        for node in graph.nodes:
             if (node.op == 'call_function' and 
                 node.target.__name__ == 'linear'):
                 
@@ -4134,36 +4276,31 @@ class AttentionPattern:
         
         return matches
     
+    def replace(self, graph: Graph, matches: List[Dict[str, Node]]) -> Graph:
+        """替换注意力计算为优化版本"""
+        for match in matches:
+            qkv_node = match['qkv_node']
+            attention_node = match['attention_node']
+            
+            # 创建优化后的注意力节点
+            with graph.inserting_after(attention_node):
+                optimized_node = graph.call_function(
+                    self.optimized_attention,
+                    (qkv_node.args[0],),
+                    attention_node.kwargs
+                )
+                
+                # 替换原始节点
+                attention_node.replace_all_uses_with(optimized_node)
+                graph.erase_node(attention_node)
+        
+        return graph
+    
     def _is_attention_computation(self, node) -> bool:
         """判断是否为注意力计算"""
         # 简化的注意力计算检测
         return (node.op == 'call_function' and 
                 'attention' in node.target.__name__.lower())
-
-class AttentionReplacer:
-    """注意力替换器"""
-    
-    def __init__(self):
-        self.replacer_name = "attention_replacer"
-    
-    def replace(self, graph: GraphModule, match: dict) -> bool:
-        """替换注意力计算为优化版本"""
-        qkv_node = match['qkv_node']
-        attention_node = match['attention_node']
-        
-        # 创建优化后的注意力节点
-        with graph.graph.inserting_after(attention_node):
-            optimized_node = graph.graph.call_function(
-                self.optimized_attention,
-                (qkv_node.args[0],),
-                attention_node.kwargs
-            )
-            
-            # 替换原始节点
-            attention_node.replace_all_uses_with(optimized_node)
-            graph.graph.erase_node(attention_node)
-        
-        return True
     
     def optimized_attention(self, x, **kwargs):
         """优化后的注意力函数"""
@@ -4172,6 +4309,23 @@ class AttentionReplacer:
         return torch.nn.functional.scaled_dot_product_attention(
             x, x, x, **kwargs
         )
+
+# 使用装饰器注册注意力Pattern
+@register_pattern(priority=100)
+class AttentionPattern(BasePattern):
+    """注意力机制Pattern"""
+    
+    def __init__(self):
+        super().__init__("attention_pattern", priority=100)
+        
+        # 添加策略
+        self.add_strategy(AttentionStrategy())
+    
+    def validate_replacement(self, original_graph: Graph, 
+                           optimized_graph: Graph) -> bool:
+        """验证替换结果"""
+        # 实现自定义验证逻辑
+        return True
 
 def main():
     # 创建测试模型
@@ -4196,23 +4350,9 @@ def main():
     
     model = AttentionModel()
     
-    # 创建Pattern匹配器
-    matcher = PatternMatcher()
-    matcher.register_pattern(AttentionPattern())
-    
-    # 创建替换器
-    replacer = PatternReplacer()
-    replacer.register_replacer(AttentionReplacer())
-    
-    # 创建优化器
-    from ngo.core.optimizer import NGOOptimizer
-    optimizer = NGOOptimizer()
-    optimizer.pattern_matcher = matcher
-    optimizer.pattern_replacer = replacer
-    
-    # 编译模型
+    # 使用torch.compile与NGO后端（自动包含注册的Pattern）
     logger.info("开始编译模型...")
-    compiled_model = optimizer.compile(model)
+    compiled_model = torch.compile(model, backend="ngo")
     
     # 测试推理
     input_data = torch.randn(1, 128, 512)
@@ -4324,8 +4464,7 @@ def compare_optimization():
     
     # 优化模型
     logger.info("=== 优化模型性能 ===")
-    optimizer = NGOOptimizer()
-    optimized_model = optimizer.compile(model)
+    optimized_model = torch.compile(model, backend="ngo")
     optimized_metrics = run_benchmark(optimized_model, input_data)
     
     # 比较结果
@@ -4456,7 +4595,7 @@ def train_dlrm_model():
     
     # 编译模型
     logger.info("编译DLRM模型...")
-    compiled_model = optimizer.compile(model)
+    compiled_model = torch.compile(model, backend="ngo")
     
     # 准备数据
     categorical_features, numerical_features, labels = prepare_dlrm_data()
@@ -4555,7 +4694,7 @@ def visualize_computation_graph():
     
     # 生成优化前后对比图
     logger.info("生成优化前后对比图...")
-    optimized_model = optimizer.compile(model)
+    optimized_model = torch.compile(model, backend="ngo")
     
     # 保存可视化结果
     comparison_path = visualizer.create_comparison_graph(
