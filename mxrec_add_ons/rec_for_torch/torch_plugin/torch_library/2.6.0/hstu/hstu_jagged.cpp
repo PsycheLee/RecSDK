@@ -47,8 +47,8 @@ at::Tensor hstu_jagged_forward_impl_npu(
     auto maskNpu = c10::value_or_else(mask, [] {return at::Tensor(); });
 
     auto _zeros = at::zeros({batchsize}, acSeqOffset.options());
-    auto acNumContext = numContext.value_or(_zeros);
-    auto acNumTarget = numTarget.value_or(_zeros);
+    auto acNumContext = numContext.value_or(_zeros).to(torch::kInt64);
+    auto acNumTarget = numTarget.value_or(_zeros).to(torch::kInt64);
     auto acTargetGroupSize = targetGroupSize.value_or(0);
 
     TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "MaxSeqLen check failed");
