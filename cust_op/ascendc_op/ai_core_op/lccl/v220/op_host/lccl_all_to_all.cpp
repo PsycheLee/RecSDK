@@ -46,9 +46,7 @@ namespace optiling {
             rank, rankSize),
             return ge::GRAPH_FAILED
         )
-        if (rank < 0 || rank >= rankSize) {
-            return ge::GRAPH_FAILED;
-        }
+
         tiling.set_rank(rank);
         tiling.set_rankSize(rankSize);
 
