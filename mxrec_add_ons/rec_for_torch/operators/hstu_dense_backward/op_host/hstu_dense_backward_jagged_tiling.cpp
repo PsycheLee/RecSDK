@@ -162,8 +162,7 @@ ge::graphStatus GetJaggedAttrsInfo(const gert::RuntimeAttrs *attrs, HstuDenseBac
     const auto targetGroupSizePtr = attrs->GetAttrPointer<int32_t>(INDEX_T::INDEX_5);
     if (targetGroupSizePtr != nullptr) {
         tiling.set_targetGroupSize(*targetGroupSizePtr);
-    }
-    else {
+    } else {
         tiling.set_targetGroupSize(0);
     }
 
