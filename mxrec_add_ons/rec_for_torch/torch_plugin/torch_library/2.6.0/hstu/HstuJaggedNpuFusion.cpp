@@ -121,11 +121,14 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
     auto acAttnBias = attnBias.value_or(at::Tensor());
     auto acMask = mask.value_or(at::Tensor());
     auto acNumContext = numContext.value_or(at::Tensor());
-    if (acNumContext.defined())
+    if (acNumContext.defined()) {
         acNumContext = acNumContext.to(torch::kInt64);
+    }
     auto acNumTarget = numTarget.value_or(at::Tensor());
-    if (acNumTarget.defined())
+    if (acNumTarget.defined()) {
         acNumTarget = acNumTarget.to(torch::kInt64);
+    }
+
     auto acTargetGroupSize = targetGroupSize.value_or(0);
 
     auto denseGrad = grad.contiguous();
