@@ -83,7 +83,7 @@ def jagged_data_gen(
 
     if mask_type == 0:
         if num_context is None and num_target is None:
-            mask = torch.tril(torch.ones(batch_size, num_heads, max_seq_len, max_seq_len), diagonal=1)
+            mask = torch.tril(torch.ones(batch_size, num_heads, max_seq_len, max_seq_len))
         else:
             mask = torch.zeros(batch_size, num_heads, max_seq_len, max_seq_len)
             for sample_id, seq_len in enumerate(seq_lens):
