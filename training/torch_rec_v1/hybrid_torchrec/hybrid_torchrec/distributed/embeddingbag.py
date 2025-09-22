@@ -18,6 +18,7 @@ from torch.autograd.profiler import record_function
 from torch.distributed._tensor import DTensor
 from torch.nn.parallel import DistributedDataParallel
 
+import hybrid_torchrec
 from hybrid_torchrec.distributed.embedding_types import kjt_list_to_device
 from hybrid_torchrec.distributed.sharding.hybrid_rw_sharding import (
     HybridRwPooledEmbeddingSharding,
@@ -44,6 +45,8 @@ from torchrec.distributed.embeddingbag import (
     EmbeddingBagCollectionAwaitable,
     VariableBatchEmbeddingBagCollectionAwaitable,
 )
+if not hybrid_torchrec.IS_TORCH_REC_120:
+    from torchrec.distributed.embeddingbag import create_sharding_infos_by_sharding
 from torchrec.distributed.sharding.dp_sharding import DpPooledEmbeddingSharding
 from torchrec.distributed.shards_wrapper import LocalShardsWrapper
 from torchrec.distributed.types import (
@@ -204,8 +207,12 @@ class HybridShardedEmbeddingBagCollection(
         self._optim: CombinedOptimizer = CombinedOptimizer(optims)
 
     def _init_embedding_shardings(self, device, fused_params, module, table_name_to_parameter_sharding):
-        sharding_type_to_sharding_infos = self.create_grouped_sharding_infos(module, table_name_to_parameter_sharding,
-                                                                             "embedding_bags.", fused_params, )
+        create_sharding_params = (module, table_name_to_parameter_sharding, "embedding_bags.", fused_params)
+        if hybrid_torchrec.IS_TORCH_REC_120:
+            sharding_type_to_sharding_infos = self.create_grouped_sharding_infos(*create_sharding_params)
+        else:
+            # adapt for torchrec 1.1.0
+            sharding_type_to_sharding_infos = create_sharding_infos_by_sharding(*create_sharding_params)
         self._embedding_shardings: List[
             EmbeddingSharding[
                 EmbeddingShardingContext,

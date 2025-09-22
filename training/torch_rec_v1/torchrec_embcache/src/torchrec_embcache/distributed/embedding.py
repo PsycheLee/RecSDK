@@ -32,6 +32,7 @@ from fbgemm_gpu.split_table_batched_embeddings_ops_training import (
     SplitTableBatchedEmbeddingBagsCodegen,
 )
 
+from hybrid_torchrec import IS_TORCH_REC_120
 from hybrid_torchrec.modules.ids_process import IdsMapper
 from hybrid_torchrec.modules.ids_process import HashMapBase
 from hybrid_torchrec.distributed.sharding.post_input_dist import (
@@ -72,6 +73,8 @@ from torchrec.distributed.embedding import (
     pad_vbe_kjt_lengths,
     get_ec_index_dedup,
 )
+if not IS_TORCH_REC_120:
+    from torchrec.distributed.embedding import create_sharding_infos_by_sharding
 from torchrec.distributed.embedding_sharding import (
     EmbeddingSharding,
     EmbeddingShardingInfo,
@@ -355,12 +358,12 @@ class EmbCacheShardedEmbeddingCollection(ShardedEmbeddingCollection):
         )
         self._env = npu_env
         self._use_index_dedup: bool = use_index_dedup or get_ec_index_dedup()
-
-        self.sharding_type_to_sharding_infos = self.create_grouped_sharding_infos(
-            module,
-            table_name_to_parameter_sharding,
-            fused_params,
-        )
+        create_sharding_params = (module, table_name_to_parameter_sharding, fused_params)
+        if IS_TORCH_REC_120:
+            self.sharding_type_to_sharding_infos = self.create_grouped_sharding_infos(*create_sharding_params)
+        else:
+            # adapt for torchrec 1.1.0
+            self.sharding_type_to_sharding_infos = create_sharding_infos_by_sharding(*create_sharding_params)
         self.table2hashmap: Dict[str, HashMapBase] = self.create_table2hashmap(module)
         self._enable_admit = any(
             hasattr(emb_config, "admit_and_evict_config")

@@ -21,6 +21,7 @@ from fbgemm_gpu.split_embedding_configs import EmbOptimType
 from fbgemm_gpu.split_table_batched_embeddings_ops_training import (
     SplitTableBatchedEmbeddingBagsCodegen,
 )
+from hybrid_torchrec import IS_TORCH_REC_120
 from hybrid_torchrec.distributed.embeddingbag import (
     _apply_mean_pooling,
     _create_mean_pooling_divisor,
@@ -99,7 +100,8 @@ from torchrec.distributed.embeddingbag import (
     EmbeddingBagCollectionContext,
     EmbeddingBagCollectionAwaitable,
 )
-
+if not IS_TORCH_REC_120:
+    from torchrec.distributed.embeddingbag import create_sharding_infos_by_sharding
 
 logger: logging.Logger = logging.getLogger(__name__)
 
@@ -389,12 +391,12 @@ class EmbCacheShardedEmbeddingBagCollection(ShardedEmbeddingBagCollection):
         # output parameters as DTensor in state dict
         self._output_dtensor: bool = npu_env.output_dtensor
 
-        self.sharding_type_to_sharding_infos = self.create_grouped_sharding_infos(
-            module,
-            table_name_to_parameter_sharding,
-            "embedding_bags.",
-            fused_params,
-        )
+        create_sharding_params = (module, table_name_to_parameter_sharding, "embedding_bags.", fused_params)
+        if IS_TORCH_REC_120:
+            self.sharding_type_to_sharding_infos = self.create_grouped_sharding_infos(*create_sharding_params)
+        else:
+            # adapt for torchrec 1.1.0
+            self.sharding_type_to_sharding_infos = create_sharding_infos_by_sharding(*create_sharding_params)
         self._sharding_types: List[str] = list(
             self.sharding_type_to_sharding_infos.keys()
         )
