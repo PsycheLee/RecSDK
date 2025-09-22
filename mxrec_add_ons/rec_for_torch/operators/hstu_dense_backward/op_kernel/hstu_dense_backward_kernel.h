@@ -873,7 +873,7 @@ public:
                 auto args = this->taskInfo[taskId % COMPUTE_PIPE_NUM];
                 this->blockMaskParams[taskId % COMPUTE_PIPE_NUM] = {
                     (uint32_t) rowId, (uint32_t)colId, (uint32_t)seqLen, this->blockHeight,
-                    this->numContext,     this->numTarget, this->targetGroupSize,    1};
+                    GetNumContext(batchId),  GetNumTarget(batchId), this->targetGroupSize,    1};
                 if (IfMask(maskType, MaskType::MASK_TRIL) &&
                     this->blockMaskParams[taskId % COMPUTE_PIPE_NUM].NoComputation()) {
                     continue;
