@@ -172,11 +172,16 @@ class TestHstuJaggedDemo:
         num_target,
         target_group_size,
     ):
+        batch_size = len(seq_offset) - 1
         grad_npu = grad.to(f"npu:{device_id}")
         q_npu = q.to(f"npu:{device_id}")
         k_npu = k.to(f"npu:{device_id}")
         v_npu = v.to(f"npu:{device_id}")
         seq_offset = torch.LongTensor(seq_offset).to(f"npu:{device_id}")
+        if (num_context is not None):
+            num_context = torch.LongTensor([num_context for _ in range(batch_size)]).to(f"npu:{device_id}")
+        if (num_target is not None):
+            num_target = torch.LongTensor([num_target for _ in range(batch_size)]).to(f"npu:{device_id}")
         bias_npu = bias.to(f"npu:{device_id}")
 
         mask_npu = None
