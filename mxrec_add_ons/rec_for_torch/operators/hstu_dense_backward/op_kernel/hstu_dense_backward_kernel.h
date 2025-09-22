@@ -814,7 +814,6 @@ public:
             colLine = colLine > blockHeight ? blockHeight : colLine;
 
             for (int64_t rowId = 0; rowId < rowBlockNum; rowId++) {
-                auto args = this->taskInfo[taskId % COMPUTE_PIPE_NUM];
                 this->blockMaskParams[taskId % COMPUTE_PIPE_NUM] = {
                     static_cast<uint32_t>(rowId), static_cast<uint32_t>(colId), static_cast<uint32_t>(seqLen), this->blockHeight,
                     GetNumContext(batchId),  GetNumTarget(batchId), this->targetGroupSize,    1};
@@ -872,7 +871,6 @@ public:
             rowLine = rowLine > blockHeight ? blockHeight : rowLine;
 
             for (int64_t colId = 0; colId < colBlockNum; colId++) {
-                auto args = this->taskInfo[taskId % COMPUTE_PIPE_NUM];
                 this->blockMaskParams[taskId % COMPUTE_PIPE_NUM] = {
                     static_cast<uint32_t>(rowId), static_cast<uint32_t>(colId), static_cast<uint32_t>(seqLen), this->blockHeight,
                     GetNumContext(batchId),  GetNumTarget(batchId), this->targetGroupSize,    1};
