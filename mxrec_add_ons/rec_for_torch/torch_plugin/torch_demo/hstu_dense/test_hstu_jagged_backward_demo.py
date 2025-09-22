@@ -39,7 +39,7 @@ def cached_create_causal_mask(param: ScoreShapeParam) -> torch.Tensor:
         raise ValueError("param.num_target should be < 512")
     if os.path.exists(cached_file):
         mask = torch.tril(torch.ones(param.seq_len, param.seq_len))
-        mask[: param.num_context, : param.seq_len - param.num_target] = 1
+        mask[: param.num_context, :param.seq_len - param.num_target] = 1
         if param.num_target > 0:
             target_mask = torch.load(cached_file)
             mask[-param.num_target :, -param.num_target :] = target_mask[: param.num_target, : param.num_target]
@@ -50,7 +50,7 @@ def cached_create_causal_mask(param: ScoreShapeParam) -> torch.Tensor:
         _param.num_target = MAX_NUM_TARGET
         mask = compute_target_mask_each_block_concat(_param, use_npu=False)
         torch.save(mask[-MAX_NUM_TARGET:, -MAX_NUM_TARGET:], cached_file)
-        return mask[: param.seq_len, : param.seq_len]
+        return mask[: param.seq_len, :param.seq_len]
 
 
 def jagged_data_gen(

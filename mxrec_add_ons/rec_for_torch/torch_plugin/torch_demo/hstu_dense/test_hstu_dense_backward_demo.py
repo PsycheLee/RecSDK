@@ -54,6 +54,7 @@ def generate_tensor(batch_size, max_seq_len, num_heads, attention_dim, mask_type
 
 torch.npu.set_device(device_id)
 
+
 class TestHstuNormalDemo:
     @staticmethod
     def golden_op_exec(
@@ -124,27 +125,11 @@ class TestHstuNormalDemo:
     ):
         if enable_bias:
             q_grad, k_grad, v_grad, attn_bias_grad = torch.ops.mxrec.hstu_dense_backward(
-                grad,
-                q,
-                k,
-                v,
-                mask,
-                bias,
-                mask_type,
-                max_seq_len,
-                silu_scale
+                grad, q, k, v, mask, bias, mask_type, max_seq_len, silu_scale
             )
         else:
             q_grad, k_grad, v_grad, attn_bias_grad = torch.ops.mxrec.hstu_dense_backward(
-                grad,
-                q,
-                k,
-                v,
-                mask,
-                None,
-                mask_type,
-                max_seq_len,
-                silu_scale
+                grad, q, k, v, mask, None, mask_type, max_seq_len, silu_scale
             )
 
         torch.npu.synchronize()
