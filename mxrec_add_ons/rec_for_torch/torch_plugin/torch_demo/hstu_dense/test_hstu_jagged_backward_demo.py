@@ -200,8 +200,8 @@ class TestHstuJaggedDemo:
                 max_seq_len,
                 silu_scale,
                 seq_offset,
-                None,
-                None,
+                num_context,
+                num_target,
                 target_group_size,
             )
         else:
@@ -216,8 +216,8 @@ class TestHstuJaggedDemo:
                 max_seq_len,
                 silu_scale,
                 seq_offset,
-                None,
-                None,
+                num_context,
+                num_target,
                 target_group_size,
             )
 
