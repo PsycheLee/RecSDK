@@ -26,6 +26,7 @@ See the License for the specific language governing permissions and
 #include <future>
 #include <memory>
 
+#include "common_func/common_func.h"
 #include "error/error.h"
 #include "log/logger.h"
 
@@ -37,7 +38,7 @@ public:
     {
         if (num == 0) {
             auto error = Error(ModuleName::M_UTILS, ErrorType::INVALID_ARGUMENT,
-                                   StringFormat("ThreadPool size must be greater than 0"));
+                            StringFormat("ThreadPool size must be greater than 0"));
             LOG_ERROR(error.ToString());
             throw std::invalid_argument(error.ToString());
         }
