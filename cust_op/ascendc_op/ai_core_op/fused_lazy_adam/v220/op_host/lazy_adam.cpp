@@ -71,7 +71,8 @@ static ge::graphStatus LazyAdamTilingFunc(gert::TilingContext* context)
     float beta1 = *attrs->GetAttrPointer<float>(0);
     float beta2 = *attrs->GetAttrPointer<float>(1);
     float epsilon = *attrs->GetAttrPointer<float>(2);
-    if (epsilon == 0) {
+    if (std::abs(epsilon) < 1e-8) {
+        printf("epsilon is zero\n");
         return ge::GRAPH_FAILED;
     }
 
