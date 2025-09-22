@@ -41,8 +41,9 @@ public:
                 for (auto& n : nodes) {
                     delete n;
                     n = nullptr;
-                } 
-                throw std::runtime_error("Memory allocation failed: possible insufficient memory or maxRange too large.");
+                }
+                throw std::runtime_error(
+                    "Memory allocation failed: possible insufficient memory or maxRange too large.");
             }
         }
         head->next = tail;
