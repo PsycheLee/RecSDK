@@ -42,8 +42,10 @@ at::Tensor hstu_jagged_forward_impl_npu(
     auto denseV = v.contiguous();
     auto denseBias = c10::value_or_else(attnBias, [] {return at::Tensor(); });
     auto maskNpu = c10::value_or_else(mask, [] {return at::Tensor(); });
-    auto acNumContext = c10::value_or_else(numContext, [] {return at::zeros({batchsize}, acSeqOffset.options()); });
-    auto acNumTarget = c10::value_or_else(numTarget, [] {return at::zeros({batchsize}, acSeqOffset.options()); });
+
+    auto _zeros = at::zeros({batchsize}, acSeqOffset.options());
+    auto acNumContext = numContext.value_or(_zeros);
+    auto acNumTarget = numTarget.value_or(_zeros);
     auto acTargetGroupSize = targetGroupSize.value_or(0);
 
     TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "MaxSeqLen check failed");
