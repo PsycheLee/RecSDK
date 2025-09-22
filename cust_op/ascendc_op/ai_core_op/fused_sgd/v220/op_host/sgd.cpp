@@ -134,14 +134,14 @@ static ge::graphStatus TilingCore(gert::TilingContext* context, SgdTilingData &t
     return ge::GRAPH_SUCCESS;
 }
 
-static ge::graphStatus CheckTilingDataValid(gert::TilingContext* context, SgdTilingData &tilingData)
+static ge::graphStatus CheckTilingDataValid(SgdTilingData &tilingData)
 {
     constexpr uint32_t ASCENDC_ONE_BLK_SIZE = 32;
     constexpr uint32_t UB_BUFFER_SIZE = 2;
     constexpr uint32_t GRADIENT_INDEX = 0;
     constexpr uint32_t INDICES_INDEX = 1;
-    constexpr int DTYPE_GRADIENT_SIZE = ge::GetSizeByDataType((context->GetInputDataType(GRADIENT_INDEX)));
-    constexpr int DTYPE_INDICES_SIZE = ge::GetSizeByDataType(context->GetInputDataType(INDICES_INDEX));
+    constexpr uint32_t DTYPE_GRADIENT_SIZE = 4;
+    constexpr uint32_t DTYPE_INDICES_SIZE = 4;
     constexpr uint32_t DTYPE_GRADIENT_DATA_BLOCK = ASCENDC_ONE_BLK_SIZE / DTYPE_GRADIENT_SIZE;
     constexpr uint32_t DTYPE_INDICES_DATA_BLOCK = ASCENDC_ONE_BLK_SIZE / DTYPE_INDICES_SIZE;
 
@@ -157,6 +157,7 @@ static ge::graphStatus CheckTilingDataValid(gert::TilingContext* context, SgdTil
         printf("LoopBs is zero\n");
         return ge::GRAPH_FAILED;
     }
+    return ge::GRAPH_SUCCESS;
 }
 
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
@@ -178,7 +179,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         return ge::GRAPH_FAILED;
     }
 
-    if (CheckTilingDataValid(context, tilingData) != ge::GRAPH_SUCCESS) {
+    if (CheckTilingDataValid(tilingData) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
     tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
