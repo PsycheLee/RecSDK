@@ -38,7 +38,7 @@ public:
     {
         if (num == 0) {
             auto error = Error(ModuleName::M_UTILS, ErrorType::INVALID_ARGUMENT,
-                            StringFormat("ThreadPool size must be greater than 0"));
+                               StringFormat("ThreadPool size must be greater than 0"));
             LOG_ERROR(error.ToString());
             throw std::invalid_argument(error.ToString());
         }
