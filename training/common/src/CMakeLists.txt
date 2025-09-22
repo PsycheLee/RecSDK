@@ -15,6 +15,7 @@
 
 cmake_minimum_required(VERSION 3.20)
 project(MxRec LANGUAGES CXX)
+
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_SKIP_RPATH TRUE)
 
