@@ -42,7 +42,7 @@ def cached_create_causal_mask(param: ScoreShapeParam) -> torch.Tensor:
         mask[: param.num_context, :param.seq_len - param.num_target] = 1
         if param.num_target > 0:
             target_mask = torch.load(cached_file)
-            mask[-param.num_target :, -param.num_target :] = target_mask[: param.num_target, : param.num_target]
+            mask[-param.num_target:, -param.num_target:] = target_mask[: param.num_target, : param.num_target]
         return mask
     else:
         _param = deepcopy(param)
@@ -119,7 +119,7 @@ class TestHstuJaggedDemo:
 
         offset = 0
         for batch_id, seq_len in enumerate(seq_lens):
-            dense_tensor[batch_id, :seq_len, :, :] = jagged_tensor[offset : offset + seq_len, :, :]
+            dense_tensor[batch_id, :seq_len, :, :] = jagged_tensor[offset: offset + seq_len, :, :]
             offset = offset + seq_len
 
         return dense_tensor
@@ -130,7 +130,7 @@ class TestHstuJaggedDemo:
 
         offset = 0
         for batch_id, seq_len in enumerate(seq_lens):
-            tensor[offset : offset + seq_len, :, :] = dense_tensor[batch_id, 0:seq_len, :, :]
+            tensor[offset: offset + seq_len, :, :] = dense_tensor[batch_id, 0:seq_len, :, :]
             offset = offset + seq_len
 
         return tensor
