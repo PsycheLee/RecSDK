@@ -8,140 +8,140 @@
                 "name": "q",
                 "param_type": "required",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "fp32", "fp16", "bf16", "fp32", "fp16", "bf16"
+                    "fp32", "fp16", "bf16"
                 ]
             },
             {
                 "name": "k",
                 "param_type": "required",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                   "fp32", "fp16", "bf16", "fp32", "fp16", "bf16"
+                   "fp32", "fp16", "bf16"
                 ]
             },
             {
                 "name": "v",
                 "param_type": "required",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "fp32", "fp16", "bf16", "fp32", "fp16", "bf16"
+                    "fp32", "fp16", "bf16"
                 ]
             },
             {
                 "name": "mask",
                 "param_type": "optional",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "fp32", "fp16", "bf16", "fp32", "fp16", "bf16"
+                    "fp32", "fp16", "bf16"
                 ]
             },
             {
                 "name": "attn_bias",
                 "param_type": "optional",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "fp32", "fp16", "bf16", "fp32", "fp16", "bf16"
+                    "fp32", "fp16", "bf16"
                 ]
             },
             {
                 "name": "seq_offset_q",
                 "param_type": "optional",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "int64", "int64", "int64", "int32", "int32", "int32"
+                    "int64", "int64", "int64"
                 ]
             },
             {
                 "name": "seq_offset_k",
                 "param_type": "optional",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "int64", "int64", "int64", "int32", "int32", "int32"
+                    "int64", "int64", "int64"
                 ]
             },
             {
                 "name": "seq_offset_t",
                 "param_type": "optional",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "int64", "int64", "int64", "int32", "int32", "int32"
+                    "int64", "int64", "int64"
                 ]
             },
             {
                 "name": "kv_cache",
                 "param_type": "optional",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "fp32", "fp16", "bf16", "fp32", "fp16", "bf16"
+                    "fp32", "fp16", "bf16"
                 ]
             },
             {
                 "name": "page_offsets",
                 "param_type": "optional",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "int64", "int64", "int64", "int32", "int32", "int32"
+                    "int64", "int64", "int64"
                 ]
             },
             {
                 "name": "page_ids",
                 "param_type": "optional",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "int64", "int64", "int64", "int32", "int32", "int32"
+                    "int64", "int64", "int64"
                 ]
             },
             {
                 "name": "last_page_len",
                 "param_type": "optional",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "int64", "int64", "int64", "int32", "int32", "int32"
+                    "int64", "int64", "int64"
                 ]
             },
             {
                 "name": "num_context",
                 "param_type": "optional",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "int64", "int64", "int64", "int32", "int32", "int32"
+                    "int64", "int64", "int64"
                 ]
             },
             {
                 "name": "num_target",
                 "param_type": "optional",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "int64", "int64", "int64", "int32", "int32", "int32"
+                    "int64", "int64", "int64"
                 ]
             }
         ],
@@ -150,10 +150,10 @@
                 "name": "attn_output",
                 "param_type": "required",
                 "format": [
-                    "ND", "ND", "ND", "ND", "ND", "ND"
+                    "ND", "ND", "ND"
                 ],
                 "type": [
-                    "fp32", "fp16", "bf16", "fp32", "fp16", "bf16"
+                    "fp32", "fp16", "bf16"
                 ]
             }
         ],

@@ -162,7 +162,7 @@ class TestHstuJaggedDemo:
     @pytest.mark.parametrize("enable_bias", [True, False])
     @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
     @pytest.mark.parametrize("float_data_type", [torch.float32, torch.float16, torch.bfloat16])
-    @pytest.mark.parametrize("int_data_type", [torch.int64, torch.int32])
+    @pytest.mark.parametrize("int_data_type", [torch.int64])
     @pytest.mark.parametrize("mask_type, target_group_size, max_num_context, max_num_target", [
         (MaskType.NONE, 0, 0, 0),
         (MaskType.CUSTOM, 0, 0, 0),
@@ -193,7 +193,7 @@ class TestHstuJaggedDemo:
     @pytest.mark.parametrize("enable_bias", [True, False])
     @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
     @pytest.mark.parametrize("float_data_type", [torch.float32, torch.float16, torch.bfloat16])
-    @pytest.mark.parametrize("int_data_type", [torch.int64, torch.int32])
+    @pytest.mark.parametrize("int_data_type", [torch.int64])
     @pytest.mark.parametrize("mask_type, target_group_size, max_num_context, max_num_target", [
         (MaskType.NONE, 0, 0, 0),
         (MaskType.CUSTOM, 0, 0, 0),
