@@ -209,10 +209,6 @@ int LcalComm::Init()
     } else {
         socketExchange_ = new LcalSockExchange(rank_, rankSize_, rankList_);
     }
-    if (socketExchange_ == nullptr) {
-        ASD_LOG(ERROR) << "Failed to allocate memory for LcalSockExchange";
-        return LCAL_ERROR_INTERNAL;
-    }
     int ret = GatherDevId();
     if (ret != LCAL_SUCCESS) {
         ASD_LOG(ERROR) << "init context failed! ret: " << ret;
