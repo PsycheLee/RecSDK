@@ -780,7 +780,7 @@ public:
         }
     }
 
-    __aicore__ inline int64_t GetNumContext(int64_t batchId) 
+    __aicore__ inline int64_t GetNumContext(int64_t batchId)
     {
         if (enableContextMask) {
             return numContextGt.GetValue(batchId);
@@ -788,7 +788,7 @@ public:
         return 0;
     }
 
-    __aicore__ inline int64_t GetNumTarget(int64_t batchId) 
+    __aicore__ inline int64_t GetNumTarget(int64_t batchId)
     {
         if (enableTargetMask) {
             return numTargetGt.GetValue(batchId);
