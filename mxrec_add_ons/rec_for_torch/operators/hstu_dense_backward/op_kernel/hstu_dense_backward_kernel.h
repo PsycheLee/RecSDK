@@ -788,8 +788,8 @@ public:
     }
 
     __aicore__ inline int64_t GetNumTarget(int64_t batchId) {
-        if (enableNumTarget) {
-            return NumTarget.GetValue(batchId);
+        if (enableTargetMask) {
+            return numTargetGt.GetValue(batchId);
         }
         return 0;
     }
@@ -985,7 +985,6 @@ public:
     int32_t enableContextMask;
     int32_t enableTargetMask;
     float siluScale;
-    int32_t targetGroupSize;
 
     int32_t isNormal;
     uint32_t aivNum;

@@ -500,7 +500,7 @@ public:
 
                 this->blockMaskParams[taskId % COMPUTE_PIPE_NUM] = {
                     (uint32_t)rowId, (uint32_t)colId, (uint32_t)args.curSeqLen, this->blockHeight,
-                    GetNumContext(args.batchId),  GetNumTarget(args.batchId), this->targetGroupSize,    1};
+                    this->GetNumContext(args.batchId),  this->GetNumTarget(args.batchId), this->targetGroupSize,    1};
 
                 BlockMaskParams& maskinfo = this->blockMaskParams[taskId % COMPUTE_PIPE_NUM];
                 if (IfMask(this->maskType, MaskType::MASK_TRIL) && maskinfo.NoComputation()) {
