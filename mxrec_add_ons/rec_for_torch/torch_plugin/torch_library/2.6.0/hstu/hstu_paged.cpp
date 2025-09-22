@@ -110,6 +110,6 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
 {
-    m.impl("hstu_paged", &hstu_paged_forward_impl_npu);
+    m.impl("hstu_paged", TORCH_FN(hstu_paged_forward_impl_npu));
 }
 }

@@ -85,21 +85,21 @@ at::Tensor hstu_deltaq_forward_impl_npu(const at::Tensor& q,
 
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
-    m.def("hstu_jagged(Tensor q, "
-          "            Tensor k, "
-          "            Tensor v, "
-          "            Tensor? mask=None, "
-          "            Tensor? attn_bias=None, "
-          "            int mask_type=0, "
-          "            int max_seq_len=0, "
-          "            int max_seq_len_k=0, "
-          "            float silu_scale=0.0, "
-          "            Tensor seq_offset=None, "
-          "            Tensor seq_offset_k=None) -> Tensor");
+    m.def("hstu_jagged.delta(Tensor q, "
+          "                  Tensor k, "
+          "                  Tensor v, "
+          "                  Tensor? mask=None, "
+          "                  Tensor? attn_bias=None, "
+          "                  int mask_type=0, "
+          "                  int max_seq_len=0, "
+          "                  int max_seq_len_k=0, "
+          "                  float silu_scale=0.0, "
+          "                  Tensor seq_offset=None, "
+          "                  Tensor seq_offset_k=None) -> Tensor");
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
 {
-    m.impl("hstu_jagged", &hstu_deltaq_forward_impl_npu);
+    m.impl("hstu_jagged.delta", TORCH_FN(hstu_deltaq_forward_impl_npu));
 }
 }  // namespace hstu

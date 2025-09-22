@@ -182,7 +182,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
 
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
-    m.def("hstu_jagged(Tensor q, "
+    m.def("hstu_jagged.equal(Tensor q, "
           "            Tensor k, "
           "            Tensor v, "
           "            Tensor? mask=None, "
@@ -194,7 +194,7 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "            Tensor? num_context=None, "
           "            Tensor? num_target=None, "
           "            int? target_group_size=0) -> Tensor");
-    m.def("hstu_jagged_backward(Tensor grad, "
+    m.def("hstu_jagged_backward.equal(Tensor grad, "
           "                     Tensor q, "
           "                     Tensor k, "
           "                     Tensor v, "
@@ -211,8 +211,8 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
 {
-    m.impl("hstu_jagged", &hstu_jagged_forward_impl_npu);
-    m.impl("hstu_jagged_backward", &hstu_jagged_backward_impl_npu);
+    m.impl("hstu_jagged.equal", TORCH_FN(hstu_jagged_forward_impl_npu));
+    m.impl("hstu_jagged_backward.equal", TORCH_FN(hstu_jagged_backward_impl_npu));
 }
 
 class HstuJaggedNpuFusion : public torch::autograd::Function<HstuJaggedNpuFusion> {
@@ -302,6 +302,6 @@ at::Tensor hstu_jagged_autograd(const at::Tensor& q,
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
 {
-    m.impl("hstu_jagged", &hstu_jagged_autograd);
+    m.impl("hstu_jagged.equal", TORCH_FN(hstu_jagged_autograd));
 }
 }
