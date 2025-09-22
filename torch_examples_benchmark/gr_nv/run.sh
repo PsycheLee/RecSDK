@@ -18,7 +18,6 @@ export LD_PRELOAD=/usr/lib64/libgomp.so.1
 export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
 export CUDA_DEVICE_MAX_CONNECTIONS=1
 
-
 RECSYS_DIR=$(realpath ../)
 HSTU_DIR=$RECSYS_DIR/hstu
 # 根据实际情况设置python引用路径
@@ -63,14 +62,11 @@ export EMB_MEMORY_POOL_SIZE=102400
 # thread number for parallel_for
 export OMP_NUM_THREADS=1 #x86下设置1，arm下设置2
 
-
 export SPARSE_OPTIM_NUM=1
 export ENABLE_GLOBAL_UNIQUE=0
 # ENABLE_FAST_HASHMAP=false时,默认适用unordered_map
 export ENABLE_FAST_HASHMAP=1
 export ENABLE_PARALLEL_GLOBAL_UNIQUE=1 #x86下设置1，arm下设置2
-
-
 
 #---------------------------------------------
 # ec related

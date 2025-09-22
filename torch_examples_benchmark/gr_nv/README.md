@@ -16,7 +16,6 @@ pip3 install gin-config
 
 2. 参考 https://gitcode.com/Ascend/MindSpeed/tree/core_r0.8.0 安装 MindSpeed 和 Megatron-LM
 
-
 ## 运行环境准备
 
 请参考：https://gitcode.com/Ascend/RecSDK/tree/develop/torch_examples/README.md
