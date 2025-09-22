@@ -34,15 +34,16 @@ at::Tensor hstu_jagged_forward_impl_npu(
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
     auto acSeqOffset = seqOffset;
-    TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
+    auto batchsize = acSeqOffset.size(0);
+    TORCH_CHECK(batchsize >= CONST_2, "acSeqOffset params error should have at least two element.");
 
     auto denseQ = q.contiguous();
     auto denseK = k.contiguous();
     auto denseV = v.contiguous();
     auto denseBias = c10::value_or_else(attnBias, [] {return at::Tensor(); });
     auto maskNpu = c10::value_or_else(mask, [] {return at::Tensor(); });
-    auto acNumContext = c10::value_or_else(numContext, [] {return at::Tensor(); });
-    auto acNumTarget = c10::value_or_else(numTarget, [] {return at::Tensor(); });
+    auto acNumContext = c10::value_or_else(numContext, [] {return at::zeros({batchsize}, acSeqOffset.options()); });
+    auto acNumTarget = c10::value_or_else(numTarget, [] {return at::zeros({batchsize}, acSeqOffset.options()); });
     auto acTargetGroupSize = targetGroupSize.value_or(0);
 
     TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "MaxSeqLen check failed");
@@ -181,12 +182,31 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
 
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
-    m.def("hstu_jagged(Tensor q, Tensor k, Tensor v, Tensor? mask=None, Tensor? attnBias=None, \
-           int maskType=0, int maxSeqLen=0, float siluScale=0.0, Tensor seqOffset=None, \
-           Tensor? numContext=None, Tensor? numTarget=None, int? targetGroupSize=0) -> Tensor");
-    m.def("hstu_jagged_backward(Tensor grad, Tensor q, Tensor k, Tensor v, Tensor? mask=None, Tensor? attnBias=None, \
-           int maskType=0, int maxSeqLen=0, float siluScale=0.0, Tensor seqOffset=None, Tensor? numContext=None, \
-           Tensor? numTarget=None, int? targetGroupSize=0) -> (Tensor, Tensor, Tensor, Tensor)");
+    m.def("hstu_jagged(Tensor q, "
+          "            Tensor k, "
+          "            Tensor v, "
+          "            Tensor? mask=None, "
+          "            Tensor? attn_bias=None, "
+          "            int mask_type=0, "
+          "            int max_seq_len=0, "
+          "            float silu_scale=0.0, "
+          "            Tensor seq_offset=None, "
+          "            Tensor? num_context=None, "
+          "            Tensor? num_target=None, "
+          "            int? target_group_size=0) -> Tensor");
+    m.def("hstu_jagged_backward(Tensor grad, "
+          "                     Tensor q, "
+          "                     Tensor k, "
+          "                     Tensor v, "
+          "                     Tensor? mask=None, "
+          "                     Tensor? attn_bias=None, "
+          "                     int mask_type=0, "
+          "                     int max_seq_len=0, "
+          "                     float silu_scale=0.0, "
+          "                     Tensor seq_offset=None, "
+          "                     Tensor? num_context=None, "
+          "                     Tensor? num_target=None, "
+          "                     int? target_group_size=0) -> (Tensor, Tensor, Tensor, Tensor)");
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
