@@ -17,6 +17,7 @@ limitations under the License.
 
 #include <cstdint>
 #include <vector>
+#include <stdexcept>
 
 namespace EmbCache {
 
@@ -34,7 +35,16 @@ public:
     {
         nodes.resize(maxRange);
         for (auto &node : nodes) {
-            node = new Node(NODE_DEFAULT_VALUE);
+            try {
+                node = new Node(NODE_DEFAULT_VALUE);
+            } catch (const std::bad_alloc& e) {
+                for (auto& n : nodes) {
+                    delete n;
+                    n = nullptr;
+                }
+                throw std::runtime_error(
+                    "Memory allocation failed: possible insufficient memory or maxRange too large.");
+            }
         }
         head->next = tail;
         tail->prev = head;
