@@ -780,14 +780,16 @@ public:
         }
     }
 
-    __aicore__ inline int64_t GetNumContext(int64_t batchId) {
+    __aicore__ inline int64_t GetNumContext(int64_t batchId) 
+    {
         if (enableContextMask) {
             return numContextGt.GetValue(batchId);
         }
         return 0;
     }
 
-    __aicore__ inline int64_t GetNumTarget(int64_t batchId) {
+    __aicore__ inline int64_t GetNumTarget(int64_t batchId) 
+    {
         if (enableTargetMask) {
             return numTargetGt.GetValue(batchId);
         }
@@ -814,7 +816,7 @@ public:
             for (int64_t rowId = 0; rowId < rowBlockNum; rowId++) {
                 auto args = this->taskInfo[taskId % COMPUTE_PIPE_NUM];
                 this->blockMaskParams[taskId % COMPUTE_PIPE_NUM] = {
-                    (uint32_t) rowId, (uint32_t)colId, (uint32_t)seqLen, this->blockHeight,
+                    static_cast<uint32_t>(rowId), static_cast<uint32_t>(colId), static_cast<uint32_t>(seqLen), this->blockHeight,
                     GetNumContext(batchId),  GetNumTarget(batchId), this->targetGroupSize,    1};
                 if (IfMask(maskType, MaskType::MASK_TRIL) &&
                     this->blockMaskParams[taskId % COMPUTE_PIPE_NUM].NoComputation()) {
@@ -872,7 +874,7 @@ public:
             for (int64_t colId = 0; colId < colBlockNum; colId++) {
                 auto args = this->taskInfo[taskId % COMPUTE_PIPE_NUM];
                 this->blockMaskParams[taskId % COMPUTE_PIPE_NUM] = {
-                    (uint32_t) rowId, (uint32_t)colId, (uint32_t)seqLen, this->blockHeight,
+                    static_cast<uint32_t>(rowId), static_cast<uint32_t>(colId), static_cast<uint32_t>(seqLen), this->blockHeight,
                     GetNumContext(batchId),  GetNumTarget(batchId), this->targetGroupSize,    1};
                 if (IfMask(maskType, MaskType::MASK_TRIL) &&
                     this->blockMaskParams[taskId % COMPUTE_PIPE_NUM].NoComputation()) {
