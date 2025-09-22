@@ -140,8 +140,10 @@ static ge::graphStatus CheckTilingDataValid(gert::TilingContext* context, SgdTil
     constexpr uint32_t UB_BUFFER_SIZE = 2;
     constexpr uint32_t GRADIENT_INDEX = 0;
     constexpr uint32_t INDICES_INDEX = 1;
-    constexpr int DTYPE_GRADIENT_SIZE = ge::GetSizeByDataType((context->GetInputDataType(GRADIENT_INDEX)));
-    constexpr int DTYPE_INDICES_SIZE = ge::GetSizeByDataType(context->GetInputDataType(INDICES_INDEX));
+    constexpr uint32_t DTYPE_GRADIENT_SIZE = static_cast<uint32_t>(
+        ge::GetSizeByDataType(context->GetInputDataType(GRADIENT_INDEX)));
+    constexpr uint32_t DTYPE_INDICES_SIZE = static_cast<uint32_t>(
+        ge::GetSizeByDataType(context->GetInputDataType(INDICES_INDEX)));
     constexpr uint32_t DTYPE_GRADIENT_DATA_BLOCK = ASCENDC_ONE_BLK_SIZE / DTYPE_GRADIENT_SIZE;
     constexpr uint32_t DTYPE_INDICES_DATA_BLOCK = ASCENDC_ONE_BLK_SIZE / DTYPE_INDICES_SIZE;
 
