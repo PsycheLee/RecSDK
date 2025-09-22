@@ -496,11 +496,11 @@ public:
             int64_t rowLimit = computeTaskInfo[taskId % COMPUTE_PIPE_NUM].blockLimit;
 
             for (int64_t rowId = 0; rowId < rowLimit; rowId++) {
-                auto args = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
+                auto& args = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
 
                 this->blockMaskParams[taskId % COMPUTE_PIPE_NUM] = {
                     (uint32_t)rowId, (uint32_t)colId, (uint32_t)args.curSeqLen, this->blockHeight,
-                    GetNumContext(batchId),  GetNumTarget(batchId), this->targetGroupSize,    1};
+                    GetNumContext(args.batchId),  GetNumTarget(args.batchId), this->targetGroupSize,    1};
 
                 BlockMaskParams& maskinfo = this->blockMaskParams[taskId % COMPUTE_PIPE_NUM];
                 if (IfMask(this->maskType, MaskType::MASK_TRIL) && maskinfo.NoComputation()) {
@@ -555,7 +555,7 @@ public:
                 auto args = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
                 this->blockMaskParams[taskId % COMPUTE_PIPE_NUM] = {
                     (uint32_t)rowId, (uint32_t)colId, (uint32_t)args.curSeqLen, this->blockHeight,
-                    this->GetNumContext(batchId),  this->GetNumTarget(batchId), this->targetGroupSize,    1};
+                    this->GetNumContext(args.batchId),  this->GetNumTarget(args.batchId), this->targetGroupSize,    1};
                 BlockMaskParams& maskinfo = this->blockMaskParams[taskId % COMPUTE_PIPE_NUM];
                 if (IfMask(this->maskType, MaskType::MASK_TRIL) && maskinfo.NoComputation()) {
                     continue;
