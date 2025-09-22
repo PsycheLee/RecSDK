@@ -498,9 +498,14 @@ public:
             for (int64_t rowId = 0; rowId < rowLimit; rowId++) {
                 auto& args = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
 
-                this->blockMaskParams[taskId % COMPUTE_PIPE_NUM] = {
-                    static_cast<uint32_t>(rowId), static_cast<uint32_t>(colId), static_cast<uint32_t>(args.curSeqLen), this->blockHeight,
-                    this->GetNumContext(args.batchId),  this->GetNumTarget(args.batchId), this->targetGroupSize,    1};
+                this->blockMaskParams[taskId % COMPUTE_PIPE_NUM] = {static_cast<uint32_t>(rowId),
+                                                                    static_cast<uint32_t>(colId),
+                                                                    static_cast<uint32_t>(args.curSeqLen),
+                                                                    this->blockHeight,
+                                                                    this->GetNumContext(args.batchId),
+                                                                    this->GetNumTarget(args.batchId),
+                                                                    this->targetGroupSize,
+                                                                    1};
 
                 BlockMaskParams& maskinfo = this->blockMaskParams[taskId % COMPUTE_PIPE_NUM];
                 if (IfMask(this->maskType, MaskType::MASK_TRIL) && maskinfo.NoComputation()) {
@@ -553,9 +558,14 @@ public:
 
             for (int64_t colId = 0; colId < colLimit; colId++) {
                 auto args = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
-                this->blockMaskParams[taskId % COMPUTE_PIPE_NUM] = {
-                    static_cast<uint32_t>(rowId), static_cast<uint32_t>(colId), static_cast<uint32_t>(args.curSeqLen), this->blockHeight,
-                    this->GetNumContext(args.batchId),  this->GetNumTarget(args.batchId), this->targetGroupSize,    1};
+                this->blockMaskParams[taskId % COMPUTE_PIPE_NUM] = {static_cast<uint32_t>(rowId),
+                                                                    static_cast<uint32_t>(colId),
+                                                                    static_cast<uint32_t>(args.curSeqLen),
+                                                                    this->blockHeight,
+                                                                    this->GetNumContext(args.batchId),
+                                                                    this->GetNumTarget(args.batchId),
+                                                                    this->targetGroupSize,
+                                                                    1};
                 BlockMaskParams& maskinfo = this->blockMaskParams[taskId % COMPUTE_PIPE_NUM];
                 if (IfMask(this->maskType, MaskType::MASK_TRIL) && maskinfo.NoComputation()) {
                     continue;
