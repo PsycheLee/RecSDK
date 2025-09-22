@@ -49,4 +49,4 @@ if __name__ == '__main__':
     try:
         verify_result(sys.argv[1], sys.argv[2])
     except Exception as e:
-        logging.error(f"an error occurred during verification", exc_info=True)
+        logging.error(f"an error occurred during verification:{e}", exc_info=True)

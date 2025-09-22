@@ -43,13 +43,13 @@ ulimit -c 0
 mpi_path=/usr/local/openmpi/bin/
 mx_rec_package_path=$(dirname "$(dirname "$(which python3.7)")")/lib/python3.7/site-packages/mx_rec
 so_path=${mx_rec_package_path}/libasc
-site_pkgs=$(python3 -c 'import site; print(site.getsitepackages()[0])')
+site_pkgs=$(python3.7 -c 'import site; print(site.getsitepackages()[0])')
 if [ "$version" == "tf1" ]; then
     tfa_path="${site_pkgs}/npu_bridge"
 else
     tfa_path="${site_pkgs}/npu_device/compat/v1"
 fi
-rec_sdk_comm_path=/usr/local/python3.7.5/lib/python3.7/site-packages/rec_sdk_common/lib
+rec_sdk_comm_path="${site_pkgs}/rec_sdk_common/lib"
 export LD_LIBRARY_PATH=${so_path}:${tfa_path}:${rec_sdk_comm_path}:/usr/local/lib:$LD_LIBRARY_PATH
 export PYTHONPATH=${so_path}:$PYTHONPATH
 export PATH=${mpi_path}/bin:$PATH

@@ -46,16 +46,16 @@ if __name__ == '__main__':
     try:
         verify_result("output/outputM.bin", "output/goldenOutputM.bin")
     except Exception as e:
-        logging.error(f"an error occurred during outputM verification", exc_info=True)
+        logging.error(f"an error occurred during outputM verification:{e}", exc_info=True)
 
     logging.info("start verify outputV.")
     try:
         verify_result("output/outputV.bin", "output/goldenOutputV.bin")
     except Exception as e:
-        logging.error(f"an error occurred during outputV verification", exc_info=True)
+        logging.error(f"an error occurred during outputV verification:{e}", exc_info=True)
 
     logging.info("start verify outputVar.")
     try:
         verify_result("output/outputVar.bin", "output/goldenOutputVar.bin")
     except Exception as e:
-        logging.error(f"an error occurred during outputVar verification", exc_info=True)
+        logging.error(f"an error occurred during outputVar verification:{e}", exc_info=True)
