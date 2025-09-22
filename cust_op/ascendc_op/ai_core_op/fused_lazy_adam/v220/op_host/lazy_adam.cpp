@@ -72,7 +72,8 @@ static ge::graphStatus LazyAdamTilingFunc(gert::TilingContext* context)
     float beta2 = *attrs->GetAttrPointer<float>(1);
     float epsilon = *attrs->GetAttrPointer<float>(2);
     if (epsilon == 0) {
-        return ge::GRAPH_FAILED;
+        printf("epsilon is zero\n");
+        return ge::GRAPH_FAILED
     }
 
     auto platformInfo = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
