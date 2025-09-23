@@ -53,5 +53,5 @@ def get_ops_result(t_in, device):
 def test_asynchronous_complete_cumsum(dtype, device, length):
     t_int = torch.randint(0, 100, (length,), dtype=dtype)
     golden = get_result(t_int)
-    result = get_ops_result(t_int.to(device))
+    result = get_ops_result(t_int, device)
     assert torch.allclose(result, golden)

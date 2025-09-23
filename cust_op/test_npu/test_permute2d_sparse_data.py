@@ -97,8 +97,8 @@ def test_permute2d_sparse_data(types, shapes, enable_permuted_sum):
     golden = get_result(params)
 
     tensors_dict = {k: torch.from_numpy(v) if isinstance(v, np.ndarray) else v for k, v in params.items()}
-    torch.npu.set_device(device)
-    tensors_dict = {k: v.to(device) if isinstance(v, torch.Tensor) else v for k, v in tensors_dict.items()}
+    torch.npu.set_device(DEVICE)
+    tensors_dict = {k: v.to(DEVICE) if isinstance(v, torch.Tensor) else v for k, v in tensors_dict.items()}
 
     _, result = perf_common.profile_event_npu(torch.ops.fbgemm.permute_2D_sparse_data, **tensors_dict)
 

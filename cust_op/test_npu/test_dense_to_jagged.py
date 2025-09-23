@@ -84,8 +84,8 @@ def test_dense_to_jagged(dims, types, use_output_size):
 
     # 2-2. NPU结果
     dense_datatype, offset_datatype = types
-    dense_torch = torch.from_numpy(denses).to(dense_datatype).to(device)
-    offsets_torch = torch.from_numpy(offsets).to(offset_datatype).to(device)
+    dense_torch = torch.from_numpy(denses).to(dense_datatype).to(DEVICE)
+    offsets_torch = torch.from_numpy(offsets).to(offset_datatype).to(DEVICE)
 
     jagged_id_offset = torch.ops.fbgemm.asynchronous_complete_cumsum(offsets_torch)
 
