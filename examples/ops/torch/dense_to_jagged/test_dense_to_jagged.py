@@ -160,8 +160,8 @@ def test_dense_to_jagged(dims, types, output_size_type, is_mxrec):
     npu_py_jagged_for_grad = dense_to_jagged_wrapper(
         input_dense_npu_py,
         [jagged_id_offset.to(DEVICE)],
-        output_size,
-        is_mxrec
+        is_mxrec,
+        output_size
     )[0]
 
     # 9. 生成随机梯度(与输出形状相同)
@@ -188,7 +188,7 @@ def test_dense_to_jagged(dims, types, output_size_type, is_mxrec):
 @pytest.mark.parametrize("dims", [(128, 210, 8)])  # 固定维度简化测试
 @pytest.mark.parametrize("types", [(torch.float32, torch.int32)])  # 固定类型简化测试
 @pytest.mark.parametrize("is_mxrec", [True, False])
-def test_dense_to_jagged_edge_cases(dims, types):
+def test_dense_to_jagged_edge_cases(dims, types, is_mxrec):
     dense_dim0, dense_dim1, dense_dim2 = dims
     # 1. 生成随机输入数据
     denses = np.random.randn(dense_dim0, dense_dim1, dense_dim2).astype(np.float32)
