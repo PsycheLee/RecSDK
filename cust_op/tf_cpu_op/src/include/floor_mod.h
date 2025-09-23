@@ -16,17 +16,11 @@ See the License for the specific language governing permissions and
 #ifndef RECBASE_FLOOR_MOD_H
 #define RECBASE_FLOOR_MOD_H
 
+#include <arm_sve.h>
 #include <cstdlib>
 
 namespace ock {
-inline int CheckSveHasZeroElement(const svbool_t pg_, svbool_t v_, const char* op_name = "FloorMod")
-{
-    if (svptest_any(pg_, v_)) {
-        ExternalLogger::PrintLog(LogLevel::ERROR, "Division by zero in %s Op.", op_name);
-        return H_DIV_BY_ZERO;
-    }
-    return H_OK;
-}
+inline int CheckSveHasZeroElement(const svbool_t pg_, svbool_t v_);
 
 template <typename T> int FloorMod(T *input, T *mod, T *output, size_t length);
 
