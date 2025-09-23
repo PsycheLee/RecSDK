@@ -33,6 +33,10 @@ export TASK_QUEUE_ENABLE=2
 # cpu-binding
 NPU_NUM=$(npu-smi info|grep 910B|wc -l)
 CPU_CORES=$(nproc --all)
+if [ "$NPU_NUM" -eq 0 ]; then
+  echo "NPU_NUM is 0, exit"
+  exit 1
+fi
 CORES_PER_NPU=$((CPU_CORES / NPU_NUM))
 CPU_AFFINITY_CONF_TMP=1
 if [ "$NPU_NUM" -gt 0 ]; then
@@ -52,6 +56,7 @@ export EMBCACHE_SIZE_ON_HBM=$((128*1024*1024))
 export WITH_EMBCACHE=1
 export WITH_PIPELINE=1
 
+# ENABLE_FAST_HASHMAP=false时,默认适用unordered_map
 export ENABLE_FAST_HASHMAP=1
 export FAST_HASHMAP_RESERVE_BUCKET_NUM=$((2*1024*1024))
 
@@ -64,8 +69,6 @@ export OMP_NUM_THREADS=1 #x86下设置1，arm下设置2
 
 export SPARSE_OPTIM_NUM=1
 export ENABLE_GLOBAL_UNIQUE=0
-# ENABLE_FAST_HASHMAP=false时,默认适用unordered_map
-export ENABLE_FAST_HASHMAP=1
 export ENABLE_PARALLEL_GLOBAL_UNIQUE=1 #x86下设置1，arm下设置2
 
 #---------------------------------------------
@@ -87,7 +90,6 @@ rm -rf ./profiler
 #---------------------------------------------
 py_file=pretrain_gr_ranking.py
 config_file=movielen_ranking.gin
-TOKENIZER_MODEL=$HSTU_DIR/llama2-tokenizer.model
 
 # 根据实际情况修改
 export WORLD_SIZE=4
