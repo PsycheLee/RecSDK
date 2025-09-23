@@ -1,13 +1,24 @@
 diff --git a/examples/commons/utils/distributed_utils.py b/examples/commons/utils/distributed_utils.py
-index b0b19fe..cff32f1 100644
+index b0b19fe..f238770 100644
 --- a/examples/commons/utils/distributed_utils.py
 +++ b/examples/commons/utils/distributed_utils.py
-@@ -18,7 +18,7 @@ import torch
+@@ -13,12 +13,18 @@
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+ import torch
++import torch_npu
+ 
+ 
  def collective_assert(
      flag: bool, err_msg: str = "", group: torch.distributed.ProcessGroup = None
  ):
 -    flag_tensor = torch.tensor(flag, dtype=torch.bool).cuda()
-+    flag_tensor = torch.tensor(flag, dtype=torch.bool).npu()
++    if torch.cuda.is_available():
++        flag_tensor = torch.tensor(flag, dtype=torch.bool).cuda()
++    elif torch_npu.npu.is_available():
++        flag_tensor = torch.tensor(flag, dtype=torch.bool).npu()
++    else:
++        raise ValueError("No GPU or NPU available")
      torch.distributed.all_reduce(
          flag_tensor, op=torch.distributed.ReduceOp.MIN, group=group
      )
@@ -2338,7 +2349,7 @@ index 0000000..c978430
 +    values_b = torch.cat(values_b_list, dim=0) if values_b_list else torch.empty(0, D, device=values.device)
 +    return values_a, values_b
 diff --git a/examples/hstu/pretrain_gr_ranking.py b/examples/hstu/pretrain_gr_ranking.py
-index 1715109..f4a3137 100644
+index 1715109..7a81fc2 100644
 --- a/examples/hstu/pretrain_gr_ranking.py
 +++ b/examples/hstu/pretrain_gr_ranking.py
 @@ -12,6 +12,7 @@
@@ -2358,7 +2369,7 @@ index 1715109..f4a3137 100644
  from commons.utils.logging import print_rank_0
  from configs import RankingConfig
  from distributed.sharding import make_optimizer_and_shard
-@@ -34,15 +37,19 @@ from utils import (
+@@ -34,15 +37,21 @@ from utils import (
      OptimizerArgs,
      TensorModelParallelArgs,
      TrainerArgs,
@@ -2372,15 +2383,17 @@ index 1715109..f4a3137 100644
      train,
 +    train_with_pipeline,
  )
-+from megatron.training.initialize import initialize_megatron
 +from megatron.training import get_args
++from megatron.training.arguments import parse_args, validate_args
++from megatron.training.yaml_arguments import validate_yaml
++from megatron.training.global_vars import set_global_variables
 +import hybrid_torchrec  # for load fbgemm_npu_api.so
 +
 +from ops.pt_ops.pt_jagged_dense_convert import jagged_to_padded_dense_wrapper, dense_to_jagged_wrapper
  
  
  @gin.configurable
-@@ -64,21 +71,7 @@ class RankingArgs:
+@@ -64,21 +73,7 @@ class RankingArgs:
                  "gelu",
              ], "prediction_head_act_type should be in ['relu', 'gelu']"
  
@@ -2403,7 +2416,7 @@ index 1715109..f4a3137 100644
      ranking_args = RankingArgs()
  
      return RankingConfig(
-@@ -93,50 +86,74 @@ def create_ranking_config() -> RankingConfig:
+@@ -93,50 +88,78 @@ def create_ranking_config() -> RankingConfig:
          eval_metrics=ranking_args.eval_metrics,
      )
  
@@ -2418,8 +2431,12 @@ index 1715109..f4a3137 100644
 +    torch.ops.fbgemm.jagged_to_padded_dense = jagged_to_padded_dense_wrapper
 +    torch.ops.fbgemm.dense_to_jagged = dense_to_jagged_wrapper
 +
-+    initialize_megatron(args_defaults={}, extra_args_provider=extra_init_args, ignore_unknown_args=True)
-+    args = get_args()
++    args = parse_args(extra_init_args=extra_init_args, ignore_unknown_args=True)
++    if args.yaml_cfg is not None:
++        args = validate_yaml(args, {})
++    else:
++        validate_args(args, {})
++    set_global_variables(args, False)
 +
 +    gin.parse_config_file(args.gin_config_file)
 +    trainer_args = TrainerArgs()
@@ -2496,7 +2513,7 @@ index 1715109..f4a3137 100644
  
  
 diff --git a/examples/hstu/utils.py b/examples/hstu/utils.py
-index 09b1a55..c5d06f3 100644
+index 09b1a55..b259f7a 100644
 --- a/examples/hstu/utils.py
 +++ b/examples/hstu/utils.py
 @@ -12,22 +12,25 @@
@@ -2784,7 +2801,7 @@ index 09b1a55..c5d06f3 100644
 +        losses = torch.sum(losses, dim=0)
 +        local_loss = torch.cat([torch.sum(losses).view(1), local_tokens.view(1)])
 +        reporting_loss = local_loss.clone().detach()
-+
+ 
 +        torch.distributed.all_reduce(
 +            reporting_loss, group=parallel_state.get_data_parallel_group()
 +        )
@@ -2856,12 +2873,12 @@ index 09b1a55..c5d06f3 100644
 +    if prof_enabled:
 +        prof.stop()
 +        print_rank_0("Profiler stopped!")
- 
++
 +    
  
  def train(
      model: DistributedModelParallel,
-@@ -438,26 +601,37 @@ def train(
+@@ -438,26 +601,42 @@ def train(
      eval_loader: torch.utils.data.DataLoader,
      dense_optimizer: torch.optim.Optimizer,
  ):
@@ -2897,7 +2914,12 @@ index 09b1a55..c5d06f3 100644
 +    last_td = time.time()
      # using a tensor on gpu to avoid d2h copy
 -    tokens_logged = torch.zeros(1).cuda().float()
-+    tokens_logged = torch.zeros(1).npu().float()
++    if torch.cuda.is_available():
++        tokens_logged = torch.zeros(1).cuda().float()
++    elif torch_npu.npu.is_available():
++        tokens_logged = torch.zeros(1).npu().float()
++    else:
++        raise ValueError("No GPU or NPU available")
      train_loader_iter = iter(train_loader)
      for train_iter in range(max_train_iters):
 -        if trainer_args.profile and train_iter == trainer_args.profile_step_start:
@@ -2914,7 +2936,7 @@ index 09b1a55..c5d06f3 100644
          try:
              batch = next(train_loader_iter)
          except StopIteration:
-@@ -465,7 +639,7 @@ def train(
+@@ -465,7 +644,7 @@ def train(
              train_loader_iter = iter(train_loader)
              batch = next(train_loader_iter)
  
@@ -2923,16 +2945,21 @@ index 09b1a55..c5d06f3 100644
          model.module.zero_grad_buffer()
          dense_optimizer.zero_grad()
  
-@@ -473,7 +647,7 @@ def train(
+@@ -473,7 +652,12 @@ def train(
          losses, (_, logits, labels) = model(batch)
          collective_assert(not torch.isnan(losses).any(), "loss has nan value")
          jagged_size = logits.size(0)
 -        local_tokens = torch.tensor(jagged_size).cuda().float()
-+        local_tokens = torch.tensor(jagged_size).npu().float()
++        if torch.cuda.is_available():
++            local_tokens = torch.tensor(jagged_size).cuda().float()
++        elif torch_npu.npu.is_available():
++            local_tokens = torch.tensor(jagged_size).npu().float()
++        else:
++            raise ValueError("No GPU or NPU available")
  
          losses = torch.sum(losses, dim=0)
          local_loss = torch.cat([torch.sum(losses).view(1), local_tokens.view(1)])
-@@ -484,10 +658,9 @@ def train(
+@@ -484,10 +668,9 @@ def train(
          )
          tokens_logged += reporting_loss[1]
          if train_iter >= 0 and train_iter % trainer_args.log_interval == 0:
@@ -2945,7 +2972,7 @@ index 09b1a55..c5d06f3 100644
              )
              last_td = cur_td + last_td
              tokens_logged.zero_()
-@@ -498,9 +671,10 @@ def train(
+@@ -498,9 +681,10 @@ def train(
  
          # dense gradient allreduce
          finalize_model_grads([model.module], None)
@@ -2958,7 +2985,7 @@ index 09b1a55..c5d06f3 100644
          if train_iter > 0 and train_iter % trainer_args.eval_interval == 0:
              model.eval()
              evaluate(
-@@ -510,10 +684,11 @@ def train(
+@@ -510,10 +694,11 @@ def train(
                  max_eval_iters=None,
              )
              model.train()
@@ -2974,7 +3001,7 @@ index 09b1a55..c5d06f3 100644
  
  
  def get_dataset_and_embedding_args() -> (
-@@ -531,41 +706,41 @@ def get_dataset_and_embedding_args() -> (
+@@ -531,41 +716,41 @@ def get_dataset_and_embedding_args() -> (
      HASH_SIZE = 10_000_000
      if dataset_args.dataset_name == "kuairand-pure":
          return dataset_args, [
@@ -3028,7 +3055,7 @@ index 09b1a55..c5d06f3 100644
              ),
              DynamicEmbeddingArgs(
                  feature_names=["video_id"],
-@@ -582,41 +757,41 @@ def get_dataset_and_embedding_args() -> (
+@@ -582,41 +767,41 @@ def get_dataset_and_embedding_args() -> (
          ]
      elif dataset_args.dataset_name == "kuairand-1k":
          return dataset_args, [
@@ -3082,7 +3109,7 @@ index 09b1a55..c5d06f3 100644
              ),
              DynamicEmbeddingArgs(
                  feature_names=["video_id"],
-@@ -633,41 +808,41 @@ def get_dataset_and_embedding_args() -> (
+@@ -633,41 +818,41 @@ def get_dataset_and_embedding_args() -> (
          ]
      elif dataset_args.dataset_name == "kuairand-27k":
          return dataset_args, [
@@ -3136,7 +3163,7 @@ index 09b1a55..c5d06f3 100644
              ),
              DynamicEmbeddingArgs(
                  feature_names=["video_id"],
-@@ -684,35 +859,35 @@ def get_dataset_and_embedding_args() -> (
+@@ -684,35 +869,35 @@ def get_dataset_and_embedding_args() -> (
          ]
      elif dataset_args.dataset_name == "ml-1m":
          return dataset_args, [
@@ -3182,7 +3209,7 @@ index 09b1a55..c5d06f3 100644
              ),
              DynamicEmbeddingArgs(
                  feature_names=["movie_id"],
-@@ -729,11 +904,11 @@ def get_dataset_and_embedding_args() -> (
+@@ -729,11 +914,11 @@ def get_dataset_and_embedding_args() -> (
          ]
      elif dataset_args.dataset_name == "ml-20m":
          return dataset_args, [
