@@ -94,7 +94,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::Compute(
 {
     int ret = PreInit(tilingDataPtr);
     if (ret == -1) {
-        return;  // no task
+        return; // no task
     }
     ComputeAllBlock();
 }
@@ -156,9 +156,16 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::ComputeAllBlo
         auto kSeqNum = computeTaskInfo[taskId % COMPUTE_PIPE_NUM].kSeqNum;
         for (auto kSeqId = 0; kSeqId < kSeqNum; kSeqId++) {
             auto taskinfo = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
-            BlockMaskParams maskinfo = {taskinfo.qSeqId,       (uint32_t)kSeqId,    taskinfo.actualSeqLen,
-                                        this->blockHeight,     taskinfo.numContext, taskinfo.numTarget,
-                                        this->targetGroupSize, taskinfo.scale};
+            BlockMaskParams maskinfo = {
+                taskinfo.qSeqId,
+                static_cast<uint32_t> kSeqId,
+                taskinfo.actualSeqLen,
+                this->blockHeight,
+                taskinfo.numContext,
+                taskinfo.numTarget,
+                this->targetGroupSize,
+                taskinfo.scale
+            };
             if (maskinfo.NoComputation(this->maskType)) {
                 break;
             }

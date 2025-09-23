@@ -47,11 +47,8 @@ def jagged_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enable
     v = torch.rand(total_seqs, num_heads, attention_dim).to(float_type)
     v = v.uniform_(-1, 1)
 
-    rel_attn_bias = None
-    if enable_bias:
-        rel_attn_bias = torch.zeros(batch_size, num_heads, max_seq_len, max_seq_len).to(float_type)
-        for batch_id, seq_len in enumerate(seq_lens.tolist()):
-            rel_attn_bias[batch_id, :, 0:seq_len, 0:seq_len] = torch.rand(seq_len, seq_len).to(float_type)
+    rel_attn_bias = torch.rand(batch_size, num_heads, max_seq_len, max_seq_len).to(float_type) \
+        if enable_bias else None
 
     if mask_info.mask_type == MaskType.TRIL:
         mask = torch.zeros(batch_size, num_heads, max_seq_len, max_seq_len)
