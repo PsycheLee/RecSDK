@@ -7,6 +7,10 @@
 克隆源码并固定版本为: v25.05
 验证运行的算力平台：Atlas A2训练系列产品
 
+## 运行环境准备
+
+请参考：https://gitcode.com/Ascend/RecSDK/tree/develop/torch_examples/README.md
+
 ## 安装依赖项：
 
 1. 安装 gin-config
@@ -15,10 +19,6 @@ pip3 install gin-config
 ```
 
 2. 参考 https://gitcode.com/Ascend/MindSpeed/tree/core_r0.8.0 安装 MindSpeed 和 Megatron-LM
-
-## 运行环境准备
-
-请参考：https://gitcode.com/Ascend/RecSDK/tree/develop/torch_examples/README.md
 
 ## 模型库源码适配
 
