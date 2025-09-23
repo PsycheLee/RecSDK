@@ -3,11 +3,11 @@
 ## 代码结构
 ```shell
 .
-├── build_whl.sh               # torchrec==1.1.0+npu构建脚本
-├── build_whl_torchrec120.sh   # torchrec==1.2.0+npu构建脚本
-├── torchrec_npu.patch         # 基于torchrec1.1.0,侵入式修改后的patch文件
-├── torchrec120_npu.patch      # 基于torchrec1.2.0,侵入式修改后的patch文件
-└── README.md                  # 适配说明
+├── build_whl_torchrec1.1.0.sh   # torchrec==1.1.0+npu构建脚本
+├── build_whl_torchrec1.2.0.sh   # torchrec==1.2.0+npu构建脚本
+├── torchrec1.1.0_npu.patch      # 基于torchrec1.1.0,侵入式修改后的patch文件
+├── torchrec1.2.0_npu.patch      # 基于torchrec1.2.0,侵入式修改后的patch文件
+└── README.md                    # 适配说明
 ```
 
 ## 说明
@@ -25,7 +25,7 @@
 # 下载源码并编译
 git clone -b release/v1.1.0 https://github.com/pytorch/torchrec.git
 cd torchrec && git checkout 2c5f6ee && cd ..
-bash build_whl.sh
+bash build_whl_torchrec1.1.0.sh
 # 安装
 cd dist
 pip3 install torchrec-1.1.0+npu-*.whl
@@ -37,7 +37,7 @@ pip3 install -r requirements.txt
 # 下载源码并编译
 git clone -b release/v1.2.0 https://github.com/pytorch/torchrec.git
 cd torchrec && git checkout 5db1a21 && cd ..
-bash build_whl.sh
+bash build_whl_torchrec1.2.0.sh
 # 安装
 cd dist
 pip3 install torchrec-1.2.0+npu-*.whl
