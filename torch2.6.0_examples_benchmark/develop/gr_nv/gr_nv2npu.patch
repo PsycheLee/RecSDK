@@ -2349,7 +2349,7 @@ index 0000000..c978430
 +    values_b = torch.cat(values_b_list, dim=0) if values_b_list else torch.empty(0, D, device=values.device)
 +    return values_a, values_b
 diff --git a/examples/hstu/pretrain_gr_ranking.py b/examples/hstu/pretrain_gr_ranking.py
-index 1715109..7a81fc2 100644
+index 1715109..1385aaa 100644
 --- a/examples/hstu/pretrain_gr_ranking.py
 +++ b/examples/hstu/pretrain_gr_ranking.py
 @@ -12,6 +12,7 @@
@@ -2369,7 +2369,7 @@ index 1715109..7a81fc2 100644
  from commons.utils.logging import print_rank_0
  from configs import RankingConfig
  from distributed.sharding import make_optimizer_and_shard
-@@ -34,15 +37,21 @@ from utils import (
+@@ -34,15 +37,20 @@ from utils import (
      OptimizerArgs,
      TensorModelParallelArgs,
      TrainerArgs,
@@ -2383,7 +2383,6 @@ index 1715109..7a81fc2 100644
      train,
 +    train_with_pipeline,
  )
-+from megatron.training import get_args
 +from megatron.training.arguments import parse_args, validate_args
 +from megatron.training.yaml_arguments import validate_yaml
 +from megatron.training.global_vars import set_global_variables
@@ -2393,7 +2392,7 @@ index 1715109..7a81fc2 100644
  
  
  @gin.configurable
-@@ -64,21 +73,7 @@ class RankingArgs:
+@@ -64,21 +72,7 @@ class RankingArgs:
                  "gelu",
              ], "prediction_head_act_type should be in ['relu', 'gelu']"
  
@@ -2416,7 +2415,7 @@ index 1715109..7a81fc2 100644
      ranking_args = RankingArgs()
  
      return RankingConfig(
-@@ -93,50 +88,78 @@ def create_ranking_config() -> RankingConfig:
+@@ -93,50 +87,78 @@ def create_ranking_config() -> RankingConfig:
          eval_metrics=ranking_args.eval_metrics,
      )
  
@@ -2431,7 +2430,7 @@ index 1715109..7a81fc2 100644
 +    torch.ops.fbgemm.jagged_to_padded_dense = jagged_to_padded_dense_wrapper
 +    torch.ops.fbgemm.dense_to_jagged = dense_to_jagged_wrapper
 +
-+    args = parse_args(extra_init_args=extra_init_args, ignore_unknown_args=True)
++    args = parse_args(extra_init_args, True)
 +    if args.yaml_cfg is not None:
 +        args = validate_yaml(args, {})
 +    else:

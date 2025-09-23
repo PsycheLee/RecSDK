@@ -104,8 +104,6 @@ GPT_ARGS="
     --num-attention-heads 4 \
     --seq-length 8000 \
     --max-position-embeddings 8000 \
-    --tokenizer-type Llama2Tokenizer \
-    --tokenizer-model ${TOKENIZER_MODEL} \
 "
 
 torchrun \
