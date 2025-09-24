@@ -77,10 +77,36 @@ public:
 
     __aicore__ inline void PreInit()
     {
-        startColBlock = backwardTilingData->eachCoreStartColBlockId[GetBlockIdx()];
-        endColBlock = backwardTilingData->eachCoreEndColBlockId[GetBlockIdx()];
-        startRowBlock = backwardTilingData->eachCoreStartRowBlockId[GetBlockIdx()];
-        endRowBlock = backwardTilingData->eachCoreEndRowBlockId[GetBlockIdx()];
+        const int blockId = GetBlockIdx();
+        int64_t bxn = this->batchSize * this->headNum;
+        int64_t totalGtSize = this->coreNum * 4; // [startColBlock, endColBlock, startRowBlock, endRowBlock]
+        taskBlockIdGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->workspace), totalGtSize);
+        if (blockId == 0) {
+            auto tmpLt = this->tmpBuff.template AllocTensor<int32_t>();
+            auto dstLt = this->queOut.template AllocTensor<int64_t>();
+            Duplicate(tmpLt, static_cast<int32_t>(0), totalGtSize);
+            Cast(dstLt, tmpLt, RoundMode::CAST_NONE, totalGtSize);
+            DataCopy(taskBlockIdGt, dstLt, totalGtSize);
+
+            this->tmpBuff.template FreeTensor(tmpLt);
+            this->queOut.template FreeTensor(dstLt);
+
+            auto taskAssigner = BlockTaskAssign(backwardTilingData->seqOffset, this->coreNum, this->blockHeight, this->batchSize, this->headNum, taskBlockIdGt);
+            if (this->maskType == MaskType::MASK_TRIL) {
+                taskAssigner.ComputeCausal(true);
+                taskAssigner.ComputeCausal(false);
+            } else {
+                taskAssigner.Compute(true);
+                taskAssigner.Compute(false);
+            }
+        }
+        SyncAll();
+        DataCacheCleanAndInvalid<int64_t, CacheLine::ENTIRE_DATA_CACHE, DcciDst::CACHELINE_OUT>(taskBlockIdGt);
+
+        startColBlock = taskBlockIdGt.GetValue(blockId + this->coreNum * 2);
+        endColBlock = taskBlockIdGt.GetValue(blockId + this->coreNum * 3);
+        startRowBlock = taskBlockIdGt.GetValue(blockId);
+        endRowBlock = taskBlockIdGt.GetValue(blockId + this->coreNum * 1);
     }
 
     __aicore__ inline void GenerateFirstTask(bool isCol = true)
@@ -603,6 +629,7 @@ protected:
     uint32_t endRowBlock;
 
     JaggedTaskInfo computeTaskInfo[COMPUTE_PIPE_NUM];
+    GlobalTensor<int64_t> taskBlockIdGt;
 
     HstuDenseBackwardTilingData* __restrict backwardTilingData {nullptr};
 };
