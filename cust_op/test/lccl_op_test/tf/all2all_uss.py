@@ -95,7 +95,7 @@ class WideDeep:
         return self.alluss_result
 
 
-def verify_result(real_result:np.array, golden:np.array):
+def verify_result(real_result: np.ndarray, golden: np.ndarray):
     loss = 1e-4
     minimum = 10e-10
     
@@ -197,7 +197,7 @@ if __name__ == "__main__":
                     comm.Barrier()
                     logging.info("alluss finished")
                     train_finished = True
-            except tf.errors.OutOfRangeError:
+            except tf.errors.OutOfRangeError as e:
                 comm.Barrier()
                 logging.info("alluss test failed with error:{e}")
                 train_finished = True
