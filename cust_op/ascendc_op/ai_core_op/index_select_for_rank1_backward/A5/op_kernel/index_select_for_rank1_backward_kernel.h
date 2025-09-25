@@ -11,6 +11,12 @@
 
 using namespace AscendC;
 constexpr int DATA_ALIGN_BYTES = 32;
+constexpr int ALIGN_SIZE = 32;
+
+__aicore__ inline constexpr int AlignTo32(int size)
+{
+    return (size + ALIGN_SIZE - 1) / ALIGN_SIZE * ALIGN_SIZE;
+}
 
 template <typename IndexType>
 class IndexSelectForRank1BackwardKernel {

@@ -11,6 +11,13 @@
 #include "rab_common.h"
 #include "kernel_operator.h"
 
+constexpr int ALIGN_SIZE = 32;
+
+__aicore__ inline constexpr int AlignTo32(int size)
+{
+    return (size + ALIGN_SIZE - 1) / ALIGN_SIZE * ALIGN_SIZE;
+}
+
 template <typename FloatType>
 class RelativeAttnBiasBackward {
 public:
