@@ -307,19 +307,19 @@ public:
             // 根据当前核的索引分配处理任务
             // 前tail_blocks个核多处理一个block，其余核处理baseCore_blocks个block
             if (GetBlockIdx() < tail_blocks) {
-                blocks_ThisCore = baseCore_blocks + 1;  // 每个核的处理数据量
-                offset_ThisCore = GetBlockIdx() * (baseCore_blocks + 1);  // 每个核处理哪一部分数据
+                blocks_ThisCore = baseCore_blocks + 1;  // 每个核的处理数据块量
+                offset_ThisCore = GetBlockIdx() * (baseCore_blocks + 1);  // 每个核处理哪一部分数据块
             } else {
                 blocks_ThisCore = baseCore_blocks;
                 offset_ThisCore = tail_blocks * (baseCore_blocks + 1) + (GetBlockIdx() - tail_blocks) * baseCore_blocks;
             }
 
             // 初始化变量用于数据重排处理
-            int64_t outAddr = 0;            // 初始化输出数组的地址addr
-            int64_t currentRow = 0;         // 当前block属于哪一行的索引（用于找到srcGT中对应的位置）
-            int64_t currentRowEnd = 0;      // 当前行的结束位置（用于区分完整块和最后一个不完整块）
-            int64_t ori_addr = 0;           // 原始数据地址
-            int64_t lastLen = 0;            // 最后一个数据块的长度
+            int64_t outAddr = offset_ThisCore;    // 初始化输出数组的地址addr
+            int64_t currentRow = 0;               // 当前block属于哪一行的索引（用于找到srcGT中对应的位置）
+            int64_t currentRowEnd = 0;            // 当前行的结束位置（用于区分完整块和最后一个不完整块）
+            int64_t ori_addr = 0;                 // 原始数据地址
+            int64_t lastLen = 0;                  // 最后一个数据块的长度
 
             // 查找当前核处理的第一个block属于哪一行
             // 通过二分查找的方式确定currentRow的初始值
@@ -359,10 +359,11 @@ public:
                 CpLocal2Gm(dstGT[outAddr], outPutTensor, blockLen);
                 outAddr += blockLen;
                 inQueueX.FreeTensor(outPutTensor);
-            }
-
-            
- 
+            } 
+            //LocalTensor<uint8_t> outPutTensor = inQueueX.DeQue<uint8_t>();
+            //CpLocal2Gm(dstGT[outAddr], outPutTensor, all_len);
+            //outAddr += blockLen;
+            //inQueueX.FreeTensor(outPutTensor);
         } else {
             // 传统模式：按维度顺序重排数据
             for (int64_t i = 0; i < permuteDim0; i++) {

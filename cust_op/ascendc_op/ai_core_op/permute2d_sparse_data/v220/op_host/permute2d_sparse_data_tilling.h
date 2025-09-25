@@ -29,6 +29,7 @@ namespace optiling {
     TILING_DATA_FIELD_DEF(int64_t, valuesDim);
     TILING_DATA_FIELD_DEF(int64_t, valuesOutDim);
     TILING_DATA_FIELD_DEF(bool, enableWeights);
+    TILING_DATA_FIELD_DEF(bool, enableReducesum);
 
     TILING_DATA_FIELD_DEF(int64_t, totalBatch);
     TILING_DATA_FIELD_DEF(int64_t, baseBatchLen);
