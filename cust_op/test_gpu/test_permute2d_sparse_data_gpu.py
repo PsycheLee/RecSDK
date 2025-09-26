@@ -97,7 +97,7 @@ def test_permute2d_sparse_data(types, shapes, enable_permuted_sum):
     tensor_dict = {k: torch.from_numpy(v) if isinstance(v, np.ndarray) else v for k, v in params.items()}
     tensor_dict = {k: v.to(DEVICE) if isinstance(v, torch.Tensor) else v for k, v in tensor_dict.items()}
 
-    prof, run_iters , gpu_results= perf_common.profile_core_gpu(torch.ops.fbgemm.permute_2D_sparse_data, **tensor_dict)
+    prof, run_iters, gpu_results= perf_common.profile_core_gpu(torch.ops.fbgemm.permute_2D_sparse_data, **tensor_dict)
 
     torch_perf_result = prof.key_averages().table(sort_by="cuda_time_total", row_limit=-1)
     # print("==============torch_perf_result", torch_perf_result)
