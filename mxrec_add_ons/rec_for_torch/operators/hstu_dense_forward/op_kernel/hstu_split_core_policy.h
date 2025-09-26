@@ -75,9 +75,8 @@ public:
             uint32_t seqTaskNum = ComputeSeqTaskNum(seqlen, numBlk, numCtx, numTg);
             totalTaskNum += headNum * seqTaskNum;
 
-            // blockNumberGt 前batchSize x headNum (bxn)个位置记录每个batch每个head的block数
             for (auto headId = 0; headId < headNum; headId++) {
-                blockNumber[batchId * headNum + headId] = numBlk;
+                blockNumber_[batchId * headNum + headId] = numBlk;
             }
         }
         int64_t eachCoreTaskNumLimit = CeilDiv(totalTaskNum, this->coreNum);
@@ -102,13 +101,11 @@ public:
     }
 
 private:
-    __aicore__ inline uint32_t AssignQBlocksToCore(uint32_t& batchId, 
-                                                   uint32_t& currentTaskNum, 
-                                                   bool& initFlag, 
+    __aicore__ inline uint32_t AssignQBlocksToCore(uint32_t& batchId, uint32_t& currentTaskNum, bool& initFlag,
                                                    uint32_t taskLimit)
     {
         // 如果没有更多Q block可分配，直接返回0
-        if (blockNumber[batchId] == 0) {
+        if (blockNumber_[batchId] == 0) {
             return 0;
         }
         
@@ -121,8 +118,8 @@ private:
             currentTaskNum = GetNextQBlockTaskNum(currentTaskNum, initFlag);
             
             // 移动到下一个batch
-            blockNumber[batchId]--;
-            if (blockNumber[batchId] == 0) {
+            blockNumber_[batchId]--;
+            if (blockNumber_[batchId] == 0) {
                 batchId++;
                 currentTaskNum = Get1stQBlockTaskNum(batchId, initFlag);
             }
@@ -162,7 +159,7 @@ private:
             }
             return taskNum;
         } else {
-            return blockNumber[batchId];
+            return blockNumber_[batchId];
         }
     }
 
@@ -189,7 +186,7 @@ private:
     GlobalTensor<oType> seqOffsetsGt;
     GlobalTensor<oType> numContextGt;
     GlobalTensor<oType> numTargetGt;
-    uint8_t blockNumber[MAX_BATCH_SIZE * MAX_HEAD_NUM] = {0};
+    uint8_t blockNumber_[MAX_BATCH_SIZE * MAX_HEAD_NUM] = {0};
 };
 }  // namespace HstuDenseForward
 #endif
