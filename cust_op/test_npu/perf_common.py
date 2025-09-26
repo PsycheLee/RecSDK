@@ -22,4 +22,10 @@ def profile_event_npu(func, *args, **kwargs):
 
     return durations, out
 
-
+def allclose(a, b, atol, ratio):
+    if a.shape != b.shape:
+        raise Exception("The shape of a and b must be same.")
+    diff = torch.abs(a - b) > atol
+    diff_count = torch.sum(diff)
+    diff_ratio = diff_count / a.numel()
+    return diff_ratio < ratio
