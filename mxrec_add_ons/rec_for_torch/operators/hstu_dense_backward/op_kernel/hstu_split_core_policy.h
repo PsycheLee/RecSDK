@@ -141,7 +141,6 @@ private:
     uint32_t headNum = 0;
 
     uint32_t bxn;
-    GlobalTensor<int64_t> taskBlockIdGt;
 };
 } // namespace
 #endif  // MXREC_HSTU_SPLIT_CORE_POLICY_H
