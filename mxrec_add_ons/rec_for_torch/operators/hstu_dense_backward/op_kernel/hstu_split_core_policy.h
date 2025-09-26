@@ -16,6 +16,10 @@ See the License for the specific language governing permissions and
 #ifndef MXREC_HSTU_SPLIT_CORE_POLICY_H
 #define MXREC_HSTU_SPLIT_CORE_POLICY_H
 
+constexpr int MAX_BATCH_SIZE = 2048;
+constexpr int MAX_HEAD_NUM = 8;
+constexpr int MAX_BXN = MAX_BATCH_SIZE * MAX_HEAD_NUM;
+
 namespace {
 template <typename T>
 __aicore__ inline T CeilDiv(T dividend, T divisor)
