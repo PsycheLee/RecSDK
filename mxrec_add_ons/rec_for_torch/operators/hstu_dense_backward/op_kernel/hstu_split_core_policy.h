@@ -47,24 +47,24 @@ public:
     __aicore__ inline void Compute(int* result, int coreId, bool isCol)
     {
         uint8_t blockNumber[MAX_BXN];
-        int64_t totalTaskNumber = 0;
+        uint32_t totalTaskNumber = 0;
         for (auto batchId = 0; batchId < batchSize; batchId++) {
-            auto batchBlockSize = this->seqOffsets[batchId + 1] - this->seqOffsets[batchId];
-            int64_t blk = CeilDiv(batchBlockSize, blockLen);
-            int64_t batchOffset = batchId * headNum;
+            uint32_t batchBlockSize = this->seqOffsets[batchId + 1] - this->seqOffsets[batchId];
+            uint32_t blk = CeilDiv(batchBlockSize, blockLen);
+            uint32_t batchOffset = batchId * headNum;
             for (auto headId = 0; headId < headNum; headId++) {
                 blockNumber[batchOffset + headId] = blk;
             }
             totalTaskNumber += headNum * blk * blk;
         }
-        int64_t eachCoreTaskNumLimit = CeilDiv(totalTaskNumber, this->coreNum);
+        uint32_t eachCoreTaskNumLimit = CeilDiv(totalTaskNumber, this->coreNum);
 
         uint32_t batchId = 0;
         uint32_t batchTaskNum = blockNumber[batchId];
         uint32_t processBlockNum = 0;
 
         for (int i = 0; i < this->coreNum && batchId < bxn; i++) {
-            int64_t workLoads = 0;
+            uint32_t workLoads = 0;
             auto start = processBlockNum;
 
             while (workLoads < eachCoreTaskNumLimit) {
@@ -91,25 +91,25 @@ public:
 
     __aicore__ inline void ComputeCausal(int* result, int coreId, bool isCol)
     {
-        int64_t totalTaskNumber = 0;
+        uint32_t totalTaskNumber = 0;
         uint8_t blockNumber[MAX_BXN];
         for (auto batchId = 0; batchId < batchSize; batchId++) {
             auto batchBlockSize = this->seqOffsets[batchId + 1] - this->seqOffsets[batchId];
-            int64_t blk = CeilDiv(batchBlockSize, blockLen);
-            int64_t batchOffset = batchId * headNum;
+            uint32_t blk = CeilDiv(batchBlockSize, blockLen);
+            uint32_t batchOffset = batchId * headNum;
             for (auto headId = 0; headId < headNum; headId++) {
                 blockNumber[batchOffset + headId] = blk;
             }
             totalTaskNumber += headNum * blk * (blk + 1) / 2;
         }
-        int64_t eachCoreTaskNumLimit = CeilDiv(totalTaskNumber, this->coreNum);
+        uint32_t eachCoreTaskNumLimit = CeilDiv(totalTaskNumber, this->coreNum);
 
         uint32_t batchId = 0;
         uint32_t processBlockNum = 0;
         uint32_t taskNum = isCol ? blockNumber[0] : 1;
 
         for (int i = 0; i < this->coreNum && batchId < bxn; i++) {
-            int64_t workLoads = 0;
+            uint32_t workLoads = 0;
             auto start = processBlockNum;
 
             while (workLoads < eachCoreTaskNumLimit) {
