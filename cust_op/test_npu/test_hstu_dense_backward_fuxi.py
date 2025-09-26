@@ -257,7 +257,7 @@ class TestHstuJaggedDemo:
             mask_npu = mask.to(f"npu:{device_id}")
 
         if enable_bias:
-            _, output = perf_common.enable_bias(torch.ops.mxrec.hstu_dense_backward_fuxi, grad_npu, q_npu, k_npu, v_npu, mask_npu, \
+            _, output = perf_common.profile_event_npu(torch.ops.mxrec.hstu_dense_backward_fuxi, grad_npu, q_npu, k_npu, v_npu, mask_npu, \
                                     bpos_npu, bts_npu, "jagged", mask_type, max_seq_len, silu_scale, seq_offset)
             q_grad, k_grad, v_grad, bpos_grad, bts_grad = output
 
