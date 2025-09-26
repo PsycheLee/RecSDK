@@ -20,20 +20,19 @@ COPY ./Ascend-recsdk-npu-ops*.tar.gz ./
 
 # 根据实际情况选择安装需要的依赖，如果一些依赖不需要可以将对应代码去掉或注释；同时，确保下载的依赖的包名与如下代码中的包名一致，
 # 否则在安装对应的依赖时可能出现找不到文件的错误。
+# wget -O /etc/yum.repos.d/CentOS-Base.repo https://mirrors.huaweicloud.com/repository/conf/CentOS-7-anon.repo
 # 1.安装编译环境
-RUN yum makecache && \
-    yum -y install centos-release-scl && \
-    yum -y install devtoolset-7 && \
-    yum -y install devtoolset-7-gcc-c++ && \
-    yum -y install epel-release && \
-    yum -y install wget zlib-devel bzip2 bzip2-devel openssl-devel ncurses-devel openssh-clients openssh-server sqlite-devel openmpi-devel \
-    readline-devel tk-devel gdbm-devel db4-devel libpcap-devel xz-devel libffi-devel hdf5-devel patch pciutils lcov vim dos2unix gcc-c++ \
-    autoconf automake libtool git net-tools make sudo unzip && \
+RUN mv /etc/yum.repos.d/CentOS-Base.repo /etc/yum.repos.d/CentOS-Base.repo.bak && \
+    cp -f ./CentOS-Base.repo /etc/yum.repos.d/ && \
+    yum makecache && \
+    yum -y install net-tools make wget unzip zlib-devel bzip2 bzip2-devel openssl-devel ncurses-devel openssh-clients \
+    openssh-server sqlite-devel openmpi-devel readline-devel tk-devel gdbm-devel db4-devel libpcap-devel xz-devel \
+    libffi-devel hdf5-devel patch pciutils lcov vim dos2unix gcc-c++ automake autoconf m4 perl git e2fsprogs sudo libtool && \
     yum clean all && \
-    rm -rf /var/cache/yum && \
-    echo "source /opt/rh/devtoolset-7/enable" >> /etc/profile
+    rm -rf /var/cache/yum
 # 注：openssh-server为双机训练样例需要，仅单机训练时可去掉
 
+# wget https://mirrors.huaweicloud.com/gnu/gcc/gcc-7.3.0/gcc-7.3.0.tar.gz
 # 2.安装gcc-7.3.0
 RUN source /etc/profile && \
     tar -zxvf gcc-7.3.0.tar.gz && \
@@ -80,7 +79,23 @@ RUN source /etc/profile && gcc -v && tar -zxvf openmpi-4.1.5.tar.gz && \
 ENV LD_LIBRARY_PATH=/usr/local/openmpi/lib:$LD_LIBRARY_PATH \
     PATH=/usr/local/openmpi/bin:$PATH
 
-SHELL ["/usr/bin/scl", "enable", "devtoolset-7"]
+
+# find /etc/ -name openssl.cnf -printf "%h\n"
+# 6.安装openssl-3.0.17
+RUN source /etc/profile && \
+    wget https://github.com/openssl/openssl/releases/download/openssl-3.0.17/openssl-3.0.17.tar.gz && \
+    gcc -v && tar -zxvf openssl-3.0.17.tar.gz && cd openssl-3.0.17 && \
+    ./config --prefix=/usr/local/openssl_3.0.17 --libdir=lib --openssldir=/etc/pki/tls shared zlib && \
+    make -j 32 && make install && cd .. && \
+    rm -rf openssl-3.0.17*
+
+ENV PATH=/usr/local/openssl_3.0.17/bin:$PATH \
+    LD_LIBRARY_PATH=/usr/local/openssl_3.0.17/lib:$LD_LIBRARY_PATH
+
+#export PATH=/usr/local/openssl_3.0.17/bin:$PATH \
+#export LD_LIBRARY_PATH=/usr/local/openssl_3.0.17/lib:$LD_LIBRARY_PATH
+
+
 
 # 6.安装python3.7.5
 RUN source /etc/profile && gcc -v && tar -xvf Python-3.7.5.tar.xz && \
