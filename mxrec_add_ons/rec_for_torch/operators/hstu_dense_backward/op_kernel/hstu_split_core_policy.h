@@ -32,14 +32,13 @@ __aicore__ inline T CeilDiv(T dividend, T divisor)
 
 class BlockTaskAssign {
 public:
-    __aicore__ inline BlockTaskAssign(uint32_t *seqOffsets, uint32_t coreNum, uint32_t blockLen, uint32_t batchSize, uint32_t headNum, GlobalTensor<int64_t> &taskBlockIdGt)
+    __aicore__ inline BlockTaskAssign(uint32_t *seqOffsets, uint32_t coreNum, uint32_t blockLen, uint32_t batchSize, uint32_t headNum)
     {
         this->seqOffsets = seqOffsets;
         this->coreNum = coreNum;
         this->blockLen = blockLen;
         this->batchSize = batchSize;
         this->headNum = headNum;
-        this->taskBlockIdGt = taskBlockIdGt;
 
         this->bxn = batchSize * headNum;
     }

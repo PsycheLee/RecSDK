@@ -76,7 +76,7 @@ public:
         }
     }
 
-    __aicore__ inline void PreInit(Args &args)
+    __aicore__ inline void PreInit()
     {
         const int blockId = GetBlockIdx();
         int64_t bxn = this->batchSize * this->headNum;
