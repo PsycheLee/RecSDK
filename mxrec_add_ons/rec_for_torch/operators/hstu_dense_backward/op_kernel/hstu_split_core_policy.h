@@ -20,7 +20,7 @@ constexpr int MAX_BATCH_SIZE = 2048;
 constexpr int MAX_HEAD_NUM = 8;
 constexpr int MAX_BXN = MAX_BATCH_SIZE * MAX_HEAD_NUM;
 
-namespace {
+namespace HstuDenseBackward {
 template <typename T>
 __aicore__ inline T CeilDiv(T dividend, T divisor)
 {

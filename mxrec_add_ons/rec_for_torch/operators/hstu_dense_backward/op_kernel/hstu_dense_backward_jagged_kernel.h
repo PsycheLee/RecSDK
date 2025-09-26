@@ -84,7 +84,7 @@ public:
 
         auto taskAssigner = BlockTaskAssign(backwardTilingData->seqOffset, coreNum, this->blockHeight, this->batchSize, this->headNum);
         int colBlock[2] = {0, 0}, rowBlock[2] = {0, 0};
-        if (this->maskType == MaskType::MASK_TRIL) {
+        if (this->maskType == static_cast<int32_t>(MaskType::MASK_TRIL)) {
             taskAssigner.ComputeCausal(colBlock, blockId, true);
             taskAssigner.ComputeCausal(rowBlock, blockId, false);
         } else {
