@@ -72,6 +72,10 @@ RUN source /etc/profile && gcc -v && tar -zxvf openmpi-4.1.5.tar.gz && \
     ./configure --enable-orterun-prefix-by-default --prefix=/usr/local/openmpi --with-ucx=/usr/local/ucx && \
     make -j 16 && make install && cd .. && \
     rm -rf openmpi-4.1.5*
+# ./configure --prefix=/usr/local/openmpi CFLAGS="-fPIC" CXXFLAGS="-fPIC" --enable-orterun-prefix-by-default --enable-mpi-cxx --disable-mpi-fortran --with-ucx=/usr/local/ucx
+# 将openmpi的库路径永久加入系统动态链接器缓存
+#echo "/usr/local/openmpi/lib" | sudo tee /etc/ld.so.conf.d/openmpi-4.1.5.conf \
+#sudo ldconfig
 
 ENV LD_LIBRARY_PATH=/usr/local/openmpi/lib:$LD_LIBRARY_PATH \
     PATH=/usr/local/openmpi/bin:$PATH
