@@ -40,9 +40,9 @@ public:
         this->bxn = batchSize * headNum;
     }
 
-    __aicore__ inline void Compute(bool isCol)
+    __aicore__ inline void Compute(int* result, int coreId, bool isCol)
     {
-        std::vector<int64_t> blockNumber(bxn, 0);
+        uint8_t blockNumber[MAX_BXN];
         int64_t totalTaskNumber = 0;
         for (auto batchId = 0; batchId < batchSize; batchId++) {
             auto batchBlockSize = this->seqOffsets[batchId + 1] - this->seqOffsets[batchId];
@@ -51,7 +51,7 @@ public:
             for (auto headId = 0; headId < headNum; headId++) {
                 blockNumber[batchOffset + headId] = blk;
             }
-            totalTaskNumber += blk * blk;
+            totalTaskNumber += headNum * blk * blk;
         }
         int64_t eachCoreTaskNumLimit = CeilDiv(totalTaskNumber, this->coreNum);
 
@@ -59,11 +59,9 @@ public:
         uint32_t batchTaskNum = blockNumber[batchId];
         uint32_t processBlockNum = 0;
 
-        uint32_t start = isCol * 2 * this->coreNum;
-        uint32_t end = start + this->coreNum;
         for (int i = 0; i < this->coreNum && batchId < bxn; i++) {
             int64_t workLoads = 0;
-            taskBlockIdGt.SetValue(start + i, processBlockNum);
+            auto start = processBlockNum;
 
             while (workLoads < eachCoreTaskNumLimit) {
                 workLoads += batchTaskNum;
@@ -79,14 +77,18 @@ public:
                 }
             }
 
-            taskBlockIdGt.SetValue(end + i, processBlockNum);
+            if (i == coreId) {
+                result[0] = start;
+                result[1] = processBlockNum;
+                break;
+            }
         }
     }
 
-    __aicore__ inline void ComputeCausal(bool isCol)
+    __aicore__ inline void ComputeCausal(int* result, int coreId, bool isCol)
     {
         int64_t totalTaskNumber = 0;
-        std::vector<int64_t> blockNumber(bxn, 0);
+        uint8_t blockNumber[MAX_BXN];
         for (auto batchId = 0; batchId < batchSize; batchId++) {
             auto batchBlockSize = this->seqOffsets[batchId + 1] - this->seqOffsets[batchId];
             int64_t blk = CeilDiv(batchBlockSize, blockLen);
@@ -94,7 +96,7 @@ public:
             for (auto headId = 0; headId < headNum; headId++) {
                 blockNumber[batchOffset + headId] = blk;
             }
-            totalTaskNumber += blk * (blk + 1) / 2;
+            totalTaskNumber += headNum * blk * (blk + 1) / 2;
         }
         int64_t eachCoreTaskNumLimit = CeilDiv(totalTaskNumber, this->coreNum);
 
@@ -102,11 +104,9 @@ public:
         uint32_t processBlockNum = 0;
         uint32_t taskNum = isCol ? blockNumber[0] : 1;
 
-        uint32_t start = isCol * 2 * this->coreNum;
-        uint32_t end = start + this->coreNum;
         for (int i = 0; i < this->coreNum && batchId < bxn; i++) {
             int64_t workLoads = 0;
-            taskBlockIdGt.SetValue(start + i, processBlockNum);
+            auto start = processBlockNum;
 
             while (workLoads < eachCoreTaskNumLimit) {
                 workLoads += taskNum;
@@ -122,8 +122,11 @@ public:
                     taskNum = isCol ? blockNumber[batchId] : 1;
                 }
             }
-
-            taskBlockIdGt.SetValue(end + i, processBlockNum);
+            if (i == coreId) {
+                result[0] = start;
+                result[1] = processBlockNum;
+                break;
+            }
         }
     }
 
