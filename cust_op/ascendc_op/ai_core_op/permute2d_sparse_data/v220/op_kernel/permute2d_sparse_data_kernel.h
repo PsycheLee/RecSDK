@@ -356,8 +356,9 @@ public:
                 CpGm2Local(inputTensor, srcGT[ori_addr], blockLen);
                 inQueueX.EnQue(inputTensor);
                 LocalTensor<uint8_t> outPutTensor = inQueueX.DeQue<uint8_t>();
-                CpLocal2Gm(dstGT[outAddr], outPutTensor, blockLen);
-                outAddr += blockLen;
+                CpLocal2Gm(dstGT[i], outPutTensor, blockLen);
+                //outAddr += blockLen;
+                
                 inQueueX.FreeTensor(outPutTensor);
             } 
             //LocalTensor<uint8_t> outPutTensor = inQueueX.DeQue<uint8_t>();
