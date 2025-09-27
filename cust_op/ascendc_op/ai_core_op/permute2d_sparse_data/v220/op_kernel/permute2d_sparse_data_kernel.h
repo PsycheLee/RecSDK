@@ -36,7 +36,7 @@ struct Args {
     GM_ADDR lengths;
     GM_ADDR values;
     GM_ADDR weights;
-    GM_ADDR ruduce_sum_lengths;
+    GM_ADDR reduce_sum_lengths;
     GM_ADDR out_lengths;
     GM_ADDR out_indices;
     GM_ADDR out_weights;
@@ -268,17 +268,15 @@ public:
      */
     __aicore__ void PermuteData(GlobalTensor<uint8_t> dstGT, GlobalTensor<uint8_t> srcGT, uint8_t datasize)
     {
-        //int64_t outValueOffset = 0;
-        //int64_t currentT = 0;
         __gm__ int64_t* reduce_sum_lengthsPtr = (__gm__ int64_t*)reduce_sum_lengths;
         
         // 优化模式：基于reduce_sum_lengths的数据重排
         if (enableReducesum) {
             // 重排 reduce_sum_lengths 到 permute_reduce_sum_lengths 并同时计算 permute_row_blocks 和累加和
-            __gm__ int64_t permute_reduce_sum_lengths[permuteDim0];
-            __gm__ int64_t permute_row_blocks[permuteDim0];
-            __gm__ int64_t permute_row_blocks_offset[permuteDim0 + 1];
-            __gm__ int64_t total_block = 0;
+            int64_t permute_reduce_sum_lengths[64];
+            int64_t permute_row_blocks[64];
+            int64_t permute_row_blocks_offset[64 + 1];
+            int64_t total_block = 0;
             int64_t block_baselen = CORE_BASELEN / datasize;
             int64_t cores = coreNum;
             
@@ -358,7 +356,7 @@ public:
                 LocalTensor<uint8_t> outPutTensor = inQueueX.DeQue<uint8_t>();
                 CpLocal2Gm(dstGT[i], outPutTensor, blockLen);
                 //outAddr += blockLen;
-                
+
                 inQueueX.FreeTensor(outPutTensor);
             } 
             //LocalTensor<uint8_t> outPutTensor = inQueueX.DeQue<uint8_t>();
@@ -366,6 +364,8 @@ public:
             //outAddr += blockLen;
             //inQueueX.FreeTensor(outPutTensor);
         } else {
+            int64_t outValueOffset = 0;
+            int64_t currentT = 0;
             // 传统模式：按维度顺序重排数据
             for (int64_t i = 0; i < permuteDim0; i++) {
                 // 获取当前要处理的维度索引（根据permute映射）
