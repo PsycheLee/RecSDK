@@ -21,7 +21,7 @@ import torch
 import torch_npu
 import numpy as np
 import random
-import perf_common
+from perf_common import RUN_ITERS, WARMUP_ITERS
 
 torch.npu.config.allow_internal_format = False
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
@@ -59,13 +59,36 @@ def get_loss_op(index: np.ndarray, weight: np.ndarray, device: str):
 
     index_tensor = torch.from_numpy(index).to(device).view(-1)
 
-    _, result = perf_common.profile_event_npu(torch.ops.mxrec.gather_for_rank1, weight_tensor, index_tensor)
+    output = []
+    fwd_start = torch_npu.npu.Event(enable_timing=True)
+    fwd_stop = torch_npu.npu.Event(enable_timing=True)
+    torch_npu.npu.synchronize()
+    for i in range(RUN_ITERS + WARMUP_ITERS):
+        if i == WARMUP_ITERS:
+            fwd_start.record()
+        # 执行核心操作：
+        out = torch.ops.mxrec.gather_for_rank1(weight_tensor, index_tensor)
+        output.append(out)
+    fwd_stop.record()
+    torch_npu.npu.synchronize()
+    fwd = fwd_start.elapsed_time(fwd_stop) / RUN_ITERS
 
-    loss = torch.mean(result)
-    loss.backward()
+    loss_list = [torch.mean(item)  for item in output]
+
+    bwd_start = torch_npu.npu.Event(enable_timing=True)
+    bwd_stop = torch_npu.npu.Event(enable_timing=True)
+    torch_npu.npu.synchronize()
+    for i in range(RUN_ITERS + WARMUP_ITERS):
+        if i == WARMUP_ITERS:
+            bwd_start.record()
+        # 执行核心操作：
+        loss_list[i].backward()
+    bwd_stop.record()
+    torch_npu.npu.synchronize()
+    bwd = bwd_start.elapsed_time(bwd_stop) / RUN_ITERS
 
     grad = weight_tensor.grad.cpu().clone()
-    return result.cpu().detach().numpy(), grad
+    return out.cpu().detach().numpy(), grad
 
 
 @pytest.mark.parametrize("embedding_dim", [1, 7, 8, 16, 32, 64, 128, 129, 256, 512])
