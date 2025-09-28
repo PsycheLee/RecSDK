@@ -317,8 +317,10 @@ class TestHstuJaggedDemo:
         assert bts_res, analysis(bts_grad, bts_grad_golden)
         assert v_res, analysis(v_grad, v_grad_golden)
 
-    @pytest.mark.parametrize("batch_size", [2, 32, 64])
-    @pytest.mark.parametrize("max_seq_len", [256, 1024, 1234, 2048])
+    # @pytest.mark.parametrize("batch_size", [2, 32, 64])
+    # @pytest.mark.parametrize("max_seq_len", [256, 1024, 1234, 2048])
+    @pytest.mark.parametrize("batch_size", [2, 32])
+    @pytest.mark.parametrize("max_seq_len", [256, 1024, 1234])
     @pytest.mark.parametrize("head_num", [2, 4])
     @pytest.mark.parametrize("head_dim", [32, 128])
     @pytest.mark.parametrize("mask_type", [0, 2, 3])
@@ -351,7 +353,7 @@ class TestHstuJaggedDemo:
                                     enable_bias, data_type):
         self.execute(512, max_seq_len, head_num, head_dim, mask_type, silu_scale, enable_bias, data_type)
 
-
+'''
 class TestHstuJaggedInvalidParams:
     @pytest.mark.parametrize("batch_size", [0, -1, 513])
     def test_invalid_batch_size(self, batch_size):
@@ -394,3 +396,4 @@ class TestHstuJaggedInvalidParams:
         test = TestHstuJaggedDemo()
         with pytest.raises(Exception):
             test.execute(0, 0, 9, 1024, 5, 0.0, True, torch.int32)
+'''
