@@ -54,6 +54,7 @@ public:
         return this->taskNum_;
     }
 
+    template <typename oType>
     __aicore__ inline static SeqTask Create(int64_t seqId,
                                             GlobalTensor<oType>& seqOffsetsGt,
                                             GlobalTensor<oType>& numContextGt,
@@ -105,7 +106,7 @@ private:
         this->taskNum_++;
         return this->taskNum_;
     }
-}
+};
 
 template <typename oType>
 class BlockTaskAssign {
