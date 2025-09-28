@@ -36,6 +36,77 @@ __aicore__ inline T CeilDiv(T dividend, T divisor)
     return (dividend + divisor - 1) / divisor;
 }
 
+class SeqTask {
+public:
+    __aicore__ inline SeqTask(int64_t seqLen, int64_t numCtx, int64_t numTg, int64_t blockLen)
+    {
+        this->seqLen_ = seqLen;
+        this->numBlk_ = CeilDiv(seqLen, blockLen);
+        this->numCtx_ = numCtx;
+        this->numTg_ = numTg;
+        this->blockLen_ = blockLen;
+    }
+
+    __aicore__ inline uint32_t Get(CausalMaskT maskType)
+    {
+        this->taskNum_ = (blockQCount_ == INIT_BLOCK_Q_COUNT) ? Get1st(maskType) : GetNext(maskType);
+        blockQCount_++;
+        return this->taskNum_;
+    }
+
+    __aicore__ inline static SeqTask Create(int64_t seqId,
+                                            GlobalTensor<oType>& seqOffsetsGt,
+                                            GlobalTensor<oType>& numContextGt,
+                                            GlobalTensor<oType>& numTargetGt,
+                                            int64_t blockLen)
+    {
+        int64_t seqLen = seqOffsetsGt.GetValue(seqId + 1) - seqOffsetsGt.GetValue(seqId);
+        int64_t numCtx = numContextGt.GetValue(seqId);
+        int64_t numTg = numTargetGt.GetValue(seqId);
+
+        return SeqTask(seqLen, numCtx, numTg, blockLen);
+    }
+
+private:
+    int64_t seqLen_;
+    int64_t numBlk_;
+    int64_t numCtx_;
+    int64_t numTg_;
+    int64_t blockLen_;
+
+    constexpr static uint32_t INIT_BLOCK_Q_COUNT = 0;
+    uint32_t taskNum_ = INIT_BLOCK_Q_COUNT;
+    uint32_t blockQCount_ = INIT_BLOCK_Q_COUNT;
+
+    __aicore__ inline uint32_t Get1st(CausalMaskT maskType)
+    {
+        if (maskType != CausalMaskT::MASK_TRIL) {
+            uint32_t taskNum = CeilDiv(seqLen_, blockLen_);
+            return taskNum;
+        }
+
+        uint32_t taskNum = 1;
+        if (numCtx_ > 0) {
+            // context mask特殊处理
+            taskNum = CeilDiv(seqLen_ - numTg_, blockLen_);
+        }
+        return taskNum;
+    }
+
+    __aicore__ inline uint32_t GetNext(CausalMaskT maskType)
+    {
+        if (maskType != CausalMaskT::MASK_TRIL) {
+            return this->taskNum_;
+        }
+        if (blockQCount_ == INIT_BLOCK_Q_COUNT + 1) {
+            // 去除context mask的特殊处理，回到causal mask的正常逻辑
+            this->taskNum_ = 1;
+        }
+        this->taskNum_++;
+        return this->taskNum_;
+    }
+}
+
 template <typename oType>
 class BlockTaskAssign {
 public:
@@ -62,7 +133,7 @@ public:
         this->bxn = batchSize * headNum;
     }
 
-    __aicore__ inline void Compute(int* result, int coreId)
+    __aicore__ inline void Compute(int (&result)[2], int coreId)
     {
         // 计算总任务量
         uint32_t totalTaskNum = 0;
@@ -84,25 +155,23 @@ public:
         // 为指定核心分配任务
         uint32_t batchId = 0;
         uint32_t processedBlocks = 0;
-        bool initFlag = false;
-        uint32_t currentTaskNum = Get1stQBlockTaskNum(batchId, initFlag);
         
-        for (uint32_t core = 0; core < coreId && batchId < bxn; core++) {
-            processedBlocks += AssignQBlocksToCore(batchId, currentTaskNum, initFlag, eachCoreTaskNumLimit);
+        SeqTask seqTask = SeqTask::Create(batchId / headNum, seqOffsetsGt, numContextGt, numTargetGt, blockLen);
+        for (int core = 0; core < coreId && batchId < bxn; core++) {
+            processedBlocks += AssignQBlocksToCore(batchId, seqTask, eachCoreTaskNumLimit);
         }
         
         // 记录当前core的Q block范围
         result[0] = processedBlocks;
         
         // 计算当前core的Q block范围
-        processedBlocks += AssignQBlocksToCore(batchId, currentTaskNum, initFlag, eachCoreTaskNumLimit);
+        processedBlocks += AssignQBlocksToCore(batchId, seqTask, eachCoreTaskNumLimit);
         
         result[1] = processedBlocks;
     }
 
 private:
-    __aicore__ inline uint32_t AssignQBlocksToCore(uint32_t& batchId, uint32_t& currentTaskNum, bool& initFlag,
-                                                   uint32_t taskLimit)
+    __aicore__ inline uint32_t AssignQBlocksToCore(uint32_t& batchId, SeqTask& seqTask, uint32_t taskLimit)
     {
         // 如果没有更多Q block可分配，直接返回0
         if (blockNumber_[batchId] == 0) {
@@ -113,66 +182,31 @@ private:
         uint32_t workload = 0;
         
         while (workload < taskLimit && batchId < bxn) {
-            workload += currentTaskNum;
+            workload += seqTask.Get(maskType);
             assignedQBlocks++;
-            currentTaskNum = GetNextQBlockTaskNum(currentTaskNum, initFlag);
-            
-            // 移动到下一个batch
             blockNumber_[batchId]--;
+            
             if (blockNumber_[batchId] == 0) {
+                // 移动到下一个batch
                 batchId++;
-                currentTaskNum = Get1stQBlockTaskNum(batchId, initFlag);
+                seqTask = SeqTask::Create(batchId / headNum, seqOffsetsGt, numContextGt, numTargetGt, blockLen);
             }
         }
         return assignedQBlocks;
     }
 
-    __aicore__ inline uint32_t ComputeSeqTaskNum(int64_t seqlen, int64_t numBlk, int64_t numCtx, int64_t numTg)
+    __aicore__ inline uint32_t ComputeSeqTaskNum(int64_t seqLen, int64_t numBlk, int64_t numCtx, int64_t numTg)
     {
         uint32_t seqTaskNum;
         if (maskType == CausalMaskT::MASK_TRIL) {
             seqTaskNum = numBlk * (numBlk + 1) / 2;
             if (numCtx > 0) {
-                seqTaskNum += CeilDiv(seqlen - numTg, blockLen) - 1;  // -1避免重复计算
+                seqTaskNum += CeilDiv(seqLen - numTg, blockLen) - 1;  // -1避免重复计算
             }
         } else {
             seqTaskNum = numBlk * numBlk;
         }
         return seqTaskNum;
-    }
-
-    __aicore__ inline uint32_t Get1stQBlockTaskNum(int64_t batchId, bool& initFlag)
-    {
-        initFlag = true;
-        if (batchId >= bxn) {
-            return 0;
-        }
-        // 得到batch的第一个Q block对应的计算量
-        if (maskType == CausalMaskT::MASK_TRIL) {
-            uint32_t taskNum = 1;
-            int64_t batch = batchId / headNum;
-            int64_t numCtx = numContextGt.GetValue(batch);
-            int64_t numTg = numTargetGt.GetValue(batch);
-            if (numCtx > 0) {
-                int64_t seqlen = seqOffsetsGt.GetValue(batch + 1) - seqOffsetsGt.GetValue(batch);
-                taskNum = CeilDiv(seqlen - numTg, blockLen);
-            }
-            return taskNum;
-        } else {
-            return blockNumber_[batchId];
-        }
-    }
-
-    __aicore__ inline uint32_t GetNextQBlockTaskNum(uint32_t taskNum, bool& initFlag)
-    {
-        if (maskType != CausalMaskT::MASK_TRIL) {
-            return taskNum;
-        }
-        if (initFlag) {
-            initFlag = false;
-            taskNum = 1;
-        }
-        return taskNum + 1;
     }
 
     CausalMaskT maskType;

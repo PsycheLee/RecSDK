@@ -393,7 +393,7 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType>::PreInit(
     numContextGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->numContext), this->batchSize);
     numTargetGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->numTarget), this->batchSize);
 
-    int blocks[2] = {0};
+    int blocks[2] = {0}; // start block id, end block id
     auto taskAssigner =
         BlockTaskAssign(this->maskType, coreNum, this->blockHeight, this->batchSize, this->headNum,
                         this->targetGroupSize, seqOffsetsGt, numContextGt, numTargetGt);
