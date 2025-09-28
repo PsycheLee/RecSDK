@@ -15,6 +15,7 @@
 # limitations under the License.
 # ==============================================================================
 
+import sysconfig
 from pathlib import Path
 
 import torch
