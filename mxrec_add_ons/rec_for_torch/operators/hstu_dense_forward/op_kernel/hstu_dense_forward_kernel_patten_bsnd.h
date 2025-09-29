@@ -40,6 +40,7 @@ constexpr int ALIGN_16 = 16;
 constexpr int VCORE_NUM_IN_ONE_AIC = 2;
 constexpr int COMPUTE_PIPE_NUM = 3;
 constexpr int TRANS_PIPE_NUM = 4;
+constexpr int INT_ALIGN_NUM = 8;
 
 struct Args {
     // hstu normal
@@ -98,7 +99,7 @@ __aicore__ inline void CopyQKB1(const LocalTensor<int8_t>& bMatrix, const __gm__
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
     int64_t dim = tilingP->dim;
     __gm__ int32_t *headNumPtr = (__gm__ int32_t*)(dataPtr);
-    int32_t headNum = *headNumPtr
+    int32_t headNum = *headNumPtr;
     int32_t baseN = tilingP->qkMatmul.baseN;
     int32_t baseK = tilingP->qkMatmul.baseK;
 

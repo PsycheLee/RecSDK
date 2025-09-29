@@ -65,7 +65,7 @@ public:
     __aicore__ inline void Compute(const HstuDenseForwardTilingData *__restrict tilingDataPtr);
     __aicore__ inline void TransResult(uint32_t transTaskId);
 private:
-    __aicore__ inline void InitPagedArgs(const Args &args, const HstuDenseForwardTilingData *__restrict tilingDataPtr, Tpipe *pipePtr);
+    __aicore__ inline void InitPagedArgs(const Args &args, const HstuDenseForwardTilingData *__restrict tilingDataPtr, TPipe *pipePtr);
 
     __aicore__ inline void GetTaskInfo(uint32_t sBlkId);
 
@@ -77,12 +77,10 @@ private:
 
     __aicore__ inline void CopyFromKvCache(uint32_t pageSid, uint32_t pageNum, uint32_t taskId);
 
-    __aicore__ inline void CopySeqFromGT(
-        uint32_t seqLen,
-        const GlobalTensor<qType>& srcGt,
-        const GlobalTensor<qType>& dstGt,
-    );
-    __aicore__ inline void CopyFromKvInputCache(uint32_t taskId, uint32_t pageSid, uint32_t pageNum
+    __aicore__ inline void CopySeqFromGT(uint32_t seqLen,
+                                         const GlobalTensor<qType>& srcGt,
+                                         const GlobalTensor<qType>& dstGt);
+    __aicore__ inline void CopyFromKvInputCache(uint32_t taskId, uint32_t pageSid, uint32_t pageNum,
                                                 uint32_t cacheLen, uint32_t candLen);
 
     PagedTaskArgs computeTaskInfo[COMPUTE_PIPE_NUM];
