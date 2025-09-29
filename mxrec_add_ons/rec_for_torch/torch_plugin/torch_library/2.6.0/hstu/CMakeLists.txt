@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.10)
 
 project(hstu_dense_ops)
 
-include("${CMAKE_CURRENT_LIST_DIR}/../common/CommonTorchOpConfig.cmake")
+include("../common/CommonTorchOpConfig.cmake")
 
 file(GLOB_RECURSE ASCEND_LOAD_LIBRARY CONFIGURE_DEPENDS "*.cpp")
 list(FILTER ASCEND_LOAD_LIBRARY EXCLUDE REGEX "(build|cmake)/.*")

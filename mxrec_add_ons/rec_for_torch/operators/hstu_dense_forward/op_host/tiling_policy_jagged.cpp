@@ -22,6 +22,7 @@ See the License for the specific language governing permissions and
 #include <functional>
 #include <cassert>
 
+#include "../../../common/common_host.h"
 #include "register/op_def_registry.h"
 #include "tiling_policy_factory.h"
 #include "tiling_policy_jagged.h"
@@ -31,8 +32,6 @@ constexpr bool JAGGED_TASK_ASSIGN_DEBUG = false;
 #if JAGGED_TASK_ASSIGN_DEBUG
 #include <chrono>
 #endif
-
-constexpr uint32_t CONST_2 = 2;
 
 namespace HstuDenseForward {
 
@@ -45,20 +44,23 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
     int64_t headDIM;
     int64_t seqLens;
 
-    const gert::RuntimeAttrs* attrs = context->GetAttrs();
-    OPS_CHECK_PTR_NULL(attrs, return false);
-    
-    OPS_CHECK_PTR_NULL(context->GetInputShape(INDEX_T::INDEX_5), return false);
-    auto seqOffsetShape = context->GetInputShape(INDEX_T::INDEX_5)->GetStorageShape();
+    auto seqOffsetQShape = context->GetOptionalInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX)->GetStorageShape();
+    batchSize = seqOffsetQShape.GetDim(0) - 1;
 
-    batchSize = seqOffsetShape.GetDim(INDEX_T::INDEX_0) - 1;
-    OPS_CHECK(batchSize > MAX_BATCH_SIZE,
-        OPS_LOG_E("", "batch size is over limit %d", MAX_BATCH_SIZE), return false);
-    
-    OPS_CHECK_PTR_NULL(context->GetInputShape(INDEX_T::INDEX_0), return false);
-    auto queryShape = context->GetInputShape(INDEX_T::INDEX_0)->GetStorageShape();
-    headNum = queryShape.GetDim(INDEX_T::INDEX_1);
-    headDIM = queryShape.GetDim(INDEX_T::INDEX_2);
+    OPS_CHECK((batchSize == 0 || batchSize > MAX_BATCH_SIZE),
+              OPS_LOG_E("", "batchSize limit (0, %d], but get %lld\n", MAX_BATCH_SIZE, batchSize), return false);
+
+    auto qShape = context->GetInputShape(INPUT_INDEX_T::Q_INDEX)->GetStorageShape();
+    auto kShape = context->GetInputShape(INPUT_INDEX_T::K_INDEX)->GetStorageShape();
+    auto vShape = context->GetInputShape(INPUT_INDEX_T::V_INDEX)->GetStorageShape();
+
+    OPS_CHECK(qShape.GetDimNum() != JAGGED_DIM_NUM,
+              OPS_LOG_E("", "Jagged QKV should have 3 dimensions, but get %d", qShape.GetDimNum()), return false);
+    OPS_CHECK(!(qShape == kShape && qShape == vShape), OPS_LOG_E("", "Q, K, V shape mismatch"), return false);
+
+    // Q: [bs, n, d]
+    headNum = qShape.GetDim(1);
+    headDIM = qShape.GetDim(2);
     seqLens = tiling.get_maxSeqLen();
 
     tiling.set_batchSize(batchSize);
@@ -67,15 +69,24 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
     tiling.set_seqLen(seqLens);
 
     OPS_CHECK(!GeneralShapeCheck(batchSize, seqLens, headNum, headDIM),
-        OPS_LOG_E("", "Jagged Shape Check failed"), return false);
+              OPS_LOG_E("", "Jagged Shape Check failed"), return false);
+
+    uint32_t masktype = tiling.get_maskType();
+    if (masktype == 0) {
+        auto numCtxShape = context->GetOptionalInputShape(INPUT_INDEX_T::NUM_CONTEXT_INDEX)->GetStorageShape();
+        auto numTargetShape = context->GetOptionalInputShape(INPUT_INDEX_T::NUM_TARGET_INDEX)->GetStorageShape();
+        int64_t batchSizeCtx = numCtxShape.GetDim(0);
+        OPS_CHECK(batchSizeCtx != batchSize,
+                  OPS_LOG_E("", "The length of num_context expect %lld, but get %lld", batchSize, batchSizeCtx),
+                  return false);
+        OPS_CHECK(numCtxShape != numTargetShape, OPS_LOG_E("", "num_context, num_target shape mismatch"), return false);
+    }
+
     return true;
 }
 
 bool TilingPolicyJagged::TilingCore(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
 {
-    const gert::RuntimeAttrs* attrs = context->GetAttrs();
-    OPS_CHECK_PTR_NULL(attrs, return false);
-
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t coreNum = ascendPlatform.GetCoreNumAiv();
 
@@ -87,18 +98,12 @@ bool TilingPolicyJagged::TilingCore(gert::TilingContext* context, optiling::Hstu
 
 bool TilingPolicyJagged::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
 {
-    ge::DataType qTypeGe = context->GetInputTensor(0)->GetDataType();
-    if (qTypeGe == ge::DataType::DT_FLOAT) {
-        context->SetTilingKey(JAGGED_FLOAT_TILING_KEY);
-    } else if (qTypeGe == ge::DataType::DT_FLOAT16) {
-        context->SetTilingKey(JAGGED_FLOAT16_TILING_KEY);
-    } else if (qTypeGe == ge::DataType::DT_BF16) {
-        context->SetTilingKey(JAGGED_BF16_TILING_KEY);
-    } else {
-        OPS_LOG_E("", "invalid datatype, only support fp32, fp16, bf16");
-        return false;
-    }
-
+    context->SetTilingKey(JAGGED_TILING_KEY);
     return true;
 }
+
+void TilingPolicyJagged::DumpTiling(optiling::HstuDenseForwardTilingData &tiling)
+{
+    this->TilingPolicy::DumpTiling(tiling);
 }
+}  // namespace HstuDenseForward

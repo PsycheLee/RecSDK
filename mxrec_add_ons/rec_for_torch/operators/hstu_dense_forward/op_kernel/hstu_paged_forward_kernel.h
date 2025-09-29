@@ -49,8 +49,9 @@ struct PagedTaskArgs {
     uint32_t pageNum = 0;           // 该基本块的kvcache数量
 };
 
-template <typename qType>
-class HstuDenseForwardPagedKernel : public HstuDenseForwardJaggedKernel<qType> {
+constexpr int KVUBSIZE = 16384; // 176KB-160KB
+template <typename qType, typename oType>
+class HstuDenseForwardPagedKernel : public HstuDenseForwardJaggedKernel<qType, oType> {
 public:
     __aicore__ inline HstuDenseForwardPagedKernel() {}
     __aicore__ inline void Init(const Args &args, const HstuDenseForwardTilingData *__restrict tilingDataPtr,
@@ -98,22 +99,21 @@ private:
     GM_ADDR dataGm; // copyqkparams num_head
 
     int32_t pageSize;
-    GlobalTensor<int32_t> seqkGt;
-    GlobalTensor<int32_t> seqtGt;
-    GlobalTensor<int32_t> candGt;
-    GlobalTensor<int32_t> pageOffsetGt;
-    GlobalTensor<int32_t> pageIdsGt; // todo 获取pageIds的dim0
-    GlobalTensor<int32_t> lastPageLenGt;
-    GlobalTensor<int64_t> blockNumberGt;
+    GlobalTensor<oType> seqkGt;
+    GlobalTensor<oType> seqtGt;
+    GlobalTensor<oType> candGt;
+    GlobalTensor<oType> pageOffsetGt;
+    GlobalTensor<oType> pageIdsGt;
+    GlobalTensor<oType> lastPageLenGt;
     GlobalTensor<qType> kvCacheGt;
     GlobalTensor<qType> midkGt;
     GlobalTensor<qType> midvt;
 
     TQueBind<TPosition::VECIN, TPosition::VECOUT, USE_QUEUE_NUM> queKv;
-    uint32_t kvLtUbSize = 16 * 1024;
+    uint32_t kvLtUbSize = KVUBSIZE;
 };
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::Compute(const Args &args,
                                                                    const HstuDenseForwardTilingData *__restrict tilingDataPtr)
 {
@@ -124,7 +124,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::Compute(const Args &a
     ComputeAllBlock();
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::Init(const Args &args,
                                                                 const HstuDenseForwardTilingData *__restrict tilingDataPtr,
     TPipe *pipePtr)
@@ -134,7 +134,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::Init(const Args &args
     InitPagedArgs(args, tilingDataPtr, pipePtr);
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::InitPagedArgs(const Args &args,
                                                                          const HstuDenseForwardTilingData *__restrict tilingDataPtr,
                                                                          TPipe *pipePtr)
@@ -163,18 +163,18 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::InitPagedArgs(const A
                            oneBlockMidTransElem);
     midvGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(this->workspace) + vOffset + GetBlockIdx() * oneBlockMidTransElem, \
                            oneBlockMidTransElem);
-    seqkGt.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t*>(seqlen_k), this->xDim0 + 1);
-    seqtGt.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t*>(seqlen_t), this->xDim0 + 1);
-    candGt.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t*>(numTarget), this->xDim0 + 1);
-    pageOffsetGt.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t*>(pageOffset), this->xDim0 + 1);
-    pageIdsGt.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t*>(pageIds)); // todo 初始化大小
-    lastPageLenGt.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t*>(lastPageLen), this->xDim0 + 1);
+    seqkGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(seqlen_k), this->xDim0 + 1);
+    seqtGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(seqlen_t), this->xDim0 + 1);
+    candGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(numTarget), this->xDim0 + 1);
+    pageOffsetGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(pageOffset), this->xDim0 + 1);
+    pageIdsGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(pageIds)); // todo 初始化大小
+    lastPageLenGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(lastPageLen), this->xDim0 + 1);
     kvCacheGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(kvCache));
     // 176 - 160 -> 16KB
     pipePtr->InitBuffer(queKv, USE_QUEUE_NUM, kvLtUbSize);
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::CopyFromKvCache(uint32_t pageSid,
                                                                            uint32_t pageNum,
                                                                            uint32_t taskId)
@@ -211,7 +211,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::CopyFromKvCache(uint3
     computeTaskInfo[taskId].vOffset = taskOffset;
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::CopySeqFromGT(uint32_t seqLen,
                                                                          GlobalTensor<qType>& srcGt,
                                                                          GlobalTensor<qType>& dstGt)
@@ -244,7 +244,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::CopySeqFromGT(uint32_
     queKv.template FreeTensor(kvLt);
 } 
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::CopyFromKvInputCache(uint32_t pageSid,
                                                                                 uint32_t pageNum,
                                                                                 uint32_t cacheLen,
@@ -284,7 +284,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::CopyFromKvInputCache(
     computeTaskInfo[taskId].vOffset = taskOffset;
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::FetchKvMayFromCache(uint32_t taskId) //page size需要能被blockHeight整除
 {
     auto batchId = computeTaskInfo[taskId].batchId; // 当前seqlen计算的长度
@@ -316,7 +316,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::FetchKvMayFromCache(u
     pipe_barrier(PIPE_ALL);
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::ComputeSvMatmul(uint32_t taskId)
 {
     int isAtomic = 1;
@@ -329,7 +329,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::ComputeSvMatmul(uint3
                          this->midkGt);
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::ComputeQkMatmul(uint32_t taskId)
 {
     this->DoQkMatmulImpl(computeTaskInfo[taskId].ioOffset, computeTaskInfo[taskId].vOffset, taskId,
@@ -337,7 +337,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::ComputeQkMatmul(uint3
                          this->midvGt);
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::ComputeVecScore(uint32_t taskId)
 {
     int64_t biasOffset = computeTaskInfo[taskId].batchId * this->headNum * this->maxSeqLen * this->maxSeqLen + \
@@ -352,13 +352,13 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::ComputeVecScore(uint3
                        computeTaskInfo[taskId].computeBSeqLen);
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::TransResult(uint32_t transtaskId)
 {
     this->DoTransSvImpl(transtaskId, trasnTaskInfo[transtaskId].ioOffset, trasnTaskInfo[transtaskId].computeASeqLen);
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::ComputeAllBlock()
 {
     GetTaskInfo(this->sBlkId);
@@ -480,7 +480,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::ComputeAllBlock()
     this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::FillTaskInfo(uint32_t batchId, uint32_t headId,
                                                                          int64_t seqGlobalOffset, uint32_t taskId)
 {
@@ -490,8 +490,8 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::FillTaskInfo(uint32_t
 
     taskId = taskId % COMPUTE_PIPE_NUM;
 
-    auto nextBatchSeqOffset = this->seqQLenGt.GetValue(batchId + 1);
-    auto currentBatchSeqOffset = this->seqQLenGt.GetValue(batchId);
+    auto nextBatchSeqOffset = this->seqOffsetsGt.GetValue(batchId + 1);
+    auto currentBatchSeqOffset = this->seqOffsetsGt.GetValue(batchId);
     
     computeTaskInfo[taskId].seqGlobalOffset = seqGlobalOffset;
     computeTaskInfo[taskId].batchId = batchId;
@@ -526,7 +526,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::FillTaskInfo(uint32_t
     computeTaskInfo[taskId].pageNum = pageOffsetGt.GetValue(batchId + 1) - pageOffsetGt.GetValue(batchId);
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::UpdateTaskInfo(uint32_t taskId)
 {
     auto batchId = computeTaskInfo[taskId].batchId;
@@ -569,7 +569,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::UpdateTaskInfo(uint32
     }
 }
 
-template <typename qType>
+template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType>::GetTaskInfo(uint32_t sBlkId)
 {
     uint32_t offsetOfBlk = 0;
@@ -580,7 +580,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType>::GetTaskInfo(uint32_t 
         uint32_t batchId = index / this->headNum;
         uint32_t headId = index % this->headNum;
 
-        uint32_t batchSeqSize = this->seqQLenGt.GetValue(batchId + 1) - this->seqOffsets.GetValue(batchId);
+        uint32_t batchSeqSize = this->seqOffsetsGt.GetValue(batchId + 1) - this->seqOffsets.GetValue(batchId);
         uint32_t batchBlkSize = (batchSeqSize + this->blockHeight - 1) / this->blockHeight;
 
         if (sBlkId < (offsetOfBlk + batchBlkSize)) {

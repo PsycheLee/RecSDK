@@ -97,17 +97,7 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
 }
 bool TilingPolicyPaged::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
 {
-    ge::DataType qType = context->GetInputTensor(0)->GetDataType();
-    if (qType == ge::DataType::DT_FLOAT) {
-        context->SetTilingKey(PAGED_FLOAT_TILING_KEY);
-    } else if (qType == ge::DataType::DT_FLOAT16) {
-        context->SetTilingKey(PAGED_FLOAT16_TILING_KEY);
-    } else if (qType == ge::DataType::DT_BF16) {
-        context->SetTilingKey(PAGED_BF16_TILING_KEY);
-    } else {
-        OPS_LOG_E("", "invalid datatype, only support fp32, fp16 bf16!");
-        return false;
-    }
+    context->SetTilingKey(PAGED_TILING_KEY);
     return true;
 }
 }
