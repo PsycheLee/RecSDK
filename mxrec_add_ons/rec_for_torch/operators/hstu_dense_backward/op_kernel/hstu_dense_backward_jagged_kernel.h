@@ -82,8 +82,11 @@ public:
         int64_t bxn = this->batchSize * this->headNum;
         auto coreNum = backwardTilingData->aivNum;
 
-        auto taskAssigner = BlockTaskAssign(backwardTilingData->seqOffset, coreNum, this->blockHeight, this->batchSize, this->headNum);
-        int colBlock[2] = {0, 0}, rowBlock[2] = {0, 0};
+        ASCENDC_ASSERT((backwardTilingData->seqOffset != nullptr), "seqOffset is nullptr");
+        auto taskAssigner =
+            BlockTaskAssign(backwardTilingData->seqOffset, coreNum, this->blockHeight, this->batchSize, this->headNum);
+        int colBlock[2] = {0};
+        int rowBlock[2] = {0};
         if (this->maskType == static_cast<int32_t>(MaskType::MASK_TRIL)) {
             taskAssigner.ComputeCausal(colBlock, blockId, true);
             taskAssigner.ComputeCausal(rowBlock, blockId, false);
@@ -359,7 +362,7 @@ public:
             computeTaskInfo[curTaskId].headId * this->biasGradSeqLen * this->biasGradSeqLen +
             computeTaskInfo[curTaskId].colId * this->blockHeight * this->biasGradSeqLen +
             computeTaskInfo[curTaskId].rowId * this->blockHeight;
-        
+
         int64_t maskOffset = 0;
         if (IfMask(this->maskType, MaskType::MASK_CUSTOM)) {
             maskOffset = computeTaskInfo[curTaskId].batchId * this->headNum * this->maxSeqLen * this->maxSeqLen +
