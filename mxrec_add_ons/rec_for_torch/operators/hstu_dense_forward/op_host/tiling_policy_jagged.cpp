@@ -101,9 +101,4 @@ bool TilingPolicyJagged::TilingKeySet(gert::TilingContext* context, optiling::Hs
     context->SetTilingKey(JAGGED_TILING_KEY);
     return true;
 }
-
-void TilingPolicyJagged::DumpTiling(optiling::HstuDenseForwardTilingData &tiling)
-{
-    this->TilingPolicy::DumpTiling(tiling);
-}
 }  // namespace HstuDenseForward

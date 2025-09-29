@@ -52,12 +52,8 @@ public:
 
     __aicore__ inline void ComputeAllBlock();
 
-<<<<<<< HEAD
-    __aicore__ inline int PreInit(const HstuDenseForwardTilingData *__restrict tilingDataPtr);
-=======
 private:
     __aicore__ inline int PreInit(const HstuDenseForwardTilingData* __restrict tilingDataPtr);
->>>>>>> f0868b1c99b7832aaffa14cdb30e39a93363b454
 
     __aicore__ inline void GetTaskInfo(uint32_t sBlkId);
 
@@ -73,16 +69,10 @@ private:
 
     __aicore__ inline void TransResult(uint32_t transtaskId);
 
-<<<<<<< HEAD
-    uint32_t sBlkId {0};
-    uint32_t eBlkId {0};
-    uint32_t maxSeqLen {0};
-=======
     uint32_t seqOffsets[MAX_BATCH_SIZE + 1];
     uint32_t sBlkId{0};
     uint32_t eBlkId{0};
     uint32_t maxSeqLen{0};
->>>>>>> f0868b1c99b7832aaffa14cdb30e39a93363b454
 
     uint32_t batchSize{0};
     uint32_t seqLen{0};
@@ -283,18 +273,12 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::FillTaskInfo(
     }
 
     taskId = taskId % COMPUTE_PIPE_NUM;
-<<<<<<< HEAD
-    
-    auto nextBatchSeqOffset = this->seqQLenGt.GetValue(batchId + 1);
-    auto currentBatchSeqOffset = this->seqQLenGt.GetValue(batchId);
-=======
 
     auto nextBatchSeqOffset = this->seqOffsetsGt.GetValue(batchId + 1);
     auto currentBatchSeqOffset = this->seqOffsetsGt.GetValue(batchId);
     auto numContext = this->numContextGt.GetValue(batchId);
     auto numTarget = this->numTargetGt.GetValue(batchId);
 
->>>>>>> f0868b1c99b7832aaffa14cdb30e39a93363b454
     computeTaskInfo[taskId].seqGlobalOffset = seqGlobalOffset;
     computeTaskInfo[taskId].batchId = batchId;
     computeTaskInfo[taskId].actualSeqLen = nextBatchSeqOffset - currentBatchSeqOffset;

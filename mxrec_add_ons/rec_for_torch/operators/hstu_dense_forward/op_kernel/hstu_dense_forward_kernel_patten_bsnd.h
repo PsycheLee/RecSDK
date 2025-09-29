@@ -153,12 +153,8 @@ public:
         v = args.v;
         attnBias = args.attnBias;
         mask = args.mask;
-<<<<<<< HEAD
-        seq_offset_q = args.seq_offset_q;
-=======
         seqOffsetQ = args.seqOffsetQ;
 
->>>>>>> f0868b1c99b7832aaffa14cdb30e39a93363b454
         attnOutput = args.attnOutput;
         workspace = args.workspace;
 

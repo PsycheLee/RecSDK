@@ -53,7 +53,7 @@ bool TilingPolicyPaged::TilingWorkSpace(gert::TilingContext *context, optiling::
 
 bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
 {
-    if (TilingPolicyJagged::TilingShape(context, tiling)) {
+    if (this->TilingShape(context, tiling)) {
         return TilingShapePaged(context, tiling);
     }
     return false;

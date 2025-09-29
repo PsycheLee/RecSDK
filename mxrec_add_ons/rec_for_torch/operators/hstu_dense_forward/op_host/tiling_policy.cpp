@@ -190,7 +190,7 @@ bool TilingPolicy::TilingWorkSpace(gert::TilingContext *context, optiling::HstuD
     int64_t blockNumberSize = tiling.get_batchSize() * tiling.get_headNum() * sizeof(int64_t);
     int64_t workspaceSize = (oneCoreMidElem + oneCoreTransMidElem) * sizeof(float) + blockNumberSize;
     currentWorkspace[0] = workspaceSize + systemWorkspacesSize;
-    return true
+    return true;
 }
 
 bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
