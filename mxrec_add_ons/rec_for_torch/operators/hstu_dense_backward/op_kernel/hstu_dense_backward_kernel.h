@@ -903,6 +903,7 @@ public:
         }
     }
 
+    template <typename oType>
     __aicore__ inline void DoCopyBlockQGrad(int64_t thisBatchIdx, int64_t headIdx, int64_t curSeqLen,
         GlobalTensor<oType>& seqOffsets)
     {
@@ -946,6 +947,7 @@ public:
         }
     }
 
+    template <typename oType>
     __aicore__ inline void DoCopyQGrad(GlobalTensor<oType>& seqOffsets)
     {
         int64_t batchIdx = GetBlockIdx();

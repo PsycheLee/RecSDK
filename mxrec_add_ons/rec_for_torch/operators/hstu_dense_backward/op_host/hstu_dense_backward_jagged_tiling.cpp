@@ -173,12 +173,8 @@ ge::graphStatus JaggedInferShape(gert::InferShapeContext *context)
     OPS_CHECK_PTR_NULL(maxSeqLen, return ge::GRAPH_FAILED);
 
     auto seqOffsetShape = context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_INDEX)->GetStorageShape();
-    OPS_CHECK(seqOffsetShape.GetDimNum() != 1,
-                OPS_LOG_E("", "hstu jagged backward only support seqOffset with dim 1\n"),
-                return ge::GRAPH_FAILED);
+    OPS_CHECK_PTR_NULL(seqOffsetShape, return ge::GRAPH_FAILED);
     int64_t batchSize = seqOffsetShape.GetDim(INDEX_T::INDEX_0) - 1;
-    OPS_CHECK((batchSize < 1 || batchSize > MAX_BATCH_SIZE),
-        OPS_LOG_E("", "batchSize limit (0, %d], but get %lld\n", MAX_BATCH_SIZE, batchSize), return ge::GRAPH_FAILED);
 
     gert::Shape *attnBiasGradShape = context->GetOutputShape(OUTPUT_INDEX_T::ATTN_BIAS_GRAD_INDEX);
     if (attnBiasGradShape != nullptr) {
