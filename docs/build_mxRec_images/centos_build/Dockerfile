@@ -51,6 +51,11 @@ RUN source /etc/profile && \
 ENV LD_LIBRARY_PATH=/usr/local/gcc7.3.0/lib64:$LD_LIBRARY_PATH \
     PATH=/usr/local/gcc7.3.0/bin:$PATH
 
+RUN mv /usr/bin/cc /usr/bin/cc.bak && \
+    mv /usr/bin/c++ /usr/bin/c++.bak && \
+    ln -sf /usr/local/gcc7.3.0/bin/gcc /usr/bin/cc && \
+    ln -sf /usr/local/gcc7.3.0/bin/g++ /usr/bin/c++
+
 # wget https://cmake.org/files/v3.20/cmake-3.20.6.tar.gz --no-check-certificate
 # 3.安装cmake
 RUN source /etc/profile && gcc -v && tar -zxf cmake-3.20.6.tar.gz && \
@@ -69,112 +74,89 @@ RUN source /etc/profile && gcc -v && unzip ucx-master.zip && \
 # 5.安装openmpi，需要配置ucx
 RUN source /etc/profile && gcc -v && tar -zxvf openmpi-4.1.5.tar.gz && \
     cd openmpi-4.1.5 && \
-    ./configure --enable-orterun-prefix-by-default --prefix=/usr/local/openmpi --with-ucx=/usr/local/ucx && \
+    ./configure --prefix=/usr/local/openmpi CFLAGS="-fPIC" CXXFLAGS="-fPIC" --enable-orterun-prefix-by-default --enable-mpi-cxx --disable-mpi-fortran --with-ucx=/usr/local/ucx && \
     make -j 16 && make install && cd .. && \
     rm -rf openmpi-4.1.5*
-# ./configure --prefix=/usr/local/openmpi CFLAGS="-fPIC" CXXFLAGS="-fPIC" --enable-orterun-prefix-by-default --enable-mpi-cxx --disable-mpi-fortran --with-ucx=/usr/local/ucx
 # 将openmpi的库路径永久加入系统动态链接器缓存
-#echo "/usr/local/openmpi/lib" | sudo tee /etc/ld.so.conf.d/openmpi-4.1.5.conf \
-#sudo ldconfig
+RUN echo "/usr/local/openmpi/lib" > /etc/ld.so.conf.d/openmpi.conf && ldconfig
 
 ENV LD_LIBRARY_PATH=/usr/local/openmpi/lib:$LD_LIBRARY_PATH \
     PATH=/usr/local/openmpi/bin:$PATH
-
+# 验证
+RUN which mpirun && mpirun --version &&ldconfig -p | grep libmpi
 
 # find /etc/ -name openssl.cnf -printf "%h\n"
-# 6.安装openssl-3.0.17
+# wget https://www.openssl.org/source/openssl-1.1.1w.tar.gz --no-check-certificate
+# 6.安装openssl-1.1.1w
 RUN source /etc/profile && \
-    wget https://github.com/openssl/openssl/releases/download/openssl-3.0.17/openssl-3.0.17.tar.gz && \
-    gcc -v && tar -zxvf openssl-3.0.17.tar.gz && cd openssl-3.0.17 && \
-    ./config --prefix=/usr/local/openssl_3.0.17 --libdir=lib --openssldir=/etc/pki/tls shared zlib && \
+    gcc -v && tar -zxvf openssl-1.1.1w.tar.gz && cd openssl-1.1.1w && \
+    ./config --prefix=/usr/local/openssl_1.1.1 --libdir=lib --openssldir=/etc/pki/tls shared zlib && \
     make -j 32 && make install && cd .. && \
-    rm -rf openssl-3.0.17*
+    rm -rf openssl-1.1.1w*
 
-ENV PATH=/usr/local/openssl_3.0.17/bin:$PATH \
-    LD_LIBRARY_PATH=/usr/local/openssl_3.0.17/lib:$LD_LIBRARY_PATH
+RUN echo "/usr/local/openssl_1.1.1/lib" > /etc/ld.so.conf.d/openssl-1.1.1.conf && ldconfig
+ENV PATH=/usr/local/openssl_1.1.1/bin:$PATH \
+    LD_LIBRARY_PATH=/usr/local/openssl_1.1.1/lib:$LD_LIBRARY_PATH
 
-#export PATH=/usr/local/openssl_3.0.17/bin:$PATH \
-#export LD_LIBRARY_PATH=/usr/local/openssl_3.0.17/lib:$LD_LIBRARY_PATH
+#export PATH=/usr/local/openssl_1.1.1/bin:$PATH \
+#export LD_LIBRARY_PATH=/usr/local/openssl_1.1.1/lib:$LD_LIBRARY_PATH
+
+# 验证
+RUN openssl version -a && ldd $(which openssl) | grep ssl
 
 
-
-# 6.安装python3.7.5
+# wget https://mirrors.huaweicloud.com/python/3.7.5/Python-3.7.5.tar.xz --no-check-certificate
+# 7.安装python3.7.5
 RUN source /etc/profile && gcc -v && tar -xvf Python-3.7.5.tar.xz && \
     cd Python-3.7.5 && \
     mkdir -p build && cd build && \
-    ../configure --enable-shared --prefix=/usr/local/python3.7.5 && \
-    make -j && make install && \
-    cd ../../ && rm -rf Python-3.7.5* && \
-    ldconfig
-
-# find /etc/ -name openssl.cnf -printf "%h\n"
-# 安装openssl-3.0.17
-RUN source /etc/profile && \
-    wget https://github.com/openssl/openssl/releases/download/openssl-3.0.17/openssl-3.0.17.tar.gz && \
-    gcc -v && tar -zxvf openssl-3.0.17.tar.gz && cd openssl-3.0.17 && \
-    ./config --prefix=/usr/local/openssl_3.0.17 --libdir=lib --openssldir=/etc/pki/tls shared zlib && \
-    make -j 32 && make install && cd .. && \
-    rm -rf openssl-3.0.17*
-
-ENV PATH=/usr/local/openssl_3.0.17/bin:$PATH \
-    LD_LIBRARY_PATH=/usr/local/openssl_3.0.17/lib:$LD_LIBRARY_PATH
-
-#export PATH=/usr/local/openssl_3.0.17/bin:$PATH \
-#export LD_LIBRARY_PATH=/usr/local/openssl_3.0.17/lib:$LD_LIBRARY_PATH
-
-# 4.安装python3.11.0
-RUN source /etc/profile && \
-    wget https://mirrors.huaweicloud.com/python/3.11.0/Python-3.11.0.tar.xz && \
-    gcc -v && tar -xvf Python-3.11.0.tar.xz && \
-    cd Python-3.11.0 && \
-    mkdir -p build && cd build && \
-    ../configure --prefix=/usr/local/python3.11.0 \
+    ../configure --prefix=/usr/local/python3.7.5 \
     --config-cache \
     --disable-option-checking \
     --enable-optimizations=yes \
     --enable-shared  \
-    --with-openssl=/usr/local/openssl_3.0.17  \
+    --with-openssl=/usr/local/openssl_1.1.1  \
     --with-openssl-rpath=auto && \
     make -j && make install && \
-    cd ../../ && rm -rf Python-3.11.0* && \
+    cd ../../ && rm -rf Python-3.7.5* && \
     ldconfig
-
-ENV PATH=$PATH:/usr/local/python3.11.0/bin \
-    LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/python3.11.0/lib
-
-
-
-
-
-
-
-
-
 
 ENV PATH=$PATH:/usr/local/python3.7.5/bin \
     LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/python3.7.5/lib
 
+# 验证
+RUN python3 -VV && python3 -c "import ssl, sys; print(ssl.OPENSSL_VERSION)"
+
 # 配置python源
 RUN mkdir ~/.pip && touch ~/.pip/pip.conf && \
     echo "[global]" > ~/.pip/pip.conf && \
-    echo "trusted-host=pypi.douban.com" >> ~/.pip/pip.conf && \
-    echo "index-url=http://pypi.douban.com/simple/" >> ~/.pip/pip.conf && \
+    echo "trusted-host=mirrors.aliyun.com" >> ~/.pip/pip.conf && \
+    echo "index-url=https://mirrors.aliyun.com/pypi/simple/" >> ~/.pip/pip.conf && \
     echo "timeout=200" >> ~/.pip/pip.conf
 
-# 7.安装hdf5
+
+# 8.安装hdf5
 RUN source /etc/profile && gcc -v && tar -zxvf hdf5-1.10.5.tar.gz && \
     cd hdf5-1.10.5 && \
-    ./configure --prefix=/usr/local/hdf5 && \
+    ./configure --prefix=/usr/local/hdf5 --enable-shared --enable-hl && \
     make && make install && cd .. && rm -rf hdf5-1.10.5*
 
-ENV CPATH=/usr/local/hdf5/include/:/usr/local/hdf5/lib/
+RUN echo "/usr/local/hdf5/lib" > /etc/ld.so.conf.d/hdf5.conf && ldconfig
+ENV HDF5_DIR=/usr/local/hdf5 \
+    PATH=/usr/local/hdf5/bin:$PATH
 
-RUN ln -s /usr/local/hdf5/lib/libhdf5.so /usr/lib/libhdf5.so && \
-    ln -s /usr/local/hdf5/lib/libhdf5_hl.so /usr/lib/libhdf5_hl.so
+# 验证
+RUN ldconfig -p | grep hdf5
 
-# 8.安装python包
+
+# 9.安装python包
 # 安装mpi4py时使用该环境变量，安装完成后取消
-ENV CC=/usr/lib64/openmpi/bin/mpicc
+# 系统库：/usr/lib64/openmpi/bin/mpicc
+ENV CC=/usr/local/openmpi/bin/mpicc
+ENV CC=/usr/local/openmpi/bin/mpicc
+
+#export CC=/usr/local/openmpi/bin/mpicc
+#export CXX=/usr/local/openmpi/bin/mpicxx
 
 RUN pip3.7 install -U pip && \
     pip3.7 install numpy && \
