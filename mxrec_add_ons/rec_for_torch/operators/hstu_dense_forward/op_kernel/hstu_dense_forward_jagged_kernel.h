@@ -44,7 +44,7 @@ struct JaggedTaskArgs {
     int64_t headSeqLimit = 0;     // 该基本块的head offset最大长度, 超过则需要考虑切换head_id
     int64_t kvOffset = 0;         // 该基本块的key value计算偏移
     int64_t ioOffset = 0;         // 该基本块的query attnOutput计算偏移
-    uint32_t deltaQK = 0;         // QK序列长度差
+    int32_t deltaQK = 0;         // QK序列长度差
 };
 
 template <typename qType, typename oType>
