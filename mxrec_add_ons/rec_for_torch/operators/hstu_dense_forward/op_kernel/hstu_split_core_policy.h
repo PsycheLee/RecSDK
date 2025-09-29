@@ -205,7 +205,7 @@ private:
                 // 移动到下一个batch
                 batchId++;
                 seqTask = SeqTask::Create(batchId / headNum, seqOffsetsQGt, seqOffsetsKGt, numContextGt,
-                             numTargetGt, blockLen);
+                                          numTargetGt, blockLen);
             }
         }
         return assignedQBlocks;
