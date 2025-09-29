@@ -54,7 +54,7 @@ def valen_data_gen(batch_size, max_seq_len, num_heads, attention_dim, data_type,
             delta_qk = seq_len_k - seq_len
             invalid_attn_mask[i, :, :, :] = torch.tril(torch.ones(1, num_heads, max_seq_len, max_seq_len_k),
                                                        diagonal = delta_qk)
-    else :
+    else:
         invalid_attn_mask = torch.randint(0, 2, size=(batch_size, num_heads, max_seq_len, max_seq_len_k))
     invalid_attn_mask = invalid_attn_mask.cpu().to(torch.float32)
 
