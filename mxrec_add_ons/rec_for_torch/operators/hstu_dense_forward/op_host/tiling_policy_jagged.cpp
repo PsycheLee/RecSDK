@@ -40,9 +40,14 @@ REGISTER_POLICY(LAYOUT_TYPE::JAGGED, std::make_shared<TilingPolicyJagged>());
 bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
 {
     int64_t batchSize;
-    int64_t headNum;
-    int64_t headDIM;
-    int64_t seqLens;
+    int64_t bs_q;
+    int64_t headNumQ;
+    int64_t headDIMQ;
+    int64_t seqLensQ;
+    int64_t bs_k;
+    int64_t headNumK;
+    int64_t headDIMK;
+    int64_t seqLensK;
 
     auto seqOffsetQShape = context->GetOptionalInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX)->GetStorageShape();
     batchSize = seqOffsetQShape.GetDim(0) - 1;
@@ -56,23 +61,36 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
 
     OPS_CHECK(qShape.GetDimNum() != JAGGED_DIM_NUM,
               OPS_LOG_E("", "Jagged QKV should have 3 dimensions, but get %d", qShape.GetDimNum()), return false);
-    OPS_CHECK(!(qShape == kShape && qShape == vShape), OPS_LOG_E("", "Q, K, V shape mismatch"), return false);
+
 
     // Q: [bs, n, d]
-    headNum = qShape.GetDim(1);
-    headDIM = qShape.GetDim(2);
-    seqLens = tiling.get_maxSeqLen();
+    bs_q = qShape.GetDim(0);
+    headNumQ = qShape.GetDim(1);
+    headDIMQ = qShape.GetDim(2);
+    seqLensQ = tiling.get_maxSeqLenq();
+    // K: [bs, n, d]
+    bs_k = kShape.GetDim(0);
+    headNumK = kShape.GetDim(1);
+    headDIMK = kShape.GetDim(2);
+    seqLensK = tiling.get_maxSeqLenk();
 
     tiling.set_batchSize(batchSize);
-    tiling.set_headNum(headNum);
-    tiling.set_dim(headDIM);
-    tiling.set_seqLen(seqLens);
+    tiling.set_headNum(headNumQ);
+    tiling.set_dim(headDIMQ);
+    tiling.set_seqLen(seqLensQ);
 
-    OPS_CHECK(!GeneralShapeCheck(batchSize, seqLens, headNum, headDIM),
-              OPS_LOG_E("", "Jagged Shape Check failed"), return false);
+    OPS_CHECK(kShape != vShape, OPS_LOG_E("", "K, V shape mismatch"), return false);
+    OPS_CHECK(bs_q > bs_k, OPS_LOG_E("", "Q, K, V seqlen mismatch"), return false);
+    OPS_CHECK(headNumQ != headNumK, OPS_LOG_E("", "Q, K, V headNum Shape Check failed"), return false);
+    OPS_CHECK(headDIMQ != headDIMK, OPS_LOG_E("", "Q, K, V headDIM Shape Check failed"), return false);
+    OPS_CHECK(!GeneralShapeCheck(batchSize, seqLensQ, headNumQ, headDIMQ),
+              OPS_LOG_E("", "Q Jagged Shape Check failed"), return false);
+    OPS_CHECK(!GeneralShapeCheck(batchSize, seqLensK, headNumK, headDIMK),
+              OPS_LOG_E("", "K Jagged Shape Check failed"), return false);
 
     uint32_t masktype = tiling.get_maskType();
-    if (masktype == 0) {
+    auto *isDeltaQK = context->GetAttrs()->GetAttrPointer<uint32_t>(ATTR_INDEX_T::IS_DELTA_QK_INDEX);
+    if (masktype == 0 && !*isDeltaQK) {
         auto numCtxShape = context->GetOptionalInputShape(INPUT_INDEX_T::NUM_CONTEXT_INDEX)->GetStorageShape();
         auto numTargetShape = context->GetOptionalInputShape(INPUT_INDEX_T::NUM_TARGET_INDEX)->GetStorageShape();
         int64_t batchSizeCtx = numCtxShape.GetDim(0);

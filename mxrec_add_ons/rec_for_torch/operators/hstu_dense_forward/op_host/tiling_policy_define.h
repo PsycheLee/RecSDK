@@ -59,6 +59,7 @@ namespace ATTR_INDEX_T {
     constexpr int SILU_SCALE_INDEX = 3;
     constexpr int LAYOUT_INDEX = 4;
     constexpr int TARGET_GROUP_SIZE_INDEX = 5;
+    constexpr int IS_DELTA_QK_INDEX = 6;
 }
 
 
