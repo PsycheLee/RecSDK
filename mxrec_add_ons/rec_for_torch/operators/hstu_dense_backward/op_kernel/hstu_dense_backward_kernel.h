@@ -904,7 +904,7 @@ public:
     }
 
     __aicore__ inline void DoCopyBlockQGrad(int64_t thisBatchIdx, int64_t headIdx, int64_t curSeqLen,
-        const uint32_t *seqOffset)
+        GlobalTensor<oType>& seqOffsets)
     {
         int64_t totalLen = curSeqLen * headDim;
         int64_t remain = totalLen;
@@ -914,7 +914,7 @@ public:
                 thisLen = remain;
             }
 
-            int64_t curOffset = (headNum * seqOffset[thisBatchIdx] * headDim) + (headIdx * totalLen) +
+            int64_t curOffset = (headNum * seqOffsets.GetValue(thisBatchIdx) * headDim) + (headIdx * totalLen) +
                 (totalLen - remain);
             LocalTensor<float> input = queueVecScoreQK.AllocTensor<float>();
             DataCopy<float>(input, qGradAccumTemp[curOffset], thisLen);
@@ -937,7 +937,7 @@ public:
             uint16_t dstStride = (headNum - 1) * headDim * sizeof(qType) / DATA_ALIGN_BYTES;
             DataCopyParams copyParams{blockCount, blockLen, 0, dstStride};
 
-            int64_t curOutOffset = seqOffset[thisBatchIdx] * headNum * headDim +
+            int64_t curOutOffset = seqOffsets.GetValue(thisBatchIdx) * headNum * headDim +
                 headIdx * headDim + (totalLen - remain) * headNum;
             DataCopy<qType>(qGrad[curOutOffset], newOutput, copyParams);
             queueOutputTemp.FreeTensor(newOutput);
@@ -946,7 +946,7 @@ public:
         }
     }
 
-    __aicore__ inline void DoCopyQGrad(const uint32_t *seqOffset)
+    __aicore__ inline void DoCopyQGrad(GlobalTensor<oType>& seqOffsets)
     {
         int64_t batchIdx = GetBlockIdx();
         int64_t taskNum = batchSize * headNum;
@@ -967,8 +967,8 @@ public:
             int64_t thisBatchIdx = (offsetOfThisCore + taskId) / headNum;
             int64_t headIdx = (offsetOfThisCore + taskId) % headNum;
 
-            int64_t curSeqLen = static_cast<int64_t>(seqOffset[thisBatchIdx + 1] - seqOffset[thisBatchIdx]);
-            DoCopyBlockQGrad(thisBatchIdx, headIdx, curSeqLen, seqOffset);
+            int64_t curSeqLen = static_cast<int64_t>(seqOffsets.GetValue(thisBatchIdx + 1) - seqOffsets.GetValue(thisBatchIdx));
+            DoCopyBlockQGrad(thisBatchIdx, headIdx, curSeqLen, seqOffsets);
         }
     }
 

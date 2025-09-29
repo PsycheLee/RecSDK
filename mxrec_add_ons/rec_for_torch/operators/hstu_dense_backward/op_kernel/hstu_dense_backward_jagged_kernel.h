@@ -43,7 +43,7 @@ struct JaggedTaskInfo {
     int64_t colLine;          // 基本块需要计算的列数
 };
 
-template <typename qType> class HstuDenseBackwardJaggedKernel : public HstuDenseBackwardKernel<qType> {
+template <typename qType, typename oType> class HstuDenseBackwardJaggedKernel : public HstuDenseBackwardKernel<qType> {
 public:
     __aicore__ inline HstuDenseBackwardJaggedKernel() {}
 
@@ -66,7 +66,7 @@ public:
         this->vGradMatmul.SetUserDefInfo(tilingPtr);
 
         this->Init(args);
-        this->PreInit();
+        this->PreInit(args);
 
         this->ComputeJaggedFirst();
         if (this->enableBias) {
@@ -76,15 +76,15 @@ public:
         }
     }
 
-    __aicore__ inline void PreInit()
+    __aicore__ inline void PreInit(Args& args)
     {
         const int blockId = GetBlockIdx();
         int64_t bxn = this->batchSize * this->headNum;
         auto coreNum = backwardTilingData->aivNum;
 
-        ASCENDC_ASSERT((backwardTilingData->seqOffset != nullptr), "seqOffset is nullptr");
+        seqOffsetsGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(args.seqOffset), this->batchSize + 1);
         auto taskAssigner =
-            BlockTaskAssign(backwardTilingData->seqOffset, coreNum, this->blockHeight, this->batchSize, this->headNum);
+            BlockTaskAssign(seqOffsetsGt, coreNum, this->blockHeight, this->batchSize, this->headNum);
         int colBlock[2] = {0};
         int rowBlock[2] = {0};
         if (this->maskType == static_cast<int32_t>(MaskType::MASK_TRIL)) {
@@ -115,7 +115,7 @@ public:
         }
 
         while (batchId < MAX_BATCH_SIZE) {
-            curSeqLen = backwardTilingData->seqOffset[batchId + 1] - backwardTilingData->seqOffset[batchId];
+            curSeqLen = seqOffsetsGt.GetValue(batchId + 1) - seqOffsetsGt.GetValue(batchId);
             auto curBatchBlock = this->headNum * ((curSeqLen + this->blockHeight - 1) / this->blockHeight);
             if (curBatchStartBlock + curBatchBlock > startBlock) {
                 break;
@@ -179,8 +179,8 @@ public:
             computeTaskInfo[curTask].batchId += 1;
 
             uint32_t curSeqLen =
-                backwardTilingData->seqOffset[computeTaskInfo[curTask].batchId + 1] -
-                backwardTilingData->seqOffset[computeTaskInfo[curTask].batchId];
+                seqOffsetsGt.GetValue(computeTaskInfo[curTask].batchId + 1) -
+                seqOffsetsGt.GetValue(computeTaskInfo[curTask].batchId);
             auto curHeadBlock = (curSeqLen + this->blockHeight - 1) / this->blockHeight;
 
             computeTaskInfo[curTask].blockLimit = curHeadBlock;
@@ -208,12 +208,12 @@ public:
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         computeTaskInfo[curTaskId].qkLeftOffset =
-            backwardTilingData->seqOffset[computeTaskInfo[curTaskId].batchId] * this->headNum * this->headDim +
+            seqOffsetsGt.GetValue(computeTaskInfo[curTaskId].batchId) * this->headNum * this->headDim +
             computeTaskInfo[curTaskId].rowId * this->blockHeight * this->headNum * this->headDim +
             computeTaskInfo[curTaskId].headId * this->headDim;
 
         computeTaskInfo[curTaskId].qkRightOffset =
-            backwardTilingData->seqOffset[computeTaskInfo[curTaskId].batchId] * this->headNum * this->headDim +
+            seqOffsetsGt.GetValue(computeTaskInfo[curTaskId].batchId) * this->headNum * this->headDim +
             computeTaskInfo[curTaskId].colId * this->blockHeight * this->headNum * this->headDim +
             computeTaskInfo[curTaskId].headId * this->headDim;
 
@@ -230,13 +230,13 @@ public:
 
         if (isCol) {
             computeTaskInfo[curTaskId].vGradRightOffset =
-                backwardTilingData->seqOffset[computeTaskInfo[curTaskId].batchId] * this->headNum * this->headDim +
+                seqOffsetsGt.GetValue(computeTaskInfo[curTaskId].batchId) * this->headNum * this->headDim +
                 computeTaskInfo[curTaskId].rowId * this->blockHeight * this->headNum * this->headDim +
                 computeTaskInfo[curTaskId].headId * this->headDim;
 
             if (!this->enableBias) {
                 computeTaskInfo[curTaskId].qGradRightOffset =
-                    backwardTilingData->seqOffset[computeTaskInfo[curTaskId].batchId] * this->headNum * this->headDim +
+                    seqOffsetsGt.GetValue(computeTaskInfo[curTaskId].batchId) * this->headNum * this->headDim +
                     computeTaskInfo[curTaskId].colId * this->blockHeight * this->headNum * this->headDim +
                     computeTaskInfo[curTaskId].headId * this->headDim;
             }
@@ -248,7 +248,7 @@ public:
             }
         } else {
             computeTaskInfo[curTaskId].vGradRightOffset =
-                backwardTilingData->seqOffset[computeTaskInfo[curTaskId].batchId] * this->headNum * this->headDim +
+                seqOffsetsGt.GetValue(computeTaskInfo[curTaskId].batchId) * this->headNum * this->headDim +
                 computeTaskInfo[curTaskId].colId * this->blockHeight * this->headNum * this->headDim +
                 computeTaskInfo[curTaskId].headId * this->headDim;
 
@@ -293,7 +293,7 @@ public:
 
         if (!this->enableBias) {
             outOffset =
-                backwardTilingData->seqOffset[computeTaskInfo[curTaskId].batchId] * this->headNum * this->headDim +
+                seqOffsetsGt.GetValue(computeTaskInfo[curTaskId].batchId) * this->headNum * this->headDim +
                 computeTaskInfo[curTaskId].headId * computeTaskInfo[curTaskId].curSeqLen * this->headDim +
                 computeTaskInfo[curTaskId].rowId * this->blockHeight * this->headDim;
             qGradRightOffset = computeTaskInfo[curTaskId].qGradRightOffset;
@@ -391,12 +391,12 @@ public:
         int64_t toOffset = 0;
         int64_t total = 0;
         if (isCol) {
-            toOffset = backwardTilingData->seqOffset[computeTaskInfo[curTaskId].batchId] * this->headNum *
+            toOffset = seqOffsetsGt.GetValue(computeTaskInfo[curTaskId].batchId) * this->headNum *
                        this->headDim + computeTaskInfo[curTaskId].colId * this->blockHeight * this->headNum *
                        this->headDim + computeTaskInfo[curTaskId].headId * this->headDim;
             total = computeTaskInfo[curTaskId].colLine * this->headDim;
         } else {
-            toOffset = backwardTilingData->seqOffset[computeTaskInfo[curTaskId].batchId] * this->headNum *
+            toOffset = seqOffsetsGt.GetValue(computeTaskInfo[curTaskId].batchId) * this->headNum *
                        this->headDim + computeTaskInfo[curTaskId].rowId * this->blockHeight * this->headNum *
                        this->headDim + computeTaskInfo[curTaskId].headId * this->headDim;
             total = computeTaskInfo[curTaskId].rowLine * this->headDim;
@@ -612,7 +612,7 @@ public:
     __aicore__ inline void CopyQGradToOutput()
     {
         SyncAll();
-        this->DoCopyQGrad(backwardTilingData->seqOffset);
+        this->DoCopyQGrad(seqOffsetsGt);
     }
 
 protected:
@@ -624,6 +624,7 @@ protected:
     JaggedTaskInfo computeTaskInfo[COMPUTE_PIPE_NUM];
 
     HstuDenseBackwardTilingData* __restrict backwardTilingData {nullptr};
+    GlobalTensor<oType> seqOffsetsGt;
 };
 
 } // namespace HstuDenseBackward
