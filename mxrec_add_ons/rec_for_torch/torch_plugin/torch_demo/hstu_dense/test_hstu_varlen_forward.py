@@ -74,6 +74,7 @@ class TestHstuVarlenDemo:
         seq_offset_k = seq_offset_k.to("npu")
 
         if enable_bias:
+            # 函数重载：hstu_jagged -> hstu_jagged.delta
             output = torch.ops.mxrec.hstu_jagged(
                 q_npu, k_npu, v_npu, mask_npu, bias_npu, mask_type, max_seq_len, max_seq_len_k, silu_scale,
                 seq_offset, seq_offset_k
