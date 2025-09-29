@@ -38,10 +38,11 @@ __aicore__ inline T CeilDiv(T dividend, T divisor)
 
 class SeqTask {
 public:
-    __aicore__ inline SeqTask(int64_t seqLen, int64_t numCtx, int64_t numTg, int64_t blockLen)
+    __aicore__ inline SeqTask(int64_t seqLen_Q, int64_t seqLen_K, int64_t numCtx, int64_t numTg, int64_t blockLen)
     {
-        this->seqLen_ = seqLen;
-        this->numBlk_ = CeilDiv(seqLen, blockLen);
+        this->seqLen_Q = seqLen_Q;
+        this->seqLen_K= seqLen_K;
+        this->numBlk_ = CeilDiv(seqLen_Q, blockLen);
         this->numCtx_ = numCtx;
         this->numTg_ = numTg;
         this->blockLen_ = blockLen;
@@ -222,7 +223,7 @@ private:
                 seqTaskNum = numBlkQ * (2 * numBlkK - numBlkQ + 1) / 2;
             }
             if (numCtx > 0) {
-                seqTaskNum += CeilDiv(seqLen - numTg, blockLen) - 1;  // -1避免重复计算
+                seqTaskNum += CeilDiv(seqlenQ - numTg, blockLen) - 1;  // -1避免重复计算
             }
         } else {
             seqTaskNum = numBlkQ * numBlkK;
