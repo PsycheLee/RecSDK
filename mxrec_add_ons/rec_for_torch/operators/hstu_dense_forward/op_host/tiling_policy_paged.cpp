@@ -42,7 +42,7 @@ bool TilingPolicyPaged::TilingWorkSpace(gert::TilingContext *context, optiling::
     int64_t oneBlockMidElem = BLOCK_HEIGHT * BLOCK_HEIGHT * COMPUTE_PIPE_NUM;
     int64_t oneCoreMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidElem;
 
-    int64_t oneBlockMidTransElem = BLOCK_HEIGHT * tiling_get_dim() * TRANS_PIPE_NUM;
+    int64_t oneBlockMidTransElem = BLOCK_HEIGHT * tiling.get_dim() * TRANS_PIPE_NUM;
     int64_t oneCoreTransMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
     int64_t blockNumberSize = tiling.get_batchSize() * tiling.get_headNum();
     // 3: midk midv attnscore
@@ -53,7 +53,7 @@ bool TilingPolicyPaged::TilingWorkSpace(gert::TilingContext *context, optiling::
 
 bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
 {
-    if (this->tilingPolicy::TilingShape(context, tiling)) {
+    if (TilingPolicyJagged::TilingShape(context, tiling)) {
         return TilingShapePaged(context, tiling);
     }
     return false;
@@ -86,13 +86,12 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
 
     auto q_offsets_len = context->GetInputShape(Q_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     auto k_offsets_len = context->GetInputShape(K_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
-    auto t_offsets_len = context->GetInputShape(t_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
+    auto t_offsets_len = context->GetInputShape(T_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
 
     OPS_CHECK(q_offsets_len == k_offsets_len && q_offsets_len == t_offsets_len,
         OPS_LOG_E("Tiling Debug", "q_seqlen, k_seqlen and t_seqlen should have the same shape."),
         return ge::GRAPH_FAILED);
-    tilingData.set_pagedKV(true);
-    tilingData.set_pageSize(page_size);
+    tiling.set_pageSize(page_size);
     return true;
 }
 bool TilingPolicyPaged::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)

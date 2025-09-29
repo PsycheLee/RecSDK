@@ -41,7 +41,6 @@ namespace optiling {
 #ifdef SUPPORT_V200
     TILING_DATA_FIELD_DEF(int32_t, tmpUbSize);
 #else
-    TILING_DATA_FIELD_DEF(bool, pagedKv);
     TILING_DATA_FIELD_DEF(uint32_t, pageSize);
 #endif
 

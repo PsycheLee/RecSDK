@@ -27,7 +27,7 @@ public:
     bool TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
     bool TilingKeySet(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling) override;
 private:
-    bool TilingShapePaged(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
+    bool TilingShapePaged(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling);
 };
 
 }

@@ -44,7 +44,7 @@ public:
 
     virtual void DumpTiling(optiling::HstuDenseForwardTilingData &tiling);
 
-    virtual void TilingWorkSpace(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling);
+    virtual bool TilingWorkSpace(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling);
 
 private:
     virtual bool CheckIsSupport(gert::TilingContext* context);
