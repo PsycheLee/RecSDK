@@ -52,7 +52,6 @@ public:
 
     __aicore__ inline void ComputeAllBlock();
 
-private:
     __aicore__ inline int PreInit(const HstuDenseForwardTilingData* __restrict tilingDataPtr);
 
     __aicore__ inline void GetTaskInfo(uint32_t sBlkId);

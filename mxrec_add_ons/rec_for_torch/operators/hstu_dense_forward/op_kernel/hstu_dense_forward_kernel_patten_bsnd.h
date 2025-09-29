@@ -121,7 +121,7 @@ __aicore__ inline void CopySVB1(const LocalTensor<int8_t>& bMatrix, const __gm__
     globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useN * useK);
 
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
-    __gm__int32_t *headNumPtr = (__gm__ int32_t*)(dataPtr);
+    __gm__ int32_t *headNumPtr = (__gm__ int32_t*)(dataPtr);
     int64_t dim = tilingP->dim;
     int32_t headNum = *headNumPtr;
     int32_t baseN = tilingP->svMatmul.baseN;
@@ -586,29 +586,6 @@ public:
         } else {
             // Automic Add
             svMatmul.template IterateAll<false>(svResultGt[outOffset], 1, false, true);
-        }
-    }
-
-    __aicore__ inline void DoSvMatmulImpl(int64_t vOffset, uint32_t taskId, uint32_t transTaskId, int isAtomicAdd,
-                                          uint32_t m, uint32_t n, uint32_t k)
-    {
-        int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
-        int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
-        int64_t outOffset = outMidIndex * blockHeight * xDim3;
-        int64_t sOffset = midResultIdx * blockHeight * blockHeight;
-        uint64_t dataGMPtr = reinterpret_cast<uint64_t>(dataGt.address_);
-
-        svMatmul.SetTensorA(attnScoreGt[sOffset]);
-        svMatmul.SetTensorB(vGt[vOffset]);
-        svMatmul.SetTail(m, n, k);
-        svMatmul.SetSelfDefineData(dataGMPtr); // 设置CopyQK的自定义headNum数据
-
-        if (isAtomicAdd == 0) {
-        // Override
-        svMatmul.template IterateAll<false>(svResultGt[outOffset], 0, false, true);
-        } else {
-        // Automic Add
-        svMatmul.template IterateAll<false>(svResultGt[outOffset], 1, false, true);
         }
     }
 

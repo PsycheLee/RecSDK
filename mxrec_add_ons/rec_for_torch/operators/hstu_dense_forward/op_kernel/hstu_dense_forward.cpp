@@ -81,8 +81,6 @@ extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernelv200<half>>(args);
     }
 #else
-    HstuDenseForward::Args args{q, k, v, attnBias, mask, seq_offset_q, seq_offset_k, seq_offset_t, kv_cache, page_offsets, page_ids,        
-        last_page_len, num_context, num_target, attnOutput, workspace, tiling};
     if (TILING_KEY_IS(0)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<DTYPE_Q>>(args);
     } else if (TILING_KEY_IS(1)) {
