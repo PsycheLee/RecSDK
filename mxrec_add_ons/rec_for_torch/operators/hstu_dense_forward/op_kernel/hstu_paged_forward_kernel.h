@@ -137,10 +137,8 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::InitPagedArgs(
                                                                          const HstuDenseForwardTilingData *__restrict tilingDataPtr,
                                                                          TPipe *pipePtr)
 {
-    pipe = pipePtr;
-
     kvCache = args.kvCache;
-    pageOffset = args.pageOffset;
+    pageOffset = args.pageOffsets;
     pageIds = args.pageIds;
     seqlen_k = args.seqOffsetK;
     seqlen_t = args.seqOffsetT;
@@ -182,7 +180,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopyFromKvCach
     uint32_t taskOffset = taskId * this->blockHeight * this->xDim3;
 
     uint32_t batchId = computeTaskInfo[taskId].batchId;
-    uint32_t totalPageNum = computeTaskInfo[taksId].pageNum;
+    uint32_t totalPageNum = computeTaskInfo[taskId].pageNum;
     uint32_t lastPageIdx = pageOffsetGt.GetValue(batchId) - 1;
 
     for (uint32_t i = 0; i < pageNum; i++) {
@@ -211,8 +209,8 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopyFromKvCach
 
 template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopySeqFromGT(uint32_t seqLen,
-                                                                         GlobalTensor<qType>& srcGt,
-                                                                         GlobalTensor<qType>& dstGt)
+                                                                                const GlobalTensor<qType>& srcGt,
+                                                                                const GlobalTensor<qType>& dstGt)
 {
     auto kvLt = queKv.template AllocTensor<qType>();
 
@@ -294,7 +292,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::FetchKvMayFrom
     uint32_t pageNum = this->blockHeight / pageSize;
     if (seqLenEnd <= computeTaskInfo[taskId].actualHistLen) { // kv cache
         int32_t pageSid = seqLenStart / pageSize + pageOffsetGt.GetValue(batchId);
-        CopyFromKvCache(taksId, pageSid, this->blockHeight / pageSize, taskId);
+        CopyFromKvCache(pageSid, this->blockHeight / pageSize, taskId);
     } else if (seqLenStart >= computeTaskInfo[taskId].actualHistLen) {
         // 从inputkv里拷贝
         // todo 计算startids
