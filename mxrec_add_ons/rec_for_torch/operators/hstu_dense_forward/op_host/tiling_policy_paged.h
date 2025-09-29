@@ -18,6 +18,7 @@ See the License for the specific language governing permissions and
 #define TILING_POLICY_PAGED_H
 
 #include "tiling_policy.h"
+#include "tiling_policy_jagged.h"
 
 namespace HstuDenseForward {
     
