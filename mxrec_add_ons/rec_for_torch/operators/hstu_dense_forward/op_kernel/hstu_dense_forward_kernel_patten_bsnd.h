@@ -48,6 +48,7 @@ struct Args {
     GM_ADDR k;
     GM_ADDR v;
     GM_ADDR mask;
+    GM_ADDR attnBias;
     // jagged
     GM_ADDR seqOffsetQ;
     GM_ADDR seqOffsetK;
@@ -188,7 +189,6 @@ public:
         qGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(q));
         kGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(k));
         vGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(v));
-        seqQLenGt.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t*>(seq_offset_q), xDim0 + 1);
 
         if (enableBias) {
             attnBiasGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(attnBias));
