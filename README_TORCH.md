@@ -17,6 +17,13 @@
 | Ascend-recsdk-npu-ops-\*-linux-\*.tar.gz            | 算子包             |
 | libfbgemm_npu_api.so                                     | 算子适配层         |
 
+| 名称                                                | 说明               |
+| --------------------------------------------------- | ------------------ |
+| Ascend-mindxsdk-torchrec1.1.0-npu-linux-*.tar.gz    | torchrec昇腾适配包 |
+| Ascend-mindxsdk-hybrid-torchrec1.1.0-linux-*.tar.gz | RecSDK昇腾包       |
+| Ascend-recsdk-npu-ops-\*-linux-\*.tar.gz            | 算子包             |
+| libfbgemm_npu_api.so                                     | 算子适配层         |
+
 ### 编译环境
 参考torchrec/docker/README.md
 
