@@ -199,8 +199,7 @@ private:
             }
             if (thisIndexMask > width) {
                 Duplicate<float>(inMaskLt[i * width], value, width);
-            }
-            else {
+            } else {
                 Duplicate<float>(inMaskLt[i * width], value, thisIndexMask);
             }
         }
