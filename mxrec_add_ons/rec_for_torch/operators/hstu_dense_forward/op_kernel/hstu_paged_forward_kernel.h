@@ -50,6 +50,7 @@ struct PagedTaskArgs {
 };
 
 constexpr int KVUBSIZE = 16384; // 176KB-160KB
+constexpr int CONST_2 = 2;
 template <typename qType, typename oType>
 class HstuDenseForwardPagedKernel : public HstuDenseForwardJaggedKernel<qType, oType> {
 public:
@@ -105,7 +106,7 @@ private:
     GlobalTensor<oType> lastPageLenGt;
     GlobalTensor<qType> kvCacheGt;
     GlobalTensor<qType> midkGt;
-    GlobalTensor<qType> midvt;
+    GlobalTensor<qType> midvGt;
 
     TQueBind<TPosition::VECIN, TPosition::VECOUT, USE_QUEUE_NUM> queKv;
     uint32_t kvLtUbSize = KVUBSIZE;
@@ -138,13 +139,13 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::InitPagedArgs(
 {
     pipe = pipePtr;
 
-    kvCache = args.kv_cache;
-    pageOffset = args.page_offsets;
-    pageIds = args.page_ids;
-    seqlen_k = args.seq_offset_k;
-    seqlen_t = args.seq_offset_t;
-    numTarget = args.num_target;
-    lastPageLen = args.last_page_len;
+    kvCache = args.kvCache;
+    pageOffset = args.pageOffset;
+    pageIds = args.pageIds;
+    seqlen_k = args.seqOffsetK;
+    seqlen_t = args.seqOffsetT;
+    numTarget = args.numTarget;
+    lastPageLen = args.lastPageLen;
     pageSize = tilingDataPtr->pageSize;
 
     int64_t oneBlockMidElem = this->blockHeight * this->blockHeight * COMPUTE_PIPE_NUM;
@@ -215,12 +216,12 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopySeqFromGT(
 {
     auto kvLt = queKv.template AllocTensor<qType>();
 
-    uint16_t blockLen = this->xDim3 * sizeof(qtype) / DATA_ALIGN_BYTES;
+    uint16_t blockLen = this->xDim3 * sizeof(qType) / DATA_ALIGN_BYTES;
     // 前一个数据尾和后一个数据头的间隔 (num_head - 1) * head_dim
-    uint16_t srcGap = (this->xDim2 - 1) * this->xDim3 * sizeof(qtype) / DATA_ALIGN_BYTES;
+    uint16_t srcGap = (this->xDim2 - 1) * this->xDim3 * sizeof(qType) / DATA_ALIGN_BYTES;
     uint16_t totalBlockCnt = seqLen;
-    uint16_t maxBlockCnt = kvLtUbSize / this->xDim3 / sizeof(qtype);
-    uint16_t dstGap = (this->blockHeight - pageSize) * sizeof(qtype) / DATA_ALIGN_BYTES;
+    uint16_t maxBlockCnt = kvLtUbSize / this->xDim3 / sizeof(qType);
+    uint16_t dstGap = (this->blockHeight - pageSize) * sizeof(qType) / DATA_ALIGN_BYTES;
     uint32_t copyedCnt = 0;
     while(totalBlockCnt > 0) {
         // Copy K from kvCache->Lt
