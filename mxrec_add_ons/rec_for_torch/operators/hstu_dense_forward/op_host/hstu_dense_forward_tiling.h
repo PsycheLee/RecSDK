@@ -45,7 +45,7 @@ namespace optiling {
     TILING_DATA_FIELD_DEF_ARR(uint32_t, HstuDenseForward::MAX_AIV_NUM, eachCoreStartBlockId);
     TILING_DATA_FIELD_DEF_ARR(uint32_t, HstuDenseForward::MAX_AIV_NUM, eachCoreEndBlockId);
     TILING_DATA_FIELD_DEF(bool, pagedKv);
-    TILING_DATA_FIELD_DEF(int32_t, pagedSize);
+    TILING_DATA_FIELD_DEF(uint32_t, pageSize);
 #endif
 
     TILING_DATA_FIELD_DEF(uint32_t, enableBias);

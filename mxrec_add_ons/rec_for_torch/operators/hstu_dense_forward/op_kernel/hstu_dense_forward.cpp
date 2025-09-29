@@ -32,7 +32,7 @@ __aicore__ inline void InvokeHstuOpImpl(const HstuDenseForward::Args &args)
 
 #else
 #include "hstu_dense_forward_jagged_kernel.h"
-#include "hstu_paged_forwardd_kernel.h"
+#include "hstu_paged_forward_kernel.h"
 #include "hstu_dense_forward_kernel.h"
 
 template <typename T>
@@ -64,7 +64,7 @@ extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q, GM_ADDR k, G
 {
    
 #ifdef SUPPORT_V200
-    HstuDenseForward::Args args{q, k, v, attnBias, mask, seq_offset_q, seq_offset_k, seq_offset_t, kv_cache, page_offsets, page_ids, last_page_len, num_context, num_target, attnOutput, workspace, tiling};
+    HstuDenseForward::Args args{q, k, v, attnBias, mask, attnOutput, workspace, tiling};
     if (TILING_KEY_IS(0)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernelv200<half>>(args);
     }
@@ -83,6 +83,12 @@ extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q, GM_ADDR k, G
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<bfloat16_t>>(args);
     } else if (TILING_KEY_IS(5)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<float>>(args);
+    } else if (TILING_KEY_IS(6)) {
+        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardPagedKernel<half>>(args);
+    } else if (TILING_KEY_IS(7)) {
+        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardPagedKernel<bfloat16_t>>(args);
+    } else if (TILING_KEY_IS(8)) {
+        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardPagedKernel<float>>(args);
     }
 #endif
 }

@@ -24,10 +24,12 @@ namespace HstuDenseForward {
 class TilingPolicyPaged : public TilingPolicyJagged {
 public:
     bool TilingWorkSpace(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
+    bool TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
+    bool TilingKeySet(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling) override;
 private:
     bool TilingShapePaged(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
 };
 
 }
 
-#endif
+#endif //TILING_POLICY_PAGED_H

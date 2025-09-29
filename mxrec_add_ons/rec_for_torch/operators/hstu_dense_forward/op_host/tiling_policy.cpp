@@ -86,6 +86,9 @@ ge::graphStatus TilingPolicy::TilingProcess(gert::TilingContext *context)
     // step6: tiling save to buffer
     OPS_CHECK(!TilingSaveToBuffer(context, tiling), OPS_LOG_E("", "TilingSaveToBuffer is failed.\n"),
               return ge::GRAPH_FAILED);
+    // step7: set workspace
+    OPS_CHECK(!TilingWorkSpace(context, tiling), OPS_LOG_E("", "Set workspace size is failed.\n"),
+    return ge::GRAPH_FAILED);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -170,21 +173,24 @@ bool TilingPolicy::TilingAttribute(gert::TilingContext *context, optiling::HstuD
     return true;
 }
 
-void TilingPolicy::TilingWorkSpace(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicy::TilingWorkSpace(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
 {
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
+    OPS_CHECK_PTR_NULL(currentWorkspace, return false);
+    
     size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
     size_t coreNum = ascendPlatform.GetCoreNumAic();
 
     int64_t oneBlockMidElem = BLOCK_HEIGHT * BLOCK_HEIGHT * COMPUTE_PIPE_NUM;
     int64_t oneCoreMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidElem;
 
-    int64_t oneBlockMidTransElem = BLOCK_HEIGHT * dim * TRANS_PIPE_NUM;
+    int64_t oneBlockMidTransElem = BLOCK_HEIGHT * tiling.get_dim() * TRANS_PIPE_NUM;
     int64_t oneCoreTransMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
     int64_t blockNumberSize = tiling.get_batchSize() * tiling.get_headNum() * sizeof(int64_t);
     int64_t workspaceSize = (oneCoreMidElem + oneCoreTransMidElem) * sizeof(float) + blockNumberSize;
     currentWorkspace[0] = workspaceSize + systemWorkspacesSize;
+    return true
 }
 
 bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
@@ -200,7 +206,7 @@ bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext *context, optiling::H
     } else {
         dataType = matmul_tiling::DataType::DT_BFLOAT16;
     }
-    size_t coreNum = ascendPlatform.GetCoreNumAic();
+    auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
 
     // apply qk
     matmul_tiling::MatmulApiTiling qkMatmul(ascendPlatform);

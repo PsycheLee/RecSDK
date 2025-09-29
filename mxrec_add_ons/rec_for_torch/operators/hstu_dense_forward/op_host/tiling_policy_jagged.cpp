@@ -47,18 +47,15 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
 
     const gert::RuntimeAttrs* attrs = context->GetAttrs();
     OPS_CHECK_PTR_NULL(attrs, return false);
+    
+    OPS_CHECK_PTR_NULL(context->GetInputShape(INDEX_T::INDEX_5), return false);
+    auto seqOffsetShape = context->GetInputShape(INDEX_T::INDEX_5)->GetStorageShape();
 
-    const auto seqOffset = attrs->GetAttrPointer<gert::ContinuousVector>(INDEX_T::INDEX_4);
-    OPS_CHECK_PTR_NULL(seqOffset, return false);
-
-    auto *seqOffsetData = const_cast<int64_t *>(reinterpret_cast<const int64_t *>(seqOffset->GetData()));
-    OPS_CHECK_PTR_NULL(seqOffsetData, return false);
-
-    int64_t seqOffsetLens = seqOffset->GetSize();
-    batchSize = seqOffsetLens - 1;
+    batchSize = seqOffsetShape.GetDim(INDEX_T::INDEX_0) - 1;
     OPS_CHECK(batchSize > MAX_BATCH_SIZE,
         OPS_LOG_E("", "batch size is over limit %d", MAX_BATCH_SIZE), return false);
-
+    
+    OPS_CHECK_PTR_NULL(context->GetInputShape(INDEX_T::INDEX_0), return false);
     auto queryShape = context->GetInputShape(INDEX_T::INDEX_0)->GetStorageShape();
     headNum = queryShape.GetDim(INDEX_T::INDEX_1);
     headDIM = queryShape.GetDim(INDEX_T::INDEX_2);
@@ -79,29 +76,12 @@ bool TilingPolicyJagged::TilingCore(gert::TilingContext* context, optiling::Hstu
     const gert::RuntimeAttrs* attrs = context->GetAttrs();
     OPS_CHECK_PTR_NULL(attrs, return false);
 
-    const auto seqOffset = attrs->GetAttrPointer<gert::ContinuousVector>(INDEX_T::INDEX_4);
-    OPS_CHECK_PTR_NULL(seqOffset, return false);
-
-    auto *seqOffsetData = const_cast<int64_t *>(reinterpret_cast<const int64_t *>(seqOffset->GetData()));
-    int seqOffsetLens = seqOffset->GetSize();
-    if (seqOffsetLens > (MAX_BATCH_SIZE + 1)) {
-        OPS_LOG_E("", "seqOffsetLens exceed limit %d \n", MAX_BATCH_SIZE + 1);
-        return false;
-    }
-
-    uint32_t seqOffsets[MAX_BATCH_SIZE + 1] = {0};
-    for (auto i = 0; i < seqOffsetLens; i++) {
-        seqOffsets[i] = seqOffsetData[i];
-    }
-
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t coreNum = ascendPlatform.GetCoreNumAiv();
 
-    tiling.set_seqOffset(seqOffsets);
-
     size_t aicCoreNum = ascendPlatform.GetCoreNumAic();
     context->SetBlockDim(aicCoreNum);
-    
+
     return true;
 }
 
@@ -120,18 +100,5 @@ bool TilingPolicyJagged::TilingKeySet(gert::TilingContext* context, optiling::Hs
     }
 
     return true;
-}
-
-void TilingPolicyJagged::DumpTiling(optiling::HstuDenseForwardTilingData &tiling)
-{
-    this->TilingPolicy::DumpTiling(tiling);
-
-    uint32_t *seqOffset = tiling.get_seqOffset();
-
-    OPS_LOG_D("seq offset:");
-    for (auto i = 0; i < (tiling.get_batchSize() + 1); i++) {
-        OPS_LOG_D("%d ", seqOffset[i]);
-    }
-    OPS_LOG_D("\n");
 }
 }

@@ -51,7 +51,6 @@ public:
 
     __aicore__ inline void ComputeAllBlock();
 
-private:
     __aicore__ inline int PreInit(const HstuDenseForwardTilingData *__restrict tilingDataPtr);
 
     __aicore__ inline void GetTaskInfo(uint32_t sBlkId);
@@ -68,7 +67,6 @@ private:
 
     __aicore__ inline void TransResult(uint32_t transtaskId);
 
-    uint32_t seqOffsets[MAX_BATCH_SIZE + 1];
     uint32_t sBlkId {0};
     uint32_t eBlkId {0};
     uint32_t maxSeqLen {0};
@@ -264,10 +262,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType>::FillTaskInfo(uint32_
     }
 
     taskId = taskId % COMPUTE_PIPE_NUM;
-
-    auto nextBatchSeqOffset = this->seqOffsets[batchId + 1];
-    auto currentBatchSeqOffset = this->seqOffsets[batchId];
-
+    
+    auto nextBatchSeqOffset = this->seqQLenGt.GetValue(batchId + 1);
+    auto currentBatchSeqOffset = this->seqQLenGt.GetValue(batchId);
     computeTaskInfo[taskId].seqGlobalOffset = seqGlobalOffset;
     computeTaskInfo[taskId].batchId = batchId;
     computeTaskInfo[taskId].actualSeqLen = nextBatchSeqOffset - currentBatchSeqOffset;
@@ -349,7 +346,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType>::GetTaskInfo(uint32_t
         uint32_t batchId = index / this->headNum;
         uint32_t headId = index % this->headNum;
 
-        uint32_t batchSeqSize = this->seqOffsets[batchId + 1] - this->seqOffsets[batchId];
+        // uint32_t batchSeqSize = this->seqOffsets[batchId + 1] - this->seqOffsets[batchId];
+        uint32_t batchSeqSize = this->seqQLenGt.GetValue(batchId + 1) - this->seqQLenGt.GetValue(batchId);
         uint32_t batchBlkSize = (batchSeqSize + this->blockHeight - 1) / this->blockHeight;
 
         if (sBlkId < (offsetOfBlk + batchBlkSize)) {
@@ -378,9 +376,6 @@ HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *_
 
     uint32_t totalBatchSize = this->xDim0 * this->xDim2;
     uint32_t totalGtSize = totalBatchSize + coreNum * CONST_2; // blocknum per batch, startblockid, endblockid
-    for (auto i = 0; i < this->xDim0 + 1; i++) {
-        this->seqOffsets[i] = tilingDataPtr->seqOffset[i];
-    }
     blockNumberGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(this->workspace), totalGtSize);
     if (GetBlockIdx() == 0) {
         auto tmpLt = this->tmpBuff.template AllocTensor<int32_t>();
@@ -390,12 +385,12 @@ HstuDenseForwardJaggedKernel<qType>::PreInit(const HstuDenseForwardTilingData *_
         Cast(dstLt, tmpLt, RoundMode::CAST_NONE, coreNum * CONST_2);
         DataCopy(blockNumberGt[totalBatchSize], dstLt, coreNum * CONST_2);
 
-        auto taskAssigner = BlockTaskAssign(this->seqOffsets,
-                                            coreNum,
+        auto taskAssigner = BlockTaskAssign(coreNum,
                                             this->blockHeight,
                                             this->batchSize,
                                             this->headNum,
-                                            blockNumberGt);
+                                            blockNumberGt,
+                                            this->seqQLenGt);
         if (this->maskType == CausalMaskT::MASK_TRIL) {
             taskAssigner.ComputeCausal();
         } else {

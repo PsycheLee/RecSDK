@@ -21,7 +21,7 @@ See the License for the specific language governing permissions and
 
 namespace HstuDenseForward {
 
-const int TYPE_NUM = 3;
+const int TYPE_NUM = 4;
 
 enum class LAYOUT_TYPE {
     NORMAL = 0,
