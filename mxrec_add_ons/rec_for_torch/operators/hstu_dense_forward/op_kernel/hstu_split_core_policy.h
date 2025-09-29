@@ -41,7 +41,7 @@ public:
     __aicore__ inline SeqTask(int64_t seqLen_Q, int64_t seqLen_K, int64_t numCtx, int64_t numTg, int64_t blockLen)
     {
         this->seqLen_Q = seqLen_Q;
-        this->seqLen_K= seqLen_K;
+        this->seqLen_K = seqLen_K;
         this->numBlk_ = CeilDiv(seqLen_Q, blockLen);
         this->numCtx_ = numCtx;
         this->numTg_ = numTg;
