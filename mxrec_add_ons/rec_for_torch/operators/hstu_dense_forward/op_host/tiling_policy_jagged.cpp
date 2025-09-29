@@ -62,7 +62,6 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
     OPS_CHECK(qShape.GetDimNum() != JAGGED_DIM_NUM,
               OPS_LOG_E("", "Jagged QKV should have 3 dimensions, but get %d", qShape.GetDimNum()), return false);
 
-
     // Q: [bs, n, d]
     bs_q = qShape.GetDim(0);
     headNumQ = qShape.GetDim(1);
