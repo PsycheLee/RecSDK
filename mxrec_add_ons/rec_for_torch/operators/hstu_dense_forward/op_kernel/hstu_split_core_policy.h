@@ -153,7 +153,7 @@ public:
             int64_t numCtx = numContextGt.GetValue(batchId);
             int64_t numTg = numTargetGt.GetValue(batchId);
             int64_t DeltaQK = seqlenK - seqlenQ;
-            if (DeltaQK % this->blockLen != 0 ) {
+            if (DeltaQK % this->blockLen != 0) {
                 isDeltaQK = true;
             }
 
