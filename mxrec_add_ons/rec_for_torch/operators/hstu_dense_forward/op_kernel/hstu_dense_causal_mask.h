@@ -102,13 +102,13 @@ public:
         targetMask = NeedTargetMask();
     }
 
-    __aicore__ inline int NeedContextMask()
+    __aicore__ inline bool NeedContextMask()
     {
         return (numContext > 0) && (qSeqId <= numContext / blockHeight) &&
                (kSeqId <= (seqlen - numTarget) / blockHeight);
     }
 
-    __aicore__ inline bool NeedCausalMask()
+    __aicore__ inline int NeedCausalMask()
     {
         if (kSeqId == qSeqId + nblk) {
             return 1;

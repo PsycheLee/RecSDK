@@ -125,9 +125,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::ComputeQkMatm
 template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::ComputeVecScore(uint32_t taskId)
 {
-    int64_t biasOffset = computeTaskInfo[taskId].batchId * this->headNum * this->maxSeqLen * this->maxSeqLen +
-                         computeTaskInfo[taskId].headId * this->maxSeqLen * this->maxSeqLen +
-                         computeTaskInfo[taskId].qSeqId * this->maxSeqLen * this->blockHeight +
+    int64_t biasOffset = computeTaskInfo[taskId].batchId * this->headNum * this->maxSeqLenQ * this->maxSeqLenK +
+                         computeTaskInfo[taskId].headId * this->maxSeqLenQ * this->maxSeqLenK +
+                         computeTaskInfo[taskId].qSeqId * this->maxSeqLenK * this->blockHeight +
                          computeTaskInfo[taskId].kSeqId * this->blockHeight;
 
     int64_t maskOffset = biasOffset;
