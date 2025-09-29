@@ -1,0 +1,495 @@
+
+---
+events:
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineSystem.cmake:233 (message)"
+      - "CMakeLists.txt:3 (project)"
+    message: |
+      The system is: Linux - 5.10.0-1.oe.jd_619.x86_64 - x86_64
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineCCompiler.cmake:123 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:3 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" succeeded.
+      Compiler: /usr/bin/cc 
+      Build flags: 
+      Id flags:  
+      
+      The output was:
+      0
+      
+      
+      Compilation of the C compiler identification source "CMakeCCompilerId.c" produced "a.out"
+      
+      The C compiler identification is GNU, found in:
+        /home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/3.28.1/CompilerIdC/a.out
+      
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineCXXCompiler.cmake:126 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:3 (project)"
+    message: |
+      Compiling the CXX compiler identification source file "CMakeCXXCompilerId.cpp" succeeded.
+      Compiler: /usr/bin/c++ 
+      Build flags: 
+      Id flags:  
+      
+      The output was:
+      0
+      
+      
+      Compilation of the CXX compiler identification source "CMakeCXXCompilerId.cpp" produced "a.out"
+      
+      The CXX compiler identification is GNU, found in:
+        /home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/3.28.1/CompilerIdCXX/a.out
+      
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineCompilerABI.cmake:57 (try_compile)"
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeTestCCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "CMakeLists.txt:3 (project)"
+    checks:
+      - "Detecting C compiler ABI info"
+    directories:
+      source: "/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-JwwIS9"
+      binary: "/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-JwwIS9"
+    cmakeVariables:
+      CMAKE_C_FLAGS: ""
+      CMAKE_C_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: ""
+    buildResult:
+      variable: "CMAKE_C_ABI_COMPILED"
+      cached: true
+      stdout: |
+        Change Dir: '/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-JwwIS9'
+        
+        Run Build Command(s): /usr/local/cmake/bin/cmake -E env VERBOSE=1 /usr/bin/gmake -f Makefile cmTC_74e0a/fast
+        /usr/bin/gmake  -f CMakeFiles/cmTC_74e0a.dir/build.make CMakeFiles/cmTC_74e0a.dir/build
+        gmake[1]: Entering directory '/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-JwwIS9'
+        Building C object CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o
+        /usr/bin/cc   -v -o CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o -c /usr/local/cmake/share/cmake-3.28/Modules/CMakeCCompilerABI.c
+        Using built-in specs.
+        COLLECT_GCC=/usr/bin/cc
+        Target: x86_64-redhat-linux
+        Configured with: /tmp/gcc-11.4.0/configure --prefix=/usr --mandir=/usr/share/man --infodir=/usr/share/info --with-bugurl=http://bugzillla.redhat.com/bugzilla --enable-bootstrap --enable-shared --enable-threads=posix --enable-checking=release --with-system-zlib --enable-___cxa_atexit --disable-libunwind-exceptions --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-lannguages=c,c++,objc,obj-c++,fortran,go,lto --enable-plugin --enable-initfini-array --disable-libgcj --with-isl --with-cloog --enable-gnu-iindirect-function --with-tune=generic --with-arch_32=x86-64 --build=x86_64-redhat-linux --disable-multilib
+        Thread model: posix
+        Supported LTO compression algorithms: zlib
+        gcc version 11.4.0 (GCC) 
+        COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o' '-c' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_74e0a.dir/'
+         /usr/libexec/gcc/x86_64-redhat-linux/11.4.0/cc1 -quiet -v /usr/local/cmake/share/cmake-3.28/Modules/CMakeCCompilerABI.c -quiet -dumpdir CMakeFiles/cmTC_74e0a.dir/ -dumpbase CMakeCCompilerABI.c.c -dumpbase-ext .c -mtune=generic -march=x86-64 -version -o /tmp/cc5z5Kuu.s
+        GNU C17 (GCC) version 11.4.0 (x86_64-redhat-linux)
+        	compiled by GNU C version 11.4.0, GMP version 6.1.0, MPFR version 3.1.6, MPC version 1.0.3, isl version isl-0.18-GMP
+        
+        GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072
+        ignoring nonexistent directory "/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../x86_64-redhat-linux/include"
+        #include "..." search starts here:
+        #include <...> search starts here:
+         /usr/lib/gcc/x86_64-redhat-linux/11.4.0/include
+         /usr/local/include
+         /usr/lib/gcc/x86_64-redhat-linux/11.4.0/include-fixed
+         /usr/include
+        End of search list.
+        GNU C17 (GCC) version 11.4.0 (x86_64-redhat-linux)
+        	compiled by GNU C version 11.4.0, GMP version 6.1.0, MPFR version 3.1.6, MPC version 1.0.3, isl version isl-0.18-GMP
+        
+        GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072
+        Compiler executable checksum: 03156e5df5039b923a01e63ffcac98c3
+        COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o' '-c' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_74e0a.dir/'
+         as -v --64 -o CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o /tmp/cc5z5Kuu.s
+        GNU assembler version 2.38 (x86_64-pc-linux-gnu) using BFD version (GNU Binutils) 2.38
+        COMPILER_PATH=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/
+        LIBRARY_PATH=/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/:/lib/../lib64/:/usr/lib/../lib64/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../:/lib/:/usr/lib/
+        COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o' '-c' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.'
+        Linking C executable cmTC_74e0a
+        /usr/local/cmake/bin/cmake -E cmake_link_script CMakeFiles/cmTC_74e0a.dir/link.txt --verbose=1
+        /usr/bin/cc  -v CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o -o cmTC_74e0a 
+        Using built-in specs.
+        COLLECT_GCC=/usr/bin/cc
+        COLLECT_LTO_WRAPPER=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/lto-wrapper
+        Target: x86_64-redhat-linux
+        Configured with: /tmp/gcc-11.4.0/configure --prefix=/usr --mandir=/usr/share/man --infodir=/usr/share/info --with-bugurl=http://bugzillla.redhat.com/bugzilla --enable-bootstrap --enable-shared --enable-threads=posix --enable-checking=release --with-system-zlib --enable-___cxa_atexit --disable-libunwind-exceptions --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-lannguages=c,c++,objc,obj-c++,fortran,go,lto --enable-plugin --enable-initfini-array --disable-libgcj --with-isl --with-cloog --enable-gnu-iindirect-function --with-tune=generic --with-arch_32=x86-64 --build=x86_64-redhat-linux --disable-multilib
+        Thread model: posix
+        Supported LTO compression algorithms: zlib
+        gcc version 11.4.0 (GCC) 
+        COMPILER_PATH=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/
+        LIBRARY_PATH=/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/:/lib/../lib64/:/usr/lib/../lib64/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../:/lib/:/usr/lib/
+        COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_74e0a' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_74e0a.'
+         /usr/libexec/gcc/x86_64-redhat-linux/11.4.0/collect2 -plugin /usr/libexec/gcc/x86_64-redhat-linux/11.4.0/liblto_plugin.so -plugin-opt=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/lto-wrapper -plugin-opt=-fresolution=/tmp/cclMgUqF.res -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lgcc_s -plugin-opt=-pass-through=-lc -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lgcc_s --build-id --eh-frame-hdr --hash-style=gnu -m elf_x86_64 -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o cmTC_74e0a /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crt1.o /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crti.o /usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtbegin.o -L/usr/lib/gcc/x86_64-redhat-linux/11.4.0 -L/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64 -L/lib/../lib64 -L/usr/lib/../lib64 -L/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../.. CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o -lgcc --as-needed -lgcc_s --no-as-needed -lc -lgcc --as-needed -lgcc_s --no-as-needed /usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtend.o /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crtn.o
+        COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_74e0a' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_74e0a.'
+        gmake[1]: Leaving directory '/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-JwwIS9'
+        
+      exitCode: 0
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineCompilerABI.cmake:127 (message)"
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeTestCCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "CMakeLists.txt:3 (project)"
+    message: |
+      Parsed C implicit include dir info: rv=done
+        found start of include info
+        found start of implicit include info
+          add: [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include]
+          add: [/usr/local/include]
+          add: [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include-fixed]
+          add: [/usr/include]
+        end of search list found
+        collapse include dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include] ==> [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include]
+        collapse include dir [/usr/local/include] ==> [/usr/local/include]
+        collapse include dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include-fixed] ==> [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include-fixed]
+        collapse include dir [/usr/include] ==> [/usr/include]
+        implicit include dirs: [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include;/usr/local/include;/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include-fixed;/usr/include]
+      
+      
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineCompilerABI.cmake:159 (message)"
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeTestCCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "CMakeLists.txt:3 (project)"
+    message: |
+      Parsed C implicit link information:
+        link line regex: [^( *|.*[/\\])(ld|CMAKE_LINK_STARTFILE-NOTFOUND|([^/\\]+-)?ld|collect2)[^/\\]*( |$)]
+        ignore line: [Change Dir: '/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-JwwIS9']
+        ignore line: []
+        ignore line: [Run Build Command(s): /usr/local/cmake/bin/cmake -E env VERBOSE=1 /usr/bin/gmake -f Makefile cmTC_74e0a/fast]
+        ignore line: [/usr/bin/gmake  -f CMakeFiles/cmTC_74e0a.dir/build.make CMakeFiles/cmTC_74e0a.dir/build]
+        ignore line: [gmake[1]: Entering directory '/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-JwwIS9']
+        ignore line: [Building C object CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o]
+        ignore line: [/usr/bin/cc   -v -o CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o -c /usr/local/cmake/share/cmake-3.28/Modules/CMakeCCompilerABI.c]
+        ignore line: [Using built-in specs.]
+        ignore line: [COLLECT_GCC=/usr/bin/cc]
+        ignore line: [Target: x86_64-redhat-linux]
+        ignore line: [Configured with: /tmp/gcc-11.4.0/configure --prefix=/usr --mandir=/usr/share/man --infodir=/usr/share/info --with-bugurl=http://bugzillla.redhat.com/bugzilla --enable-bootstrap --enable-shared --enable-threads=posix --enable-checking=release --with-system-zlib --enable-___cxa_atexit --disable-libunwind-exceptions --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-lannguages=c c++ objc obj-c++ fortran go lto --enable-plugin --enable-initfini-array --disable-libgcj --with-isl --with-cloog --enable-gnu-iindirect-function --with-tune=generic --with-arch_32=x86-64 --build=x86_64-redhat-linux --disable-multilib]
+        ignore line: [Thread model: posix]
+        ignore line: [Supported LTO compression algorithms: zlib]
+        ignore line: [gcc version 11.4.0 (GCC) ]
+        ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o' '-c' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_74e0a.dir/']
+        ignore line: [ /usr/libexec/gcc/x86_64-redhat-linux/11.4.0/cc1 -quiet -v /usr/local/cmake/share/cmake-3.28/Modules/CMakeCCompilerABI.c -quiet -dumpdir CMakeFiles/cmTC_74e0a.dir/ -dumpbase CMakeCCompilerABI.c.c -dumpbase-ext .c -mtune=generic -march=x86-64 -version -o /tmp/cc5z5Kuu.s]
+        ignore line: [GNU C17 (GCC) version 11.4.0 (x86_64-redhat-linux)]
+        ignore line: [	compiled by GNU C version 11.4.0  GMP version 6.1.0  MPFR version 3.1.6  MPC version 1.0.3  isl version isl-0.18-GMP]
+        ignore line: []
+        ignore line: [GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072]
+        ignore line: [ignoring nonexistent directory "/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../x86_64-redhat-linux/include"]
+        ignore line: [#include "..." search starts here:]
+        ignore line: [#include <...> search starts here:]
+        ignore line: [ /usr/lib/gcc/x86_64-redhat-linux/11.4.0/include]
+        ignore line: [ /usr/local/include]
+        ignore line: [ /usr/lib/gcc/x86_64-redhat-linux/11.4.0/include-fixed]
+        ignore line: [ /usr/include]
+        ignore line: [End of search list.]
+        ignore line: [GNU C17 (GCC) version 11.4.0 (x86_64-redhat-linux)]
+        ignore line: [	compiled by GNU C version 11.4.0  GMP version 6.1.0  MPFR version 3.1.6  MPC version 1.0.3  isl version isl-0.18-GMP]
+        ignore line: []
+        ignore line: [GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072]
+        ignore line: [Compiler executable checksum: 03156e5df5039b923a01e63ffcac98c3]
+        ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o' '-c' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_74e0a.dir/']
+        ignore line: [ as -v --64 -o CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o /tmp/cc5z5Kuu.s]
+        ignore line: [GNU assembler version 2.38 (x86_64-pc-linux-gnu) using BFD version (GNU Binutils) 2.38]
+        ignore line: [COMPILER_PATH=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/]
+        ignore line: [LIBRARY_PATH=/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/:/lib/../lib64/:/usr/lib/../lib64/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../:/lib/:/usr/lib/]
+        ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o' '-c' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.']
+        ignore line: [Linking C executable cmTC_74e0a]
+        ignore line: [/usr/local/cmake/bin/cmake -E cmake_link_script CMakeFiles/cmTC_74e0a.dir/link.txt --verbose=1]
+        ignore line: [/usr/bin/cc  -v CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o -o cmTC_74e0a ]
+        ignore line: [Using built-in specs.]
+        ignore line: [COLLECT_GCC=/usr/bin/cc]
+        ignore line: [COLLECT_LTO_WRAPPER=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/lto-wrapper]
+        ignore line: [Target: x86_64-redhat-linux]
+        ignore line: [Configured with: /tmp/gcc-11.4.0/configure --prefix=/usr --mandir=/usr/share/man --infodir=/usr/share/info --with-bugurl=http://bugzillla.redhat.com/bugzilla --enable-bootstrap --enable-shared --enable-threads=posix --enable-checking=release --with-system-zlib --enable-___cxa_atexit --disable-libunwind-exceptions --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-lannguages=c c++ objc obj-c++ fortran go lto --enable-plugin --enable-initfini-array --disable-libgcj --with-isl --with-cloog --enable-gnu-iindirect-function --with-tune=generic --with-arch_32=x86-64 --build=x86_64-redhat-linux --disable-multilib]
+        ignore line: [Thread model: posix]
+        ignore line: [Supported LTO compression algorithms: zlib]
+        ignore line: [gcc version 11.4.0 (GCC) ]
+        ignore line: [COMPILER_PATH=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/]
+        ignore line: [LIBRARY_PATH=/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/:/lib/../lib64/:/usr/lib/../lib64/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../:/lib/:/usr/lib/]
+        ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_74e0a' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_74e0a.']
+        link line: [ /usr/libexec/gcc/x86_64-redhat-linux/11.4.0/collect2 -plugin /usr/libexec/gcc/x86_64-redhat-linux/11.4.0/liblto_plugin.so -plugin-opt=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/lto-wrapper -plugin-opt=-fresolution=/tmp/cclMgUqF.res -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lgcc_s -plugin-opt=-pass-through=-lc -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lgcc_s --build-id --eh-frame-hdr --hash-style=gnu -m elf_x86_64 -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o cmTC_74e0a /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crt1.o /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crti.o /usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtbegin.o -L/usr/lib/gcc/x86_64-redhat-linux/11.4.0 -L/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64 -L/lib/../lib64 -L/usr/lib/../lib64 -L/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../.. CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o -lgcc --as-needed -lgcc_s --no-as-needed -lc -lgcc --as-needed -lgcc_s --no-as-needed /usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtend.o /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crtn.o]
+          arg [/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/collect2] ==> ignore
+          arg [-plugin] ==> ignore
+          arg [/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/liblto_plugin.so] ==> ignore
+          arg [-plugin-opt=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/lto-wrapper] ==> ignore
+          arg [-plugin-opt=-fresolution=/tmp/cclMgUqF.res] ==> ignore
+          arg [-plugin-opt=-pass-through=-lgcc] ==> ignore
+          arg [-plugin-opt=-pass-through=-lgcc_s] ==> ignore
+          arg [-plugin-opt=-pass-through=-lc] ==> ignore
+          arg [-plugin-opt=-pass-through=-lgcc] ==> ignore
+          arg [-plugin-opt=-pass-through=-lgcc_s] ==> ignore
+          arg [--build-id] ==> ignore
+          arg [--eh-frame-hdr] ==> ignore
+          arg [--hash-style=gnu] ==> ignore
+          arg [-m] ==> ignore
+          arg [elf_x86_64] ==> ignore
+          arg [-dynamic-linker] ==> ignore
+          arg [/lib64/ld-linux-x86-64.so.2] ==> ignore
+          arg [-o] ==> ignore
+          arg [cmTC_74e0a] ==> ignore
+          arg [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crt1.o] ==> obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crt1.o]
+          arg [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crti.o] ==> obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crti.o]
+          arg [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtbegin.o] ==> obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtbegin.o]
+          arg [-L/usr/lib/gcc/x86_64-redhat-linux/11.4.0] ==> dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0]
+          arg [-L/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64] ==> dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64]
+          arg [-L/lib/../lib64] ==> dir [/lib/../lib64]
+          arg [-L/usr/lib/../lib64] ==> dir [/usr/lib/../lib64]
+          arg [-L/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../..] ==> dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../..]
+          arg [CMakeFiles/cmTC_74e0a.dir/CMakeCCompilerABI.c.o] ==> ignore
+          arg [-lgcc] ==> lib [gcc]
+          arg [--as-needed] ==> ignore
+          arg [-lgcc_s] ==> lib [gcc_s]
+          arg [--no-as-needed] ==> ignore
+          arg [-lc] ==> lib [c]
+          arg [-lgcc] ==> lib [gcc]
+          arg [--as-needed] ==> ignore
+          arg [-lgcc_s] ==> lib [gcc_s]
+          arg [--no-as-needed] ==> ignore
+          arg [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtend.o] ==> obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtend.o]
+          arg [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crtn.o] ==> obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crtn.o]
+        collapse obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crt1.o] ==> [/usr/lib64/crt1.o]
+        collapse obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crti.o] ==> [/usr/lib64/crti.o]
+        collapse obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crtn.o] ==> [/usr/lib64/crtn.o]
+        collapse library dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0] ==> [/usr/lib/gcc/x86_64-redhat-linux/11.4.0]
+        collapse library dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64] ==> [/usr/lib64]
+        collapse library dir [/lib/../lib64] ==> [/lib64]
+        collapse library dir [/usr/lib/../lib64] ==> [/usr/lib64]
+        collapse library dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../..] ==> [/usr/lib]
+        implicit libs: [gcc;gcc_s;c;gcc;gcc_s]
+        implicit objs: [/usr/lib64/crt1.o;/usr/lib64/crti.o;/usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtbegin.o;/usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtend.o;/usr/lib64/crtn.o]
+        implicit dirs: [/usr/lib/gcc/x86_64-redhat-linux/11.4.0;/usr/lib64;/lib64;/usr/lib]
+        implicit fwks: []
+      
+      
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineCompilerABI.cmake:57 (try_compile)"
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeTestCXXCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "CMakeLists.txt:3 (project)"
+    checks:
+      - "Detecting CXX compiler ABI info"
+    directories:
+      source: "/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-SezlUg"
+      binary: "/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-SezlUg"
+    cmakeVariables:
+      CMAKE_CXX_FLAGS: ""
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: ""
+    buildResult:
+      variable: "CMAKE_CXX_ABI_COMPILED"
+      cached: true
+      stdout: |
+        Change Dir: '/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-SezlUg'
+        
+        Run Build Command(s): /usr/local/cmake/bin/cmake -E env VERBOSE=1 /usr/bin/gmake -f Makefile cmTC_f1e38/fast
+        /usr/bin/gmake  -f CMakeFiles/cmTC_f1e38.dir/build.make CMakeFiles/cmTC_f1e38.dir/build
+        gmake[1]: Entering directory '/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-SezlUg'
+        Building CXX object CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o
+        /usr/bin/c++   -v -o CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o -c /usr/local/cmake/share/cmake-3.28/Modules/CMakeCXXCompilerABI.cpp
+        Using built-in specs.
+        COLLECT_GCC=/usr/bin/c++
+        Target: x86_64-redhat-linux
+        Configured with: /tmp/gcc-11.4.0/configure --prefix=/usr --mandir=/usr/share/man --infodir=/usr/share/info --with-bugurl=http://bugzillla.redhat.com/bugzilla --enable-bootstrap --enable-shared --enable-threads=posix --enable-checking=release --with-system-zlib --enable-___cxa_atexit --disable-libunwind-exceptions --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-lannguages=c,c++,objc,obj-c++,fortran,go,lto --enable-plugin --enable-initfini-array --disable-libgcj --with-isl --with-cloog --enable-gnu-iindirect-function --with-tune=generic --with-arch_32=x86-64 --build=x86_64-redhat-linux --disable-multilib
+        Thread model: posix
+        Supported LTO compression algorithms: zlib
+        gcc version 11.4.0 (GCC) 
+        COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o' '-c' '-shared-libgcc' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_f1e38.dir/'
+         /usr/libexec/gcc/x86_64-redhat-linux/11.4.0/cc1plus -quiet -v -D_GNU_SOURCE /usr/local/cmake/share/cmake-3.28/Modules/CMakeCXXCompilerABI.cpp -quiet -dumpdir CMakeFiles/cmTC_f1e38.dir/ -dumpbase CMakeCXXCompilerABI.cpp.cpp -dumpbase-ext .cpp -mtune=generic -march=x86-64 -version -o /tmp/cc9RWukU.s
+        GNU C++17 (GCC) version 11.4.0 (x86_64-redhat-linux)
+        	compiled by GNU C version 11.4.0, GMP version 6.1.0, MPFR version 3.1.6, MPC version 1.0.3, isl version isl-0.18-GMP
+        
+        GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072
+        ignoring nonexistent directory "/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../x86_64-redhat-linux/include"
+        #include "..." search starts here:
+        #include <...> search starts here:
+         /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../include/c++/11.4.0
+         /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../include/c++/11.4.0/x86_64-redhat-linux
+         /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../include/c++/11.4.0/backward
+         /usr/lib/gcc/x86_64-redhat-linux/11.4.0/include
+         /usr/local/include
+         /usr/lib/gcc/x86_64-redhat-linux/11.4.0/include-fixed
+         /usr/include
+        End of search list.
+        GNU C++17 (GCC) version 11.4.0 (x86_64-redhat-linux)
+        	compiled by GNU C version 11.4.0, GMP version 6.1.0, MPFR version 3.1.6, MPC version 1.0.3, isl version isl-0.18-GMP
+        
+        GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072
+        Compiler executable checksum: 3289b2661d7a3c7fe12419beae385114
+        COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o' '-c' '-shared-libgcc' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_f1e38.dir/'
+         as -v --64 -o CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o /tmp/cc9RWukU.s
+        GNU assembler version 2.38 (x86_64-pc-linux-gnu) using BFD version (GNU Binutils) 2.38
+        COMPILER_PATH=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/
+        LIBRARY_PATH=/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/:/lib/../lib64/:/usr/lib/../lib64/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../:/lib/:/usr/lib/
+        COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o' '-c' '-shared-libgcc' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.'
+        Linking CXX executable cmTC_f1e38
+        /usr/local/cmake/bin/cmake -E cmake_link_script CMakeFiles/cmTC_f1e38.dir/link.txt --verbose=1
+        /usr/bin/c++  -v CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o -o cmTC_f1e38 
+        Using built-in specs.
+        COLLECT_GCC=/usr/bin/c++
+        COLLECT_LTO_WRAPPER=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/lto-wrapper
+        Target: x86_64-redhat-linux
+        Configured with: /tmp/gcc-11.4.0/configure --prefix=/usr --mandir=/usr/share/man --infodir=/usr/share/info --with-bugurl=http://bugzillla.redhat.com/bugzilla --enable-bootstrap --enable-shared --enable-threads=posix --enable-checking=release --with-system-zlib --enable-___cxa_atexit --disable-libunwind-exceptions --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-lannguages=c,c++,objc,obj-c++,fortran,go,lto --enable-plugin --enable-initfini-array --disable-libgcj --with-isl --with-cloog --enable-gnu-iindirect-function --with-tune=generic --with-arch_32=x86-64 --build=x86_64-redhat-linux --disable-multilib
+        Thread model: posix
+        Supported LTO compression algorithms: zlib
+        gcc version 11.4.0 (GCC) 
+        COMPILER_PATH=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/
+        LIBRARY_PATH=/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/:/lib/../lib64/:/usr/lib/../lib64/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../:/lib/:/usr/lib/
+        COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_f1e38' '-shared-libgcc' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_f1e38.'
+         /usr/libexec/gcc/x86_64-redhat-linux/11.4.0/collect2 -plugin /usr/libexec/gcc/x86_64-redhat-linux/11.4.0/liblto_plugin.so -plugin-opt=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/lto-wrapper -plugin-opt=-fresolution=/tmp/ccN8vpXa.res -plugin-opt=-pass-through=-lgcc_s -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lc -plugin-opt=-pass-through=-lgcc_s -plugin-opt=-pass-through=-lgcc --build-id --eh-frame-hdr --hash-style=gnu -m elf_x86_64 -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o cmTC_f1e38 /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crt1.o /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crti.o /usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtbegin.o -L/usr/lib/gcc/x86_64-redhat-linux/11.4.0 -L/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64 -L/lib/../lib64 -L/usr/lib/../lib64 -L/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../.. CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o -lstdc++ -lm -lgcc_s -lgcc -lc -lgcc_s -lgcc /usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtend.o /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crtn.o
+        COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_f1e38' '-shared-libgcc' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_f1e38.'
+        gmake[1]: Leaving directory '/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-SezlUg'
+        
+      exitCode: 0
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineCompilerABI.cmake:127 (message)"
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeTestCXXCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "CMakeLists.txt:3 (project)"
+    message: |
+      Parsed CXX implicit include dir info: rv=done
+        found start of include info
+        found start of implicit include info
+          add: [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../include/c++/11.4.0]
+          add: [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../include/c++/11.4.0/x86_64-redhat-linux]
+          add: [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../include/c++/11.4.0/backward]
+          add: [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include]
+          add: [/usr/local/include]
+          add: [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include-fixed]
+          add: [/usr/include]
+        end of search list found
+        collapse include dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../include/c++/11.4.0] ==> [/usr/include/c++/11.4.0]
+        collapse include dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../include/c++/11.4.0/x86_64-redhat-linux] ==> [/usr/include/c++/11.4.0/x86_64-redhat-linux]
+        collapse include dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../include/c++/11.4.0/backward] ==> [/usr/include/c++/11.4.0/backward]
+        collapse include dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include] ==> [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include]
+        collapse include dir [/usr/local/include] ==> [/usr/local/include]
+        collapse include dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include-fixed] ==> [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include-fixed]
+        collapse include dir [/usr/include] ==> [/usr/include]
+        implicit include dirs: [/usr/include/c++/11.4.0;/usr/include/c++/11.4.0/x86_64-redhat-linux;/usr/include/c++/11.4.0/backward;/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include;/usr/local/include;/usr/lib/gcc/x86_64-redhat-linux/11.4.0/include-fixed;/usr/include]
+      
+      
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeDetermineCompilerABI.cmake:159 (message)"
+      - "/usr/local/cmake/share/cmake-3.28/Modules/CMakeTestCXXCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "CMakeLists.txt:3 (project)"
+    message: |
+      Parsed CXX implicit link information:
+        link line regex: [^( *|.*[/\\])(ld|CMAKE_LINK_STARTFILE-NOTFOUND|([^/\\]+-)?ld|collect2)[^/\\]*( |$)]
+        ignore line: [Change Dir: '/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-SezlUg']
+        ignore line: []
+        ignore line: [Run Build Command(s): /usr/local/cmake/bin/cmake -E env VERBOSE=1 /usr/bin/gmake -f Makefile cmTC_f1e38/fast]
+        ignore line: [/usr/bin/gmake  -f CMakeFiles/cmTC_f1e38.dir/build.make CMakeFiles/cmTC_f1e38.dir/build]
+        ignore line: [gmake[1]: Entering directory '/home/sunwenhan/RecSDK/mxrec_add_ons/rec_for_torch/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/build/CMakeFiles/CMakeScratch/TryCompile-SezlUg']
+        ignore line: [Building CXX object CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o]
+        ignore line: [/usr/bin/c++   -v -o CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o -c /usr/local/cmake/share/cmake-3.28/Modules/CMakeCXXCompilerABI.cpp]
+        ignore line: [Using built-in specs.]
+        ignore line: [COLLECT_GCC=/usr/bin/c++]
+        ignore line: [Target: x86_64-redhat-linux]
+        ignore line: [Configured with: /tmp/gcc-11.4.0/configure --prefix=/usr --mandir=/usr/share/man --infodir=/usr/share/info --with-bugurl=http://bugzillla.redhat.com/bugzilla --enable-bootstrap --enable-shared --enable-threads=posix --enable-checking=release --with-system-zlib --enable-___cxa_atexit --disable-libunwind-exceptions --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-lannguages=c c++ objc obj-c++ fortran go lto --enable-plugin --enable-initfini-array --disable-libgcj --with-isl --with-cloog --enable-gnu-iindirect-function --with-tune=generic --with-arch_32=x86-64 --build=x86_64-redhat-linux --disable-multilib]
+        ignore line: [Thread model: posix]
+        ignore line: [Supported LTO compression algorithms: zlib]
+        ignore line: [gcc version 11.4.0 (GCC) ]
+        ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o' '-c' '-shared-libgcc' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_f1e38.dir/']
+        ignore line: [ /usr/libexec/gcc/x86_64-redhat-linux/11.4.0/cc1plus -quiet -v -D_GNU_SOURCE /usr/local/cmake/share/cmake-3.28/Modules/CMakeCXXCompilerABI.cpp -quiet -dumpdir CMakeFiles/cmTC_f1e38.dir/ -dumpbase CMakeCXXCompilerABI.cpp.cpp -dumpbase-ext .cpp -mtune=generic -march=x86-64 -version -o /tmp/cc9RWukU.s]
+        ignore line: [GNU C++17 (GCC) version 11.4.0 (x86_64-redhat-linux)]
+        ignore line: [	compiled by GNU C version 11.4.0  GMP version 6.1.0  MPFR version 3.1.6  MPC version 1.0.3  isl version isl-0.18-GMP]
+        ignore line: []
+        ignore line: [GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072]
+        ignore line: [ignoring nonexistent directory "/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../x86_64-redhat-linux/include"]
+        ignore line: [#include "..." search starts here:]
+        ignore line: [#include <...> search starts here:]
+        ignore line: [ /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../include/c++/11.4.0]
+        ignore line: [ /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../include/c++/11.4.0/x86_64-redhat-linux]
+        ignore line: [ /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../include/c++/11.4.0/backward]
+        ignore line: [ /usr/lib/gcc/x86_64-redhat-linux/11.4.0/include]
+        ignore line: [ /usr/local/include]
+        ignore line: [ /usr/lib/gcc/x86_64-redhat-linux/11.4.0/include-fixed]
+        ignore line: [ /usr/include]
+        ignore line: [End of search list.]
+        ignore line: [GNU C++17 (GCC) version 11.4.0 (x86_64-redhat-linux)]
+        ignore line: [	compiled by GNU C version 11.4.0  GMP version 6.1.0  MPFR version 3.1.6  MPC version 1.0.3  isl version isl-0.18-GMP]
+        ignore line: []
+        ignore line: [GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072]
+        ignore line: [Compiler executable checksum: 3289b2661d7a3c7fe12419beae385114]
+        ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o' '-c' '-shared-libgcc' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_f1e38.dir/']
+        ignore line: [ as -v --64 -o CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o /tmp/cc9RWukU.s]
+        ignore line: [GNU assembler version 2.38 (x86_64-pc-linux-gnu) using BFD version (GNU Binutils) 2.38]
+        ignore line: [COMPILER_PATH=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/]
+        ignore line: [LIBRARY_PATH=/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/:/lib/../lib64/:/usr/lib/../lib64/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../:/lib/:/usr/lib/]
+        ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o' '-c' '-shared-libgcc' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.']
+        ignore line: [Linking CXX executable cmTC_f1e38]
+        ignore line: [/usr/local/cmake/bin/cmake -E cmake_link_script CMakeFiles/cmTC_f1e38.dir/link.txt --verbose=1]
+        ignore line: [/usr/bin/c++  -v CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o -o cmTC_f1e38 ]
+        ignore line: [Using built-in specs.]
+        ignore line: [COLLECT_GCC=/usr/bin/c++]
+        ignore line: [COLLECT_LTO_WRAPPER=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/lto-wrapper]
+        ignore line: [Target: x86_64-redhat-linux]
+        ignore line: [Configured with: /tmp/gcc-11.4.0/configure --prefix=/usr --mandir=/usr/share/man --infodir=/usr/share/info --with-bugurl=http://bugzillla.redhat.com/bugzilla --enable-bootstrap --enable-shared --enable-threads=posix --enable-checking=release --with-system-zlib --enable-___cxa_atexit --disable-libunwind-exceptions --enable-gnu-unique-object --enable-linker-build-id --with-linker-hash-style=gnu --enable-lannguages=c c++ objc obj-c++ fortran go lto --enable-plugin --enable-initfini-array --disable-libgcj --with-isl --with-cloog --enable-gnu-iindirect-function --with-tune=generic --with-arch_32=x86-64 --build=x86_64-redhat-linux --disable-multilib]
+        ignore line: [Thread model: posix]
+        ignore line: [Supported LTO compression algorithms: zlib]
+        ignore line: [gcc version 11.4.0 (GCC) ]
+        ignore line: [COMPILER_PATH=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/:/usr/libexec/gcc/x86_64-redhat-linux/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/]
+        ignore line: [LIBRARY_PATH=/usr/lib/gcc/x86_64-redhat-linux/11.4.0/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/:/lib/../lib64/:/usr/lib/../lib64/:/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../:/lib/:/usr/lib/]
+        ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_f1e38' '-shared-libgcc' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_f1e38.']
+        link line: [ /usr/libexec/gcc/x86_64-redhat-linux/11.4.0/collect2 -plugin /usr/libexec/gcc/x86_64-redhat-linux/11.4.0/liblto_plugin.so -plugin-opt=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/lto-wrapper -plugin-opt=-fresolution=/tmp/ccN8vpXa.res -plugin-opt=-pass-through=-lgcc_s -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lc -plugin-opt=-pass-through=-lgcc_s -plugin-opt=-pass-through=-lgcc --build-id --eh-frame-hdr --hash-style=gnu -m elf_x86_64 -dynamic-linker /lib64/ld-linux-x86-64.so.2 -o cmTC_f1e38 /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crt1.o /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crti.o /usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtbegin.o -L/usr/lib/gcc/x86_64-redhat-linux/11.4.0 -L/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64 -L/lib/../lib64 -L/usr/lib/../lib64 -L/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../.. CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o -lstdc++ -lm -lgcc_s -lgcc -lc -lgcc_s -lgcc /usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtend.o /usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crtn.o]
+          arg [/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/collect2] ==> ignore
+          arg [-plugin] ==> ignore
+          arg [/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/liblto_plugin.so] ==> ignore
+          arg [-plugin-opt=/usr/libexec/gcc/x86_64-redhat-linux/11.4.0/lto-wrapper] ==> ignore
+          arg [-plugin-opt=-fresolution=/tmp/ccN8vpXa.res] ==> ignore
+          arg [-plugin-opt=-pass-through=-lgcc_s] ==> ignore
+          arg [-plugin-opt=-pass-through=-lgcc] ==> ignore
+          arg [-plugin-opt=-pass-through=-lc] ==> ignore
+          arg [-plugin-opt=-pass-through=-lgcc_s] ==> ignore
+          arg [-plugin-opt=-pass-through=-lgcc] ==> ignore
+          arg [--build-id] ==> ignore
+          arg [--eh-frame-hdr] ==> ignore
+          arg [--hash-style=gnu] ==> ignore
+          arg [-m] ==> ignore
+          arg [elf_x86_64] ==> ignore
+          arg [-dynamic-linker] ==> ignore
+          arg [/lib64/ld-linux-x86-64.so.2] ==> ignore
+          arg [-o] ==> ignore
+          arg [cmTC_f1e38] ==> ignore
+          arg [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crt1.o] ==> obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crt1.o]
+          arg [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crti.o] ==> obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crti.o]
+          arg [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtbegin.o] ==> obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtbegin.o]
+          arg [-L/usr/lib/gcc/x86_64-redhat-linux/11.4.0] ==> dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0]
+          arg [-L/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64] ==> dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64]
+          arg [-L/lib/../lib64] ==> dir [/lib/../lib64]
+          arg [-L/usr/lib/../lib64] ==> dir [/usr/lib/../lib64]
+          arg [-L/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../..] ==> dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../..]
+          arg [CMakeFiles/cmTC_f1e38.dir/CMakeCXXCompilerABI.cpp.o] ==> ignore
+          arg [-lstdc++] ==> lib [stdc++]
+          arg [-lm] ==> lib [m]
+          arg [-lgcc_s] ==> lib [gcc_s]
+          arg [-lgcc] ==> lib [gcc]
+          arg [-lc] ==> lib [c]
+          arg [-lgcc_s] ==> lib [gcc_s]
+          arg [-lgcc] ==> lib [gcc]
+          arg [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtend.o] ==> obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtend.o]
+          arg [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crtn.o] ==> obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crtn.o]
+        collapse obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crt1.o] ==> [/usr/lib64/crt1.o]
+        collapse obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crti.o] ==> [/usr/lib64/crti.o]
+        collapse obj [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64/crtn.o] ==> [/usr/lib64/crtn.o]
+        collapse library dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0] ==> [/usr/lib/gcc/x86_64-redhat-linux/11.4.0]
+        collapse library dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../../../lib64] ==> [/usr/lib64]
+        collapse library dir [/lib/../lib64] ==> [/lib64]
+        collapse library dir [/usr/lib/../lib64] ==> [/usr/lib64]
+        collapse library dir [/usr/lib/gcc/x86_64-redhat-linux/11.4.0/../../..] ==> [/usr/lib]
+        implicit libs: [stdc++;m;gcc_s;gcc;c;gcc_s;gcc]
+        implicit objs: [/usr/lib64/crt1.o;/usr/lib64/crti.o;/usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtbegin.o;/usr/lib/gcc/x86_64-redhat-linux/11.4.0/crtend.o;/usr/lib64/crtn.o]
+        implicit dirs: [/usr/lib/gcc/x86_64-redhat-linux/11.4.0;/usr/lib64;/lib64;/usr/lib]
+        implicit fwks: []
+      
+      
+...
