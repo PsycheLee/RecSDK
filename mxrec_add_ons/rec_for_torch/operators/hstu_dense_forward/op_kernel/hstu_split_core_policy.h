@@ -171,7 +171,7 @@ public:
         uint32_t processedBlocks = 0;
         
         SeqTask seqTask = SeqTask::Create(batchId / headNum, seqOffsetsQGt, seqOffsetsKGt, numContextGt,
-                             numTargetGt, blockLen);
+                                          numTargetGt, blockLen);
         for (int core = 0; core < coreId && batchId < bxn; core++) {
             processedBlocks += AssignQBlocksToCore(batchId, seqTask, eachCoreTaskNumLimit);
         }
