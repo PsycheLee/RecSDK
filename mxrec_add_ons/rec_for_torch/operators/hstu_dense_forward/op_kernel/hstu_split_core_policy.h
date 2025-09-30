@@ -218,8 +218,7 @@ private:
         if (maskType == CausalMaskT::MASK_TRIL) {
             if (isDeltaQK) {
                 seqTaskNum = numBlkQ * (2 * numBlkK - numBlkQ + 1) / 2 + numBlkQ - 1;
-            }
-            if (!isDeltaQK) {
+            } else {
                 seqTaskNum = numBlkQ * (2 * numBlkK - numBlkQ + 1) / 2;
             }
             if (numCtx > 0) {
