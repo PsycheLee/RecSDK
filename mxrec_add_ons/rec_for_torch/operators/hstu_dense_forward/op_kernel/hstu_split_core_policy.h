@@ -38,11 +38,11 @@ __aicore__ inline T CeilDiv(T dividend, T divisor)
 
 class SeqTask {
 public:
-    __aicore__ inline SeqTask(int64_t seqLen_Q, int64_t seqLen_K, int64_t numCtx, int64_t numTg, int64_t blockLen)
+    __aicore__ inline SeqTask(int64_t seqLenQ, int64_t seqLenK, int64_t numCtx, int64_t numTg, int64_t blockLen)
     {
-        this->seqLen_Q = seqLen_Q;
-        this->seqLen_K = seqLen_K;
-        this->numBlk_ = CeilDiv(seqLen_Q, blockLen);
+        this->seqLenQ = seqLenQ;
+        this->seqLenK = seqLenK;
+        this->numBlk_ = CeilDiv(seqLenQ, blockLen);
         this->numCtx_ = numCtx;
         this->numTg_ = numTg;
         this->blockLen_ = blockLen;
@@ -63,17 +63,17 @@ public:
                                             GlobalTensor<oType>& numTargetGt,
                                             int64_t blockLen)
     {
-        int64_t seqLen_Q = seqOffsetsQGt.GetValue(seqId + 1) - seqOffsetsQGt.GetValue(seqId);
-        int64_t seqLen_K = seqOffsetsKGt.GetValue(seqId + 1) - seqOffsetsKGt.GetValue(seqId);
+        int64_t seqLenQ = seqOffsetsQGt.GetValue(seqId + 1) - seqOffsetsQGt.GetValue(seqId);
+        int64_t seqLenK = seqOffsetsKGt.GetValue(seqId + 1) - seqOffsetsKGt.GetValue(seqId);
         int64_t numCtx = numContextGt.GetValue(seqId);
         int64_t numTg = numTargetGt.GetValue(seqId);
 
-        return SeqTask(seqLen_Q, seqLen_K, numCtx, numTg, blockLen);
+        return SeqTask(seqLenQ, seqLenK, numCtx, numTg, blockLen);
     }
 
 private:
-    int64_t seqLen_Q;
-    int64_t seqLen_K;
+    int64_t seqLenQ;
+    int64_t seqLenK;
     int64_t numBlk_;
     int64_t numCtx_;
     int64_t numTg_;
@@ -86,14 +86,14 @@ private:
     __aicore__ inline uint32_t Get1st(CausalMaskT maskType)
     {
         if (maskType != CausalMaskT::MASK_TRIL) {
-            uint32_t taskNum = CeilDiv(seqLen_K, blockLen_);
+            uint32_t taskNum = CeilDiv(seqLenK, blockLen_);
             return taskNum;
         }
 
-        uint32_t taskNum = CeilDiv(seqLen_K - seqLen_Q, blockLen_);
+        uint32_t taskNum = CeilDiv(seqLenK - seqLenQ, blockLen_);
         if (numCtx_ > 0) {
             // context mask特殊处理
-            taskNum = CeilDiv(seqLen_Q - numTg_, blockLen_);
+            taskNum = CeilDiv(seqLenQ - numTg_, blockLen_);
         }
         return taskNum;
     }
@@ -105,7 +105,7 @@ private:
         }
         if (blockQCount_ == INIT_BLOCK_Q_COUNT + 1) {
             // 去除context mask的特殊处理，回到causal mask的正常逻辑
-            this->taskNum_ = CeilDiv(seqLen_K - seqLen_Q, blockLen_) + 1;
+            this->taskNum_ = CeilDiv(seqLenK - seqLenQ, blockLen_) + 1;
         }
         this->taskNum_++;
         return this->taskNum_;
