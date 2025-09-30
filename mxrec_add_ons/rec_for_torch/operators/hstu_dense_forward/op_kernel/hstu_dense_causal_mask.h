@@ -74,7 +74,7 @@ struct BlockMaskParams {
         if (maskType != CausalMaskT::MASK_TRIL) {
             return false;
         }
-        bool noCausal = (kSeqId > qSeqId + nblk + isDeltaQK);
+        bool noCausal = (kSeqId > qSeqId + nblk + (isDeltaQK ? 1 : 0));
         bool noContext = (numContext <= 0) ||
                         (qSeqId > numContext / blockHeight) ||
                         (kSeqId > (seqlen - numTarget) / blockHeight);
