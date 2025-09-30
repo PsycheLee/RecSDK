@@ -198,9 +198,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::ComputeAllBlo
             this->computeTaskInfo[currentTaskId].transTaskId = transtaskId % TRANS_PIPE_NUM;
             this->computeTaskInfo[currentTaskId].kSeqId = kSeqId;
             this->computeTaskInfo[currentTaskId].computeBSeqLen =
-                (kSeqId != (kSeqNum - 1))
-                    ? (this->blockHeight)
-                    : (this->computeTaskInfo[currentTaskId].actualSeqLenK - kSeqId * this->blockHeight);
+                   (kSeqId != (kSeqNum - 1)) ? (this->blockHeight) : 
+                   (this->computeTaskInfo[currentTaskId].actualSeqLenK - kSeqId * this->blockHeight);
             this->computeTaskInfo[currentTaskId].kvOffset =
                     this->computeTaskInfo[currentTaskId].batchOffsetK * this->headDim * this->headNum +
                     this->computeTaskInfo[currentTaskId].kSeqId * this->blockHeight * this->headNum * this->headDim +
