@@ -42,11 +42,11 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
     int64_t batchSize;
     int64_t bs_q;
     int64_t headNumQ;
-    int64_t headDIMQ;
+    int64_t headDimQ;
     int64_t seqLensQ;
     int64_t bs_k;
     int64_t headNumK;
-    int64_t headDIMK;
+    int64_t headDimK;
     int64_t seqLensK;
 
     auto seqOffsetQShape = context->GetOptionalInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX)->GetStorageShape();
@@ -65,26 +65,26 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
     // Q: [bs, n, d]
     bs_q = qShape.GetDim(0);
     headNumQ = qShape.GetDim(1);
-    headDIMQ = qShape.GetDim(2);
+    headDimQ = qShape.GetDim(2);
     seqLensQ = tiling.get_maxSeqLenq();
     // K: [bs, n, d]
     bs_k = kShape.GetDim(0);
     headNumK = kShape.GetDim(1);
-    headDIMK = kShape.GetDim(2);
+    headDimK = kShape.GetDim(2);
     seqLensK = tiling.get_maxSeqLenk();
 
     tiling.set_batchSize(batchSize);
     tiling.set_headNum(headNumQ);
-    tiling.set_dim(headDIMQ);
+    tiling.set_dim(headDimQ);
     tiling.set_seqLen(seqLensQ);
 
     OPS_CHECK(kShape != vShape, OPS_LOG_E("", "K, V shape mismatch"), return false);
     OPS_CHECK(bs_q > bs_k, OPS_LOG_E("", "Q, K, V seqlen mismatch"), return false);
     OPS_CHECK(headNumQ != headNumK, OPS_LOG_E("", "Q, K, V headNum Shape Check failed"), return false);
-    OPS_CHECK(headDIMQ != headDIMK, OPS_LOG_E("", "Q, K, V headDIM Shape Check failed"), return false);
-    OPS_CHECK(!GeneralShapeCheck(batchSize, seqLensQ, headNumQ, headDIMQ),
+    OPS_CHECK(headDimQ != headDimK, OPS_LOG_E("", "Q, K, V headDim Shape Check failed"), return false);
+    OPS_CHECK(!GeneralShapeCheck(batchSize, seqLensQ, headNumQ, headDimQ),
               OPS_LOG_E("", "Q Jagged Shape Check failed"), return false);
-    OPS_CHECK(!GeneralShapeCheck(batchSize, seqLensK, headNumK, headDIMK),
+    OPS_CHECK(!GeneralShapeCheck(batchSize, seqLensK, headNumK, headDimK),
               OPS_LOG_E("", "K Jagged Shape Check failed"), return false);
 
     uint32_t masktype = tiling.get_maskType();
