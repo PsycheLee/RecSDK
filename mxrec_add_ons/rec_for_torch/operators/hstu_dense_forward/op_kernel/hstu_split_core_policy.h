@@ -144,7 +144,6 @@ public:
     {
         // 计算总任务量
         uint32_t totalTaskNum = 0;
-        bool isDeltaQK = false;
         for (auto batchId = 0; batchId < batchSize; batchId++) {
             int64_t seqlenQ = seqOffsetsQGt.GetValue(batchId + 1) - seqOffsetsQGt.GetValue(batchId);
             int64_t numBlkQ = CeilDiv(seqlenQ, blockLen);
@@ -153,10 +152,7 @@ public:
             int64_t numCtx = numContextGt.GetValue(batchId);
             int64_t numTg = numTargetGt.GetValue(batchId);
             int64_t DeltaQK = seqlenK - seqlenQ;
-            isDeltaQK = false;
-            if (DeltaQK % this->blockLen != 0) {
-                isDeltaQK = true;
-            }
+            bool isDeltaQK = DeltaQK % this->blockLen != 0;
 
             uint32_t seqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqlenQ, numBlkQ, numBlkK, numCtx, numTg);
             totalTaskNum += headNum * seqTaskNum;
