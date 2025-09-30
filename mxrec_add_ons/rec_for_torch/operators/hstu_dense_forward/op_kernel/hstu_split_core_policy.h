@@ -212,7 +212,7 @@ private:
     }
 
     __aicore__ inline uint32_t ComputeSeqTaskNum(bool isDeltaQK, int64_t seqlenQ, int64_t numBlkQ, int64_t numBlkK,
-                         int64_t numCtx, int64_t numTg)
+                                                 int64_t numCtx, int64_t numTg)
     {
         uint32_t seqTaskNum;
         if (maskType == CausalMaskT::MASK_TRIL) {
