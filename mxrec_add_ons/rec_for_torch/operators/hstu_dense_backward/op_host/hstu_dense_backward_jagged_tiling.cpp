@@ -172,11 +172,11 @@ ge::graphStatus JaggedInferShape(gert::InferShapeContext *context)
     const int32_t *maxSeqLen = attrs->GetAttrPointer<int32_t>(ATTR_INDEX_T::MAX_SEQ_LEN_INDEX);
     OPS_CHECK_PTR_NULL(maxSeqLen, return ge::GRAPH_FAILED);
 
-    gert::Shape *seqOffsetShape = context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_INDEX);
+    const gert::Shape *seqOffsetShape = context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_INDEX);
     OPS_CHECK_PTR_NULL(seqOffsetShape, return ge::GRAPH_FAILED);
     int64_t batchSize = seqOffsetShape->GetDim(INDEX_T::INDEX_0) - 1;
 
-    const gert::Shape *attnBiasGradShape = context->GetOutputShape(OUTPUT_INDEX_T::ATTN_BIAS_GRAD_INDEX);
+    gert::Shape *attnBiasGradShape = context->GetOutputShape(OUTPUT_INDEX_T::ATTN_BIAS_GRAD_INDEX);
     if (attnBiasGradShape != nullptr) {
         attnBiasGradShape->SetDimNum(BIAS_DIM_NUM);
         attnBiasGradShape->SetDim(INDEX_T::INDEX_0, batchSize);
