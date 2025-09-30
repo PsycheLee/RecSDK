@@ -25,6 +25,32 @@ See the License for the specific language governing permissions and
 using HstuDenseBackward::BlockMaskParams;
 namespace HstuDenseBackward {
 
+template <typename oType>
+__aicore__ inline int64_t GetBatchSizeFromJaggedOffset(GlobalTensor<oType>& seqOffsetData, int32_t seqOffsetLens)
+{
+    if (seqOffsetLens <= 0) {
+        return 0;
+    }
+    
+    // 二分法找出有效batch
+    int64_t maxValue = seqOffsetData.GetValue(seqOffsetLens - 1);
+    int32_t left = 0;
+    int32_t right = seqOffsetLens - 1;
+    int32_t firstMaxIdx = seqOffsetLens - 1;
+    while (left <= right) {
+        int32_t mid = left + (right - left) / 2;  // 二分法除以2找到剩余中间位置
+        if (seqOffsetData.GetValue(mid) == maxValue) {
+            firstMaxIdx = mid;
+            right = mid - 1;
+        } else if (seqOffsetData.GetValue(mid) < maxValue) {
+            left = mid + 1;
+        }
+    }
+
+    int64_t batchSize = static_cast<int64_t>(firstMaxIdx);
+    return batchSize;
+}
+
 struct JaggedTaskInfo {
     int64_t taskId;        // 基本块任务id，参与临时存储块的偏移计算
     int64_t batchId;       // 基本块batch id
@@ -80,10 +106,11 @@ public:
     __aicore__ inline void PreInit(Args& args)
     {
         const int blockId = GetBlockIdx();
+        seqOffsetsGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(args.seqOffset), this->batchSize + 1);
+        this->batchSize = GetBatchSizeFromJaggedOffset(seqOffsetsGt, this->batchSize + 1);
         int64_t bxn = this->batchSize * this->headNum;
         auto coreNum = backwardTilingData->aivNum;
 
-        seqOffsetsGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(args.seqOffset), this->batchSize + 1);
         auto taskAssigner =
             BlockTaskAssign(seqOffsetsGt, coreNum, this->blockHeight, this->batchSize, this->headNum);
         int colBlock[2] = {0};
