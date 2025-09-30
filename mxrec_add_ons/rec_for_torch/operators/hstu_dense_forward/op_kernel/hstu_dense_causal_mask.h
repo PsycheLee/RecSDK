@@ -110,13 +110,16 @@ public:
 
     __aicore__ inline int NeedCausalMask()
     {
+        constexpr int NO_CAUSAL_MASK = 0;      // 不需要因果掩码
+        constexpr int DIAGONAL_MASK_LEFT = 1;  // 对角线左侧梯形因果掩码
+        constexpr int DIAGONAL_MASK_RIGHT = 2; // 对角线右侧三角因果掩码
         if (kSeqId == qSeqId + nblk) {
-            return 1;
+            return DIAGONAL_MASK_LEFT;
         }
         if (kSeqId == qSeqId + nblk + 1) {
-            return 2;
+            return DIAGONAL_MASK_RIGHT;
         }
-        return 0;
+        return NO_CAUSAL_MASK;
     }
 
     __aicore__ inline bool NeedTargetMask()
