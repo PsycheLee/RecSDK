@@ -409,8 +409,7 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType>::PreInit(
 {
     seqOffsetsGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetQ), this->xDim0 + 1);
     auto validBatchSize = GetBatchSizeFromJaggedOffset(seqOffsetsGt, this->xDim0 + 1);
-    ASCENDC_ASSERT((validBatchSize > 0 && validBatchSize <= MAX_BATCH_SIZE),
-                   "batchSize limit (0, %d], but get %lld\n", MAX_BATCH_SIZE, validBatchSize);
+    ASCENDC_ASSERT((validBatchSize > 0 && validBatchSize <= MAX_BATCH_SIZE), "batchSize exceed limit of (0, 20480]\n");
 
     const int blockId = GetBlockIdx();
     const uint32_t coreNum = GetBlockNum() * GetTaskRation();
