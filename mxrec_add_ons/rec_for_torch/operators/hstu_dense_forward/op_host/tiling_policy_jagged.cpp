@@ -65,26 +65,26 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
         // Q: [bs, n, d]
     seqLensQ = qShape.GetDim(0);
     headNumQ = qShape.GetDim(1);
-    headDIMQ = qShape.GetDim(2);
+    headDimQ = qShape.GetDim(2);
     maxSeqLensQ = tiling.get_maxSeqLenq();
     // K: [bs, n, d]
     seqLensK = kShape.GetDim(0);
     headNumK = kShape.GetDim(1);
-    headDIMK = kShape.GetDim(2);
+    headDimK = kShape.GetDim(2);
     maxSeqLensK = tiling.get_maxSeqLenk();
 
     tiling.set_batchSize(batchSize);
     tiling.set_headNum(headNumQ);
-    tiling.set_dim(headDIMQ);
+    tiling.set_dim(headDimQ);
     tiling.set_seqLen(maxSeqLensQ);
 
     OPS_CHECK(kShape != vShape, OPS_LOG_E("", "K, V shape mismatch"), return false);
     OPS_CHECK(seqLensQ > seqLensK, OPS_LOG_E("", "Q, K, V seqlen mismatch"), return false);
     OPS_CHECK(headNumQ != headNumK, OPS_LOG_E("", "Q, K, V headNum Shape Check failed"), return false);
-    OPS_CHECK(headDIMQ != headDIMK, OPS_LOG_E("", "Q, K, V headDIM Shape Check failed"), return false);
-    OPS_CHECK(!GeneralShapeCheck(batchSize, maxSeqLensQ, headNumQ, headDIMQ),
+    OPS_CHECK(headDimQ != headDimK, OPS_LOG_E("", "Q, K, V headDIM Shape Check failed"), return false);
+    OPS_CHECK(!GeneralShapeCheck(batchSize, maxSeqLensQ, headNumQ, headDimQ),
               OPS_LOG_E("", "Q Jagged Shape Check failed"), return false);
-    OPS_CHECK(!GeneralShapeCheck(batchSize, maxSeqLensK, headNumK, headDIMK),
+    OPS_CHECK(!GeneralShapeCheck(batchSize, maxSeqLensK, headNumK, headDimK),
               OPS_LOG_E("", "K Jagged Shape Check failed"), return false);
 
     uint32_t masktype = tiling.get_maskType();
