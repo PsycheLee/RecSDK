@@ -117,14 +117,6 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
     TORCH_CHECK(grad.dim() == dim, "The grad should be 3D in jagged layout");
 
     auto acSeqOffset = seqOffset;
-
-    // 判断是否为int64类型
-    auto seqOffsetCpu = seqOffset.to(torch::kInt64).detach().cpu().contiguous();
-    auto data_ptr = seqOffsetCpu.data_ptr<int64_t>();
-    auto seqOffsetList = std::vector<int64_t>(data_ptr, data_ptr + seqOffsetCpu.numel());
-    at::IntArrayRef seqOffsetListSafRef = seqOffsetList;
-
-    // 判断NumContext为int64类型
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
 
     auto acAttnBias = attnBias.value_or(at::Tensor());
@@ -183,13 +175,13 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
                  denseV,
                  denseMask,
                  denseAttnBias,
+                 acSeqOffset,
                  denseNumContext,
                  denseNumTarget,
                  layout,
                  maskType,
                  maxSeqLen,
                  realSiluScale,
-                 seqOffsetListSafRef,
                  acTargetGroupSize,
                  qGradOutput,
                  kGradOutput,
@@ -206,30 +198,30 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
     m.def("hstu_jagged.equal(Tensor q, "
-          "            Tensor k, "
-          "            Tensor v, "
-          "            Tensor? mask=None, "
-          "            Tensor? attn_bias=None, "
-          "            int mask_type=0, "
-          "            int max_seq_len=0, "
-          "            float silu_scale=0.0, "
-          "            Tensor seq_offset=None, "
-          "            Tensor? num_context=None, "
-          "            Tensor? num_target=None, "
-          "            int? target_group_size=0) -> Tensor");
+          "                  Tensor k, "
+          "                  Tensor v, "
+          "                  Tensor? mask=None, "
+          "                  Tensor? attn_bias=None, "
+          "                  int mask_type=0, "
+          "                  int max_seq_len=0, "
+          "                  float silu_scale=0.0, "
+          "                  Tensor seq_offset=None, "
+          "                  Tensor? num_context=None, "
+          "                  Tensor? num_target=None, "
+          "                  int? target_group_size=0) -> Tensor");
     m.def("hstu_jagged_backward.equal(Tensor grad, "
-          "                     Tensor q, "
-          "                     Tensor k, "
-          "                     Tensor v, "
-          "                     Tensor? mask=None, "
-          "                     Tensor? attn_bias=None, "
-          "                     int mask_type=0, "
-          "                     int max_seq_len=0, "
-          "                     float silu_scale=0.0, "
-          "                     Tensor seq_offset=None, "
-          "                     Tensor? num_context=None, "
-          "                     Tensor? num_target=None, "
-          "                     int? target_group_size=0) -> (Tensor, Tensor, Tensor, Tensor)");
+          "                           Tensor q, "
+          "                           Tensor k, "
+          "                           Tensor v, "
+          "                           Tensor? mask=None, "
+          "                           Tensor? attn_bias=None, "
+          "                           int mask_type=0, "
+          "                           int max_seq_len=0, "
+          "                           float silu_scale=0.0, "
+          "                           Tensor seq_offset=None, "
+          "                           Tensor? num_context=None, "
+          "                           Tensor? num_target=None, "
+          "                           int? target_group_size=0) -> (Tensor, Tensor, Tensor, Tensor)");
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
