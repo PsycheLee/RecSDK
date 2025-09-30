@@ -110,9 +110,6 @@ public:
 
     __aicore__ inline int NeedCausalMask()
     {
-        constexpr int NO_CAUSAL_MASK = 0;      // 不需要因果掩码
-        constexpr int DIAGONAL_MASK_LEFT = 1;  // 对角线左侧梯形因果掩码
-        constexpr int DIAGONAL_MASK_RIGHT = 2; // 对角线右侧三角因果掩码
         if (kSeqId == qSeqId + nblk) {
             return DIAGONAL_MASK_LEFT;
         }
@@ -146,10 +143,13 @@ public:
         if (contextMask) {
             GenContextMask(inMaskLt, line, height, width);
         }
-        if (causalMask == 1) {
+        
+        // 对角线左侧梯形因果掩码
+        if (causalMask == DIAGONAL_MASK_LEFT) {
             GenCausalMask(inMaskLt, line + maskOffset1, height, width);
         }
-        if (causalMask == 2) {
+        // 对角线右侧三角因果掩码
+        if (causalMask == DIAGONAL_MASK_RIGHT) {
             GenCausalMask(inMaskLt, line + maskOffset2, height, width);
         }
         if (targetMask) {
@@ -178,6 +178,10 @@ private:
     bool contextMask;
     bool targetMask;
 
+    static constexpr int NO_CAUSAL_MASK = 0;      // 不需要因果掩码
+    static constexpr int DIAGONAL_MASK_LEFT = 1;  // 对角线左侧梯形因果掩码
+    static constexpr int DIAGONAL_MASK_RIGHT = 2; // 对角线右侧三角因果掩码
+
     __aicore__ inline void GenContextMask(LocalTensor<float>& inMaskLt, int64_t line, int64_t height, int64_t width)
     {
         int cmaskWidth = (seqlen - numTarget);
@@ -195,14 +199,13 @@ private:
 
     __aicore__ inline void GenCausalMask(LocalTensor<float>& inMaskLt, int64_t line, int64_t height, int64_t width)
     {
-        for (int i = 0; i < height; i++) {
+        auto startLine = line > 0 ? 0 : -line;
+        for (int i = startLine; i < height; i++) {
             int64_t thisIndexMask = line + i + 1;
-            if (thisIndexMask < 0) {
-                continue;
-            }
             if (thisIndexMask > width) {
                 Duplicate<float>(inMaskLt[i * width], value, width);
-            } else {
+            }
+            else {
                 Duplicate<float>(inMaskLt[i * width], value, thisIndexMask);
             }
         }
