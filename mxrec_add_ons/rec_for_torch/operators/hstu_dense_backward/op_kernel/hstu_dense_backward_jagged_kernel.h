@@ -619,7 +619,8 @@ public:
                 BlockMaskParams& maskinfo = this->blockMaskParams[taskId % COMPUTE_PIPE_NUM];
                 if (IfMask(this->maskType, MaskType::MASK_TRIL) && maskinfo.NoComputation()) {
                     continue;
-                }    OPS_CHECK(gradShape.GetDimNum() != JAGGED_GRAD_DIM_NUM,
+                }
+                OPS_CHECK(gradShape.GetDimNum() != JAGGED_GRAD_DIM_NUM,
                           OPS_LOG_E("", "hstu jagged backward only support input with dim %d\n", JAGGED_GRAD_DIM_NUM),
                           return ge::GRAPH_FAILED);
 
