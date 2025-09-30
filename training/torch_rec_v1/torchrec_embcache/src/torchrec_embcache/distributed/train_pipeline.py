@@ -652,7 +652,7 @@ class EmbCacheTrainPipelineSparseDist(TrainPipelineSparseDist[In, Out]):
             if not self.enqueue_batch(dataloader_iter):
                 return
             self.start_sparse_data_dist(self.batches[4 + i], self.contexts[4 + i])
-    
+
     def _model_backward(self, losses, output):
         with record_function("## backward ##"):
             if self._custom_model_bwd is not None:
