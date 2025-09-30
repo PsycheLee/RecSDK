@@ -16,7 +16,7 @@
 ```
 
 ## 运行环境准备
-请参考：https://gitcode.com/Ascend/RecSDK/tree/develop/torch_examples/README.md
+请参考上级目录README.md中模型样例运行环境说明。
 
 ## DIN源码适配
 
