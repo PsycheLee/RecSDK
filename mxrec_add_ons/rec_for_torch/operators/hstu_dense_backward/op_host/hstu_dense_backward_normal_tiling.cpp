@@ -102,7 +102,7 @@ ge::graphStatus CheckMaskTypeAndBias(gert::TilingContext *context,
     }
 
     auto targetMask = context->GetOptionalInputTensor(INPUT_INDEX_T::NUM_TARGET_INDEX);
-    if (contextMask == nullptr) {
+    if (targetMask == nullptr) {
         tiling.set_enableTargetMask(0);
     } else {
         tiling.set_enableTargetMask(1);

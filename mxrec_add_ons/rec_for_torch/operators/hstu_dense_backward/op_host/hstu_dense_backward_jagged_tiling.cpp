@@ -40,7 +40,7 @@ ge::graphStatus GetJaggedAttrsInfo(const gert::RuntimeAttrs *attrs, HstuDenseBac
     } else {
         tiling.set_targetGroupSize(0);
     }
-    
+
     tiling.set_maskType(*maskType);
     tiling.set_maxSeqLen(*maxSeqLen);
     tiling.set_siluScale(*siluScale);
@@ -52,17 +52,22 @@ ge::graphStatus GetJaggedBasicShapeInfo(gert::TilingContext *context, HstuDenseB
 {
     int64_t maxSeqLen = tiling.get_maxSeqLen();
 
+    OPS_LOG_E_IF_NULL("grad", context->GetInputShape(INPUT_INDEX_T::GRAD_INDEX), return ge::GRAPH_FAILED);
     auto gradShape = context->GetInputShape(INPUT_INDEX_T::GRAD_INDEX)->GetStorageShape();
+    OPS_CHECK(gradShape.GetDimNum() != JAGGED_GRAD_DIM_NUM,
+              OPS_LOG_E("", "hstu jagged backward only support input with dim %d\n", JAGGED_GRAD_DIM_NUM),
+              return ge::GRAPH_FAILED);
+
+    OPS_LOG_E_IF_NULL("seqOffset", context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_INDEX), return ge::GRAPH_FAILED);
     auto seqOffsetShape = context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_INDEX)->GetStorageShape();
     OPS_CHECK(seqOffsetShape.GetDimNum() != 1,
-                OPS_LOG_E("", "hstu jagged backward only support seqOffset with dim 1\n"),
-                return ge::GRAPH_FAILED);
+              OPS_LOG_E("", "hstu jagged backward only support seqOffset with dim 1\n"), return ge::GRAPH_FAILED);
+
     int64_t batchSize = seqOffsetShape.GetDim(INDEX_T::INDEX_0) - 1;
     OPS_CHECK((batchSize < 1 || batchSize > MAX_BATCH_SIZE),
-        OPS_LOG_E("", "batchSize limit (0, %d], but get %lld\n", MAX_BATCH_SIZE, batchSize), return ge::GRAPH_FAILED);
-    OPS_CHECK(gradShape.GetDimNum() != JAGGED_GRAD_DIM_NUM,
-                OPS_LOG_E("", "hstu jagged backward only support input with dim %d\n", JAGGED_GRAD_DIM_NUM),
-                return ge::GRAPH_FAILED);
+              OPS_LOG_E("", "batchSize limit (0, %d], but get %lld\n", MAX_BATCH_SIZE, batchSize),
+              return ge::GRAPH_FAILED);
+
     // gradShape(bs, n, d)
     int64_t seqLen = gradShape.GetDim(INDEX_T::INDEX_0);
     int64_t headNum = gradShape.GetDim(INDEX_T::INDEX_1);
@@ -71,9 +76,8 @@ ge::graphStatus GetJaggedBasicShapeInfo(gert::TilingContext *context, HstuDenseB
     auto attnBiasGradShape = context->GetOutputShape(OUTPUT_INDEX_T::ATTN_BIAS_GRAD_INDEX);
     if (attnBiasGradShape != nullptr) {
         biasGradSeqLen = attnBiasGradShape->GetStorageShape().GetDim(INDEX_T::INDEX_2);
-        OPS_CHECK(biasGradSeqLen < maxSeqLen,
-            OPS_LOG_E("", "attnBiasGrad get seqLen less than maxSeqLen\n"),
-            return ge::GRAPH_FAILED);
+        OPS_CHECK(biasGradSeqLen < maxSeqLen, OPS_LOG_E("", "attnBiasGrad get seqLen less than maxSeqLen\n"),
+                  return ge::GRAPH_FAILED);
     } else {
         biasGradSeqLen = AlignUp(maxSeqLen, static_cast<int64_t>(BLOCK_256));
         OPS_CHECK((biasGradSeqLen == 0), OPS_LOG_E("", "attnBiasGrad get seqLen error\n"), return ge::GRAPH_FAILED);
@@ -85,8 +89,8 @@ ge::graphStatus GetJaggedBasicShapeInfo(gert::TilingContext *context, HstuDenseB
     tiling.set_biasGradSeqLen(biasGradSeqLen);
     tiling.set_isNormal(0);
 
-    OPS_CHECK(!BasicShapeCheck(batchSize, maxSeqLen, headNum, headDim),
-        OPS_LOG_E("", "jagged shape check failed\n"), return ge::GRAPH_FAILED);
+    OPS_CHECK(!BasicShapeCheck(batchSize, maxSeqLen, headNum, headDim), OPS_LOG_E("", "jagged shape check failed\n"),
+              return ge::GRAPH_FAILED);
 
     return ge::GRAPH_SUCCESS;
 }
@@ -128,10 +132,10 @@ ge::graphStatus TilingJaggedFunc(gert::TilingContext *context,
 {
     OPS_CHECK(GetJaggedAttrsInfo(attrs, tiling) == ge::GRAPH_FAILED,
                 OPS_LOG_E("", "JaggedTiling GetJaggedAttrsInfo failed\n"), return ge::GRAPH_FAILED);
-    
+
     OPS_CHECK(GetJaggedBasicShapeInfo(context, tiling) == ge::GRAPH_FAILED,
                 OPS_LOG_E("", "JaggedTiling GetJaggedBasicShapeInfo failed\n"), return ge::GRAPH_FAILED);
-    
+
     OPS_CHECK(CheckMaskTypeAndBias(context, tiling) == ge::GRAPH_FAILED,
                 OPS_LOG_E("", "JaggedTiling CheckMaskTypeAndBias failed\n"), return ge::GRAPH_FAILED);
 

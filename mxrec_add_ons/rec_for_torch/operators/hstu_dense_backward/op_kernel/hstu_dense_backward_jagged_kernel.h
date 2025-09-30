@@ -31,7 +31,7 @@ __aicore__ inline int64_t GetBatchSizeFromJaggedOffset(GlobalTensor<oType>& seqO
     if (seqOffsetLens <= 0) {
         return 0;
     }
-    
+
     // 二分法找出有效batch
     int64_t maxValue = seqOffsetData.GetValue(seqOffsetLens - 1);
     int32_t left = 0;
@@ -108,6 +108,9 @@ public:
         const int blockId = GetBlockIdx();
         seqOffsetsGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(args.seqOffset), this->batchSize + 1);
         this->batchSize = GetBatchSizeFromJaggedOffset(seqOffsetsGt, this->batchSize + 1);
+        ASCENDC_ASSERT((this->batchSize > 0 && this->batchSize <= MAX_BATCH_SIZE),
+                       "batchSize limit (0, %d], but get %lld\n", MAX_BATCH_SIZE, this->batchSize);
+
         int64_t bxn = this->batchSize * this->headNum;
         auto coreNum = backwardTilingData->aivNum;
 
@@ -616,7 +619,9 @@ public:
                 BlockMaskParams& maskinfo = this->blockMaskParams[taskId % COMPUTE_PIPE_NUM];
                 if (IfMask(this->maskType, MaskType::MASK_TRIL) && maskinfo.NoComputation()) {
                     continue;
-                }
+                }    OPS_CHECK(gradShape.GetDimNum() != JAGGED_GRAD_DIM_NUM,
+                          OPS_LOG_E("", "hstu jagged backward only support input with dim %d\n", JAGGED_GRAD_DIM_NUM),
+                          return ge::GRAPH_FAILED);
 
                 int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
                 int64_t nextTaskId = (taskId + 1) % COMPUTE_PIPE_NUM;
