@@ -43,7 +43,8 @@ struct JaggedTaskInfo {
     int64_t colLine;          // 基本块需要计算的列数
 };
 
-template <typename qType, typename oType> class HstuDenseBackwardJaggedKernel : public HstuDenseBackwardKernel<qType> {
+template <typename qType, typename oType>
+class HstuDenseBackwardJaggedKernel : public HstuDenseBackwardKernel<qType> {
 public:
     __aicore__ inline HstuDenseBackwardJaggedKernel() {}
 
