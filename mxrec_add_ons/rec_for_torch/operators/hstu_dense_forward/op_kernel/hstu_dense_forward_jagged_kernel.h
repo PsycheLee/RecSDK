@@ -187,7 +187,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::ComputeAllBlo
         auto kSeqNum = computeTaskInfo[taskId % COMPUTE_PIPE_NUM].kSeqNum;
         auto deltaQK = computeTaskInfo[taskId % COMPUTE_PIPE_NUM].deltaQK;
         nblk = deltaQK / this->blockHeight;
-        bool isDeltaQK = deltaQK % this->blockLen != 0;
+        bool isDeltaQK = deltaQK % this->blockHeight != 0;
         int64_t maskOffset1 = deltaQK % this -> blockHeight;
         int64_t maskOffset2 = deltaQK % this -> blockHeight - this -> blockHeight;
 
