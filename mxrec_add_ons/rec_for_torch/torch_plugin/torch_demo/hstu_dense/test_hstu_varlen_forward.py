@@ -49,7 +49,7 @@ def valen_data_gen(batch_size, max_seq_len, num_heads, attention_dim, data_type,
         rel_attn_bias[batch_id, :, 0:seq_len, 0:seq_len_k] = torch.rand(seq_len, seq_len_k).to(torch.float32)
 
     if mask_type == MaskType.TRIL:
-        invalid_attn_mask = torch.zeros(size = (batch_size, num_heads, max_seq_len, max_seq_len_k))
+        invalid_attn_mask = torch.zeros(size=(batch_size,num_heads,max_seq_len,max_seq_len_k))
         for i, (seq_len, seq_len_k) in enumerate(zip(seq_lens, seq_lens_k)):
             delta_qk = seq_len_k - seq_len
             invalid_attn_mask[i, :, :, :] = torch.tril(torch.ones(1, num_heads, max_seq_len, max_seq_len_k),
