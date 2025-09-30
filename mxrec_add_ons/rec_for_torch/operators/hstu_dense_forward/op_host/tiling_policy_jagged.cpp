@@ -98,8 +98,8 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
                   return false);
         OPS_CHECK(numCtxShape != numTargetShape, OPS_LOG_E("", "num_context, num_target shape mismatch"), return false);
         OPS_CHECK(numCtxShape.GetDimNum() != CONTEXT_DIM_NUM,
-                  OPS_LOG_E("", "numCtx and numTarget should have %d dimensions, but get %d", CONTEXT_DIM_NUM, numCtxShape.GetDimNum()),
-                  return false);
+                  OPS_LOG_E("", "numCtx and numTarget should have %d dimensions, but get %d", CONTEXT_DIM_NUM,
+                  numCtxShape.GetDimNum()), return false);
     }
 
     return true;
