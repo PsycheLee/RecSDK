@@ -31,13 +31,13 @@ extern "C" __global__ __aicore__ void hstu_dense_backward(GM_ADDR grad, GM_ADDR 
                                  numTarget, qGrad, kGrad, vGrad, attnBiasGrad, workspace, tiling};
 
     if (TILING_KEY_IS(5)) {
-        HstuDenseBackward::HstuDenseBackwardJaggedKernel<float, DTYPE_SEQOFFSET> kernel;
+        HstuDenseBackward::HstuDenseBackwardJaggedKernel<float, DTYPE_SEQ_OFFSET_Q> kernel;
         kernel.Compute(args);
     } else if (TILING_KEY_IS(4)) {
-        HstuDenseBackward::HstuDenseBackwardJaggedKernel<bfloat16_t, DTYPE_SEQOFFSET> kernel;
+        HstuDenseBackward::HstuDenseBackwardJaggedKernel<bfloat16_t, DTYPE_SEQ_OFFSET_Q> kernel;
         kernel.Compute(args);
     } else if (TILING_KEY_IS(3)) {
-        HstuDenseBackward::HstuDenseBackwardJaggedKernel<half, DTYPE_SEQOFFSET> kernel;
+        HstuDenseBackward::HstuDenseBackwardJaggedKernel<half, DTYPE_SEQ_OFFSET_Q> kernel;
         kernel.Compute(args);
     } else if (TILING_KEY_IS(2)) {
         HstuDenseBackward::HstuDenseBackwardKernel<float> kernel;

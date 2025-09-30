@@ -95,7 +95,7 @@ public:
         uint32_t totalTaskNumber = 0;
         uint8_t blockNumber[MAX_BXN];
         for (auto batchId = 0; batchId < batchSize; batchId++) {
-            auto batchBlockSize = this->seqOffsets.GetValue(batchId + 1) - this->seqOffsets.GetValue(batchId);
+            uint32_t batchBlockSize = this->seqOffsets.GetValue(batchId + 1) - this->seqOffsets.GetValue(batchId);
             uint32_t blk = CeilDiv(batchBlockSize, blockLen);
             uint32_t batchOffset = batchId * headNum;
             for (auto headId = 0; headId < headNum; headId++) {
