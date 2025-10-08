@@ -18,17 +18,16 @@ See the License for the specific language governing permissions and
 #define TILING_POLICY_JAGGED_H
 
 #include "tiling_policy.h"
-#include "tiling_policy_jagged.h"
 
 namespace HstuDenseForward {
     
 class TilingPolicyJagged : public TilingPolicy {
 private:
-    bool TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
+    bool TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling) override;
 
-    bool TilingCore(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling) override;
+    bool TilingCore(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling) override;
 
-    bool TilingKeySet(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling) override;
+    bool TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling) override;
 };
 
 }
