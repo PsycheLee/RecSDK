@@ -20,12 +20,14 @@ import sysconfig
 
 import numpy as np
 import pytest
-import Optional
+from typing import Optional
 
 import torch
 import torch.nn.functional as F
 
 import torch_npu
+from einops import rearrange
+from test_common_utils import allclose
 
 torch.npu.config.allow_internal_format = False
 
@@ -91,9 +93,10 @@ def unpad_input_delta_q(padded_input, cu_seqlen_q, cu_seqlen_k, batch, seqlen):
     return torch.cat(output, dim=0)
 
 def generate_attn_mask(batch_size, num_heads, max_seq_len, max_kvdata_len, max_target_len, dtype, kv_raw_metadata,
-                        kvcache_page_size, num_candidates, seqlen):
+                       kvcache_page_size, num_candidates, seqlen):
+    # 暂时等长计算
     mask = torch.zeros(
-            (batch_size, num_heads, max_seq_len, max_kvdata_len + max_target_len),
+            (batch_size, num_heads, max_kvdata_len + max_target_len, max_kvdata_len + max_target_len),
             dtype=dtype
         )
     for seq_idx in range(batch_size):
@@ -119,7 +122,7 @@ def generate_attn_mask(batch_size, num_heads, max_seq_len, max_kvdata_len, max_t
             dim=1,
         )
         mask[seq_idx, :, :qlen, : cachelen + num_cand].copy_(seq_mask.type(dtype)) # [batch_size, num_head, maxseqq, max_seqk]
-    print(mask.shape)
+    return mask
 
 def _hstu_attention_maybe_from_cache(
     num_heads: int,
@@ -134,11 +137,9 @@ def _hstu_attention_maybe_from_cache(
     k_offsets: torch.Tensor,
     rab: Optional[torch.Tensor],
     invalid_attn_mask: torch.Tensor,
-    alpha: float,
     upcast: bool = True,
     is_delta_q: bool = False,
 ):
-    torch.backends.npu.matmul.allow_fp16_reduced_precision_reduction = False
     B: int = q_offsets.size(0) - 1
     if is_delta_q:
         padded_q = pad_input_delta_q(q, q_offsets, k_offsets, B, seqlen_k)
@@ -219,7 +220,6 @@ def _hstu_paged_kv_attention(
     k_offsets: torch.Tensor,
     num_targets: torch.Tensor,
     invalid_attn_mask: torch.Tensor,
-    alpha: float,
     upcast: bool = True,
     kv_cache: torch.Tensor = None,
     page_offsets: torch.Tensor = None,
@@ -277,7 +277,6 @@ def _hstu_paged_kv_attention(
         k_offsets=k_offsets,
         rab=None,
         invalid_attn_mask=invalid_attn_mask,
-        alpha=alpha,
         upcast=upcast,
         is_delta_q=False,
     )
@@ -377,9 +376,8 @@ def setup_kvcache_testcase(
     return kvcache_table, (kv_page_indices, kv_page_indptr, kv_last_page_len)
 
 
-@pytest.mark.parametrize("batch_size", [16])
-@pytest.mark.parametrize("dtype", [torch.bfloat16])
-@pytest.mark.parametrize("max_contextual_seqlen", [0])
+@pytest.mark.parametrize("batch_size", [1, 3, 16])
+@pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float32, torch.float16])
 @pytest.mark.parametrize(
     "item_max_seqlen,max_num_candidates",
     [
@@ -391,6 +389,7 @@ def setup_kvcache_testcase(
 )
 @pytest.mark.parametrize("num_heads", [4, 8])
 @pytest.mark.parametrize("head_dim", [128, 256])
+@pytest.mark.parametrize("page_size", [32, 128, 256])
 def test_paged_hstu_attn_kernel(
     batch_size,
     dtype,
@@ -398,97 +397,117 @@ def test_paged_hstu_attn_kernel(
     max_num_candidates,
     num_heads,
     head_dim,
-    max_contextual_seqlen,
+    page_size,
 ):
     device = torch.npu.current_device()
-    global_max_seqlen = 4096
 
-    kvcache_page_size = 32
+    kvcache_page_size = page_size
 
-    with torch.inference_mode():
-        max_new_history_seqlen = item_max_seqlen * 2
-        max_seq_len = max_new_history_seqlen + max_num_candidates
+    max_new_history_seqlen = item_max_seqlen * 2
+    max_seq_len = max_new_history_seqlen + max_num_candidates
 
-        max_kvcache_history_seqlen = max(1024, max_new_history_seqlen)
+    max_kvcache_history_seqlen = max(1024, max_new_history_seqlen)
 
-        torch.arange(batch_size)
-        kv_data, kvdata_seqlen = generate_kvdata_testcase(
-            max_kvcache_history_seqlen, batch_size, num_heads, head_dim
+    torch.arange(batch_size)
+    kv_data, kvdata_seqlen = generate_kvdata_testcase(
+        max_kvcache_history_seqlen, batch_size, num_heads, head_dim
+    )
+    # kvcache_table[total_page_num, 2, page_size, num_head, head_dims]
+    # kv_raw_metadata tuple(kv_page_indices, kv_page_num, kv_last_page_len)
+    kvcache_table, kv_raw_metadata = setup_kvcache_testcase(
+        kvcache_page_size, num_heads, head_dim, dtype, kv_data, kvdata_seqlen, None
+    )
+
+    if max_num_candidates > 0:
+        num_candidates = torch.randint(
+            1, max_num_candidates + 1, (batch_size,), dtype=torch.int32
         )
-        # kvcache_table[total_page_num, 2, page_size, num_head, head_dims]
-        # kv_raw_metadata tuple(kv_page_indices, kv_page_num, kv_last_page_len)
-        kvcache_table, kv_raw_metadata = setup_kvcache_testcase(
-            kvcache_page_size, num_heads, head_dim, dtype, kv_data, kvdata_seqlen, None
-        )
+    else:
+        num_candidates = torch.zeros((batch_size,), dtype=torch.int32)
+    num_candidates_offsets = get_offsets_from_lengths(num_candidates)
 
-        if max_num_candidates > 0:
-            num_candidates = torch.randint(
-                1, max_num_candidates + 1, (batch_size,), dtype=torch.int32
-            )
-        else:
-            num_candidates = torch.zeros((batch_size,), dtype=torch.int32)
-        num_candidates_offsets = get_offsets_from_lengths(num_candidates)
+    seqlen = torch.randint(
+        max_new_history_seqlen // 2,
+        max_new_history_seqlen + 1,
+        (batch_size,),
+        dtype=torch.int32,
+    )
+    # 暂时改为等长计算
+    # seqlen = seqlen + num_candidates
+    seqlen = kvdata_seqlen + num_candidates
+    seqlen_offsets = get_offsets_from_lengths(seqlen)
+    num_tokens = seqlen_offsets[-1].item()
 
-        seqlen = torch.randint(
-            max_new_history_seqlen // 2,
-            max_new_history_seqlen + 1,
-            (batch_size,),
-            dtype=torch.int32,
-        )
-        seqlen = seqlen + num_candidates
-        seqlen_offsets = get_offsets_from_lengths(seqlen)
+    query = torch.randn(
+        (num_tokens, num_heads, head_dim), dtype=dtype, device=device
+    )
+    key = torch.randn((num_tokens, num_heads, head_dim), dtype=dtype, device=device)
+    value = torch.randn(
+        (num_tokens, num_heads, head_dim), dtype=dtype, device=device
+    )
 
-        num_tokens = seqlen_offsets[-1].item()
+    max_kvdata_len = kvdata_seqlen.max().item()
+    max_target_len = num_candidates.max().item()
+    kvdata_seqlen_offsets = get_offsets_from_lengths(kvdata_seqlen)
+    torch.npu.synchronize()
 
-        query = torch.randn(
-            (num_tokens, num_heads, head_dim), dtype=dtype, device=device
-        )
-        key = torch.randn((num_tokens, num_heads, head_dim), dtype=dtype, device=device)
-        value = torch.randn(
-            (num_tokens, num_heads, head_dim), dtype=dtype, device=device
-        )
-
-        max_kvdata_len = kvdata_seqlen.max().item()
-        max_target_len = num_candidates.max().item()
-        kvdata_seqlen_offsets = get_offsets_from_lengths(kvdata_seqlen)
-
-
-        torch.npu.synchronize()
-
-        #generate attn mask
-        mask = generate_attn_mask(batch_size, num_heads, max_seq_len, max_kvdata_len, max_target_len, dtype, kv_raw_metadata,
-                                    kvcache_page_size, num_candidates, seqlen)
-
-        attn_out_golden = _hstu_paged_kv_attention(
-            num_heads=num_heads,
-            attention_dim=head_dim,
-            linear_dim=head_dim,
-            seqlen_q=global_max_seqlen,
-            seqlen_k=global_max_seqlen,
-            q=query,
-            k=key,
-            v=value,
-            q_offsets=seqlen_offsets.npu(),
-            k_offsets=num_candidates_offsets.npu() + kvdata_seqlen_offsets.npu(),
-            num_targets=num_candidates.npu(),
-            invalid_attn_mask=mask,
-            alpha=1.0 / (head_dim**0.5),
-            upcast=False,
-            kv_cache=kvcache_table,
-            page_offsets=torch.tensor(
-                kv_raw_metadata[1], dtype=torch.int32, device=device
-            ),
-            page_ids=torch.tensor(kv_raw_metadata[0], dtype=torch.int32, device=device),
-            last_page_lens=torch.tensor(
-                kv_raw_metadata[2], dtype=torch.int32, device=device
-            ),
-        )
-        torch.npu.synchronize()
-        attn_out_golden = attn_out_torch.view(-1, num_heads, head_dim)
-        attn_out_custom = torch.ops.mxrec.hstu_paged(query, key, value, kvcache_table, attnBias=None, maskType=2, maxSeqLen=global_max_seqlen,
-                            maxSeqLenK=global_max_seqlen, siluScale=1.0/global_max_seqlen, seqOffset=seqlen_offsets.npu(),
-                            seqOffsetK=seqOffsetK.npu(), seqOffsetT=num_candidates_offsets.npu(), layout="pagged",
-                            Paged_offsets=torch.tensor(kv_raw_metadata[1], dtype=torch.int32, device=device),
-                            Page_ids=torch.Tensor(kv_raw_metadata[0], dtype=torch.int32, device=device),
-                            numTarget=num_candidates.npu())
+    #generate attn mask
+    mask = generate_attn_mask(batch_size, num_heads, max_seq_len, max_kvdata_len, max_target_len, dtype, kv_raw_metadata,
+                              kvcache_page_size, num_candidates, seqlen)
+    seqlen_offsets_k = num_candidates_offsets.npu() + kvdata_seqlen_offsets.npu()
+    max_seq_len_q = seqlen_offsets.max()
+    max_seq_len_k = seqlen_offsets_k.max()
+    attn_out_golden = _hstu_paged_kv_attention(
+        num_heads=num_heads,
+        attention_dim=head_dim,
+        linear_dim=head_dim,
+        seqlen_q=max_seq_len_q,
+        seqlen_k=max_seq_len_q,
+        q=query,
+        k=key,
+        v=value,
+        q_offsets=seqlen_offsets.npu(),
+        k_offsets=num_candidates_offsets.npu() + kvdata_seqlen_offsets.npu(),
+        num_targets=num_candidates.npu(),
+        invalid_attn_mask=mask,
+        alpha=1.0 / (head_dim**0.5),
+        upcast=False,
+        kv_cache=kvcache_table,
+        page_offsets=torch.tensor(
+            kv_raw_metadata[1], dtype=torch.int32, device=device
+        ),
+        page_ids=torch.tensor(kv_raw_metadata[0], dtype=torch.int32, device=device),
+        last_page_lens=torch.tensor(
+            kv_raw_metadata[2], dtype=torch.int32, device=device
+        ),
+    )
+    torch.npu.synchronize()
+    attn_out_golden = attn_out_golden.view(-1, num_heads, head_dim)
+    attn_out_custom = torch.ops.mxrec.hstu_paged(q=query,
+                                                 k=key,
+                                                 v=value,
+                                                 kv_cache=kvcache_table,
+                                                 mask=mask.npu(),
+                                                 attn_bias=None,
+                                                 mask_type=0,
+                                                 max_seq_len=max_seq_len_q,
+                                                 max_seq_len_k=max_seq_len_k,
+                                                 silu_scale=1.0/max_seq_len_q,
+                                                 seq_offset=seqlen_offsets.npu(),
+                                                 seq_offset_k=seqlen_offsets_k.npu(),
+                                                 seq_offset_t=num_candidates_offsets.npu(),
+                                                 page_offsets=torch.tensor(kv_raw_metadata[1], dtype=torch.int32, device=device),
+                                                 page_ids=torch.Tensor(kv_raw_metadata[0], dtype=torch.int32, device=device),
+                                                 last_page_len=torch.Tensor(kv_raw_metadata[0], dtype=torch.int32, device=device),
+                                                 num_target=num_candidates.npu())
+    torch.npu.synchronize()
+    output = attn_out_custom.attach.cpu()
+    golden = attn_out_golden.attach.cpu()
+    if dtype == torch.bfloat16:
+            res = allclose(output, golden, 1e-2, 1e-2)
+    elif dtype == torch.float16:
+        res = allclose(output, golden, 1e-3, 1e-3)
+    else:
+        res = allclose(output, golden, 1e-4, 1e-4)
+    assert res
                             
