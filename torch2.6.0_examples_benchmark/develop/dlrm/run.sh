@@ -28,6 +28,12 @@ export LIMIT_TRAIN_BATCHES=2000
 export LIMIT_TEST_BATCHES=1000
 FEATURE_NUM=$((40000000 * ${WORLD_SIZE} / 8))
 
+# embcahce load and save env
+export WITH_EMBCACHE_ADN_SAVE=0  # 0:不保存，1：保存。仅WITH_EMBCACHE=1时生效。
+export WITH_EMBCACHE_ADN_LOAD=0  # 0:不加载，1：加载（执行加载时需先执行一次保存）。仅WITH_EMBCACHE=1时生效。
+
+export EXECUTE_TRAIN=1  # 0:不执行训练步骤，1：执行训练步骤。
+
 function run_dlrm_model(){
   torchx run -s local_cwd dist.ddp -j 1x${WORLD_SIZE} --script dlrm_main.py -- \
     --epochs 1 \
