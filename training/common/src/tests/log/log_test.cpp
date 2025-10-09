@@ -28,6 +28,7 @@ TEST(Log, Format)
 
 TEST(Log, LogLevel)
 {
+    a = 1;
     MxRec::Logger::SetLevel(Logger::DEBUG);
     testing::internal::CaptureStdout();
     LOG_DEBUG("debug log {}", "hellow");
