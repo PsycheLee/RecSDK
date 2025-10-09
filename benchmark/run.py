@@ -80,13 +80,13 @@ def apply_patch(patch_path: Path, target_dir: Path) -> bool:
             text=True,
             check=True
         )
-        print(f"✅ 补丁应用成功！")
+        print(f"补丁应用成功！")
         return True
     except subprocess.CalledProcessError as e:
-        print(f"❌ 补丁应用失败！错误信息：\n{e.stderr}")
+        print(f"补丁应用失败！错误信息：\n{e.stderr}")
         return False
     except Exception as e:
-        print(f"❌ 未知错误：{e}")
+        print(f"未知错误：{e}")
         return False
 
 def get_args():
