@@ -13,7 +13,7 @@ cd fuxictr && pip install -e .
 详情见 https://github.com/reczoo/FuxiCTR/issue/156
 
 ## 运行环境准备
-请参考：https://gitcode.com/Ascend/RecSDK/tree/develop/torch_examples/README.md
+请参考：https://gitcode.com/Z_Ling/RecSDK_/blob/develop_torch_benchmark/torch2.6.0_examples_benchmark/develop/README.md
 
 ## fuxictr模型库源码适配
 
