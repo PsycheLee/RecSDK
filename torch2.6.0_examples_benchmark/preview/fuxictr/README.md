@@ -4,11 +4,16 @@ GitHub地址：https://github.com/reczoo/FuxiCTR/
 请通过下面指令安装其他必需的软件包。
 pip install -r requirements.txt 
 
+fuxictr库 需要手动本地安装 
+```
+cd fuxictr && pip install -e .
+```
+
 可能出现sklearn版本过高的情况 可通过降版本至 sklearn<1.5 解决
 详情见 https://github.com/reczoo/FuxiCTR/issue/156
 
 ## 运行环境准备
-请参考：https://gitcode.com/Ascend/RecSDK/tree/develop/torch_examples/README.md
+请参考：https://gitcode.com/Z_Ling/RecSDK_/blob/develop_torch_benchmark/torch2.6.0_examples_benchmark/develop/README.md
 
 ## fuxictr模型库源码适配
 
@@ -16,5 +21,5 @@ pip install -r requirements.txt
 ```shell
 git clone -b main https://github.com/reczoo/FuxiCTR.git
 cd FuxiCTR && git checkout b7dff73
-cp -f ../fuxictr_npu.patch ./ && git apply fuxictr_npu.patch
+cp fuxictr_npu.patch && git apply fuxictr_npu.patch
 ```
