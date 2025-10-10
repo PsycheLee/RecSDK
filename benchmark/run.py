@@ -53,10 +53,11 @@ def pre_env(config: dict, repo_url: str, target_dir: Path, commit_id: str, patch
 
     # 检查并应用补丁    
     if patch_path:
-        patch_file = Path(patch_path)
+        patch_file = Path.absolute(Path(patch_path))
         print(f"lrh_debug {patch_file}")
         os.system("pwd")
-        apply_patch(patch_file, target_dir)
+        if not apply_patch(patch_file, target_dir):
+            return False
     else:
         print("未指定补丁路径，跳过补丁步骤。")
     
@@ -99,12 +100,12 @@ def get_args():
     args = parser.parse_args()
     return args
 
-def set_env( taget_dir: Path) -> bool:
+def set_env(config: dict, taget_dir: Path) -> bool:
     try:
         if config.get("pip_install_self"):
-            subprocess.run(["pip install -e ."], cwd=str(taget_dir), check=True)
+            subprocess.run(["pip", "install", "-e", "."], cwd=str(taget_dir), check=True)
         if config.get("pip_install_requirements"):
-            subprocess.run(["pip install -r requirements.txt"], cwd=str(taget_dir), check=True)
+            subprocess.run(["pip", "install", "-r", "requirements.txt"], cwd=str(taget_dir), check=True)
     except subprocess.CalledProcessError as e:
         print(f"pip 失败，错误信息：\n{e.stderr}")
         return False
