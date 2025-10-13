@@ -315,7 +315,7 @@ at::Tensor hstu_jagged_autograd(const at::Tensor& q,
                                       numContext, numTarget, targetGroupSize);
 }
 
-TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
+TORCH_LIBRARY_IMPL(mxrec, AutogradPrivateUse1, m)
 {
     m.impl("hstu_jagged.equal", TORCH_FN(hstu_jagged_autograd));
 }

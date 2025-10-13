@@ -100,7 +100,7 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "                  Tensor seq_offset_k=None) -> Tensor");
 }
 
-TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
+TORCH_LIBRARY_IMPL(mxrec, AutogradPrivateUse1, m)
 {
     m.impl("hstu_jagged.delta", TORCH_FN(hstu_deltaq_forward_impl_npu));
 }
