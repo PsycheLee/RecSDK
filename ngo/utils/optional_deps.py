@@ -19,7 +19,10 @@ def _try_import(module_name):
     try:
         status = importlib.import_module(module_name)
         if status and module_name == "torch_npu":
-            import torch_npu._inductor
+            try:
+                import torch_npu._inductor
+            except ImportError:
+                raise ImportError("torch_npu._inductor not found")
         return status
     except ImportError:
         return None
