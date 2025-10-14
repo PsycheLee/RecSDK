@@ -19,25 +19,16 @@
 支持装饰器模式注册，并提供查询和管理功能。
 """
 
-import abc
-import dataclasses
-import enum
 import inspect
-import json
 import threading
-import time
-import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Dict, List, Optional, Set, Type, Union
 
-import torch.fx
-
 from ngo.utils.logger import get_logger
-
-from .base import ComponentMetadata, OptimizerComponent, ComponentPriority
-from .types import RegistrationPhase, get_component_type, ComponentInstanceType
+from ngo.core.base import ComponentMetadata, OptimizerComponent, ComponentPriority
+from ngo.core.types import RegistrationPhase, get_component_type, ComponentInstanceType
 
 
 @dataclass
@@ -358,7 +349,6 @@ class UnifiedRegistry:
         component_type: Optional[str] = None,
         enabled_only: bool = True,
         phase: Optional[RegistrationPhase] = None,
-        detailed: bool = False,
     ) -> None:
         """
         打印注册信息
@@ -367,7 +357,6 @@ class UnifiedRegistry:
             component_type: 组件类型过滤
             enabled_only: 只显示启用的组件
             phase: 生效阶段过滤
-            detailed: 是否显示详细信息
         """
         registrations = self.list_registrations(
             component_type=component_type,
@@ -397,13 +386,6 @@ class UnifiedRegistry:
             self._logger.info(f"   类型: {reg.component_type}")
             self._logger.info(f"   优先级: {reg.priority}/5")
             self._logger.info(f"   阶段: {reg.phase.value}")
-
-            if detailed:
-                self._logger.info(f"   类: {reg.component_class.__name__}")
-                self._logger.info(f"   模块: {reg.component_class.__module__}")
-                if reg.metadata:
-                    self._logger.info(f"   版本: {reg.metadata.version}")
-                    self._logger.info(f"   描述: {reg.metadata.description}")
 
     def clear(self) -> None:
         """清空所有注册"""
@@ -511,14 +493,12 @@ def print_registrations(
     component_type: Optional[str] = None,
     enabled_only: bool = True,
     phase: Optional[RegistrationPhase] = None,
-    detailed: bool = False,
 ) -> None:
     """打印注册信息"""
     get_registry().print_registrations(
         component_type=component_type,
         enabled_only=enabled_only,
         phase=phase,
-        detailed=detailed,
     )
 
 
