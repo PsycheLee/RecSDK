@@ -36,29 +36,14 @@ import torch.fx
 
 from ngo.utils.logger import get_logger
 
-from .base import ComponentMetadata, ComponentPriority, OptimizerComponent
-
-
-# 延迟导入以避免循环导入
-def _get_base_pass():
-    from ..passes.base import BasePass, PassType
-    return BasePass, PassType
-
-def _get_base_pattern():
-    from ..patterns.base import BasePattern
-    return BasePattern
-
-
-class RegistrationPhase(Enum):
-    """注册组件的生效阶段"""
-    BEFORE_DECOMP = "before_decomp"
-    AFTER_DECOMP = "after_decomp"
-    BOTH = "both"
+from .base import ComponentMetadata, OptimizerComponent
+from .types import RegistrationPhase, get_component_type, ComponentInstanceType
 
 
 @dataclass
 class RegistrationInfo:
     """组件注册信息"""
+
     name: str
     component_class: Type
     component_type: str  # "pass" 或 "pattern" 组件类型
@@ -74,7 +59,7 @@ class RegistrationInfo:
             self.metadata = ComponentMetadata(
                 name=self.name,
                 version="1.0.0",
-                description=f"Auto-generated {self.component_type}: {self.name}"
+                description=f"Auto-generated {self.component_type}: {self.name}",
             )
 
 
@@ -116,7 +101,7 @@ class UnifiedRegistry:
         name: Optional[str] = None,
         enabled: bool = True,
         priority: int = 5,
-        phase: RegistrationPhase = RegistrationPhase.BOTH
+        phase: RegistrationPhase = RegistrationPhase.BOTH,
     ) -> Callable:
         """
         装饰器：注册Pass或Pattern类
@@ -130,17 +115,11 @@ class UnifiedRegistry:
         Returns:
             装饰器函数
         """
-        def decorator(component_class: Type[Union[OptimizerComponent, OptimizerComponent]]):
-            # 确定组件类型
-            BasePass, PassType = _get_base_pass()
-            BasePattern = _get_base_pattern()
 
-            if issubclass(component_class, BasePass):
-                component_type = "pass"
-            elif issubclass(component_class, BasePattern):
-                component_type = "pattern"
-            else:
-                raise ValueError(f"不支持的组件类型: {component_class}")
+        def decorator(component_class: Type[OptimizerComponent]):
+            # 使用类型定义模块确定组件类型
+            component_type_enum = get_component_type(component_class)
+            component_type = component_type_enum.value
 
             # 使用类名作为默认名称
             component_name = name or component_class.__name__
@@ -152,7 +131,7 @@ class UnifiedRegistry:
                 component_type=component_type,
                 enabled=enabled,
                 priority=priority,
-                phase=phase
+                phase=phase,
             )
 
             # 执行注册
@@ -195,8 +174,6 @@ class UnifiedRegistry:
 
             return True
 
-  
-    
     def get_registration(self, name: str) -> Optional[RegistrationInfo]:
         """
         获取注册信息
@@ -209,7 +186,7 @@ class UnifiedRegistry:
         """
         return self._registrations.get(name)
 
-    def get_component(self, name: str, **kwargs) -> Optional[Union['BasePass', 'BasePattern']]:
+    def get_component(self, name: str, **kwargs) -> Optional[ComponentInstanceType]:
         """
         获取组件实例（兼容旧接口）
 
@@ -232,7 +209,7 @@ class UnifiedRegistry:
         # 否则创建新实例
         return self.create_instance(name, **kwargs)
 
-    def create_instance(self, name: str, **kwargs) -> Optional[Union['BasePass', 'BasePattern']]:
+    def create_instance(self, name: str, **kwargs) -> Optional[ComponentInstanceType]:
         """
         创建组件实例
 
@@ -255,9 +232,11 @@ class UnifiedRegistry:
             # 创建实例
             if registration_info.component_type == "pass":
                 # 对于Pass，需要特殊处理构造函数
-                if hasattr(registration_info.component_class, '__init__'):
-                    init_signature = inspect.signature(registration_info.component_class.__init__)
-                    if 'metadata' in init_signature.parameters:
+                if hasattr(registration_info.component_class, "__init__"):
+                    init_signature = inspect.signature(
+                        registration_info.component_class.__init__
+                    )
+                    if "metadata" in init_signature.parameters:
                         instance = registration_info.component_class(
                             metadata=registration_info.metadata, **kwargs
                         )
@@ -267,19 +246,23 @@ class UnifiedRegistry:
                     instance = registration_info.component_class()
             else:
                 # 对于Pattern，检查构造函数
-                if hasattr(registration_info.component_class, '__init__'):
-                    init_signature = inspect.signature(registration_info.component_class.__init__)
+                if hasattr(registration_info.component_class, "__init__"):
+                    init_signature = inspect.signature(
+                        registration_info.component_class.__init__
+                    )
                     if len(init_signature.parameters) == 1:  # 只有 self 参数
                         instance = registration_info.component_class()
-                    elif 'metadata' in init_signature.parameters:
-                        instance = registration_info.component_class(registration_info.metadata)
+                    elif "metadata" in init_signature.parameters:
+                        instance = registration_info.component_class(
+                            registration_info.metadata
+                        )
                     else:
                         instance = registration_info.component_class()
                 else:
                     instance = registration_info.component_class()
 
             # 更新实例的metadata名称
-            if hasattr(instance, 'metadata') and instance.metadata:
+            if hasattr(instance, "metadata") and instance.metadata:
                 instance.metadata.name = name
 
             registration_info.instance = instance
@@ -289,6 +272,7 @@ class UnifiedRegistry:
         except Exception as e:
             self._logger.error(f"创建组件实例失败 {name}: {e}")
             import traceback
+
             self._logger.error(f"详细错误信息: {traceback.format_exc()}")
             return None
 
@@ -297,7 +281,7 @@ class UnifiedRegistry:
         component_type: Optional[str] = None,
         enabled_only: bool = True,
         phase: Optional[RegistrationPhase] = None,
-        sort_by_priority: bool = True
+        sort_by_priority: bool = True,
     ) -> List[RegistrationInfo]:
         """
         列出注册信息
@@ -344,18 +328,26 @@ class UnifiedRegistry:
                 "total_registrations": len(self._registrations),
                 "pass_registrations": len(self._pass_registrations),
                 "pattern_registrations": len(self._pattern_registrations),
-                "enabled_registrations": len([r for r in self._registrations.values() if r.enabled]),
-                "disabled_registrations": len([r for r in self._registrations.values() if not r.enabled]),
+                "enabled_registrations": len(
+                    [r for r in self._registrations.values() if r.enabled]
+                ),
+                "disabled_registrations": len(
+                    [r for r in self._registrations.values() if not r.enabled]
+                ),
                 "phase_distribution": {
-                    phase.value: len([r for r in self._registrations.values() if r.phase == phase])
+                    phase.value: len(
+                        [r for r in self._registrations.values() if r.phase == phase]
+                    )
                     for phase in RegistrationPhase
                 },
-                "priority_distribution": {}
+                "priority_distribution": {},
             }
 
             # 优先级分布
             for priority in range(6):
-                count = len([r for r in self._registrations.values() if r.priority == priority])
+                count = len(
+                    [r for r in self._registrations.values() if r.priority == priority]
+                )
                 if count > 0:
                     stats["priority_distribution"][priority] = count
 
@@ -366,7 +358,7 @@ class UnifiedRegistry:
         component_type: Optional[str] = None,
         enabled_only: bool = True,
         phase: Optional[RegistrationPhase] = None,
-        detailed: bool = False
+        detailed: bool = False,
     ) -> None:
         """
         打印注册信息
@@ -381,7 +373,7 @@ class UnifiedRegistry:
             component_type=component_type,
             enabled_only=enabled_only,
             phase=phase,
-            sort_by_priority=True
+            sort_by_priority=True,
         )
 
         if not registrations:
@@ -434,14 +426,12 @@ def get_registry() -> UnifiedRegistry:
     return UnifiedRegistry()
 
 
-
-
 # 便捷的装饰器函数
 def register_pass(
     name: Optional[str] = None,
     enabled: bool = True,
     priority: int = 5,
-    phase: RegistrationPhase = RegistrationPhase.BOTH
+    phase: RegistrationPhase = RegistrationPhase.BOTH,
 ) -> Callable:
     """
     注册Pass的装饰器
@@ -462,7 +452,7 @@ def register_pattern(
     name: Optional[str] = None,
     enabled: bool = True,
     priority: int = 5,
-    phase: RegistrationPhase = RegistrationPhase.BOTH
+    phase: RegistrationPhase = RegistrationPhase.BOTH,
 ) -> Callable:
     """
     注册Pattern的装饰器
@@ -485,7 +475,7 @@ def get_registration(name: str) -> Optional[RegistrationInfo]:
     return get_registry().get_registration(name)
 
 
-def create_instance(name: str, **kwargs) -> Optional[Union['BasePass', 'BasePattern']]:
+def create_instance(name: str, **kwargs) -> Optional[ComponentInstanceType]:
     """创建组件实例"""
     return get_registry().create_instance(name, **kwargs)
 
@@ -493,28 +483,28 @@ def create_instance(name: str, **kwargs) -> Optional[Union['BasePass', 'BasePatt
 def list_passes(
     enabled_only: bool = True,
     phase: Optional[RegistrationPhase] = None,
-    sort_by_priority: bool = True
+    sort_by_priority: bool = True,
 ) -> List[RegistrationInfo]:
     """列出注册的Pass"""
     return get_registry().list_registrations(
         component_type="pass",
         enabled_only=enabled_only,
         phase=phase,
-        sort_by_priority=sort_by_priority
+        sort_by_priority=sort_by_priority,
     )
 
 
 def list_patterns(
     enabled_only: bool = True,
     phase: Optional[RegistrationPhase] = None,
-    sort_by_priority: bool = True
+    sort_by_priority: bool = True,
 ) -> List[RegistrationInfo]:
     """列出注册的Pattern"""
     return get_registry().list_registrations(
         component_type="pattern",
         enabled_only=enabled_only,
         phase=phase,
-        sort_by_priority=sort_by_priority
+        sort_by_priority=sort_by_priority,
     )
 
 
@@ -522,14 +512,14 @@ def print_registrations(
     component_type: Optional[str] = None,
     enabled_only: bool = True,
     phase: Optional[RegistrationPhase] = None,
-    detailed: bool = False
+    detailed: bool = False,
 ) -> None:
     """打印注册信息"""
     get_registry().print_registrations(
         component_type=component_type,
         enabled_only=enabled_only,
         phase=phase,
-        detailed=detailed
+        detailed=detailed,
     )
 
 
