@@ -130,6 +130,7 @@ def saver_init(self, var_list=None, reshape=False, sharded=False, max_to_keep=5,
         self.sparse_saver = SparseSaver(var_list=sparse_var_list, max_to_keep=max_to_keep, prefix_name=filename)
 
     if self.saver_def:
+        cccc = 1
         self._check_saver_def()
         self._write_version = self.saver_def.version
 
