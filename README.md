@@ -144,12 +144,7 @@ ngo/
 │       └── test_performance_benchmarks.py  # 性能基准测试
 ├── config/                     # 配置文件目录
 │   └── optimization.toml       # 优化配置文件
-├── docs/                       # 文档目录
-│   ├── report.md               # 冗余分析报告
-│   └── pr2.md                  # PR 拆分计划
-├── examples/                   # 示例代码目录
 ├── requirements.txt            # 项目依赖
-├── setup.py                    # 项目安装配置
 ├── pyproject.toml             # 项目配置文件
 └── README.md                  # 项目说明文档
 ```
@@ -169,7 +164,6 @@ ngo/
 
 #### 配置和文档
 - **config/**: 配置文件，包含优化参数和系统设置
-- **docs/**: 项目文档，包含技术报告和使用指南
 
 ## 🚀 快速开始
 
@@ -536,11 +530,11 @@ class MyCustomPattern(BasePattern):
 
 ### 典型场景性能提升
 
+（待补充）
 | 模型类型 | 优化前 (ms) | 优化后 (ms) | 加速比 | 内存节省 |
 |---------|-------------|-------------|--------|----------|
-| Transformer | 12.5 | 8.2 | 1.52x | 15% |
-| CNN | 8.3 | 6.1 | 1.36x | 12% |
-| 推荐模型 | 15.7 | 9.8 | 1.60x | 18% |
+| Transformer | xx | xx | xx | xx% |
+| 推荐模型 | xx | xx | xx | xx% |
 
 ### 硬件支持
 
