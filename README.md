@@ -3,7 +3,6 @@
 [![PyPI version](https://badge.fury.io/py/ngo.svg)](https://badge.fury.io/py/ngo)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-passing-brightgreen.svg)](#)
 
 **NGO (NPU Graph Optimizer)** 是一个专门为昇腾硬件平台设计的图优化框架，与 PyTorch 的 TorchInductor 编译生态系统深度集成，为搜广推（搜索、广告、推荐）业务模型提供极致的性能优化能力。
 
