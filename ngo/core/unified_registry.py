@@ -84,7 +84,6 @@ class UnifiedRegistry:
         self._pattern_registrations: Dict[str, RegistrationInfo] = {}
         self._lock = threading.RLock()
         self._logger = get_logger(__name__)
-
         self._initialized = True
 
     def register(
