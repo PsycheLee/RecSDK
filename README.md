@@ -1,6 +1,5 @@
 # NGO - NPU Graph Optimizer
 
-[![PyPI version](https://badge.fury.io/py/ngo.svg)](https://badge.fury.io/py/ngo)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 
