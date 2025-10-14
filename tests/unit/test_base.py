@@ -55,10 +55,10 @@ class MockOptimizerComponent(OptimizerComponent):
 
 
 class TestComponentMetadata:
-    """ComponentMetadata 的测试用例。"""
+    """Test cases for ComponentMetadata."""
 
-    def test_组件元数据创建(self):
-        """测试使用最小参数创建 ComponentMetadata。"""
+    def test_metadata_creation(self):
+        """Test creating ComponentMetadata with minimal arguments."""
         metadata = ComponentMetadata(name="test", version="1.0.0")
         assert metadata.name == "test"
         assert metadata.version == "1.0.0"
@@ -68,53 +68,53 @@ class TestComponentMetadata:
         assert metadata.tags == set()
         assert metadata.config_schema is None
 
-    def test_组件元数据包含所有字段(self):
-        """测试创建包含所有字段的 ComponentMetadata。"""
+    def test_metadata_with_all_fields(self):
+        """Test creating ComponentMetadata with all fields."""
         metadata = ComponentMetadata(
             name="test",
             version="1.0.0",
-            description="测试组件",
-            author="测试作者",
+            description="Test component",
+            author="Test Author",
             dependencies=["dep1", "dep2"],
             tags={"test", "mock"},
             config_schema={"type": "object"},
         )
         assert metadata.name == "test"
         assert metadata.version == "1.0.0"
-        assert metadata.description == "测试组件"
-        assert metadata.author == "测试作者"
+        assert metadata.description == "Test component"
+        assert metadata.author == "Test Author"
         assert metadata.dependencies == ["dep1", "dep2"]
         assert metadata.tags == {"test", "mock"}
         assert metadata.config_schema == {"type": "object"}
 
 
 class TestOptimizerComponent:
-    """OptimizerComponent 的测试用例。"""
+    """Test cases for OptimizerComponent."""
 
     def setup_method(self):
-        """设置测试夹具。"""
+        """Set up test fixtures."""
         self.metadata = ComponentMetadata(name="test-component", version="1.0.0")
         self.component = MockOptimizerComponent(self.metadata)
 
-    def test_组件初始化(self):
-        """测试组件初始化。"""
+    def test_component_initialization(self):
+        """Test component initialization."""
         assert self.component.metadata.name == "test-component"
         assert self.component.metadata.version == "1.0.0"
         assert self.component.state == ComponentState.CREATED
         assert self.component.priority == ComponentPriority.NORMAL
         assert self.component.config == {}
         assert self.component.id is not None
-        assert len(self.component.id) == 36  # UUID 长度
+        assert len(self.component.id) == 36  # UUID length
         assert self.component.execution_stats["execution_count"] == 0
         assert self.component.execution_stats["error_count"] == 0
 
-    def test_组件属性(self):
-        """测试组件属性访问。"""
-        # 测试优先级属性
+    def test_component_properties(self):
+        """Test component property access."""
+        # Test priority property
         self.component.priority = ComponentPriority.HIGH
         assert self.component.priority == ComponentPriority.HIGH
 
-        # 测试执行统计
+        # Test execution stats
         stats = self.component.execution_stats
         assert "created_time" in stats
         assert "last_execution_time" in stats
@@ -124,85 +124,85 @@ class TestOptimizerComponent:
         assert stats["execution_count"] == 0
         assert stats["error_count"] == 0
 
-    def test_设置有效配置(self):
-        """测试设置有效配置。"""
+    def test_set_config_valid(self):
+        """Test setting valid configuration."""
         config = {"param1": "value1", "param2": 42}
         self.component.set_config(config)
         assert self.component.config == config
 
-    def test_在无效状态下设置配置(self):
-        """测试在无效状态下设置配置。"""
-        # 在 RUNNING 状态下测试
+    def test_set_config_invalid_state(self):
+        """Test setting configuration in invalid states."""
+        # Test in RUNNING state
         self.component._state = ComponentState.RUNNING
         with pytest.raises(
             ValueError, match="Cannot set config in ComponentState.RUNNING state"
         ):
             self.component.set_config({"param": "value"})
 
-        # 在 DESTROYED 状态下测试
+        # Test in DESTROYED state
         self.component._state = ComponentState.DESTROYED
         with pytest.raises(
             ValueError, match="Cannot set config in ComponentState.DESTROYED state"
         ):
             self.component.set_config({"param": "value"})
 
-    def test_初始化成功(self):
-        """测试成功的组件初始化。"""
+    def test_initialize_success(self):
+        """Test successful component initialization."""
         assert not self.component.initialized
         self.component.initialize()
         assert self.component.initialized
         assert self.component.state == ComponentState.INITIALIZED
 
-    def test_重复初始化(self):
-        """测试初始化已初始化的组件。"""
+    def test_initialize_already_initialized(self):
+        """Test initializing already initialized component."""
         self.component.initialize()
         with pytest.raises(RuntimeError, match="Component already initialized"):
             self.component.initialize()
 
-    def test_执行成功(self):
-        """测试成功的组件执行。"""
+    def test_execute_success(self):
+        """Test successful component execution."""
         self.component.initialize()
         context = OptimizationContext()
 
         result = self.component.execute(context)
 
         assert self.component.executed
-        assert result == "模拟执行结果：test-component"
+        assert result == "Mock execution result for test-component"
         assert self.component.state == ComponentState.INITIALIZED
         assert self.component.execution_stats["execution_count"] == 1
         assert self.component.execution_stats["last_execution_time"] is not None
 
-    def test_未初始化执行(self):
-        """测试未初始化的组件执行。"""
+    def test_execute_not_initialized(self):
+        """Test executing component without initialization."""
         context = OptimizationContext()
         with pytest.raises(RuntimeError, match="Component not ready for execution"):
             self.component.execute(context)
 
-    def test_执行异常(self):
-        """测试组件执行异常。"""
+    def test_execute_with_exception(self):
+        """Test component execution with exception."""
 
         class ErrorComponent(MockOptimizerComponent):
             def _execute_impl(self, context: OptimizationContext) -> str:
-                raise ValueError("测试错误")
+                raise ValueError("Test error")
 
         error_component = ErrorComponent(self.metadata)
         error_component.initialize()
         context = OptimizationContext()
 
-        with pytest.raises(RuntimeError, match="Execution failed: 测试错误"):
+        with pytest.raises(RuntimeError, match="Execution failed: Test error"):
             error_component.execute(context)
 
         assert error_component.state == ComponentState.ERROR
         assert error_component.execution_stats["error_count"] == 1
 
-    def test_重置功能(self):
-        """测试组件重置功能。"""
+    def test_reset(self):
+        """Test component reset functionality."""
         self.component.initialize()
         self.component.set_config({"test": "value"})
-        # 通过多次成功执行设置执行计数
+        # Set execution count via multiple successful executions
         for i in range(5):
             self.component._execution_count += 1
-        # 模拟错误计数
+        # Simulate error count
         self.component._error_count = 2
 
         self.component.reset()
@@ -212,36 +212,36 @@ class TestOptimizerComponent:
         assert self.component.execution_stats["execution_count"] == 0
         assert self.component.execution_stats["error_count"] == 0
 
-    def test_重置销毁的组件(self):
-        """测试重置已销毁的组件。"""
+    def test_reset_destroyed_component(self):
+        """Test resetting destroyed component."""
         self.component._state = ComponentState.DESTROYED
         with pytest.raises(RuntimeError, match="Cannot reset destroyed component"):
             self.component.reset()
 
-    def test_销毁功能(self):
-        """测试组件销毁功能。"""
+    def test_destroy(self):
+        """Test component destroy functionality."""
         self.component.initialize()
         self.component._state = ComponentState.RUNNING
 
         self.component.destroy()
         assert self.component.state == ComponentState.DESTROYED
 
-    def test_销毁异常(self):
-        """测试组件销毁异常。"""
+    def test_destroy_with_exception(self):
+        """Test component destroy with exception."""
 
         class FailingDestroyComponent(MockOptimizerComponent):
             def destroy(self):
-                raise ValueError("销毁错误")
+                raise ValueError("Destroy error")
 
         failing_component = FailingDestroyComponent(self.metadata)
 
-        with pytest.raises(ValueError, match="销毁错误"):
+        with pytest.raises(ValueError, match="Destroy error"):
             failing_component.destroy()
-        # 注意：基类的 destroy 方法在异常时不会将状态设置为 ERROR
-        # 因为它会重新抛出异常，所以状态保持不变
+        # Note: The destroy method in the base class doesn't set state to ERROR on exception
+        # because it re-raises the exception, so the state remains unchanged
 
-    def test_字符串表示(self):
-        """测试组件的字符串表示。"""
+    def test_string_representations(self):
+        """Test string representations of component."""
         str_repr = str(self.component)
         assert "test-component" in str_repr
         assert "1.0.0" in str_repr
@@ -254,53 +254,53 @@ class TestOptimizerComponent:
 
 
 class TestOptimizationContext:
-    """OptimizationContext 的测试用例。"""
+    """Test cases for OptimizationContext."""
 
     def setup_method(self):
-        """设置测试夹具。"""
+        """Set up test fixtures."""
         self.context = OptimizationContext({"global": "config"})
 
-    def test_上下文初始化(self):
-        """测试上下文初始化。"""
+    def test_context_initialization(self):
+        """Test context initialization."""
         assert self.context.config == {"global": "config"}
         assert self.context.data == {}
         assert self.context.get_stats()["registered_components"] == 0
 
-    def test_配置管理(self):
-        """测试配置管理。"""
-        # 测试带默认值的 get_config
+    def test_config_management(self):
+        """Test configuration management."""
+        # Test get_config with default
         assert self.context.get_config("nonexistent", "default") == "default"
         assert self.context.get_config("global") == "config"
 
-        # 测试 set_config
+        # Test set_config
         self.context.set_config("new_key", "new_value")
         assert self.context.get_config("new_key") == "new_value"
 
-    def test_数据管理(self):
-        """测试数据管理。"""
-        # 测试带默认值的 get_data
+    def test_data_management(self):
+        """Test data management."""
+        # Test get_data with default
         assert self.context.get_data("nonexistent", "default") == "default"
 
-        # 测试 set_data 和 get_data
+        # Test set_data and get_data
         self.context.set_data("key1", "value1")
         self.context.set_data("key2", 42)
         assert self.context.get_data("key1") == "value1"
         assert self.context.get_data("key2") == 42
 
-
-
-    def test_组件注册(self):
-        """测试组件注册。"""
+        
+    
+    def test_component_registration(self):
+        """Test component registration."""
         metadata = ComponentMetadata(name="test", version="1.0.0")
         component = MockOptimizerComponent(metadata)
 
-        # 测试注册
+        # Test register
         self.context.register_component(component)
         assert self.context.get_component(component.id) is component
 
-
-    def test_统计信息(self):
-        """测试上下文统计信息。"""
+    
+    def test_stats(self):
+        """Test context statistics."""
         stats = self.context.get_stats()
         assert "uptime" in stats
         assert "start_time" in stats
@@ -308,14 +308,14 @@ class TestOptimizationContext:
         assert "data_keys" in stats
         assert "metadata_keys" in stats
 
-        # 添加一些数据并检查统计信息
+        # Add some data and check stats
         self.context.set_data("key1", "value1")
 
         stats = self.context.get_stats()
         assert stats["data_keys"] == 1
 
-    def test_清空功能(self):
-        """测试上下文清空。"""
+    def test_clear(self):
+        """Test context clearing."""
         self.context.set_data("key1", "value1")
 
         self.context.clear()
@@ -324,8 +324,8 @@ class TestOptimizationContext:
         assert len(self.context._metadata) == 0
         assert len(self.context._components) == 0
 
-    def test_复制功能(self):
-        """测试上下文复制。"""
+    def test_copy(self):
+        """Test context copying."""
         self.context.set_data("key1", "value1")
 
         copied = self.context.copy()
@@ -334,19 +334,19 @@ class TestOptimizationContext:
         assert copied.data == self.context.data
         assert copied._metadata == self.context._metadata
 
-        # 验证是深拷贝
+        # Verify it's a deep copy
         copied.set_data("key2", "value2")
         assert copied.get_data("key2") == "value2"
         assert self.context.get_data("key2") is None
 
-    def test_上下文管理器(self):
-        """测试上下文管理器功能。"""
+    def test_context_manager(self):
+        """Test context manager functionality."""
         with OptimizationContext() as ctx:
             ctx.set_data("test_key", "test_value")
             assert ctx.get_data("test_key") == "test_value"
 
-    def test_上下文字符串表示(self):
-        """测试上下文的字符串表示。"""
+    def test_string_representations(self):
+        """Test string representations of context."""
         str_repr = str(self.context)
         assert "OptimizationContext" in str_repr
         assert "components=0" in str_repr
@@ -359,27 +359,27 @@ class TestOptimizationContext:
 
 
 class TestComponentIntegration:
-    """组件和上下文的集成测试。"""
+    """Integration tests for components and context."""
 
-    def test_组件在上下文中执行(self):
-        """测试组件在上下文中执行。"""
+    def test_component_execution_with_context(self):
+        """Test component execution within context."""
         metadata = ComponentMetadata(name="integration-test", version="1.0.0")
         component = MockOptimizerComponent(metadata)
         context = OptimizationContext()
 
-        # 在上下文中注册组件
+        # Register component with context
         context.register_component(component)
 
-        # 初始化并执行
+        # Initialize and execute
         component.initialize()
         result = component.execute(context)
 
-        assert result == "模拟执行结果：integration-test"
+        assert result == "Mock execution result for integration-test"
         assert component.execution_stats["execution_count"] == 1
         assert context.get_component(component.id) is component
 
-    def test_多个组件在同一上下文中操作(self):
-        """测试多个组件在同一上下文中操作。"""
+    def test_multiple_components_in_context(self):
+        """Test multiple components operating in the same context."""
         metadata1 = ComponentMetadata(name="comp1", version="1.0.0")
         metadata2 = ComponentMetadata(name="comp2", version="1.0.0")
 
@@ -390,19 +390,19 @@ class TestComponentIntegration:
         context.register_component(component1)
         context.register_component(component2)
 
-        # 初始化两个组件
+        # Initialize both components
         component1.initialize()
         component2.initialize()
 
-        # 执行两个组件
+        # Execute both components
         result1 = component1.execute(context)
         result2 = component2.execute(context)
 
-        assert result1 == "模拟执行结果：comp1"
-        assert result2 == "模拟执行结果：comp2"
+        assert result1 == "Mock execution result for comp1"
+        assert result2 == "Mock execution result for comp2"
         assert component1.execution_stats["execution_count"] == 1
         assert component2.execution_stats["execution_count"] == 1
 
-        # 验证两个组件都已注册
+        # Verify both components are registered
         assert context.get_component(component1.id) is component1
         assert context.get_component(component2.id) is component2

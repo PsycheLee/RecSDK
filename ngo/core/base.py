@@ -27,8 +27,6 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional, Set, Type, Union
 
-import torch.fx
-from sympy import N
 from torch.fx import GraphModule
 
 from ngo.utils.logger import get_logger
@@ -393,8 +391,6 @@ class OptimizationContext:
         """
         self._component_results[component_name] = result
         self._logger.debug(f"Set component result {component_name} = {result}")
-
-  
     
     def register_component(self, component: OptimizerComponent) -> None:
         """

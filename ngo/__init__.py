@@ -63,5 +63,5 @@ __all__ = [
     "CommonSubexpressionEliminationPass",
     # Pattern 系统
     "BasePattern",
-    "BaseStrategy"
+    "BaseStrategy",
 ]
