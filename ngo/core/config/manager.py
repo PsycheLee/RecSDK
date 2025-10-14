@@ -49,25 +49,6 @@ class ConfigSecurityError(ConfigError):
     pass
 
 
-class ConfigChangeType(Enum):
-    """Types of configuration changes."""
-
-    ADDED = "added"
-    MODIFIED = "modified"
-    REMOVED = "removed"
-    RESET = "reset"
-
-
-@dataclass
-class ConfigChangeEvent:
-    """Event representing a configuration change."""
-
-    path: str
-    old_value: Any
-    new_value: Any
-    change_type: ConfigChangeType
-
-
 class ConfigManager:
     """Simplified configuration manager for NGO."""
 
@@ -75,7 +56,6 @@ class ConfigManager:
         """Initialize configuration manager."""
         self.config: Dict[str, Any] = {}
         self.file_path: Optional[str] = None
-        self._watchers: List[Callable[[ConfigChangeEvent], None]] = []
         self._lock = threading.RLock()
         self._logger = logging.getLogger(__name__)
 
@@ -250,7 +230,7 @@ class ConfigManager:
 
                     configure_from_config(self.config)
                 except ImportError:
-                    pass
+                    self._logger.warning("logger module not found, using default configuration")
 
                 self._logger.info(f"Configuration loaded from {file_path}")
 

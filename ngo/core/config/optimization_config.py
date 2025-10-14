@@ -25,14 +25,15 @@ from typing import Any, Dict, List, Optional
 from ngo.passes.base import BasePass
 from ngo.patterns.base import BasePattern
 from ngo.utils.logger import configure_from_config, get_logger
-from ..base import ComponentPriority
-from ..unified_registry import UnifiedRegistry
-from .manager import ConfigError, ConfigManager
+from ngo.core.base import ComponentPriority
+from ngo.core.unified_registry import UnifiedRegistry, RegistrationInfo
+from ngo.core.config.manager import ConfigError, ConfigManager
 
 
 @dataclass
 class PassConfigEntry:
     """Pass 的配置条目。"""
+
     name: str
     enabled: bool = True
     priority: str = "NORMAL"
@@ -42,6 +43,7 @@ class PassConfigEntry:
 @dataclass
 class PatternConfigEntry:
     """Pattern 的配置条目。"""
+
     name: str
     enabled: bool = True
     priority: str = "NORMAL"
@@ -79,14 +81,17 @@ class OptimizationConfigManager:
         """自动同步注册表信息到配置文件"""
         try:
             from ..unified_registry import get_registry
+
             registry = get_registry()
 
             # 只有当注册表中有组件时才进行同步
             if len(registry._registrations) > 0:
-                self.logger.info(f"自动同步注册表中的 {len(registry._registrations)} 个组件到配置文件")
+                self.logger.info(
+                    f"auto save {len(registry._registrations)} components to config file"
+                )
                 self.generate_config_from_registry(registry)
         except Exception as e:
-            self.logger.warning(f"自动同步注册表失败: {e}")
+            self.logger.warning(f"auto save components to config file failed: {e}")
 
     def _load_or_create_config(self) -> None:
         """加载现有配置或创建默认配置。"""
@@ -94,9 +99,13 @@ class OptimizationConfigManager:
             try:
                 self.config_manager.load_file(str(self.config_file))
                 configure_from_config(self.config_manager.config)
-                self.logger.info(f"Loaded optimization configuration from {self.config_file}")
+                self.logger.info(
+                    f"Loaded optimization configuration from {self.config_file}"
+                )
             except ConfigError as e:
-                self.logger.warning(f"Failed to load config file: {e}, creating default")
+                self.logger.warning(
+                    f"Failed to load config file: {e}, creating default"
+                )
                 self._create_default_config()
         else:
             self.logger.info("No optimization configuration found, creating default")
@@ -113,8 +122,8 @@ class OptimizationConfigManager:
                 "enable_console": True,
                 "enable_file": True,
                 "max_file_size": 10 * 1024 * 1024,  # 10MB
-                "backup_count": 5
-            }
+                "backup_count": 5,
+            },
         }
         self.config_manager.from_dict(default_config)
         self.save_config()
@@ -143,11 +152,13 @@ class OptimizationConfigManager:
             name=pass_name,
             enabled=enabled,
             priority=priority,
-            description=pass_component.metadata.description
+            description=pass_component.metadata.description,
         )
 
         self.config_manager.set(f"passes.{pass_name}", asdict(config_entry))
-        self.logger.debug(f"Registered pass config: {pass_name} (enabled={enabled}, priority={priority})")
+        self.logger.debug(
+            f"Registered pass config: {pass_name} (enabled={enabled}, priority={priority})"
+        )
 
     def register_pattern_config(self, pattern_component: BasePattern) -> None:
         """
@@ -175,11 +186,13 @@ class OptimizationConfigManager:
             name=pattern_name,
             enabled=enabled,
             priority=priority,
-            description=pattern_component.metadata.description
+            description=pattern_component.metadata.description,
         )
 
         self.config_manager.set(f"patterns.{pattern_name}", asdict(config_entry))
-        self.logger.debug(f"Registered pattern config: {pattern_name} (enabled={enabled}, priority={priority})")
+        self.logger.debug(
+            f"Registered pattern config: {pattern_name} (enabled={enabled}, priority={priority})"
+        )
 
     def get_pass_config(self, pass_name: str) -> Optional[PassConfigEntry]:
         """
@@ -194,8 +207,8 @@ class OptimizationConfigManager:
         config_dict = self.config_manager.get(f"passes.{pass_name}")
         if config_dict:
             # Ensure name field is set
-            if 'name' not in config_dict:
-                config_dict['name'] = pass_name
+            if "name" not in config_dict:
+                config_dict["name"] = pass_name
             return PassConfigEntry(**config_dict)
         return None
 
@@ -212,8 +225,8 @@ class OptimizationConfigManager:
         config_dict = self.config_manager.get(f"patterns.{pattern_name}")
         if config_dict:
             # Ensure name field is set
-            if 'name' not in config_dict:
-                config_dict['name'] = pattern_name
+            if "name" not in config_dict:
+                config_dict["name"] = pattern_name
             return PatternConfigEntry(**config_dict)
         return None
 
@@ -239,10 +252,14 @@ class OptimizationConfigManager:
                 priority = ComponentPriority[config.priority]
                 pass_component.config.priority = priority
             except KeyError:
-                self.logger.warning(f"Invalid priority '{config.priority}' for pass {pass_name}, using NORMAL")
+                self.logger.warning(
+                    f"Invalid priority '{config.priority}' for pass {pass_name}, using NORMAL"
+                )
                 pass_component.config.priority = ComponentPriority.NORMAL
 
-            self.logger.debug(f"Applied config to pass {pass_name}: enabled={config.enabled}, priority={config.priority}")
+            self.logger.debug(
+                f"Applied config to pass {pass_name}: enabled={config.enabled}, priority={config.priority}"
+            )
         else:
             # Create default config if none exists
             self.register_pass_config(pass_component)
@@ -261,8 +278,19 @@ class OptimizationConfigManager:
         config = self.get_pattern_config(pattern_name)
 
         if config:
-            # For patterns, we just track enabled status since they don't have config.priority
-            self.logger.debug(f"Pattern {pattern_name} config: enabled={config.enabled}")
+            # Apply enabled setting to pattern component
+            if hasattr(pattern_component, "config") and hasattr(
+                pattern_component.config, "enabled"
+            ):
+                pattern_component.config.enabled = config.enabled
+                self.logger.debug(
+                    f"Applied config to pattern {pattern_name}: enabled={config.enabled}"
+                )
+            else:
+                # If pattern doesn't have config.enabled, just log the configuration
+                self.logger.debug(
+                    f"Pattern {pattern_name} config: enabled={config.enabled} (no config.enabled attribute to apply)"
+                )
         else:
             # Create default config if none exists
             self.register_pattern_config(pattern_component)
@@ -282,7 +310,7 @@ class OptimizationConfigManager:
         Args:
             registry: 组件注册表
         """
-        self.logger.info("从注册表生成优化配置")
+        self.logger.info("generate optimization config from registry")
 
         # 处理所有注册的组件
         try:
@@ -298,18 +326,28 @@ class OptimizationConfigManager:
                     continue
 
                 if registration_info.component_type == "pass":
-                    self._register_pass_from_registration(component_name, registration_info)
+                    self._register_pass_from_registration(
+                        component_name, registration_info
+                    )
                 elif registration_info.component_type == "pattern":
-                    self._register_pattern_from_registration(component_name, registration_info)
+                    self._register_pattern_from_registration(
+                        component_name, registration_info
+                    )
 
         except Exception as e:
-            self.logger.warning(f"从注册表生成配置时出错: {e}")
+            self.logger.warning(
+                f"generate optimization config from registry failed: {e}"
+            )
 
         # Save the configuration
         self.save_config()
-        self.logger.info(f"Generated optimization configuration with {len(self.config_manager.get('passes', {}))} passes and {len(self.config_manager.get('patterns', {}))} patterns")
+        self.logger.info(
+            f"Generated optimization configuration with {len(self.config_manager.get('passes', {}))} passes and {len(self.config_manager.get('patterns', {}))} patterns"
+        )
 
-    def _register_pass_from_registration(self, name: str, registration_info) -> None:
+    def _register_pass_from_registration(
+        self, name: str, registration_info: RegistrationInfo
+    ) -> None:
         """
         根据注册信息注册pass配置
         """
@@ -324,11 +362,17 @@ class OptimizationConfigManager:
             name=name,
             enabled=enabled,
             priority=self._priority_to_string(registration_info.priority),
-            description=registration_info.metadata.description if registration_info.metadata else f"Pass {name}"
+            description=(
+                registration_info.metadata.description
+                if registration_info.metadata
+                else f"Pass {name}"
+            ),
         )
 
         self.config_manager.set(f"passes.{name}", asdict(config_entry))
-        self.logger.debug(f"从注册表注册pass配置: {name} (enabled={enabled}, priority={config_entry.priority})")
+        self.logger.debug(
+            f"generate pass config from registry: {name} (enabled={enabled}, priority={config_entry.priority})"
+        )
 
     def _register_pattern_from_registration(self, name: str, registration_info) -> None:
         """
@@ -345,11 +389,17 @@ class OptimizationConfigManager:
             name=name,
             enabled=enabled,
             priority="NORMAL",  # Patterns使用默认优先级
-            description=registration_info.metadata.description if registration_info.metadata else f"Pattern {name}"
+            description=(
+                registration_info.metadata.description
+                if registration_info.metadata
+                else f"Pattern {name}"
+            ),
         )
 
         self.config_manager.set(f"patterns.{name}", asdict(config_entry))
-        self.logger.debug(f"从注册表注册pattern配置: {name} (enabled={enabled})")
+        self.logger.debug(
+            f"generate pattern config from registry: {name} (enabled={enabled})"
+        )
 
     def _priority_to_string(self, priority: int) -> str:
         """将优先级数字转换为字符串"""
@@ -358,12 +408,20 @@ class OptimizationConfigManager:
     def get_enabled_passes(self) -> List[str]:
         """获取启用的 pass 名称列表。"""
         passes_config = self.config_manager.get("passes", {})
-        return [name for name, config in passes_config.items() if config.get("enabled", True)]
+        return [
+            name
+            for name, config in passes_config.items()
+            if config.get("enabled", True)
+        ]
 
     def get_enabled_patterns(self) -> List[str]:
         """获取启用的 pattern 名称列表。"""
         patterns_config = self.config_manager.get("patterns", {})
-        return [name for name, config in patterns_config.items() if config.get("enabled", True)]
+        return [
+            name
+            for name, config in patterns_config.items()
+            if config.get("enabled", True)
+        ]
 
     def get_config_summary(self) -> Dict[str, Any]:
         """获取配置摘要。"""
@@ -371,8 +429,16 @@ class OptimizationConfigManager:
         patterns_config = self.config_manager.get("patterns", {})
         settings = self.config_manager.get("settings", {})
 
-        enabled_passes = [name for name, config in passes_config.items() if config.get("enabled", True)]
-        enabled_patterns = [name for name, config in patterns_config.items() if config.get("enabled", True)]
+        enabled_passes = [
+            name
+            for name, config in passes_config.items()
+            if config.get("enabled", True)
+        ]
+        enabled_patterns = [
+            name
+            for name, config in patterns_config.items()
+            if config.get("enabled", True)
+        ]
 
         return {
             "total_passes": len(passes_config),
@@ -381,7 +447,7 @@ class OptimizationConfigManager:
             "enabled_patterns": len(enabled_patterns),
             "enabled_pass_names": enabled_passes,
             "enabled_pattern_names": enabled_patterns,
-            "settings": settings
+            "settings": settings,
         }
 
 
@@ -389,7 +455,9 @@ class OptimizationConfigManager:
 _global_opt_config_manager = None
 
 
-def get_global_optimization_config_manager(config_dir: str = "config") -> OptimizationConfigManager:
+def get_global_optimization_config_manager(
+    config_dir: str = "config",
+) -> OptimizationConfigManager:
     """
     Get the global optimization configuration manager instance.
 
@@ -401,12 +469,14 @@ def get_global_optimization_config_manager(config_dir: str = "config") -> Optimi
     """
     global _global_opt_config_manager
     # If config_dir changes or manager doesn't exist, create new instance
-    if _global_opt_config_manager is None or str(_global_opt_config_manager.config_dir) != config_dir:
+    if _global_opt_config_manager is None or _global_opt_config_manager.config_dir != Path(config_dir):
         _global_opt_config_manager = OptimizationConfigManager(config_dir)
     return _global_opt_config_manager
 
 
-def sync_config_with_registry(registry: UnifiedRegistry = None, config_dir: str = "config") -> None:
+def sync_config_with_registry(
+    registry: UnifiedRegistry = None, config_dir: str = "config"
+) -> None:
     """
     同步配置文件与注册表的信息
 
@@ -415,7 +485,8 @@ def sync_config_with_registry(registry: UnifiedRegistry = None, config_dir: str 
         config_dir: 配置文件目录
     """
     if registry is None:
-        from ..unified_registry import get_registry
+        from ngo.core.unified_registry import get_registry
+
         registry = get_registry()
 
     config_manager = get_global_optimization_config_manager(config_dir)
