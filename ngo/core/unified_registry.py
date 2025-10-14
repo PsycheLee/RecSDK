@@ -36,7 +36,7 @@ import torch.fx
 
 from ngo.utils.logger import get_logger
 
-from .base import ComponentMetadata, OptimizerComponent
+from .base import ComponentMetadata, OptimizerComponent, ComponentPriority
 from .types import RegistrationPhase, get_component_type, ComponentInstanceType
 
 
@@ -344,12 +344,12 @@ class UnifiedRegistry:
             }
 
             # 优先级分布
-            for priority in range(6):
+            for priority_enum in ComponentPriority:
                 count = len(
-                    [r for r in self._registrations.values() if r.priority == priority]
+                    [r for r in self._registrations.values() if r.priority == priority_enum.value]
                 )
                 if count > 0:
-                    stats["priority_distribution"][priority] = count
+                    stats["priority_distribution"][priority_enum.value] = count
 
             return stats
 
@@ -377,7 +377,7 @@ class UnifiedRegistry:
         )
 
         if not registrations:
-            print("没有找到注册的组件")
+            self._logger.info("没有找到注册的组件")
             return
 
         title = "注册的组件"
@@ -388,23 +388,22 @@ class UnifiedRegistry:
         if phase:
             title += f" [{phase.value}]"
 
-        print(f"\n{title}:")
-        print("=" * 60)
+        self._logger.info(f"\n{title}:")
+        self._logger.info("=" * 60)
 
         for reg in registrations:
             status = "✓" if reg.enabled else "✗"
-            print(f"{status} {reg.name}")
-            print(f"   类型: {reg.component_type}")
-            print(f"   优先级: {reg.priority}/5")
-            print(f"   阶段: {reg.phase.value}")
+            self._logger.info(f"{status} {reg.name}")
+            self._logger.info(f"   类型: {reg.component_type}")
+            self._logger.info(f"   优先级: {reg.priority}/5")
+            self._logger.info(f"   阶段: {reg.phase.value}")
 
             if detailed:
-                print(f"   类: {reg.component_class.__name__}")
-                print(f"   模块: {reg.component_class.__module__}")
+                self._logger.info(f"   类: {reg.component_class.__name__}")
+                self._logger.info(f"   模块: {reg.component_class.__module__}")
                 if reg.metadata:
-                    print(f"   版本: {reg.metadata.version}")
-                    print(f"   描述: {reg.metadata.description}")
-            print()
+                    self._logger.info(f"   版本: {reg.metadata.version}")
+                    self._logger.info(f"   描述: {reg.metadata.description}")
 
     def clear(self) -> None:
         """清空所有注册"""
