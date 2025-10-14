@@ -238,7 +238,7 @@ from ngo.core.integration.torch_backend import NGOBackend, NGOBackendOptions
 # 创建优化配置
 options = NGOBackendOptions(
     enable_optimization=True,
-    optimization_level=5,  # 0-5，级别越高优化越激进
+    optimization_level=5,  # 0-优先级最低，1-优先级次低，2-优先级低，3-优先级中，4-优先级高，5-优先级最高
     enable_profiling=True,
     custom_config={
         "enable_pattern_matching": True,
@@ -529,8 +529,8 @@ class MyCustomPattern(BasePattern):
 ### 典型场景性能提升
 
 （待补充）
-| 模型类型 | 优化前 (ms) | 优化后 (ms) | 加速比 | 内存节省 |
-|---------|-------------|-------------|--------|----------|
+添加表头对齐符号：| 模型类型 | 优化前 (ms) | 优化后 (ms) | 加速比 | 内存节省 |
+|:--------|:-----------:|:-----------:|:------:|:--------:|
 | Transformer | xx | xx | xx | xx% |
 | 推荐模型 | xx | xx | xx | xx% |
 
