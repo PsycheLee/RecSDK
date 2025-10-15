@@ -73,7 +73,7 @@ struct JaggedTaskArgs {
     int64_t kvOffset = 0;         // 该基本块的key value计算偏移
     int64_t ioOffset = 0;         // 该基本块的query attnOutput计算偏移
     int32_t deltaQK = 0;         // QK序列长度差
-    int32_t pageNum = 0;          // 该基本块存在kvcache中的page个数
+    uint32_t pageNum = 0;          // 该基本块存在kvcache中的page个数
 };
 
 template <typename qType, typename oType>
@@ -436,7 +436,6 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType>::PreInit(
 {
     seqOffsetsQGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetQ), this->xDim0 + 1);
     seqOffsetsKGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetK), this->batchSize + 1);
-    seqOffsetsQGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetQ), this->xDim0 + 1);
     auto validBatchSize = GetBatchSizeFromJaggedOffset(seqOffsetsQGt, this->xDim0 + 1);
     ASCENDC_ASSERT((validBatchSize > 0 && validBatchSize <= MAX_BATCH_SIZE), "batchSize exceed limit of (0, 20480]\n");
 

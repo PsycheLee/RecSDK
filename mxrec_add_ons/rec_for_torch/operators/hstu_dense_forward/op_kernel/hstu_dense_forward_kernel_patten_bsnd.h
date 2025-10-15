@@ -675,7 +675,6 @@ public:
     GM_ADDR attnOutput;
     GM_ADDR workspace;
     GM_ADDR tiling;
-    GM_ADDR seq_offset_q;
 
     // Shape
     int64_t xDim0;

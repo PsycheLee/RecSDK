@@ -170,8 +170,6 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopySeqFromGT(
                                                                                 const GlobalTensor<qType>& srcGt,
                                                                                 const GlobalTensor<qType>& dstGt)
 {
-    auto kvLt = queKv.template AllocTensor<qType>();
-
     uint16_t blockLen = this->xDim3 * sizeof(qType) / DATA_ALIGN_BYTES;
     // 前一个数据尾和后一个数据头的间隔 (num_head - 1) * head_dim
     uint16_t srcGap = (this->xDim2 - 1) * this->xDim3 * sizeof(qType) / DATA_ALIGN_BYTES;
@@ -181,9 +179,9 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopySeqFromGT(
     uint32_t copyedCnt = 0;
     while(totalBlockCnt > 0) {
         // Copy K from kvCache->Lt
+        auto kvLt = queKv.template AllocTensor<qType>();
         uint16_t blockCnt = totalBlockCnt > maxBlockCnt ? maxBlockCnt : totalBlockCnt;
         DataCopyParams copyInK(blockCnt, blockLen, srcGap, 0);
-        pipe_barrier(PIPE_ALL);
 
         DataCopy(kvLt, srcGt[copyedCnt * this->xDim2 * this->xDim3], copyInK);
         queKv.EnQue(kvLt);
@@ -194,8 +192,8 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopySeqFromGT(
         DataCopy(dstGt[copyedCnt * this->xDim3], newKvLt, blockCnt * this->xDim3);
         copyedCnt += blockCnt;
         totalBlockCnt -= blockCnt;
+        queKv.template FreeTensor(kvLt);
     }
-    queKv.template FreeTensor(kvLt);
 } 
 
 template <typename qType, typename oType>
@@ -209,7 +207,8 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopyFromKvInpu
     uint32_t taskOffset = taskId * this->blockHeight * this->xDim3;
     uint32_t batchId = this->computeTaskInfo[taskId].batchId;
     uint32_t totalPageNum = this->computeTaskInfo[taskId].pageNum;
-    uint32_t lastPageIdx = pageOffsetGt.GetValue(batchId) - 1;
+    uint32_t lastPageIdx = pageOffsetGt.GetValue(batchId + 1) - 1;
+    uint32_t lastPageLen = lastPageLenGt.GetValue(batchId);
     for (uint32_t i = 0; i < pageNum; i++) {
         uint32_t page_idx = pageIdsGt.GetValue(pageSid + i); // [page_num, 2, pageSize, num_head, head_dim]
         // page_offset
@@ -221,9 +220,9 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopyFromKvInpu
 
         uint32_t dstOffset = taskOffset + pageSize * i * this->xDim3;
 
-        if (lastPageLenGt.GetValue(batchId) > 0 && (i + pageSid) == lastPageIdx) {
-            CopySeqFromGT(lastPageLenGt.GetValue(batchId), kvCacheGt[offsetK], midkGt[dstOffset]);
-            CopySeqFromGT(lastPageLenGt.GetValue(batchId), kvCacheGt[offsetV], midvGt[dstOffset]);
+        if (lastPageLen > 0 && (i + pageSid) == lastPageIdx) {
+            CopySeqFromGT(lastPageLen, kvCacheGt[offsetK], midkGt[dstOffset]);
+            CopySeqFromGT(lastPageLen, kvCacheGt[offsetV], midvGt[dstOffset]);
         } else{
             CopySeqFromGT(pageSize, kvCacheGt[offsetK], midkGt[dstOffset]);
             CopySeqFromGT(pageSize, kvCacheGt[offsetV], midvGt[dstOffset]);
@@ -259,24 +258,15 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::FetchKvMayFrom
                           this->computeTaskInfo[taskId].headId * this->headDim;
         CopySeqFromGT(computeLen, this->kGt[offset], midkGt[taskOffset]);
         CopySeqFromGT(computeLen, this->vGt[offset], midvGt[taskOffset]);
-        this->computeTaskInfo[taskId].vOffset = taskOffset;
-        this->computeTaskInfo[taskId].kOffset = taskOffset;
+        this->computeTaskInfo[taskId].kvOffset = taskOffset;
     } else {
         // inputkv 拷贝长度
         int32_t pageSid = seqLenStart / pageSize + pageOffsetGt.GetValue(batchId);
-        int32_t pageNum = (this->computeTaskInfo[taskId].actualHistLen - seqLenStart) / pageSize + 1;
+        int32_t pageNum = (this->computeTaskInfo[taskId].actualHistLen - seqLenStart + pageSize - 1) / pageSize;
         int32_t candLen = seqLenStart + computeLen - this->computeTaskInfo[taskId].actualHistLen;
         CopyFromKvInputCache(taskId, pageSid, pageNum, this->computeTaskInfo[taskId].actualHistLen - seqLenStart, candLen);
     }
     pipe_barrier(PIPE_ALL);
-}
-
-template <typename qType, typename oType>
-__aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::ComputeQkMatmul(uint32_t taskId)
-{
-    this->DoQkMatmulImpl(this->computeTaskInfo[taskId].ioOffset, this->computeTaskInfo[taskId].vOffset, taskId,
-                         this->computeTaskInfo[taskId].computeASeqLen, this->computeTaskInfo[taskId].computeBSeqLen, this->headDim,
-                         this->midvGt);
 }
 
 template <typename qType, typename oType>
@@ -287,13 +277,21 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::ComputeSvMatmu
         isAtomic = 0;
     }
 
-    this->DoSvMatmulImpl(this->computeTaskInfo[taskId].kOffset, taskId, this->computeTaskInfo[taskId].transTaskId, isAtomic,
+    this->DoSvMatmulImpl(this->computeTaskInfo[taskId].kvOffset, taskId, this->computeTaskInfo[taskId].transTaskId, isAtomic,
                          this->computeTaskInfo[taskId].computeASeqLen, this->headDim, this->computeTaskInfo[taskId].computeBSeqLen,
+                         this->midvGt);
+}
+
+template <typename qType, typename oType>
+__aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::ComputeQkMatmul(uint32_t taskId)
+{
+    this->DoQkMatmulImpl(this->computeTaskInfo[taskId].ioOffset, this->computeTaskInfo[taskId].kvOffset, taskId,
+                         this->computeTaskInfo[taskId].computeASeqLen, this->computeTaskInfo[taskId].computeBSeqLen, this->headDim,
                          this->midkGt);
 }
 
 template <typename qType, typename oType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::ComputeAllBlock()
+__aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::ComputeAllBlock()
 {
     GetTaskInfo(this->sBlkId);
 
@@ -372,7 +370,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::ComputeAllBlo
             }
 
             this->computeTaskInfo[nextTaskId] = this->computeTaskInfo[currentTaskId];
-            maskTaskInfo[nextTaskId] = maskTaskInfo[currentTaskId];
+            this->maskTaskInfo[nextTaskId] = this->maskTaskInfo[currentTaskId];
             taskId++;
         }
 
@@ -495,14 +493,14 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::GetTaskInfo(ui
         uint32_t batchId = index / this->headNum;
         uint32_t headId = index % this->headNum;
 
-        uint32_t batchSeqSize = this->seqOffsetsGt.GetValue(batchId + 1) - this->seqOffsetsGt.GetValue(batchId);
+        uint32_t batchSeqSize = this->seqOffsetsQGt.GetValue(batchId + 1) - this->seqOffsetsQGt.GetValue(batchId);
         uint32_t batchBlkSize = (batchSeqSize + this->blockHeight - 1) / this->blockHeight;
 
         if (sBlkId < (offsetOfBlk + batchBlkSize)) {
             uint32_t innerBlkId = sBlkId - offsetOfBlk;
             seqGlobalOffset = seqGlobalOffset + innerBlkId * this->blockHeight;
             this->FillTaskInfo(batchId, headId, seqGlobalOffset, 0);
-            FillTaskInfoPaged(batchId, headId, seqGlobalOffset, taskId);
+            FillTaskInfoPaged(batchId, headId, seqGlobalOffset, 0);
             return;
         }
 

@@ -53,10 +53,70 @@ bool TilingPolicyPaged::TilingWorkSpace(gert::TilingContext *context, optiling::
 
 bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
 {
-    if (this->TilingShape(context, tiling)) {
-        return TilingShapePaged(context, tiling);
+    int64_t batchSize;
+    int64_t seqLensQ;
+    int64_t headNumQ;
+    int64_t headDimQ;
+    int64_t maxSeqLensQ;
+    int64_t seqLensK;
+    int64_t headNumK;
+    int64_t headDimK;
+    int64_t maxSeqLensK;
+
+    auto seqOffsetQShape = context->GetOptionalInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX)->GetStorageShape();
+    batchSize = seqOffsetQShape.GetDim(0) - 1;
+
+    OPS_CHECK((batchSize == 0 || batchSize > MAX_BATCH_SIZE),
+              OPS_LOG_E("", "batchSize limit (0, %d], but get %lld\n", MAX_BATCH_SIZE, batchSize), return false);
+
+    auto qShape = context->GetInputShape(INPUT_INDEX_T::Q_INDEX)->GetStorageShape();
+    auto kShape = context->GetInputShape(INPUT_INDEX_T::K_INDEX)->GetStorageShape();
+    auto vShape = context->GetInputShape(INPUT_INDEX_T::V_INDEX)->GetStorageShape();
+
+    OPS_CHECK(qShape.GetDimNum() != JAGGED_DIM_NUM,
+              OPS_LOG_E("", "Jagged QKV should have 3 dimensions, but get %d", qShape.GetDimNum()), return false);
+
+    // Q: [bs, n, d]
+    seqLensQ = qShape.GetDim(0);
+    headNumQ = qShape.GetDim(1);
+    headDimQ = qShape.GetDim(2);
+    maxSeqLensQ = tiling.get_maxSeqLenq();
+    // K: [bs, n, d]
+    seqLensK = kShape.GetDim(0);
+    headNumK = kShape.GetDim(1);
+    headDimK = kShape.GetDim(2);
+    maxSeqLensK = tiling.get_maxSeqLenk();
+
+    tiling.set_batchSize(batchSize);
+    tiling.set_headNum(headNumQ);
+    tiling.set_dim(headDimQ);
+    tiling.set_seqLen(maxSeqLensQ);
+
+    OPS_CHECK(kShape != vShape, OPS_LOG_E("", "K, V shape mismatch"), return false);
+    OPS_CHECK(seqLensQ > seqLensK, OPS_LOG_E("", "Q, K, V seqlen mismatch"), return false);
+    OPS_CHECK(headNumQ != headNumK, OPS_LOG_E("", "Q, K, V headNum Shape Check failed"), return false);
+    OPS_CHECK(headDimQ != headDimK, OPS_LOG_E("", "Q, K, V headDIM Shape Check failed"), return false);
+    OPS_CHECK(!GeneralShapeCheck(batchSize, maxSeqLensQ, headNumQ, headDimQ),
+              OPS_LOG_E("", "Q Jagged Shape Check failed"), return false);
+    OPS_CHECK(!GeneralShapeCheck(batchSize, maxSeqLensK, headNumK, headDimK),
+              OPS_LOG_E("", "K Jagged Shape Check failed"), return false);
+
+    uint32_t masktype = tiling.get_maskType();
+    auto *isDeltaQK = context->GetAttrs()->GetAttrPointer<uint32_t>(ATTR_INDEX_T::IS_DELTA_QK_INDEX);
+    if (masktype == 0 && !*isDeltaQK) {
+        auto numCtxShape = context->GetOptionalInputShape(INPUT_INDEX_T::NUM_CONTEXT_INDEX)->GetStorageShape();
+        auto numTargetShape = context->GetOptionalInputShape(INPUT_INDEX_T::NUM_TARGET_INDEX)->GetStorageShape();
+        int64_t batchSizeCtx = numCtxShape.GetDim(0);
+        OPS_CHECK(batchSizeCtx != batchSize,
+                  OPS_LOG_E("", "The length of num_context expect %lld, but get %lld", batchSize, batchSizeCtx),
+                  return false);
+        OPS_CHECK(numCtxShape != numTargetShape, OPS_LOG_E("", "num_context, num_target shape mismatch"), return false);
+        OPS_CHECK(numCtxShape.GetDimNum() != CONTEXT_DIM_NUM,
+                  OPS_LOG_E("", "numCtx and numTarget should have %d dimensions, but get %d", CONTEXT_DIM_NUM,
+                  numCtxShape.GetDimNum()), return false);
     }
-    return false;
+
+    return TilingShapePaged(context, tiling);
 }
 
 bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
@@ -67,30 +127,30 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
     auto last_page_len = context->GetOptionalInputTensor(LAST_PAGE_LEN_INDEX);
     OPS_CHECK(paged_ids == nullptr || paged_offset == nullptr || last_page_len == nullptr,
         OPS_LOG_E("Tiling Debug", "paged_ids, paged_offset and last_page_len should not be nullptr."),
-        return ge::GRAPH_FAILED);
+        return false);
     
     auto kvCache = context->GetOptionalInputTensor(KV_CACHE_INDEX);
     OPS_CHECK(kvCache == nullptr,
         OPS_LOG_E("Tiling Debug", "kvCache should not be nullptr."),
-        return ge::GRAPH_FAILED);
+        return false);
     
-    OPS_LOG_E_IF_NULL("kvCache shape", context->GetInputShape(KV_CACHE_INDEX), return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("q_offsets shape", context->GetInputShape(Q_OFFSETS_INDEX), return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("k_offsets shape", context->GetInputShape(K_OFFSETS_INDEX), return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("t_offsets shape", context->GetInputShape(T_OFFSETS_INDEX), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("kvCache shape", context->GetInputShape(KV_CACHE_INDEX), return false);
+    OPS_LOG_E_IF_NULL("q_offsets shape", context->GetInputShape(Q_OFFSETS_INDEX), return false);
+    OPS_LOG_E_IF_NULL("k_offsets shape", context->GetInputShape(K_OFFSETS_INDEX), return false);
+    OPS_LOG_E_IF_NULL("t_offsets shape", context->GetInputShape(T_OFFSETS_INDEX), return false);
     
     OPS_CHECK(kvCache == nullptr,
         OPS_LOG_E("Tiling Debug", "kvCache should not be nullptr."),
-        return ge::GRAPH_FAILED);
+        return false);
     auto page_size = context->GetInputShape(KV_CACHE_INDEX)->GetStorageShape().GetDim(DIM_2); // [page_num, 2, paged_size, num_head, head_dim]
 
     auto q_offsets_len = context->GetInputShape(Q_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     auto k_offsets_len = context->GetInputShape(K_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     auto t_offsets_len = context->GetInputShape(T_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
 
-    OPS_CHECK(q_offsets_len == k_offsets_len && q_offsets_len == t_offsets_len,
+    OPS_CHECK(q_offsets_len != k_offsets_len || q_offsets_len != t_offsets_len,
         OPS_LOG_E("Tiling Debug", "q_seqlen, k_seqlen and t_seqlen should have the same shape."),
-        return ge::GRAPH_FAILED);
+        return false);
     tiling.set_pageSize(page_size);
     return true;
 }
