@@ -55,7 +55,7 @@ at::Tensor hstu_paged_forward_impl_npu(
     TORCH_CHECK(MaxSeqLenCheck(maxSeqLenK), "maxSeqLenK check failed");
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
 
-    auto attnOutput = at::zeros_like(denseQ);
+    auto attnOutput = at::empty_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
     const auto _numContext = at::Tensor();

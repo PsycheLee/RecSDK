@@ -58,7 +58,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
         TORCH_CHECK(maskNpu.size(2) == maxSeqLen, "mask size 2 should be equal to maxSeqLen\n");
     }
 
-    auto attnOutput = at::zeros_like(denseQ);
+    auto attnOutput = at::empty_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
     const auto acSeqOffsetK = acSeqOffset;
@@ -155,9 +155,9 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
 
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
-    auto qGradOutput = at::zeros_like(denseQ);
-    auto kGradOutput = at::zeros_like(denseK);
-    auto vGradOutput = at::zeros_like(denseV);
+    auto qGradOutput = at::empty_like(denseQ);
+    auto kGradOutput = at::empty_like(denseK);
+    auto vGradOutput = at::empty_like(denseV);
 
     at::Tensor attnBiasGradOutput;
     if (denseAttnBias.defined()) {

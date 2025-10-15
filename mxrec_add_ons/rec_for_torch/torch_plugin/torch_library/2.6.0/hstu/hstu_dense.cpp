@@ -37,7 +37,7 @@ at::Tensor hstu_dense_forward_impl_npu(
     TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "maxSeqLen check failed");
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
 
-    auto attnOutput = at::zeros_like(denseQ);
+    auto attnOutput = at::empty_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
     const auto _acSeqOffset = at::Tensor();
@@ -114,9 +114,9 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
 
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
-    auto qGradOutput = at::zeros_like(denseQ);
-    auto kGradOutput = at::zeros_like(denseK);
-    auto vGradOutput = at::zeros_like(denseV);
+    auto qGradOutput = at::empty_like(denseQ);
+    auto kGradOutput = at::empty_like(denseK);
+    auto vGradOutput = at::empty_like(denseV);
 
     at::Tensor attnBiasGradOutput;
     if (denseAttnBias.defined()) {
