@@ -107,7 +107,6 @@ class PatternManager:
             Pattern instance or None if not found
         """
         from ..core.unified_registry import create_instance
-
         return create_instance(pattern_id)
 
     def list_patterns(self) -> List[str]:
@@ -252,19 +251,13 @@ class PatternManager:
 
             self._logger.error(f"Pattern {pattern_id} execution failed: {e}")
             raise RuntimeError(f"Pattern execution failed: {e}") from e
-        finally:
-            if self._state == PatternManagerState.RUNNING:
-              self._state = PatternManagerState.INITIALIZED
 
-    def execute_all_patterns(
-        self, graph_module: GraphModule, enabled_only: bool = True
-    ) -> Dict[str, List[StrategyExecutionResult]]:
+    def execute_all_patterns(self, graph_module: GraphModule) -> Dict[str, List[StrategyExecutionResult]]:
         """
         Execute all registered patterns on a graph module.
 
         Args:
             graph_module: Graph module to optimize
-            enabled_only: Whether to execute only enabled patterns
 
         Returns:
             Dictionary mapping pattern IDs to execution results
@@ -285,8 +278,8 @@ class PatternManager:
                 pattern_results = self.execute_pattern(pattern_id, graph_module)
                 results[pattern_id] = pattern_results
             except (RuntimeError, ValueError) as e:
-              self._logger.error(f"Failed to execute pattern {pattern_id}: {e}")
-              results[pattern_id] = []
+                self._logger.error(f"Failed to execute pattern {pattern_id}: {e}")
+                results[pattern_id] = []
 
         return results
 
@@ -326,26 +319,22 @@ class PatternManager:
         registry_stats = get_registry_statistics()
         pattern_registrations = list_patterns(enabled_only=True)
 
-        total_patterns = registry_stats["pattern_registrations"]
+        total_patterns = registry_stats['pattern_registrations']
         enabled_patterns = len(pattern_registrations)
+        
+        total_executions = 0
+        total_successes = 0
+        total_failures = 0
+        total_execution_time = 0.0
+        
+        for info in self._pattern_info.values():
+            total_executions += info.execution_count
+            total_successes += info.success_count
+            total_failures += info.failure_count
+            total_execution_time += info.total_execution_time
 
-        total_executions = sum(
-            info.execution_count for info in self._pattern_info.values()
-        )
-        total_successes = sum(
-            info.success_count for info in self._pattern_info.values()
-        )
-        total_failures = sum(info.failure_count for info in self._pattern_info.values())
-
-        overall_success_rate = (
-            total_successes / total_executions if total_executions > 0 else 0.0
-        )
-        avg_execution_time = (
-            sum(info.total_execution_time for info in self._pattern_info.values())
-            / total_executions
-            if total_executions > 0
-            else 0.0
-        )
+        overall_success_rate = total_successes / total_executions if total_executions > 0 else 0.0
+        avg_execution_time = total_execution_time / total_executions if total_executions > 0 else 0.0
 
         return {
             "total_patterns": total_patterns,
@@ -370,27 +359,6 @@ class PatternManager:
             info.last_execution_time = None
 
         self._logger.info("Cleared all pattern statistics")
-
-    def reset(self) -> None:
-        """Reset the pattern manager to initial state."""
-        if self._state == PatternManagerState.ERROR:
-            raise RuntimeError("Cannot reset pattern manager in ERROR state")
-
-        # Clear execution info but keep patterns in registry
-        self._pattern_info.clear()
-        self._state = PatternManagerState.CREATED
-        self._logger.info("Reset PatternManager")
-
-    def destroy(self) -> None:
-        """Destroy the pattern manager and release resources."""
-        try:
-            self._pattern_info.clear()
-            self._state = PatternManagerState.CREATED
-            self._logger.info("Destroyed PatternManager")
-        except Exception as e:
-            self._logger.error(f"Error destroying PatternManager: {e}")
-            self._state = PatternManagerState.ERROR
-            raise
 
     def __str__(self) -> str:
         """String representation of the pattern manager."""
