@@ -564,6 +564,7 @@ class AnalysisResult:
     analysis_metrics: Dict[str, Any] = field(default_factory=dict)
     recommendations: List[str] = field(default_factory=list)
     estimated_improvement: Optional[float] = None
+    analysis_cache: Optional[Dict[str, Any]] = None
 
     def add_opportunity(self, opportunity_type: str, description: str,
                        location: Optional[str] = None, impact: Optional[float] = None):
