@@ -97,7 +97,7 @@ class NGOLogger:
 
     def _load_config(self):
         """加载日志配置."""
-        # 从环境变量加载配置
+        # 从配置字典加载配置
         self.log_level = self._config.get("level", "INFO")
         self.log_file = self._config.get("file", "ngo.log")
         self.max_file_size = self._config.get("max_file_size", 10 * 1024 * 1024)  # 10MB
@@ -177,7 +177,7 @@ class NGOLogger:
                 with self._handlers_lock:
                     for handler_name, handler in self._handlers.items():
                         # 创建处理器的深拷贝
-                        if isinstance(handler, logging.StreamHandler):
+                        if isinstance(handler, logging.StreamHandler) and not isinstance(handler, logging.handlers.RotatingFileHandler):
                             new_handler = logging.StreamHandler(sys.stdout)
                         elif isinstance(handler, logging.handlers.RotatingFileHandler):
                             new_handler = logging.handlers.RotatingFileHandler(
@@ -233,7 +233,7 @@ class NGOLogger:
                         with self._handlers_lock:
                             for handler_name, handler in self._handlers.items():
                                 # 创建处理器的深拷贝
-                                if isinstance(handler, logging.StreamHandler):
+                                if isinstance(handler, logging.StreamHandler) and not isinstance(handler, logging.handlers.RotatingFileHandler):
                                     new_handler = logging.StreamHandler(sys.stdout)
                                 elif isinstance(handler, logging.handlers.RotatingFileHandler):
                                     new_handler = logging.handlers.RotatingFileHandler(
