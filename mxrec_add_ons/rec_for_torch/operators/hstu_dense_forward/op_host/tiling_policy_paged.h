@@ -34,4 +34,4 @@ private:
 
 }
 
-#endif //TILING_POLICY_PAGED_H
+#endif // TILING_POLICY_PAGED_H

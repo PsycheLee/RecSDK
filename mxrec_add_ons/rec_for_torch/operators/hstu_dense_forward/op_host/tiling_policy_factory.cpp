@@ -68,7 +68,7 @@ LAYOUT_TYPE TilingPolicyFactory::ParseLayout(const char *layOutCStr)
         layout = LAYOUT_TYPE::NORMALV200;
     } else if (layoutStr == "jagged") {
         layout = LAYOUT_TYPE::JAGGED;
-    } else if(layoutStr == "paged") {
+    } else if (layoutStr == "paged") {
         layout = LAYOUT_TYPE::PAGED;
     } else {
         layout = LAYOUT_TYPE::INVALID;

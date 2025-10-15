@@ -15,10 +15,8 @@
 # limitations under the License.
 # ==============================================================================
 
-import subprocess
 import sysconfig
 
-import numpy as np
 import pytest
 from typing import Optional
 
@@ -92,7 +90,7 @@ def unpad_input_delta_q(padded_input, cu_seqlen_q, cu_seqlen_k, batch, seqlen):
         output.append(padded_input[i, act_seqlen_k - act_seqlen_q : act_seqlen_k, :])
     return torch.cat(output, dim=0)
 
-def generate_attn_mask(batch_size, num_heads, max_seq_len, max_seq_len_k):
+def generate_attn_mask(batch_size, num_heads, max_seq_len, max_seq_len_k, dtype):
     # 暂时等长计算
     mask = torch.randint(
             0, 2, (batch_size, num_heads, max_seq_len, max_seq_len_k),
@@ -384,6 +382,7 @@ def test_paged_hstu_attn_kernel(
     device = torch.npu.current_device()
 
     max_seq_len = max_new_history_seqlen + max_num_candidates
+    max_kvcache_history_seqlen = max_new_history_seqlen
 
     torch.arange(batch_size)
     #(values, new_hist_lens, lengths)
@@ -427,7 +426,7 @@ def test_paged_hstu_attn_kernel(
     max_seq_len_q = seqlen.max()
     max_seq_len_k = seqlen_k.max()
     #generate attn mask
-    mask = generate_attn_mask(batch_size, num_heads, max_seq_len_q, max_seq_len_k)
+    mask = generate_attn_mask(batch_size, num_heads, max_seq_len_q, max_seq_len_k, dtype)
 
     attn_out_golden = _hstu_paged_kv_attention(
         num_heads=num_heads,
@@ -439,9 +438,9 @@ def test_paged_hstu_attn_kernel(
         k=key,
         v=value,
         q_offsets=seqlen_offsets.npu(),
-        k_offsets=seq_offset_k.npu(),
+        k_offsets=seqlen_offsets_k.npu(),
         num_targets=num_candidates.npu(),
-        invalid_attn_mask=mask,
+        invalid_attn_mask=mask.npu(),
         upcast=False,
         kv_cache=kvcache_table,
         page_offsets=torch.tensor(
@@ -463,13 +462,13 @@ def test_paged_hstu_attn_kernel(
                                                  mask_type=MaskType.CUSTOM,
                                                  max_seq_len=max_seq_len_q,
                                                  max_seq_len_k=max_seq_len_k,
-                                                 silu_scale=1.0/max_seq_len_q,
+                                                 silu_scale=1.0 / max_seq_len_q,
                                                  seq_offset=seqlen_offsets.npu().to(torch.int64),
                                                  seq_offset_k=seqlen_offsets_k.npu().to(torch.int64),
                                                  seq_offset_t=num_candidates_offsets.npu().to(torch.int64),
-                                                 page_offsets=torch.tensor(kv_raw_metadata[1], dtype=torch.int64, device=device),
-                                                 page_ids=torch.tensor(kv_raw_metadata[0], dtype=torch.int64, device=device),
-                                                 last_page_len=torch.tensor(kv_raw_metadata[0], dtype=torch.int64, device=device),
+                                                 page_offsets=torch.tensor(kv_raw_metadata[1]).npu().to(torch.int64),
+                                                 page_ids=torch.tensor(kv_raw_metadata[0]).npu().to(torch.int64),
+                                                 last_page_len=torch.tensor(kv_raw_metadata[2]).npu().to(torch.int64),
                                                  num_target=num_candidates.npu().to(torch.int64))
     torch.npu.synchronize()
     output = attn_out_custom.cpu()

@@ -142,7 +142,8 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
     OPS_CHECK(kvCache == nullptr,
         OPS_LOG_E("Tiling Debug", "kvCache should not be nullptr."),
         return false);
-    auto page_size = context->GetInputShape(KV_CACHE_INDEX)->GetStorageShape().GetDim(DIM_2); // [page_num, 2, paged_size, num_head, head_dim]
+     // [page_num, 2, paged_size, num_head, head_dim]
+    auto page_size = context->GetInputShape(KV_CACHE_INDEX)->GetStorageShape().GetDim(DIM_2);
 
     auto q_offsets_len = context->GetInputShape(Q_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     auto k_offsets_len = context->GetInputShape(K_OFFSETS_INDEX)->GetStorageShape().GetDim(0);

@@ -149,7 +149,6 @@ public:
 
     __aicore__ inline void InitArgs(const Args &args, const HstuDenseForwardTilingData *__restrict tilingDataPtr)
     {
-        
         q = args.q;
         k = args.k;
         v = args.v;
@@ -215,7 +214,9 @@ public:
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
             oneBlockMidTransElem);
         // matmulcopy的参数配置
-        dataGt.SetGlobalBuffer(reinterpret_cast<__gm__ int32_t*>(workspace) + kvOffset + GetBlockIdx() * INT_ALIGN_NUM, INT_ALIGN_NUM);
+        dataGt.SetGlobalBuffer(
+            reinterpret_cast<__gm__ int32_t*>(workspace) + kvOffset + GetBlockIdx() * INT_ALIGN_NUM,
+            INT_ALIGN_NUM);
         // Ub
         vectorScoreUbBlockElem = VEC_PER_PROCESS * blockHeight / USE_QUEUE_NUM;
 
