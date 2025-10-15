@@ -29,9 +29,11 @@ from torch._dynamo.utils import dynamo_timed
 from torch._inductor.utils import InputType
 
 from ngo.utils.logger import get_logger
-from ..config import OptimizationConfigManager, get_global_optimization_config_manager
-from ..engine import OptimizationEngine
-from ..unified_registry import UnifiedRegistry, get_registry
+from ngo.core.config import OptimizationConfigManager, get_global_optimization_config_manager
+from ngo.core.engine import OptimizationEngine
+from ngo.core.unified_registry import UnifiedRegistry, get_registry, list_passes, list_patterns
+from ngo.passes.base import BasePass
+from ngo.patterns.base import BasePattern
 
 
 @dataclass
@@ -108,8 +110,6 @@ class NGOBackend:
 
     def _initialize_optimization_system(self) -> None:
         """初始化优化系统和配置管理"""
-        # 初始化引擎
-        self._engine.initialize()
 
         # 生成配置文件（如果不存在）
         if not self._config_manager.config_file.exists():
@@ -128,21 +128,20 @@ class NGOBackend:
 
         # 获取所有已注册的组件
         try:
-            passes = list(self._registry._pass_registrations.keys())
-            patterns = list(self._registry._pattern_registrations.keys())
+            passes = list_passes()
+            patterns = list_patterns()
             all_components = passes + patterns
         except Exception:
             all_components = {}
 
-        for component_name in all_components:
-            component = self._registry.get_component(component_name)
+        for component_info in all_components:
+            component = self._registry.get_component(component_info.name)
+            if component is None:
+                self._logger.warning(f"组件 {component_info.name} 未找到")
+                continue
 
             try:
                 if hasattr(component, "config") and hasattr(component, "metadata"):
-                    # 导入所需的类
-                    from ngo.passes.base import BasePass
-                    from ngo.patterns.base import BasePattern
-
                     # 检查是否是pass
                     if isinstance(component, BasePass):
                         self._config_manager.apply_pass_config(component)
@@ -248,7 +247,7 @@ class NGOBackend:
             if result.success:
                 return self.engine.context.graph_module
             else:
-                self._logger.warning("Optimization failed, using original graph")
+                self._logger.warning(f"Optimization failed, using original graph: {result.errors}")
                 return gm
 
         except Exception as e:
