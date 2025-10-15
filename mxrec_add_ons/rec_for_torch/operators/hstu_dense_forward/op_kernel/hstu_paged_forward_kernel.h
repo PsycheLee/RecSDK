@@ -466,7 +466,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::UpdateTaskInfo
         seqGlobalOffset = seqGlobalOffset + gap;
         headId = headId % this->headNum;
         this->FillTaskInfo(batchId, headId, seqGlobalOffset, taskId);
-        FillTaskInfoPaged(batchId, headId, seqGlobalOffset, taskId);
+        FillTaskInfoPaged(batchId, taskId);
     } else {
         this->computeTaskInfo[taskId].seqGlobalOffset = seqGlobalOffset + this->blockHeight;
 
@@ -506,7 +506,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::GetTaskInfo(ui
             uint32_t innerBlkId = sBlkId - offsetOfBlk;
             seqGlobalOffset = seqGlobalOffset + innerBlkId * this->blockHeight;
             this->FillTaskInfo(batchId, headId, seqGlobalOffset, 0);
-            FillTaskInfoPaged(batchId, headId, seqGlobalOffset, 0);
+            FillTaskInfoPaged(batchId, 0);
             return;
         }
 
