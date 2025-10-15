@@ -114,7 +114,7 @@ class CommonSubexpressionEliminationPass(BasePass):
             analysis_result.estimated_improvement = total_eliminations / max(1, len(list(graph_module.graph.nodes)))
 
         # Store analysis results for transformation phase
-        self._analysis_cache = {
+        analysis_result.analysis_cache = {
             'optimizable_expressions': optimizable_expressions,
             'total_nodes': len(list(graph_module.graph.nodes)),
             'graph_module': graph_module
@@ -133,7 +133,7 @@ class CommonSubexpressionEliminationPass(BasePass):
         Returns:
             TransformResult with transformation details
         """
-        if not hasattr(self, '_analysis_cache'):
+        if not analysis_result.analysis_cache:
             # Run analysis if not already done
             analysis_result = self.analyze(context)
             if not analysis_result.should_proceed:
@@ -143,8 +143,8 @@ class CommonSubexpressionEliminationPass(BasePass):
         if graph_module is None:
             return TransformResult(success=False, error_message="No GraphModule found in context")
 
-        optimizable_expressions = self._analysis_cache['optimizable_expressions']
-        original_node_count = self._analysis_cache['total_nodes']
+        optimizable_expressions = analysis_result.analysis_cache['optimizable_expressions'] if 'optimizable_expressions' in analysis_result.analysis_cache else {}
+        original_node_count = analysis_result.analysis_cache['total_nodes'] if 'total_nodes' in analysis_result.analysis_cache else 0
 
         if len(optimizable_expressions) == 0:
             return TransformResult(success=True, modified_graph=False)
