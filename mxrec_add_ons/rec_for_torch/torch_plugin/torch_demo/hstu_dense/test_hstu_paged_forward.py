@@ -92,36 +92,12 @@ def unpad_input_delta_q(padded_input, cu_seqlen_q, cu_seqlen_k, batch, seqlen):
         output.append(padded_input[i, act_seqlen_k - act_seqlen_q : act_seqlen_k, :])
     return torch.cat(output, dim=0)
 
-def generate_attn_mask(batch_size, num_heads, max_seq_len, max_kvdata_len, max_target_len, dtype, kv_raw_metadata,
-                       kvcache_page_size, num_candidates, seqlen):
+def generate_attn_mask(batch_size, num_heads, max_seq_len, max_kvdata_len):
     # 暂时等长计算
-    mask = torch.zeros(
-            (batch_size, num_heads, max_kvdata_len + max_target_len, max_kvdata_len + max_target_len),
+    mask = torch.randint(
+            0, 2, (batch_size, num_heads, max_seq_len, max_seq_len_k),
             dtype=dtype
         )
-    for seq_idx in range(batch_size):
-        qlen = seqlen[seq_idx].item()
-        cachelen = (
-            kv_raw_metadata[1][seq_idx + 1] - kv_raw_metadata[1][seq_idx] - 1
-        ) * kvcache_page_size + kv_raw_metadata[2][seq_idx]
-        num_cand = num_candidates[seq_idx].item()
-        seq_mask = torch.cat(
-            [
-                torch.tril(
-                    torch.ones((qlen, cachelen), dtype=torch.int32),
-                    diagonal=cachelen + num_cand - qlen,
-                ),
-                torch.cat(
-                    [
-                        torch.zeros((qlen - num_cand, num_cand), dtype=torch.int32),
-                        torch.eye(num_cand, dtype=torch.int32),
-                    ],
-                    dim=0,
-                ),
-            ],
-            dim=1,
-        )
-        mask[seq_idx, :, :qlen, : cachelen + num_cand].copy_(seq_mask.type(dtype)) # [batch_size, num_head, maxseqq, max_seqk]
     return mask
 
 def _hstu_attention_maybe_from_cache(
@@ -291,18 +267,25 @@ def get_offsets_from_lengths(lengths):
 
 
 def generate_kvdata_testcase(
-    max_seq_len: int, batch_size: int, num_heads: int, head_dim: int
+    max_seq_len: int, batch_size: int, num_heads: int, head_dim: int, is_prev_hist=False
 ):
-    lengths = torch.randint(
+    new_hist_lens = torch.randint(
         max_seq_len // 2, max_seq_len + 1, (batch_size,), dtype=torch.int32
     )
+    if (is_prev_hist):
+        prev_lengths = torch.randint(
+            1, max_seq_len + 1, (batch_size,), dtype=torch.int32
+        )
+    else:
+        prev_lengths = torch.zeors((batch_size,), dtype=torch.int32)
+    lengths = new_hist_lens + prev_lengths
     num_tokens = torch.sum(lengths).item()
     values = torch.randn(
         (2, num_tokens, num_heads, head_dim),
         dtype=torch.bfloat16,
         device=torch.npu.current_device(),
-    )
-    return (values, lengths)
+    ).uniform(-1, 1)
+    return (values, new_hist_lens, lengths)
 
 
 def setup_kvcache_testcase(
@@ -323,10 +306,10 @@ def setup_kvcache_testcase(
     kv_page_indices = list()
     kv_page_indptr = list([0])
     kv_last_page_len = list()
-
+    total_page_size = new_history_kv_lengths.sum() // page_size + batch_size
     if kvcache_table is None:
         kvcache_table = torch.zeros(
-            (2048, 2, page_size, kvcache_num_heads, kvcache_head_dim),
+            (total_page_size, 2, page_size, kvcache_num_heads, kvcache_head_dim),
             dtype=kvcache_dtype,
             device=torch.npu.current_device(),
         )
@@ -376,41 +359,42 @@ def setup_kvcache_testcase(
     return kvcache_table, (kv_page_indices, kv_page_indptr, kv_last_page_len)
 
 
-@pytest.mark.parametrize("batch_size", [1, 3, 16])
+@pytest.mark.parametrize("batch_size", [1, 32])
 @pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float32, torch.float16])
 @pytest.mark.parametrize(
-    "item_max_seqlen,max_num_candidates",
+    "max_new_history_seqlen_max,max_num_candidates",
     [
         (200, 25),
-        (500, 50),
         (750, 80),
-        (1000, 100),
+        (2048, 300),
     ],
 )
 @pytest.mark.parametrize("num_heads", [4, 8])
-@pytest.mark.parametrize("head_dim", [128, 256])
+@pytest.mark.parametrize("head_dim", [32, 128])
 @pytest.mark.parametrize("page_size", [32, 128, 256])
+@pytest.mark.parametrize("is_prev_hist", [True, False])
 def test_paged_hstu_attn_kernel(
     batch_size,
     dtype,
-    item_max_seqlen,
+    max_new_history_seqlen,
     max_num_candidates,
     num_heads,
     head_dim,
     page_size,
+    is_prev_hist
 ):
     device = torch.npu.current_device()
 
     kvcache_page_size = page_size
 
-    max_new_history_seqlen = item_max_seqlen * 2
     max_seq_len = max_new_history_seqlen + max_num_candidates
 
     max_kvcache_history_seqlen = max(1024, max_new_history_seqlen)
 
     torch.arange(batch_size)
-    kv_data, kvdata_seqlen = generate_kvdata_testcase(
-        max_kvcache_history_seqlen, batch_size, num_heads, head_dim
+    #(values, new_hist_lens, lengths)
+    kv_data, new_hist_lens, kvdata_seqlen = generate_kvdata_testcase(
+        max_kvcache_history_seqlen, batch_size, num_heads, head_dim, is_prev_hist=is_prev_hist
     )
     # kvcache_table[total_page_num, 2, page_size, num_head, head_dims]
     # kv_raw_metadata tuple(kv_page_indices, kv_page_num, kv_last_page_len)
@@ -440,11 +424,13 @@ def test_paged_hstu_attn_kernel(
 
     query = torch.randn(
         (num_tokens, num_heads, head_dim), dtype=dtype, device=device
-    )
-    key = torch.randn((num_tokens, num_heads, head_dim), dtype=dtype, device=device)
+    ).uniform(-1, 1)
+    key = torch.randn(
+        (num_tokens, num_heads, head_dim), dtype=dtype, device=device
+    ).uniform(-1, 1)
     value = torch.randn(
         (num_tokens, num_heads, head_dim), dtype=dtype, device=device
-    )
+    ).uniform(-1, 1)
 
     max_kvdata_len = kvdata_seqlen.max().item()
     max_target_len = num_candidates.max().item()
@@ -454,15 +440,17 @@ def test_paged_hstu_attn_kernel(
     #generate attn mask
     mask = generate_attn_mask(batch_size, num_heads, max_seq_len, max_kvdata_len, max_target_len, dtype, kv_raw_metadata,
                               kvcache_page_size, num_candidates, seqlen)
-    seqlen_offsets_k = num_candidates_offsets.npu() + kvdata_seqlen_offsets.npu()
-    max_seq_len_q = seqlen_offsets.max()
-    max_seq_len_k = seqlen_offsets_k.max()
+    seqlen_k = num_candidates.npu() + kvdata_seqlen.npu()
+    max_seq_len_q = seqlen.max()
+    max_seq_len_k = seqlen_k.max()
+    #generate attn mask
+    mask = generate_attn_mask(batch_size, num_heads, max_seq_len_q, max_seq_len_k)
     attn_out_golden = _hstu_paged_kv_attention(
         num_heads=num_heads,
         attention_dim=head_dim,
         linear_dim=head_dim,
         seqlen_q=max_seq_len_q,
-        seqlen_k=max_seq_len_q,
+        seqlen_k=max_seq_len_k,
         q=query,
         k=key,
         v=value,
@@ -493,16 +481,16 @@ def test_paged_hstu_attn_kernel(
                                                  max_seq_len=max_seq_len_q,
                                                  max_seq_len_k=max_seq_len_k,
                                                  silu_scale=1.0/max_seq_len_q,
-                                                 seq_offset=seqlen_offsets.npu(),
-                                                 seq_offset_k=seqlen_offsets_k.npu(),
-                                                 seq_offset_t=num_candidates_offsets.npu(),
-                                                 page_offsets=torch.tensor(kv_raw_metadata[1], dtype=torch.int32, device=device),
-                                                 page_ids=torch.Tensor(kv_raw_metadata[0], dtype=torch.int32, device=device),
-                                                 last_page_len=torch.Tensor(kv_raw_metadata[0], dtype=torch.int32, device=device),
-                                                 num_target=num_candidates.npu())
+                                                 seq_offset=seqlen_offsets.npu().to(torch.int64),
+                                                 seq_offset_k=seqlen_offsets_k.npu().to(torch.int64),
+                                                 seq_offset_t=num_candidates_offsets.npu().to(torch.int64),
+                                                 page_offsets=torch.tensor(kv_raw_metadata[1], dtype=torch.int64, device=device),
+                                                 page_ids=torch.Tensor(kv_raw_metadata[0], dtype=torch.int64, device=device),
+                                                 last_page_len=torch.Tensor(kv_raw_metadata[0], dtype=torch.int64, device=device),
+                                                 num_target=num_candidates.npu().to(torch.int64))
     torch.npu.synchronize()
-    output = attn_out_custom.attach.cpu()
-    golden = attn_out_golden.attach.cpu()
+    output = attn_out_custom.cpu()
+    golden = attn_out_golden.cpu()
     if dtype == torch.bfloat16:
             res = allclose(output, golden, 1e-2, 1e-2)
     elif dtype == torch.float16:
@@ -510,4 +498,13 @@ def test_paged_hstu_attn_kernel(
     else:
         res = allclose(output, golden, 1e-4, 1e-4)
     assert res
-                            
+
+if __name__ == "__main__":
+    test_paged_hstu_attn_kernel(batch_size=1,
+                                dtype=torch.float16,
+                                max_new_history_seqlen=32,
+                                max_num_candidates=1,
+                                num_heads=1,
+                                head_dim=16,
+                                page_size=32,
+                                is_prev_hist=True)        

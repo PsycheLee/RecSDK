@@ -56,6 +56,8 @@ struct JaggedTaskArgs {
     uint32_t kSeqId = 0;          // 该基本块所属Key 输入的第几个seq block 一个block是256条seq
     uint32_t actualSeqLen = 0;    // Q序列的基本块实际的序列长度
     uint32_t actualSeqLenK = 0;    // K序列的基本块实际的序列长度
+    uint32_t actualHistLen = 0;    // KV序列的历史序列长度
+    uint32_t actualNewHistLen = 0; // Q序列的历史序列长度
     uint32_t qSeqNum = 0;         // 该Batch下Qblock数
     uint32_t kSeqNum = 0;         // 该基本块在K轴需要乘多少次
     uint32_t transTaskId = 0;     // 该基本块转置任务的id
@@ -71,6 +73,7 @@ struct JaggedTaskArgs {
     int64_t kvOffset = 0;         // 该基本块的key value计算偏移
     int64_t ioOffset = 0;         // 该基本块的query attnOutput计算偏移
     int32_t deltaQK = 0;         // QK序列长度差
+    int32_t pageNum = 0;          // 该基本块存在kvcache中的page个数
 };
 
 template <typename qType, typename oType>
