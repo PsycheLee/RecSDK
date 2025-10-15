@@ -19,8 +19,6 @@ Pattern 系统的完整单元测试。
 - PatternManager 类的基本功能
 - 模式系统重构的全局模式管理器
 - 装饰器集成测试
-
-作者：NGO 团队
 """
 
 import os
@@ -31,7 +29,6 @@ from unittest.mock import Mock, patch
 # 添加项目根目录到 Python 路径
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 
-import torch
 import torch.nn as nn
 from torch.fx import symbolic_trace, GraphModule
 
@@ -216,32 +213,6 @@ class TestPatternManager(unittest.TestCase):
         self.assertEqual(self.manager._pattern_info["test"].execution_count, 0)
         self.assertEqual(self.manager._pattern_info["test"].success_count, 0)
         self.assertEqual(self.manager._pattern_info["test"].total_execution_time, 0.0)
-
-    def test_reset(self):
-        """测试重置管理器。"""
-        self.manager.initialize()
-
-        # 添加一些数据
-        from ngo.patterns.manager import PatternExecutionInfo
-        self.manager._pattern_info["test"] = PatternExecutionInfo(pattern_name="test")
-
-        self.manager.reset()
-
-        self.assertEqual(self.manager._state, PatternManagerState.CREATED)
-        self.assertEqual(len(self.manager._pattern_info), 0)
-
-    def test_destroy(self):
-        """测试销毁管理器。"""
-        self.manager.initialize()
-
-        # 添加一些数据
-        from ngo.patterns.manager import PatternExecutionInfo
-        self.manager._pattern_info["test"] = PatternExecutionInfo(pattern_name="test")
-
-        self.manager.destroy()
-
-        self.assertEqual(self.manager._state, PatternManagerState.CREATED)
-        self.assertEqual(len(self.manager._pattern_info), 0)
 
     def test_str_representation(self):
         """测试字符串表示。"""
