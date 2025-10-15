@@ -253,7 +253,8 @@ class PatternManager:
             self._logger.error(f"Pattern {pattern_id} execution failed: {e}")
             raise RuntimeError(f"Pattern execution failed: {e}") from e
         finally:
-            self._state = PatternManagerState.INITIALIZED
+            if self._state == PatternManagerState.RUNNING:
+              self._state = PatternManagerState.INITIALIZED
 
     def execute_all_patterns(
         self, graph_module: GraphModule, enabled_only: bool = True
@@ -283,9 +284,9 @@ class PatternManager:
             try:
                 pattern_results = self.execute_pattern(pattern_id, graph_module)
                 results[pattern_id] = pattern_results
-            except Exception as e:
-                self._logger.error(f"Failed to execute pattern {pattern_id}: {e}")
-                results[pattern_id] = []
+            except (RuntimeError, ValueError) as e:
+              self._logger.error(f"Failed to execute pattern {pattern_id}: {e}")
+              results[pattern_id] = []
 
         return results
 
