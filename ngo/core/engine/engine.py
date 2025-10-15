@@ -130,21 +130,6 @@ class OptimizationEngine:
                 / self._performance_metrics["total_executions"]
             )
 
-    def initialize(self) -> None:
-        """
-        初始化引擎和所有注册组件
-
-        Raises:
-            EngineError: 如果初始化失败
-        """
-        try:
-            self._logger.info("初始化优化引擎")
-            # 使用统一注册表，无需复杂的初始化逻辑
-            self._logger.info("引擎初始化完成")
-        except Exception as e:
-            self._logger.error(f"引擎初始化失败: {e}")
-            raise EngineError(f"引擎初始化失败: {e}")
-
     def execute(
         self,
         component_names: Optional[List[str]] = None,
@@ -249,6 +234,16 @@ class OptimizationEngine:
         except Exception as e:
             self._logger.error(f"引擎重置失败: {e}")
             raise EngineError(f"引擎重置失败: {e}")
+        
+    def _get_component_count(self) -> int:
+        """获取组件数量"""
+        try:
+            passes = len(self._registry.list_passes()) if hasattr(self._registry, 'list_passes') else 0
+            patterns = len(self._registry.list_patterns()) if hasattr(self._registry, 'list_patterns') else 0
+            component_count = passes + patterns
+        except Exception:
+            component_count = 0
+        return component_count
 
     def _collect_execution_metrics(self) -> Dict[str, Any]:
         """收集执行指标"""
@@ -268,43 +263,25 @@ class OptimizationEngine:
 
     def get_status(self) -> Dict[str, Any]:
         """获取引擎状态信息"""
-        try:
-            passes = len(self._registry.list_passes()) if hasattr(self._registry, 'list_passes') else 0
-            patterns = len(self._registry.list_patterns()) if hasattr(self._registry, 'list_patterns') else 0
-            component_count = passes + patterns
-        except Exception:
-            component_count = 0
 
         return {
             "total_executions": self._performance_metrics["total_executions"],
             "successful_executions": self._performance_metrics["successful_executions"],
             "failed_executions": self._performance_metrics["failed_executions"],
             "average_execution_time": self._performance_metrics["average_execution_time"],
-            "registry_components": component_count,
+            "registry_components": self._get_component_count(),
         }
 
     def __str__(self) -> str:
         """引擎字符串表示"""
-        try:
-            passes = len(self._registry.list_passes()) if hasattr(self._registry, 'list_passes') else 0
-            patterns = len(self._registry.list_patterns()) if hasattr(self._registry, 'list_patterns') else 0
-            component_count = passes + patterns
-        except Exception:
-            component_count = 0
 
-        return f"OptimizationEngine(组件数={component_count}, 执行次数={self._performance_metrics['total_executions']})"
+        return f"OptimizationEngine(组件数={self._get_component_count()}, 执行次数={self._performance_metrics['total_executions']})"
 
     def __repr__(self) -> str:
         """引擎详细字符串表示"""
-        try:
-            passes = len(self._registry.list_passes()) if hasattr(self._registry, 'list_passes') else 0
-            patterns = len(self._registry.list_patterns()) if hasattr(self._registry, 'list_patterns') else 0
-            component_count = passes + patterns
-        except Exception:
-            component_count = 0
 
         return (
-            f"OptimizationEngine(组件数={component_count}, "
+            f"OptimizationEngine(组件数={self._get_component_count()}, "
             f"执行次数={self._performance_metrics['total_executions']}, "
             f"成功率={self._performance_metrics['successful_executions']}/{self._performance_metrics['total_executions']})"
         )

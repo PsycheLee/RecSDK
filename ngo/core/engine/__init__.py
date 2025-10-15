@@ -27,8 +27,8 @@ from .engine import (
 )
 
 __all__ = [
-    "OptimizationEngine",
-    "ExecutionResult",
     "EngineError",
     "ExecutionError",
+    "ExecutionResult",
+    "OptimizationEngine",
 ]

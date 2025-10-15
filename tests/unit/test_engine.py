@@ -13,24 +13,25 @@
 # limitations under the License.
 
 """
-优化引擎的单元测试。
+Unit tests for optimization engine.
 
-测试简化的 OptimizationEngine 和 ExecutionResult 功能。
+Tests the simplified OptimizationEngine and ExecutionResult functionality.
 """
 
 from typing import Any
+from unittest.mock import Mock, patch
 
 from ngo.core.base import (
-    ComponentMetadata, OptimizerComponent
+    ComponentMetadata, ComponentPriority, OptimizerComponent
 )
 from ngo.core.engine import (
     EngineError, ExecutionError, ExecutionResult, OptimizationEngine
 )
-from ngo.core.unified_registry import UnifiedRegistry, clear_registry
+from ngo.core.unified_registry import UnifiedRegistry, get_registry, clear_registry
 
 
 class MockOptimizerComponent(OptimizerComponent):
-    """用于测试的模拟优化器组件。"""
+    """Mock optimizer component for testing."""
 
     def __init__(self, metadata: ComponentMetadata, **kwargs):
         super().__init__(metadata)
@@ -38,30 +39,30 @@ class MockOptimizerComponent(OptimizerComponent):
         self.should_fail = False
 
     def initialize(self) -> None:
-        """初始化组件。"""
+        """Initialize the component."""
         # 简单的初始化实现
         pass
 
     def execute(self, context) -> Any:
-        """执行组件。"""
+        """Execute the component."""
         if self.should_fail:
-            raise RuntimeError("模拟组件失败")
+            raise RuntimeError("Mock component failure")
         self.executed = True
         return {"success": True, "component": self.metadata.name}
 
     def _execute_impl(self, context) -> Any:
-        """组件执行的内部实现。"""
+        """Internal implementation of component execution."""
         if self.should_fail:
-            raise RuntimeError("模拟组件失败")
+            raise RuntimeError("Mock component failure")
         self.executed = True
         return {"success": True, "component": self.metadata.name}
 
 
 class TestExecutionResult:
-    """测试 ExecutionResult 功能。"""
+    """Test ExecutionResult functionality."""
 
-    def test_执行结果创建(self):
-        """测试执行结果创建。"""
+    def test_execution_result_creation(self):
+        """Test execution result creation."""
         result = ExecutionResult(
             success=True,
             execution_time=0.1,
@@ -74,25 +75,25 @@ class TestExecutionResult:
         assert len(result.errors) == 0
         assert len(result.warnings) == 0
 
-    def test_包含错误的执行结果(self):
-        """测试包含错误的执行结果。"""
+    def test_execution_result_with_errors(self):
+        """Test execution result with errors."""
         result = ExecutionResult(
             success=False,
             execution_time=0.2,
             components_executed=1,
-            errors=["组件失败"]
+            errors=["Component failed"]
         )
 
         assert result.success is False
         assert len(result.errors) == 1
-        assert "组件失败" in result.errors
+        assert "Component failed" in result.errors
 
 
 class TestOptimizationEngine:
-    """测试 OptimizationEngine 功能。"""
+    """Test OptimizationEngine functionality."""
 
-    def test_引擎初始化(self):
-        """测试引擎初始化。"""
+    def test_engine_initialization(self):
+        """Test engine initialization."""
         registry = UnifiedRegistry()
         engine = OptimizationEngine(registry)
 
@@ -100,26 +101,15 @@ class TestOptimizationEngine:
         assert engine.context is not None
         assert engine.performance_metrics["total_executions"] == 0
 
-    def test_使用默认注册器的引擎(self):
-        """测试使用默认注册器的引擎。"""
+    def test_engine_with_default_registry(self):
+        """Test engine with default registry."""
         engine = OptimizationEngine()
 
         assert engine.registry is not None
         assert isinstance(engine.registry, UnifiedRegistry)
 
-    def test_引擎初始化功能(self):
-        """测试引擎初始化功能。"""
-        engine = OptimizationEngine()
-
-        # 不应该抛出任何异常
-        engine.initialize()
-
-        # 测试性能指标
-        metrics = engine.performance_metrics
-        assert metrics["total_executions"] == 0
-
-    def test_引擎执行无组件(self):
-        """测试引擎执行无组件的情况。"""
+    def test_engine_execute_no_components(self):
+        """Test engine execution with no components."""
         # 清除全局注册表，然后创建干净的注册器
         clear_registry()
         engine = OptimizationEngine()
@@ -130,17 +120,17 @@ class TestOptimizationEngine:
         assert result.components_executed == 0
         assert result.execution_time > 0
 
-    def test_引擎执行模拟组件(self):
-        """测试引擎执行模拟组件。"""
-        # 创建模拟组件
+    def test_engine_execute_with_mock_component(self):
+        """Test engine execution with mock component."""
+        # Create mock component
         metadata = ComponentMetadata(
             name="test_component",
             version="1.0.0",
-            description="测试组件"
+            description="Test component"
         )
         mock_component = MockOptimizerComponent(metadata)
 
-        # 直接在注册表中注册组件
+        # Register component directly in registrations
         registry = UnifiedRegistry()
         from ngo.core.unified_registry import RegistrationInfo, RegistrationPhase
         registration_info = RegistrationInfo(
@@ -156,7 +146,7 @@ class TestOptimizationEngine:
         registry._registrations["test_component"] = registration_info
         registry._pass_registrations["test_component"] = registration_info
 
-        # 创建引擎并执行
+        # Create engine and execute
         engine = OptimizationEngine(registry)
         result = engine.execute(["test_component"])
 
@@ -164,18 +154,18 @@ class TestOptimizationEngine:
         assert result.components_executed == 1
         assert mock_component.executed is True
 
-    def test_引擎执行失败组件(self):
-        """测试引擎执行失败组件。"""
-        # 创建失败的模拟组件
+    def test_engine_execute_with_failing_component(self):
+        """Test engine execution with failing component."""
+        # Create failing mock component
         metadata = ComponentMetadata(
             name="failing_component",
             version="1.0.0",
-            description="失败的测试组件"
+            description="Failing test component"
         )
         mock_component = MockOptimizerComponent(metadata)
         mock_component.should_fail = True
 
-        # 直接在注册表中注册组件
+        # Register component directly in registrations
         registry = UnifiedRegistry()
         from ngo.core.unified_registry import RegistrationInfo, RegistrationPhase
         registration_info = RegistrationInfo(
@@ -191,17 +181,17 @@ class TestOptimizationEngine:
         registry._registrations["failing_component"] = registration_info
         registry._pass_registrations["failing_component"] = registration_info
 
-        # 创建引擎并执行
+        # Create engine and execute
         engine = OptimizationEngine(registry)
         result = engine.execute(["failing_component"])
 
         assert result.success is False
         assert result.components_executed == 0
         assert len(result.errors) == 1
-        assert "模拟组件失败" in result.errors[0]
+        assert "Mock component failure" in result.errors[0]
 
-    def test_引擎执行带配置(self):
-        """测试引擎执行带配置。"""
+    def test_engine_execute_with_config(self):
+        """Test engine execution with configuration."""
         # 清除全局注册表以避免其他测试的失败组件影响
         clear_registry()
         engine = OptimizationEngine()
@@ -210,24 +200,24 @@ class TestOptimizationEngine:
         result = engine.execute(config=config)
 
         assert result.success is True
-        # 检查配置是否已应用到上下文
+        # Check that config was applied to context
         assert engine.context.get_config("execution_config") == config
 
-    def test_引擎重置(self):
-        """测试引擎重置。"""
+    def test_engine_reset(self):
+        """Test engine reset."""
         engine = OptimizationEngine()
 
-        # 设置一些上下文数据
+        # Set some context data
         engine.context.set_data("test", "value")
 
-        # 重置引擎
+        # Reset engine
         engine.reset()
 
-        # 上下文应该被清空
+        # Context should be cleared
         assert engine.context.get_data("test") is None
 
-    def test_引擎获取状态(self):
-        """测试引擎状态。"""
+    def test_engine_get_status(self):
+        """Test engine status."""
         engine = OptimizationEngine()
 
         status = engine.get_status()
@@ -238,16 +228,16 @@ class TestOptimizationEngine:
         assert "average_execution_time" in status
         assert "registry_components" in status
 
-    def test_引擎字符串表示(self):
-        """测试引擎字符串表示。"""
+    def test_engine_str_representation(self):
+        """Test engine string representation."""
         engine = OptimizationEngine()
 
         str_repr = str(engine)
         assert "OptimizationEngine" in str_repr
         assert "组件数" in str_repr
 
-    def test_引擎repr(self):
-        """测试引擎 repr。"""
+    def test_engine_repr(self):
+        """Test engine repr."""
         engine = OptimizationEngine()
 
         repr_str = repr(engine)
@@ -256,13 +246,13 @@ class TestOptimizationEngine:
 
 
 class TestEnginePerformanceMetrics:
-    """测试引擎性能指标。"""
+    """Test engine performance metrics."""
 
-    def test_性能指标更新(self):
-        """测试性能指标更新。"""
+    def test_performance_metrics_update(self):
+        """Test performance metrics update."""
         engine = OptimizationEngine()
 
-        # 执行成功操作
+        # Execute successful operation
         result = ExecutionResult(
             success=True,
             execution_time=0.1,
@@ -277,11 +267,11 @@ class TestEnginePerformanceMetrics:
         assert metrics["total_execution_time"] == 0.1
         assert metrics["average_execution_time"] == 0.1
 
-    def test_失败的性能指标(self):
-        """测试失败的性能指标。"""
+    def test_performance_metrics_with_failure(self):
+        """Test performance metrics with failure."""
         engine = OptimizationEngine()
 
-        # 执行失败操作
+        # Execute failed operation
         result = ExecutionResult(
             success=False,
             execution_time=0.2,
@@ -296,11 +286,11 @@ class TestEnginePerformanceMetrics:
         assert metrics["total_execution_time"] == 0.2
         assert metrics["average_execution_time"] == 0.2
 
-    def test_性能指标平均值计算(self):
-        """测试平均执行时间计算。"""
+    def test_performance_metrics_average_calculation(self):
+        """Test average execution time calculation."""
         engine = OptimizationEngine()
 
-        # 执行多个操作
+        # Execute multiple operations
         for i in range(3):
             result = ExecutionResult(
                 success=True,
@@ -315,23 +305,23 @@ class TestEnginePerformanceMetrics:
 
 
 class TestEngineErrorHandling:
-    """测试引擎错误处理。"""
+    """Test engine error handling."""
 
-    def test_执行错误创建(self):
-        """测试 ExecutionError 创建。"""
-        error = ExecutionError("测试错误")
+    def test_execution_error_creation(self):
+        """Test ExecutionError creation."""
+        error = ExecutionError("Test error")
 
-        assert str(error) == "测试错误"
+        assert str(error) == "Test error"
         assert isinstance(error, EngineError)
 
-    def test_引擎错误创建(self):
-        """测试 EngineError 创建。"""
-        error = EngineError("测试引擎错误")
+    def test_engine_error_creation(self):
+        """Test EngineError creation."""
+        error = EngineError("Test engine error")
 
-        assert str(error) == "测试引擎错误"
+        assert str(error) == "Test engine error"
 
-    def test_收集执行指标(self):
-        """测试执行指标收集。"""
+    def test_collect_execution_metrics(self):
+        """Test execution metrics collection."""
         engine = OptimizationEngine()
 
         metrics = engine._collect_execution_metrics()
