@@ -104,8 +104,6 @@ class TestPassManager(unittest.TestCase):
         # 如果没有找到已知的 Pass，至少验证我们有一些 Pass
         if not any(name in known_passes for name in pass_names):
             self.assertGreater(len(pass_names), 0, "应该至少有一些已注册的 Pass")
-            # 记录实际的 Pass 名称用于调试
-            print(f"可用的 Pass: {pass_names}")
 
     def test_get_execution_order(self):
         """测试获取执行顺序。"""
@@ -118,8 +116,6 @@ class TestPassManager(unittest.TestCase):
         # 如果没有找到已知的 Pass，至少验证我们有一些 Pass
         if not any(name in known_passes for name in order):
             self.assertGreater(len(order), 0, "在执行顺序中应该至少有一些 Pass")
-            # 记录实际的执行顺序用于调试
-            print(f"可用的执行顺序: {order}")
 
     def test_execute_pass_not_found(self):
         """测试执行不存在的 Pass。"""
