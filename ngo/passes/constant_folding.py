@@ -106,7 +106,7 @@ class ConstantFoldingPass(BasePass):
             analysis_result.estimated_improvement = len(constant_expressions) / max(1, len(list(graph_module.graph.nodes)))
 
         # Store analysis results for transformation phase
-        self._analysis_cache = {
+        analysis_result.analysis_cache = {
             'constant_expressions': constant_expressions,
             'total_nodes': len(list(graph_module.graph.nodes)),
             'graph_module': graph_module
@@ -125,7 +125,7 @@ class ConstantFoldingPass(BasePass):
         Returns:
             TransformResult with transformation details
         """
-        if not hasattr(self, '_analysis_cache'):
+        if not analysis_result.analysis_cache:
             # Run analysis if not already done
             analysis_result = self.analyze(context)
             if not analysis_result.should_proceed:
@@ -135,8 +135,8 @@ class ConstantFoldingPass(BasePass):
         if graph_module is None:
             return TransformResult(success=False, error_message="No GraphModule found in context")
 
-        constant_expressions = self._analysis_cache['constant_expressions']
-        original_node_count = self._analysis_cache['total_nodes']
+        constant_expressions = analysis_result.analysis_cache['constant_expressions'] if 'constant_expressions' in analysis_result.analysis_cache else []
+        original_node_count = analysis_result.analysis_cache['total_nodes'] if 'total_nodes' in analysis_result.analysis_cache else 0
 
         if len(constant_expressions) == 0:
             return TransformResult(success=True, modified_graph=False)
@@ -232,8 +232,8 @@ class ConstantFoldingPass(BasePass):
                             'complexity': complexity,
                             'expression_type': self._get_expression_type(node)
                         })
-        except Exception:
-            pass
+        except Exception as e:
+            self.logger.warning(f"Error finding constant expressions: {e}")
 
         return constant_expressions
 
@@ -280,7 +280,8 @@ class ConstantFoldingPass(BasePass):
 
             return False
 
-        except Exception:
+        except Exception as e:
+            self.logger.warning(f"Error checking if value is constant: {e}")
             return False
 
     def _calculate_expression_complexity(self, node: Any) -> int:
@@ -315,7 +316,8 @@ class ConstantFoldingPass(BasePass):
                 else:
                     return 'other'
             return 'unknown'
-        except Exception:
+        except Exception as e:
+            self.logger.warning(f"Error getting expression type: {e}")
             return 'unknown'
 
     def _fold_constant_expressions(self, graph_module: Any, constant_expressions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -397,7 +399,8 @@ class ConstantFoldingPass(BasePass):
 
             return None
 
-        except Exception:
+        except Exception as e:
+            self.logger.warning(f"Error evaluating constant expression: {e}")
             return None
 
     def _replace_node_with_constant(self, graph_module: Any, node: Any, constant_value: Any) -> bool:
