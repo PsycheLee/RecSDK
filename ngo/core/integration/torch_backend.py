@@ -132,7 +132,7 @@ class NGOBackend:
             patterns = list_patterns()
             all_components = passes + patterns
         except Exception:
-            all_components = {}
+            all_components = []
 
         for component_info in all_components:
             component = self._registry.get_component(component_info.name)
