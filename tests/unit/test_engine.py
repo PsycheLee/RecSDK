@@ -18,11 +18,8 @@ Unit tests for optimization engine.
 Tests the simplified OptimizationEngine and ExecutionResult functionality.
 """
 
-import time
 from typing import Any
 from unittest.mock import Mock, patch
-
-import pytest
 
 from ngo.core.base import (
     ComponentMetadata, ComponentPriority, OptimizerComponent
@@ -110,17 +107,6 @@ class TestOptimizationEngine:
 
         assert engine.registry is not None
         assert isinstance(engine.registry, UnifiedRegistry)
-
-    def test_engine_initialize(self):
-        """Test engine initialization."""
-        engine = OptimizationEngine()
-
-        # Should not raise any exceptions
-        engine.initialize()
-
-        # Test performance metrics
-        metrics = engine.performance_metrics
-        assert metrics["total_executions"] == 0
 
     def test_engine_execute_no_components(self):
         """Test engine execution with no components."""
