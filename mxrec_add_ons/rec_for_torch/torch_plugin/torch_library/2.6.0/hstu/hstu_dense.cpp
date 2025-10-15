@@ -37,7 +37,7 @@ at::Tensor hstu_dense_forward_impl_npu(
     TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "maxSeqLen check failed");
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
 
-    auto attnOutput = at::empty_like(denseQ);
+    auto attnOutput = at::zeros_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
     const auto _acSeqOffset = at::Tensor();
@@ -114,16 +114,16 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
 
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
-    auto qGradOutput = at::empty_like(denseQ);
-    auto kGradOutput = at::empty_like(denseK);
-    auto vGradOutput = at::empty_like(denseV);
+    auto qGradOutput = at::zeros_like(denseQ);
+    auto kGradOutput = at::zeros_like(denseK);
+    auto vGradOutput = at::zeros_like(denseV);
 
     at::Tensor attnBiasGradOutput;
     if (denseAttnBias.defined()) {
-        attnBiasGradOutput = at::empty_like(denseAttnBias);
+        attnBiasGradOutput = at::zeros_like(denseAttnBias);
     } else {
         auto biasGradSeqLen = (seqLen + 256 - 1) / 256 * 256;  // get 256 bit aligned biasGrad space
-        attnBiasGradOutput = at::empty({batchSize, headNum, biasGradSeqLen, biasGradSeqLen},
+        attnBiasGradOutput = at::zeros({batchSize, headNum, biasGradSeqLen, biasGradSeqLen},
                                        at::device(denseGrad.device()).dtype(denseGrad.dtype()));
     }
     auto _acSeqOffset = at::Tensor();
