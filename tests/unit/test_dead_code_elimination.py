@@ -130,10 +130,6 @@ class TestDeadCodeEliminationFX(unittest.TestCase):
         # 创建 GraphModule
         graph_module = torch.fx.symbolic_trace(model)
 
-        # 计算原始节点数
-        original_nodes = list(graph_module.graph.nodes)
-        original_count = len(original_nodes)
-
         # 使用 GraphModule 设置上下文
         self.context.graph_module = graph_module
         self.context.data = {'graph_module': graph_module}

@@ -26,7 +26,6 @@
 """
 
 from collections import deque
-from datetime import datetime
 from typing import Any, Dict, List, Optional, Set
 
 from ngo.utils.logger import get_logger
@@ -111,7 +110,7 @@ class DeadCodeEliminationPass(BasePass):
             analysis_result.estimated_improvement = len(removable_nodes) / len(all_nodes) if all_nodes else 0.0
 
         # Store analysis results for transformation phase
-        self._analysis_cache = {
+        analysis_result.cache = {
             'removable_nodes': removable_nodes,
             'reachable_nodes': reachable_nodes,
             'total_nodes': len(all_nodes),
@@ -131,7 +130,7 @@ class DeadCodeEliminationPass(BasePass):
         Returns:
             TransformResult with transformation details
         """
-        if not hasattr(self, '_analysis_cache'):
+        if not analysis_result.cache:
             # Run analysis if not already done
             analysis_result = self.analyze(context)
             if not analysis_result.should_proceed:
@@ -141,8 +140,11 @@ class DeadCodeEliminationPass(BasePass):
         if graph_module is None:
             return TransformResult(success=False, error_message="No GraphModule found in context")
 
-        removable_nodes = self._analysis_cache['removable_nodes']
-        original_node_count = self._analysis_cache['total_nodes']
+        if not analysis_result.cache:
+            return TransformResult(success=False, error_message="No analysis result found in cache")
+        
+        removable_nodes = analysis_result.cache['removable_nodes'] if 'removable_nodes' in analysis_result.cache else set()
+        original_node_count = analysis_result.cache['total_nodes'] if 'total_nodes' in analysis_result.cache else 0
 
         if len(removable_nodes) == 0:
             return TransformResult(success=True, modified_graph=False)
