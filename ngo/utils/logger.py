@@ -91,7 +91,6 @@ class NGOLogger:
                 if not self._initialized:
                     self._initialized = True
                     self._config = {}
-                    self._instance_id = str(uuid.uuid4())[:8]  # 实例ID，用于调试
                     self._load_config()
                     self._setup_root_logger()
 
@@ -177,21 +176,25 @@ class NGOLogger:
                 with self._handlers_lock:
                     for handler_name, handler in self._handlers.items():
                         # 创建处理器的深拷贝
-                        if isinstance(handler, logging.StreamHandler) and not isinstance(handler, logging.handlers.RotatingFileHandler):
-                            new_handler = logging.StreamHandler(sys.stdout)
-                        elif isinstance(handler, logging.handlers.RotatingFileHandler):
-                            new_handler = logging.handlers.RotatingFileHandler(
-                                handler.baseFilename,
-                                maxBytes=handler.maxBytes,
-                                backupCount=handler.backupCount,
-                                encoding=handler.encoding,
-                            )
-                        else:
-                            continue
-
-                        new_handler.setLevel(handler.level)
-                        new_handler.setFormatter(handler.formatter)
-                        logger.addHandler(new_handler)
+                        try:
+                            if isinstance(handler, logging.StreamHandler) and not isinstance(handler, logging.handlers.RotatingFileHandler):
+                                new_handler = logging.StreamHandler(sys.stdout)
+                            elif isinstance(handler, logging.handlers.RotatingFileHandler):
+                                new_handler = logging.handlers.RotatingFileHandler(
+                                    handler.baseFilename,
+                                    maxBytes=handler.maxBytes,
+                                    backupCount=handler.backupCount,
+                                    encoding=handler.encoding,
+                                )
+                            else:
+                                logging.warning(f"Unsupported handler type: {type(handler)}")
+                                continue
+                            # 设置处理器属性
+                            new_handler.setLevel(handler.level)
+                            new_handler.setFormatter(handler.formatter)
+                            logger.addHandler(new_handler)
+                        except Exception as e:
+                            logging.error(f"Failed to create handler: {e}")
 
                 # 禁止向上传播
                 logger.propagate = False
