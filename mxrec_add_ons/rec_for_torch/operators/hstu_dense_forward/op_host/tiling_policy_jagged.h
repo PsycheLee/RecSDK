@@ -25,9 +25,9 @@ class TilingPolicyJagged : public TilingPolicy {
 private:
     bool TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
 
-    bool TilingCore(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling) override;
+    bool TilingCore(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
 
-    bool TilingKeySet(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling) override;
+    bool TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
 };
 
 }

@@ -16,10 +16,9 @@
 # ==============================================================================
 
 import sysconfig
-
-import pytest
 from typing import Optional
 
+import pytest
 import torch
 import torch.nn.functional as F
 
@@ -31,7 +30,7 @@ torch.npu.config.allow_internal_format = False
 
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
-DEVICEID="npu:1"
+DEVICEID = "npu:1"
 torch.npu.set_device(DEVICEID)
 
 
@@ -90,13 +89,15 @@ def unpad_input_delta_q(padded_input, cu_seqlen_q, cu_seqlen_k, batch, seqlen):
         output.append(padded_input[i, act_seqlen_k - act_seqlen_q : act_seqlen_k, :])
     return torch.cat(output, dim=0)
 
+
 def generate_attn_mask(batch_size, num_heads, max_seq_len, max_seq_len_k, dtype):
-    # 暂时等长计算
+    # 暂时随机生成，内置mask待适配
     mask = torch.randint(
             0, 2, (batch_size, num_heads, max_seq_len, max_seq_len_k),
             dtype=dtype
         )
     return mask
+
 
 def _hstu_attention_maybe_from_cache(
     num_heads: int,
@@ -265,17 +266,15 @@ def get_offsets_from_lengths(lengths):
 
 
 def generate_kvdata_testcase(
-    max_seq_len: int, batch_size: int, num_heads: int, head_dim: int, is_prev_hist=False
+    max_seq_len: int, batch_size: int, num_heads: int, head_dim: int, is_prev_hist: bool = False
 ):
     new_hist_lens = torch.randint(
         max_seq_len // 2, max_seq_len + 1, (batch_size,), dtype=torch.int32
     )
-    if (is_prev_hist):
-        prev_lengths = torch.randint(
+    prev_lengths = torch.randint(
             1, max_seq_len + 1, (batch_size,), dtype=torch.int32
-        )
-    else:
-        prev_lengths = torch.zeros((batch_size,), dtype=torch.int32)
+        ) * int(is_prev_hist)
+
     lengths = new_hist_lens + prev_lengths
     num_tokens = torch.sum(lengths).item()
     values = torch.randn(
@@ -384,7 +383,6 @@ def test_paged_hstu_attn_kernel(
     max_seq_len = max_new_history_seqlen + max_num_candidates
     max_kvcache_history_seqlen = max_new_history_seqlen
 
-    torch.arange(batch_size)
     #(values, new_hist_lens, lengths)
     kv_data, new_hist_lens, kvdata_seqlen = generate_kvdata_testcase(
         max_kvcache_history_seqlen, batch_size, num_heads, head_dim, is_prev_hist=is_prev_hist
