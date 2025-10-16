@@ -11,6 +11,7 @@ import os
 import sysconfig
 
 import torch
+import torchrec
 
 from hybrid_torchrec.modules.hash_embeddingbag import (
     HashEmbeddingBagCollection,
@@ -18,7 +19,10 @@ from hybrid_torchrec.modules.hash_embeddingbag import (
     HybridHashTable,
 )
 
-__all__ = ["HashEmbeddingBagCollection", "HashEmbeddingBagConfig"]
+#
+IS_TORCH_REC_120 = str(torchrec.__version__).startswith("1.2.0")
+
+__all__ = ["HashEmbeddingBagCollection", "HashEmbeddingBagConfig", IS_TORCH_REC_120]
 
 try:
     torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
