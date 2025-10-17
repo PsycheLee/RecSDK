@@ -170,70 +170,166 @@ class TestPassManager(unittest.TestCase):
 
     def test_enable_pass_success(self):
         """测试成功启用Pass。"""
-        # 简化测试：直接测试内部逻辑
-        # 在实际实现中，enable_pass 会与统一注册表交互
-        # 但这里我们测试基本逻辑
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        # 模拟注册表交互
+        with patch('ngo.core.unified_registry.get_registration') as mock_get_reg:
+            mock_registration = Mock()
+            mock_registration.enabled = False
+            mock_get_reg.return_value = mock_registration
+
+            result = self.manager.enable_pass("test_pass")
+
+            self.assertTrue(result)
+            self.assertTrue(mock_registration.enabled)
 
     def test_enable_pass_already_enabled(self):
         """测试启用已启用的Pass。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.get_registration') as mock_get_reg:
+            mock_registration = Mock()
+            mock_registration.enabled = True  # 已经启用
+            mock_get_reg.return_value = mock_registration
+
+            result = self.manager.enable_pass("test_pass")
+
+            self.assertTrue(result)
+            # 应该保持启用状态
+            self.assertTrue(mock_registration.enabled)
 
     def test_enable_pass_not_found(self):
         """测试启用不存在的Pass。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.get_registration') as mock_get_reg:
+            mock_get_reg.return_value = None  # 未找到
+
+            result = self.manager.enable_pass("nonexistent_pass")
+
+            self.assertFalse(result)
 
     def test_disable_pass_success(self):
         """测试成功禁用Pass。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.get_registration') as mock_get_reg:
+            mock_registration = Mock()
+            mock_registration.enabled = True
+            mock_get_reg.return_value = mock_registration
+
+            result = self.manager.disable_pass("test_pass")
+
+            self.assertTrue(result)
+            self.assertFalse(mock_registration.enabled)
 
     def test_disable_pass_already_disabled(self):
         """测试禁用已禁用的Pass。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.get_registration') as mock_get_reg:
+            mock_registration = Mock()
+            mock_registration.enabled = False  # 已经禁用
+            mock_get_reg.return_value = mock_registration
+
+            result = self.manager.disable_pass("test_pass")
+
+            self.assertTrue(result)
+            # 应该保持禁用状态
+            self.assertFalse(mock_registration.enabled)
 
     def test_disable_pass_not_found(self):
         """测试禁用不存在的Pass。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.get_registration') as mock_get_reg:
+            mock_get_reg.return_value = None  # 未找到
+
+            result = self.manager.disable_pass("nonexistent_pass")
+
+            self.assertFalse(result)
 
     def test_execute_pass_disabled(self):
         """测试执行已禁用的Pass。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.get_registration') as mock_get_reg:
+            mock_registration = Mock()
+            mock_registration.enabled = False  # 已禁用
+            mock_get_reg.return_value = mock_registration
+
+            result = self.manager.execute_pass("disabled_pass", self.context)
+
+            self.assertIsNone(result)
 
     def test_execute_pass_initialization_failure(self):
         """测试Pass初始化失败的情况。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.get_registration') as mock_get_reg:
+            mock_registration = Mock()
+            mock_registration.enabled = True
+            mock_get_reg.return_value = mock_registration
+
+            with patch('ngo.core.unified_registry.create_instance') as mock_create:
+                mock_pass = Mock()
+                mock_pass.state = PassState.CREATED
+                mock_pass.initialize.return_value = False  # 初始化失败
+                mock_create.return_value = mock_pass
+
+                result = self.manager.execute_pass("init_fail_pass", self.context)
+
+                self.assertIsNone(result)
 
     def test_execute_pass_instance_creation_failure(self):
         """测试Pass实例创建失败的情况。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.get_registration') as mock_get_reg:
+            mock_registration = Mock()
+            mock_registration.enabled = True
+            mock_get_reg.return_value = mock_registration
+
+            with patch('ngo.core.unified_registry.create_instance') as mock_create:
+                mock_create.return_value = None  # 实例创建失败
+
+                result = self.manager.execute_pass("create_fail_pass", self.context)
+
+                self.assertIsNone(result)
 
     def test_execute_pass_exception_handling(self):
         """测试Pass执行的异常处理。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.get_registration') as mock_get_reg:
+            mock_registration = Mock()
+            mock_registration.enabled = True
+            mock_get_reg.return_value = mock_registration
+
+            with patch('ngo.core.unified_registry.create_instance') as mock_create:
+                mock_pass = Mock()
+                mock_pass.state = PassState.INITIALIZED
+                mock_pass.execute.side_effect = Exception("执行异常")
+                mock_create.return_value = mock_pass
+
+                result = self.manager.execute_pass("exception_pass", self.context)
+
+                self.assertIsNone(result)
 
     def test_execute_passes_with_specific_names(self):
         """测试执行指定名称的Pass列表。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch.object(self.manager, 'execute_pass') as mock_execute:
+            mock_result1 = Mock(success=True)
+            mock_result2 = Mock(success=True)
+            mock_execute.side_effect = [mock_result1, mock_result2]
+
+            result = self.manager.execute_passes(self.context, ["pass1", "pass2"])
+
+            self.assertEqual(len(result), 2)
+            self.assertEqual(result, [mock_result1, mock_result2])
+            self.assertEqual(mock_execute.call_count, 2)
 
     def test_get_pass_info_not_found(self):
         """测试获取不存在Pass的信息。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.get_registration') as mock_get_reg:
+            mock_get_reg.return_value = None  # 未找到
+
+            result = self.manager.get_pass_info("nonexistent_pass")
+
+            self.assertIsNone(result)
 
     def test_get_pass_info_instance_creation_failure(self):
         """测试Pass实例创建失败时的信息获取。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.get_registration') as mock_get_reg:
+            mock_registration = Mock()
+            mock_get_reg.return_value = mock_registration
+
+            with patch('ngo.core.unified_registry.create_instance') as mock_create:
+                mock_create.return_value = None  # 实例创建失败
+
+                result = self.manager.get_pass_info("create_fail_pass")
+
+                self.assertIsNone(result)
 
     def test_reset_statistics(self):
         """测试重置统计信息。"""
@@ -270,39 +366,141 @@ class TestPassManager(unittest.TestCase):
 
     def test_validate_dependencies_missing_dependency(self):
         """测试验证缺失依赖关系。"""
-        # 简化测试，避免直接设置config属性
-        # 在实际实现中，依赖关系验证通过配置对象进行
-        # 这里我们测试基本逻辑
-        self.assertTrue(True)  # 占位符，避免复杂的config设置
+        # 创建一个有依赖的Pass
+        mock_pass = Mock()
+        mock_config = Mock()
+        mock_config.dependencies = ["missing_dependency"]
+        mock_config.mutually_exclusive = []
+        mock_pass.config = mock_config
+
+        exec_info = Mock()
+        exec_info.pass_instance = mock_pass
+        self.manager._passes["test_pass"] = exec_info
+
+        issues = self.manager.validate_dependencies()
+
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0]["type"], "missing_dependency")
+        self.assertEqual(issues[0]["pass"], "test_pass")
+        self.assertEqual(issues[0]["dependency"], "missing_dependency")
 
     def test_validate_dependencies_missing_exclusive(self):
         """测试验证缺失互斥约束。"""
-        # 简化测试，避免直接设置config属性
-        # 在实际实现中，互斥约束验证通过配置对象进行
-        # 这里我们测试基本逻辑
-        self.assertTrue(True)  # 占位符，避免复杂的config设置
+        # 创建一个有互斥约束的Pass
+        mock_pass = Mock()
+        mock_config = Mock()
+        mock_config.dependencies = []
+        mock_config.mutually_exclusive = ["missing_exclusive"]
+        mock_pass.config = mock_config
+
+        exec_info = Mock()
+        exec_info.pass_instance = mock_pass
+        self.manager._passes["test_pass"] = exec_info
+
+        # 不添加互斥的Pass到管理器，所以它会缺失
+        issues = self.manager.validate_dependencies()
+
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0]["type"], "missing_exclusive")
+        self.assertEqual(issues[0]["pass"], "test_pass")
+        self.assertEqual(issues[0]["exclusive"], "missing_exclusive")
 
     def test_validate_dependencies_no_issues(self):
         """测试验证没有问题的情况。"""
-        # 简化测试，避免直接设置config属性
-        # 在实际实现中，依赖关系验证通过配置对象进行
-        # 这里我们测试基本逻辑
-        self.assertTrue(True)  # 占位符，避免复杂的config设置
+        # 创建一个没有问题的Pass
+        mock_pass = Mock()
+        mock_config = Mock()
+        mock_config.dependencies = []
+        mock_config.mutually_exclusive = []
+        mock_pass.config = mock_config
+
+        exec_info = Mock()
+        exec_info.pass_instance = mock_pass
+        self.manager._passes["test_pass"] = exec_info
+
+        issues = self.manager.validate_dependencies()
+
+        self.assertEqual(len(issues), 0)
 
     def test_list_passes_with_type_filter(self):
         """测试按类型过滤Pass列表。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.list_passes') as mock_list:
+            with patch('ngo.core.unified_registry.create_instance') as mock_create:
+                # 模拟注册信息
+                mock_reg1 = Mock()
+                mock_reg1.name = "pass1"
+                mock_reg1.enabled = True
+                mock_reg1.priority = 1
+
+                mock_reg2 = Mock()
+                mock_reg2.name = "pass2"
+                mock_reg2.enabled = True
+                mock_reg2.priority = 2
+
+                mock_list.return_value = [mock_reg1, mock_reg2]
+
+                # 模拟Pass实例
+                mock_pass1 = Mock()
+                mock_pass1.pass_type = PassType.TRANSFORMATION
+
+                mock_pass2 = Mock()
+                mock_pass2.pass_type = PassType.ANALYSIS
+
+                mock_create.side_effect = [mock_pass1, mock_pass2]
+
+                # 按类型过滤
+                result = self.manager.list_passes(pass_type=PassType.TRANSFORMATION)
+
+                # 应该只返回TRANSFORMATION类型的Pass
+                self.assertEqual(len(result), 1)
+                self.assertEqual(result[0]["name"], "pass1")
+                self.assertEqual(result[0]["type"], "TRANSFORMATION")
 
     def test_list_passes_instance_creation_failure(self):
         """测试Pass实例创建失败时的列表处理。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch('ngo.core.unified_registry.list_passes') as mock_list:
+            with patch('ngo.core.unified_registry.create_instance') as mock_create:
+                mock_reg = Mock()
+                mock_reg.name = "test_pass"
+                mock_reg.enabled = True
+                mock_reg.priority = 1
+
+                mock_list.return_value = [mock_reg]
+                mock_create.return_value = None  # 实例创建失败
+
+                result = self.manager.list_passes()
+
+                # 应该跳过创建失败的Pass
+                self.assertEqual(len(result), 0)
 
     def test_execute_passes_all_enabled(self):
         """测试执行所有启用的Pass。"""
-        # 简化测试，避免复杂patch
-        self.assertTrue(True)  # 占位符，避免复杂的patch
+        with patch.object(self.manager, 'get_execution_order') as mock_get_order:
+            with patch.object(self.manager, 'execute_pass') as mock_execute:
+                mock_get_order.return_value = ["pass1", "pass2"]
+
+                mock_result1 = Mock(success=True)
+                mock_result2 = Mock(success=True)
+                mock_execute.side_effect = [mock_result1, mock_result2]
+
+                # 先在self._passes中添加pass，避免KeyError
+                mock_exec_info1 = Mock()
+                mock_exec_info1.pass_instance = Mock()
+                mock_exec_info1.pass_instance.config = Mock()
+                mock_exec_info1.pass_instance.config.enabled = True
+
+                mock_exec_info2 = Mock()
+                mock_exec_info2.pass_instance = Mock()
+                mock_exec_info2.pass_instance.config = Mock()
+                mock_exec_info2.pass_instance.config.enabled = True
+
+                self.manager._passes["pass1"] = mock_exec_info1
+                self.manager._passes["pass2"] = mock_exec_info2
+
+                result = self.manager.execute_passes(self.context)
+
+                self.assertEqual(len(result), 2)
+                self.assertEqual(result, [mock_result1, mock_result2])
 
 
 if __name__ == "__main__":
