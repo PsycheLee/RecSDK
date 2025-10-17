@@ -28,12 +28,12 @@ template <typename qType, typename oType>
 class HstuDenseForwardPagedKernel : public HstuDenseForwardJaggedKernel<qType, oType> {
 public:
     __aicore__ inline HstuDenseForwardPagedKernel() {}
+    __aicore__ inline void Compute(const HstuDenseForwardTilingData* __restrict tilingDataPtr);
     __aicore__ inline void Init(const Args &args, const HstuDenseForwardTilingData *__restrict tilingDataPtr,
         TPipe *pipePtr);
     __aicore__ inline void ComputeAllBlock();
     __aicore__ inline void ComputeSvMatmul(uint32_t taskId);
     __aicore__ inline void ComputeQkMatmul(uint32_t taskId);
-    __aicore__ inline void Compute(const HstuDenseForwardTilingData *__restrict tilingDataPtr);
 private:
     __aicore__ inline void InitPagedArgs(const Args &args,
                                          const HstuDenseForwardTilingData *__restrict tilingDataPtr,
@@ -72,6 +72,18 @@ private:
     TQueBind<TPosition::VECIN, TPosition::VECOUT, USE_QUEUE_NUM> queKv;
     uint32_t kvLtUbSize = KVUBSIZE;
 };
+
+template <typename qType, typename oType>
+__aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::Compute(
+    const HstuDenseForwardTilingData* __restrict tilingDataPtr)
+{
+    int ret = this->PreInit(tilingDataPtr);
+    if (ret == -1) {
+        return; // no task
+    }
+    ComputeAllBlock();
+}
+
 
 template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::Init(
@@ -131,7 +143,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopyFromKvCach
 
     uint32_t batchId = this->computeTaskInfo[taskId].batchId;
     uint32_t totalPageNum = this->computeTaskInfo[taskId].pageNum;
-    uint32_t lastPageIdx = pageOffsetGt.GetValue(batchId) - 1;
+    uint32_t lastPageIdx = pageOffsetGt.GetValue(batchId + 1) - 1;
     uint32_t lastPageLen = lastPageLenGt.GetValue(batchId);
 
     for (uint32_t i = 0; i < pageNum; i++) {
@@ -225,7 +237,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::FetchKvMayFrom
         uint32_t taskOffset = taskId * this->blockHeight * this->headDim;
         auto diffHistLen = this->computeTaskInfo[taskId].actualHistLen - this->computeTaskInfo[taskId].actualNewHistLen;
         auto inputkvStart = seqLenStart - diffHistLen;
-        uint32_t offset = this->computeTaskInfo[taskId].batchOffset * this->headDim * this->headNum + \
+        int64_t offset = this->computeTaskInfo[taskId].batchOffset * this->headDim * this->headNum + \
                           inputkvStart * this->headNum * this->headDim + \
                           this->computeTaskInfo[taskId].headId * this->headDim;
         CopySeqFromGT(midkGt[taskOffset], this->kGt[offset], computeLen);

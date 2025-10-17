@@ -114,8 +114,8 @@ bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::Hstu
 bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
 {
     // paged_ids、page_offsets、为空
-    auto pagedIds = context->GetOptionalInputTensor(INPUT_INDEX_T::PAGED_IDS_INDEX);
-    auto pagedOffset = context->GetOptionalInputTensor(INPUT_INDEX_T::PAGED_OFFSETS_INDEX);
+    auto pagedIds = context->GetOptionalInputTensor(INPUT_INDEX_T::PAGE_IDS_INDEX);
+    auto pagedOffset = context->GetOptionalInputTensor(INPUT_INDEX_T::PAGE_OFFSETS_INDEX);
     auto lastPageLen = context->GetOptionalInputTensor(INPUT_INDEX_T::LAST_PAGE_LEN_INDEX);
     OPS_CHECK(pagedIds == nullptr || pagedOffset == nullptr || lastPageLen == nullptr,
         OPS_LOG_E("Tiling Debug", "pagedIds, pagedOffset and lastPageLen should not be nullptr."),
@@ -130,10 +130,6 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
     OPS_LOG_E_IF_NULL("q_offsets shape", context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX), return false);
     OPS_LOG_E_IF_NULL("k_offsets shape", context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_K_INDEX), return false);
     OPS_LOG_E_IF_NULL("t_offsets shape", context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_T_INDEX), return false);
-    
-    OPS_CHECK(kvCache == nullptr,
-        OPS_LOG_E("Tiling Debug", "kvCache should not be nullptr."),
-        return false);
 
     // [page_num, 2, paged_size, num_head, head_dim]
     auto pageSize = context->GetInputShape(INPUT_INDEX_T::KV_CACHE_INDEX)->GetStorageShape().GetDim(DIM_2);
@@ -142,8 +138,7 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
     auto offsetsLenT = context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_T_INDEX)->GetStorageShape().GetDim(0);
 
     OPS_CHECK(offsetsLenQ != offsetsLenK || offsetsLenQ != offsetsLenT,
-        OPS_LOG_E("Tiling Debug", "offsetsLenQ %d, offsetsLenK %d and offsetsLenT %d should have the same shape."),
-        offsetsLenQ, offsetsLenK, offsetsLenT,
+        OPS_LOG_E("Tiling Debug", "offsetsLenQ, offsetsLenK and offsetsLenT should have the same shape."),
         return false);
     tiling.set_pageSize(pageSize);
     return true;

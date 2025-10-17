@@ -214,10 +214,6 @@ public:
         svResultGt.SetGlobalBuffer(
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
             oneBlockMidTransElem);
-        // matmulcopy的参数配置
-        dataGt.SetGlobalBuffer(
-            reinterpret_cast<__gm__ int32_t*>(workspace) + kvOffset + GetBlockIdx() * INT_ALIGN_NUM,
-            INT_ALIGN_NUM);
         // Ub
         vectorScoreUbBlockElem = VEC_PER_PROCESS * blockHeight / USE_QUEUE_NUM;
 
@@ -711,7 +707,6 @@ public:
     GlobalTensor<qType> attnBiasGt;
     GlobalTensor<qType> attnMaskGt;
     GlobalTensor<float> svResultGt;
-    GlobalTensor<int32_t> dataGt;
 
     // Matmul
     matmul::Matmul<matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
