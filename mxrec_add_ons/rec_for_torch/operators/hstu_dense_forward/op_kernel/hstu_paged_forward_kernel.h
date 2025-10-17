@@ -163,7 +163,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopyFromKvCach
             CopySeqFromGT(midvGt[dstOffset], kvCacheGt[offsetV], lastPageLen);
         } else {
             CopySeqFromGT(midkGt[dstOffset], kvCacheGt[offsetK], pageSize);
-            CopySeqFromGT(midvGt[dstOffset], kvCacheGt[offsetV], pageSize);   
+            CopySeqFromGT(midvGt[dstOffset], kvCacheGt[offsetV], pageSize);
         }
     }
     this->computeTaskInfo[taskId].kvOffset = taskOffset;
@@ -422,7 +422,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::FillTaskInfoPa
     }
 
     taskId = taskId % COMPUTE_PIPE_NUM;
-    this->computeTaskInfo[taskId].actualHistLen = this->computeTaskInfo[taskId].actualSeqLenK - 
+    this->computeTaskInfo[taskId].actualHistLen = this->computeTaskInfo[taskId].actualSeqLenK -
                                                   this->numTargetGt.GetValue(batchId);
     this->computeTaskInfo[taskId].actualNewHistLen = this->computeTaskInfo[taskId].actualSeqLen -
                                                      this->numTargetGt.GetValue(batchId);
@@ -458,7 +458,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::UpdateTaskInfo
         uint32_t computeASeqLen = this->blockHeight;
         uint32_t computeHeadSeq = this->computeTaskInfo[taskId].seqGlobalOffset + this->blockHeight;
         if (computeHeadSeq > this->computeTaskInfo[taskId].headSeqLimit) {
-            computeASeqLen = this->computeTaskInfo[taskId].headSeqLimit - 
+            computeASeqLen = this->computeTaskInfo[taskId].headSeqLimit -
                              this->computeTaskInfo[taskId].seqGlobalOffset;
         }
 
