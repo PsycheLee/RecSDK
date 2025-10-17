@@ -20,6 +20,7 @@ import threading
 import glob
 import struct
 import subprocess
+import traceback
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Dict, List, Union, Generator, Tuple
@@ -174,13 +175,7 @@ class Saver(object):
         directory, base_name = os.path.split(save_path)
         save_path_prefix = SAVE_SPARSE_PATH_PREFIX if not save_delta else SAVE_DELTA_SPARSE_PATH_PREFIX
 
-        if global_step:
-            if not isinstance(global_step, compat.integral_types):
-                global_step = int(sess.run(global_step))
-            ckpt_name = f"{save_path_prefix}-{base_name}-{global_step}"
-        else:
-            ckpt_name = f"{save_path_prefix}-{base_name}"
-
+        ckpt_name = self._build_checkpoint_name(save_path_prefix, base_name, global_step, sess)
         saving_path = os.path.join(directory, ckpt_name)
         self.config_instance.train_params_config.sparse_dir = saving_path
 
@@ -225,10 +220,21 @@ class Saver(object):
         comm = MPI.COMM_WORLD
         rank = comm.Get_rank()
         comm.Barrier()
-        if should_write_data(rank, saving_path):
-            table_list = self.save_op_dict.keys()
-            for table_name in table_list:
-                self.merge_sparse_file(saving_path, table_name)
+        merge_success = 1
+        try:
+            if should_write_data(rank, saving_path):
+                table_list = self.save_op_dict.keys()
+                for table_name in table_list:
+                    self.merge_sparse_file(saving_path, table_name)
+        except Exception as err:
+            merge_success = 0
+            err_msg = f"[rank {rank}] merge_sparse_file failed: {err}\n{traceback.format_exc()}"
+            logger.error(err_msg)
+
+        merge_success = comm.bcast(merge_success, root=0)
+        if not merge_success:
+            logger.error("MPI job aborted due to merge_sparse_file failed")
+            comm.Abort(1)
         comm.Barrier()
 
         logger.info("sparse model was saved in dir '%s' .", saving_path)
@@ -277,6 +283,14 @@ class Saver(object):
             dump_optimizer_data_dict = dump_data_dict.get("optimizer")
             for optimizer_name, dump_optimizer_data in dump_optimizer_data_dict.items():
                 save_optimizer_state_data(root_dir, table_name, optimizer_name, dump_optimizer_data, self.rank_id)
+
+    def _build_checkpoint_name(self, save_path_prefix, base_name, global_step, sess):
+        if not global_step:
+            return f"{save_path_prefix}-{base_name}"
+            
+        if not isinstance(global_step, compat.integral_types):
+            global_step = int(sess.run(global_step))
+        return f"{save_path_prefix}-{base_name}-{global_step}"
 
     def merge_sparse_file(self, root_dir: str, table_name: str):
         """

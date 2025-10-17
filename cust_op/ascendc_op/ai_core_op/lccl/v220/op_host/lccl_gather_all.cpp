@@ -15,9 +15,10 @@
  */
 
 #include "lccl_gather_all_tiling.h"
+#include "lccl_comm_def.h"
 
 #include "register/op_def_registry.h"
-
+#include "ops_log.h"
 
 static int g_magic = 8;
 static int g_blockDim = 32;
@@ -39,6 +40,18 @@ namespace optiling {
 
         const gert::StorageShape* rev_shape = context->GetInputShape(4); // get emb row num
 
+        OPS_CHECK(rankSize <= 0 || rankSize > LCAL_MAX_RANK_SIZE,
+            OPS_LOG_E("[ERROR]", "Invalid rankSize: %d\n"
+            "Valid range: must be at least 1 and not exceed %d (maximum supported rank size).",
+            rankSize, LCAL_MAX_RANK_SIZE),
+            return ge::GRAPH_FAILED);
+
+        OPS_CHECK(rank < 0 || rank >= rankSize,
+            OPS_LOG_E("[ERROR]", "Invalid rank: %d\n"
+            "Valid range: must be at least 0 and not exceed rank size %d.",
+            rank, rankSize),
+            return ge::GRAPH_FAILED
+        )
         tiling.set_rank(rank);
         tiling.set_dim(dim);
         tiling.set_rankSize(rankSize);
