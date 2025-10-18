@@ -85,6 +85,8 @@ constexpr int TRANS_TASK_NUM = 3;
 
 constexpr int MAX_NUM_CONTEXT = BLOCK_HEIGHT;
 constexpr int MAX_NUM_TARGET = 512;
+
+constexpr int MIN_PAGE_SIZE = 32;
 }
 
 #endif

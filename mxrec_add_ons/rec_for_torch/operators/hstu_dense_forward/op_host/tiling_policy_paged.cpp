@@ -140,6 +140,10 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
     OPS_CHECK(offsetsLenQ != offsetsLenK || offsetsLenQ != offsetsLenT,
         OPS_LOG_E("Tiling Debug", "offsetsLenQ, offsetsLenK and offsetsLenT should have the same shape."),
         return false);
+    // pageSize [32, 64, 128, 256]
+    OPS_CHECK(BLOCK_HEIGHT % pageSize != 0 || pageSize < MIN_PAGE_SIZE,
+        OPS_LOG_E("Tiling Debug", "PageSize should be 32, 64, 128 or 256."),
+        return false);
     tiling.set_pageSize(pageSize);
     return true;
 }

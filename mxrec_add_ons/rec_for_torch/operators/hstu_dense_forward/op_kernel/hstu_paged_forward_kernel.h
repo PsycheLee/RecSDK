@@ -23,7 +23,7 @@ using namespace AscendC;
 
 namespace HstuDenseForward {
 constexpr int KVUBSIZE = 16384; // 176KB-160KB
-constexpr int CONST_2 = 2;
+constexpr int64_t CONST_2 = 2;
 template <typename qType, typename oType>
 class HstuDenseForwardPagedKernel : public HstuDenseForwardJaggedKernel<qType, oType> {
 public:
@@ -143,24 +143,24 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopyFromKvCach
                                                                                   uint32_t taskId)
 {
     // datacopy pageSid
-    uint32_t headId = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM].headId;
+    int64_t headId = static_cast<int64_t>(this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM].headId);
     uint32_t taskOffset = taskId * this->blockHeight * this->xDim3;
 
     uint32_t batchId = this->computeTaskInfo[taskId].batchId;
-    uint32_t totalPageNum = this->computeTaskInfo[taskId].pageNum;
-    uint32_t lastPageIdx = pageOffsetGt.GetValue(batchId + 1) - 1;
-    uint32_t lastPageLen = lastPageLenGt.GetValue(batchId);
+    int64_t totalPageNum = this->computeTaskInfo[taskId].pageNum;
+    int64_t lastPageIdx = pageOffsetGt.GetValue(batchId + 1) - 1;
+    int64_t lastPageLen = lastPageLenGt.GetValue(batchId);
 
     for (uint32_t i = 0; i < pageNum; i++) {
-        uint32_t pageIdx = pageIdsGt.GetValue(pageSid + i); // [page_num, 2, pageSize, num_head, head_dim]
+        int64_t pageIdx = pageIdsGt.GetValue(pageSid + i); // [page_num, 2, pageSize, num_head, head_dim]
         // [pageIdx, 0, pageSize, headId, head_dim]
         int64_t offsetK = pageIdx * CONST_2 * pageSize * this->xDim2 * this->xDim3 + \
-                           headId * this->xDim3;
+                          headId * this->xDim3;
         
         // [pageIdx, 1, pageSize, headId, head_dim]
         int64_t offsetV = pageIdx * CONST_2 * pageSize * this->xDim2 * this->xDim3 + \
-                           pageSize * this->xDim2 * this->xDim3 + \
-                           headId * this->xDim3;
+                          pageSize * this->xDim2 * this->xDim3 + \
+                          headId * this->xDim3;
         int64_t dstOffset = taskOffset + pageSize * i * this->xDim3;
 
         if (lastPageLen > 0 && (i + pageSid) == lastPageIdx) {
@@ -218,8 +218,8 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopyFromKvInpu
     CopyFromKvCache(pageSid, pageNum, taskId);
     // copy kv from input 偏移newhistorylen
     int64_t offset = this->computeTaskInfo[taskId].batchOffset * this->headDim * this->headNum + \
-                      this->computeTaskInfo[taskId].actualNewHistLen * this->headNum * this->headDim + \
-                      this->computeTaskInfo[taskId].headId * this->headDim;
+                     this->computeTaskInfo[taskId].actualNewHistLen * this->headNum * this->headDim + \
+                     this->computeTaskInfo[taskId].headId * this->headDim;
     CopySeqFromGT(midkGt[taskOffset + cacheLen * this->xDim3], this->kGt[offset], candLen);
     CopySeqFromGT(midvGt[taskOffset + cacheLen * this->xDim3], this->vGt[offset], candLen);
 
