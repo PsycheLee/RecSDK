@@ -138,14 +138,14 @@ template <typename qType, int ElementOfBlock = DATA_ALIGN_BYTES / sizeof(qType)>
 class HstuDenseForwardKernelPattenBsnd {
 public:
     __aicore__ inline HstuDenseForwardKernelPattenBsnd() {}
-    __aicore__ inline void Init(const Args &args, const HstuDenseForwardTilingData *__restrict tilingDataPtr,
-                                TPipe *pipePtr)
+    __aicore__ inline void Init(const Args& args, const HstuDenseForwardTilingData* __restrict tilingDataPtr,
+                                TPipe* pipePtr)
     {
         InitArgs(args, tilingDataPtr);
         InitPipe(pipePtr);
     }
 
-    __aicore__ inline void InitArgs(const Args &args, const HstuDenseForwardTilingData *__restrict tilingDataPtr)
+    __aicore__ inline void InitArgs(const Args& args, const HstuDenseForwardTilingData* __restrict tilingDataPtr)
     {
         q = args.q;
         k = args.k;
@@ -184,7 +184,7 @@ public:
         copyHeadNum = xDim2;
     }
 
-    __aicore__ inline void InitPipe(TPipe *pipePtr)
+    __aicore__ inline void InitPipe(TPipe* pipePtr)
     {
         pipe = pipePtr;
 
@@ -542,7 +542,7 @@ public:
     }
 
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
-                                          uint32_t k, const GlobalTensor<qType> &midkGt)
+                                          uint32_t k, const GlobalTensor<qType>& midkGt)
     {
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outOffset = midResultIdx * blockHeight * blockHeight;
@@ -578,7 +578,7 @@ public:
     }
 
     __aicore__ inline void DoSvMatmulImpl(int64_t vOffset, uint32_t taskId, uint32_t transTaskId, int isAtomicAdd,
-                                          uint32_t m, uint32_t n, uint32_t k, const GlobalTensor<qType> &midvGt)
+                                          uint32_t m, uint32_t n, uint32_t k, const GlobalTensor<qType>& midvGt)
     {
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;

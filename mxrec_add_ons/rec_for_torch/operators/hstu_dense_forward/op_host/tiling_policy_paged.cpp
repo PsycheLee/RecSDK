@@ -23,7 +23,7 @@ namespace HstuDenseForward {
 
 REGISTER_POLICY(LAYOUT_TYPE::PAGED, std::make_shared<TilingPolicyPaged>());
 
-bool TilingPolicyPaged::TilingWorkSpace(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicyPaged::TilingWorkSpace(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
@@ -43,7 +43,7 @@ bool TilingPolicyPaged::TilingWorkSpace(gert::TilingContext *context, optiling::
     return true;
 }
 
-bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     int64_t batchSize;
     int64_t seqLensQ;
@@ -111,7 +111,7 @@ bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::Hstu
     return TilingShapePaged(context, tiling);
 }
 
-bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     // paged_ids、page_offsets、为空
     auto pagedIds = context->GetOptionalInputTensor(INPUT_INDEX_T::PAGE_IDS_INDEX);
@@ -143,7 +143,7 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
     tiling.set_pageSize(pageSize);
     return true;
 }
-bool TilingPolicyPaged::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicyPaged::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     context->SetTilingKey(PAGED_TILING_KEY);
     return true;

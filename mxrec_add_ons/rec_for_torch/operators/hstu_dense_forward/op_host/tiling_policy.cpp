@@ -20,7 +20,7 @@ See the License for the specific language governing permissions and
 
 namespace HstuDenseForward {
 
-ShapeRange::ShapeRange(int64_t lbound, int64_t ubound, int64_t mutiple, const char *name)
+ShapeRange::ShapeRange(int64_t lbound, int64_t ubound, int64_t mutiple, const char* name)
 {
     this->lbound = lbound;
     this->ubound = ubound;
@@ -37,7 +37,7 @@ bool ShapeRange::Check(int64_t val) const
     return true;
 }
 
-ge::graphStatus TilingPolicy::InferShape(gert::InferShapeContext *context)
+ge::graphStatus TilingPolicy::InferShape(gert::InferShapeContext* context)
 {
     const gert::Shape *queryShape = context->GetInputShape(INDEX_T::INDEX_0);
     OPS_CHECK_PTR_NULL(queryShape, return ge::GRAPH_FAILED);
@@ -49,7 +49,7 @@ ge::graphStatus TilingPolicy::InferShape(gert::InferShapeContext *context)
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus TilingPolicy::InferDtype(gert::InferDataTypeContext *context)
+ge::graphStatus TilingPolicy::InferDtype(gert::InferDataTypeContext* context)
 {
     context->SetOutputDataType(0, context->GetInputDataType(0));
     context->SetOutputDataType(1, context->GetInputDataType(0));
@@ -57,7 +57,7 @@ ge::graphStatus TilingPolicy::InferDtype(gert::InferDataTypeContext *context)
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus TilingPolicy::TilingProcess(gert::TilingContext *context)
+ge::graphStatus TilingPolicy::TilingProcess(gert::TilingContext* context)
 {
     OPS_CHECK_PTR_NULL(context, return ge::GRAPH_FAILED);
 
@@ -93,19 +93,19 @@ ge::graphStatus TilingPolicy::TilingProcess(gert::TilingContext *context)
     return ge::GRAPH_SUCCESS;
 }
 
-bool TilingPolicy::TilingSaveToBuffer(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicy::TilingSaveToBuffer(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
     return true;
 }
 
-bool TilingPolicy::CheckIsSupport(gert::TilingContext *context)
+bool TilingPolicy::CheckIsSupport(gert::TilingContext* context)
 {
     return true;
 }
 
-bool TilingPolicy::TilingShape(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicy::TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     // base unrealized
     return false;
@@ -137,7 +137,7 @@ bool TilingPolicy::GeneralShapeCheck(int64_t batchSize, int64_t seqLen, int64_t 
     return true;
 }
 
-bool TilingPolicy::TilingAttribute(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicy::TilingAttribute(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     const gert::RuntimeAttrs *attrs = context->GetAttrs();
     OPS_CHECK_PTR_NULL(attrs, return false);
@@ -173,7 +173,7 @@ bool TilingPolicy::TilingAttribute(gert::TilingContext *context, optiling::HstuD
     return true;
 }
 
-bool TilingPolicy::TilingWorkSpace(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicy::TilingWorkSpace(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
@@ -193,7 +193,7 @@ bool TilingPolicy::TilingWorkSpace(gert::TilingContext *context, optiling::HstuD
     return true;
 }
 
-bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     int64_t dim = tiling.get_dim();
 
@@ -246,7 +246,7 @@ bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext *context, optiling::H
     return true;
 }
 
-bool TilingPolicy::TilingCore(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicy::TilingCore(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t coreNum = ascendPlatform.GetCoreNumAic();
@@ -254,13 +254,13 @@ bool TilingPolicy::TilingCore(gert::TilingContext *context, optiling::HstuDenseF
     return true;
 }
 
-bool TilingPolicy::TilingKeySet(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicy::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     // base unrealized
     return false;
 }
 
-void TilingPolicy::DumpTiling(optiling::HstuDenseForwardTilingData &tiling)
+void TilingPolicy::DumpTiling(optiling::HstuDenseForwardTilingData& tiling)
 {
     OPS_LOG_D("batchSize = %ld\n", tiling.get_batchSize());
     OPS_LOG_D("seqLen = %ld\n", tiling.get_seqLen());

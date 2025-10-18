@@ -33,11 +33,11 @@ enum class LAYOUT_TYPE {
 
 class TilingPolicyFactory {
 public:
-    static std::shared_ptr<TilingPolicy> CreatePolicy(const char *layOutCStr);
+    static std::shared_ptr<TilingPolicy> CreatePolicy(const char* layOutCStr);
     static void TilingPolicyRegister(LAYOUT_TYPE policyKey, std::shared_ptr<TilingPolicy> policy);
-    static TilingPolicyFactory &GetInstance();
+    static TilingPolicyFactory& GetInstance();
 private:
-    static LAYOUT_TYPE ParseLayout(const char *layOutCStr);
+    static LAYOUT_TYPE ParseLayout(const char* layOutCStr);
     static std::vector<std::shared_ptr<TilingPolicy>> m_policyMap;
 };
 

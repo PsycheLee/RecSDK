@@ -29,15 +29,20 @@ class HstuDenseForwardPagedKernel : public HstuDenseForwardJaggedKernel<qType, o
 public:
     __aicore__ inline HstuDenseForwardPagedKernel() {}
     __aicore__ inline void Compute(const HstuDenseForwardTilingData* __restrict tilingDataPtr);
-    __aicore__ inline void Init(const Args &args, const HstuDenseForwardTilingData *__restrict tilingDataPtr,
-        TPipe *pipePtr);
+    __aicore__ inline void Init(const Args& args,
+                                const HstuDenseForwardTilingData* __restrict tilingDataPtr,
+                                TPipe* pipePtr);
     __aicore__ inline void ComputeAllBlock();
+    __aicore__ inline void ComputeTailBlock(uint32_t taskId,
+                                            uint32_t currentTaskId,
+                                            uint32_t preTaskId,
+                                            uint32_t transtaskId);
     __aicore__ inline void ComputeSvMatmul(uint32_t taskId);
     __aicore__ inline void ComputeQkMatmul(uint32_t taskId);
 private:
-    __aicore__ inline void InitPagedArgs(const Args &args,
-                                         const HstuDenseForwardTilingData *__restrict tilingDataPtr,
-                                         TPipe *pipePtr);
+    __aicore__ inline void InitPagedArgs(const Args& args,
+                                         const HstuDenseForwardTilingData* __restrict tilingDataPtr,
+                                         TPipe* pipePtr);
 
     __aicore__ inline void GetTaskInfo(uint32_t sBlkId);
 
@@ -87,9 +92,9 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::Compute(
 
 template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::Init(
-    const Args &args,
-    const HstuDenseForwardTilingData *__restrict tilingDataPtr,
-    TPipe *pipePtr)
+    const Args& args,
+    const HstuDenseForwardTilingData* __restrict tilingDataPtr,
+    TPipe* pipePtr)
 {
     this->InitArgs(args, tilingDataPtr);
     this->InitPipe(pipePtr);
@@ -98,9 +103,9 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::Init(
 
 template <typename qType, typename oType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::InitPagedArgs(
-    const Args &args,
-    const HstuDenseForwardTilingData *__restrict tilingDataPtr,
-    TPipe *pipePtr)
+    const Args& args,
+    const HstuDenseForwardTilingData* __restrict tilingDataPtr,
+    TPipe* pipePtr)
 {
     kvCache = args.kvCache;
     pageOffset = args.pageOffsets;
@@ -255,7 +260,6 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::FetchKvMayFrom
                              this->computeTaskInfo[taskId].actualHistLen - seqLenStart,
                              candLen);
     }
-    pipe_barrier(PIPE_ALL);
 }
 
 template <typename qType, typename oType>
@@ -371,7 +375,15 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::ComputeAllBloc
 
         this->UpdateTaskInfo(taskId % COMPUTE_PIPE_NUM);
     }
+    ComputeTailBlock(taskId, currentTaskId, preTaskId, transtaskId);   
+}
 
+template <typename qType, typename oType>
+__aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::ComputeTailBlock(uint32_t taskId,
+                                                                                   uint32_t currentTaskId,
+                                                                                   uint32_t preTaskId,
+                                                                                   uint32_t transtaskId)
+{
     if (taskId == 0) {
         return;
     }
