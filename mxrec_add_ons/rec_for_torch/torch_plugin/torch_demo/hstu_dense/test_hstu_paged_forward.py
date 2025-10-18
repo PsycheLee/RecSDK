@@ -86,7 +86,7 @@ def unpad_input_delta_q(padded_input, cu_seqlen_q, cu_seqlen_k, batch, seqlen):
     for i in range(batch):
         act_seqlen_q = (cu_seqlen_q[i + 1] - cu_seqlen_q[i]).item()
         act_seqlen_k = (cu_seqlen_k[i + 1] - cu_seqlen_k[i]).item()
-        output.append(padded_input[i, act_seqlen_k - act_seqlen_q : act_seqlen_k, :])
+        output.append(padded_input[i, act_seqlen_k - act_seqlen_q: act_seqlen_k, :])
     return torch.cat(output, dim=0)
 
 
@@ -224,7 +224,7 @@ def _hstu_paged_kv_attention(
             dim=0,
         )
         k_con = torch.cat(
-            (k_con, k[(q_offsets[i] + new_history_len) : q_offsets[i + 1], :, :]), dim=0
+            (k_con, k[(q_offsets[i] + new_history_len): q_offsets[i + 1], :, :]), dim=0
         )
         v_con = torch.cat(
             (
@@ -236,7 +236,7 @@ def _hstu_paged_kv_attention(
             dim=0,
         )
         v_con = torch.cat(
-            (v_con, v[(q_offsets[i] + new_history_len) : q_offsets[i + 1], :, :]), dim=0
+            (v_con, v[(q_offsets[i] + new_history_len): q_offsets[i + 1], :, :]), dim=0
         )
 
     return _hstu_attention_maybe_from_cache(
@@ -315,7 +315,7 @@ def setup_kvcache_testcase(
 
         user_kv_data = new_history_kv_data[
             :,
-            new_history_kv_length_offsets[seq_idx] : new_history_kv_length_offsets[
+            new_history_kv_length_offsets[seq_idx]: new_history_kv_length_offsets[
                 seq_idx + 1
             ],
             ...,
