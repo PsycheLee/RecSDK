@@ -32,13 +32,13 @@ void TilingPolicyFactory::TilingPolicyRegister(LAYOUT_TYPE layOutType, std::shar
     return;
 }
 
-TilingPolicyFactory &TilingPolicyFactory::GetInstance()
+TilingPolicyFactory& TilingPolicyFactory::GetInstance()
 {
     static TilingPolicyFactory instance;
     return instance;
 }
 
-std::shared_ptr<TilingPolicy> TilingPolicyFactory::CreatePolicy(const char *layOutCStr)
+std::shared_ptr<TilingPolicy> TilingPolicyFactory::CreatePolicy(const char* layOutCStr)
 {
     OPS_CHECK_PTR_NULL(layOutCStr, return nullptr);
 
@@ -52,7 +52,7 @@ std::shared_ptr<TilingPolicy> TilingPolicyFactory::CreatePolicy(const char *layO
     }
 }
 
-LAYOUT_TYPE TilingPolicyFactory::ParseLayout(const char *layOutCStr)
+LAYOUT_TYPE TilingPolicyFactory::ParseLayout(const char* layOutCStr)
 {
     std::string layoutStr = std::string(layOutCStr);
 
