@@ -375,7 +375,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::ComputeAllBloc
 
         this->UpdateTaskInfo(taskId % COMPUTE_PIPE_NUM);
     }
-    ComputeTailBlock(taskId, currentTaskId, preTaskId, transtaskId);   
+    ComputeTailBlock(taskId, currentTaskId, preTaskId, transtaskId);
 }
 
 template <typename qType, typename oType>
