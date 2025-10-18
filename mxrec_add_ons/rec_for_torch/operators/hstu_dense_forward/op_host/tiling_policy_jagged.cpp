@@ -37,7 +37,7 @@ namespace HstuDenseForward {
 
 REGISTER_POLICY(LAYOUT_TYPE::JAGGED, std::make_shared<TilingPolicyJagged>());
 
-bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     int64_t batchSize;
     int64_t seqLensQ;
@@ -105,25 +105,20 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
     return true;
 }
 
-bool TilingPolicyJagged::TilingCore(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicyJagged::TilingCore(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t coreNum = ascendPlatform.GetCoreNumAiv();
 
     size_t aicCoreNum = ascendPlatform.GetCoreNumAic();
     context->SetBlockDim(aicCoreNum);
-    
+
     return true;
 }
 
-bool TilingPolicyJagged::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicyJagged::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     context->SetTilingKey(JAGGED_TILING_KEY);
     return true;
-}
-
-void TilingPolicyJagged::DumpTiling(optiling::HstuDenseForwardTilingData &tiling)
-{
-    this->TilingPolicy::DumpTiling(tiling);
 }
 }  // namespace HstuDenseForward
