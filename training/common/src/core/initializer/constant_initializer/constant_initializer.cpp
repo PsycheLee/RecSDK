@@ -27,9 +27,15 @@ ConstantInitializer::ConstantInitializer(int start, int len, float value, float 
 
 void ConstantInitializer::GenerateData(float* const emb, const int embSize)
 {
-    if (len == 0) {
+    if (!RangeValidate(start, len)) {
         return;
     }
+
+    if (emb == nullptr) {
+        LOG_ERROR("Input emb address is null!. ");
+        throw runtime_error("Input emb address is null!. ");
+    }
+
     if (embSize < (start + len)) {
         LOG_WARN("InitializeInfo start {} + len {} is larger than embedding size {}.", start, len, embSize);
         return;
