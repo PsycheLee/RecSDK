@@ -204,7 +204,7 @@ def _hstu_paged_kv_attention(
     k_con = torch.empty((0, num_heads, attention_dim), device=k.device, dtype=k.dtype)
     v_con = torch.empty((0, num_heads, attention_dim), device=v.device, dtype=v.dtype)
 
-    for i in range(len(last_page_lens)):
+    for i, last_page_len in enumerate(last_page_lens):
         page_num = page_offsets[i + 1] - page_offsets[i]
         new_history_len = q_offsets[i + 1] - q_offsets[i] - num_targets[i]
         for j in range(page_num - 1):
@@ -218,7 +218,7 @@ def _hstu_paged_kv_attention(
             (
                 k_con,
                 kv_cache[
-                    page_ids[page_offsets[i + 1] - 1], 0, : last_page_lens[i], :, :
+                    page_ids[page_offsets[i + 1] - 1], 0, : last_page_len, :, :
                 ],
             ),
             dim=0,
@@ -230,7 +230,7 @@ def _hstu_paged_kv_attention(
             (
                 v_con,
                 kv_cache[
-                    page_ids[page_offsets[i + 1] - 1], 1, : last_page_lens[i], :, :
+                    page_ids[page_offsets[i + 1] - 1], 1, : last_page_len, :, :
                 ],
             ),
             dim=0,
