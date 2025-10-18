@@ -21,9 +21,9 @@ from typing import Optional
 import pytest
 import torch
 import torch.nn.functional as F
-
 import torch_npu
 from einops import rearrange
+
 from test_common_utils import allclose, MaskType
 
 torch.npu.config.allow_internal_format = False
@@ -383,7 +383,7 @@ def test_paged_hstu_attn_kernel(
     max_seq_len = max_new_history_seqlen + max_num_candidates
     max_kvcache_history_seqlen = max_new_history_seqlen
 
-    #(values, new_hist_lens, lengths)
+    # (values, new_hist_lens, lengths)
     kv_data, new_hist_lens, kvdata_seqlen = generate_kvdata_testcase(
         max_kvcache_history_seqlen, batch_size, num_heads, head_dim, is_prev_hist=is_prev_hist
     )
@@ -423,7 +423,7 @@ def test_paged_hstu_attn_kernel(
     seqlen_offsets_k = get_offsets_from_lengths(seqlen_k)
     max_seq_len_q = seqlen.max()
     max_seq_len_k = seqlen_k.max()
-    #generate attn mask
+    # generate attn mask
     mask = generate_attn_mask(batch_size, num_heads, max_seq_len_q, max_seq_len_k, dtype)
 
     attn_out_golden = _hstu_paged_kv_attention(
@@ -487,4 +487,4 @@ if __name__ == "__main__":
                                 num_heads=1,
                                 head_dim=16,
                                 page_size=32,
-                                is_prev_hist=True)        
+                                is_prev_hist=True)
