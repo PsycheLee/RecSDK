@@ -52,9 +52,15 @@ TruncatedNormalInitializer::TruncatedNormalInitializer(int start, int len, Norma
 
 void TruncatedNormalInitializer::GenerateData(float* const emb, const int embSize)
 {
-    if (len == 0) {
+    if (!RangeValidate(start, len)) {
         return;
     }
+
+    if (emb == nullptr) {
+        LOG_ERROR("Input emb address is null!. ");
+        return;
+    }
+    
     if (embSize < (start + len)) {
         LOG_WARN("InitializeInfo start {} + len {} is larger than embedding size {}.", start, len, embSize);
         return;
