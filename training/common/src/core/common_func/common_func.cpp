@@ -28,7 +28,7 @@ namespace MxRec {
     {
         uint32_t count;
         aclError ec = aclrtGetDeviceCount(&count);
-        if (ec != 0) {
+        if (ec != 0 || count == 0) {
             throw std::runtime_error("The failed to get device count.");
         }
         return count;
@@ -36,7 +36,7 @@ namespace MxRec {
 
     std::string GetChipName(uint32_t devID)
     {
-        if (devID < 0 || devID > (GetDeviceCount() - 1)) {
+        if (devID > (GetDeviceCount() - 1)) {
             throw std::runtime_error("The failed to get chip name.");
         }
         int ret = 0;

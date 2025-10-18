@@ -57,3 +57,24 @@ InitializeInfo::InitializeInfo(string &name, int start, int len, NormalInitializ
         throw invalid_argument("Invalid Initializer Type.");
     }
 }
+
+bool Initializer::RangeValidate()
+{
+    if (start < 0) { // 新增：检查start非负
+        LOG_ERROR("Start index cannot be negative: {}", start);
+        return false;
+    }
+    
+    if (len <= 0) { // 新增：检查len >= 0
+        LOG_ERROR("Length must be positive: {}", len);
+        return false;
+    }
+
+    // 检查start + len是否会整数溢出
+    if (start > std::numeric_limits<int>::max() - len) {
+        LOG_ERROR("Integer overflow detected: start {} + len {} exceeds maximum int value.", start, len);
+        return false;
+    }
+
+    return true;
+}
