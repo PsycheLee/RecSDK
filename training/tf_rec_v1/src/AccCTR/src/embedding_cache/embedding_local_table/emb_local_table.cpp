@@ -472,9 +472,6 @@ bool EmbLocalTable::LoadEmbTableInfos(const std::vector<uint64_t>& keys,
         ExternalLogger::PrintLog(LogLevel::ERROR, "the size of keys and embeddings should be same!");
         return false;
     }
-    if (extEmbeddingSize < embeddingSize) {
-        return false;
-    }
     uint32_t optimizerSlotSize = extEmbeddingSize - embeddingSize;
     if (optimizerSlotSize > 0) {
         if (keys.size() != optimizerSlots.size()) {
