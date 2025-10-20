@@ -87,6 +87,7 @@ public:
         } catch (const std::bad_alloc& e) {
             return false;
         }
+        ifInitialize = true;
         return MapperBase::Initialize(reserve);
     }
 
@@ -104,11 +105,15 @@ public:
         lastBatchPos.clear();
         useLength = 0;
         MapperBase::UnInitialize();
+        ifInitialize = false;
     }
 
     FkvState Remove(uint64_t key)
     {
         return MapperBase::Remove(key, [&](uint64_t value) {
+            if (!ifInitialize) {
+                return BeforeRemoveFuncState::BEFORE_FAIL;
+            }
             validPos->remove(value);
             auto pos = std::find(lastBatchPos.begin(), lastBatchPos.end(), value);
             if (pos != lastBatchPos.end()) {
@@ -135,6 +140,9 @@ public:
     int GetSwapPairsAndKey2Offset(const EmbBaseInfo& info, std::vector<uint64_t>& keys, KeyOffsetPair& swapInKoPair,
                                   KeyOffsetPair& swapOutKoPair)
     {
+        if (!ifInitialize) {
+            return ock::ctr::H_INITIALIZER_INVALID;
+        }
         std::vector<uint64_t> swapInKeysID = FilterKeys(keys, swapInKoPair);
 
         uint64_t swapInCnt = 0;
@@ -172,13 +180,16 @@ public:
 
     uint64_t GetUsage()
     {
-        return useLength - evictSize;
+        return (useLength - evictSize < 0 ? useLength : (useLength - evictSize));
     }
 
     uint64_t FindInUsedPos(const EmbBaseInfo& info, std::vector<uint64_t>& keys, uint64_t& swapInCnt,
                            std::vector<uint64_t>& swapInKeysID, KeyOffsetPair& swapInKoPair,
                            KeyOffsetPair& swapOutKoPair)
     {
+        if (!ifInitialize) {
+            return ock::ctr::H_INITIALIZER_INVALID;
+        }
         std::vector<uint64_t>& swapInKeys = swapInKoPair.first;
         std::vector<uint64_t>& swapInPos = swapInKoPair.second;
         std::vector<uint64_t>& swapOutKeys = swapOutKoPair.first;
@@ -191,7 +202,7 @@ public:
 
         // 空间不足，前swapOutNum个Key从evictPos中拿可换出位置
         for (uint64_t pos : *evictPos) {
-            if (swapInCnt == swapInKeys.size()) {
+            if (swapInCnt == swapInKeys.size() || evictSize == 0) {
                 break;
             }
             // 记录swapInPos
@@ -210,7 +221,7 @@ public:
         uint64_t swapOutCnt = 0;
         // 空间不足，前swapOutNum个Key从validPos中拿可换出位置
         for (uint64_t pos : *validPos) {
-            if (swapOutCnt == swapOutNum) {
+            if (swapOutCnt == swapOutNum || swapInCnt == swapInKeys.size()) {
                 break;
             }
             // 记录swapInPos
@@ -272,10 +283,14 @@ public:
 
     std::vector<uint64_t> FilterKeys(std::vector<uint64_t>& keys, KeyOffsetPair& swapInKoPair)
     {
+        std::vector<uint64_t> swapInKeysID;
+        if (!ifInitialize) {
+            return swapInKeysID;
+        }
         std::vector<uint64_t>& swapInKeys = swapInKoPair.first;
         std::vector<uint64_t>& swapInPos = swapInKoPair.second;
 
-        std::vector<uint64_t> swapInKeysID;
+
         for (uint64_t i = 0; i < keys.size(); i++) {
             // Invalid key 不考虑
             if (HM_UNLIKELY(keys[i] == static_cast<uint64_t>(INVALID_KEY))) {
@@ -320,6 +335,7 @@ private:
     std::vector<uint64_t> lastBatchPos; // 上个batch的keys在HBM中占用的pos
     uint64_t evictSize;                 // evictPos的长度
     std::unordered_set<uint64_t> paddingKeysOffset;
+    bool ifInitialize = false;
 };
 
 }  // namespace EmbCache

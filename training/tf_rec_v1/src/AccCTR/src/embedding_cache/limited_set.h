@@ -74,6 +74,9 @@ public:
 
     void insert(uint64_t value)
     {
+        if (value >= nodes.size()) {
+            return;
+        }
         if (nodes[value]->value == value) {
             return;
         }
@@ -88,6 +91,9 @@ public:
 
     void remove(uint64_t value)
     {
+        if (value >= nodes.size()) {
+            return;
+        }
         if (nodes[value]->value != value) {
             return;
         }
@@ -99,6 +105,9 @@ public:
 
     bool find(uint64_t value)
     {
+        if (value >= nodes.size()) {
+            return false;
+        }
         return nodes[value]->value == value;
     }
 

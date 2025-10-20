@@ -147,8 +147,11 @@ public:
             if (buck->Find(key, value)) {
                 return true;
             }
-
-            buck = buck->next;
+            if (buck->next == nullptr) {
+                break;
+            } else {
+                buck = buck->next;
+            }
         }
 
         return false;

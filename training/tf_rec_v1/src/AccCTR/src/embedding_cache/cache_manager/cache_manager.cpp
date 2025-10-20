@@ -166,7 +166,13 @@ int EmbCacheManagerImpl::RemoveEmbsByKeys(const std::string& tableName, const st
         return checkTableNameRet;
     }
     const auto& om = offsetMappers.find(tableName);
+    if (om == offsetMappers.end()) {
+        return H_TABLE_NOT_EXIST;
+    }
     const auto& embTable = embTables.find(tableName);
+    if (embTable == embTables.end()) {
+        return H_TABLE_NOT_EXIST;
+    }
     for (auto key : keys) {
         if (key == static_cast<uint64_t>(INVALID_KEY)) {
             ExternalLogger::PrintLog(LogLevel::WARN, "Try to evict invalid key");

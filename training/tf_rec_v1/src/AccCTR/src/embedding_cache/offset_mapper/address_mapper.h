@@ -120,6 +120,7 @@ public:
 
     BeforePutFuncState GetNewValueToBeInserted(uint64_t& value, uint32_t maxRetry = 1000)
     {
+        maxRetry = std::min(maxRetry, 1000);
         for (uint32_t i = 0; i < maxRetry; i++) {
             if (BufferBin.pop(value)) {
                 producerCv.notify_one();
@@ -188,7 +189,13 @@ private:
             currentMemoryUint.leftCapacity = newSize;
             totalLeftVocabSize -= newSize / itemSize;
         }
+        if (currentMemoryUint.leftCapacity > currentMemoryUint.capacity){
+            return false;
+        }
         newAddr = currentMemoryUint.address + currentMemoryUint.capacity - currentMemoryUint.leftCapacity;
+        if (newAddr < currentMemoryUint.address || newAddr > currentMemoryUint.address + currentMemoryUint.capacity) {
+            return false;
+        }
         currentMemoryUint.leftCapacity -= itemSize;
         return true;
     }
@@ -285,6 +292,10 @@ public:
     FkvState FindAndRemoveIfFound(uint64_t key, const uint64_t startAddr)
     {
         return MapperBase::Remove(key, [&](uint64_t value) {
+            if (startAddr == 0 || value == 0) {
+                return BeforeRemoveFuncState::BEFORE_FAIL;
+            }
+            //???
             uint64_t memSize = emExpendMemInfoPtr->extEmbeddingSize * sizeof(float);
             auto rc = memcpy_s(reinterpret_cast<void*>(startAddr), memSize, reinterpret_cast<void*>(value), memSize);
             if (rc != 0) {

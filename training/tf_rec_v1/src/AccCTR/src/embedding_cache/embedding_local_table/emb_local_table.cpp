@@ -63,6 +63,9 @@ bool EmbLocalTable::Remove(uint64_t key)
 
 int EmbLocalTable::RemoveByKeys(const std::vector<uint64_t>& keys, uint32_t threadNum)
 {
+    if (threadNum > std::thread::hardware_concurrency()) {
+        return H_ERROR;
+    }
     if (threadNum == 1) {
         for (uint64_t key : keys) {
             if (!Remove(key)) {
@@ -105,6 +108,9 @@ int EmbLocalTable::RemoveByKeys(const std::vector<uint64_t>& keys, uint32_t thre
 
 int EmbLocalTable::OneThreadHandle(uint64_t startAddr, const std::vector<uint64_t>& keys, bool isGather)
 {
+    if (startAddr == 0) {
+        return H_ADDRESS_NULL;
+    }
     for (uint64_t i = 0; i < keys.size(); i++) {
         uint64_t embAddr;
         int ret = FindAndPutIfNotFound(keys[i], embAddr);
@@ -112,6 +118,7 @@ int EmbLocalTable::OneThreadHandle(uint64_t startAddr, const std::vector<uint64_
             return ret;
         }
         uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);
+        //???
         auto addr = startAddr + i * memSize;
         if (isGather) {
             auto rc = memcpy_s(reinterpret_cast<void*>(addr), memSize, reinterpret_cast<void*>(embAddr), memSize);
@@ -136,10 +143,15 @@ int EmbLocalTable::OneThreadHandle(uint64_t startAddr, const std::vector<uint64_
 
 int EmbLocalTable::Gather(uint64_t startAddr, const vector<uint64_t>& keys, uint32_t threadNum)
 {
+    if (startAddr == 0) {
+        return H_ADDRESS_NULL;
+    }
     if (threadNum == 1) {
         return OneThreadHandle(startAddr, keys, true);
     }
-
+    if (threadNum > std::thread::hardware_concurrency()) {
+        return H_ERROR;
+    }
     // 每个线程处理[start[threadId],start[threadId+1])这个区间的key
     uint32_t m = keys.size() % threadNum;
     vector<uint64_t> start(threadNum + 1);
@@ -163,7 +175,8 @@ int EmbLocalTable::Gather(uint64_t startAddr, const vector<uint64_t>& keys, uint
                     ret = temp_ret;
                     return;
                 }
-                uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);
+                uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);\
+                //???
                 auto addr = startAddr + i * memSize;
                 auto rc = memcpy_s(reinterpret_cast<void*>(addr), memSize, reinterpret_cast<void*>(embAddr), memSize);
                 if (rc != 0) {
@@ -182,6 +195,9 @@ int EmbLocalTable::Gather(uint64_t startAddr, const vector<uint64_t>& keys, uint
 
 int EmbLocalTable::GatherAddrs(const std::vector<uint64_t>& keys, std::vector<float*>& addrs, uint32_t threadNum)
 {
+    if (threadNum > std::thread::hardware_concurrency()) {
+        return H_ERROR;
+    }
     if (threadNum == 1) {
         addrs.resize(keys.size());
         for (uint64_t i = 0; i < keys.size(); i++) {
@@ -227,9 +243,16 @@ int EmbLocalTable::GatherAddrs(const std::vector<uint64_t>& keys, std::vector<fl
 // 如果多线程使用，严格保证传入的key线程间不会重复(unique key)，否则可能出现未定义结果
 int EmbLocalTable::GatherAndRemove(uint64_t startAddr, const vector<uint64_t>& keys, uint32_t threadNum)
 {
+    if (threadNum > std::thread::hardware_concurrency()) {
+        return H_ERROR;
+    }
     if (threadNum == 1) {
+        if (startAddr == 0) {
+            return H_ADDRESS_NULL;
+        }
         for (uint64_t i = 0; i < keys.size(); i++) {
             uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);
+            //？？？
             auto addr = startAddr + i * memSize;
             auto ret = embMap.FindAndRemoveIfFound(keys[i], addr);  // 如果找到了就拷贝出来然后把key删了
             if (ret == FkvState::FKV_NOT_EXIST) {  // 没找到key，给一个新的初始化值并且不需要存入key
@@ -263,6 +286,7 @@ int EmbLocalTable::GatherAndRemove(uint64_t startAddr, const vector<uint64_t>& k
         threads[threadId] = thread([&, threadId] {
             for (uint64_t i = start[threadId]; i < start[threadId + 1]; i++) {
                 uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);
+                //？？？
                 auto addr = startAddr + i * memSize;
                 auto ret = embMap.FindAndRemoveIfFound(keys[i], addr);  // 如果找到了就拷贝出来然后把key删了
                 if (ret == FkvState::FKV_NOT_EXIST) {  // 没找到key，给一个新的初始化值并且不需要存入key
@@ -286,6 +310,12 @@ int EmbLocalTable::GatherAndRemove(uint64_t startAddr, const vector<uint64_t>& k
 
 int EmbLocalTable::Scatter(const uint64_t startAddr, const vector<uint64_t>& keys, uint32_t threadNum)
 {
+    if (threadNum > std::thread::hardware_concurrency()) {
+        return H_ERROR;
+    }
+    if (startAddr == 0) {
+        return H_ADDRESS_NULL;
+    }
     if (threadNum == 1) {  // 单线程版本
         return OneThreadHandle(startAddr, keys, false);
     }
@@ -315,6 +345,7 @@ int EmbLocalTable::Scatter(const uint64_t startAddr, const vector<uint64_t>& key
                     return;
                 }
                 uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);
+                //？？？
                 auto addr = startAddr + i * memSize;
                 auto rc = memcpy_s(reinterpret_cast<void*>(embAddr), memSize,  // 按顺序把新的embedding拷贝到对应地址中
                                    reinterpret_cast<void*>(addr), memSize);
@@ -368,6 +399,9 @@ vector<char> EmbLocalTable::Serialize()
         uint64_t value = p.second;
         insertData(buffer, key);
         auto* addr = reinterpret_cast<float*>(value);
+        if (addr == nullptr) {
+            return buffer;
+        }
         buffer.insert(buffer.end(), reinterpret_cast<char*>(addr),
                       reinterpret_cast<char*>((addr + emExpendMemInfo->extEmbeddingSize)));
     }
@@ -391,6 +425,9 @@ bool EmbLocalTable::Deserialize(const vector<char>& buffer)
         }
 
         auto* addr = reinterpret_cast<float*>(value);
+        if (addr == nullptr) {
+            return false;
+        }
         for (uint32_t j = 0; j < emExpendMemInfo->extEmbeddingSize; j++) {
             if (!getData(buffer, addr[j], i)) {
                 ExternalLogger::PrintLog(LogLevel::ERROR, "get data failed!");
@@ -440,6 +477,9 @@ bool EmbLocalTable::LoadEmbTableInfos(const std::vector<uint64_t>& keys,
         ExternalLogger::PrintLog(LogLevel::ERROR, "the size of keys and embeddings should be same!");
         return false;
     }
+    if (extEmbeddingSize < embeddingSize) {
+        return false;
+    }
     uint32_t optimizerSlotSize = extEmbeddingSize - embeddingSize;
     if (optimizerSlotSize > 0) {
         if (keys.size() != optimizerSlots.size()) {
@@ -462,6 +502,9 @@ bool EmbLocalTable::LoadEmbTableInfos(const std::vector<uint64_t>& keys,
             return false;
         }
         auto* addr = reinterpret_cast<float*>(value);
+        if (addr == nullptr) {
+            return false;
+        }
         auto rc = memcpy_s(addr, embeddingSize * sizeof(float), embeddings[i].data(), embeddingSize * sizeof(float));
         if (rc != 0) {
             ExternalLogger::PrintLog(LogLevel::ERROR, "embedding memcpy_s failed... ");
