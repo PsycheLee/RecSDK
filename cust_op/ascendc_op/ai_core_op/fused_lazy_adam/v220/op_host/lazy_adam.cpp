@@ -122,7 +122,7 @@ static ge::graphStatus LazyAdamTilingFunc(gert::TilingContext* context)
     tiling.set_loopCountTail(loopCountTail);  // 最后一个核，核内循环次数
     tiling.set_rowLeftTail(rowLeftTail);      // 最后一个核，核内循环loopCountTail次后，剩余数据量
     tiling.set_coreNum(coreNum);
-
+    OPS_LOG_E_IF_NULL("context->GetRawTilingData()", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
 
