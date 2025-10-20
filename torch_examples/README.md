@@ -62,7 +62,7 @@ pip3 install torchrec_embcache-1.1.0-*.whl
 #### 1.2 源码编译安装
 通过源码编译方式安装Rec SDK Torch训练框架包。
 
-参考：https://gitcode.com/Ascend/RecSDK/blob/develop/training/torch_rec_v1/hybrid_torchrec/README.MD
+参考：https://gitcode.com/Ascend/RecSDK/blob/develop/training/torch_rec_v1/hybrid_torchrec/README.md
 
 参考README编译完成后，会在编译脚本build_whl.sh的同层级目录下生成tar.gz包。其中同时包含hybrid_torchrec、torchrec_embcache的whl包，再进行解压安装即可。
 
