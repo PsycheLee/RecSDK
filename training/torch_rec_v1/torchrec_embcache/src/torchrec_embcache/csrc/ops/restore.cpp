@@ -29,7 +29,6 @@ void Restore(const at::Tensor& uniqueIndices, const at::Tensor& uniqueInverse, c
 
     TORCH_CHECK(hashIndices.numel() == uniqueInverse.numel(), "hashIndices length must equal uniqueInverse length");
     TORCH_CHECK(uniqueOffset.numel() == offsetsPerTable.size(), "uniqueOffset length must equal offsetsPerTable length");
-    printf("uniqueOffset.numel(): %ld, offsetsPerTable.numel(): %ld\n", uniqueOffset.numel(), offsetsPerTable.size());
 
     const int64_t nTables = static_cast<int64_t>(offsetsPerTable.size()) - 1;
 
