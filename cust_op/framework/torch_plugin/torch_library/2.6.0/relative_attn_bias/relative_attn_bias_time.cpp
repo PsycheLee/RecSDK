@@ -100,7 +100,7 @@ public:
 
         auto saved = ctx->get_saved_variables();
         auto bucketTimestamps = saved[0];
-        auto numBuckets = ctx->saved_data["numBuckets"].toInt();
+        auto numBuckets = ctx->saved_data["numBuckets"].toLong();
         at::Tensor tswGrad = relative_attn_bias_time_backward_impl(gradOutput, bucketTimestamps, numBuckets);
         return {Variable(), tswGrad, Variable()};
     }
