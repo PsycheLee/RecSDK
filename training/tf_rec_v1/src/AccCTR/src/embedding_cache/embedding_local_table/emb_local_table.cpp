@@ -118,7 +118,7 @@ int EmbLocalTable::OneThreadHandle(uint64_t startAddr, const std::vector<uint64_
             return ret;
         }
         uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);
-        //???
+        //todo
         auto addr = startAddr + i * memSize;
         if (isGather) {
             auto rc = memcpy_s(reinterpret_cast<void*>(addr), memSize, reinterpret_cast<void*>(embAddr), memSize);
@@ -175,8 +175,8 @@ int EmbLocalTable::Gather(uint64_t startAddr, const vector<uint64_t>& keys, uint
                     ret = temp_ret;
                     return;
                 }
-                uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);\
-                //???
+                uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);
+                //todo
                 auto addr = startAddr + i * memSize;
                 auto rc = memcpy_s(reinterpret_cast<void*>(addr), memSize, reinterpret_cast<void*>(embAddr), memSize);
                 if (rc != 0) {
@@ -252,7 +252,7 @@ int EmbLocalTable::GatherAndRemove(uint64_t startAddr, const vector<uint64_t>& k
         }
         for (uint64_t i = 0; i < keys.size(); i++) {
             uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);
-            //？？？
+            //todo
             auto addr = startAddr + i * memSize;
             auto ret = embMap.FindAndRemoveIfFound(keys[i], addr);  // 如果找到了就拷贝出来然后把key删了
             if (ret == FkvState::FKV_NOT_EXIST) {  // 没找到key，给一个新的初始化值并且不需要存入key
@@ -286,7 +286,7 @@ int EmbLocalTable::GatherAndRemove(uint64_t startAddr, const vector<uint64_t>& k
         threads[threadId] = thread([&, threadId] {
             for (uint64_t i = start[threadId]; i < start[threadId + 1]; i++) {
                 uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);
-                //？？？
+                //todo
                 auto addr = startAddr + i * memSize;
                 auto ret = embMap.FindAndRemoveIfFound(keys[i], addr);  // 如果找到了就拷贝出来然后把key删了
                 if (ret == FkvState::FKV_NOT_EXIST) {  // 没找到key，给一个新的初始化值并且不需要存入key
@@ -345,7 +345,7 @@ int EmbLocalTable::Scatter(const uint64_t startAddr, const vector<uint64_t>& key
                     return;
                 }
                 uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);
-                //？？？
+                //todo
                 auto addr = startAddr + i * memSize;
                 auto rc = memcpy_s(reinterpret_cast<void*>(embAddr), memSize,  // 按顺序把新的embedding拷贝到对应地址中
                                    reinterpret_cast<void*>(addr), memSize);

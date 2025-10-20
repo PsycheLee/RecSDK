@@ -506,9 +506,6 @@ std::vector<std::pair<uint64_t, uint64_t>> MapperBase::ExportVec()
         kvVec.emplace_back(0, zeroValue);
     }
     for (auto &mSubMap : mSubMaps) {
-        if (mSubMap == nullptr) {
-            continue;
-        }
         for (uint64_t j = 0; j < mBucketCount; j++) {
             auto buck = &mSubMap[j];
             ExtractKeyValInBuck(buck, kvVec);

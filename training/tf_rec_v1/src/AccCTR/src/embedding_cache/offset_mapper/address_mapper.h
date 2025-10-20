@@ -295,7 +295,7 @@ public:
             if (startAddr == 0 || value == 0) {
                 return BeforeRemoveFuncState::BEFORE_FAIL;
             }
-            //???
+            //todo
             uint64_t memSize = emExpendMemInfoPtr->extEmbeddingSize * sizeof(float);
             auto rc = memcpy_s(reinterpret_cast<void*>(startAddr), memSize, reinterpret_cast<void*>(value), memSize);
             if (rc != 0) {
