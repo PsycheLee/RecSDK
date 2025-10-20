@@ -27,6 +27,8 @@ std::tuple<at::Tensor, at::Tensor> relative_attn_bias_time_impl(const Tensor& ti
     auto timestampsWeightsConti = timestampsWeights.contiguous();
     check_tensor_non_empty(timestampsConti, "timestampsConti");
     check_tensor_non_empty(timestampsWeightsConti, "timestampsWeightsConti");
+    check_tensor_dim(timestampsWeightsConti, 2, "timestampsWeightsConti");
+    check_tensor_dim(timestampsConti, 2, "timestampsConti");
 
     const int numLayers = timestampsWeights.size(0);
     const int bs = timestampsConti.size(0);
@@ -46,6 +48,8 @@ Tensor relative_attn_bias_time_backward_impl(const Tensor& rabTimeGrad, const Te
 {
     check_tensor_non_empty(rabTimeGrad, "rabTimeGrad");
     check_tensor_non_empty(bucketTimestamps, "bucketTimestamps");
+    constexpr int CONST_DIM_4 = 4;
+    check_tensor_dim(rabTimeGrad, CONST_DIM_4, "rabTimeGrad");
 
     const int numLayers = rabTimeGrad.size(0);  // rabTimeGrad(n, b, 2s, 2s)
     const int batchsize = rabTimeGrad.size(1);  // rabTimeGrad(n, b, 2s, 2s)
