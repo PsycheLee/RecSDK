@@ -180,7 +180,7 @@ public:
 
     uint64_t GetUsage()
     {
-        return (useLength - evictSize < 0 ? useLength : (useLength - evictSize));
+        return useLength - evictSize;
     }
 
     uint64_t FindInUsedPos(const EmbBaseInfo& info, std::vector<uint64_t>& keys, uint64_t& swapInCnt,

@@ -319,11 +319,7 @@ FkvState MapperBase::Remove(uint64_t key)
             currentSize--;
             return FkvState::FKV_EXIST;
         }
-        if (buck->next == nullptr) {
-            break;
-        } else {
-            buck = buck->next;
-        }
+        buck = buck->next;
     }
 
     return FkvState::FKV_NOT_EXIST;
@@ -342,7 +338,7 @@ FkvState MapperBase::Remove(uint64_t key, const std::function<BeforeRemoveFuncSt
                 return FkvState::FKV_BEFORE_REMOVE_FUNC_FAIL;
             }
             zeroValue = 0;
-            currentSize = (currentSize == 0 ? 0 : currentSize - 1);
+            currentSize--;
         }
         return FkvState::FKV_EXIST;
     }
@@ -361,15 +357,11 @@ FkvState MapperBase::Remove(uint64_t key, const std::function<BeforeRemoveFuncSt
                 return FkvState::FKV_BEFORE_REMOVE_FUNC_FAIL;
             }
 
-            currentSize = (currentSize == 0 ? 0 : currentSize - 1);
+            currentSize--;
             return FkvState::FKV_EXIST;
         }
         buck->spinLock.UnLock();
-        if (buck->next == nullptr) {
-            break;
-        } else {
-            buck = buck->next;
-        }
+        buck = buck->next;
     }
 
     return FkvState::FKV_NOT_EXIST;
@@ -381,9 +373,6 @@ FkvState MapperBase::Put(uint64_t key, uint64_t value)
         std::lock_guard<std::mutex> lock(zeroKeyMutex_);
         if (__sync_bool_compare_and_swap(&zeroInside, false, true)) {
             zeroValue = value;
-            if (HM_UNLIKELY(currentSize.load() >= std::numeric_limits<uint64_t>::max())) {
-                return FkvState::FKV_NO_SPACE
-            }
             currentSize++;
             return FkvState::FKV_NOT_EXIST;
         }
@@ -402,9 +391,6 @@ FkvState MapperBase::Put(uint64_t key, uint64_t value)
             /* if there is an entry to put, just break */
             FkvState putRet = buck->Put(key, value, []() -> BeforePutFuncState { return {}; });
             if (putRet == FkvState::FKV_NOT_EXIST) {
-                if (HM_UNLIKELY(currentSize.load() >= std::numeric_limits<uint64_t>::max())) {
-                    return FkvState::FKV_NO_SPACE
-                }
                 currentSize++;
                 return FkvState::FKV_NOT_EXIST;
             }
@@ -472,7 +458,7 @@ FkvState MapperBase::FindAndDeleteIfFound(const uint64_t key, uint64_t &value,
                 return FkvState::FKV_BEFORE_REMOVE_FUNC_FAIL;
             }
             zeroValue = 0;
-            currentSize = (currentSize == 0 ? 0 : currentSize - 1);
+            currentSize--;
         }
 
         return FkvState::FKV_EXIST;
@@ -486,14 +472,10 @@ FkvState MapperBase::FindAndDeleteIfFound(const uint64_t key, uint64_t &value,
             if (HM_UNLIKELY(ret == FkvState::FKV_BEFORE_REMOVE_FUNC_FAIL)) {
                 return FkvState::FKV_BEFORE_REMOVE_FUNC_FAIL;
             }
-            currentSize = (currentSize == 0 ? 0 : currentSize - 1);
+            currentSize--;
             return FkvState::FKV_EXIST;
         }
-        if (buck->next == nullptr) {
-            break;
-        } else {
-            buck = buck->next;
-        }
+        buck = buck->next;
     }
 
     return FkvState::FKV_NOT_EXIST;
@@ -662,7 +644,7 @@ FkvState MapperBase::PutKeyValue(uint64_t key, uint64_t& value, EmbCache::NetHas
 
 void MapperBase::ExtractKeyValInBuck(EmbCache::NetHashBucket *buck, std::vector<std::pair<uint64_t, uint64_t>>& kvVec)
 {
-    while (buck != nullptr) {
+    while (buck) {
         for (size_t k = 0; k < K_KVNUMINBUCKET; k++) {
             if (buck->keys[k] == 0) {
                 continue;
@@ -671,11 +653,7 @@ void MapperBase::ExtractKeyValInBuck(EmbCache::NetHashBucket *buck, std::vector<
             kvVec.emplace_back(buck->keys[k].load(), buck->values[k]);
             buck->spinLock.UnLock();
         }
-        if (buck->next == nullptr) {
-            break;
-        } else {
-            buck = buck->next;
-        }
+        buck = buck->next;
     }
 }
 }

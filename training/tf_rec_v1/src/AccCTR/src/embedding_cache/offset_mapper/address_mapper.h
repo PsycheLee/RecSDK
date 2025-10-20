@@ -120,7 +120,7 @@ public:
 
     BeforePutFuncState GetNewValueToBeInserted(uint64_t& value, uint32_t maxRetry = 1000)
     {
-        maxRetry = std::min(maxRetry, 1000);
+        maxRetry = std::min(maxRetry, 1000U);
         for (uint32_t i = 0; i < maxRetry; i++) {
             if (BufferBin.pop(value)) {
                 producerCv.notify_one();

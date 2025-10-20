@@ -147,11 +147,7 @@ public:
             if (buck->Find(key, value)) {
                 return true;
             }
-            if (buck->next == nullptr) {
-                break;
-            } else {
-                buck = buck->next;
-            }
+            buck = buck->next;
         }
 
         return false;
