@@ -509,6 +509,9 @@ void MapperBase::FreeSubMaps()
 
 bool MapperBase::NewAndSetBucket(const uint64_t& bucketCount, const int& c, NetHashBucket* &bucketPtr)
 {
+    if (bucketCount == 0) {
+        return false;
+    }
     bucketPtr = new (std::nothrow) NetHashBucket[bucketCount];
     if (HM_UNLIKELY(bucketPtr == nullptr)) {
         FreeSubMaps();

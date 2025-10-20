@@ -34,6 +34,7 @@ public:
     {
         nodes.resize(maxRange);
         for (auto &node : nodes) {
+            //todo
             node = new Node(NODE_DEFAULT_VALUE);
         }
         head->next = tail;
