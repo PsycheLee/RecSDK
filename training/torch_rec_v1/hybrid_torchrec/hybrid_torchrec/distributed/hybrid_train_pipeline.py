@@ -265,6 +265,9 @@ class HybridTrainPipelineSparseDist(TrainPipelineSparseDist[In, Out]):
         apply_jit, 
         execute_all_batches
     ):
+        if not isinstance(pipe_n_batch, int):
+            raise ValueError(f"pipe_n_batch must be an int but got type: {type(pipe_n_batch)}")
+
         if pipe_n_batch <= 0 or pipe_n_batch > MAX_PIPE_N_BATCH:
             raise ValueError(f"pipe_n_batch must be in range in [1, {MAX_PIPE_N_BATCH}], \
                              but pipe_n_batch is {pipe_n_batch}")
@@ -279,6 +282,9 @@ class HybridTrainPipelineSparseDist(TrainPipelineSparseDist[In, Out]):
 
         if device.type != "npu":
             raise ValueError(f"device type only support npu, but got {device.type}.")
+
+        if model.device is None or not isinstance(model.device, torch.device):
+            raise ValueError(f"model.device must be not None and type is torch.device, but got {type(model.device)}.")
 
         if model.device != device:
             raise ValueError(f"model device is {model.device}, but input device is {device}.")
