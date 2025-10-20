@@ -39,7 +39,7 @@ pip3 install torchrec-1.1.0+npu-py3-none-linux_*.whl
 
 ### 编译Ascend-mindxsdk-hybrid-torchrec-1.1.0-*.tar.gz
 
-参考[README](training/torch_rec_v1/hybrid_torchrec/README.MD)
+参考[README](training/torch_rec_v1/hybrid_torchrec/README.md)
 
 生成的tar包在 RecSDK/training/torch_rec_v1/hybrid_torchrec/Ascend-mindxsdk-hybrid-torchrec-1.1.0-*.tar.gz
 
