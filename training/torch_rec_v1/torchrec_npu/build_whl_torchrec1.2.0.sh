@@ -3,7 +3,7 @@
 
 set -e
 
-# 依赖torchrec v1.2.0源码，参考README，自行下载源码至当前目录。
+# 依赖torchrec v1.2.0源码固定版本，参考README下载源码至当前目录。
 VERSION="1.2.0"
 cd torchrec
 # apply patch

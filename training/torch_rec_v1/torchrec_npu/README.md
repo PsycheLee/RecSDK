@@ -5,8 +5,8 @@
 .
 ├── build_whl_torchrec1.1.0.sh   # torchrec==1.1.0+npu构建脚本
 ├── build_whl_torchrec1.2.0.sh   # torchrec==1.2.0+npu构建脚本
-├── torchrec1.1.0_npu.patch      # 基于torchrec1.1.0,侵入式修改后的patch文件
-├── torchrec1.2.0_npu.patch      # 基于torchrec1.2.0,侵入式修改后的patch文件
+├── torchrec1.1.0_npu.patch      # 基于torchrec1.1.0,适配NPU修改后的patch文件
+├── torchrec1.2.0_npu.patch      # 基于torchrec1.2.0,适配NPU修改后的patch文件
 └── README.md                    # 适配说明
 ```
 
