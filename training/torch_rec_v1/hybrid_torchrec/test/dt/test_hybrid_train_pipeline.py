@@ -11,7 +11,6 @@ import sys
 import unittest
 from unittest.mock import patch, MagicMock
 import pytest
-import torch
 sys.modules['torch_npu'] = MagicMock
 
 from torch.utils.data import DataLoader
