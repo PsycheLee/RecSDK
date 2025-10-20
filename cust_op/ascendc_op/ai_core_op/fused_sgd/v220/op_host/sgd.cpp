@@ -18,6 +18,7 @@ See the License for the specific language governing permissions and
 #include "sgd_tiling.h"
 #include "register/op_def_registry.h"
 #include "tiling/platform/platform_ascendc.h"
+#include "ops_log.h"
 
 namespace {
 uint64_t AlignUp(uint32_t value, uint64_t alignment)
