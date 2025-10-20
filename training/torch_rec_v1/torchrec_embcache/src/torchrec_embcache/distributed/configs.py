@@ -8,10 +8,17 @@
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional
+from typing import Optional, List, Type
+import torch
 
 from torchrec import EmbeddingConfig, EmbeddingBagConfig
-from hybrid_torchrec.constants import EMBEDDINGS_DIM_ALIGNMENT, MAX_EMBEDDINGS_DIM, MAX_NUM_EMBEDDINGS
+from hybrid_torchrec.constants import (
+    EMBEDDINGS_DIM_ALIGNMENT,
+    MAX_EMBEDDINGS_DIM,
+    MAX_NUM_EMBEDDINGS,
+    MAX_MULTI_HOT_SIZE,
+    MAX_NUM_TABLES
+)
 
 
 _DEFAULT_ADMIT_THRESHOLD: int = -1
@@ -56,6 +63,34 @@ class InitializerType(str, Enum):
     TRUNCATED_NORMAL = "truncated_normal"
     UNIFORM = "uniform"
 
+def check_embedding_optimizer(optimizer: Type[torch.optim.Optimizer], configs: List[EmbeddingBagConfig]):
+    if len(optimizer) > MAX_NUM_TABLES:
+        raise ValueError(
+            f"The number of configs should be less than {MAX_NUM_TABLES}"
+        )
+    if len(optimizer) != len(configs):
+        raise ValueError(
+            f"The optimizer length should be equal to the number of configs"
+        )
+
+    if optimizer not in [torch.optim.Adagrad, torch.optim.Adam, torch.optim.SGD]:
+        raise ValueError(
+            f"The optimizer should be one of [torch.optim.Adagrad, torch.optim.Adam, torch.optim.SGD]"
+        )
+
+def check_multi_hot_sizes(multi_hot_sizes: List[int], configs: List[EmbeddingBagConfig]):
+    if len(configs) > MAX_NUM_TABLES:
+        raise ValueError(
+            f"The number of configs should be less than {MAX_NUM_TABLES}"
+        )
+    if len(multi_hot_sizes) != len(configs):
+        raise ValueError(
+            f"The multi_hot_sizes length should be equal to the number of configs"
+        )
+    if any(size < 1 or size > MAX_MULTI_HOT_SIZE for size in multi_hot_sizes):
+        raise ValueError(
+            f"The multi_hot_sizes should be a list of positive integers, but is {multi_hot_sizes}"
+        )
 
 def check_embedding_config(config: EmbeddingConfig):
     if config.num_embeddings < 1 or config.num_embeddings > MAX_NUM_EMBEDDINGS:
