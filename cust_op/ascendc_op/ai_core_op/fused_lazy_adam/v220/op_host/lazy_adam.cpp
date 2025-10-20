@@ -16,7 +16,7 @@ See the License for the specific language governing permissions and
 #include "lazy_adam_tiling.h"
 #include "register/op_def_registry.h"
 #include "tiling/platform/platform_ascendc.h"
-
+#include "ops_log.h"
 #include <cmath>
 
 namespace optiling {
