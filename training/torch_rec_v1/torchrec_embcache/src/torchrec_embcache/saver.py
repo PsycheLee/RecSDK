@@ -113,7 +113,7 @@ class Saver:
             raise RuntimeError(f"Recursion depth not greater than {S_MAX_RECURSIZE_TIMES}")
         for _, child in module.named_children():   
             if len(module.named_children()) > S_MAX_LOOP_TIMES:
-                raise RuntimeError(f"Recursion depth not greater than {S_MAX_LOOP_TIMES}")
+                raise RuntimeError(f"Len of module children should not be greater than {S_MAX_LOOP_TIMES}")
             if (isinstance(child, EmbCacheShardedEmbeddingBagCollection)
                     or isinstance(child, EmbCacheShardedEmbeddingCollection)):
                 self.cache_module.append(child)
