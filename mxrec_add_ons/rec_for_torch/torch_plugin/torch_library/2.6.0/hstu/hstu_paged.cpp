@@ -56,8 +56,8 @@ at::Tensor hstu_paged_forward_impl_npu(
     TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "maxSeqLen check failed");
     TORCH_CHECK(MaxSeqLenCheck(maxSeqLenK), "maxSeqLenK check failed");
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
-    TORCH_CHECK(numTarget != None && targetGroupSize <= 0,
-                "targetGroupSize must be greater than 0 when numTarget is not None");
+    TORCH_CHECK(!numTarget.defined() || targetGroupSize > 0,
+                "targetGroupSize must be greater than 0 when numTarget is defined");
 
     auto attnOutput = at::empty_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;

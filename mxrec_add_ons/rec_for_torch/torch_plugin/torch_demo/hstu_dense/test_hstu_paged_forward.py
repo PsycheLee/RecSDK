@@ -138,6 +138,7 @@ def _hstu_attention_maybe_from_cache(
     invalid_attn_mask: torch.Tensor,
     upcast: bool = True,
     is_delta_q: bool = False,
+    alpha: float = 1.0,
 ):
     B: int = q_offsets.size(0) - 1
     if is_delta_q:
@@ -175,8 +176,10 @@ def _hstu_attention_maybe_from_cache(
         masked_qk_attn = qk_attn + rab
     else:
         masked_qk_attn = qk_attn
+    masked_qk_attn = masked_qk_attn * alpha
     masked_qk_attn = F.silu(masked_qk_attn)
     masked_qk_attn = masked_qk_attn / seqlen_q
+    
     if invalid_attn_mask is not None:
         if invalid_attn_mask.ndim == 2:
             invalid_attn_mask = invalid_attn_mask.unsqueeze(0).unsqueeze(0)
@@ -224,6 +227,7 @@ def _hstu_paged_kv_attention(
     page_offsets: torch.Tensor = None,
     page_ids: torch.Tensor = None,
     last_page_lens: torch.Tensor = None,
+    alpha: float = 1.0,
 ):
     k_con = torch.empty((0, num_heads, attention_dim), device=k.device, dtype=k.dtype)
     v_con = torch.empty((0, num_heads, attention_dim), device=v.device, dtype=v.dtype)
@@ -278,6 +282,7 @@ def _hstu_paged_kv_attention(
         invalid_attn_mask=invalid_attn_mask,
         upcast=upcast,
         is_delta_q=False,
+        alpha=alpha,
     )
 
 
@@ -473,6 +478,7 @@ def test_paged_hstu_attn_kernel(
         last_page_lens=torch.tensor(
             kv_raw_metadata[2], dtype=torch.int32, device=device
         ),
+        alpha=1.0 / (head_dim ** 0.5),
     )
     torch.npu.synchronize()
     attn_out_golden = attn_out_golden.view(-1, num_heads, head_dim)

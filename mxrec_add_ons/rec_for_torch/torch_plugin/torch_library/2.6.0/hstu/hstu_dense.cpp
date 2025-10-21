@@ -92,8 +92,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     const c10::optional<at::Tensor> attnBias,
     const int64_t maskType,
     const int64_t maxSeqLen,
-    const double siluScale,
-    const c10::optional<double>& alpha)
+    const double siluScale)
 {
     constexpr int dim = 4;
     TORCH_CHECK(grad.dim() == dim, "The grad should be 4D in normal layout");
@@ -117,7 +116,6 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     TORCH_CHECK(seqLen == maxSeqLen, "seqLen must be equal to maxSeqLen");
 
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
-    double realAlpha = alpha.value_or(1.0);
 
     auto qGradOutput = at::empty_like(denseQ);
     auto kGradOutput = at::empty_like(denseK);
@@ -152,7 +150,6 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
                  maxSeqLen,
                  realSiluScale,
                  _acTargetGroupSize,
-                 realAlpha,
                  qGradOutput,
                  kGradOutput,
                  vGradOutput,
@@ -227,10 +224,9 @@ public:
         auto maskType = ctx->saved_data["maskType"].toInt();
         auto maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
         auto siluScale = ctx->saved_data["siluScale"].toDouble();
-        auto alpha = ctx->saved_data["alpha"].toDouble();
 
         auto resultTuple = hstu_dense_backward_impl_npu(grad, q, k, v, mask, attnBias, maskType,
-                                                        maxSeqLen, siluScale, alpha);
+                                                        maxSeqLen, siluScale);
 
         if (attnBias.defined()) {
             // 返回q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale, alpha的梯度

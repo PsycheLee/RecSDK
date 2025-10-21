@@ -114,8 +114,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
     const at::Tensor& seqOffset,
     const c10::optional<at::Tensor>& numContext,
     const c10::optional<at::Tensor>& numTarget,
-    const c10::optional<int64_t>& targetGroupSize,
-    const c10::optional<double>& alpha)
+    const c10::optional<int64_t>& targetGroupSize)
 {
     constexpr int dim = 3;
     TORCH_CHECK(grad.dim() == dim, "The grad should be 3D in jagged layout");
@@ -158,7 +157,6 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
     }
 
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
-    double realAlpha = alpha.value_or(1.0);
 
     auto qGradOutput = at::empty_like(denseQ);
     auto kGradOutput = at::empty_like(denseK);
@@ -227,7 +225,7 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "                           Tensor seq_offset=None, "
           "                           Tensor? num_context=None, "
           "                           Tensor? num_target=None, "
-          "                           int? target_group_size=0 ) -> (Tensor, Tensor, Tensor, Tensor)");
+          "                           int? target_group_size=0) -> (Tensor, Tensor, Tensor, Tensor)");
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
@@ -287,11 +285,10 @@ public:
         auto maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
         auto siluScale = ctx->saved_data["siluScale"].toDouble();
         auto targetGroupSize = ctx->saved_data["targetGroupSize"].toInt();
-        auto alpha = ctx->saved_data["alpha"].toDouble();
 
         auto resultTuple = hstu_jagged_backward_impl_npu(grad, q, k, v, mask, attnBias, maskType,
                                                          maxSeqLen, siluScale, seqOffset,
-                                                         numContext, numTarget, targetGroupSize, alpha);
+                                                         numContext, numTarget, targetGroupSize);
 
         // 返回梯度数量必须与前向输入参数数量一致
         if (attnBias.defined()) {
