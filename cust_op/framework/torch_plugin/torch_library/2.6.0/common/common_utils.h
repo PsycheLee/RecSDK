@@ -52,7 +52,8 @@ inline void check_tensor_dim(const at::Tensor& tensor, int64_t expectedDim, cons
  */
 inline void check_tensor_npu_device(const at::Tensor& tensor, const std::string& name)
 {
-    TORCH_CHECK(tensor.device().type() == at::kPrivateUse1, name, " tensor must be on NPU device, but got device type: ",
+    TORCH_CHECK(tensor.device().type() == at::kPrivateUse1, name,
+                " tensor must be on PrivateUse1 device, but got device type: ",
                 static_cast<int>(tensor.device().type()));
 }
 #endif // COMMON_UTILS_H
