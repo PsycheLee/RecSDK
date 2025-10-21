@@ -24,7 +24,7 @@ namespace HstuDenseForward {
 
 REGISTER_POLICY(LAYOUT_TYPE::NORMAL, std::make_shared<TilingPolicyNormal>());
 
-bool TilingPolicyNormal::TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicyNormal::TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     auto qShape = context->GetInputShape(INPUT_INDEX_T::Q_INDEX)->GetStorageShape();
     auto kShape = context->GetInputShape(INPUT_INDEX_T::K_INDEX)->GetStorageShape();
@@ -38,6 +38,7 @@ bool TilingPolicyNormal::TilingShape(gert::TilingContext* context, optiling::Hst
     int64_t batchSize = qShape.GetDim(0);
     tiling.set_batchSize(batchSize);
     int64_t seqLen = qShape.GetDim(1);
+    tiling.set_maxSeqLenk(seqLen);
     tiling.set_seqLen(seqLen);
     int64_t headNum = qShape.GetDim(2);
     tiling.set_headNum(headNum);
@@ -48,7 +49,7 @@ bool TilingPolicyNormal::TilingShape(gert::TilingContext* context, optiling::Hst
     return true;
 }
 
-bool TilingPolicyNormal::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicyNormal::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     context->SetTilingKey(NORMAL_TILING_KEY);
     return true;

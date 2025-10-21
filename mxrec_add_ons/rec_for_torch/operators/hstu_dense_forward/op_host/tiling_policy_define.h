@@ -59,14 +59,17 @@ namespace ATTR_INDEX_T {
     constexpr int SILU_SCALE_INDEX = 3;
     constexpr int LAYOUT_INDEX = 4;
     constexpr int TARGET_GROUP_SIZE_INDEX = 5;
+    constexpr int IS_DELTA_QK_INDEX = 6;
 }
 
 
 constexpr int NORMAL_TILING_KEY = 0;
 constexpr int JAGGED_TILING_KEY = 1;
+constexpr int PAGED_TILING_KEY = 2;
 
 constexpr int NORMAL_DIM_NUM = 4;
 constexpr int JAGGED_DIM_NUM = 3;
+constexpr int CONTEXT_DIM_NUM = 1;
 
 constexpr int MAX_AIV_NUM = 48;
 constexpr int MAX_BATCH_SIZE = 2048;
@@ -82,6 +85,8 @@ constexpr int TRANS_TASK_NUM = 3;
 
 constexpr int MAX_NUM_CONTEXT = BLOCK_HEIGHT;
 constexpr int MAX_NUM_TARGET = 512;
+
+constexpr int MIN_PAGE_SIZE = 32;
 }
 
 #endif
