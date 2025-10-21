@@ -41,6 +41,7 @@ from torchrec_embcache.distributed.configs import (
     check_embedding_config,
     check_embedding_optimizer,
     check_multi_hot_sizes,
+    check_valid_value
 )
 from torchrec_embcache.distributed.sharding.rw_sharding import (
     EmbCacheRwPooledEmbeddingSharding,
@@ -235,16 +236,16 @@ class EmbCacheEmbeddingBagCollection(EmbeddingBagCollection):
     ) -> None:
         check_embedding_optimizer(embedding_optimizer_cls, tables)
         check_multi_hot_sizes(multi_hot_sizes, tables)
-        torch.check(
+        check_valid_value(
             world_size > 0 and world_size <= MAX_WORLD_SIZE,
             "world_size must be greater than 0 and less than or equal to MAX_WORLD_SIZE",
         )
-        torch.check(
+        check_valid_value(
             batch_size > 0 and batch_size <= MAX_BATCH_SIZE,
             "batch_size must be greater than 0 and less than or equal to MAX_BATCH_SIZE",
         )
-        torch.check(multi_hot_sizes is not None, "multi_hot_sizes must be not None")
-        torch.check(not is_weighted, "is_weighted must be False")
+        check_valid_value(multi_hot_sizes is not None, "multi_hot_sizes must be not None")
+        check_valid_value(not is_weighted, "is_weighted must be False")
 
         for config in tables:
             check_embedding_config(config)

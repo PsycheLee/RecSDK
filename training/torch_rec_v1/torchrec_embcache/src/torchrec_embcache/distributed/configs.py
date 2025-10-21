@@ -64,12 +64,12 @@ class InitializerType(str, Enum):
     UNIFORM = "uniform"
 
 
-def check_embedding_optimizer(optimizer: Type[torch.optim.Optimizer], configs: List[EmbeddingBagConfig]):
-    if len(optimizer) > MAX_NUM_TABLES:
-        raise ValueError(f"The number of configs should be less than {MAX_NUM_TABLES}")
-    if len(optimizer) != len(configs):
-        raise ValueError(f"The optimizer length should be equal to the number of configs")
+def check_valid_value(is_valid: bool, message: str):
+    if not is_valid:
+        raise ValueError(message)
 
+
+def check_embedding_optimizer(optimizer: Type[torch.optim.Optimizer], configs: List[EmbeddingBagConfig]):
     if optimizer not in [torch.optim.Adagrad, torch.optim.Adam, torch.optim.SGD]:
         raise ValueError(f"The optimizer should be one of [torch.optim.Adagrad, torch.optim.Adam, torch.optim.SGD]")
 
