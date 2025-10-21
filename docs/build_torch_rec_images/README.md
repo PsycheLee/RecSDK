@@ -42,8 +42,9 @@ docker run \
 -it \
 --name "${container_name}" \
 --shm-size="300g" \
--v /etc/localtime:/etc/localtime:ro \
+-m 300g  \
 -e ASCEND_VISIBLE_DEVICES=0-7 \
+-v /etc/localtime:/etc/localtime:ro \
 -v /etc/ascend_install.info:/etc/ascend_install.info:ro \
 -v /usr/local/Ascend/driver:/usr/local/Ascend/driver:ro \
 "${image_name}" \
