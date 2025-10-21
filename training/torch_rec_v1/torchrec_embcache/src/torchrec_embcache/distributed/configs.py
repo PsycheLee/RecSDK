@@ -75,12 +75,17 @@ def check_embedding_optimizer(optimizer: Type[torch.optim.Optimizer], configs: L
 
 
 def check_multi_hot_sizes(multi_hot_sizes: List[int], configs: List[EmbeddingBagConfig]):
+    if not isinstance(multi_hot_sizes, list):
+        raise ValueError(f"The multi_hot_sizes should be a list")
     if len(configs) > MAX_NUM_TABLES:
         raise ValueError(f"The number of configs should be less than {MAX_NUM_TABLES}")
     if len(multi_hot_sizes) != len(configs):
         raise ValueError(f"The multi_hot_sizes length should be equal to the number of configs")
-    if any(size < 1 or size > MAX_MULTI_HOT_SIZE for size in multi_hot_sizes):
-        raise ValueError(f"The multi_hot_sizes should be in [1, {MAX_MULTI_HOT_SIZE}]")
+    for hot_size in multi_hot_sizes:
+        if not isinstance(hot_size, int):
+            raise ValueError(f"The multi_hot_sizes should be a list of int")
+        if not (1 <= hot_size <= MAX_MULTI_HOT_SIZE):
+            raise ValueError(f"The multi_hot_sizes should be in [1, {MAX_MULTI_HOT_SIZE}]")
 
 
 def check_embedding_config(config: EmbeddingConfig):
