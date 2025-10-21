@@ -114,6 +114,24 @@ def backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output)
     """
     torch.npu.set_device(DEVICE_ID)
     
+    # 参数类型验证
+    # 检查indices和offsets是否为torch.Tensor类型
+    if not isinstance(indices, torch.Tensor):
+        raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices)}")
+        
+    if not isinstance(offsets, torch.Tensor):
+        raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets)}")
+        
+    # 检查indices和offsets的数据类型是否一致且为int32或int64
+    if indices.dtype not in (torch.int32, torch.int64):
+        raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices.dtype}")
+        
+    if offsets.dtype not in (torch.int32, torch.int64):
+        raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets.dtype}")
+        
+    if indices.dtype != offsets.dtype:
+        raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices.dtype}，offsets是{offsets.dtype}")
+    
     # Move tensors to NPU
     weights_npu = weights.to(DEVICE_ID)
     indices_npu = indices.to(DEVICE_ID)
@@ -122,6 +140,9 @@ def backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output)
     
     # 处理权重偏移量
     if weights_offsets is not None:
+        # 检查weights_offsets的数据类型是否为int64
+        if weights_offsets.dtype != torch.int64:
+            raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets.dtype}")
         weights_offsets_npu = weights_offsets.to(DEVICE_ID)
     else:
         # 单表情况，创建默认偏移量
@@ -135,10 +156,10 @@ def backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output)
         devWeights=dev_weights,
         grad=grad_output_npu,
         weightsOffsets=weights_offsets_npu,
-        dOffsets=torch.tensor([0, max_d], dtype=torch.int64).to(DEVICE_ID),
+        dOffsets=torch.tensor([0, max_d], dtype=torch.int32).to(DEVICE_ID),
         totalD=max_d,
         maxD=max_d,
-        hashSizeCumsum=torch.tensor([0, weights.size(0)], dtype=torch.int64).to(DEVICE_ID),
+        hashSizeCumsum=torch.tensor([0, weights.size(0)], dtype=indices.dtype).to(DEVICE_ID),
         totalHashSizeBits=0,
         indices=indices_npu,
         offsets=offsets_npu,
