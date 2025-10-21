@@ -21,6 +21,7 @@ docker run \
 --name "${container_name}" \
 -e ASCEND_VISIBLE_DEVICES=0-7 \
 --shm-size="300g" \
+-m 300g  \
 -v /etc/localtime:/etc/localtime:ro \
 -v /etc/ascend_install.info:/etc/ascend_install.info:ro \
 -v /usr/local/Ascend/driver:/usr/local/Ascend/driver:ro \
