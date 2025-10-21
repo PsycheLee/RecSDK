@@ -4,7 +4,6 @@
 #
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
-import enum
 import logging
 import os
 import time
@@ -23,8 +22,8 @@ SAVE_PATH_MAX_LEN = 1024
 TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"
 _SAVE_PATH_MIN_LEN = 1
 _DIR_MODE = 0o750
-S_MAX_RECURSIZE_TIMES = 5000
-S_MAX_LOOP_TIMES = 5000
+_MAX_RECURSIZE_TIMES = 500
+_MAX_LOOP_TIMES = 500
 
 
 class Saver:
@@ -110,11 +109,11 @@ class Saver:
             mod.embcache_mgr.load(path, self.rank)
 
     def _find_all_embed_cache_instance(self, module: EmbCacheShardedEmbeddingBagCollection, this_recur_step: int = 0):
-        if this_recur_step >= S_MAX_RECURSIZE_TIMES:
-            raise RuntimeError(f"Recursion depth not greater than {S_MAX_RECURSIZE_TIMES}")
+        if this_recur_step >= _MAX_RECURSIZE_TIMES:
+            raise RuntimeError(f"Recursion depth not greater than {_MAX_RECURSIZE_TIMES}")
         for ind, (_, child) in enumerate(module.named_children()):
-            if ind >= S_MAX_LOOP_TIMES:
-                raise RuntimeError(f"Len of module children should not be greater than {S_MAX_LOOP_TIMES}")
+            if ind >= _MAX_LOOP_TIMES:
+                raise RuntimeError(f"Len of module children should not be greater than {_MAX_LOOP_TIMES}")
             if (isinstance(child, EmbCacheShardedEmbeddingBagCollection)
                     or isinstance(child, EmbCacheShardedEmbeddingCollection)):
                 self.cache_module.append(child)
