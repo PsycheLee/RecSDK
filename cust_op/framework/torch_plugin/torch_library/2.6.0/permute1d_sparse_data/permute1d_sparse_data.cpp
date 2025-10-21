@@ -32,8 +32,11 @@ void validate_permute1d_sparse_data_inputs(
 {
     // ============= 空值检查 =============
     check_tensor_non_empty(permute, "permute");
+    check_tensor_npu_device(permute, "permute");
     check_tensor_non_empty(lengths, "lengths");
+    check_tensor_npu_device(lengths, "lengths");
     check_tensor_non_empty(values, "values");
+    check_tensor_npu_device(values, "values");
 
     // ============= 维度检查 =============
     check_tensor_dim(permute, EXPECTED_DIM_1D, "permute");
@@ -48,6 +51,7 @@ void validate_permute1d_sparse_data_inputs(
     // 检查weights张量(如果存在)
     if (weights.has_value()) {
         check_tensor_non_empty(*weights, "weights");
+        check_tensor_npu_device(*weights, "weights");
         check_tensor_dim(*weights, EXPECTED_DIM_1D, "weights");
         const auto weights_len = weights->size(0);
         TORCH_CHECK(weights_len == values_len,

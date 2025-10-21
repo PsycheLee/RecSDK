@@ -6,6 +6,7 @@
 #include <torch/library.h>
 
 #include "../common/pytorch_npu_helper.hpp"
+#include "../common/common_utils.h"
 using torch::autograd::AutogradContext;
 using torch::autograd::Function;
 using tensor_list = std::vector<at::Tensor>;
@@ -114,6 +115,15 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> DisetangleAttentionPTA(
     const at::Tensor& pos_key_layer, const at::Tensor& pos_query_layer, const at::Tensor& relative_pos,
     const at::Tensor& attn_mask, const std::string pos_attr_type, const double score_scale)
 {
+    // NPU设备校验
+    check_tensor_npu_device(query_layer, "query_layer");
+    check_tensor_npu_device(key_layer, "key_layer");
+    check_tensor_npu_device(value_layer, "value_layer");
+    check_tensor_npu_device(pos_key_layer, "pos_key_layer");
+    check_tensor_npu_device(pos_query_layer, "pos_query_layer");
+    check_tensor_npu_device(relative_pos, "relative_pos");
+    check_tensor_npu_device(attn_mask, "attn_mask");
+
     auto query_layer_conti = query_layer.contiguous();
     auto key_layer_conti = key_layer.contiguous();
     auto value_layer_conti = value_layer.contiguous();

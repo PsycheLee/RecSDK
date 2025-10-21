@@ -22,7 +22,9 @@ using namespace at;
 at::Tensor gather_for_rank1_impl_npu(const at::Tensor& x, const at::Tensor& index)
 {
     check_tensor_non_empty(x, "x");
+    check_tensor_npu_device(x, "x");
     check_tensor_non_empty(index, "index");
+    check_tensor_npu_device(index, "index");
 
     TORCH_CHECK(x.dim() == 1, "The x should be 1D");
     TORCH_CHECK(index.dim() == 1, "The index should be 1D");
@@ -40,8 +42,11 @@ tensor_list gather_for_rank1_backward_impl_npu(
     const at::Tensor& index)
 {
     check_tensor_non_empty(grady, "grady");
+    check_tensor_npu_device(grady, "grady");
     check_tensor_non_empty(x, "x");
+    check_tensor_npu_device(x, "x");
     check_tensor_non_empty(index, "index");
+    check_tensor_npu_device(index, "index");
 
     auto grady_conti = grady.contiguous();
     auto index_conti = index.contiguous();

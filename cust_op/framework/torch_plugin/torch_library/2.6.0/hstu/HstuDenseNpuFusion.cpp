@@ -66,6 +66,17 @@ at::Tensor hstu_dense_normal_forward_impl_npu(
     c10::optional<at::IntArrayRef> seqOffset
 )
 {
+    // NPU设备校验
+    check_tensor_npu_device(q, "q");
+    check_tensor_npu_device(k, "k");
+    check_tensor_npu_device(v, "v");
+    if (mask.has_value()) {
+        check_tensor_npu_device(mask.value(), "mask");
+    }
+    if (attnBias.has_value()) {
+        check_tensor_npu_device(attnBias.value(), "attnBias");
+    }
+
     TORCH_CHECK(q.dim() == CONST_4, "The q should be 4D in normal layout");
 
     auto denseQ = q.contiguous();

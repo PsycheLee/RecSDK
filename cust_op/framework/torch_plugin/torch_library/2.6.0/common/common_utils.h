@@ -44,4 +44,15 @@ inline void check_tensor_dim(const at::Tensor& tensor, int64_t expectedDim, cons
     TORCH_CHECK(tensor.dim() == expectedDim, name, " must be ", expectedDim, "D");
 }
 
+/**
+ * 检查张量设备是否为NPU
+ * @param tensor 要检查的张量
+ * @param name 张量名称(用于错误信息)
+ * @throw torch::library::Exception 如果张量设备不是NPU
+ */
+inline void check_tensor_npu_device(const at::Tensor& tensor, const std::string& name)
+{
+    TORCH_CHECK(tensor.device().type() == at::kNPU, name, " tensor must be on NPU device, but got device type: ", 
+                static_cast<int>(tensor.device().type()));
+}
 #endif // COMMON_UTILS_H

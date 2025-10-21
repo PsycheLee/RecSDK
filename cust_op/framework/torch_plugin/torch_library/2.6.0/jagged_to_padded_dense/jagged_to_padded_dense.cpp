@@ -26,6 +26,15 @@ at::Tensor dense_to_jagged_forward_npu(const at::Tensor& dense,
                                        const tensor_list& offsets,
                                        const c10::optional<int64_t>& total_L)
 {
+    check_tensor_non_empty(dense, "dense");
+    check_tensor_npu_device(dense, "dense");
+    TORCH_CHECK(offsets.size() == 1,
+        "offsets must contain exactly 1 tensor, but got ", offsets.size(), " tensors");
+
+    const auto& offset_tensor = offsets[0];
+    check_tensor_non_empty(offset_tensor, "offset_tensor");
+    check_tensor_npu_device(offset_tensor, "offset_tensor");
+
     const at::OptionalDeviceGuard guard(device_of(dense));
     auto D = dense.size(-1);
     auto dense_contin = dense.contiguous();
@@ -48,11 +57,13 @@ at::Tensor jagged_to_padded_dense_forward_npu_v1(const at::Tensor& values,
                                                  const double padding_value)
 {
     check_tensor_dim(values, EXPECTED_DIM_2D, "values");
+    check_tensor_npu_device(values, "values");
     TORCH_CHECK(offsets.size() == 1,
         "offsets must contain exactly 1 tensor, but got ", offsets.size(), " tensors");
 
     const auto& offset_tensor = offsets[0];
     check_tensor_non_empty(offset_tensor, "offset_tensor");
+    check_tensor_npu_device(offset_tensor, "offset_tensor");
     check_tensor_dim(offset_tensor, EXPECTED_DIM_1D, "offset_tensor");
     TORCH_CHECK(max_lengths > 0, "max_lengths must be positive, but got ", max_lengths);
 

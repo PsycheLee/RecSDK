@@ -54,6 +54,21 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dens
     const double siluScale,
     c10::optional<at::IntArrayRef> seqOffset)
 {
+    // NPU设备校验
+    check_tensor_npu_device(grad, "grad");
+    check_tensor_npu_device(q, "q");
+    check_tensor_npu_device(k, "k");
+    check_tensor_npu_device(v, "v");
+    if (mask.has_value()) {
+        check_tensor_npu_device(mask.value(), "mask");
+    }
+    if (biasPosition.has_value()) {
+        check_tensor_npu_device(biasPosition.value(), "biasPosition");
+    }
+    if (biasTimestamp.has_value()) {
+        check_tensor_npu_device(biasTimestamp.value(), "biasTimestamp");
+    }
+
     TORCH_CHECK(grad.dim() == CONST_3, "The grad should be 3D in jagged layout");
 
     auto acSeqOffset = seqOffset.value_or(at::IntArrayRef{});

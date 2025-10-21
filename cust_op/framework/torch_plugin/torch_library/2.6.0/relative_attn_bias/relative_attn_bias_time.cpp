@@ -23,6 +23,9 @@ std::tuple<at::Tensor, at::Tensor> relative_attn_bias_time_impl(const Tensor& ti
                                                                 const Tensor& timestampsWeights,
                                                                 const double bucketDivisor)
 {
+    check_tensor_npu_device(timestamps, "timestamps");
+    check_tensor_npu_device(timestampsWeights, "timestampsWeights");
+    
     auto timestampsConti = timestamps.contiguous();
     auto timestampsWeightsConti = timestampsWeights.contiguous();
     check_tensor_non_empty(timestampsConti, "timestampsConti");

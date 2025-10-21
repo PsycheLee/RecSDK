@@ -11,6 +11,7 @@
 #include <torch/library.h>
 #include "torch/extension.h"
 #include "../common/pytorch_npu_helper.hpp"
+#include "../common/common_utils.h"
 #include "split_embedding_codegen_common_utils.h"
 #include "split_embedding_codegen_forward_unweighted.h"
 
@@ -41,6 +42,15 @@ at::Tensor split_embedding_codegen_forward_unweighted_npu(const at::Tensor& dev_
                                                           const Tensor& hash_indices,
                                                           const at::Tensor& offset_per_key)
 {
+    // NPU设备校验
+    check_tensor_npu_device(dev_weights, "dev_weights");
+    check_tensor_npu_device(weights_offsets, "weights_offsets");
+    check_tensor_npu_device(D_offsets, "D_offsets");
+    check_tensor_npu_device(indices, "indices");
+    check_tensor_npu_device(offsets, "offsets");
+    check_tensor_npu_device(hash_indices, "hash_indices");
+    check_tensor_npu_device(offset_per_key, "offset_per_key");
+
     const int64_t totalD = total_D.guard_int(__FILE__, __LINE__);
     const int64_t maxD = max_D.guard_int(__FILE__, __LINE__);
 

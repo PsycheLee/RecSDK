@@ -57,6 +57,20 @@ at::Tensor hstu_dense_normal_forward_impl_npu(
     const double siluScale,
     c10::optional<at::IntArrayRef> seqOffset)
 {
+    // NPU设备校验
+    check_tensor_npu_device(q, "q");
+    check_tensor_npu_device(k, "k");
+    check_tensor_npu_device(v, "v");
+    if (timestampBias.has_value()) {
+        check_tensor_npu_device(timestampBias.value(), "timestampBias");
+    }
+    if (positionBias.has_value()) {
+        check_tensor_npu_device(positionBias.value(), "positionBias");
+    }
+    if (mask.has_value()) {
+        check_tensor_npu_device(mask.value(), "mask");
+    }
+
     TORCH_CHECK(q.dim() == CONST_4, "The q should be 4D in normal layout");
 
     auto denseQ = q.contiguous();
