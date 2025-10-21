@@ -93,8 +93,7 @@ def apply_patch(patch_path: Path, target_dir: Path) -> bool:
 def get_args():
     parser = argparse.ArgumentParser(description="用于克隆仓库并应用补丁的脚本")
     parser.add_argument(
-        "--config", type=str,
-        default="",
+        "config", type=str,
         help="配置文件"
     )
     args = parser.parse_args()
@@ -106,6 +105,9 @@ def set_env(config: dict, taget_dir: Path) -> bool:
             subprocess.run(["pip", "install", "-e", "."], cwd=str(taget_dir), check=True)
         if config.get("pip_install_requirements"):
             subprocess.run(["pip", "install", "-r", "requirements.txt"], cwd=str(taget_dir), check=True)
+        if config.get("extra_cmd"):
+            cmd = config.get("extra_cmd")
+            subprocess.run(cmd.split(" "), cwd=str(taget_dir), check=True)
     except subprocess.CalledProcessError as e:
         print(f"pip 失败，错误信息：\n{e.stderr}")
         return False
@@ -126,7 +128,7 @@ def run_model(config: dict, taget_dir: Path) -> bool:
     return True
 
 def main():
-    args = get_args()    
+    args = get_args()
     # 1. 读取配置
     config = read_config(Path.absolute(Path("configs") / args.config))
 
