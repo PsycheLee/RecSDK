@@ -147,8 +147,8 @@ public:
             if (buck->Find(key, value)) {
                 return true;
             }
-            buck = buck->next;
 
+            buck = buck->next;
         }
 
         return false;

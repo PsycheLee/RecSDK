@@ -139,6 +139,7 @@ int EmbLocalTable::Gather(uint64_t startAddr, const vector<uint64_t>& keys, uint
     if (threadNum == 1) {
         return OneThreadHandle(startAddr, keys, true);
     }
+
     // 每个线程处理[start[threadId],start[threadId+1])这个区间的key
     uint32_t m = keys.size() % threadNum;
     vector<uint64_t> start(threadNum + 1);

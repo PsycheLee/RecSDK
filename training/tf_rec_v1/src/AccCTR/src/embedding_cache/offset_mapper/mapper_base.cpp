@@ -319,8 +319,8 @@ FkvState MapperBase::Remove(uint64_t key)
             currentSize--;
             return FkvState::FKV_EXIST;
         }
-        buck = buck->next;
 
+        buck = buck->next;
     }
 
     return FkvState::FKV_NOT_EXIST;
@@ -476,8 +476,8 @@ FkvState MapperBase::FindAndDeleteIfFound(const uint64_t key, uint64_t &value,
             currentSize--;
             return FkvState::FKV_EXIST;
         }
-        buck = buck->next;
 
+        buck = buck->next;
     }
 
     return FkvState::FKV_NOT_EXIST;
