@@ -118,7 +118,7 @@ class Saver:
             if (isinstance(child, EmbCacheShardedEmbeddingBagCollection)
                     or isinstance(child, EmbCacheShardedEmbeddingCollection)):
                 self.cache_module.append(child)
-            self._find_all_embed_cache_instance(child, this_recur_step+1)
+            self._find_all_embed_cache_instance(child, this_recur_step + 1)
 
     def _check_emb_cache_instance_len(self):
         if len(self.cache_module) == 0:
