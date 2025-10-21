@@ -59,7 +59,7 @@ line=`expr ${line} + 2`
 sed -i "${line}s/True/False/g" CMakePresets.json
 
 # 增加LOG_CPP编译选项支持错误日志打印
-sed -i "1 i include(../../../cmake/func.cmake)" ./op_host/CMakeLists.txt
+sed -i "1 i include(../../../../cmake/func.cmake)" ./op_host/CMakeLists.txt
 
 line1=`awk '/tartet_compile_definitions(cust_optiling PRIVATE OP_TILING_LIB)/{print NR}' ./op_host/CMakeLists.txt`
 sed -i "${line1}s/OP_TILING_LIB/OP_TILING_LIB LOG_CPP/g" ./op_host/CMakeLists.txt

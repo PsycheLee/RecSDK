@@ -29,6 +29,56 @@ DEVICE_ID = "npu:0"
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
 
+def lookup_fbgemm_cpu(weights, weights_offsets, indices, offsets, max_d):
+    """
+    CPU实现使用FBGEMM库的dense_embedding_codegen_lookup_function算子
+    
+    Args:
+        weights: dev_weights tensor [num_embeddings, embedding_dim]
+        weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
+        indices: indices tensor [total_indices]
+        offsets: offsets tensor [num_tables * batch_size + 1]
+        max_d: maximum embedding dimension
+    
+    Returns:
+        output tensor [total_indices, max_d]
+    """
+    # Validate inputs
+    if not isinstance(weights, torch.Tensor) or not isinstance(indices, torch.Tensor) or not isinstance(offsets, torch.Tensor):
+        raise ValueError("All inputs must be PyTorch tensors")
+    
+    # Move tensors to CPU if they're on another device
+    weights_cpu = weights.cpu().contiguous().view(-1)  # Flatten the weights
+    indices_cpu = indices.cpu()
+    offsets_cpu = offsets.cpu()
+    
+    # Handle weights_offsets
+    if weights_offsets is not None:
+        weights_offsets_cpu = weights_offsets.cpu()
+    else:
+        # Single table case - create default offset
+        weights_offsets_cpu = torch.tensor([0], dtype=torch.int64)
+    
+    # Prepare other required parameters
+    d_offsets = torch.tensor([0, max_d], dtype=torch.int64)
+    total_d = max_d
+    max_d_param = max_d
+    hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=torch.int64)
+    total_hash_size_bits = 0
+    pooling_mode = 0  # No pooling
+    output_dtype_optional = 0
+    
+    # Call the FBGEMM CPU operator
+    output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
+        weights_cpu, weights_offsets_cpu, d_offsets, total_d, max_d_param,
+        hash_size_cumsum, total_hash_size_bits, indices_cpu,
+        offsets_cpu, pooling_mode, None, None, output_dtype_optional,
+        None, None, None, 0, 0, 0
+    )
+    
+    return output
+
+
 def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
     """
     CPU实现用于对比测试 - 与NPU版本保持参数一致
@@ -253,6 +303,9 @@ def test_dense_embedding_codegen_lookup_function_forward(num_embeddings, embeddi
     # 调用CPU版本
     cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, max_d)
     
+    # 调用FBGEMM CPU版本
+    fbgemm_cpu_output = lookup_fbgemm_cpu(weights, weights_offsets, indices, offsets, max_d)
+    
     # 调用NPU版本
     npu_output = lookup_npu(weights, weights_offsets, indices, offsets, max_d)
     
@@ -260,8 +313,14 @@ def test_dense_embedding_codegen_lookup_function_forward(num_embeddings, embeddi
     if cpu_output.shape != npu_output.shape:
         raise AssertionError(f"输出形状不匹配: CPU {cpu_output.shape} vs NPU {npu_output.shape}")
     
+    if fbgemm_cpu_output.shape != npu_output.shape:
+        raise AssertionError(f"输出形状不匹配: FBGEMM CPU {fbgemm_cpu_output.shape} vs NPU {npu_output.shape}")
+    
     # 验证输出结果一致
     if not torch.allclose(cpu_output, npu_output, rtol=1e-4, atol=1e-4):
         raise AssertionError("CPU和NPU输出不一致")
+    
+    if not torch.allclose(fbgemm_cpu_output, npu_output, rtol=1e-4, atol=1e-4):
+        raise AssertionError("FBGEMM CPU和NPU输出不一致")
     
     logging.info("✓ 参数化测试通过")
