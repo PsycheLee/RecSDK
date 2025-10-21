@@ -318,7 +318,7 @@ public:
             queIn.FreeTensor(inLt);
 
             auto biasLtFp32 = biasLt.template ReinterpretCast<float>();
-            Muls<float>(biasLtFp32, biasLtFp32, alpha, thisLen);
+            Muls<float>(tmpLtFp32, tmpLtFp32, alpha, thisLen);
             Silu<float>(biasLtFp32, tmpLtFp32, thisLen);
             DoMaskOptional(inMaskLt, inMaskLtFp32, tmpLt, biasLtFp32, thisLen, needMask, scale);
 
@@ -329,7 +329,7 @@ public:
             queIn.DeQue();
 
             auto outLt = queOut.AllocTensor<qType>();
-            Muls<float>(outLt, outLt, alpha, thisLen);
+            Muls<float>(inLt, inLt, alpha, thisLen);
             Silu<float>(outLt, inLt, thisLen);
             queIn.FreeTensor(inLt);
 
@@ -356,7 +356,7 @@ public:
 
         auto outLt = queOut.AllocTensor<qType>();
         auto newOutLt = outLt.template ReinterpretCast<float>();
-        Muls<float>(newOutLt, newOutLt, alpha, thisLen);
+        Muls<float>(newInLt, newInLt, alpha, thisLen);
         Silu<float>(newOutLt, newInLt, thisLen);
 
         queIn.FreeTensor(inLt);
