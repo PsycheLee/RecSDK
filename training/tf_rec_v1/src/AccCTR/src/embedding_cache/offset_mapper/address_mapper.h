@@ -189,7 +189,7 @@ private:
             currentMemoryUint.leftCapacity = newSize;
             totalLeftVocabSize -= newSize / itemSize;
         }
-        if (currentMemoryUint.leftCapacity > currentMemoryUint.capacity){
+        if (currentMemoryUint.leftCapacity > currentMemoryUint.capacity) {
             return false;
         }
         newAddr = currentMemoryUint.address + currentMemoryUint.capacity - currentMemoryUint.leftCapacity;

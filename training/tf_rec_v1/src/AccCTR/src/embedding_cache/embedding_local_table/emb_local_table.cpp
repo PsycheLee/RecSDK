@@ -395,6 +395,7 @@ vector<char> EmbLocalTable::Serialize()
         insertData(buffer, key);
         auto* addr = reinterpret_cast<float*>(value);
         if (addr == nullptr) {
+            ExternalLogger::PrintLog(LogLevel::WARN, "addr get nullptr! return empty buffer");
             return buffer;
         }
         buffer.insert(buffer.end(), reinterpret_cast<char*>(addr),
@@ -421,6 +422,7 @@ bool EmbLocalTable::Deserialize(const vector<char>& buffer)
 
         auto* addr = reinterpret_cast<float*>(value);
         if (addr == nullptr) {
+            ExternalLogger::PrintLog(LogLevel::ERROR, "addr get nullptr!");
             return false;
         }
         for (uint32_t j = 0; j < emExpendMemInfo->extEmbeddingSize; j++) {

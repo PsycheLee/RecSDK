@@ -290,7 +290,6 @@ public:
         std::vector<uint64_t>& swapInKeys = swapInKoPair.first;
         std::vector<uint64_t>& swapInPos = swapInKoPair.second;
 
-
         for (uint64_t i = 0; i < keys.size(); i++) {
             // Invalid key 不考虑
             if (HM_UNLIKELY(keys[i] == static_cast<uint64_t>(INVALID_KEY))) {
