@@ -80,7 +80,7 @@ def check_multi_hot_sizes(multi_hot_sizes: List[int], configs: List[EmbeddingBag
     if len(multi_hot_sizes) != len(configs):
         raise ValueError(f"The multi_hot_sizes length should be equal to the number of configs")
     if any(size < 1 or size > MAX_MULTI_HOT_SIZE for size in multi_hot_sizes):
-        raise ValueError(f"The multi_hot_sizes should be a list of positive integers, but is {multi_hot_sizes}")
+        raise ValueError(f"The multi_hot_sizes should be in [1, {MAX_MULTI_HOT_SIZE}]")
 
 
 def check_embedding_config(config: EmbeddingConfig):
