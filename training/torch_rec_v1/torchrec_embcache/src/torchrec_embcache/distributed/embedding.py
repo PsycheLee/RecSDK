@@ -194,6 +194,9 @@ class EmbCacheEmbeddingCollection(EmbeddingCollection):
         device: Optional[torch.device] = None,
         embedding_optimizer_cls: Type[torch.optim.Optimizer] = torch.optim.Adagrad,
     ) -> None:
+        for config in tables:
+            check_embedding_config(config)
+
         check_embedding_optimizer(embedding_optimizer_cls, tables)
         check_multi_hot_sizes(multi_hot_sizes, tables)
         check_valid_value(
@@ -205,10 +208,7 @@ class EmbCacheEmbeddingCollection(EmbeddingCollection):
             "batch_size must be greater than 0 and less than or equal to MAX_BATCH_SIZE",
         )
         check_valid_value(multi_hot_sizes is not None, "multi_hot_sizes must be not None")
-
-        for config in tables:
-            check_embedding_config(config)
-
+        
         super().__init__(tables, device, need_indices)
         torch._C._log_api_usage_once(f"torchrec.modules.{self.__class__.__name__}")
         self.embeddings: nn.ModuleDict = nn.ModuleDict()
