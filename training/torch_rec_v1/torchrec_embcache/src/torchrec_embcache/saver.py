@@ -109,11 +109,11 @@ class Saver:
         for mod in self.cache_module:
             mod.embcache_mgr.load(path, self.rank)
 
-    def _find_all_embed_cache_instance(self, module: EmbCacheShardedEmbeddingBagCollection, this_recur_step: int = 1):
-        if this_recur_step > S_MAX_RECURSIZE_TIMES:
+    def _find_all_embed_cache_instance(self, module: EmbCacheShardedEmbeddingBagCollection, this_recur_step: int = 0):
+        if this_recur_step >= S_MAX_RECURSIZE_TIMES:
             raise RuntimeError(f"Recursion depth not greater than {S_MAX_RECURSIZE_TIMES}")
         for ind, (_, child) in enumerate(module.named_children()):
-            if ind > S_MAX_LOOP_TIMES:
+            if ind >= S_MAX_LOOP_TIMES:
                 raise RuntimeError(f"Len of module children should not be greater than {S_MAX_LOOP_TIMES}")
             if (isinstance(child, EmbCacheShardedEmbeddingBagCollection)
                     or isinstance(child, EmbCacheShardedEmbeddingCollection)):
