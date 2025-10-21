@@ -89,7 +89,7 @@ struct BlockMaskParams {
         bool noCausal = (kSeqId > qSeqId + nblk + (isDeltaQK ? 1 : 0));
         bool noContext = (numContext <= 0) ||
                         (qSeqId > numContext / blockHeight) ||
-                        (kSeqId > (seqlen - numTarget) / blockHeight);
+                        (kSeqId > (kSeqLen - numTarget) / blockHeight);
         return noCausal && noContext;
     }
 };
