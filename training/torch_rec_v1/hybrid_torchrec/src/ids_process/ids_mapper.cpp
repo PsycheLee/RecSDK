@@ -249,7 +249,7 @@ void IdsMapper::ParallelUniqueHashOut(
 
     // 表间并行
     at::parallel_for(0, nTables, 1, [&](int64_t tbBegin, int64_t tbEnd) {
-        for (int64_t t = tbBegin; t < tbEnd; ++t) { 
+        for (int64_t t = tbBegin; t < tbEnd; ++t) {
             IdsMapper& mapper = *mappers[t];
             const int64_t start = offPtr[t];
             const int64_t end = offPtr[t + 1];
