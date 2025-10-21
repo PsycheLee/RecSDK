@@ -101,7 +101,7 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "                  float silu_scale=0.0, "
           "                  Tensor seq_offset=None, "
           "                  Tensor seq_offset_k=None, "
-          "                  float? alpha=None) -> Tensor");
+          "                  float? alpha=1.0) -> Tensor");
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
