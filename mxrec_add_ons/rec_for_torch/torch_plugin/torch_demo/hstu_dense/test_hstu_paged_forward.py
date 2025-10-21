@@ -461,6 +461,7 @@ def test_paged_hstu_attn_kernel(
                                                  max_seq_len=max_seq_len_q,
                                                  max_seq_len_k=max_seq_len_k,
                                                  silu_scale=1.0 / max_seq_len_q,
+                                                 alpha=1.0 / (head_dim ** 0.5),
                                                  seq_offset=seqlen_offsets.npu().to(torch.int64),
                                                  seq_offset_k=seqlen_offsets_k.npu().to(torch.int64),
                                                  seq_offset_t=num_candidates_offsets.npu().to(torch.int64),

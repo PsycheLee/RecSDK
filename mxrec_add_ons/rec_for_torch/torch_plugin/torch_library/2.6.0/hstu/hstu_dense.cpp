@@ -24,7 +24,8 @@ at::Tensor hstu_dense_forward_impl_npu(
     const c10::optional<at::Tensor>& attnBias,
     const int64_t maskType,
     const int64_t maxSeqLen,
-    const double siluScale)
+    const double siluScale,
+    const c10::optional<double>& alpha)
 {
     TORCH_CHECK(q.dim() == CONST_4, "The q should be 4D in dense layout");
 
@@ -39,6 +40,7 @@ at::Tensor hstu_dense_forward_impl_npu(
 
     auto attnOutput = at::empty_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
+    double realAlpha = alpha.value_or(1.0);
 
     const auto _acSeqOffset = at::Tensor();
     const auto _acSeqOffsetK = at::Tensor();
@@ -76,6 +78,7 @@ at::Tensor hstu_dense_forward_impl_npu(
                  layout,
                  _acTargetGroupSize,
                  isDeltaQK,
+                 realAlpha,
                  attnOutput);
     return attnOutput;
 }
@@ -89,7 +92,8 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     const c10::optional<at::Tensor> attnBias,
     const int64_t maskType,
     const int64_t maxSeqLen,
-    const double siluScale)
+    const double siluScale,
+    const c10::optional<double>& alpha)
 {
     constexpr int dim = 4;
     TORCH_CHECK(grad.dim() == dim, "The grad should be 4D in normal layout");
@@ -113,6 +117,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     TORCH_CHECK(seqLen == maxSeqLen, "seqLen must be equal to maxSeqLen");
 
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
+    double realAlpha = alpha.value_or(1.0);
 
     auto qGradOutput = at::empty_like(denseQ);
     auto kGradOutput = at::empty_like(denseK);
@@ -147,6 +152,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
                  maxSeqLen,
                  realSiluScale,
                  _acTargetGroupSize,
+                 realAlpha,
                  qGradOutput,
                  kGradOutput,
                  vGradOutput,
@@ -164,7 +170,8 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "           Tensor? attn_bias=None, "
           "           int mask_type=0, "
           "           int max_seq_len=0, "
-          "           float silu_scale=0.0) -> Tensor");
+          "           float silu_scale=0.0, "
+          "           float? alpha=1.0) -> Tensor");
     m.def("hstu_dense_backward(Tensor grad, "
           "                    Tensor q, "
           "                    Tensor k, "
@@ -192,16 +199,18 @@ public:
                               const c10::optional<at::Tensor>& attnBias,
                               const int64_t maskType,
                               const int64_t maxSeqLen,
-                              const double siluScale)
+                              const double siluScale,
+                              const c10::optional<double>& alpha)
     {
         at::AutoDispatchBelowADInplaceOrView guard;
         ctx->save_for_backward({ q, k, v, mask.value_or(at::Tensor()), attnBias.value_or(at::Tensor())});
         ctx->saved_data["maskType"] = maskType;
         ctx->saved_data["maxSeqLen"] = maxSeqLen;
         ctx->saved_data["siluScale"] = siluScale;
+        ctx->saved_data["alpha"] = alpha.value_or(1.0);
 
         return hstu_dense_forward_impl_npu(q, k, v, mask, attnBias, maskType,
-                                           maxSeqLen, siluScale);
+                                           maxSeqLen, siluScale, alpha);
     }
 
     static tensor_list backward(AutogradContext *ctx, tensor_list grad_outputs)
@@ -218,17 +227,18 @@ public:
         auto maskType = ctx->saved_data["maskType"].toInt();
         auto maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
         auto siluScale = ctx->saved_data["siluScale"].toDouble();
+        auto alpha = ctx->saved_data["alpha"].toDouble();
 
         auto resultTuple = hstu_dense_backward_impl_npu(grad, q, k, v, mask, attnBias, maskType,
-                                                        maxSeqLen, siluScale);
+                                                        maxSeqLen, siluScale, alpha);
 
         if (attnBias.defined()) {
-            // 返回q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale的梯度
+            // 返回q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale, alpha的梯度
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
-                    std::get<3>(resultTuple), at::Tensor(), at::Tensor(), at::Tensor()};
+                    std::get<3>(resultTuple), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor()};
         } else {
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
-                    at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor()};
+                    at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor()};
         }
     }
 };
@@ -240,10 +250,11 @@ at::Tensor hstu_dense_autograd(const at::Tensor& q,
                                const c10::optional<at::Tensor>& attnBias,
                                const int64_t maskType,
                                const int64_t maxSeqLen,
-                               const double siluScale)
+                               const double siluScale,
+                               const c10::optional<double>& alpha)
 {
     return HstuDenseNpuFusion::apply(q, k, v, mask, attnBias, maskType,
-                                     maxSeqLen, siluScale);
+                                     maxSeqLen, siluScale, alpha);
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)

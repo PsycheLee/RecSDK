@@ -176,6 +176,7 @@ public:
 
         // attr
         siluScale = tilingDataPtr->siluScale;
+        alpha = tilingDataPtr->alpha;
         targetGroupSize = tilingDataPtr->targetGroupSize;
         maskType = static_cast<CausalMaskT>(tilingDataPtr->maskType);
         enableBias = (tilingDataPtr->enableBias == 1);
@@ -318,6 +319,7 @@ public:
 
             auto biasLtFp32 = biasLt.template ReinterpretCast<float>();
             Silu<float>(biasLtFp32, tmpLtFp32, thisLen);
+            Muls<float>(biasLtFp32, biasLtFp32, alpha, thisLen);
 
             DoMaskOptional(inMaskLt, inMaskLtFp32, tmpLt, biasLtFp32, thisLen, needMask, scale);
 
@@ -329,6 +331,7 @@ public:
 
             auto outLt = queOut.AllocTensor<qType>();
             Silu<float>(outLt, inLt, thisLen);
+            Muls<float>(outLt, outLt, alpha, thisLen);
             queIn.FreeTensor(inLt);
 
             DoMaskOptional(inMaskLt, inMaskLtFp32, tmpLt, outLt, thisLen, needMask, scale);
@@ -683,6 +686,7 @@ public:
 
     // Attr
     float siluScale;
+    float alpha;
     CausalMaskT maskType;
     bool enableBias;
     int64_t targetGroupSize;
