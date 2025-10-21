@@ -63,9 +63,6 @@ bool EmbLocalTable::Remove(uint64_t key)
 
 int EmbLocalTable::RemoveByKeys(const std::vector<uint64_t>& keys, uint32_t threadNum)
 {
-    if (threadNum > std::thread::hardware_concurrency()) {
-        return H_ERROR;
-    }
     if (threadNum == 1) {
         for (uint64_t key : keys) {
             if (!Remove(key)) {
@@ -108,9 +105,6 @@ int EmbLocalTable::RemoveByKeys(const std::vector<uint64_t>& keys, uint32_t thre
 
 int EmbLocalTable::OneThreadHandle(uint64_t startAddr, const std::vector<uint64_t>& keys, bool isGather)
 {
-    if (startAddr == 0) {
-        return H_ADDRESS_NULL;
-    }
     for (uint64_t i = 0; i < keys.size(); i++) {
         uint64_t embAddr;
         int ret = FindAndPutIfNotFound(keys[i], embAddr);
@@ -142,14 +136,8 @@ int EmbLocalTable::OneThreadHandle(uint64_t startAddr, const std::vector<uint64_
 
 int EmbLocalTable::Gather(uint64_t startAddr, const vector<uint64_t>& keys, uint32_t threadNum)
 {
-    if (startAddr == 0) {
-        return H_ADDRESS_NULL;
-    }
     if (threadNum == 1) {
         return OneThreadHandle(startAddr, keys, true);
-    }
-    if (threadNum > std::thread::hardware_concurrency()) {
-        return H_ERROR;
     }
     // 每个线程处理[start[threadId],start[threadId+1])这个区间的key
     uint32_t m = keys.size() % threadNum;
@@ -193,9 +181,6 @@ int EmbLocalTable::Gather(uint64_t startAddr, const vector<uint64_t>& keys, uint
 
 int EmbLocalTable::GatherAddrs(const std::vector<uint64_t>& keys, std::vector<float*>& addrs, uint32_t threadNum)
 {
-    if (threadNum > std::thread::hardware_concurrency()) {
-        return H_ERROR;
-    }
     if (threadNum == 1) {
         addrs.resize(keys.size());
         for (uint64_t i = 0; i < keys.size(); i++) {
@@ -241,13 +226,7 @@ int EmbLocalTable::GatherAddrs(const std::vector<uint64_t>& keys, std::vector<fl
 // 如果多线程使用，严格保证传入的key线程间不会重复(unique key)，否则可能出现未定义结果
 int EmbLocalTable::GatherAndRemove(uint64_t startAddr, const vector<uint64_t>& keys, uint32_t threadNum)
 {
-    if (threadNum > std::thread::hardware_concurrency()) {
-        return H_ERROR;
-    }
     if (threadNum == 1) {
-        if (startAddr == 0) {
-            return H_ADDRESS_NULL;
-        }
         for (uint64_t i = 0; i < keys.size(); i++) {
             uint64_t memSize = emExpendMemInfo->extEmbeddingSize * sizeof(float);
             auto addr = startAddr + i * memSize;
@@ -306,12 +285,6 @@ int EmbLocalTable::GatherAndRemove(uint64_t startAddr, const vector<uint64_t>& k
 
 int EmbLocalTable::Scatter(const uint64_t startAddr, const vector<uint64_t>& keys, uint32_t threadNum)
 {
-    if (threadNum > std::thread::hardware_concurrency()) {
-        return H_ERROR;
-    }
-    if (startAddr == 0) {
-        return H_ADDRESS_NULL;
-    }
     if (threadNum == 1) {  // 单线程版本
         return OneThreadHandle(startAddr, keys, false);
     }
@@ -394,10 +367,6 @@ vector<char> EmbLocalTable::Serialize()
         uint64_t value = p.second;
         insertData(buffer, key);
         auto* addr = reinterpret_cast<float*>(value);
-        if (addr == nullptr) {
-            ExternalLogger::PrintLog(LogLevel::WARN, "addr get nullptr! return empty buffer");
-            return buffer;
-        }
         buffer.insert(buffer.end(), reinterpret_cast<char*>(addr),
                       reinterpret_cast<char*>((addr + emExpendMemInfo->extEmbeddingSize)));
     }
@@ -421,10 +390,6 @@ bool EmbLocalTable::Deserialize(const vector<char>& buffer)
         }
 
         auto* addr = reinterpret_cast<float*>(value);
-        if (addr == nullptr) {
-            ExternalLogger::PrintLog(LogLevel::ERROR, "addr get nullptr!");
-            return false;
-        }
         for (uint32_t j = 0; j < emExpendMemInfo->extEmbeddingSize; j++) {
             if (!getData(buffer, addr[j], i)) {
                 ExternalLogger::PrintLog(LogLevel::ERROR, "get data failed!");

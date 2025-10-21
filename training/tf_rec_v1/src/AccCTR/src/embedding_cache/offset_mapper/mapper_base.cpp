@@ -320,6 +320,7 @@ FkvState MapperBase::Remove(uint64_t key)
             return FkvState::FKV_EXIST;
         }
         buck = buck->next;
+
     }
 
     return FkvState::FKV_NOT_EXIST;
@@ -476,6 +477,7 @@ FkvState MapperBase::FindAndDeleteIfFound(const uint64_t key, uint64_t &value,
             return FkvState::FKV_EXIST;
         }
         buck = buck->next;
+
     }
 
     return FkvState::FKV_NOT_EXIST;
@@ -509,9 +511,6 @@ void MapperBase::FreeSubMaps()
 
 bool MapperBase::NewAndSetBucket(const uint64_t& bucketCount, const int& c, NetHashBucket* &bucketPtr)
 {
-    if (bucketCount == 0) {
-        return false;
-    }
     bucketPtr = new (std::nothrow) NetHashBucket[bucketCount];
     if (HM_UNLIKELY(bucketPtr == nullptr)) {
         FreeSubMaps();
@@ -521,14 +520,7 @@ bool MapperBase::NewAndSetBucket(const uint64_t& bucketCount, const int& c, NetH
     }
 
     /* make physical page and set to zero */
-    if (bucketCount > std::numeric_limits<size_t>::max() / sizeof(NetHashBucket)) {
-        delete[] bucketPtr;
-        bucketPtr = nullptr;
-        FreeSubMaps();
-        return false;
-    }
     size_t bucketsBytes = sizeof(NetHashBucket) * bucketCount;
-
     char* destBytePtr = reinterpret_cast<char*>(bucketPtr);
     for (size_t i = 0; i < bucketsBytes; i += MEMSET_S_MAX_SIZE) {
         size_t bytesOnceSet = (i + MEMSET_S_MAX_SIZE <= bucketsBytes) ? MEMSET_S_MAX_SIZE : (bucketsBytes - i);
