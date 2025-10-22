@@ -353,8 +353,30 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 loss_fn = nn.MSELoss()
                 loss = loss_fn(output, target)
                 
-                # 反向传播
-                loss.backward()
+                # 反向传播 - NPU反向算子
+                grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
+                result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+                    devWeights=dev_weights,
+                    grad=grad_output,
+                    weightsOffsets=weights_offsets_npu,
+                    dOffsets=d_offsets,
+                    totalD=total_d,
+                    maxD=max_d,
+                    hashSizeCumsum=hash_size_cumsum,
+                    totalHashSizeBits=total_hash_size_bits,
+                    indices=indices_npu,
+                    offsets=offsets_npu,
+                    poolingMode=pooling_mode,
+                    indiceWeightsOptional=None,
+                    featureRequiresGrad=None,
+                    outputDtypeOptional=output_dtype_optional,
+                    bOffsetOptional=None,
+                    vbeOutputOffsetsFeatureRankOptional=None,
+                    vbeBOffsetsRankPerFeatureOptional=None,
+                    maxB=0,
+                    maxBFeatureRank=0,
+                    vbeOutputSize=0
+                )
                 
                 # 清空梯度
                 weights_npu.grad.zero_() if weights_npu.grad is not None else None
