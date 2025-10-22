@@ -23,15 +23,15 @@ std::tuple<at::Tensor, at::Tensor> relative_attn_bias_time_impl(const Tensor& ti
                                                                 const Tensor& timestampsWeights,
                                                                 const double bucketDivisor)
 {
-    // 检查NPU设备且设备ID一致
-    std::vector<Tensor> tensors = {timestamps, timestampsWeights};
-    std::vector<std::string> names = {"timestamps", "timestampsWeights"};
-    check_tensor_npu_device(tensors, names);
-    
     auto timestampsConti = timestamps.contiguous();
     auto timestampsWeightsConti = timestampsWeights.contiguous();
     check_tensor_non_empty(timestampsConti, "timestampsConti");
     check_tensor_non_empty(timestampsWeightsConti, "timestampsWeightsConti");
+
+    // 检查NPU设备且设备ID一致
+    std::vector<Tensor> tensors = {timestamps, timestampsWeights};
+    std::vector<std::string> names = {"timestamps", "timestampsWeights"};
+    check_tensor_npu_device(tensors, names);
 
     const int numLayers = timestampsWeights.size(0);
     const int bs = timestampsConti.size(0);

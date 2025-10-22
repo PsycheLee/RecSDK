@@ -22,16 +22,16 @@ using namespace std;
 Tensor relative_attn_bias_pos_forward(const Tensor& relPosBias, const Tensor& identity,
                                       const at::IntArrayRef pastValidLens)
 {
-    // 检查NPU设备且设备ID一致
-    std::vector<Tensor> tensors = {relPosBias, identity};
-    std::vector<std::string> names = {"relPosBias", "identity"};
-    check_tensor_npu_device(tensors, names);
-    
     auto relPosBiasConti = relPosBias.contiguous();
     auto identityConti = identity.contiguous();
 
     check_tensor_non_empty(relPosBias, "relPosBias");
     check_tensor_non_empty(identity, "identity");
+
+    // 检查NPU设备且设备ID一致
+    std::vector<Tensor> tensors = {relPosBias, identity};
+    std::vector<std::string> names = {"relPosBias", "identity"};
+    check_tensor_npu_device(tensors, names);
 
     const int bs = pastValidLens.size();
     const int sx2 = relPosBias.size(0);  // relPosBias(2s, 2s)

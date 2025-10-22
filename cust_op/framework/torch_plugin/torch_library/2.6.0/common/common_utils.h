@@ -56,7 +56,7 @@ inline void check_tensor_npu_device(const std::vector<at::Tensor>& tensors,
     // 检查所有张量是否都在NPU设备上
     for (size_t i = 0; i < tensors.size(); ++i) {
         TORCH_CHECK(tensors[i].device().type() == at::kPrivateUse1,
-                    names[i], " tensor must be on PrivateUse1 device, but got device type: ",
+                    names[i], " tensor must be on NPU device, but got device type: ",
                     static_cast<int>(tensors[i].device().type()));
     }
     
