@@ -25,8 +25,8 @@ Rec SDK作为面向互联网市场搜索推荐广告的应用使能SDK产品，�
 | Rec SDK           | 7.1.RC1          | https://gitee.com/ascend/RecSDK/releases/tag/7.1.RC1                                                                          |
 | CANN              | 8.2.RC1.alpha003 | https://www.hiascend.com/developer/download/community/result?module=cann                                                      |
 | TensorFlowAdapter（tfplugin） | 8.1.RC1          | https://gitee.com/ascend/tensorflow/releases/tag/tfa_v0.0.36_8.1.RC1                                                          |
-| Driver            | 25.0.RC1         | https://www.hiascend.com/hardware/firmware-drivers/community?product=4&model=26&cann=8.1.RC1.beta1&driver=Ascend+HDK+25.0.RC1 |
-| Firmware          | 25.0.RC1         | https://www.hiascend.com/hardware/firmware-drivers/community?product=4&model=26&cann=8.1.RC1.beta1&driver=Ascend+HDK+25.0.RC1 |
+| Driver            | 25.0.RC1         | https://www.hiascend.com/hardware/firmware-drivers/community?product=4&model=26&cann=8.2.RC1.alpha003&driver=Ascend+HDK+25.0.RC1 |
+| Firmware          | 25.0.RC1         | https://www.hiascend.com/hardware/firmware-drivers/community?product=4&model=26&cann=8.2.RC1.alpha003&driver=Ascend+HDK+25.0.RC1 |
 
 ## 支持的产品型号
 - Atlas 200T A2 Box16
@@ -56,7 +56,7 @@ HOROVOD_WITH_MPI=1 HOROVOD_WITH_TENSORFLOW=1 pip3.7 install horovod --no-cache-d
 ### 二进制包安装
 
 
-从[昇腾开源社区](https://gitcode.com/Ascend/RecSDK/releases?presetConfig={%22tags%22:7,%22release%22:6})直接获取编译打包后的产品包（Ascend-mindxsdk-mxrec_7.1.RC1_linux-*.tar.gz）。解压后包含tf1和tf2两个版本的whl安装包，使用pip命令安装whl包（请根据实际需求，选取对应TensorFlow版本匹配的Wheel包）：
+从[昇腾开源社区](https://gitee.com/ascend/RecSDK/releases/tag/7.1.RC1)直接获取编译打包后的产品包（Ascend-mindxsdk-mxrec_7.1.RC1_linux-*.tar.gz）。解压后包含tf1和tf2两个版本的whl安装包，使用pip命令安装whl包（请根据实际需求，选取对应TensorFlow版本匹配的Wheel包）：
 ```shell
 pip3 install mx_rec-{version}-py3-none-linux_{arch}.whl
 ```
