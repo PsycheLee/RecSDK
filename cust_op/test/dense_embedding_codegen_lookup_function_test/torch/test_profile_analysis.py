@@ -612,9 +612,9 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                             
                             # 验证反向传播结果
                             cpu_weights = weights.clone().detach().requires_grad_(True)
-                            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output.detach().cpu())
+                            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output.detach().cpu()).view()
                             
-                            npu_grad = dev_weights.grad.detach().cpu() if dev_weights.grad is not None else result
+                            npu_grad = dev_weights.grad.detach().cpu().view() if dev_weights.grad is not None else result.view()
                             if torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
                                 print("✓ NPU反向传播结果与CPU一致")
                             else:
