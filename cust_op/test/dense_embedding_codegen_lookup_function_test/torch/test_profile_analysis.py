@@ -245,6 +245,263 @@ def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
     
     return torch.stack(result, dim=0) if result else torch.empty(0, max_d, dtype=weights.dtype)
 
+
+def backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output):
+    """
+    CPU反向传播实现 - 直接实现反向逻辑，不依赖前向过程
+    
+    Args:
+        weights: dev_weights tensor [num_embeddings, embedding_dim]
+        weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
+        indices: indices tensor [total_indices]
+        offsets: offsets tensor [num_tables * batch_size + 1]
+        max_d: maximum embedding dimension
+        grad_output: gradient from upper layer [total_indices, max_d]
+    
+    Returns:
+        gradient tensor with same shape as weights
+    """
+    # 创建梯度张量，初始化为0，与NPU版本保持一致
+    grad_weights = torch.zeros_like(weights)
+    
+    # 获取嵌入维度
+    embedding_dim = weights.size(1) if weights.dim() > 1 else 1
+    
+    # 计算表数量
+    num_tables = len(weights_offsets) if weights_offsets is not None else 1
+    
+    # 处理每个表
+    for i in range(num_tables):
+        # 计算当前表的索引范围
+        indices_start = int(offsets[i].item()) if hasattr(offsets[i], 'item') else int(offsets[i])
+        indices_end = int(offsets[i + 1].item()) if hasattr(offsets[i + 1], 'item') else int(offsets[i + 1])
+        
+        # 获取当前表的权重偏移量，需要除以嵌入维度得到实际的索引偏移
+        weight_offset = int(weights_offsets[i].item()) // embedding_dim if weights_offsets is not None else 0
+        
+        # 计算当前表的大小（以嵌入向量为单位）
+        if weights_offsets is not None:
+            if i < num_tables - 1:
+                table_size = (int(weights_offsets[i + 1].item()) - int(weights_offsets[i].item())) // embedding_dim
+            else:
+                table_size = (weights.size(0) * embedding_dim - int(weights_offsets[i].item())) // embedding_dim
+        else:
+            table_size = weights.size(0)
+        
+        # 处理当前表的所有索引
+        for j in range(indices_start, indices_end):
+            if j < len(indices):
+                idx = indices[j]
+                actual_idx = int(idx.item()) + weight_offset if hasattr(idx, 'item') else int(idx) + weight_offset
+                
+                # 检查索引是否超出总权重范围
+                if actual_idx >= weights.size(0):
+                    print(f"索引 {actual_idx} 超出权重张量范围 {weights.size(0)}")
+                
+                # 检查索引是否超出当前表范围
+                raw_idx = int(idx.item()) if hasattr(idx, 'item') else int(idx)
+                if raw_idx >= table_size:
+                    print(f"索引 {raw_idx} 超出表 {i} 的范围 {table_size}")
+                
+                # 将grad_output的梯度累加到对应位置的grad_weights中
+                if actual_idx < weights.size(0):
+                    grad_weights[actual_idx, :max_d] += grad_output[j, :]
+
+    return grad_weights
+
+
+def lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager):
+    """
+    NPU前向传播实现
+    
+    Args:
+        weights: dev_weights tensor [num_embeddings, embedding_dim]
+        weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
+        indices: indices tensor [total_indices]
+        offsets: offsets tensor [num_tables * batch_size + 1]
+        max_d: maximum embedding dimension
+        device_manager: DeviceManager实例
+    
+    Returns:
+        output tensor [total_indices, max_d]
+    """
+    torch.npu.set_device(device_manager.device)
+    weights_npu = weights.to(device_manager.device)
+    indices_npu = indices.to(device_manager.device)
+    offsets_npu = offsets.to(device_manager.device)
+    weights_offsets_npu = weights_offsets.to(device_manager.device)
+    
+    # 参数类型验证
+    # 检查indices和offsets是否为torch.Tensor类型
+    if not isinstance(indices_npu, torch.Tensor):
+        raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices_npu)}")
+        
+    if not isinstance(offsets_npu, torch.Tensor):
+        raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets_npu)}")
+        
+    # 检查indices和offsets的数据类型是否一致且为int32或int64
+    if indices_npu.dtype not in (torch.int32, torch.int64):
+        raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices_npu.dtype}")
+        
+    if offsets_npu.dtype not in (torch.int32, torch.int64):
+        raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets_npu.dtype}")
+        
+    if indices_npu.dtype != offsets_npu.dtype:
+        raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices_npu.dtype}，offsets是{offsets_npu.dtype}")
+    
+    # 处理权重偏移量
+    if weights_offsets_npu is not None:
+        # 检查weights_offsets的数据类型是否为int64
+        if weights_offsets_npu.dtype != torch.int64:
+            raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets_npu.dtype}")
+    else:
+        # 单表情况，创建默认偏移量
+        weights_offsets_npu = torch.tensor([0], dtype=torch.int64).to(device_manager.device)
+    
+    # 准备参数
+    dev_weights = weights_npu.contiguous().view(-1)
+    d_offsets = torch.tensor([0, max_d], dtype=torch.int32, device=device_manager.device)
+    total_d = max_d
+    max_d_param = max_d
+    hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=indices.dtype, device=device_manager.device)
+    total_hash_size_bits = 0
+    pooling_mode = 0
+    output_dtype_optional = 0
+    
+    # 检查d_offsets的数据类型是否为int32
+    if d_offsets.dtype != torch.int32:
+        raise TypeError(f"d_offsets的数据类型必须是torch.int32，但得到的是{d_offsets.dtype}")
+        
+    # 检查hash_size_cumsum的数据类型是否为int32或int64
+    if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
+        raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
+    
+    # 调用NPU算子
+    output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
+        dev_weights, weights_offsets_npu, d_offsets, total_d, max_d_param,
+        hash_size_cumsum, total_hash_size_bits, indices_npu,
+        offsets_npu, pooling_mode, None, None, output_dtype_optional,
+        None, None, None, 0, 0, 0
+    )
+    
+    return output, dev_weights
+
+
+def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager):
+    """
+    CUDA前向传播实现
+    
+    Args:
+        weights: dev_weights tensor [num_embeddings, embedding_dim]
+        weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
+        indices: indices tensor [total_indices]
+        offsets: offsets tensor [num_tables * batch_size + 1]
+        max_d: maximum embedding dimension
+        device_manager: DeviceManager实例
+    
+    Returns:
+        output tensor [total_indices, max_d]
+    """
+    torch.cuda.set_device(device_manager.device)
+    weights_cuda = weights.to(device_manager.device)
+    indices_cuda = indices.to(device_manager.device)
+    offsets_cuda = offsets.to(device_manager.device)
+    weights_offsets_cuda = weights_offsets.to(device_manager.device)
+    
+    # 处理权重偏移量
+    if weights_offsets_cuda is None:
+        # 单表情况，创建默认偏移量
+        weights_offsets_cuda = torch.tensor([0], dtype=torch.int64).to(device_manager.device)
+    
+    # 准备参数
+    dev_weights = weights_cuda.contiguous().view(-1)
+    
+    # 调用CUDA算子
+    output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
+        dev_weights, weights_offsets_cuda, max_d, indices_cuda, offsets_cuda, 0, False
+    )
+    
+    return output, dev_weights
+
+
+def backward_npu(dev_weights, weights_offsets, indices, offsets, max_d, grad_output, device_manager):
+    """
+    NPU反向传播实现
+
+    Args:
+        dev_weights: dev_weights tensor (已展平)
+        weights_offsets: weights_offsets tensor [num_tables]
+        indices: indices tensor [total_indices]
+        offsets: offsets tensor [num_tables * batch_size + 1]
+        max_d: maximum embedding dimension
+        grad_output: gradient from upper layer [total_indices, max_d]
+        device_manager: DeviceManager实例
+
+    Returns:
+        gradient tensor
+    """
+    # 准备参数
+    d_offsets = torch.tensor([0, max_d], dtype=torch.int32, device=device_manager.device)
+    total_d = max_d
+    hash_size_cumsum = torch.tensor([0, dev_weights.size(0) // max_d], dtype=indices.dtype, device=device_manager.device)
+    total_hash_size_bits = 0
+    pooling_mode = 0
+    output_dtype_optional = 0
+
+    # 调用NPU反向算子
+    result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+        devWeights=dev_weights,
+        grad=grad_output,
+        weightsOffsets=weights_offsets,
+        dOffsets=d_offsets,
+        totalD=total_d,
+        maxD=max_d,
+        hashSizeCumsum=hash_size_cumsum,
+        totalHashSizeBits=total_hash_size_bits,
+        indices=indices,
+        offsets=offsets,
+        poolingMode=pooling_mode,
+        indiceWeightsOptional=None,
+        featureRequiresGrad=None,
+        outputDtypeOptional=output_dtype_optional,
+        bOffsetOptional=None,
+        vbeOutputOffsetsFeatureRankOptional=None,
+        vbeBOffsetsRankPerFeatureOptional=None,
+        maxB=0,
+        maxBFeatureRank=0,
+        vbeOutputSize=0
+    )
+
+    return result
+
+
+def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_output, device_manager):
+    """
+    CUDA反向传播实现
+
+    Args:
+        dev_weights: dev_weights tensor (已展平)
+        weights_offsets: weights_offsets tensor [num_tables]
+        indices: indices tensor [total_indices]
+        offsets: offsets tensor [num_tables * batch_size + 1]
+        max_d: maximum embedding dimension
+        grad_output: gradient from upper layer [total_indices, max_d]
+        device_manager: DeviceManager实例
+
+    Returns:
+        gradient tensor
+    """
+    # 准备参数
+    hash_size_cumsum = torch.tensor([0, dev_weights.size(0) // max_d], dtype=indices.dtype, device=device_manager.device)
+
+    # 调用CUDA反向算子
+    result = torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
+        grad_output, dev_weights, weights_offsets, max_d, hash_size_cumsum, 0, indices, offsets, 0, 0, 0.0
+    )
+
+    return result
+
+
 def test_profile_analysis(device_manager, device_type, run_profile=False):
     """
     测试NPU/GPU的profile分析，并与CPU结果进行对比
@@ -279,126 +536,36 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
     print("执行CPU计算...")
     cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, max_d)
     
+    # 为所有设备生成统一的target数据
+    target = torch.randn_like(cpu_output)
+    
     # 设备相关计算
     if device_type == "npu" and device_manager.npu_available:
-        # NPU计算
-        torch.npu.set_device(device_manager.device)
-        weights_npu = weights.to(device_manager.device)
-        indices_npu = indices.to(device_manager.device)
-        offsets_npu = offsets.to(device_manager.device)
-        weights_offsets_npu = weights_offsets.to(device_manager.device)
-        
-        # 参数类型验证
-        # 检查indices和offsets是否为torch.Tensor类型
-        if not isinstance(indices_npu, torch.Tensor):
-            raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices_npu)}")
-            
-        if not isinstance(offsets_npu, torch.Tensor):
-            raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets_npu)}")
-            
-        # 检查indices和offsets的数据类型是否一致且为int32或int64
-        if indices_npu.dtype not in (torch.int32, torch.int64):
-            raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices_npu.dtype}")
-            
-        if offsets_npu.dtype not in (torch.int32, torch.int64):
-            raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets_npu.dtype}")
-            
-        if indices_npu.dtype != offsets_npu.dtype:
-            raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices_npu.dtype}，offsets是{offsets_npu.dtype}")
-        
-        # 处理权重偏移量
-        if weights_offsets_npu is not None:
-            # 检查weights_offsets的数据类型是否为int64
-            if weights_offsets_npu.dtype != torch.int64:
-                raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets_npu.dtype}")
-        else:
-            # 单表情况，创建默认偏移量
-            weights_offsets_npu = torch.tensor([0], dtype=torch.int64).to(device_manager.device)
-        
-        # 准备参数
-        dev_weights = weights_npu.contiguous().view(-1)
-        d_offsets = torch.tensor([0, embedding_dim], dtype=torch.int32, device=device_manager.device)
-        total_d = embedding_dim
-        max_d_param = embedding_dim
-        hash_size_cumsum = torch.tensor([0, num_embeddings], dtype=indices.dtype, device=device_manager.device)
-        total_hash_size_bits = 0
-        pooling_mode = 0
-        output_dtype_optional = 0
-        
-        # 检查d_offsets的数据类型是否为int32
-        if d_offsets.dtype != torch.int32:
-            raise TypeError(f"d_offsets的数据类型必须是torch.int32，但得到的是{d_offsets.dtype}")
-            
-        # 检查hash_size_cumsum的数据类型是否为int32或int64
-        if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
-            raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
-        
         if run_profile:
             print("启用NPU性能分析模式...")
             # 预热运行
             print("执行预热运行...")
             for i in range(20):
                 # 前向传播
-                output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
-                    dev_weights, weights_offsets_npu, d_offsets, total_d, max_d_param,
-                    hash_size_cumsum, total_hash_size_bits, indices_npu,
-                    offsets_npu, pooling_mode, None, None, output_dtype_optional,
-                    None, None, None, 0, 0, 0
-                )
+                output, dev_weights = lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager)
                 # 确保output需要梯度
                 output.requires_grad_(True)
                 
                 # 计算损失
-                target = torch.randn_like(output, device=device_manager.device)
+                target_npu = target.to(device_manager.device)
                 loss_fn = nn.MSELoss()
-                loss = loss_fn(output, target)
+                loss = loss_fn(output, target_npu)
                 
                 # 反向传播 - NPU反向算子
                 grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
-                    devWeights=dev_weights,
-                    grad=grad_output,
-                    weightsOffsets=weights_offsets_npu,
-                    dOffsets=d_offsets,
-                    totalD=total_d,
-                    maxD=max_d,
-                    hashSizeCumsum=hash_size_cumsum,
-                    totalHashSizeBits=total_hash_size_bits,
-                    indices=indices_npu,
-                    offsets=offsets_npu,
-                    poolingMode=pooling_mode,
-                    indiceWeightsOptional=None,
-                    featureRequiresGrad=None,
-                    outputDtypeOptional=output_dtype_optional,
-                    bOffsetOptional=None,
-                    vbeOutputOffsetsFeatureRankOptional=None,
-                    vbeBOffsetsRankPerFeatureOptional=None,
-                    maxB=0,
-                    maxBFeatureRank=0,
-                    vbeOutputSize=0
-                )
+                result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output, device_manager)
                 
                 # 清空梯度
-                weights_npu.grad.zero_() if weights_npu.grad is not None else None
+                if dev_weights.grad is not None:
+                    dev_weights.grad.zero_()
                 
                 # 同步设备
                 torch.npu.synchronize()
-            
-            # 准备NPU专用参数
-            d_offsets = torch.tensor([0, embedding_dim], dtype=torch.int32, device=device_manager.device)
-            total_d = embedding_dim
-            max_d_param = embedding_dim
-            hash_size_cumsum = torch.tensor([0, num_embeddings], dtype=indices.dtype, device=device_manager.device)
-            total_hash_size_bits = 0
-            pooling_mode = 0
-            output_dtype_optional = 0
-            
-            # 参数类型验证
-            if d_offsets.dtype != torch.int32:
-                raise TypeError(f"d_offsets的数据类型必须是torch.int32，但得到的是{d_offsets.dtype}")
-                
-            if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
-                raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
             
             # 正式性能测试
             print("执行正式性能测试...")
@@ -409,56 +576,42 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 for i in range(10):
                     with record_function("model_inference"):
                         # 前向传播
-                        output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
-                            dev_weights, weights_offsets_npu, d_offsets, total_d, max_d_param,
-                            hash_size_cumsum, total_hash_size_bits, indices_npu,
-                            offsets_npu, pooling_mode, None, None, output_dtype_optional,
-                            None, None, None, 0, 0, 0
-                        )
+                        output, dev_weights = lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager)
                         # 确保output需要梯度
                         output.requires_grad_(True)
                         
                         # 计算损失
-                        target = torch.randn_like(output, device=device_manager.device)
+                        target_npu = target.to(device_manager.device)
                         loss_fn = nn.MSELoss()
-                        loss = loss_fn(output, target)
+                        loss = loss_fn(output, target_npu)
                         
                         # 反向传播 - NPU反向算子
                         grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                        result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
-                            devWeights=dev_weights,
-                            grad=grad_output,
-                            weightsOffsets=weights_offsets_npu,
-                            dOffsets=d_offsets,
-                            totalD=total_d,
-                            maxD=max_d,
-                            hashSizeCumsum=hash_size_cumsum,
-                            totalHashSizeBits=total_hash_size_bits,
-                            indices=indices_npu,
-                            offsets=offsets_npu,
-                            poolingMode=pooling_mode,
-                            indiceWeightsOptional=None,
-                            featureRequiresGrad=None,
-                            outputDtypeOptional=output_dtype_optional,
-                            bOffsetOptional=None,
-                            vbeOutputOffsetsFeatureRankOptional=None,
-                            vbeBOffsetsRankPerFeatureOptional=None,
-                            maxB=0,
-                            maxBFeatureRank=0,
-                            vbeOutputSize=0
-                        )
+                        result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output, device_manager)
                         
                         # 验证结果一致性（仅在第一次迭代时验证）
                         if i == 0:
                             npu_output = output.detach().cpu()
                             if torch.allclose(cpu_output, npu_output, rtol=1e-4, atol=1e-4):
-                                print("✓ NPU计算结果与CPU一致")
+                                print("✓ NPU前向计算结果与CPU一致")
                             else:
-                                print("✗ NPU计算结果与CPU不一致")
+                                print("✗ NPU前向计算结果与CPU不一致")
                                 print(f"  最大差异: {(cpu_output - npu_output).abs().max()}")
+                            
+                            # 验证反向传播结果
+                            cpu_weights = weights.clone().detach().requires_grad_(True)
+                            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output.detach().cpu())
+                            
+                            npu_grad = dev_weights.grad.detach().cpu() if dev_weights.grad is not None else result.detach().cpu()
+                            if torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
+                                print("✓ NPU反向传播结果与CPU一致")
+                            else:
+                                print("✗ NPU反向传播结果与CPU不一致")
+                                print(f"  最大差异: {(cpu_grad - npu_grad).abs().max()}")
                         
                         # 清空梯度
-                        weights_npu.grad.zero_() if weights_npu.grad is not None else None
+                        if dev_weights.grad is not None:
+                            dev_weights.grad.zero_()
                         
                         # 同步设备
                         torch.npu.synchronize()
@@ -470,103 +623,63 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             
             # 分析结果
             analyze_trace(trace_file, device_type)
-
         else:
             # 正常运行模式
-            output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
-                dev_weights, weights_offsets_npu, d_offsets, total_d, max_d_param,
-                hash_size_cumsum, total_hash_size_bits, indices_npu,
-                offsets_npu, pooling_mode, None, None, output_dtype_optional,
-                None, None, None, 0, 0, 0
-            )
+            output, dev_weights = lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager)
+            output.requires_grad_(True)
+            
+            # 计算损失并进行反向传播
+            target_npu = target.to(device_manager.device)
+            loss_fn = nn.MSELoss()
+            loss = loss_fn(output, target_npu)
+            
+            # NPU反向传播
+            grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
+            npu_grad_result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output, device_manager)
+            
             npu_output = output.detach().cpu()
             
-            # 验证结果一致性
+            # 验证前向结果一致性
             if torch.allclose(cpu_output, npu_output, rtol=1e-4, atol=1e-4):
-                print("✓ NPU计算结果与CPU一致")
+                print("✓ NPU前向计算结果与CPU一致")
             else:
-                print("✗ NPU计算结果与CPU不一致")
+                print("✗ NPU前向计算结果与CPU不一致")
                 print(f"  最大差异: {(cpu_output - npu_output).abs().max()}")
+            
+            # 验证反向传播结果
+            cpu_weights = weights.clone().detach().requires_grad_(True)
+            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output.detach().cpu())
+            
+            npu_grad = dev_weights.grad.detach().cpu() if dev_weights.grad is not None else npu_grad_result.detach().cpu()
+            if torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
+                print("✓ NPU反向传播结果与CPU一致")
+            else:
+                print("✗ NPU反向传播结果与CPU不一致")
+                print(f"  最大差异: {(cpu_grad - npu_grad).abs().max()}")
 
     elif device_type == "cuda" and device_manager.cuda_available:
-        # CUDA计算
-        torch.cuda.set_device(device_manager.device)
-        weights_cuda = weights.to(device_manager.device)
-        indices_cuda = indices.to(device_manager.device)
-        offsets_cuda = offsets.to(device_manager.device)
-        weights_offsets_cuda = weights_offsets.to(device_manager.device)
-        
-        # 参数类型验证
-        # 检查indices和offsets是否为torch.Tensor类型
-        if not isinstance(indices_cuda, torch.Tensor):
-            raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices_cuda)}")
-            
-        if not isinstance(offsets_cuda, torch.Tensor):
-            raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets_cuda)}")
-            
-        # 检查indices和offsets的数据类型是否一致且为int32或int64
-        if indices_cuda.dtype not in (torch.int32, torch.int64):
-            raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices_cuda.dtype}")
-            
-        if offsets_cuda.dtype not in (torch.int32, torch.int64):
-            raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets_cuda.dtype}")
-            
-        if indices_cuda.dtype != offsets_cuda.dtype:
-            raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices_cuda.dtype}，offsets是{offsets_cuda.dtype}")
-        
-        # 处理权重偏移量
-        if weights_offsets_cuda is not None:
-            # 检查weights_offsets的数据类型是否为int64
-            if weights_offsets_cuda.dtype != torch.int64:
-                raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets_cuda.dtype}")
-        else:
-            # 单表情况，创建默认偏移量
-            weights_offsets_cuda = torch.tensor([0], dtype=torch.int64).to(device_manager.device)
-        
-        # 准备参数
-        dev_weights = weights_cuda.contiguous().view(-1)
-        
         if run_profile:
             print("启用CUDA性能分析模式...")
             # 预热运行
             print("执行预热运行...")
-            # 准备CUDA专用参数
-            d_offsets = torch.tensor([0, embedding_dim], dtype=torch.int32, device=device_manager.device)
-            total_d = embedding_dim
-            max_d_param = embedding_dim
-            hash_size_cumsum = torch.tensor([0, num_embeddings], dtype=indices.dtype, device=device_manager.device)
-            total_hash_size_bits = 0
-            pooling_mode = 0
-            output_dtype_optional = 0
-            
-            # 参数类型验证
-            if d_offsets.dtype != torch.int32:
-                raise TypeError(f"d_offsets的数据类型必须是torch.int32，但得到的是{d_offsets.dtype}")
-                
-            if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
-                raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
-                
             for i in range(20):
                 # 前向传播 - CUDA前向算子
-                output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
-                    dev_weights, weights_offsets_cuda, embedding_dim, indices_cuda, offsets_cuda, 0, False
-                )
+                output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
                 # 确保output需要梯度
                 output.requires_grad_(True)
                 
                 # 计算损失
-                target = torch.randn_like(output, device=device_manager.device)
+                target_cuda = target.to(device_manager.device)
                 loss_fn = nn.MSELoss()
-                loss = loss_fn(output, target)
+                loss = loss_fn(output, target_cuda)
                 
                 # 反向传播 - CUDA反向算子
                 grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
-                    grad_output, dev_weights, weights_offsets_cuda, embedding_dim, hash_size_cumsum, 0, indices_cuda, offsets_cuda, 0, 0, 0.0
-                )
+                backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output, device_manager)
 
                 # 清空梯度
-                weights_cuda.grad.zero_() if weights_cuda.grad is not None else None
+                if dev_weights.grad is not None:
+                    dev_weights.grad.zero_()
                 
                 # 同步设备
                 torch.cuda.synchronize()
@@ -580,34 +693,42 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 for i in range(10):
                     with record_function("model_inference"):
                         # 前向传播 - CUDA前向算子
-                        output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
-                            dev_weights, weights_offsets_cuda, embedding_dim, indices_cuda, offsets_cuda, 0, False
-                        )
+                        output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
                         # 确保output需要梯度
                         output.requires_grad_(True)
                         
                         # 计算损失
-                        target = torch.randn_like(output, device=device_manager.device)
+                        target_cuda = target.to(device_manager.device)
                         loss_fn = nn.MSELoss()
-                        loss = loss_fn(output, target)
+                        loss = loss_fn(output, target_cuda)
                         
                         # 反向传播 - CUDA反向算子
                         grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                        torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
-                            grad_output, dev_weights, weights_offsets_cuda, embedding_dim, hash_size_cumsum, 0, indices_cuda, offsets_cuda, 0, 0, 0.0
-                        )
+                        backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output, device_manager)
                         
                         # 验证结果一致性（仅在第一次迭代时验证）
                         if i == 0:
                             cuda_output = output.detach().cpu()
                             if torch.allclose(cpu_output, cuda_output, rtol=1e-4, atol=1e-4):
-                                print("✓ CUDA计算结果与CPU一致")
+                                print("✓ CUDA前向计算结果与CPU一致")
                             else:
-                                print("✗ CUDA计算结果与CPU不一致")
+                                print("✗ CUDA前向计算结果与CPU不一致")
                                 print(f"  最大差异: {(cpu_output - cuda_output).abs().max()}")
+                            
+                            # 验证反向传播结果
+                            cpu_weights = weights.clone().detach().requires_grad_(True)
+                            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output.detach().cpu())
+                            
+                            cuda_grad = dev_weights.grad.detach().cpu()
+                            if torch.allclose(cpu_grad, cuda_grad, rtol=1e-4, atol=1e-4):
+                                print("✓ CUDA反向传播结果与CPU一致")
+                            else:
+                                print("✗ CUDA反向传播结果与CPU不一致")
+                                print(f"  最大差异: {(cpu_grad - cuda_grad).abs().max()}")
                         
                         # 清空梯度
-                        weights_cuda.grad.zero_() if weights_cuda.grad is not None else None
+                        if dev_weights.grad is not None:
+                            dev_weights.grad.zero_()
                         
                         # 同步设备
                         torch.cuda.synchronize()
@@ -619,22 +740,41 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             
             # 分析结果
             analyze_trace(trace_file, device_type)
-
         else:
             # 正常运行模式
             # 执行前向传播
-            output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
-                dev_weights, weights_offsets_cuda, embedding_dim, indices_cuda, offsets_cuda, 0, False
-            )
+            output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
+            output.requires_grad_(True)
+            
+            # 计算损失并进行反向传播
+            target_cuda = target.to(device_manager.device)
+            loss_fn = nn.MSELoss()
+            loss = loss_fn(output, target_cuda)
+            
+            # CUDA反向传播
+            grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
+            backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output, device_manager)
+            
             cuda_output = output.detach().cpu()
             
-            # 验证结果一致性
+            # 验证前向结果一致性
             if torch.allclose(cpu_output, cuda_output, rtol=1e-4, atol=1e-4):
-                print("✓ CUDA计算结果与CPU一致")
+                print("✓ CUDA前向计算结果与CPU一致")
             else:
-                print("✗ CUDA计算结果与CPU不一致")
+                print("✗ CUDA前向计算结果与CPU不一致")
                 print(f"  最大差异: {(cpu_output - cuda_output).abs().max()}")
-    
+            
+            # 验证反向传播结果
+            cpu_weights = weights.clone().detach().requires_grad_(True)
+            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output.detach().cpu())
+            
+            cuda_grad = dev_weights.grad.detach().cpu()
+            if torch.allclose(cpu_grad, cuda_grad, rtol=1e-4, atol=1e-4):
+                print("✓ CUDA反向传播结果与CPU一致")
+            else:
+                print("✗ CUDA反向传播结果与CPU不一致")
+                print(f"  最大差异: {(cpu_grad - cuda_grad).abs().max()}")
+
     print(f"{device_type}设备测试完成!")
     return True
 
