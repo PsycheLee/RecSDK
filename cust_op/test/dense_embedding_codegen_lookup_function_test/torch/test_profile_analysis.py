@@ -264,11 +264,16 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
     )
     
     print(f"模型参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}")
-    print(f"输入数据: indices.shape={indices.shape}, offsets.shape={offsets.shape}")
+    print(f"输入数据详情:")
+    print(f"  weights.shape={weights.shape}")
+    print(f"  weights_offsets={weights_offsets}")
+    print(f"  indices.shape={indices.shape}, indices={indices}")
+    print(f"  offsets.shape={offsets.shape}, offsets={offsets}")
+    print(f"  max_d={max_d}")
     
     # CPU计算结果
     print("执行CPU计算...")
-    cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, embedding_dim)
+    cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, max_d)
     
     # 设备相关计算
     if device_type == "npu" and device_manager.npu_available:
