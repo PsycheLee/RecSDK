@@ -753,7 +753,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                             cpu_weights = weights.clone().detach()
                             cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
                             
-                            cuda_grad = result.view_as(cpu_grad)
+                            cuda_grad = result.view_as(cpu_grad).cpu()
                             compare_tensors(cpu_grad, cuda_grad, "CUDA反向传播结果")
                         
                         # 清空梯度
