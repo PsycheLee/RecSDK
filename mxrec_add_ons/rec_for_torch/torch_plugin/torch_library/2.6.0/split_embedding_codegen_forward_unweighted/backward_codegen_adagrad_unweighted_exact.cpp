@@ -55,8 +55,8 @@ public:
         Tensor momentum1_offsets,
 //        const tensor_list& grad_accumulate,
 //        const Tensor& grad_accumulate_offsets,
-        const c10::optional<tensor_list>& grad_accumulate = c10::optional<Tensor>(),
-        const c10::optional<at::Tensor>& grad_accumulate_offsets = c10::optional<at::Tensor>(),
+        const std::optional<tensor_list>& grad_accumulate = std::nullopt,
+        const std::optional<at::Tensor>& grad_accumulate_offsets =  std::nullopt,
         double eps = 0, double learning_rate = 0, bool is_dynamic = false, const int64_t iteration = 0,
         bool use_optimize = true)
     {
@@ -94,22 +94,15 @@ public:
         saved_tensors.push_back(unique_offsets.has_value() ? unique_offsets.value() : at::Tensor());
         saved_tensors.push_back(unique_inverse.has_value() ? unique_inverse.value() : at::Tensor());
         saved_tensors.push_back(table_offsets.has_value() ? table_offsets.value() : at::Tensor());
-        // saved_tensors.push_back(grad_accumulate_offsets);
         saved_tensors.push_back(grad_accumulate_offsets.has_value() ? grad_accumulate_offsets.value() : at::Tensor());
 
         if (grad_accumulate.has_value()) {
             saved_tensors.insert(
                 saved_tensors.end(),
-                grad_accumulate.begin(),
-                grad_accumulate.end()
+                grad_accumulate.value().begin(),
+                grad_accumulate.value().end()
                 );
         }
-
-//        saved_tensors.insert(
-//            saved_tensors.end(),
-//            grad_accumulate.begin(),
-//            grad_accumulate.end()
-//        );
 
         ctx->save_for_backward(saved_tensors);
         ctx->saved_data["max_D"] = max_D;
@@ -264,8 +257,8 @@ Tensor split_embedding_codegen_lookup_adagrad_function(
     Tensor momentum1_offsets,
 //    const tensor_list& grad_accumulate,
 //    const Tensor& grad_accumulate_offsets,
-    const c10::optional<tensor_list>& grad_accumulate = c10::optional<Tensor>(),
-    const c10::optional<at::Tensor>& grad_accumulate_offsets = c10::optional<at::Tensor>(),
+    const c10::optional<tensor_list>& grad_accumulate = std::nullopt,
+    const c10::optional<at::Tensor>& grad_accumulate_offsets = std::nullopt,
 
     const c10::optional<Tensor>& hash_indices = c10::optional<Tensor>(),
     const c10::optional<at::Tensor>& unique_ids = c10::optional<at::Tensor>(),

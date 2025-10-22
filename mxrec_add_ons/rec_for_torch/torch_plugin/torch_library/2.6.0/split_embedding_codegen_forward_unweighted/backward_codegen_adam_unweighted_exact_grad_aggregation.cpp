@@ -127,7 +127,7 @@ public:
         ctx->saved_data["eps"] = eps;
         ctx->saved_data["learning_rate"] = learning_rate;
         ctx->saved_data["is_dynamic"] = is_dynamic;
-        ctx->saved_data["iteration"] = iteration;
+        ctx->saved_data["iter"] = iter;
         ctx->saved_data["use_optimize"] = use_optimize;
 
         const auto& flatten_dev_weights = dev_weights;
@@ -199,7 +199,7 @@ public:
         auto beta1 = ctx->saved_data["beta1"].toDouble();
         auto beta2 = ctx->saved_data["beta2"].toDouble();
         auto is_dynamic = ctx->saved_data["is_dynamic"].toBool();
-        auto iteration = ctx->saved_data["iteration"].toInt();
+        auto iter = ctx->saved_data["iter"].toInt();
         auto use_optimize = ctx->saved_data["use_optimize"].toBool();
 
         TORCH_CHECK_EQ(grad_outputs.size(), 1);
@@ -224,7 +224,7 @@ public:
             momentum2_dev, momentum2_uvm, momentum2_placements, momentum2_offsets,
             grad_accumulate, grad_accumulate_offsets, hash_indices, unique_ids, unique_offsets, unique_inverse,
             table_offsets, table_offsets_multi, unique_multi_step, unique_offset_multi_step, unique_inverse_multi_step,
-            eps, learning_rate, is_dynamic, iteration, use_optimize);
+            eps, learning_rate, beta1, beta2, iter, is_dynamic, use_optimize);
 
 
         return {
@@ -318,7 +318,7 @@ Tensor split_embedding_codegen_lookup_adam_function_grad_aggregation(
     const bool use_optimize = true)
 {
     const auto is_experimental = is_experimental_tbe;
-    return SplitLookupAdm_grad_aggregation::apply(
+    return SplitLookupAdam_grad_aggregation::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
         unique_ids, unique_offsets, unique_inverse, table_offsets, table_offsets_multi, offsets, indices_multi_step,

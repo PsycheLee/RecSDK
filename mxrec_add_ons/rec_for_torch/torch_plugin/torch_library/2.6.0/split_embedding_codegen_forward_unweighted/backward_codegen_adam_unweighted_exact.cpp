@@ -269,8 +269,8 @@ public:
             BT_block_size, max_segment_length_per_warp, stochastic_rounding, info_B_num_bits, info_B_mask_int64,
             use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev, momentum1_uvm,
             momentum1_placements, momentum1_offsets, momentum2_dev, momentum2_uvm, momentum2_placements,
-            momentum2_offsets, hash_indices, unique_ids, unique_offsets, unique_inverse, table_offsets, eps,
-            learning_rate, beta1, beta2, iter, is_dynamic, use_optimize);
+            momentum2_offsets, grad_accumulate, grad_accumulate_offsets, hash_indices, unique_ids, unique_offsets,
+            unique_inverse, table_offsets, eps, learning_rate, beta1, beta2, iter, is_dynamic, use_optimize);
         return {
             Tensor(),         // placeholder autograd tensor
             Variable(),       // output_dtype

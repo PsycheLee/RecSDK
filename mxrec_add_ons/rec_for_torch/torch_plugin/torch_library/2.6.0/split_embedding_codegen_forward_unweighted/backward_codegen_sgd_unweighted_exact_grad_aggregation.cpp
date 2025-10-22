@@ -22,7 +22,7 @@ using namespace at;
 
 namespace fbgemm_npu_lookups {
 
-Tensor split_embedding_backward_codegen_sgd_unweighted_exact_cuda_grad_aggreation(
+Tensor split_embedding_backward_codegen_sgd_unweighted_exact_cuda_grad_aggregation(
         const Tensor& grad_output,
         const Tensor& dev_weights,
         const Tensor& uvm_weights,
@@ -35,8 +35,8 @@ Tensor split_embedding_backward_codegen_sgd_unweighted_exact_cuda_grad_aggreatio
         const int64_t total_hash_size_bits,
         const Tensor& indices,
         const Tensor& offsets,
-        const indices_multi_step,
-        const offsets_multi_step,
+        const Tensor& indices_multi_step,
+        const Tensor& offsets_multi_step,
         const int64_t pooling_mode,
         const Tensor& lxu_cache_locations,
         const int64_t BT_block_size,
@@ -47,7 +47,7 @@ Tensor split_embedding_backward_codegen_sgd_unweighted_exact_cuda_grad_aggreatio
         const bool use_uniq_cache_locations,
         const bool use_homogeneous_placements,
         const tensor_list& grad_accumulate,
-        const tensor& grad_accumulate_offsets,
+        const Tensor& grad_accumulate_offsets,
         const Tensor& hash_indices,
         const Tensor& unique_ids,
         const Tensor& unique_offsets,
@@ -59,7 +59,7 @@ Tensor split_embedding_backward_codegen_sgd_unweighted_exact_cuda_grad_aggreatio
         const Tensor& unique_inverse_multi_step,
         double eps = 0,
         double learning_rate = 0,
-        bool is_dynamic = false
+        bool is_dynamic = false,
         bool use_optimize = true);
 
 class SplitLookupSGD_grad_aggregation : public torch::autograd::Function<SplitLookupSGD_grad_aggregation> {
@@ -90,7 +90,7 @@ public:
                                                   const Tensor& indices_multi_step,
                                                   const Tensor& offsets_multi_step,
                                                   const c10::optional<at::Tensor>& unique_multi_step,
-                                                  const c10::optional<at::Tensor>& unique_offsets_multi_step,
+                                                  const c10::optional<at::Tensor>& unique_offset_multi_step,
                                                   const c10::optional<at::Tensor>& unique_inverse_multi_step,
                                                   const int64_t pooling_mode,
                                                   const std::optional<Tensor>& indice_weights,
@@ -104,7 +104,7 @@ public:
                                                   const bool use_uniq_cache_locations_bwd,
                                                   const bool use_homogeneous_placements,
                                                   const tensor_list& grad_accumulate,
-                                                  const tensor& grad_accumulate_offsets,
+                                                  const Tensor& grad_accumulate_offsets,
                                                   double eps = 0,
                                                   double learning_rate = 0,
                                                   bool is_dynamic = false,
@@ -327,7 +327,7 @@ Tensor split_embedding_codegen_lookup_sgd_function_grad_aggregation(
     const double max_gradient,
     const bool stochastic_rounding,
     const tensor_list& grad_accumulate,
-    const tensor& grad_accumulate_offsets,
+    const Tensor& grad_accumulate_offsets,
     const c10::optional<Tensor>& hash_indices = c10::optional<Tensor>(),
     const c10::optional<at::Tensor>& unique_ids = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& unique_offsets = c10::optional<at::Tensor>(),
@@ -335,7 +335,7 @@ Tensor split_embedding_codegen_lookup_sgd_function_grad_aggregation(
     const c10::optional<at::Tensor>& table_offsets = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& table_offsets_multi = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& unique_multi_step = c10::optional<at::Tensor>(),
-    const c10::optional<at::Tensor>& unique_offsets_multi_step = c10::optional<at::Tensor>(),
+    const c10::optional<at::Tensor>& unique_offset_multi_step = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& unique_inverse_multi_step = c10::optional<at::Tensor>(),
     double eps = 0,
     double learning_rate = 0,
@@ -394,7 +394,7 @@ at::Tensor split_embedding_backward_codegen_sgd_unweighted_exact_npu_grad_aggreg
     const bool use_uniq_cache_locations,
     const bool use_homogeneous_placements,
     const tensor_list& grad_accumulate,
-    const tensor& grad_accumulate_offsets,
+    const Tensor& grad_accumulate_offsets,
     const Tensor& hash_indices,
     const Tensor& unique_ids,
     const Tensor& unique_offsets,
@@ -406,8 +406,8 @@ at::Tensor split_embedding_backward_codegen_sgd_unweighted_exact_npu_grad_aggreg
     const Tensor& unique_inverse_multi_step,
     double eps = 0,
     double learning_rate = 0,
-    bool is_dynamic = false
-    bool use_optimize = true);
+    bool is_dynamic = false,
+    bool use_optimize = true)
 {
     const int64_t t_max_D = max_D.guard_int(__FILE__, __LINE__);
     const at::OptionalDeviceGuard guard(device_of(dev_weights));
@@ -460,8 +460,8 @@ at::Tensor split_embedding_backward_codegen_sgd_unweighted_exact_npu_grad_aggreg
     EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact, grad_last_step, dev_weights, uvm_weights,
              lxu_cache_weights, weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices_multi_step,
              offsets_multi_step, lxu_cache_locations, _unused_last, _unused_last, _unused_last, _unused_last, _unused_last, _unused_last, _unused_last, _unused_last,
-             hash_indices, unique_multi_step, unique_offsets_multi_step, unique_inverse_multi_step, table_offsets_multi,
-             t_max_D_last, total_hash_size_bits, pooling_mode, BT_block_size, max_segment_length_per_warp
+             hash_indices, unique_multi_step, unique_offset_multi_step, unique_inverse_multi_step, table_offsets_multi,
+             t_max_D_last, total_hash_size_bits, pooling_mode, BT_block_size, max_segment_length_per_warp,
              stochastic_rounding, info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements,
              optim_type_last, eps, learning_rate, beta, beta, iter, is_dynamic, use_optimize_last_step,
              output_last, _unused_last, _unused_last, dev_weights);
