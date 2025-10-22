@@ -30,6 +30,7 @@ inline void check_tensor_non_empty(const at::Tensor& tensor, const std::string& 
 {
     TORCH_CHECK(tensor.defined(), name, " tensor must be defined");
     TORCH_CHECK(tensor.numel() > 0, name, " tensor must be non-empty");
+    TORCH_CHECK(tensor.dim() > 0, name, " tensor must have non-zero dimensions");
 }
 
 /**
@@ -52,7 +53,7 @@ inline void check_tensor_dim(const at::Tensor& tensor, int64_t expectedDim, cons
  */
 inline void check_tensor_npu_device(const std::vector<at::Tensor>& tensors,
                                     const std::vector<std::string>& names)
-{   
+{
     // 检查所有张量是否都在NPU设备上
     for (size_t i = 0; i < tensors.size(); ++i) {
         TORCH_CHECK(tensors[i].device().type() == at::kPrivateUse1,

@@ -171,7 +171,7 @@ at::Tensor hstu_dense_forward_impl_npu(
     const std::string layout,
     c10::optional<at::IntArrayRef> seqOffset)
 {
-    TORCH_CHECK(layout == "normal" || layout == "jagged", "The layout should be normal or jagged but got ", layout);
+    TORCH_CHECK(layout == "normal" || layout == "jagged", "The layout should be normal or jagged");
 
     check_tensor_non_empty(q, "q");
     check_tensor_non_empty(k, "k");
@@ -198,7 +198,7 @@ at::Tensor hstu_dense_forward_impl_npu(
     }
     
     check_tensor_npu_device(tensors, names);
-
+  
     if (layout == "normal") {
         return hstu_dense_normal_forward_impl_npu(q, k, v, timestampBias, positionBias, mask, maskType, maxSeqLen,
             siluScale, seqOffset);
