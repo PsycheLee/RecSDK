@@ -502,6 +502,37 @@ def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_ou
     return result
 
 
+def compare_tensors(cpu_tensor, device_tensor, name="Tensor"):
+    """
+    对比两个张量，先对比shape再对比数据
+    
+    Args:
+        cpu_tensor: CPU上的张量
+        device_tensor: 设备(NPU/CUDA)上的张量
+        name: 张量名称，用于打印信息
+    
+    Returns:
+        bool: 是否一致
+    """
+    # 先对比shape
+    if cpu_tensor.shape != device_tensor.shape:
+        print(f"✗ {name} shape不一致: CPU={cpu_tensor.shape}, Device={device_tensor.shape}")
+        return False
+    
+    # 再对比数据
+    if torch.allclose(cpu_tensor, device_tensor, rtol=1e-4, atol=1e-4):
+        print(f"✓ {name}与CPU一致")
+        return True
+    else:
+        max_diff = (cpu_tensor - device_tensor).abs().max()
+        print(f"✗ {name}与CPU不一致")
+        print(f"  最大差异: {max_diff}")
+        return False
+
+def compare_forward_and_backward(cpu_fw, device_fw, cpu_bw, device_bw):
+    return compare_tensors(cpu_fw, device_fw, "Forward") and compare_tensors(cpu_bw, device_bw, "Backward")
+
+
 def test_profile_analysis(device_manager, device_type, run_profile=False):
     """
     测试NPU/GPU的profile分析，并与CPU结果进行对比
@@ -603,23 +634,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                         
                         # 验证结果一致性（仅在第一次迭代时验证）
                         if i == 0:
-                            npu_output = output.detach().cpu()
-                            if torch.allclose(cpu_output, npu_output, rtol=1e-4, atol=1e-4):
-                                print("✓ NPU前向计算结果与CPU一致")
-                            else:
-                                print("✗ NPU前向计算结果与CPU不一致")
-                                print(f"  最大差异: {(cpu_output - npu_output).abs().max()}")
-                            
-                            # 验证反向传播结果
-                            cpu_weights = weights.clone().detach().requires_grad_(True)
-                            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output.detach().cpu()).view()
-                            
-                            npu_grad = dev_weights.grad.detach().cpu().view() if dev_weights.grad is not None else result.view()
-                            if torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
-                                print("✓ NPU反向传播结果与CPU一致")
-                            else:
-                                print("✗ NPU反向传播结果与CPU不一致")
-                                print(f"  最大差异: {(cpu_grad - npu_grad).abs().max()}")
+                            compare_forward_and_backward(cpu_output, output.detach().cpu(), grad_output, result)
                         
                         # 清空梯度
                         if dev_weights.grad is not None:
@@ -656,23 +671,8 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
 
             npu_output = output.detach().cpu()
             
-            # 验证前向结果一致性
-            if torch.allclose(cpu_output, npu_output, rtol=1e-4, atol=1e-4):
-                print("✓ NPU前向计算结果与CPU一致")
-            else:
-                print("✗ NPU前向计算结果与CPU不一致")
-                print(f"  最大差异: {(cpu_output - npu_output).abs().max()}")
-            
-            # 验证反向传播结果
-            cpu_weights = weights.clone().detach().requires_grad_(True)
-            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output.detach().cpu())
-            
-            npu_grad = dev_weights.grad.detach().cpu() if dev_weights.grad is not None else npu_grad_result
-            if torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
-                print("✓ NPU反向传播结果与CPU一致")
-            else:
-                print("✗ NPU反向传播结果与CPU不一致")
-                print(f"  最大差异: {(cpu_grad - npu_grad).abs().max()}")
+            # 验证结果一致性
+            compare_forward_and_backward(cpu_output, npu_output, grad_output, npu_grad_result)
 
     elif device_type == "cuda" and device_manager.cuda_available:
         if run_profile:
@@ -731,25 +731,9 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                         result = backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
                         
                         # 验证结果一致性（仅在第一次迭代时验证）
+
                         if i == 0:
-                            cuda_output = output.detach().cpu()
-                            if torch.allclose(cpu_output, cuda_output, rtol=1e-4, atol=1e-4):
-                                print("✓ CUDA前向计算结果与CPU一致")
-                            else:
-                                print("✗ CUDA前向计算结果与CPU不一致")
-                                print(f"  最大差异: {(cpu_output - cuda_output).abs().max()}")
-                            
-                            # 验证反向传播结果
-                            cpu_weights = weights.clone().detach().requires_grad_(True)
-                            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output.detach().cpu())
-                            
-                            cuda_grad = dev_weights.grad.detach().cpu()
-                            if torch.allclose(cpu_grad, cuda_grad, rtol=1e-4, atol=1e-4):
-                                print("✓ CUDA反向传播结果与CPU一致")
-                            else:
-                                print("✗ CUDA反向传播结果与CPU不一致")
-                                print(f"  最大差异: {(cpu_grad - cuda_grad).abs().max()}")
-                        
+                            compare_forward_and_backward(cpu_output, output.detach().cpu(), grad_output, result)
                         # 清空梯度
                         if dev_weights.grad is not None:
                             dev_weights.grad.zero_()
@@ -786,26 +770,37 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             
             cuda_output = output.detach().cpu()
             
-            # 验证前向结果一致性
-            if torch.allclose(cpu_output, cuda_output, rtol=1e-4, atol=1e-4):
-                print("✓ CUDA前向计算结果与CPU一致")
-            else:
-                print("✗ CUDA前向计算结果与CPU不一致")
-                print(f"  最大差异: {(cpu_output - cuda_output).abs().max()}")
-            
-            # 验证反向传播结果
-            cpu_weights = weights.clone().detach().requires_grad_(True)
-            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output.detach().cpu())
-            
-            cuda_grad = dev_weights.grad.detach().cpu()
-            if torch.allclose(cpu_grad, cuda_grad, rtol=1e-4, atol=1e-4):
-                print("✓ CUDA反向传播结果与CPU一致")
-            else:
-                print("✗ CUDA反向传播结果与CPU不一致")
-                print(f"  最大差异: {(cpu_grad - cuda_grad).abs().max()}")
+            compare_forward_and_backward(cpu_output, cuda_output, grad_output, result)
 
     print(f"{device_type}设备测试完成!")
     return True
+
+def print_event_details(aggregated_events, event_type, device_type):
+    """
+    打印事件详细信息的通用函数
+    
+    Args:
+        aggregated_events: 聚合后的事件数据
+        event_type: 事件类型名称
+        device_type: 设备类型
+    """
+    if not aggregated_events:
+        return
+        
+    print(f"\n=== {device_type.upper()} {event_type}算子详细信息（合并同名算子） ===")
+    # 按持续时间排序并显示
+    sorted_events = sorted(aggregated_events.items(), key=lambda x: x[1]['total_time'], reverse=True)
+    for i, (name, data) in enumerate(sorted_events, 1):
+        total_time_ms = data['total_time'] / 1000  # 转换为毫秒
+        count = data['count']
+        avg_time_ms = total_time_ms / count if count > 0 else 0
+        cpu_memory = data['cpu_memory']
+        
+        if 'cuda_memory' in data:
+            cuda_memory = data['cuda_memory']
+            print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms  CPU内存: {cpu_memory:>8}  CUDA内存: {cuda_memory:>8}")
+        else:
+            print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms  CPU内存: {cpu_memory:>8}")
 
 def analyze_trace(trace_file, device_type):
     """
@@ -881,59 +876,17 @@ def analyze_trace(trace_file, device_type):
                     aggregated[name]['cuda_memory'] = event['cuda_memory_usage']
         return aggregated
     
-    # 输出详细的FBGEMM事件信息（合并同名算子）
-    if fbgemm_events:
-        print(f"\n=== {device_type.upper()} FBGEMM算子详细信息（合并同名算子） ===")
-        aggregated_fbgemm = aggregate_events_by_name(fbgemm_events)
-        # 按持续时间排序并显示
-        sorted_fbgemm_events = sorted(aggregated_fbgemm.items(), key=lambda x: x[1]['total_time'], reverse=True)
-        for i, (name, data) in enumerate(sorted_fbgemm_events, 1):
-            total_time_ms = data['total_time'] / 1000  # 转换为毫秒
-            count = data['count']
-            avg_time_ms = total_time_ms / count if count > 0 else 0
-            cpu_memory = data['cpu_memory']
-            
-            if 'cuda_memory' in data:
-                cuda_memory = data['cuda_memory']
-                print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms  CPU内存: {cpu_memory:>8}  CUDA内存: {cuda_memory:>8}")
-            else:
-                print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms  CPU内存: {cpu_memory:>8}")
+    # 定义事件类型配置
+    event_configs = [
+        (fbgemm_events, aggregated_fbgemm, "FBGEMM"),
+        (mxrec_events, aggregated_mxrec, "MXREC"), 
+        (aclnn_dense_events, aggregated_aclnn_dense, "ACLNN DENSE")
+    ]
     
-    # 输出详细的MXREC事件信息（合并同名算子）
-    if mxrec_events:
-        print(f"\n=== {device_type.upper()} MXREC算子详细信息（合并同名算子） ===")
-        aggregated_mxrec = aggregate_events_by_name(mxrec_events)
-        # 按持续时间排序并显示
-        sorted_mxrec_events = sorted(aggregated_mxrec.items(), key=lambda x: x[1]['total_time'], reverse=True)
-        for i, (name, data) in enumerate(sorted_mxrec_events, 1):
-            total_time_ms = data['total_time'] / 1000  # 转换为毫秒
-            count = data['count']
-            avg_time_ms = total_time_ms / count if count > 0 else 0
-            cpu_memory = data['cpu_memory']
-            
-            if 'cuda_memory' in data:
-                cuda_memory = data['cuda_memory']
-                print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms  CPU内存: {cpu_memory:>8}  CUDA内存: {cuda_memory:>8}")
-            else:
-                print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms  CPU内存: {cpu_memory:>8}")
-    
-    # 输出详细的ACLNN DENSE事件信息（合并同名算子）
-    if aclnn_dense_events:
-        print(f"\n=== {device_type.upper()} ACLNN DENSE算子详细信息（合并同名算子） ===")
-        aggregated_aclnn_dense = aggregate_events_by_name(aclnn_dense_events)
-        # 按持续时间排序并显示
-        sorted_aclnn_dense_events = sorted(aggregated_aclnn_dense.items(), key=lambda x: x[1]['total_time'], reverse=True)
-        for i, (name, data) in enumerate(sorted_aclnn_dense_events, 1):
-            total_time_ms = data['total_time'] / 1000  # 转换为毫秒
-            count = data['count']
-            avg_time_ms = total_time_ms / count if count > 0 else 0
-            cpu_memory = data['cpu_memory']
-            
-            if 'cuda_memory' in data:
-                cuda_memory = data['cuda_memory']
-                print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms  CPU内存: {cpu_memory:>8}  CUDA内存: {cuda_memory:>8}")
-            else:
-                print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms  CPU内存: {cpu_memory:>8}")
+    # 统一处理各类事件的输出
+    for events, aggregated, event_type in event_configs:
+        if events:
+            print_event_details(aggregated, event_type, device_type)
 
 def main():
     parser = argparse.ArgumentParser(description='测试NPU/GPU的profile分析，并与CPU结果进行对比')
