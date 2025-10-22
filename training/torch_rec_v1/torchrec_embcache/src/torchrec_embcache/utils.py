@@ -110,7 +110,7 @@ def _check_path_permission(file_path: str):
     if file_mode < 0o750:
         raise ValueError(f"Path permissions are too permissive: {oct(file_mode)}, must be at least 0o750")
 
-    # 检查 UID/GID（可选，若需严格用户/组匹配可保留）
+    # 检查 UID/GID
     process_uid = os.geteuid()
     process_gid = os.getegid()
     stat_info = os.stat(last_exist_parent)
