@@ -576,42 +576,22 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
     
     # 设备相关计算
     if device_type == "npu" and device_manager.npu_available:
-        if run_profile:
-            print("启用NPU性能分析模式...")
-            # 预热运行
-            print("执行预热运行...")
-            # 将所有输入张量预先转移到NPU设备
-            target_npu = target.to(device_manager.device)
-            weights_offsets_npu = weights_offsets.to(device_manager.device)
-            indices_npu = indices.to(device_manager.device)
-            offsets_npu = offsets.to(device_manager.device)
-            
-            for i in range(20):
-                # 前向传播
-                output, dev_weights = lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager)
-                # 确保output需要梯度
-                output.requires_grad_(True)
-                
-                # 计算损失（仅用于前向传播测试，不用于反向传播）
-                target_npu = target.to(device_manager.device)
-                loss_fn = nn.MSELoss()
-                loss = loss_fn(output, target_npu)
-                
-                # 反向传播 - NPU反向算子
-                # 使用直接创建的grad_output而不是自动微分计算得到的梯度
-                grad_output_npu = grad_output.to(device_manager.device)
-                weights_offsets_npu = weights_offsets.to(device_manager.device)
-                indices_npu = indices.to(device_manager.device)
-                offsets_npu = offsets.to(device_manager.device)
-                result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output_npu, device_manager)
+        print("启用NPU性能分析模式..." if run_profile else "启用NPU正常运行模式...")
+        # 预热运行
+        print("执行预热运行...")
+        for i in range(20):
+            # 执行计算
+            output, dev_weights, result = run_npu_computation(
+                weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
 
-                # 清空梯度
-                if dev_weights.grad is not None:
-                    dev_weights.grad.zero_()
-                
-                # 同步设备
-                torch.npu.synchronize()
+            # 清空梯度
+            if dev_weights.grad is not None:
+                dev_weights.grad.zero_()
             
+            # 同步设备
+            torch.npu.synchronize()
+        
+        if run_profile:
             # 正式性能测试
             print("执行正式性能测试...")
             with profile(activities=[ProfilerActivity.CPU], 
@@ -620,23 +600,9 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                          with_stack=True) as prof:
                 for i in range(10):
                     with record_function("model_inference"):
-                        # 前向传播
-                        output, dev_weights = lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager)
-                        # 确保output需要梯度
-                        output.requires_grad_(True)
-                        
-                        # 计算损失
-                        target_npu = target.to(device_manager.device)
-                        loss_fn = nn.MSELoss()
-                        loss = loss_fn(output, target_npu)
-                        
-                        # 反向传播 - NPU反向算子
-                        # 使用直接创建的grad_output而不是自动微分计算得到的梯度
-                        grad_output_npu = grad_output.to(device_manager.device)
-                        weights_offsets_npu = weights_offsets.to(device_manager.device)
-                        indices_npu = indices.to(device_manager.device)
-                        offsets_npu = offsets.to(device_manager.device)
-                        result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output_npu, device_manager)
+                        # 执行计算
+                        output, dev_weights, result = run_npu_computation(
+                            weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
                         
                         # 验证结果一致性（仅在第一次迭代时验证）
                         if i == 0:
@@ -644,7 +610,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                             compare_tensors(cpu_output, npu_output, "NPU前向计算结果")
                             
                             # 验证反向传播结果
-                            cpu_weights = weights.clone().detach()
+                            cpu_weights = weights.clone().detach().requires_grad_(True)
                             cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
                             
                             npu_grad = result.view_as(cpu_grad)
@@ -665,59 +631,40 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             # 分析结果
             analyze_trace(trace_file, device_type)
         else:
-            # 正常运行模式
-            output, dev_weights = lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager)
-            output.requires_grad_(True)
+            # 正常运行模式 - 只执行一次计算
+            output, dev_weights, npu_grad_result = run_npu_computation(
+                weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
             
-            # 计算损失并进行反向传播
-            target_npu = target.to(device_manager.device)
-            loss_fn = nn.MSELoss()
-            loss = loss_fn(output, target_npu)
-            
-            # NPU反向传播
-            # 使用直接创建的grad_output而不是自动微分计算得到的梯度
-            grad_output_npu = grad_output.to(device_manager.device)
-            weights_offsets_npu = weights_offsets.to(device_manager.device)
-            indices_npu = indices.to(device_manager.device)
-            offsets_npu = offsets.to(device_manager.device)
-            npu_grad_result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output_npu, device_manager)
-
             npu_output = output.detach().cpu()
             
-            # 验证结果一致性
-            compare_forward_and_backward(cpu_output, npu_output, grad_output, npu_grad_result)
+            # 验证前向结果一致性
+            compare_tensors(cpu_output, npu_output, "NPU前向计算结果")
+            
+            # 验证反向传播结果
+            cpu_weights = weights.clone().detach().requires_grad_(True)
+            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
+            
+            # 确保NPU梯度结果与CPU形状一致
+            npu_grad = npu_grad_result.view_as(cpu_grad)
+            compare_tensors(cpu_grad, npu_grad, "NPU反向传播结果")
 
     elif device_type == "cuda" and device_manager.cuda_available:
-        if run_profile:
-            print("启用CUDA性能分析模式...")
-            # 预热运行
-            print("执行预热运行...")
-            for i in range(20):
-                # 前向传播 - CUDA前向算子
-                output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
-                # 确保output需要梯度
-                output.requires_grad_(True)
-                
-                # 计算损失（仅用于前向传播测试，不用于反向传播）
-                target_cuda = target.to(device_manager.device)
-                loss_fn = nn.MSELoss()
-                loss = loss_fn(output, target_cuda)
-                
-                # 反向传播 - CUDA反向算子
-                # 使用直接创建的grad_output而不是自动微分计算得到的梯度
-                grad_output_cuda = grad_output.to(device_manager.device)
-                weights_offsets_cuda = weights_offsets.to(device_manager.device)
-                indices_cuda = indices.to(device_manager.device)
-                offsets_cuda = offsets.to(device_manager.device)
-                result = backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
+        print("启用CUDA性能分析模式..." if run_profile else "启用CUDA正常运行模式...")
+        # 预热运行
+        print("执行预热运行...")
+        for i in range(20):
+            # 执行计算
+            output, dev_weights, result = run_cuda_computation(
+                weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
 
-                # 清空梯度
-                if dev_weights.grad is not None:
-                    dev_weights.grad.zero_()
-                
-                # 同步设备
-                torch.cuda.synchronize()
+            # 清空梯度
+            if dev_weights.grad is not None:
+                dev_weights.grad.zero_()
             
+            # 同步设备
+            torch.cuda.synchronize()
+        
+        if run_profile:
             # 正式性能测试
             print("执行正式性能测试...")
             with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], 
@@ -726,23 +673,9 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                          with_stack=True) as prof:
                 for i in range(10):
                     with record_function("model_inference"):
-                        # 前向传播 - CUDA前向算子
-                        output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
-                        # 确保output需要梯度
-                        output.requires_grad_(True)
-                        
-                        # 计算损失
-                        target_cuda = target.to(device_manager.device)
-                        loss_fn = nn.MSELoss()
-                        loss = loss_fn(output, target_cuda)
-                        
-                        # 反向传播 - CUDA反向算子
-                        # 使用直接创建的grad_output而不是自动微分计算得到的梯度
-                        grad_output_cuda = grad_output.to(device_manager.device)
-                        weights_offsets_cuda = weights_offsets.to(device_manager.device)
-                        indices_cuda = indices.to(device_manager.device)
-                        offsets_cuda = offsets.to(device_manager.device)
-                        result = backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
+                        # 执行计算
+                        output, dev_weights, result = run_cuda_computation(
+                            weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
                         
                         # 验证结果一致性（仅在第一次迭代时验证）
                         if i == 0:
@@ -750,7 +683,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                             compare_tensors(cpu_output, cuda_output, "CUDA前向计算结果")
                             
                             # 验证反向传播结果
-                            cpu_weights = weights.clone().detach()
+                            cpu_weights = weights.clone().detach().requires_grad_(True)
                             cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
                             
                             cuda_grad = result.view_as(cpu_grad).cpu()
@@ -771,30 +704,101 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             # 分析结果
             analyze_trace(trace_file, device_type)
         else:
-            # 正常运行模式
-            # 执行前向传播
-            output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
-            output.requires_grad_(True)
-            
-            # 计算损失并进行反向传播
-            target_cuda = target.to(device_manager.device)
-            loss_fn = nn.MSELoss()
-            loss = loss_fn(output, target_cuda)
-            
-            # CUDA反向传播
-            # 使用直接创建的grad_output而不是自动微分计算得到的梯度
-            grad_output_cuda = grad_output.to(device_manager.device)
-            weights_offsets_cuda = weights_offsets.to(device_manager.device)
-            indices_cuda = indices.to(device_manager.device)
-            offsets_cuda = offsets.to(device_manager.device)
-            backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
+            # 正常运行模式 - 只执行一次计算
+            output, dev_weights, cuda_grad_result = run_cuda_computation(
+                weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
             
             cuda_output = output.detach().cpu()
             
-            compare_forward_and_backward(cpu_output, cuda_output, grad_output, result)
-
+            # 验证前向结果一致性
+            compare_tensors(cpu_output, cuda_output, "CUDA前向计算结果")
+            
+            # 验证反向传播结果
+            cpu_weights = weights.clone().detach().requires_grad_(True)
+            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
+            
+            # 确保CUDA梯度结果与CPU形状一致
+            cuda_grad = cuda_grad_result.view_as(cpu_grad).cpu()
+            compare_tensors(cpu_grad, cuda_grad, "CUDA反向传播结果")
     print(f"{device_type}设备测试完成!")
     return True
+
+
+def run_npu_computation(weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager):
+    """
+    在NPU上执行前向和反向传播计算
+    
+    Args:
+        weights: 权重张量
+        weights_offsets: 权重偏移量
+        indices: 索引
+        offsets: 偏移量
+        max_d: 最大维度
+        grad_output: 输出梯度
+        target: 目标值（用于损失计算）
+        device_manager: 设备管理器
+    
+    Returns:
+        output, dev_weights, result: 前向输出、设备权重和反向结果
+    """
+    # 前向传播
+    output, dev_weights = lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager)
+    # 确保output需要梯度
+    output.requires_grad_(True)
+    
+    # 计算损失（仅用于前向传播测试，不用于反向传播）
+    target_npu = target.to(device_manager.device)
+    loss_fn = nn.MSELoss()
+    loss = loss_fn(output, target_npu)
+    
+    # 反向传播 - NPU反向算子
+    # 使用直接创建的grad_output而不是自动微分计算得到的梯度
+    grad_output_npu = grad_output.to(device_manager.device)
+    weights_offsets_npu = weights_offsets.to(device_manager.device)
+    indices_npu = indices.to(device_manager.device)
+    offsets_npu = offsets.to(device_manager.device)
+    result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output_npu, device_manager)
+    
+    return output, dev_weights, result
+
+
+def run_cuda_computation(weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager):
+    """
+    在CUDA上执行前向和反向传播计算
+    
+    Args:
+        weights: 权重张量
+        weights_offsets: 权重偏移量
+        indices: 索引
+        offsets: 偏移量
+        max_d: 最大维度
+        grad_output: 输出梯度
+        target: 目标值（用于损失计算）
+        device_manager: 设备管理器
+    
+    Returns:
+        output, dev_weights, result: 前向输出、设备权重和反向结果
+    """
+    # 前向传播 - CUDA前向算子
+    output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
+    # 确保output需要梯度
+    output.requires_grad_(True)
+    
+    # 计算损失（仅用于前向传播测试，不用于反向传播）
+    target_cuda = target.to(device_manager.device)
+    loss_fn = nn.MSELoss()
+    loss = loss_fn(output, target_cuda)
+    
+    # 反向传播 - CUDA反向算子
+    # 使用直接创建的grad_output而不是自动微分计算得到的梯度
+    grad_output_cuda = grad_output.to(device_manager.device)
+    weights_offsets_cuda = weights_offsets.to(device_manager.device)
+    indices_cuda = indices.to(device_manager.device)
+    offsets_cuda = offsets.to(device_manager.device)
+    result = backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
+    
+    return output, dev_weights, result
+
 
 def print_event_details(aggregated_events, event_type, device_type):
     """
