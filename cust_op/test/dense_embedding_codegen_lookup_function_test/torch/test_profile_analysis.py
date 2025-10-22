@@ -345,6 +345,8 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                     offsets_npu, pooling_mode, None, None, output_dtype_optional,
                     None, None, None, 0, 0, 0
                 )
+                # 确保output需要梯度
+                output.requires_grad_(True)
                 
                 # 计算损失
                 target = torch.randn_like(output, device=device_manager.device)
@@ -378,7 +380,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             
             # 正式性能测试
             print("执行正式性能测试...")
-            with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], 
+            with profile(activities=[ProfilerActivity.CPU], 
                          record_shapes=True,
                          profile_memory=True,
                          with_stack=True) as prof:
@@ -391,6 +393,8 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                             offsets_npu, pooling_mode, None, None, output_dtype_optional,
                             None, None, None, 0, 0, 0
                         )
+                        # 确保output需要梯度
+                        output.requires_grad_(True)
                         
                         # 计算损失
                         target = torch.randn_like(output, device=device_manager.device)
@@ -499,6 +503,8 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
                     dev_weights, weights_offsets_cuda, embedding_dim, indices_cuda, offsets_cuda, 0, False
                 )
+                # 确保output需要梯度
+                output.requires_grad_(True)
                 
                 # 计算损失
                 target = torch.randn_like(output, device=device_manager.device)
@@ -545,6 +551,8 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                         output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
                             dev_weights, weights_offsets_cuda, embedding_dim, indices_cuda, offsets_cuda, 0, False
                         )
+                        # 确保output需要梯度
+                        output.requires_grad_(True)
                         
                         # 计算损失
                         target = torch.randn_like(output, device=device_manager.device)
