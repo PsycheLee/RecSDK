@@ -67,15 +67,19 @@ at::Tensor hstu_dense_normal_forward_impl_npu(
 )
 {
     // NPU设备校验
-    check_tensor_npu_device(q, "q");
-    check_tensor_npu_device(k, "k");
-    check_tensor_npu_device(v, "v");
+    std::vector<at::Tensor> tensors = {q, k, v};
+    std::vector<std::string> names = {"q", "k", "v"};
+    
     if (mask.has_value()) {
-        check_tensor_npu_device(mask.value(), "mask");
+        tensors.push_back(mask.value());
+        names.push_back("mask");
     }
     if (attnBias.has_value()) {
-        check_tensor_npu_device(attnBias.value(), "attnBias");
+        tensors.push_back(attnBias.value());
+        names.push_back("attnBias");
     }
+    
+    check_tensor_npu_device(tensors, names);
 
     TORCH_CHECK(q.dim() == CONST_4, "The q should be 4D in normal layout");
 

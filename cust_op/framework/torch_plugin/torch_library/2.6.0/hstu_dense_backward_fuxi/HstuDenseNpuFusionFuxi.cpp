@@ -55,19 +55,23 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dens
     c10::optional<at::IntArrayRef> seqOffset)
 {
     // NPU设备校验
-    check_tensor_npu_device(grad, "grad");
-    check_tensor_npu_device(q, "q");
-    check_tensor_npu_device(k, "k");
-    check_tensor_npu_device(v, "v");
+    std::vector<at::Tensor> tensors = {grad, q, k, v};
+    std::vector<std::string> names = {"grad", "q", "k", "v"};
+    
     if (mask.has_value()) {
-        check_tensor_npu_device(mask.value(), "mask");
+        tensors.push_back(mask.value());
+        names.push_back("mask");
     }
     if (biasPosition.has_value()) {
-        check_tensor_npu_device(biasPosition.value(), "biasPosition");
+        tensors.push_back(biasPosition.value());
+        names.push_back("biasPosition");
     }
     if (biasTimestamp.has_value()) {
-        check_tensor_npu_device(biasTimestamp.value(), "biasTimestamp");
+        tensors.push_back(biasTimestamp.value());
+        names.push_back("biasTimestamp");
     }
+    
+    check_tensor_npu_device(tensors, names);
 
     TORCH_CHECK(grad.dim() == CONST_3, "The grad should be 3D in jagged layout");
 

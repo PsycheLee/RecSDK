@@ -22,8 +22,10 @@ using namespace std;
 Tensor relative_attn_bias_pos_forward(const Tensor& relPosBias, const Tensor& identity,
                                       const at::IntArrayRef pastValidLens)
 {
-    check_tensor_npu_device(relPosBias, "relPosBias");
-    check_tensor_npu_device(identity, "identity");
+    // 检查NPU设备且设备ID一致
+    std::vector<Tensor> tensors = {relPosBias, identity};
+    std::vector<std::string> names = {"relPosBias", "identity"};
+    check_tensor_npu_device(tensors, names);
     
     auto relPosBiasConti = relPosBias.contiguous();
     auto identityConti = identity.contiguous();

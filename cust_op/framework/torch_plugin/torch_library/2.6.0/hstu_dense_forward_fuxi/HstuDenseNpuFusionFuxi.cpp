@@ -58,18 +58,23 @@ at::Tensor hstu_dense_normal_forward_impl_npu(
     c10::optional<at::IntArrayRef> seqOffset)
 {
     // NPU设备校验
-    check_tensor_npu_device(q, "q");
-    check_tensor_npu_device(k, "k");
-    check_tensor_npu_device(v, "v");
+    std::vector<at::Tensor> tensors = {q, k, v};
+    std::vector<std::string> names = {"q", "k", "v"};
+    
     if (timestampBias.has_value()) {
-        check_tensor_npu_device(timestampBias.value(), "timestampBias");
+        tensors.push_back(timestampBias.value());
+        names.push_back("timestampBias");
     }
     if (positionBias.has_value()) {
-        check_tensor_npu_device(positionBias.value(), "positionBias");
+        tensors.push_back(positionBias.value());
+        names.push_back("positionBias");
     }
     if (mask.has_value()) {
-        check_tensor_npu_device(mask.value(), "mask");
+        tensors.push_back(mask.value());
+        names.push_back("mask");
     }
+    
+    check_tensor_npu_device(tensors, names);
 
     TORCH_CHECK(q.dim() == CONST_4, "The q should be 4D in normal layout");
 

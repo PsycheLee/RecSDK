@@ -116,13 +116,9 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> DisetangleAttentionPTA(
     const at::Tensor& attn_mask, const std::string pos_attr_type, const double score_scale)
 {
     // NPU设备校验
-    check_tensor_npu_device(query_layer, "query_layer");
-    check_tensor_npu_device(key_layer, "key_layer");
-    check_tensor_npu_device(value_layer, "value_layer");
-    check_tensor_npu_device(pos_key_layer, "pos_key_layer");
-    check_tensor_npu_device(pos_query_layer, "pos_query_layer");
-    check_tensor_npu_device(relative_pos, "relative_pos");
-    check_tensor_npu_device(attn_mask, "attn_mask");
+    std::vector<at::Tensor> tensors = {query_layer, key_layer, value_layer, pos_key_layer, pos_query_layer, relative_pos, attn_mask};
+    std::vector<std::string> names = {"query_layer", "key_layer", "value_layer", "pos_key_layer", "pos_query_layer", "relative_pos", "attn_mask"};
+    check_tensor_npu_device(tensors, names);
 
     auto query_layer_conti = query_layer.contiguous();
     auto key_layer_conti = key_layer.contiguous();
