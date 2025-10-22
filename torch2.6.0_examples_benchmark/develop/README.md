@@ -43,7 +43,7 @@ source /usr/local/Ascend/ascend-toolkit/set_env.sh
 ## 安装依赖
 说明：容器中已经安装好torchrec,hybrid_torchrec,torchrec_embcache及算子等依赖。如需重新安装依赖需确保网络通畅。
 
-### 1. 安装torchrec NPU适配包
+### 1. 安装TorchRec昇腾注册包
 TorchRec昇腾注册包为基于torchrec开源代码固定分支，进行NPU设备适配后的包，支持源码编译安装。
 
 参考：https://gitcode.com/Ascend/RecSDK/blob/develop/training/torch_rec_v1/torchrec_npu/README.md
