@@ -20,6 +20,8 @@ See the License for the specific language governing permissions and
 #include <sys/mman.h>
 #include <sys/stat.h>
 
+#include <c10/util/Exception.h>
+
 #include "file_system/file_system.h"
 
 namespace MxRec {
