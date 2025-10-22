@@ -19,6 +19,7 @@ import sysconfig
 import torch
 import torch.nn as nn
 import argparse
+import fbgemm_gpu
 
 class DeviceManager:
     """

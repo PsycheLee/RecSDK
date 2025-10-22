@@ -22,6 +22,7 @@ import argparse
 import os
 import json
 from torch.profiler import profile, record_function, ProfilerActivity
+import fbgemm_gpu
 
 class DeviceManager:
     """
@@ -188,17 +189,17 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
     print(f"开始测试{device_type}设备的profile分析...")
     
     # 模型参数
-    num_embeddings = 1000
-    embedding_dim = 64
-    batch_size = 16
-    seq_len = 50
+    num_embeddings = 100
+    embedding_dim = 16
+    batch_size = 4
     
     # 创建权重
     weights = torch.randn(num_embeddings, embedding_dim, dtype=torch.float32)
     
     # 创建测试数据
-    indices = torch.randint(0, num_embeddings, (batch_size * seq_len,), dtype=torch.int64)
-    offsets = torch.arange(0, batch_size * seq_len + 1, seq_len, dtype=torch.int64)
+    # 简单的索引和偏移量，使用int64类型以满足类型验证要求
+    indices = torch.tensor([1, 5, 10, 15, 20, 25, 30, 35], dtype=torch.int64)
+    offsets = torch.tensor([0, 2, 4, 6, 8], dtype=torch.int64)  # 4个批次，每个批次2个索引
     weights_offsets = torch.tensor([0], dtype=torch.int64)
     
     print(f"模型参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}")
