@@ -498,31 +498,6 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             print("启用CUDA性能分析模式...")
             # 预热运行
             print("执行预热运行...")
-            for i in range(20):
-                # 前向传播 - CUDA前向算子
-                output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
-                    dev_weights, weights_offsets_cuda, embedding_dim, indices_cuda, offsets_cuda, 0, False
-                )
-                # 确保output需要梯度
-                output.requires_grad_(True)
-                
-                # 计算损失
-                target = torch.randn_like(output, device=device_manager.device)
-                loss_fn = nn.MSELoss()
-                loss = loss_fn(output, target)
-                
-                # 反向传播 - CUDA反向算子
-                grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
-                    grad_output, dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda
-                )
-                
-                # 清空梯度
-                weights_cuda.grad.zero_() if weights_cuda.grad is not None else None
-                
-                # 同步设备
-                torch.cuda.synchronize()
-            
             # 准备CUDA专用参数
             d_offsets = torch.tensor([0, embedding_dim], dtype=torch.int32, device=device_manager.device)
             total_d = embedding_dim
@@ -538,6 +513,31 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 
             if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
                 raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
+                
+            for i in range(20):
+                # 前向传播 - CUDA前向算子
+                output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
+                    dev_weights, weights_offsets_cuda, embedding_dim, indices_cuda, offsets_cuda, 0, False
+                )
+                # 确保output需要梯度
+                output.requires_grad_(True)
+                
+                # 计算损失
+                target = torch.randn_like(output, device=device_manager.device)
+                loss_fn = nn.MSELoss()
+                loss = loss_fn(output, target)
+                
+                # 反向传播 - CUDA反向算子
+                grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
+                torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_cuda(
+                    grad_output, dev_weights, weights_offsets_cuda, embedding_dim, hash_size_cumsum, 0, indices_cuda, offsets_cuda, 0, 0, 0.0
+                )
+
+                # 清空梯度
+                weights_cuda.grad.zero_() if weights_cuda.grad is not None else None
+                
+                # 同步设备
+                torch.cuda.synchronize()
             
             # 正式性能测试
             print("执行正式性能测试...")
@@ -561,10 +561,10 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                         
                         # 反向传播 - CUDA反向算子
                         grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                        torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
-                            grad_output, dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda
+                        torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_cuda(
+                            grad_output, dev_weights, weights_offsets_cuda, embedding_dim, hash_size_cumsum, 0, indices_cuda, offsets_cuda, 0, 0, 0.0
                         )
-                        
+
                         # 清空梯度
                         weights_cuda.grad.zero_() if weights_cuda.grad is not None else None
                         
