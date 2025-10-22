@@ -14,7 +14,8 @@ from torchrec_embcache.distributed.sharding.embedding_sharder import (
 )
 
 
-__all__ = ["EmbCacheEmbeddingBagConfig",
-           "EmbCacheEmbeddingBagCollectionSharder",
-           "EmbCacheEmbeddingCollectionSharder"
-           ]
+__all__ = [
+    "EmbCacheEmbeddingBagConfig",
+    "EmbCacheEmbeddingBagCollectionSharder",
+    "EmbCacheEmbeddingCollectionSharder"
+]
