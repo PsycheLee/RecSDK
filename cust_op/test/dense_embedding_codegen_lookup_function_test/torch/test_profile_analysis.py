@@ -567,7 +567,11 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
     print("执行CPU计算...")
     cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, max_d)
     
-    # 为所有设备生成统一的target数据
+    # 直接创建grad_output用于反向传播测试
+    grad_output = torch.randn_like(cpu_output)
+    print(f"  grad_output.shape={grad_output.shape}")
+    
+    # 为所有设备生成统一的target数据 (仅用于前向传播损失计算)
     target = torch.randn_like(cpu_output)
     
     # 设备相关计算
@@ -588,13 +592,13 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 # 确保output需要梯度
                 output.requires_grad_(True)
                 
-                # 计算损失
+                # 计算损失（仅用于前向传播测试，不用于反向传播）
+                target_npu = target.to(device_manager.device)
                 loss_fn = nn.MSELoss()
                 loss = loss_fn(output, target_npu)
                 
                 # 反向传播 - NPU反向算子
-                grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                # 确保所有输入都在NPU设备上
+                # 使用直接创建的grad_output而不是自动微分计算得到的梯度
                 grad_output_npu = grad_output.to(device_manager.device)
                 weights_offsets_npu = weights_offsets.to(device_manager.device)
                 indices_npu = indices.to(device_manager.device)
@@ -627,14 +631,24 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                         loss = loss_fn(output, target_npu)
                         
                         # 反向传播 - NPU反向算子
-                        grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                        # 将grad_output转移到NPU设备
+                        # 使用直接创建的grad_output而不是自动微分计算得到的梯度
                         grad_output_npu = grad_output.to(device_manager.device)
+                        weights_offsets_npu = weights_offsets.to(device_manager.device)
+                        indices_npu = indices.to(device_manager.device)
+                        offsets_npu = offsets.to(device_manager.device)
                         result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output_npu, device_manager)
                         
                         # 验证结果一致性（仅在第一次迭代时验证）
                         if i == 0:
-                            compare_forward_and_backward(cpu_output, output.detach().cpu(), grad_output, result)
+                            npu_output = output.detach().cpu()
+                            compare_tensors(cpu_output, npu_output, "NPU前向计算结果")
+                            
+                            # 验证反向传播结果
+                            cpu_weights = weights.clone().detach()
+                            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
+                            
+                            npu_grad = result.view_as(cpu_grad)
+                            compare_tensors(cpu_grad, npu_grad, "NPU反向传播结果")
                         
                         # 清空梯度
                         if dev_weights.grad is not None:
@@ -661,8 +675,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             loss = loss_fn(output, target_npu)
             
             # NPU反向传播
-            grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-            # 确保所有输入都在NPU设备上
+            # 使用直接创建的grad_output而不是自动微分计算得到的梯度
             grad_output_npu = grad_output.to(device_manager.device)
             weights_offsets_npu = weights_offsets.to(device_manager.device)
             indices_npu = indices.to(device_manager.device)
@@ -685,14 +698,13 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 # 确保output需要梯度
                 output.requires_grad_(True)
                 
-                # 计算损失
+                # 计算损失（仅用于前向传播测试，不用于反向传播）
                 target_cuda = target.to(device_manager.device)
                 loss_fn = nn.MSELoss()
                 loss = loss_fn(output, target_cuda)
                 
                 # 反向传播 - CUDA反向算子
-                grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                # 确保所有输入都在CUDA设备上
+                # 使用直接创建的grad_output而不是自动微分计算得到的梯度
                 grad_output_cuda = grad_output.to(device_manager.device)
                 weights_offsets_cuda = weights_offsets.to(device_manager.device)
                 indices_cuda = indices.to(device_manager.device)
@@ -725,15 +737,25 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                         loss = loss_fn(output, target_cuda)
                         
                         # 反向传播 - CUDA反向算子
-                        grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                        # 将grad_output转移到CUDA设备
+                        # 使用直接创建的grad_output而不是自动微分计算得到的梯度
                         grad_output_cuda = grad_output.to(device_manager.device)
+                        weights_offsets_cuda = weights_offsets.to(device_manager.device)
+                        indices_cuda = indices.to(device_manager.device)
+                        offsets_cuda = offsets.to(device_manager.device)
                         result = backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
                         
                         # 验证结果一致性（仅在第一次迭代时验证）
-
                         if i == 0:
-                            compare_forward_and_backward(cpu_output, output.detach().cpu(), grad_output, result)
+                            cuda_output = output.detach().cpu()
+                            compare_tensors(cpu_output, cuda_output, "CUDA前向计算结果")
+                            
+                            # 验证反向传播结果
+                            cpu_weights = weights.clone().detach()
+                            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
+                            
+                            cuda_grad = result.view_as(cpu_grad)
+                            compare_tensors(cpu_grad, cuda_grad, "CUDA反向传播结果")
+                        
                         # 清空梯度
                         if dev_weights.grad is not None:
                             dev_weights.grad.zero_()
@@ -760,8 +782,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             loss = loss_fn(output, target_cuda)
             
             # CUDA反向传播
-            grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-            # 确保所有输入都在CUDA设备上
+            # 使用直接创建的grad_output而不是自动微分计算得到的梯度
             grad_output_cuda = grad_output.to(device_manager.device)
             weights_offsets_cuda = weights_offsets.to(device_manager.device)
             indices_cuda = indices.to(device_manager.device)
