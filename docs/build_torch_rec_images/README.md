@@ -52,7 +52,7 @@ docker run \
 ```
 参数说明：
 - -m 300g：设置容器内使用内存大小，可根据实际情况进行配置。
-- -e ASCEND_VISIBLE_DEVICES=0-7：将服务器上NPU设备，device0-device7挂载到容器内，可根据实际情况进行配置。
+- -e ASCEND_VISIBLE_DEVICES=0-7：将服务器上编号为device0-device7的NPU设备挂载到容器内，可根据实际情况进行配置。
 
 执行如下命令新建容器：
 ```shell
