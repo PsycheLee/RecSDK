@@ -54,7 +54,7 @@ struct BlockMaskParams {
 
     __aicore__ inline BlockMaskParams() {}
 
-    __aicore__ inline BlockMaskParams(uint32_t qId, 
+    __aicore__ inline BlockMaskParams(uint32_t qId,
                                       uint32_t kId,
                                       uint32_t qLen,
                                       uint32_t kLen,
