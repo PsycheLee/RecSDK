@@ -529,7 +529,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 
                 # 反向传播 - CUDA反向算子
                 grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_cuda(
+                torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
                     grad_output, dev_weights, weights_offsets_cuda, embedding_dim, hash_size_cumsum, 0, indices_cuda, offsets_cuda, 0, 0, 0.0
                 )
 
@@ -561,7 +561,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                         
                         # 反向传播 - CUDA反向算子
                         grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                        torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_cuda(
+                        torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
                             grad_output, dev_weights, weights_offsets_cuda, embedding_dim, hash_size_cumsum, 0, indices_cuda, offsets_cuda, 0, 0, 0.0
                         )
 
