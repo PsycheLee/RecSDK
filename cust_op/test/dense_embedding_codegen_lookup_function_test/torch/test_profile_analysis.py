@@ -263,6 +263,10 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
         num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
     )
     
+    # 确保weights_offsets不为空
+    if weights_offsets is None:
+        weights_offsets = torch.tensor([0], dtype=torch.int64)
+    
     print(f"模型参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}")
     print(f"输入数据详情:")
     print(f"  weights.shape={weights.shape}")
@@ -284,15 +288,50 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
         offsets_npu = offsets.to(device_manager.device)
         weights_offsets_npu = weights_offsets.to(device_manager.device)
         
+        # 参数类型验证
+        # 检查indices和offsets是否为torch.Tensor类型
+        if not isinstance(indices_npu, torch.Tensor):
+            raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices_npu)}")
+            
+        if not isinstance(offsets_npu, torch.Tensor):
+            raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets_npu)}")
+            
+        # 检查indices和offsets的数据类型是否一致且为int32或int64
+        if indices_npu.dtype not in (torch.int32, torch.int64):
+            raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices_npu.dtype}")
+            
+        if offsets_npu.dtype not in (torch.int32, torch.int64):
+            raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets_npu.dtype}")
+            
+        if indices_npu.dtype != offsets_npu.dtype:
+            raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices_npu.dtype}，offsets是{offsets_npu.dtype}")
+        
+        # 处理权重偏移量
+        if weights_offsets_npu is not None:
+            # 检查weights_offsets的数据类型是否为int64
+            if weights_offsets_npu.dtype != torch.int64:
+                raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets_npu.dtype}")
+        else:
+            # 单表情况，创建默认偏移量
+            weights_offsets_npu = torch.tensor([0], dtype=torch.int64).to(device_manager.device)
+        
         # 准备参数
         dev_weights = weights_npu.contiguous().view(-1)
         d_offsets = torch.tensor([0, embedding_dim], dtype=torch.int32, device=device_manager.device)
         total_d = embedding_dim
-        max_d = embedding_dim
+        max_d_param = embedding_dim
         hash_size_cumsum = torch.tensor([0, num_embeddings], dtype=indices.dtype, device=device_manager.device)
         total_hash_size_bits = 0
         pooling_mode = 0
         output_dtype_optional = 0
+        
+        # 检查d_offsets的数据类型是否为int32
+        if d_offsets.dtype != torch.int32:
+            raise TypeError(f"d_offsets的数据类型必须是torch.int32，但得到的是{d_offsets.dtype}")
+            
+        # 检查hash_size_cumsum的数据类型是否为int32或int64
+        if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
+            raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
         
         if run_profile:
             print("启用NPU性能分析模式...")
@@ -301,7 +340,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             for i in range(20):
                 # 前向传播
                 output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
-                    dev_weights, weights_offsets_npu, d_offsets, total_d, max_d,
+                    dev_weights, weights_offsets_npu, d_offsets, total_d, max_d_param,
                     hash_size_cumsum, total_hash_size_bits, indices_npu,
                     offsets_npu, pooling_mode, None, None, output_dtype_optional,
                     None, None, None, 0, 0, 0
@@ -331,7 +370,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                     with record_function("model_inference"):
                         # 前向传播
                         output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
-                            dev_weights, weights_offsets_npu, d_offsets, total_d, max_d,
+                            dev_weights, weights_offsets_npu, d_offsets, total_d, max_d_param,
                             hash_size_cumsum, total_hash_size_bits, indices_npu,
                             offsets_npu, pooling_mode, None, None, output_dtype_optional,
                             None, None, None, 0, 0, 0
@@ -383,7 +422,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
         else:
             # 正常运行模式
             output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
-                dev_weights, weights_offsets_npu, d_offsets, total_d, max_d,
+                dev_weights, weights_offsets_npu, d_offsets, total_d, max_d_param,
                 hash_size_cumsum, total_hash_size_bits, indices_npu,
                 offsets_npu, pooling_mode, None, None, output_dtype_optional,
                 None, None, None, 0, 0, 0
@@ -404,6 +443,33 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
         indices_cuda = indices.to(device_manager.device)
         offsets_cuda = offsets.to(device_manager.device)
         weights_offsets_cuda = weights_offsets.to(device_manager.device)
+        
+        # 参数类型验证
+        # 检查indices和offsets是否为torch.Tensor类型
+        if not isinstance(indices_cuda, torch.Tensor):
+            raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices_cuda)}")
+            
+        if not isinstance(offsets_cuda, torch.Tensor):
+            raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets_cuda)}")
+            
+        # 检查indices和offsets的数据类型是否一致且为int32或int64
+        if indices_cuda.dtype not in (torch.int32, torch.int64):
+            raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices_cuda.dtype}")
+            
+        if offsets_cuda.dtype not in (torch.int32, torch.int64):
+            raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets_cuda.dtype}")
+            
+        if indices_cuda.dtype != offsets_cuda.dtype:
+            raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices_cuda.dtype}，offsets是{offsets_cuda.dtype}")
+        
+        # 处理权重偏移量
+        if weights_offsets_cuda is not None:
+            # 检查weights_offsets的数据类型是否为int64
+            if weights_offsets_cuda.dtype != torch.int64:
+                raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets_cuda.dtype}")
+        else:
+            # 单表情况，创建默认偏移量
+            weights_offsets_cuda = torch.tensor([0], dtype=torch.int64).to(device_manager.device)
         
         # 准备参数
         dev_weights = weights_cuda.contiguous().view(-1)
@@ -434,6 +500,22 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 
                 # 同步设备
                 torch.cuda.synchronize()
+            
+            # 准备CUDA专用参数
+            d_offsets = torch.tensor([0, embedding_dim], dtype=torch.int32, device=device_manager.device)
+            total_d = embedding_dim
+            max_d_param = embedding_dim
+            hash_size_cumsum = torch.tensor([0, num_embeddings], dtype=indices.dtype, device=device_manager.device)
+            total_hash_size_bits = 0
+            pooling_mode = 0
+            output_dtype_optional = 0
+            
+            # 参数类型验证
+            if d_offsets.dtype != torch.int32:
+                raise TypeError(f"d_offsets的数据类型必须是torch.int32，但得到的是{d_offsets.dtype}")
+                
+            if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
+                raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
             
             # 正式性能测试
             print("执行正式性能测试...")
@@ -474,6 +556,23 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             analyze_trace(trace_file, device_type)
         else:
             # 正常运行模式
+            # 准备CUDA专用参数
+            d_offsets = torch.tensor([0, embedding_dim], dtype=torch.int32, device=device_manager.device)
+            total_d = embedding_dim
+            max_d_param = embedding_dim
+            hash_size_cumsum = torch.tensor([0, num_embeddings], dtype=indices.dtype, device=device_manager.device)
+            total_hash_size_bits = 0
+            pooling_mode = 0
+            output_dtype_optional = 0
+            
+            # 参数类型验证
+            if d_offsets.dtype != torch.int32:
+                raise TypeError(f"d_offsets的数据类型必须是torch.int32，但得到的是{d_offsets.dtype}")
+                
+            if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
+                raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
+            
+            # 执行前向传播
             output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
                 dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda
             )
