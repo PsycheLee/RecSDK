@@ -32,8 +32,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
     const at::Tensor& seqOffset,
     const c10::optional<at::Tensor>& numContext,
     const c10::optional<at::Tensor>& numTarget,
-    const c10::optional<int64_t>& targetGroupSize,
-    const c10::optional<double>& alpha)
+    const c10::optional<int64_t>& targetGroupSize)
 {
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
@@ -61,7 +60,6 @@ at::Tensor hstu_jagged_forward_impl_npu(
 
     auto attnOutput = at::empty_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
-    double realAlpha = alpha.value_or(1.0);
 
     const auto acSeqOffsetK = acSeqOffset;
     const auto maxSeqLenK = maxSeqLen;
@@ -74,6 +72,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
 
     const char *layout = "jagged";
     const int64_t isDeltaQK = 0;
+    double realAlpha = 1.0;
     EXEC_NPU_CMD(aclnnHstuDenseForward,
                  denseQ,
                  denseK,
@@ -211,8 +210,7 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "                  Tensor seq_offset=None, "
           "                  Tensor? num_context=None, "
           "                  Tensor? num_target=None, "
-          "                  int? target_group_size=0, "
-          "                  float? alpha=1.0) -> Tensor");
+          "                  int? target_group_size=0) -> Tensor");
     m.def("hstu_jagged_backward.equal(Tensor grad, "
           "                           Tensor q, "
           "                           Tensor k, "
@@ -248,8 +246,7 @@ public:
                               const at::Tensor& seqOffset,
                               const c10::optional<at::Tensor>& numContext,
                               const c10::optional<at::Tensor>& numTarget,
-                              const c10::optional<int64_t>& targetGroupSize,
-                              const c10::optional<double>& alpha)
+                              const c10::optional<int64_t>& targetGroupSize)
     {
         at::AutoDispatchBelowADInplaceOrView guard;
 
@@ -260,11 +257,10 @@ public:
         ctx->saved_data["maxSeqLen"] = maxSeqLen;
         ctx->saved_data["siluScale"] = siluScale;
         ctx->saved_data["targetGroupSize"] = targetGroupSize.value_or(0);
-        ctx->saved_data["alpha"] = alpha.value_or(1.0);
 
         return hstu_jagged_forward_impl_npu(q, k, v, mask, attnBias, maskType,
                                             maxSeqLen, siluScale, seqOffset,
-                                            numContext, numTarget, targetGroupSize, alpha);
+                                            numContext, numTarget, targetGroupSize);
     }
 
     static tensor_list backward(AutogradContext *ctx, tensor_list grad_outputs)
@@ -294,11 +290,11 @@ public:
         if (attnBias.defined()) {
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
                     std::get<3>(resultTuple), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(),
-                    at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor() };
+                    at::Tensor(), at::Tensor(), at::Tensor() };
         } else {
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
                     at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(),
-                    at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor() };
+                    at::Tensor(), at::Tensor(), at::Tensor() };
         }
     }
 };
@@ -314,12 +310,11 @@ at::Tensor hstu_jagged_autograd(const at::Tensor& q,
                                 const at::Tensor& seqOffset,
                                 const c10::optional<at::Tensor>& numContext,
                                 const c10::optional<at::Tensor>& numTarget,
-                                const c10::optional<int64_t>& targetGroupSize,
-                                const c10::optional<double>& alpha)
+                                const c10::optional<int64_t>& targetGroupSize)
 {
     return HstuJaggedNpuFusion::apply(q, k, v, mask, attnBias, maskType,
                                       maxSeqLen, siluScale, seqOffset,
-                                      numContext, numTarget, targetGroupSize, alpha);
+                                      numContext, numTarget, targetGroupSize);
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)

@@ -26,8 +26,7 @@ at::Tensor hstu_deltaq_forward_impl_npu(const at::Tensor& q,
                                         const int64_t maxSeqLenK,
                                         const double siluScale,
                                         const at::Tensor& seqOffset,
-                                        const at::Tensor& seqOffsetK,
-                                        const c10::optional<double>& alpha)
+                                        const at::Tensor& seqOffsetK)
 {
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
@@ -48,7 +47,6 @@ at::Tensor hstu_deltaq_forward_impl_npu(const at::Tensor& q,
 
     auto attnOutput = at::empty_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
-    double realAlpha = alpha.value_or(1.0);
 
     const auto _acSeqOffsetT = at::Tensor();
     const auto _kvCacheNpu = at::Tensor();
@@ -61,6 +59,7 @@ at::Tensor hstu_deltaq_forward_impl_npu(const at::Tensor& q,
 
     const char *layout = "jagged";
     const int64_t isDeltaQK = 1;
+    double realAlpha = 1.0;
     EXEC_NPU_CMD(aclnnHstuDenseForward,
                  denseQ,
                  denseK,
@@ -100,8 +99,7 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "                  int max_seq_len_k=0, "
           "                  float silu_scale=0.0, "
           "                  Tensor seq_offset=None, "
-          "                  Tensor seq_offset_k=None, "
-          "                  float? alpha=1.0) -> Tensor");
+          "                  Tensor seq_offset_k=None) -> Tensor");
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)

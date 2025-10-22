@@ -24,8 +24,7 @@ at::Tensor hstu_dense_forward_impl_npu(
     const c10::optional<at::Tensor>& attnBias,
     const int64_t maskType,
     const int64_t maxSeqLen,
-    const double siluScale,
-    const c10::optional<double>& alpha)
+    const double siluScale)
 {
     TORCH_CHECK(q.dim() == CONST_4, "The q should be 4D in dense layout");
 
@@ -40,7 +39,6 @@ at::Tensor hstu_dense_forward_impl_npu(
 
     auto attnOutput = at::empty_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
-    double realAlpha = alpha.value_or(1.0);
 
     const auto _acSeqOffset = at::Tensor();
     const auto _acSeqOffsetK = at::Tensor();
@@ -56,6 +54,7 @@ at::Tensor hstu_dense_forward_impl_npu(
 
     const char *layout = "normal";
     const int64_t isDeltaQK = 0;
+    double realAlpha = 1.0;
     EXEC_NPU_CMD(aclnnHstuDenseForward,
                  denseQ,
                  denseK,
@@ -167,8 +166,7 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "           Tensor? attn_bias=None, "
           "           int mask_type=0, "
           "           int max_seq_len=0, "
-          "           float silu_scale=0.0, "
-          "           float? alpha=1.0) -> Tensor");
+          "           float silu_scale=0.0) -> Tensor");
     m.def("hstu_dense_backward(Tensor grad, "
           "                    Tensor q, "
           "                    Tensor k, "
@@ -196,18 +194,16 @@ public:
                               const c10::optional<at::Tensor>& attnBias,
                               const int64_t maskType,
                               const int64_t maxSeqLen,
-                              const double siluScale,
-                              const c10::optional<double>& alpha)
+                              const double siluScale)
     {
         at::AutoDispatchBelowADInplaceOrView guard;
         ctx->save_for_backward({ q, k, v, mask.value_or(at::Tensor()), attnBias.value_or(at::Tensor())});
         ctx->saved_data["maskType"] = maskType;
         ctx->saved_data["maxSeqLen"] = maxSeqLen;
         ctx->saved_data["siluScale"] = siluScale;
-        ctx->saved_data["alpha"] = alpha.value_or(1.0);
 
         return hstu_dense_forward_impl_npu(q, k, v, mask, attnBias, maskType,
-                                           maxSeqLen, siluScale, alpha);
+                                           maxSeqLen, siluScale);
     }
 
     static tensor_list backward(AutogradContext *ctx, tensor_list grad_outputs)
@@ -229,12 +225,12 @@ public:
                                                         maxSeqLen, siluScale);
 
         if (attnBias.defined()) {
-            // 返回q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale, alpha的梯度
+            // 返回q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale的梯度
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
-                    std::get<3>(resultTuple), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor()};
+                    std::get<3>(resultTuple), at::Tensor(), at::Tensor(), at::Tensor()};
         } else {
             return { std::get<0>(resultTuple), std::get<1>(resultTuple), std::get<2>(resultTuple), at::Tensor(),
-                    at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor()};
+                    at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor()};
         }
     }
 };
@@ -246,11 +242,10 @@ at::Tensor hstu_dense_autograd(const at::Tensor& q,
                                const c10::optional<at::Tensor>& attnBias,
                                const int64_t maskType,
                                const int64_t maxSeqLen,
-                               const double siluScale,
-                               const c10::optional<double>& alpha)
+                               const double siluScale)
 {
     return HstuDenseNpuFusion::apply(q, k, v, mask, attnBias, maskType,
-                                     maxSeqLen, siluScale, alpha);
+                                     maxSeqLen, siluScale);
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
