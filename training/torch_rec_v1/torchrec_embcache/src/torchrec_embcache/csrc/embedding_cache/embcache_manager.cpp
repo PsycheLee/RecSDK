@@ -271,7 +271,7 @@ void EmbcacheManager::EmbeddingUpdate(const std::vector<std::vector<int64_t>>& s
     TORCH_CHECK(swapoutEmbs.dtype() == torch::kFloat32)
 
     const std::vector<int32_t>& curTableIndices = tableIndices.empty() ? embTableIndies_ : tableIndices;
-    TORCH_CHECK(swapoutKeys.size() == embTableIndies_.size(), 
+    TORCH_CHECK(swapoutKeys.size() == embTableIndies_.size(),
                 "swapoutKeys size must be equal to embTableIndies_ size");
     TORCH_CHECK(curTableIndices.size() == swapoutKeys.size(),
                 "tableIndices size must be equal to swapoutKeys size");
@@ -301,7 +301,7 @@ void EmbcacheManager::EmbeddingUpdate(const std::vector<std::vector<int64_t>>& s
 
 void EmbcacheManager::Embedding2Host(const at::Tensor& weightsDev, const std::vector<at::Tensor>& momentumDevs)
 {
-    TORCH_CHECK(momentumDevs.size() <= MAX_MOMENTUM_NUM, 
+    TORCH_CHECK(momentumDevs.size() <= MAX_MOMENTUM_NUM,
                 "momentumDevs size should not be <= {}", MAX_MOMENTUM_NUM);
     for (auto& momentumDev : momentumDevs) {
         TORCH_CHECK(weightsDev.numel() == momentumDev.numel())
