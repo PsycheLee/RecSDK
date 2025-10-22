@@ -360,9 +360,25 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 # 同步设备
                 torch.npu.synchronize()
             
+            # 准备NPU专用参数
+            d_offsets = torch.tensor([0, embedding_dim], dtype=torch.int32, device=device_manager.device)
+            total_d = embedding_dim
+            max_d_param = embedding_dim
+            hash_size_cumsum = torch.tensor([0, num_embeddings], dtype=indices.dtype, device=device_manager.device)
+            total_hash_size_bits = 0
+            pooling_mode = 0
+            output_dtype_optional = 0
+            
+            # 参数类型验证
+            if d_offsets.dtype != torch.int32:
+                raise TypeError(f"d_offsets的数据类型必须是torch.int32，但得到的是{d_offsets.dtype}")
+                
+            if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
+                raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
+            
             # 正式性能测试
             print("执行正式性能测试...")
-            with profile(activities=[ProfilerActivity.CPU], 
+            with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], 
                          record_shapes=True,
                          profile_memory=True,
                          with_stack=True) as prof:
@@ -435,7 +451,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             else:
                 print("✗ NPU计算结果与CPU不一致")
                 print(f"  最大差异: {(cpu_output - npu_output).abs().max()}")
-                
+
     elif device_type == "cuda" and device_manager.cuda_available:
         # CUDA计算
         torch.cuda.set_device(device_manager.device)
