@@ -355,7 +355,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 
                 # 反向传播 - NPU反向算子
                 grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+                result = torch.ops.fbgemm.dense_embedding_codegen_lookup_function_grad(
                     devWeights=dev_weights,
                     grad=grad_output,
                     weightsOffsets=weights_offsets_npu,
@@ -425,7 +425,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                         
                         # 反向传播 - NPU反向算子
                         grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                        result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+                        result = torch.ops.fbgemm.dense_embedding_codegen_lookup_function_grad(
                             devWeights=dev_weights,
                             grad=grad_output,
                             weightsOffsets=weights_offsets_npu,
