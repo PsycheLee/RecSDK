@@ -655,6 +655,7 @@ def analyze_trace(trace_file, device_type):
     # 查找相关事件
     fbgemm_events = []
     mxrec_events = []
+    aclnn_dense_events = []
     embedding_events = []
     
     for event in trace_events:
@@ -663,6 +664,8 @@ def analyze_trace(trace_file, device_type):
                 fbgemm_events.append(event)
             elif 'mxrec' in event['name'].lower():
                 mxrec_events.append(event)
+            elif 'aclnndense' in event['name'].lower():
+                aclnn_dense_events.append(event)
             elif 'embedding' in event['name'].lower():
                 embedding_events.append(event)
     
@@ -676,11 +679,13 @@ def analyze_trace(trace_file, device_type):
     
     fbgemm_time = calculate_total_time(fbgemm_events)
     mxrec_time = calculate_total_time(mxrec_events)
+    aclnn_dense_time = calculate_total_time(aclnn_dense_events)
     embedding_time = calculate_total_time(embedding_events)
     
     print(f"\n=== {device_type.upper()} Trace文件分析结果 ===")
     print(f"FBGEMM相关算子总时间: {fbgemm_time:.4f} ms")
     print(f"MXREC相关算子总时间: {mxrec_time:.4f} ms")
+    print(f"ACLNN DENSE相关算子总时间: {aclnn_dense_time:.4f} ms")
     print(f"嵌入相关算子总时间: {embedding_time:.4f} ms")
     
     # 合并同名算子并计算统计信息
@@ -732,6 +737,24 @@ def analyze_trace(trace_file, device_type):
         # 按持续时间排序并显示
         sorted_mxrec_events = sorted(aggregated_mxrec.items(), key=lambda x: x[1]['total_time'], reverse=True)
         for i, (name, data) in enumerate(sorted_mxrec_events, 1):
+            total_time_ms = data['total_time'] / 1000  # 转换为毫秒
+            count = data['count']
+            avg_time_ms = total_time_ms / count if count > 0 else 0
+            cpu_memory = data['cpu_memory']
+            
+            if 'cuda_memory' in data:
+                cuda_memory = data['cuda_memory']
+                print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms  CPU内存: {cpu_memory:>8}  CUDA内存: {cuda_memory:>8}")
+            else:
+                print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms  CPU内存: {cpu_memory:>8}")
+    
+    # 输出详细的ACLNN DENSE事件信息（合并同名算子）
+    if aclnn_dense_events:
+        print(f"\n=== {device_type.upper()} ACLNN DENSE算子详细信息（合并同名算子） ===")
+        aggregated_aclnn_dense = aggregate_events_by_name(aclnn_dense_events)
+        # 按持续时间排序并显示
+        sorted_aclnn_dense_events = sorted(aggregated_aclnn_dense.items(), key=lambda x: x[1]['total_time'], reverse=True)
+        for i, (name, data) in enumerate(sorted_aclnn_dense_events, 1):
             total_time_ms = data['total_time'] / 1000  # 转换为毫秒
             count = data['count']
             avg_time_ms = total_time_ms / count if count > 0 else 0
