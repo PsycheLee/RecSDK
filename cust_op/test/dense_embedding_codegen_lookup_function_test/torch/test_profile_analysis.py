@@ -533,7 +533,7 @@ def compare_forward_and_backward(cpu_fw, device_fw, cpu_bw, device_bw):
     return compare_tensors(cpu_fw, device_fw, "Forward") and compare_tensors(cpu_bw, device_bw, "Backward")
 
 
-def test_profile_analysis(device_manager, device_type, run_profile=False):
+def test_profile_analysis(device_manager, device_type):
     """
     测试NPU/GPU的profile分析，并与CPU结果进行对比
     """
@@ -576,7 +576,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
     
     # 设备相关计算
     if device_type == "npu" and device_manager.npu_available:
-        print("启用NPU性能分析模式..." if run_profile else "启用NPU正常运行模式...")
+        print("启用NPU性能分析模式...")
         # 预热运行
         print("执行预热运行...")
         for i in range(20):
@@ -591,65 +591,45 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             # 同步设备
             torch.npu.synchronize()
         
-        if run_profile:
-            # 正式性能测试
-            print("执行正式性能测试...")
-            with profile(activities=[ProfilerActivity.CPU], 
-                         record_shapes=True,
-                         profile_memory=True,
-                         with_stack=True) as prof:
-                for i in range(10):
-                    with record_function("model_inference"):
-                        # 执行计算
-                        output, dev_weights, result = run_npu_computation(
-                            weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
+        # 正式性能测试
+        print("执行正式性能测试...")
+        with profile(activities=[ProfilerActivity.CPU], 
+                     record_shapes=True,
+                     profile_memory=True,
+                     with_stack=True) as prof:
+            for i in range(10):
+                with record_function("model_inference"):
+                    # 执行计算
+                    output, dev_weights, result = run_npu_computation(
+                        weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
+                    
+                    # 验证结果一致性（仅在第一次迭代时验证）
+                    if i == 0:
+                        npu_output = output.detach().cpu()
+                        # 验证反向传播结果
+                        cpu_weights = weights.clone().detach().requires_grad_(True)
+                        cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
                         
-                        # 验证结果一致性（仅在第一次迭代时验证）
-                        if i == 0:
-                            npu_output = output.detach().cpu()
-                            compare_tensors(cpu_output, npu_output, "NPU前向计算结果")
-                            
-                            # 验证反向传播结果
-                            cpu_weights = weights.clone().detach().requires_grad_(True)
-                            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
-                            
-                            npu_grad = result.view_as(cpu_grad)
-                            compare_tensors(cpu_grad, npu_grad, "NPU反向传播结果")
-                        
-                        # 清空梯度
-                        if dev_weights.grad is not None:
-                            dev_weights.grad.zero_()
-                        
-                        # 同步设备
-                        torch.npu.synchronize()
-            
-            # 保存性能分析结果到文件
-            trace_file = "npu_trace.json"
-            prof.export_chrome_trace(trace_file)
-            print(f"\nNPU性能分析追踪数据已保存到 {trace_file}")
-            
-            # 分析结果
-            analyze_trace(trace_file, device_type)
-        else:
-            # 正常运行模式 - 只执行一次计算
-            output, dev_weights, npu_grad_result = run_npu_computation(
-                weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
-            
-            npu_output = output.detach().cpu()
-            
-            # 验证前向结果一致性
-            compare_tensors(cpu_output, npu_output, "NPU前向计算结果")
-            
-            # 验证反向传播结果
-            cpu_weights = weights.clone().detach().requires_grad_(True)
-            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
-            
-            # 确保NPU梯度结果与CPU形状一致
-            npu_grad = npu_grad_result.view_as(cpu_grad)
-            compare_tensors(cpu_grad, npu_grad, "NPU反向传播结果")
-
+                        npu_grad = result.view_as(cpu_grad)
+                        compare_forward_and_backward(cpu_output, npu_output, cpu_grad, npu_grad)
+                    
+                    # 清空梯度
+                    if dev_weights.grad is not None:
+                        dev_weights.grad.zero_()
+                    
+                    # 同步设备
+                    torch.npu.synchronize()
+        
+        # 保存性能分析结果到文件
+        trace_file = "npu_trace.json"
+        prof.export_chrome_trace(trace_file)
+        print(f"\nNPU性能分析追踪数据已保存到 {trace_file}")
+        
+        # 分析结果
+        analyze_trace(trace_file, device_type)
+        
     elif device_type == "cuda" and device_manager.cuda_available:
-        print("启用CUDA性能分析模式..." if run_profile else "启用CUDA正常运行模式...")
+        print("启用CUDA性能分析模式...")
         # 预热运行
         print("执行预热运行...")
         for i in range(20):
@@ -664,62 +644,42 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             # 同步设备
             torch.cuda.synchronize()
         
-        if run_profile:
-            # 正式性能测试
-            print("执行正式性能测试...")
-            with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], 
-                         record_shapes=True,
-                         profile_memory=True,
-                         with_stack=True) as prof:
-                for i in range(10):
-                    with record_function("model_inference"):
-                        # 执行计算
-                        output, dev_weights, result = run_cuda_computation(
-                            weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
+        # 正式性能测试
+        print("执行正式性能测试...")
+        with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], 
+                     record_shapes=True,
+                     profile_memory=True,
+                     with_stack=True) as prof:
+            for i in range(10):
+                with record_function("model_inference"):
+                    # 执行计算
+                    output, dev_weights, result = run_cuda_computation(
+                        weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
+                    
+                    # 验证结果一致性（仅在第一次迭代时验证）
+                    if i == 0:
+                        cuda_output = output.detach().cpu()
+                        # 验证反向传播结果
+                        cpu_weights = weights.clone().detach().requires_grad_(True)
+                        cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
                         
-                        # 验证结果一致性（仅在第一次迭代时验证）
-                        if i == 0:
-                            cuda_output = output.detach().cpu()
-                            compare_tensors(cpu_output, cuda_output, "CUDA前向计算结果")
-                            
-                            # 验证反向传播结果
-                            cpu_weights = weights.clone().detach().requires_grad_(True)
-                            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
-                            
-                            cuda_grad = result.view_as(cpu_grad).cpu()
-                            compare_tensors(cpu_grad, cuda_grad, "CUDA反向传播结果")
-                        
-                        # 清空梯度
-                        if dev_weights.grad is not None:
-                            dev_weights.grad.zero_()
-                        
-                        # 同步设备
-                        torch.cuda.synchronize()
-            
-            # 保存性能分析结果到文件
-            trace_file = "cuda_trace.json"
-            prof.export_chrome_trace(trace_file)
-            print(f"\nCUDA性能分析追踪数据已保存到 {trace_file}")
-            
-            # 分析结果
-            analyze_trace(trace_file, device_type)
-        else:
-            # 正常运行模式 - 只执行一次计算
-            output, dev_weights, cuda_grad_result = run_cuda_computation(
-                weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
-            
-            cuda_output = output.detach().cpu()
-            
-            # 验证前向结果一致性
-            compare_tensors(cpu_output, cuda_output, "CUDA前向计算结果")
-            
-            # 验证反向传播结果
-            cpu_weights = weights.clone().detach().requires_grad_(True)
-            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
-            
-            # 确保CUDA梯度结果与CPU形状一致
-            cuda_grad = cuda_grad_result.view_as(cpu_grad).cpu()
-            compare_tensors(cpu_grad, cuda_grad, "CUDA反向传播结果")
+                        cuda_grad = result.view_as(cpu_grad).cpu()
+                        compare_forward_and_backward(cpu_output, cuda_output, cpu_grad, cuda_grad)
+                    
+                    # 清空梯度
+                    if dev_weights.grad is not None:
+                        dev_weights.grad.zero_()
+                    
+                    # 同步设备
+                    torch.cuda.synchronize()
+        
+        # 保存性能分析结果到文件
+        trace_file = "cuda_trace.json"
+        prof.export_chrome_trace(trace_file)
+        print(f"\nCUDA性能分析追踪数据已保存到 {trace_file}")
+        
+        # 分析结果
+        analyze_trace(trace_file, device_type)
     print(f"{device_type}设备测试完成!")
     return True
 
@@ -912,12 +872,10 @@ def analyze_trace(trace_file, device_type):
             print_event_details(aggregated_events, event_type, device_type)
 
 def main():
-    parser = argparse.ArgumentParser(description='测试NPU/GPU的profile分析，并与CPU结果进行对比')
+    parser = argparse.ArgumentParser(description='测试NPU/GPU的性能分析，并与CPU结果进行对比')
     parser.add_argument('--device', type=str, default='cuda', 
                         choices=['cuda', 'npu'],
                         help='指定要测试的设备类型')
-    parser.add_argument('--profile', action='store_true',
-                        help='启用性能分析模式')
     
     args = parser.parse_args()
     
@@ -936,7 +894,7 @@ def main():
         return False
     
     # 执行测试
-    success = test_profile_analysis(device_manager, args.device, args.profile)
+    success = test_profile_analysis(device_manager, args.device)
     return success
 
 if __name__ == "__main__":
