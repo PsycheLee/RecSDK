@@ -878,15 +878,15 @@ def analyze_trace(trace_file, device_type):
     
     # 定义事件类型配置
     event_configs = [
-        (fbgemm_events, aggregated_fbgemm, "FBGEMM"),
-        (mxrec_events, aggregated_mxrec, "MXREC"), 
-        (aclnn_dense_events, aggregated_aclnn_dense, "ACLNN DENSE")
+        (fbgemm_events, "FBGEMM"),
+        (mxrec_events, "MXREC"), 
+        (aclnn_dense_events, "ACLNN DENSE")
     ]
     
     # 统一处理各类事件的输出
-    for events, aggregated, event_type in event_configs:
+    for events, event_type in event_configs:
         if events:
-            print_event_details(aggregated, event_type, device_type)
+            print_event_details(events, event_type, device_type)
 
 def main():
     parser = argparse.ArgumentParser(description='测试NPU/GPU的profile分析，并与CPU结果进行对比')
