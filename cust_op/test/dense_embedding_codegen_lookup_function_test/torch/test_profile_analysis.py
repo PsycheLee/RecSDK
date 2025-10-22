@@ -426,6 +426,15 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                             vbeOutputSize=0
                         )
                         
+                        # 验证结果一致性（仅在第一次迭代时验证）
+                        if i == 0:
+                            npu_output = output.detach().cpu()
+                            if torch.allclose(cpu_output, npu_output, rtol=1e-4, atol=1e-4):
+                                print("✓ NPU计算结果与CPU一致")
+                            else:
+                                print("✗ NPU计算结果与CPU不一致")
+                                print(f"  最大差异: {(cpu_output - npu_output).abs().max()}")
+                        
                         # 清空梯度
                         weights_npu.grad.zero_() if weights_npu.grad is not None else None
                         
@@ -439,6 +448,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             
             # 分析结果
             analyze_trace(trace_file, device_type)
+
         else:
             # 正常运行模式
             output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
@@ -564,7 +574,16 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                         torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
                             grad_output, dev_weights, weights_offsets_cuda, embedding_dim, hash_size_cumsum, 0, indices_cuda, offsets_cuda, 0, 0, 0.0
                         )
-
+                        
+                        # 验证结果一致性（仅在第一次迭代时验证）
+                        if i == 0:
+                            cuda_output = output.detach().cpu()
+                            if torch.allclose(cpu_output, cuda_output, rtol=1e-4, atol=1e-4):
+                                print("✓ CUDA计算结果与CPU一致")
+                            else:
+                                print("✗ CUDA计算结果与CPU不一致")
+                                print(f"  最大差异: {(cpu_output - cuda_output).abs().max()}")
+                        
                         # 清空梯度
                         weights_cuda.grad.zero_() if weights_cuda.grad is not None else None
                         
@@ -578,6 +597,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             
             # 分析结果
             analyze_trace(trace_file, device_type)
+
         else:
             # 正常运行模式
             # 执行前向传播
