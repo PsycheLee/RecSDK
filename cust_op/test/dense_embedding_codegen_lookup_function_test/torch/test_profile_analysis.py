@@ -427,7 +427,7 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
 def backward_npu(dev_weights, weights_offsets, indices, offsets, max_d, grad_output, device_manager):
     """
     NPU反向传播实现
-
+    
     Args:
         dev_weights: dev_weights tensor (已展平)
         weights_offsets: weights_offsets tensor [num_tables]
@@ -436,7 +436,7 @@ def backward_npu(dev_weights, weights_offsets, indices, offsets, max_d, grad_out
         max_d: maximum embedding dimension
         grad_output: gradient from upper layer [total_indices, max_d]
         device_manager: DeviceManager实例
-
+    
     Returns:
         gradient tensor
     """
@@ -447,7 +447,7 @@ def backward_npu(dev_weights, weights_offsets, indices, offsets, max_d, grad_out
     total_hash_size_bits = 0
     pooling_mode = 0
     output_dtype_optional = 0
-
+    
     # 调用NPU反向算子
     result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
         devWeights=dev_weights,
@@ -471,14 +471,14 @@ def backward_npu(dev_weights, weights_offsets, indices, offsets, max_d, grad_out
         maxBFeatureRank=0,
         vbeOutputSize=0
     )
-
+    
     return result
 
 
 def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_output, device_manager):
     """
     CUDA反向传播实现
-
+    
     Args:
         dev_weights: dev_weights tensor (已展平)
         weights_offsets: weights_offsets tensor [num_tables]
@@ -487,18 +487,18 @@ def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_ou
         max_d: maximum embedding dimension
         grad_output: gradient from upper layer [total_indices, max_d]
         device_manager: DeviceManager实例
-
+    
     Returns:
         gradient tensor
     """
     # 准备参数
     hash_size_cumsum = torch.tensor([0, dev_weights.size(0) // max_d], dtype=indices.dtype, device=device_manager.device)
-
+    
     # 调用CUDA反向算子
     result = torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
         grad_output, dev_weights, weights_offsets, max_d, hash_size_cumsum, 0, indices, offsets, 0, 0, 0.0
     )
-
+    
     return result
 
 
@@ -558,7 +558,12 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 
                 # 反向传播 - NPU反向算子
                 grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output, device_manager)
+                # 确保所有输入都在NPU设备上
+                grad_output_npu = grad_output.to(device_manager.device)
+                weights_offsets_npu = weights_offsets.to(device_manager.device)
+                indices_npu = indices.to(device_manager.device)
+                offsets_npu = offsets.to(device_manager.device)
+                result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output_npu, device_manager)
                 
                 # 清空梯度
                 if dev_weights.grad is not None:
@@ -587,7 +592,9 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                         
                         # 反向传播 - NPU反向算子
                         grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                        result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output, device_manager)
+                        # 将grad_output转移到NPU设备
+                        grad_output_npu = grad_output.to(device_manager.device)
+                        result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output_npu, device_manager)
                         
                         # 验证结果一致性（仅在第一次迭代时验证）
                         if i == 0:
@@ -635,8 +642,10 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             
             # NPU反向传播
             grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-            npu_grad_result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output, device_manager)
-            
+            # 将grad_output转移到NPU设备
+            grad_output_npu = grad_output.to(device_manager.device)
+            npu_grad_result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output_npu, device_manager)
+
             npu_output = output.detach().cpu()
             
             # 验证前向结果一致性
@@ -662,6 +671,11 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             print("启用CUDA性能分析模式...")
             # 预热运行
             print("执行预热运行...")
+            # 预先将所有输入张量转移到CUDA设备
+            weights_offsets_cuda = weights_offsets.to(device_manager.device)
+            indices_cuda = indices.to(device_manager.device)
+            offsets_cuda = offsets.to(device_manager.device)
+            
             for i in range(20):
                 # 前向传播 - CUDA前向算子
                 output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
@@ -675,7 +689,9 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                 
                 # 反向传播 - CUDA反向算子
                 grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output, device_manager)
+                # 将grad_output转移到CUDA设备
+                grad_output_cuda = grad_output.to(device_manager.device)
+                backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
 
                 # 清空梯度
                 if dev_weights.grad is not None:
@@ -704,7 +720,9 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                         
                         # 反向传播 - CUDA反向算子
                         grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-                        backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output, device_manager)
+                        # 将grad_output转移到CUDA设备
+                        grad_output_cuda = grad_output.to(device_manager.device)
+                        backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
                         
                         # 验证结果一致性（仅在第一次迭代时验证）
                         if i == 0:
@@ -753,7 +771,9 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             
             # CUDA反向传播
             grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
-            backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output, device_manager)
+            # 将grad_output转移到CUDA设备
+            grad_output_cuda = grad_output.to(device_manager.device)
+            backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
             
             cuda_output = output.detach().cpu()
             
