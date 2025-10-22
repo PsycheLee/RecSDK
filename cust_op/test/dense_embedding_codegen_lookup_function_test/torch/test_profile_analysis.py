@@ -1,0 +1,537 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+
+import sysconfig
+import torch
+import torch.nn as nn
+import argparse
+import os
+import json
+from torch.profiler import profile, record_function, ProfilerActivity
+
+class DeviceManager:
+    """
+    设备管理器，用于管理NPU、CUDA等设备
+    """
+    def __init__(self):
+        self.npu_available = False
+        self.cuda_available = False
+        self.fbgemm_available = False
+        self.device = None
+    
+    def initialize_device(self, device_type):
+        """
+        初始化并设置设备
+        """
+        if device_type == "npu":
+            return self._init_npu()
+        elif device_type == "cuda":
+            return self._init_cuda()
+        else:
+            return None
+    
+    def _init_npu(self):
+        """
+        初始化NPU设备
+        """
+        try:
+            # 只有在torch有npu模块且可用时才尝试加载NPU库
+            if hasattr(torch, 'npu') and torch.npu.is_available():
+                torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
+                self.npu_available = True
+                self.device = "npu:0"
+                torch.npu.set_device(self.device)
+                print("NPU设备初始化成功")
+                return self.device
+            else:
+                print("NPU设备不可用")
+                return None
+        except Exception as e:
+            print(f"NPU设备初始化失败: {e}")
+            self.npu_available = False
+            return None
+    
+    def _init_cuda(self):
+        """
+        初始化CUDA设备
+        """
+        self.cuda_available = torch.cuda.is_available()
+        if self.cuda_available:
+            self.device = "cuda:0"
+            print("CUDA设备初始化成功")
+            return self.device
+        else:
+            print("CUDA设备不可用")
+            return None
+    
+    def check_fbgemm_availability(self):
+        """
+        检查fbgemm算子是否可用
+        """
+        try:
+            _ = torch.ops.fbgemm.dense_embedding_codegen_lookup_function
+            self.fbgemm_available = True
+            print("fbgemm算子可用")
+        except AttributeError:
+            print("fbgemm算子不可用")
+        
+        return self.fbgemm_available
+
+def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
+    """
+    CPU实现用于对比测试 - 与NPU版本保持参数一致
+    
+    Args:
+        weights: dev_weights tensor [num_embeddings, embedding_dim]
+        weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
+        indices: indices tensor [total_indices]
+        offsets: offsets tensor [num_tables * batch_size + 1]
+        max_d: maximum embedding dimension
+    
+    Returns:
+        output tensor [total_indices, max_d]
+    """
+    # Validate inputs
+    if not isinstance(weights, torch.Tensor) or weights.dim() != 2:
+        raise ValueError("weights must be a 2D tensor")
+    
+    if not isinstance(indices, torch.Tensor) or indices.dim() != 1:
+        raise ValueError("indices must be a 1D tensor")
+        
+    if not isinstance(offsets, torch.Tensor) or offsets.dim() != 1:
+        raise ValueError("offsets must be a 1D tensor")
+        
+    if len(offsets) <= 1:
+        raise ValueError("offsets must have at least 2 elements")
+    
+    # Check index bounds
+    if indices.numel() > 0 and (indices.min() < 0 or indices.max() >= weights.size(0)):
+        raise IndexError("indices out of bounds")
+    
+    # 计算表数量
+    if weights_offsets is not None:
+        num_tables = len(weights_offsets)
+        # 确保weights_offsets是tensor且可索引
+        if not isinstance(weights_offsets, torch.Tensor):
+            raise ValueError("weights_offsets must be a tensor when provided")
+    else:
+        num_tables = 1
+    
+    # 验证offsets长度
+    if len(offsets) != num_tables + 1:
+        raise ValueError(f"offsets长度应为{num_tables + 1}，实际为{len(offsets)}")
+    
+    # 获取嵌入维度
+    embedding_dim = weights.size(1) if weights.dim() > 1 else 1
+    
+    result = []
+    
+    # 统一处理单表和多表情况
+    for i in range(num_tables):
+        # 计算当前表的索引范围 - 直接使用offsets[i]到offsets[i+1]
+        indices_start = int(offsets[i].item()) if hasattr(offsets[i], 'item') else int(offsets[i])
+        indices_end = int(offsets[i + 1].item()) if hasattr(offsets[i + 1], 'item') else int(offsets[i + 1])
+        
+        # 获取当前表的权重偏移量，需要除以嵌入维度得到实际的索引偏移
+        weight_offset = int(weights_offsets[i].item()) // embedding_dim if weights_offsets is not None else 0
+        
+        # 计算当前表的大小（以嵌入向量为单位）
+        if weights_offsets is not None:
+            if i < num_tables - 1:
+                table_size = (int(weights_offsets[i + 1].item()) - int(weights_offsets[i].item())) // embedding_dim
+            else:
+                table_size = (weights.size(0) * embedding_dim - int(weights_offsets[i].item())) // embedding_dim
+        else:
+            table_size = weights.size(0)
+        
+        # 处理当前表的所有索引
+        for j in range(indices_start, indices_end):
+            if j < len(indices):
+                idx = indices[j]
+                actual_idx = int(idx.item()) + weight_offset if hasattr(idx, 'item') else int(idx) + weight_offset
+                             
+                # 确保索引在权重张量范围内
+                if actual_idx < weights.size(0):
+                    embedding = weights[actual_idx]
+                    # 确保维度正确
+                    if embedding.size(0) < max_d:
+                        padded = torch.zeros(max_d, dtype=embedding.dtype)
+                        padded[:embedding.size(0)] = embedding
+                        result.append(padded)
+                    elif embedding.size(0) > max_d:
+                        result.append(embedding[:max_d])
+                    else:
+                        result.append(embedding)
+                else:
+                    print(f"索引{idx}超出权重范围，将使用0填充")
+    
+    return torch.stack(result, dim=0) if result else torch.empty(0, max_d, dtype=weights.dtype)
+
+def test_profile_analysis(device_manager, device_type, run_profile=False):
+    """
+    测试NPU/GPU的profile分析，并与CPU结果进行对比
+    """
+    print(f"开始测试{device_type}设备的profile分析...")
+    
+    # 模型参数
+    num_embeddings = 1000
+    embedding_dim = 64
+    batch_size = 16
+    seq_len = 50
+    
+    # 创建权重
+    weights = torch.randn(num_embeddings, embedding_dim, dtype=torch.float32)
+    
+    # 创建测试数据
+    indices = torch.randint(0, num_embeddings, (batch_size * seq_len,), dtype=torch.int64)
+    offsets = torch.arange(0, batch_size * seq_len + 1, seq_len, dtype=torch.int64)
+    weights_offsets = torch.tensor([0], dtype=torch.int64)
+    
+    print(f"模型参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}")
+    print(f"输入数据: indices.shape={indices.shape}, offsets.shape={offsets.shape}")
+    
+    # CPU计算结果
+    print("执行CPU计算...")
+    cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, embedding_dim)
+    
+    # 设备相关计算
+    if device_type == "npu" and device_manager.npu_available:
+        # NPU计算
+        torch.npu.set_device(device_manager.device)
+        weights_npu = weights.to(device_manager.device)
+        indices_npu = indices.to(device_manager.device)
+        offsets_npu = offsets.to(device_manager.device)
+        weights_offsets_npu = weights_offsets.to(device_manager.device)
+        
+        # 准备参数
+        dev_weights = weights_npu.contiguous().view(-1)
+        d_offsets = torch.tensor([0, embedding_dim], dtype=torch.int32, device=device_manager.device)
+        total_d = embedding_dim
+        max_d = embedding_dim
+        hash_size_cumsum = torch.tensor([0, num_embeddings], dtype=indices.dtype, device=device_manager.device)
+        total_hash_size_bits = 0
+        pooling_mode = 0
+        output_dtype_optional = 0
+        
+        if run_profile:
+            print("启用NPU性能分析模式...")
+            # 预热运行
+            print("执行预热运行...")
+            for i in range(20):
+                # 前向传播
+                output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
+                    dev_weights, weights_offsets_npu, d_offsets, total_d, max_d,
+                    hash_size_cumsum, total_hash_size_bits, indices_npu,
+                    offsets_npu, pooling_mode, None, None, output_dtype_optional,
+                    None, None, None, 0, 0, 0
+                )
+                
+                # 计算损失
+                target = torch.randn_like(output, device=device_manager.device)
+                loss_fn = nn.MSELoss()
+                loss = loss_fn(output, target)
+                
+                # 反向传播
+                loss.backward()
+                
+                # 清空梯度
+                weights_npu.grad.zero_() if weights_npu.grad is not None else None
+                
+                # 同步设备
+                torch.npu.synchronize()
+            
+            # 正式性能测试
+            print("执行正式性能测试...")
+            with profile(activities=[ProfilerActivity.CPU], 
+                         record_shapes=True,
+                         profile_memory=True,
+                         with_stack=True) as prof:
+                for i in range(10):
+                    with record_function("model_inference"):
+                        # 前向传播
+                        output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
+                            dev_weights, weights_offsets_npu, d_offsets, total_d, max_d,
+                            hash_size_cumsum, total_hash_size_bits, indices_npu,
+                            offsets_npu, pooling_mode, None, None, output_dtype_optional,
+                            None, None, None, 0, 0, 0
+                        )
+                        
+                        # 计算损失
+                        target = torch.randn_like(output, device=device_manager.device)
+                        loss_fn = nn.MSELoss()
+                        loss = loss_fn(output, target)
+                        
+                        # 反向传播 - NPU反向算子
+                        grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
+                        result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+                            devWeights=dev_weights,
+                            grad=grad_output,
+                            weightsOffsets=weights_offsets_npu,
+                            dOffsets=d_offsets,
+                            totalD=total_d,
+                            maxD=max_d,
+                            hashSizeCumsum=hash_size_cumsum,
+                            totalHashSizeBits=total_hash_size_bits,
+                            indices=indices_npu,
+                            offsets=offsets_npu,
+                            poolingMode=pooling_mode,
+                            indiceWeightsOptional=None,
+                            featureRequiresGrad=None,
+                            outputDtypeOptional=output_dtype_optional,
+                            bOffsetOptional=None,
+                            vbeOutputOffsetsFeatureRankOptional=None,
+                            vbeBOffsetsRankPerFeatureOptional=None,
+                            maxB=0,
+                            maxBFeatureRank=0,
+                            vbeOutputSize=0
+                        )
+                        
+                        # 清空梯度
+                        weights_npu.grad.zero_() if weights_npu.grad is not None else None
+                        
+                        # 同步设备
+                        torch.npu.synchronize()
+            
+            # 保存性能分析结果到文件
+            trace_file = "npu_trace.json"
+            prof.export_chrome_trace(trace_file)
+            print(f"\nNPU性能分析追踪数据已保存到 {trace_file}")
+            
+            # 分析结果
+            analyze_trace(trace_file, device_type)
+        else:
+            # 正常运行模式
+            output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
+                dev_weights, weights_offsets_npu, d_offsets, total_d, max_d,
+                hash_size_cumsum, total_hash_size_bits, indices_npu,
+                offsets_npu, pooling_mode, None, None, output_dtype_optional,
+                None, None, None, 0, 0, 0
+            )
+            npu_output = output.detach().cpu()
+            
+            # 验证结果一致性
+            if torch.allclose(cpu_output, npu_output, rtol=1e-4, atol=1e-4):
+                print("✓ NPU计算结果与CPU一致")
+            else:
+                print("✗ NPU计算结果与CPU不一致")
+                print(f"  最大差异: {(cpu_output - npu_output).abs().max()}")
+                
+    elif device_type == "cuda" and device_manager.cuda_available:
+        # CUDA计算
+        torch.cuda.set_device(device_manager.device)
+        weights_cuda = weights.to(device_manager.device)
+        indices_cuda = indices.to(device_manager.device)
+        offsets_cuda = offsets.to(device_manager.device)
+        weights_offsets_cuda = weights_offsets.to(device_manager.device)
+        
+        # 准备参数
+        dev_weights = weights_cuda.contiguous().view(-1)
+        
+        if run_profile:
+            print("启用CUDA性能分析模式...")
+            # 预热运行
+            print("执行预热运行...")
+            for i in range(20):
+                # 前向传播 - CUDA前向算子
+                output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
+                    dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda
+                )
+                
+                # 计算损失
+                target = torch.randn_like(output, device=device_manager.device)
+                loss_fn = nn.MSELoss()
+                loss = loss_fn(output, target)
+                
+                # 反向传播 - CUDA反向算子
+                grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
+                torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_cuda(
+                    grad_output, dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda
+                )
+                
+                # 清空梯度
+                weights_cuda.grad.zero_() if weights_cuda.grad is not None else None
+                
+                # 同步设备
+                torch.cuda.synchronize()
+            
+            # 正式性能测试
+            print("执行正式性能测试...")
+            with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], 
+                         record_shapes=True,
+                         profile_memory=True,
+                         with_stack=True) as prof:
+                for i in range(10):
+                    with record_function("model_inference"):
+                        # 前向传播 - CUDA前向算子
+                        output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
+                            dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda
+                        )
+                        
+                        # 计算损失
+                        target = torch.randn_like(output, device=device_manager.device)
+                        loss_fn = nn.MSELoss()
+                        loss = loss_fn(output, target)
+                        
+                        # 反向传播 - CUDA反向算子
+                        grad_output = torch.autograd.grad(loss, output, retain_graph=True)[0]
+                        torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_cuda(
+                            grad_output, dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda
+                        )
+                        
+                        # 清空梯度
+                        weights_cuda.grad.zero_() if weights_cuda.grad is not None else None
+                        
+                        # 同步设备
+                        torch.cuda.synchronize()
+            
+            # 保存性能分析结果到文件
+            trace_file = "cuda_trace.json"
+            prof.export_chrome_trace(trace_file)
+            print(f"\nCUDA性能分析追踪数据已保存到 {trace_file}")
+            
+            # 分析结果
+            analyze_trace(trace_file, device_type)
+        else:
+            # 正常运行模式
+            output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
+                dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda
+            )
+            cuda_output = output.detach().cpu()
+            
+            # 验证结果一致性
+            if torch.allclose(cpu_output, cuda_output, rtol=1e-4, atol=1e-4):
+                print("✓ CUDA计算结果与CPU一致")
+            else:
+                print("✗ CUDA计算结果与CPU不一致")
+                print(f"  最大差异: {(cpu_output - cuda_output).abs().max()}")
+    
+    print(f"{device_type}设备测试完成!")
+    return True
+
+def analyze_trace(trace_file, device_type):
+    """
+    分析trace文件
+    """
+    if not os.path.exists(trace_file):
+        print(f"未找到trace文件: {trace_file}")
+        return
+    
+    with open(trace_file, 'r') as f:
+        trace_data = json.load(f)
+    
+    # 提取事件数据
+    trace_events = trace_data.get('traceEvents', [])
+    
+    # 查找相关事件
+    fbgemm_events = []
+    embedding_events = []
+    
+    for event in trace_events:
+        if event.get('name') and 'fbgemm' in event['name'].lower():
+            fbgemm_events.append(event)
+        elif event.get('name') and 'embedding' in event['name'].lower():
+            embedding_events.append(event)
+    
+    # 统计各类事件的总时间
+    def calculate_total_time(events):
+        total_time = 0
+        for event in events:
+            if 'dur' in event:  # dur表示事件持续时间（微秒）
+                total_time += event['dur']
+        return total_time / 1000  # 转换为毫秒
+    
+    fbgemm_time = calculate_total_time(fbgemm_events)
+    embedding_time = calculate_total_time(embedding_events)
+    
+    print(f"\n=== {device_type.upper()} Trace文件分析结果 ===")
+    print(f"FBGEMM相关算子总时间: {fbgemm_time:.4f} ms")
+    print(f"嵌入相关算子总时间: {embedding_time:.4f} ms")
+    
+    # 合并同名算子并计算统计信息
+    def aggregate_events_by_name(events):
+        aggregated = {}
+        for event in events:
+            name = event.get('name', 'Unknown')
+            dur = event.get('dur', 0) if 'dur' in event else 0
+            if name in aggregated:
+                aggregated[name]['total_time'] += dur
+                aggregated[name]['count'] += 1
+                aggregated[name]['cpu_memory'] += event.get('cpu_memory_usage', 0) if 'cpu_memory_usage' in event else 0
+                # CUDA内存使用情况（如果存在）
+                if 'cuda_memory_usage' in event:
+                    aggregated[name]['cuda_memory'] = aggregated[name].get('cuda_memory', 0) + event['cuda_memory_usage']
+            else:
+                aggregated[name] = {
+                    'total_time': dur,
+                    'count': 1,
+                    'cpu_memory': event.get('cpu_memory_usage', 0) if 'cpu_memory_usage' in event else 0
+                }
+                # CUDA内存使用情况（如果存在）
+                if 'cuda_memory_usage' in event:
+                    aggregated[name]['cuda_memory'] = event['cuda_memory_usage']
+        return aggregated
+    
+    # 输出详细的FBGEMM事件信息（合并同名算子）
+    if fbgemm_events:
+        print(f"\n=== {device_type.upper()} FBGEMM算子详细信息（合并同名算子） ===")
+        aggregated_fbgemm = aggregate_events_by_name(fbgemm_events)
+        # 按持续时间排序并显示
+        sorted_fbgemm_events = sorted(aggregated_fbgemm.items(), key=lambda x: x[1]['total_time'], reverse=True)
+        for i, (name, data) in enumerate(sorted_fbgemm_events, 1):
+            total_time_ms = data['total_time'] / 1000  # 转换为毫秒
+            count = data['count']
+            avg_time_ms = total_time_ms / count if count > 0 else 0
+            cpu_memory = data['cpu_memory']
+            
+            if 'cuda_memory' in data:
+                cuda_memory = data['cuda_memory']
+                print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms  CPU内存: {cpu_memory:>8}  CUDA内存: {cuda_memory:>8}")
+            else:
+                print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms  CPU内存: {cpu_memory:>8}")
+
+def main():
+    parser = argparse.ArgumentParser(description='测试NPU/GPU的profile分析，并与CPU结果进行对比')
+    parser.add_argument('--device', type=str, default='cuda', 
+                        choices=['cuda', 'npu'],
+                        help='指定要测试的设备类型')
+    parser.add_argument('--profile', action='store_true',
+                        help='启用性能分析模式')
+    
+    args = parser.parse_args()
+    
+    # 创建设备管理器
+    device_manager = DeviceManager()
+    
+    # 初始化设备
+    device = device_manager.initialize_device(args.device)
+    if device is None:
+        print(f"设备 {args.device} 初始化失败，测试无法执行")
+        return False
+    
+    # 检查fbgemm算子是否可用
+    if not device_manager.check_fbgemm_availability():
+        print("fbgemm算子不可用，测试无法执行")
+        return False
+    
+    # 执行测试
+    success = test_profile_analysis(device_manager, args.device, args.profile)
+    return success
+
+if __name__ == "__main__":
+    success = main()
+    if not success:
+        exit(1)
