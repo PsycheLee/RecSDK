@@ -89,7 +89,7 @@ def _check_path_permission(file_path: str):
 
     # 检查是否为软链接
     if original_path.is_symlink():
-        raise ValueError(f"Path is a symbolic link, not allowed: {file_path}")
+        raise ValueError("Path is a symbolic link, not allowed")
 
     path = Path(realpath)
     last_exist_parent = ""
