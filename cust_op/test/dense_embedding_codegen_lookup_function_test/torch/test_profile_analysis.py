@@ -92,6 +92,68 @@ class DeviceManager:
         
         return self.fbgemm_available
 
+def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables=1):
+    """
+    生成测试数据
+    
+    Args:
+        num_embeddings: 总的嵌入向量数量
+        embedding_dim: 嵌入维度
+        batch_size: 批次大小
+        max_seq_len: 最大序列长度
+        num_tables: 表数量(默认为1表示单表)
+    
+    Returns:
+        weights, weights_offsets, indices, offsets, max_d
+    """
+    # 创建权重矩阵
+    weights = torch.randn(num_embeddings, embedding_dim, dtype=torch.float32)
+    
+    # 初始化索引和偏移量
+    indices_list = []
+    offsets = [0]
+    
+    total_tables = max(1, num_tables)
+    
+    # 为每个表和每个批次生成数据
+    for table_id in range(total_tables):
+        # 计算当前表的索引范围
+        table_start = (table_id * num_embeddings) // total_tables
+        table_end = ((table_id + 1) * num_embeddings) // total_tables
+        table_end = min(table_end, num_embeddings)
+        
+        # 确保索引不会超过当前表的范围
+        table_size = table_end - table_start
+        if table_size <= 0:
+            table_size = max(1, num_embeddings // total_tables)
+            
+        table_total_indices = 0
+        # 为当前表的每个批次生成索引
+        for batch_idx in range(batch_size):
+            seq_len = min(max_seq_len, max(1, random.randint(1, max_seq_len)))
+            # 在当前表的范围内生成随机索引，确保不超过表的大小
+            # indices表示的就是表内索引，不是全局索引
+            if table_size > 0:
+                batch_indices = torch.randint(0, table_size, (seq_len,), dtype=torch.int64)
+                indices_list.append(batch_indices)
+                table_total_indices += len(batch_indices)
+        
+        # 更新偏移量 - 每个表一个偏移量值
+        offsets.append(offsets[-1] + table_total_indices)
+    
+    # 合并所有表的索引
+    indices = torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
+    offsets = torch.tensor(offsets, dtype=torch.int64)
+    
+    # 创建权重偏移量
+    weights_offsets = torch.tensor([
+        (i * num_embeddings) // num_tables for i in range(num_tables)
+    ], dtype=torch.int64) if num_tables > 1 else None
+    
+    max_d = embedding_dim
+    
+    return weights, weights_offsets, indices, offsets, max_d
+
 def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
     """
     CPU实现用于对比测试 - 与NPU版本保持参数一致
@@ -192,15 +254,13 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
     num_embeddings = 100
     embedding_dim = 16
     batch_size = 4
+    max_seq_len = 2
+    num_tables = 1
     
-    # 创建权重
-    weights = torch.randn(num_embeddings, embedding_dim, dtype=torch.float32)
-    
-    # 创建测试数据
-    # 简单的索引和偏移量，使用int64类型以满足类型验证要求
-    indices = torch.tensor([1, 5, 10, 15, 20, 25, 30, 35], dtype=torch.int64)
-    offsets = torch.tensor([0, 2, 4, 6, 8], dtype=torch.int64)  # 4个批次，每个批次2个索引
-    weights_offsets = torch.tensor([0], dtype=torch.int64)
+    # 生成测试数据
+    weights, weights_offsets, indices, offsets, max_d = generate_test_data(
+        num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
+    )
     
     print(f"模型参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}")
     print(f"输入数据: indices.shape={indices.shape}, offsets.shape={offsets.shape}")
