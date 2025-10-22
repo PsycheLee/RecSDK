@@ -497,7 +497,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             for i in range(20):
                 # 前向传播 - CUDA前向算子
                 output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
-                    dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda
+                    dev_weights, weights_offsets_cuda, embedding_dim, indices_cuda, offsets_cuda, 0, False
                 )
                 
                 # 计算损失
@@ -543,7 +543,7 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
                     with record_function("model_inference"):
                         # 前向传播 - CUDA前向算子
                         output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
-                            dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda
+                            dev_weights, weights_offsets_cuda, embedding_dim, indices_cuda, offsets_cuda, 0, False
                         )
                         
                         # 计算损失
@@ -572,25 +572,9 @@ def test_profile_analysis(device_manager, device_type, run_profile=False):
             analyze_trace(trace_file, device_type)
         else:
             # 正常运行模式
-            # 准备CUDA专用参数
-            d_offsets = torch.tensor([0, embedding_dim], dtype=torch.int32, device=device_manager.device)
-            total_d = embedding_dim
-            max_d_param = embedding_dim
-            hash_size_cumsum = torch.tensor([0, num_embeddings], dtype=indices.dtype, device=device_manager.device)
-            total_hash_size_bits = 0
-            pooling_mode = 0
-            output_dtype_optional = 0
-            
-            # 参数类型验证
-            if d_offsets.dtype != torch.int32:
-                raise TypeError(f"d_offsets的数据类型必须是torch.int32，但得到的是{d_offsets.dtype}")
-                
-            if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
-                raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
-            
             # 执行前向传播
             output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
-                dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda
+                dev_weights, weights_offsets_cuda, embedding_dim, indices_cuda, offsets_cuda, 0, False
             )
             cuda_output = output.detach().cpu()
             
