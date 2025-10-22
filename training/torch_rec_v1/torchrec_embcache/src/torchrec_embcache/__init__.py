@@ -7,8 +7,7 @@
 
 # LICENSE file in the root directory of this source tree.
 
-from torchrec_embcache.embcache_pybind import InitializerType, EmbConfig
 from torchrec_embcache.saver import Saver
 
 
-__all__ = ["InitializerType", "EmbConfig", "Saver"]
+__all__ = ["Saver"]

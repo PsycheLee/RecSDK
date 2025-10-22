@@ -10,7 +10,8 @@
 from torchrec_embcache.distributed.configs import (
     EmbCacheEmbeddingBagConfig,
     EmbCacheEmbeddingConfig,
-    AdmitAndEvictConfig
+    AdmitAndEvictConfig,
+    InitializerType,
 )
 from torchrec_embcache.distributed.embedding_bag import EmbCacheEmbeddingBagCollection
 from torchrec_embcache.distributed.embedding import EmbCacheEmbeddingCollection
@@ -21,6 +22,7 @@ __all__ = [
     "EmbCacheEmbeddingBagConfig",
     "EmbCacheEmbeddingConfig",
     "AdmitAndEvictConfig",
+    "InitializerType",
     "EmbCacheEmbeddingBagCollection",
     "EmbCacheEmbeddingCollection",
     "EmbCacheTrainPipelineSparseDist"
