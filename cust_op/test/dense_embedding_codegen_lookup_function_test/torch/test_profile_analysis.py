@@ -784,9 +784,6 @@ def print_event_details(aggregated_events, event_type, device_type):
         event_type: 事件类型名称
         device_type: 设备类型
     """
-    if not aggregated_events:
-        return
-        
     print(f"\n=== {device_type.upper()} {event_type}算子详细信息（合并同名算子） ===")
     # 按持续时间排序并显示
     sorted_events = sorted(aggregated_events.items(), key=lambda x: x[1]['total_time'], reverse=True)
@@ -886,7 +883,8 @@ def analyze_trace(trace_file, device_type):
     # 统一处理各类事件的输出
     for events, event_type in event_configs:
         if events:
-            print_event_details(events, event_type, device_type)
+            aggregated_events = aggregate_events_by_name(events)
+            print_event_details(aggregated_events, event_type, device_type)
 
 def main():
     parser = argparse.ArgumentParser(description='测试NPU/GPU的profile分析，并与CPU结果进行对比')
