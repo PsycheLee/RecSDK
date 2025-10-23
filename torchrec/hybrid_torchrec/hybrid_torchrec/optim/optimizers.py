@@ -12,7 +12,7 @@ from torch.optim import Adagrad, SGD, Adam
 
 class AccumulateOptimizer:
     """梯度累积优化器"""
-    def __init__(self,use_accumulate=False, accumulate_step=1):
+    def __init__(self, use_accumulate=False, accumulate_step=1):
         # 参数校验
         if not isinstance(use_accumulate, int) or accumulate_step <= 0:
             raise ValueError("accumulate_step must be positive integer")
@@ -27,7 +27,7 @@ class AccumulateAdagrad(Adagrad, AccumulateOptimizer):
     """支持梯度累积的Adagrad优化器"""
     def __init__(self, params, use_accumulate=False, accumulate_step=1, **kwargs):
         AccumulateOptimizer.__init__(self, use_accumulate=use_accumulate, accumulate_step=accumulate_step)
-        Adagrad.__init__(self,params, **kwargs)
+        Adagrad.__init__(self, params, **kwargs)
 
 
 class AccumulateSGD(SGD, AccumulateOptimizer):
