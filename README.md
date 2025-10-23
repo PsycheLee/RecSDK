@@ -114,11 +114,11 @@ bash run.sh
     |    |-- test								    #算子测试用例
     |    |-- tf_cpu_op								#CPU算子
     |
-    |-- docs/
+    |-- docs/								        #项目镜像构建脚本、公网和邮箱地址及通信矩阵文档
     |
     |-- training
          |-- common									#公共组件
-         |-- tf_rec_v1								#TensorFlow适配NPU设备的稀疏推荐框架
+         |-- tf_rec_v1								#基于TensorFlow，适配NPU设备的稀疏推荐框架
          |-- torch_rec_v1					        #基于PyTorch、torchrec开源软件，适配NPU设备的稀疏推荐框架
               |-- hybrid_torchrec					#适配NPU纯显存模式（Device Memory）的推荐训练框架
               |-- torchrec_embcache					#适配NPU多级缓存模式（Device Memory + Host DDR）的推荐训练框架
