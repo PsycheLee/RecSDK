@@ -170,6 +170,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
 
     const char *layout = "jagged";
 
+    float realAlpha = 1.0;
     EXEC_NPU_CMD(aclnnHstuDenseBackward,
                  denseGrad,
                  denseQ,
@@ -185,6 +186,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
                  maxSeqLen,
                  realSiluScale,
                  acTargetGroupSize,
+                 realAlpha,
                  qGradOutput,
                  kGradOutput,
                  vGradOutput,
