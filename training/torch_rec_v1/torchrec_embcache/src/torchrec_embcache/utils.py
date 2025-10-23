@@ -118,7 +118,6 @@ def _check_path_permission(file_path: str):
             "must be no more than 0o750 (e.g., 750, 740, 700, etc.)"
         )
 
-
     # 检查 UID/GID
     process_uid = os.geteuid()
     process_gid = os.getegid()
