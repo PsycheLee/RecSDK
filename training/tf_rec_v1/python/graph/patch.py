@@ -36,7 +36,7 @@ from tensorflow.python.distribute import reduce_util as ds_reduce_util
 from tensorflow.python.training.optimizer import Optimizer
 from tensorflow.python.client.session import BaseSession
 
-from rec_sdk_common.log import logger
+from rec_sdk_common.log.log import LoggingProxy as logger
 from rec_sdk_common.validator.validator import para_checker_decorator, ClassValidator
 from mx_rec.constants import constants
 from mx_rec.util.initialize import ConfigInitializer
@@ -123,6 +123,8 @@ def run(self, fetches, feed_dict=None, options=None, run_metadata=None):
         this_channel_id = -1
         graph_def = self.graph_def
         cut_graph_input = tf.compat.v1.graph_util.extract_sub_graph(graph_def, input_tensors)
+        if cut_graph_input is None:
+            raise RuntimeError("extract sub graph failed.")
         node_list_input = cut_graph_input.node
         for node in node_list_input:
             if "d2h_notify_hybridmgmt_" in node.name:
