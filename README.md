@@ -103,6 +103,27 @@ whl包安装参考前文二进制包安装。
 ```shell
 bash run.sh
 ```
+## 目录结构
+
+	mxrec/											#项目根目录
+    |-- build/										#构建脚本、生成的wheel包等
+    |
+    |-- cust_op/
+    |    |-- ascendc_op								#Ascend C编写，编译后在AI Core执行的算子和其编译脚本
+    |    |-- framework								#算子适配层
+    |    |-- test								    #算子测试用例
+    |    |-- tf_cpu_op								#CPU算子
+    |
+    |-- docs/
+    |
+    |-- training
+         |-- common									#公共组件
+         |-- tf_rec_v1								#TensorFlow适配NPU设备的稀疏推荐框架
+         |-- torch_rec_v1					        #基于PyTorch、torchrec开源软件，适配NPU设备的稀疏推荐框架
+              |-- hybrid_torchrec					#适配NPU纯显存模式（Device Memory）的推荐训练框架
+              |-- torchrec_embcache					#适配NPU多级缓存模式（Device Memory + Host DDR）的推荐训练框架
+              |-- torchrec_npu						#基于torchrec开源组件的NPU适配pacth
+
 
 ## 测试用例
 > 运行测试用例前需先设置CANN相关环境变量，参考前文`安装方式`章节。
