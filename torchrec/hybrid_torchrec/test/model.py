@@ -45,19 +45,6 @@ def permute_values_ec(result: Dict, feature_num) -> torch.Tensor:
     return values
 
 
-# ec和ebc查询结果返回数据类型不一样
-def permute_values_little_emb(result: Dict, feature_num) -> torch.Tensor:
-    result = result[0]
-    keys_nums = feature_num
-    values = []
-    for k in range(keys_nums):
-        k = f"feat{k}"
-        embed = result[k].wait()
-        values.append(torch.concat(embed))
-    values = torch.concat(values, dim=1)
-    return values
-
-
 class Model(torch.nn.Module):
     def __init__(self, module, feature_num):
         super().__init__()
