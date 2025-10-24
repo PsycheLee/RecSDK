@@ -93,7 +93,7 @@ GTEST_PRIVATE:
     int ServerRecvSend(const T* sendBuf, size_t sendSize, T* recvBuf);
     void Cleanup();
 
-    bool IsServer();
+    bool IsServer() const;
 
     int rank_ = 0;
     int rankSize_ = 0;
