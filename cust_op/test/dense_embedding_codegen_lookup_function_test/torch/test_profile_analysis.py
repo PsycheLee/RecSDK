@@ -133,7 +133,7 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
         for batch_idx in range(batch_size):
             seq_len = min(max_seq_len, max(1, random.randint(1, max_seq_len)))
             # 在当前表的范围内生成随机索引，确保不超过表的大小
-            # indices表示的就是表内索引，不是全局索引
+            # indices表示的是表内索引，不是全局索引
             if table_size > 0:
                 batch_indices = torch.randint(0, table_size, (seq_len,), dtype=torch.int64)
                 indices_list.append(batch_indices)
@@ -146,10 +146,20 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     indices = torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
     offsets = torch.tensor(offsets, dtype=torch.int64)
     
-    # 创建权重偏移量
+    # 创建权重偏移量 - 以元素为单位而不是以嵌入向量为单位
+    # 即使是单表情况也返回一个有效的张量而不是None
     weights_offsets = torch.tensor([
-        (i * num_embeddings) // num_tables for i in range(num_tables)
-    ], dtype=torch.int64) if num_tables > 1 else None
+        (i * num_embeddings) // num_tables * embedding_dim for i in range(num_tables)
+    ], dtype=torch.int64)
+    
+    # 如果有多个表，需要调整最终的weights大小以适应所有表
+    if num_tables > 1:
+        final_num_embeddings = max([(i + 1) * num_embeddings // num_tables for i in range(num_tables)])
+        if final_num_embeddings < num_embeddings:
+            # 扩展weights张量以包含所有可能的索引
+            padding_size = num_embeddings - final_num_embeddings
+            padding = torch.zeros(padding_size, embedding_dim, dtype=weights.dtype)
+            weights = torch.cat([weights, padding], dim=0)
     
     max_d = embedding_dim
     
@@ -326,46 +336,39 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager
         output tensor [total_indices, max_d]
     """
     torch.npu.set_device(device_manager.device)
+    
+    # 参数类型验证
+    # 检查indices和offsets是否为torch.Tensor类型
+    if not isinstance(indices, torch.Tensor):
+        raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices)}")
+        
+    if not isinstance(offsets, torch.Tensor):
+        raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets)}")
+        
+    # 检查indices和offsets的数据类型是否一致且为int32或int64
+    if indices.dtype not in (torch.int32, torch.int64):
+        raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices.dtype}")
+        
+    if offsets.dtype not in (torch.int32, torch.int64):
+        raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets.dtype}")
+        
+    if indices.dtype != offsets.dtype:
+        raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices.dtype}，offsets是{offsets.dtype}")
+    
+    # Move tensors to NPU
     weights_npu = weights.to(device_manager.device)
     indices_npu = indices.to(device_manager.device)
     offsets_npu = offsets.to(device_manager.device)
     weights_offsets_npu = weights_offsets.to(device_manager.device)
     
-    # 参数类型验证
-    # 检查indices和offsets是否为torch.Tensor类型
-    if not isinstance(indices_npu, torch.Tensor):
-        raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices_npu)}")
-        
-    if not isinstance(offsets_npu, torch.Tensor):
-        raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets_npu)}")
-        
-    # 检查indices和offsets的数据类型是否一致且为int32或int64
-    if indices_npu.dtype not in (torch.int32, torch.int64):
-        raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices_npu.dtype}")
-        
-    if offsets_npu.dtype not in (torch.int32, torch.int64):
-        raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets_npu.dtype}")
-        
-    if indices_npu.dtype != offsets_npu.dtype:
-        raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices_npu.dtype}，offsets是{offsets_npu.dtype}")
-    
-    # 处理权重偏移量
-    if weights_offsets_npu is not None:
-        # 检查weights_offsets的数据类型是否为int64
-        if weights_offsets_npu.dtype != torch.int64:
-            raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets_npu.dtype}")
-    else:
-        # 单表情况，创建默认偏移量
-        weights_offsets_npu = torch.tensor([0], dtype=torch.int64).to(device_manager.device)
-    
-    # 准备参数
-    dev_weights = weights_npu.contiguous().view(-1)
-    d_offsets = torch.tensor([0, max_d], dtype=torch.int32, device=device_manager.device)
+    # Prepare parameters for the custom operator
+    dev_weights = weights_npu.contiguous().view(-1)  # 将权重拉平为一维张量
+    d_offsets = torch.tensor([0, max_d], dtype=torch.int32).to(device_manager.device)
     total_d = max_d
     max_d_param = max_d
-    hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=indices.dtype, device=device_manager.device)
+    hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=indices.dtype).to(device_manager.device)
     total_hash_size_bits = 0
-    pooling_mode = 0
+    pooling_mode = 0  # No pooling
     output_dtype_optional = 0
     
     # 检查d_offsets的数据类型是否为int32
@@ -406,12 +409,7 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
     weights_cuda = weights.to(device_manager.device)
     indices_cuda = indices.to(device_manager.device)
     offsets_cuda = offsets.to(device_manager.device)
-    weights_offsets_cuda = weights_offsets.to(device_manager.device) if weights_offsets is not None else None
-    
-    # 处理权重偏移量
-    if weights_offsets_cuda is None:
-        # 单表情况，创建默认偏移量
-        weights_offsets_cuda = torch.tensor([0], dtype=torch.int64).to(device_manager.device)
+    weights_offsets_cuda = weights_offsets.to(device_manager.device)
     
     # 准备参数
     dev_weights = weights_cuda.contiguous().view(-1)
@@ -465,16 +463,7 @@ def backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output,
     indices_npu = indices.to(device_manager.device)
     offsets_npu = offsets.to(device_manager.device)
     grad_output_npu = grad_output.to(device_manager.device)
-    
-    # 处理权重偏移量
-    if weights_offsets is not None:
-        # 检查weights_offsets的数据类型是否为int64
-        if weights_offsets.dtype != torch.int64:
-            raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets.dtype}")
-        weights_offsets_npu = weights_offsets.to(device_manager.device)
-    else:
-        # 单表情况，创建默认偏移量
-        weights_offsets_npu = torch.tensor([0], dtype=torch.int64).to(device_manager.device)
+    weights_offsets_npu = weights_offsets.to(device_manager.device)
     
     # Prepare parameters for the custom operator
     dev_weights = weights_npu.contiguous().view(-1)  # 将权重拉平为一维张量
@@ -554,7 +543,7 @@ def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_ou
     """
     # 将张量移动到CUDA设备
     dev_weights_cuda = dev_weights.to(device_manager.device)
-    weights_offsets_cuda = weights_offsets.to(device_manager.device) if weights_offsets is not None else None
+    weights_offsets_cuda = weights_offsets.to(device_manager.device)
     indices_cuda = indices.to(device_manager.device)
     offsets_cuda = offsets.to(device_manager.device)
     grad_output_cuda = grad_output.to(device_manager.device)
@@ -681,30 +670,34 @@ def test_correctness_validation(device_manager, device_type):
             # 为所有设备生成统一的target数据 (仅用于前向传播损失计算)
             target = torch.randn_like(cpu_output)
             
-            # 设备相关计算
+            # 设备相关计算 - 统一处理NPU和CUDA设备
             if device_type == "npu" and device_manager.npu_available:
-                # 只执行一次计算验证正确性，不进行性能测试
+                # 执行NPU计算
                 output, dev_weights, result = run_npu_computation(
                     weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
                 
                 # 验证结果一致性
-                npu_output = output.detach().cpu()
-                cpu_weights = weights.clone().detach().requires_grad_(True)
-                cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
-                npu_grad = result.view_as(cpu_grad)
-                compare_forward_and_backward(cpu_output, npu_output, cpu_grad, npu_grad)
+                device_output = output.detach().cpu()
+                device_grad = result.view_as(cpu_output)  # 直接使用前向输出形状
                 
             elif device_type == "cuda" and device_manager.cuda_available:
-                # 只执行一次计算验证正确性，不进行性能测试
+                # 执行CUDA计算
                 output, dev_weights, result = run_cuda_computation(
                     weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
                 
                 # 验证结果一致性
-                cuda_output = output.detach().cpu()
-                cpu_weights = weights.clone().detach().requires_grad_(True)
-                cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
-                cuda_grad = result.view_as(cpu_grad).cpu()
-                compare_forward_and_backward(cpu_output, cuda_output, cpu_grad, cuda_grad)
+                device_output = output.detach().cpu()
+                device_grad = result.view_as(cpu_output).cpu()  # 调整形状并移到CPU
+                
+            else:
+                continue  # 设备不可用时跳过
+            
+            # CPU反向传播计算（用于对比）
+            cpu_weights = weights.clone().detach().requires_grad_(True)
+            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
+            
+            # 统一比较结果
+            compare_forward_and_backward(cpu_output, device_output, cpu_grad, device_grad)
             
             test_results.append(((num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables), True, "Success"))
             print(f"参数组合测试通过")
@@ -852,7 +845,7 @@ def test_profile_analysis(device_manager, device_type):
                         cpu_weights = weights.clone().detach().requires_grad_(True)
                         cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
                         
-                        cuda_grad = result.detach().cpu().view_as(cpu_grad)
+                        cuda_grad = result.view_as(cpu_grad).cpu()
                         compare_forward_and_backward(cpu_output, cuda_output, cpu_grad, cuda_grad)
                     
                     # 清空梯度
@@ -942,7 +935,7 @@ def run_cuda_computation(weights, weights_offsets, indices, offsets, max_d, grad
     # 反向传播 - CUDA反向算子
     # 使用直接创建的grad_output而不是自动微分计算得到的梯度
     grad_output_cuda = grad_output.to(device_manager.device)
-    weights_offsets_cuda = weights_offsets.to(device_manager.device) if weights_offsets is not None else None
+    weights_offsets_cuda = weights_offsets.to(device_manager.device)
     indices_cuda = indices.to(device_manager.device)
     offsets_cuda = offsets.to(device_manager.device)
     result = backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
