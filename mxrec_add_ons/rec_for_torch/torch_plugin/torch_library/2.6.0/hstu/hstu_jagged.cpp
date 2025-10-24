@@ -32,7 +32,8 @@ at::Tensor hstu_jagged_forward_impl_npu(
     const at::Tensor& seqOffset,
     const c10::optional<at::Tensor>& numContext,
     const c10::optional<at::Tensor>& numTarget,
-    const c10::optional<int64_t>& targetGroupSize)
+    const c10::optional<int64_t>& targetGroupSize,
+    const c10::optional<double>& alpha)
 {
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
@@ -72,7 +73,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
 
     const char *layout = "jagged";
     const int64_t isDeltaQK = 0;
-    double realAlpha = 1.0;
+    double realAlpha = alpha.value_or(1.0);
     EXEC_NPU_CMD(aclnnHstuDenseForward,
                  denseQ,
                  denseK,
