@@ -221,8 +221,16 @@ class TestModel:
         if training and os.path.exists(save_dir):
             shutil.rmtree(save_dir, ignore_errors=True)
         if training:
-            os.makedirs(save_dir, exist_ok=True)
+            old_umask = os.umask(0)
+            try:
+                os.makedirs(save_dir, mode=0o750, exist_ok=True)
+            finally:
+                os.umask(old_umask)
+
+            os.chmod(save_dir, 0o750)
+
         saver = Saver(rank=rank)
+
         if training:
             for _ in range(LOOP_TIMES):
                 _, _ = pipe.progress(iter_)
