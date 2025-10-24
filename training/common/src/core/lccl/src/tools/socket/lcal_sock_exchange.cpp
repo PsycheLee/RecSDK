@@ -142,11 +142,13 @@ int LcalSockExchange::GetNodeNum()
     int nodeNum;
     if (IsServer()) {
         for (int i = 1; i < rankSize_; ++i) {
-            if (Recv(clientFds_[i], const_cast<__caddr_t>(uuid.data()), uuid.size(), 0) <= 0) {
+            std::string tmpUuid;
+            tmpUuid.resize(uuid.size());
+            if (Recv(clientFds_[i], tmpUuid.data(), tmpUuid.size(), 0) <= 0) {
                 ASD_LOG(ERROR) << "Server side recv rank " << i << " buffer failed";
                 return LCAL_ERROR_INTERNAL;
             }
-            uuidSet.insert(uuid);
+            uuidSet.insert(tmpUuid);
         }
         nodeNum = static_cast<int>(uuidSet.size());
         for (int i = 1; i < rankSize_; ++i) {
@@ -300,11 +302,11 @@ int LcalSockExchange::Send(int fd, const void* sendBuf, size_t sendSize, int fla
     do {
         auto ret = send(fd, sendBuf, sendSize, flag);
         if (ret < 0) {
-            if (CheckErrno(errno)) {
-                ASD_LOG(ERROR) << "send failed: " << strerror(errno);
+            if (CheckErrno(ret)) {
+                ASD_LOG(ERROR) << "send failed: " << strerror(ret);
                 continue;
             }
-            ASD_LOG(DEBUG) << "Send failed: " << strerror(errno);
+            ASD_LOG(DEBUG) << "Send failed: " << strerror(ret);
         }
         return ret;
     } while (true);
@@ -316,11 +318,11 @@ int LcalSockExchange::Recv(int fd, T* recvBuf, size_t recvSize, int flag)
     do {
         auto ret = recv(fd, recvBuf, recvSize, flag);
         if (ret < 0) {
-            if (CheckErrno(errno)) {
-                ASD_LOG(ERROR) << "recv failed: " << strerror(errno);
+            if (CheckErrno(ret)) {
+                ASD_LOG(ERROR) << "recv failed: " << strerror(ret);
                 continue;
             }
-            ASD_LOG(DEBUG) << "recv failed: " << strerror(errno);
+            ASD_LOG(DEBUG) << "recv failed: " << strerror(ret);
         }
         return ret;
     } while (true);
@@ -430,7 +432,7 @@ int LcalSockExchange::ServerRecvSend(const T* sendBuf, size_t sendSize, T* recvB
     return LCAL_SUCCESS;
 }
 
-bool LcalSockExchange::IsServer()
+bool LcalSockExchange::IsServer() const
 {
     return rank_ == 0;
 }
