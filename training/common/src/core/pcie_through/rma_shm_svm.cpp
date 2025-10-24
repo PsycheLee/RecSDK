@@ -167,7 +167,7 @@ void* ShmMemSet(std::string& shmName, uint64_t memSize)
 // LCOV_EXCL_STOP
 
 // malloc shared memory
-void *RmaCreateShm(std::string& shmName, uint64_t memSize, int deviceId, int capacity)
+void *RmaCreateShm(std::string& shmName, uint64_t memSize, uint32_t deviceId, int capacity)
 {
     string chipName = GetChipName(deviceId);
     if (IsPrefix(chipName, "910B")) {
@@ -197,7 +197,7 @@ void *RmaCreateShm(std::string& shmName, uint64_t memSize, int deviceId, int cap
     return svmMem;
 }
 
-int64_t GetShmAddr(std::string& name, int deviceId, int capacity)
+int64_t GetShmAddr(std::string& name, uint32_t deviceId, int capacity)
 {
     auto memSize = RMA_SHM_TOTAL_MEM_SIZE;
     if (capacity > RMA_SHM_QUEUE_CAPACITY) {
