@@ -51,6 +51,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
     auto acNumContext = numContext.value_or(_zeros).to(torch::kInt64);
     auto acNumTarget = numTarget.value_or(_zeros).to(torch::kInt64);
     auto acTargetGroupSize = targetGroupSize.value_or(0);
+    double realAlpha = alpha.value_or(1.0);
 
     TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "MaxSeqLen check failed");
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
@@ -73,7 +74,6 @@ at::Tensor hstu_jagged_forward_impl_npu(
 
     const char *layout = "jagged";
     const int64_t isDeltaQK = 0;
-    double realAlpha = alpha.value_or(1.0);
     EXEC_NPU_CMD(aclnnHstuDenseForward,
                  denseQ,
                  denseK,
@@ -135,6 +135,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
     }
 
     auto acTargetGroupSize = targetGroupSize.value_or(0);
+    float realAlpha = alpha.value_or(1.0);
 
     auto denseGrad = grad.contiguous();
     auto denseQ = q.contiguous();
@@ -172,7 +173,6 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
 
     const char *layout = "jagged";
 
-    float realAlpha = alpha.value_or(1.0);
     EXEC_NPU_CMD(aclnnHstuDenseBackward,
                  denseGrad,
                  denseQ,
@@ -317,11 +317,12 @@ at::Tensor hstu_jagged_autograd(const at::Tensor& q,
                                 const at::Tensor& seqOffset,
                                 const c10::optional<at::Tensor>& numContext,
                                 const c10::optional<at::Tensor>& numTarget,
-                                const c10::optional<int64_t>& targetGroupSize)
+                                const c10::optional<int64_t>& targetGroupSize,
+                                const c10::optional<double>& alpha)
 {
     return HstuJaggedNpuFusion::apply(q, k, v, mask, attnBias, maskType,
                                       maxSeqLen, siluScale, seqOffset,
-                                      numContext, numTarget, targetGroupSize);
+                                      numContext, numTarget, targetGroupSize, alpha);
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
