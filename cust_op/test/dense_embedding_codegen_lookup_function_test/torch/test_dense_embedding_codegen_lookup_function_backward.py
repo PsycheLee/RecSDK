@@ -233,9 +233,9 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     indices = torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
     offsets = torch.tensor(offsets, dtype=torch.int64)
     
-    # 创建权重偏移量
+    # 创建权重偏移量 - 以元素为单位而不是以嵌入向量为单位
     weights_offsets = torch.tensor([
-        (i * num_embeddings) // num_tables for i in range(num_tables)
+        (i * num_embeddings) // num_tables * embedding_dim for i in range(num_tables)
     ], dtype=torch.int64) if num_tables > 1 else None
     
     # 如果有多个表，需要调整最终的weights大小以适应所有表
