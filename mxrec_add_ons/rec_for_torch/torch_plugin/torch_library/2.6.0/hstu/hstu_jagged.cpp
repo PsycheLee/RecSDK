@@ -135,7 +135,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
     }
 
     auto acTargetGroupSize = targetGroupSize.value_or(0);
-    float realAlpha = alpha.value_or(1.0);
+    double realAlpha = alpha.value_or(1.0);
 
     auto denseGrad = grad.contiguous();
     auto denseQ = q.contiguous();
