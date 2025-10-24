@@ -406,7 +406,7 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
     weights_cuda = weights.to(device_manager.device)
     indices_cuda = indices.to(device_manager.device)
     offsets_cuda = offsets.to(device_manager.device)
-    weights_offsets_cuda = weights_offsets.to(device_manager.device)
+    weights_offsets_cuda = weights_offsets.to(device_manager.device) if weights_offsets is not None else None
     
     # 处理权重偏移量
     if weights_offsets_cuda is None:
@@ -561,15 +561,13 @@ def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_ou
     
     # 准备参数
     if weights_offsets_cuda is not None:
-        # 多表情况 - 根据weights_offsets_cuda计算hash_size_cumsum
-        # hash_size_cumsum应该包含每个表的累积哈希大小
+        # 多表情况
         num_tables = len(weights_offsets_cuda)
-        # 计算最后一个表的结束位置
-        last_table_end = dev_weights_cuda.size(0)  # 以元素为单位
+        # 创建hash_size_cumsum，第一个元素为0
         hash_size_cumsum = torch.zeros(num_tables + 1, dtype=torch.int64)
         for i in range(num_tables):
-            hash_size_cumsum[i] = weights_offsets_cuda[i].item() // max_d
-        hash_size_cumsum[num_tables] = last_table_end // max_d
+            # 每个表的起始位置是weights_offsets除以max_d（嵌入维度）
+            hash_size_cumsum[i + 1] = weights_offsets_cuda[i].item() // max_d
         hash_size_cumsum = hash_size_cumsum.to(device_manager.device)
     else:
         # 单表情况
@@ -854,7 +852,7 @@ def test_profile_analysis(device_manager, device_type):
                         cpu_weights = weights.clone().detach().requires_grad_(True)
                         cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
                         
-                        cuda_grad = result.view_as(cpu_grad).cpu()
+                        cuda_grad = result.detach().cpu().view_as(cpu_grad)
                         compare_forward_and_backward(cpu_output, cuda_output, cpu_grad, cuda_grad)
                     
                     # 清空梯度
@@ -944,7 +942,7 @@ def run_cuda_computation(weights, weights_offsets, indices, offsets, max_d, grad
     # 反向传播 - CUDA反向算子
     # 使用直接创建的grad_output而不是自动微分计算得到的梯度
     grad_output_cuda = grad_output.to(device_manager.device)
-    weights_offsets_cuda = weights_offsets.to(device_manager.device)
+    weights_offsets_cuda = weights_offsets.to(device_manager.device) if weights_offsets is not None else None
     indices_cuda = indices.to(device_manager.device)
     offsets_cuda = offsets.to(device_manager.device)
     result = backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
