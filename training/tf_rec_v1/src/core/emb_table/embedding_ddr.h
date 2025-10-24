@@ -89,8 +89,6 @@ public:
 
 GTEST_PRIVATE:
 
-    void EvictDeleteEmb(const vector<emb_key_t>& keys);
-
     void EmbeddingUpdateWithSSD(const vector<uint64_t>& swapOutKeys, float* deviceDataPtr);
 
     void BatchSynchronization(int pythonBatchId, vector<uint64_t>& swapOutKeys);
@@ -108,8 +106,8 @@ GTEST_PRIVATE:
 
     vector<int64_t> hostLoadOffset;
 
-    HDTransfer *hdTransfer = nullptr;
-    ock::ctr::EmbCacheManagerPtr embCache = nullptr;
+    HDTransfer *hdTransfer_ = nullptr;
+    ock::ctr::EmbCacheManagerPtr embCache_ = nullptr;
     int deviceId = -1;
     bool isSyncFinish = true;
     static constexpr int MAX_WAIT_LOOP = 1800;

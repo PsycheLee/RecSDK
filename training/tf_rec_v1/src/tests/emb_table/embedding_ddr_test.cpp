@@ -89,18 +89,6 @@ TEST_F(EmbeddingDDRTest, TestEmptyFuncNoReturn)
     EXPECT_EQ(testKeys.size(), testNum);
 }
 
-TEST_F(EmbeddingDDRTest, EvictDeleteEmb)
-{
-    shared_ptr<EmbeddingDDR> table = std::make_shared<EmbeddingDDR>(embInfo_, rankInfo_, 0);
-    const size_t testNum = 100;
-    vector<emb_key_t> testKeys;
-    for (size_t i = 0; i < testNum; ++i) {
-        testKeys.push_back(i);
-    }
-    table->EvictDeleteEmb(testKeys);
-    EXPECT_EQ(testKeys.size(), 100);
-}
-
 TEST_F(EmbeddingDDRTest, TestSaveShouldCreateFileWhenSaveDeltaIsFalse)
 {
     const string tableName = "test1";

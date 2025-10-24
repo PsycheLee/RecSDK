@@ -35,8 +35,8 @@ EmbeddingDDR::EmbeddingDDR(const EmbInfo& info, const RankInfo& rankInfo, int in
 
 EmbeddingDDR::~EmbeddingDDR()
 {
-    hdTransfer = nullptr;
-    embCache = nullptr;
+    hdTransfer_ = nullptr;
+    embCache_ = nullptr;
 }
 
 void EmbeddingDDR::Key2Offset(std::vector<emb_key_t>& splitKey, int channel)
@@ -50,13 +50,6 @@ void EmbeddingDDR::Key2OffsetForDp(std::vector<emb_key_t>& keys, int channel)
 int64_t EmbeddingDDR::capacity() const
 {
     return capacity_.load();
-}
-
-/*
-* 删除淘汰key的映射关系，并将其offset更新到evictPos，待后续复用
-*/
-void EmbeddingDDR::EvictDeleteEmb(const vector<emb_key_t>& keys)
-{
 }
 
 /// DDR模式下的淘汰：删除映射表、初始化host表、发送dev淘汰位置
@@ -73,7 +66,7 @@ void EmbeddingDDR::Load(const string& savePath, map<string, unordered_set<emb_ca
     if (step > 0 && warmStartTables.size() == 0) {
         /*
           note: estimator will trigger loading while switching train to eval after new graph is built,
-                however embCache status stays the same, thus skip loading here.
+                however embCache_ status stays the same, thus skip loading here.
                 But, if we need to support loading model within train process in future, must
                 add more condition to handle different cases.
         */
@@ -90,13 +83,13 @@ void EmbeddingDDR::Load(const string& savePath, map<string, unordered_set<emb_ca
     LoadEmbedding(savePath, embeddings);
     LoadOptimizerSlot(savePath, optimizerSlots);
 
-    auto usage = embCache->GetUsage(name);
+    auto usage = embCache_->GetUsage(name);
     LOG_INFO("Before LoadEmbTableInfos, table:{}, usage:{}", name, usage);
 
-    auto rc = embCache->LoadEmbTableInfos(name, keys, embeddings, optimizerSlots);
+    auto rc = embCache_->LoadEmbTableInfos(name, keys, embeddings, optimizerSlots);
     if (rc != 0) {
         auto error = Error(ModuleName::M_OCK_CTR, ErrorType::LOGIC_ERROR,
-                           StringFormat("Invoke embCache->LoadEmbTableInfos failed, table:%s, error code:%d.",
+                           StringFormat("Invoke embCache_->LoadEmbTableInfos failed, table:%s, error code:%d.",
                                         name.c_str(), rc));
         LOG_ERROR(error.ToString());
         throw std::invalid_argument(error.ToString());
@@ -104,10 +97,10 @@ void EmbeddingDDR::Load(const string& savePath, map<string, unordered_set<emb_ca
 
     trainKeySet[name].insert(keys.cbegin(), keys.cend());
     // Reset the offsetMapper object to revert to its initialized state after loading
-    auto rs = embCache->ResetOffsetMappers();
+    auto rs = embCache_->ResetOffsetMappers();
     if (rs != 0) {
         auto error = Error(ModuleName::M_OCK_CTR, ErrorType::LOGIC_ERROR,
-                           StringFormat("Invoke embCache->ResetOffsetMappers failed, table:%s, error code:%d.",
+                           StringFormat("Invoke embCache_->ResetOffsetMappers failed, table:%s, error code:%d.",
                                         name.c_str(), rc));
         LOG_ERROR(error.ToString());
         throw std::invalid_argument(error.ToString());
@@ -265,14 +258,14 @@ void EmbeddingDDR::Save(const string& savePath, const int pythonBatchId, bool sa
     LOG_INFO("End waiting SyncLatestEmbedding, table:{}.", name);
 
     // Get emb table need after emb sync complete. Prevent operation in parallel
-    embCache->GetEmbTableInfos(name, keys, embeddings, optimizerSlots);
+    embCache_->GetEmbTableInfos(name, keys, embeddings, optimizerSlots);
     if (saveDelta) {
         // When save delta model, filter keys in keyInfo firstly, and then push back it into deltaKeys.
         vector<emb_cache_key_t> deltaKeys;
         vector<vector<float>> deltaEmbeddings;
         vector<vector<float>> deltaOptimizerSlots;
         for (size_t i = 0; i < keys.size(); ++i) {
-            if (!keyInfo.count(keys.at(i))) {
+            if (keyInfo.count(keys.at(i)) == 0) {
                 continue;
             }
             deltaKeys.push_back(keys.at(i));
@@ -298,7 +291,7 @@ void EmbeddingDDR::SyncLatestEmbedding(const int pythonBatchId)
 
     // 导出host记录的存在于npu的embedding
     std::vector<std::pair<uint64_t, uint64_t>> koVec;
-    int rc = embCache->ExportDeviceKeyOffsetPairs(name, koVec);
+    int rc = embCache_->ExportDeviceKeyOffsetPairs(name, koVec);
     if (rc != ock::ctr::H_OK) {
         auto error = Error(ModuleName::M_OCK_CTR, ErrorType::LOGIC_ERROR,
                            StringFormat("ExportDeviceKeyOffsetPairs failed, table:%s, error code:%d.",
@@ -314,9 +307,9 @@ void EmbeddingDDR::SyncLatestEmbedding(const int pythonBatchId)
     LOG_INFO("Start SyncLatestEmbedding, table:{}, pythonBatchId:{}, total swapOutKeys.size:{}.",
              name, pythonBatchId, swapOutKeys.size());
     if (swapOutKeys.empty()) {
-        auto size = hdTransfer->RecvAcl(TransferChannel::SAVE_D2H, TRAIN_CHANNEL_ID, name, 0, -1);
+        auto size = hdTransfer_->RecvAcl(TransferChannel::SAVE_D2H, TRAIN_CHANNEL_ID, name, 0, -1);
         LOG_INFO("Receive D2H data, table:{}, acl dataset size:{}.", name, size);
-        auto aclData = acltdtGetDataItem(hdTransfer->aclDatasets[name][0], 0);
+        auto aclData = acltdtGetDataItem(hdTransfer_->aclDatasets[name][0], 0);
         if (aclData == nullptr) {
             auto error = Error(ModuleName::M_ACL, ErrorType::NULL_PTR,
                                "Failed to get Acl DataItem pointer from Acl Dataset. Check plog for detail.");
@@ -341,7 +334,7 @@ void EmbeddingDDR::EmbeddingUpdateWithSSD(const vector<uint64_t>& swapOutKeys, f
     HBMSwapOutInfo info;
     cacheManager_->ProcessSwapOutKeys(name, swapOutKeys, info);
     vector<float*> swapOutAddrs;
-    int rc = embCache->EmbeddingLookupAddrs(name, info.swapOutDDRKeys, swapOutAddrs);
+    int rc = embCache_->EmbeddingLookupAddrs(name, info.swapOutDDRKeys, swapOutAddrs);
     if (rc != ock::ctr::H_OK) {
         auto error = Error(ModuleName::M_OCK_CTR, ErrorType::LOGIC_ERROR,
                            StringFormat("EmbeddingLookupAddrs failed, table:%s, error code:%d.", name.c_str(), rc));
@@ -414,7 +407,7 @@ void EmbeddingDDR::SaveOptimizerSlot(const string& savePath, vector<vector<float
         LOG_DEBUG("Optimizer has no slot data to save, table:{}.", name);
         return;
     }
-    
+
     if (optimizerSlots.size() != keySize) {
         string errMsg = StringFormat("Optimizer slot data size not equal to key size, "
                                      "table:%s, optimizerSlots.size:%d, keySize:%d.",
@@ -433,7 +426,7 @@ void EmbeddingDDR::SaveOptimizerSlot(const string& savePath, vector<vector<float
 
         vector<vector<float>> slotData;
         for (const auto &data: optimizerSlots) {
-            vector<float> tmp(data.cbegin() + slotIdx * embSize_, data.cbegin() + (slotIdx+1) * embSize_);
+            vector<float> tmp(data.cbegin() + slotIdx * embSize_, data.cbegin() + (slotIdx + 1) * embSize_);
             slotData.emplace_back(tmp);
         }
         ssize_t writeBytesNum = fileSystemPtr_->Write(ss.str(), slotData, embSize_);
@@ -483,17 +476,17 @@ TableInfo EmbeddingDDR::GetTableInfo()
 
 void EmbeddingDDR::SetHDTransfer(HDTransfer *hdTransfer)
 {
-    this->hdTransfer = hdTransfer;
+    this->hdTransfer_ = hdTransfer;
 }
 
 void EmbeddingDDR::SetEmbCache(ock::ctr::EmbCacheManagerPtr embCache)
 {
-    this->embCache = embCache;
+    this->embCache_ = embCache;
 }
 
 void EmbeddingDDR::BackUpTrainStatus()
 {
-    auto ret = embCache->BackUpTrainStatus(name);
+    auto ret = embCache_->BackUpTrainStatus(name);
     if (ret != 0) {
         auto error = Error(ModuleName::M_OCK_CTR, ErrorType::UNKNOWN,
                            "BackUpTrainStatus failed, table:" + name + ", error code:" + std::to_string(ret));
@@ -504,7 +497,7 @@ void EmbeddingDDR::BackUpTrainStatus()
 
 void EmbeddingDDR::RecoverTrainStatus()
 {
-    auto ret = embCache->RecoverTrainStatus(name);
+    auto ret = embCache_->RecoverTrainStatus(name);
     if (ret != 0) {
         auto error = Error(ModuleName::M_OCK_CTR, ErrorType::UNKNOWN,
                            "RecoverTrainStatus failed, table:" + name + ", error code:" + std::to_string(ret));
@@ -533,10 +526,10 @@ void EmbeddingDDR::BatchSynchronization(int pythonBatchId, vector<uint64_t>& swa
 
         LOG_INFO("Start update embedding from device, table:{}, batchId:{}, syncBatchId:{}, syncPosCnt:{}",
                  name, pythonBatchId, syncBatchId, syncPosCnt);
-        auto size = hdTransfer->RecvAcl(TransferChannel::SAVE_D2H, TRAIN_CHANNEL_ID, name, 0, -1);
+        auto size = hdTransfer_->RecvAcl(TransferChannel::SAVE_D2H, TRAIN_CHANNEL_ID, name, 0, -1);
         LOG_DEBUG("Receive D2H data, table:{}, batchId:{}, syncBatchId:{}, acl dataset size:{}.",
                   name, pythonBatchId, syncBatchId, size);
-        auto aclData = acltdtGetDataItem(hdTransfer->aclDatasets[name][0], 0);
+        auto aclData = acltdtGetDataItem(hdTransfer_->aclDatasets[name][0], 0);
         if (aclData == nullptr) {
             auto error = Error(ModuleName::M_ACL, ErrorType::NULL_PTR,
                                "Failed to get Acl DataItem pointer from Acl Dataset. Check plog for detail.");
@@ -553,7 +546,7 @@ void EmbeddingDDR::BatchSynchronization(int pythonBatchId, vector<uint64_t>& swa
         }
 
         if (ssdVocabSize == 0) {
-            int rc = embCache->EmbeddingUpdate(name, swapOutKeysSlice, ptr);
+            int rc = embCache_->EmbeddingUpdate(name, swapOutKeysSlice, ptr);
             if (rc != ock::ctr::H_OK) {
                 auto error = Error(ModuleName::M_OCK_CTR, ErrorType::LOGIC_ERROR,
                                    StringFormat("EmbeddingUpdate failed, table:%s, error code:%d.", name.c_str(), rc));
