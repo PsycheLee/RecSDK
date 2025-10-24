@@ -74,7 +74,7 @@ public:
         biasGradSeqLen = tilingData.biasGradSeqLen;
         siluScale = tilingData.siluScale;
         targetGroupSize = tilingData.targetGroupSize;
-        realAlpha = tilingData.realAlpha;
+        alpha = tilingData.alpha;
 
         blockHeight = tilingData.blockHeight;
 
@@ -443,7 +443,7 @@ public:
             Add<float>(inputQK, inputQK, inputBias, thisLen);
         }
 
-        Muls<float>(inputBias, inputBias, realAlpha, thisLen);
+        Muls<float>(inputBias, inputBias, alpha, thisLen);
         Silu<float>(inputBias, inputQK, thisLen);
         Muls<float>(inputBias, inputBias, siluScale, thisLen);
         if (useMask) {
@@ -1010,7 +1010,7 @@ public:
 
     // MaskType
     int64_t targetGroupSize;
-    float realAlpha;
+    float alpha;
     BlockMaskParams blockMaskParams[COMPUTE_PIPE_NUM];
 
     // Tpipe
