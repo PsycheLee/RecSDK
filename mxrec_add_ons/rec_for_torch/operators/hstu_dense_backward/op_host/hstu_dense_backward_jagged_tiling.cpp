@@ -42,8 +42,11 @@ ge::graphStatus GetJaggedAttrsInfo(const gert::RuntimeAttrs *attrs, HstuDenseBac
     }
 
     const float *alpha = attrs->GetAttrPointer<float>(ATTR_INDEX_T::REAL_ALPHA_INDEX);
-    OPS_CHECK_PTR_NULL(alpha, return ge::GRAPH_FAILED);
-    tiling.set_alpha(*alpha);
+    if (alpha != nullptr) {
+        tiling.set_alpha(*alpha);
+    } else {
+        tiling.set_alpha(1.0);
+    }
 
     tiling.set_maskType(*maskType);
     tiling.set_maxSeqLen(*maxSeqLen);
