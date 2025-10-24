@@ -260,7 +260,7 @@ class TestHstuJaggedDemo:
         actual_seq_lens = torch.from_numpy(seq_lens).reshape(batch_size, 1, 1, 1).to(f"npu:{device_id}")
         actual_seq_lens = torch.broadcast_to(actual_seq_lens, bias.shape)
 
-        qk = torch.matmul(q_dens.permute(0, 2, 1, 3), k_dens.permute(0, 2, 3, 1))*alpha
+        qk = torch.matmul(q_dens.permute(0, 2, 1, 3), k_dens.permute(0, 2, 3, 1))
         gv = torch.matmul(grad_dens.permute(0, 2, 1, 3), v_dens.permute(0, 2, 3, 1))
 
         qk = qk.float()
@@ -277,7 +277,7 @@ class TestHstuJaggedDemo:
             qkb = qk + bias
         else:
             qkb = qk
-
+        qkb = qkb * alpha
         real_silu_scale = 1 / max_seq_len if silu_scale == 0.0 else silu_scale
 
         if mask_type == 0 or mask_type == 3:
@@ -289,10 +289,10 @@ class TestHstuJaggedDemo:
         v_grad_dens = torch.matmul(score.permute(0, 1, 3, 2), grad_dens.permute(0, 2, 1, 3)).permute(0, 2, 1, 3)
 
         if mask_type == 0 or mask_type == 3:
-            bias_grad = gv * real_silu_scale * mask * F.sigmoid(qkb) * (1 + qkb * (1 - F.sigmoid(qkb)))*alpha
+            bias_grad = gv * real_silu_scale * mask * F.sigmoid(qkb) * (1 + qkb * (1 - F.sigmoid(qkb)))
         else:
-            bias_grad = gv * real_silu_scale * F.sigmoid(qkb) * (1 + qkb * (1 - F.sigmoid(qkb)))*alpha
-
+            bias_grad = gv * real_silu_scale * F.sigmoid(qkb) * (1 + qkb * (1 - F.sigmoid(qkb)))
+        bias_grad = bias_grad * alpha
         bias_grad = bias_grad.to(data_type)
         k_grad_dens = torch.matmul(bias_grad.permute(0, 1, 3, 2), q_dens.permute(0, 2, 1, 3)).permute(0, 2, 1, 3)
         q_grad_dens = torch.matmul(bias_grad, k_dens.permute(0, 2, 1, 3)).permute(0, 2, 1, 3)

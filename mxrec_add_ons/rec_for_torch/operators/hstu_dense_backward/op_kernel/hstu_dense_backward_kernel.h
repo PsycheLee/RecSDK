@@ -443,7 +443,7 @@ public:
             Add<float>(inputQK, inputQK, inputBias, thisLen);
         }
 
-        Muls<float>(inputBias, inputBias, alpha, thisLen);
+        Muls<float>(inputQK, inputQK, alpha, thisLen);
         Silu<float>(inputBias, inputQK, thisLen);
         Muls<float>(inputBias, inputBias, siluScale, thisLen);
         if (useMask) {
@@ -469,13 +469,15 @@ public:
         Adds<float>(tmpBuffer, tmpBuffer, 1, thisLen);
         //  F.sigmoid(qkb) * (1 + qkb * (1 - F.sigmoid(qkb)))
         Mul<float>(inputQK, inputMask, tmpBuffer, thisLen);
-        Muls<float>(inputQK, inputQK, alpha, thisLen);
+        
 
         queueVecScoreMask.FreeTensor(inputMask);
         queueOutputTemp.FreeTensor(sigmoidBuffer);
 
         //  (F.sigmoid(qkb) * (1 + qkb * (1 - F.sigmoid(qkb)))) * score_grad
         Mul<float>(inputQK, inputQK, inputGV, thisLen);
+        Muls<float>(inputQK, inputQK, alpha, thisLen);
+        
         queueVecScoreGV.FreeTensor(inputGV);
 
         LocalTensor<qType> outputScore = queueOutputScore.AllocTensor<qType>();
