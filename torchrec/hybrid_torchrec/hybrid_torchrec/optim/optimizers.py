@@ -14,7 +14,7 @@ class AccumulateOptimizer:
     """梯度累积优化器"""
     def __init__(self, use_accumulate=False, accumulate_step=1):
         # 参数校验
-        if not isinstance(use_accumulate, int) or accumulate_step <= 0:
+        if not isinstance(accumulate_step, int) or accumulate_step <= 0:
             raise ValueError("accumulate_step must be positive integer")
         if not isinstance(use_accumulate, bool):
             raise TypeError("use_accumulate must be bool")
