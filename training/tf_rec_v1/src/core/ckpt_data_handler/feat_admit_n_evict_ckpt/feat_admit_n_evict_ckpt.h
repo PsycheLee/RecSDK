@@ -17,7 +17,6 @@ See the License for the specific language governing permissions and
 #define MXREC_FEAT_ADMIT_N_EVICT_CKPT_H
 
 #include "ckpt_data_handler/ckpt_data_handler.h"
-#include "utils/config.h"
 
 namespace MxRec {
     using namespace std;
