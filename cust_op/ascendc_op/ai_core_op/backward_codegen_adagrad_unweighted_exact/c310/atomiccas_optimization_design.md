@@ -49,14 +49,23 @@
 Indices: [10, 25, 30, 10, 45, 25, 60, 30, 75]  (存在重复)
 Offsets: [0, 3, 6, 9]
 
-多核并行处理:
-Core 0: [10, 25, 30] -> atomicCas设置标记 -> [10, 25, 30]
-Core 1: [10, 45, 25] -> atomicCas检测到重复 -> [45]
-Core 2: [60, 30, 75] -> atomicCas设置标记 -> [60, 75]
+workspace内存结构:
+- 第一段 (size=weights表大小): 标记区域，记录每个weight索引的状态(0=CLEAR, 1=NEED_UPDATE, 2=COMPUTE_GRAD)
+- 第二段 (size=indices大小): 去重索引列表，记录去重后的全表索引
 
-去重后结果:
+分核处理:
+Core 0: 处理 [10, 25, 30] -> 检查workspace第一段[10/25/30] -> atomicCas标记为NEED_UPDATE
+Core 1: 处理 [10, 45, 25] -> 检查workspace第一段[10/45/25] -> [10/25]已标记，仅处理[45]
+Core 2: 处理 [60, 30, 75] -> 检查workspace第一段[60/30/75] -> [30]已标记，仅处理[60, 75]
+
+每个核在workspace第二段维护去重后的索引列表:
+Core 0: 在workspace第二段记录 [10, 25, 30] -> valid_list_len: 3
+Core 1: 在workspace第二段记录 [45] -> valid_list_len: 1  
+Core 2: 在workspace第二段记录 [60, 75] -> valid_list_len: 2
+
+全局去重结果:
 Global Unique Indices: [10, 25, 30, 45, 60, 75]
-Valid List Length: 6
+每个核的valid_list_len: Core0=3, Core1=1, Core2=2
 ```
 
 ## 4. 第二阶段：计算阶段

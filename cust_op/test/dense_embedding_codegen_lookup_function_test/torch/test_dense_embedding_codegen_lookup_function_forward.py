@@ -150,7 +150,7 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d):
         weights_offsets_npu = torch.tensor([0], dtype=torch.int64).to(DEVICE_ID)
 
     # Prepare parameters for the custom operator
-    dev_weights = weights_npu.contiguous().view(-1)
+    dev_weights = weights_npu.contiguous().view(-1)  # 将权重拉平为一维张量
     d_offsets = torch.tensor([0, max_d], dtype=torch.int32).to(DEVICE_ID)
     total_d = max_d
     max_d_param = max_d
@@ -244,11 +244,10 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     offsets = torch.tensor(offsets, dtype=torch.int64)
 
     # 创建权重偏移量 - 以元素为单位而不是以嵌入向量为单位
-    weights_offsets = torch.tensor(
-        [(i * num_embeddings) // num_tables * embedding_dim for i in range(num_tables)],
-        dtype=torch.int64,
-    )
-
+    weights_offsets = torch.tensor([
+        (i * num_embeddings) // num_tables * embedding_dim for i in range(num_tables)
+    ], dtype=torch.int64) if num_tables > 1 else None
+    
     # 如果有多个表，需要调整最终的weights大小以适应所有表
     if num_tables > 1:
         final_num_embeddings = max([(i + 1) * num_embeddings // num_tables for i in range(num_tables)])
