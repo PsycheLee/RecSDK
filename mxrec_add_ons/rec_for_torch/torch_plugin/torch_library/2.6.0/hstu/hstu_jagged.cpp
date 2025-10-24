@@ -287,7 +287,7 @@ public:
         auto maskType = ctx->saved_data["maskType"].toInt();
         auto maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
         auto siluScale = ctx->saved_data["siluScale"].toDouble();
-        auto targetGroupSize = ctx->saved_data["targetGroupSize"].toInt();  
+        auto targetGroupSize = ctx->saved_data["targetGroupSize"].toInt(); 
         auto alpha = ctx->saved_data["alpha"].toDouble();
         auto resultTuple = hstu_jagged_backward_impl_npu(grad, q, k, v, mask, attnBias, maskType,
                                                          maxSeqLen, siluScale, seqOffset,
