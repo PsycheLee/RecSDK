@@ -302,11 +302,11 @@ int LcalSockExchange::Send(int fd, const void* sendBuf, size_t sendSize, int fla
     do {
         auto ret = send(fd, sendBuf, sendSize, flag);
         if (ret < 0) {
-            if (CheckErrno(ret)) {
-                ASD_LOG(ERROR) << "send failed: " << strerror(ret);
+            if (CheckErrno(errno)) {
+                ASD_LOG(ERROR) << "send failed: " << strerror(errno);
                 continue;
             }
-            ASD_LOG(DEBUG) << "Send failed: " << strerror(ret);
+            ASD_LOG(DEBUG) << "Send failed: " << strerror(errno);
         }
         return ret;
     } while (true);
@@ -318,11 +318,11 @@ int LcalSockExchange::Recv(int fd, T* recvBuf, size_t recvSize, int flag)
     do {
         auto ret = recv(fd, recvBuf, recvSize, flag);
         if (ret < 0) {
-            if (CheckErrno(ret)) {
-                ASD_LOG(ERROR) << "recv failed: " << strerror(ret);
+            if (CheckErrno(errno)) {
+                ASD_LOG(ERROR) << "recv failed: " << strerror(errno);
                 continue;
             }
-            ASD_LOG(DEBUG) << "recv failed: " << strerror(ret);
+            ASD_LOG(DEBUG) << "recv failed: " << strerror(errno);
         }
         return ret;
     } while (true);
