@@ -1072,18 +1072,19 @@ def main():
     
     args = parser.parse_args()
     
-    # 初始化设备管理器
+    # 创建设备管理器
     device_manager = DeviceManager()
     
-    # 检查设备可用性
-    if args.device == 'npu':
-        if not device_manager.npu_available:
-            print("错误: NPU设备不可用")
-            return False
-    elif args.device == 'cuda':
-        if not device_manager.cuda_available:
-            print("错误: CUDA设备不可用")
-            return False
+    # 初始化设备
+    device = device_manager.initialize_device(args.device)
+    if device is None:
+        print(f"设备 {args.device} 初始化失败，测试无法执行")
+        return False
+    
+    # 检查fbgemm算子是否可用
+    if not device_manager.check_fbgemm_availability():
+        print("fbgemm算子不可用，测试无法执行")
+        return False
     
     # 根据模式执行不同的测试
     if args.mode == 'profile':
