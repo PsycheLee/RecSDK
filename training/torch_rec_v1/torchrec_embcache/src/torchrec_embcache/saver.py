@@ -15,13 +15,12 @@ import torch.nn
 
 from torchrec_embcache.distributed.embedding_bag import EmbCacheShardedEmbeddingBagCollection
 from torchrec_embcache.distributed.embedding import EmbCacheShardedEmbeddingCollection
-from torchrec_embcache.utils import check_path
+from torchrec_embcache.utils import check_path, safe_makedirs
 
 
 SAVE_PATH_MAX_LEN = 1024
 TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"
 _SAVE_PATH_MIN_LEN = 1
-_DIR_MODE = 0o750
 _MAX_RECURSIZE_TIMES = 500
 _MAX_LOOP_TIMES = 500
 _MAX_PATH_LEN = 4096
@@ -68,29 +67,6 @@ class Saver:
     @staticmethod
     def _get_format_path():
         return datetime.now(tz=timezone.utc).strftime(TIMESTAMP_FORMAT)
-    
-    @staticmethod
-    def safe_makedirs(path: str):
-        path = Path(path).expanduser().resolve()
-
-        if len(str(path)) > _MAX_PATH_LEN:
-            raise ValueError(
-                f"Path too long: {len(str(path))} > {_MAX_PATH_LEN}. "
-                "Possible path traversal or DoS attempt."
-            )
-
-        if len(path.parts) > _MAX_LOOP_TIMES:
-            raise ValueError(f"Path has too many components: {len(path.parts)} > {_MAX_LOOP_TIMES}. "
-
-        current = Path("/") if path.is_absolute() else Path.cwd()
-
-        for part in path.parts[1:] if path.is_absolute() else path.parts:
-            if len(part) > _MAX_SINGLE_DIR_NAME_LEN:
-                raise ValueError(f"Directory name too long: {len(part)} > {_MAX_SINGLE_DIR_NAME_LEN}. "
-
-            current = current / part
-            if not current.exists():
-                os.mkdir(current, mode=_DIR_MODE)
 
     def save(self, module: torch.nn.Module, path: str) -> None:
         check_path(path)
@@ -112,7 +88,7 @@ class Saver:
         self.cache_module.clear()
         self._find_all_embed_cache_instance(module)
         self._check_emb_cache_instance_len()
-        Saver.safe_makedirs(path)
+        safe_makedirs(path)
         logging.info("In save scene, path:%s, cache_module info:%s", path, self.cache_module)
         for mod in self.cache_module:
             logging.info("In save scene, embcache_mgr info:%s", mod.embcache_mgr)

@@ -11,6 +11,10 @@ from typing import List
 _ABS_PATH_MIN_LEN = 1
 _ABS_PATH_MAX_LEN = 1024
 _FILE_NAME_MAX_LEN = 200  # max file name size is 255 bytes, reserve some bytes
+_DIR_MODE = 0o750
+_MAX_PATH_LOOP_TIMES = 500
+_MAX_PATH_LEN = 4096
+_MAX_SINGLE_DIR_NAME_LEN = 255
 
 _DEFAULT_BLACK_DIRS = ["/usr/bin", "/usr/bin", "/usr/sbin", "/etc", "/usr/lib", "/usr/lib64", "/usr/local"]
 _DEFAULT_SENSITIVE_WORDS = ["Key", "password", "privatekey"]
@@ -126,3 +130,26 @@ def _check_path_permission(file_path: str):
     file_gid = stat_info.st_gid
     if not (process_uid == file_uid or process_gid == file_gid):
         raise ValueError(f"current user don't have access permission for the path")
+    
+
+def safe_makedirs(path: str):
+    path = Path(path).expanduser().resolve()
+
+    if len(str(path)) > _MAX_PATH_LEN:
+        raise ValueError(
+            f"Path too long: {len(str(path))} > {_MAX_PATH_LEN}. "
+            "Possible path traversal or DoS attempt."
+        )
+
+    if len(path.parts) > _MAX_PATH_LOOP_TIMES:
+        raise ValueError(f"Path has too many components: {len(path.parts)} > {_MAX_PATH_LOOP_TIMES}. ")
+
+    current = Path("/") if path.is_absolute() else Path.cwd()
+
+    for part in path.parts[1:] if path.is_absolute() else path.parts:
+        if len(part) > _MAX_SINGLE_DIR_NAME_LEN:
+            raise ValueError(f"Directory name too long: {len(part)} > {_MAX_SINGLE_DIR_NAME_LEN}. ")
+
+        current = current / part
+        if not current.exists():
+            os.mkdir(current, mode=_DIR_MODE)
