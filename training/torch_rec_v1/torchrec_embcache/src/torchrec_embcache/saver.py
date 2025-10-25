@@ -72,28 +72,22 @@ class Saver:
     
     @staticmethod
     def safe_makedirs(path: str):
-        """
-        安全创建目录，带路径长度限制
-        """
         path = Path(path).expanduser().resolve()
 
-        # 校验路径长度
         if len(str(path)) > _MAX_PATH_LEN:
             raise ValueError(
                 f"Path too long: {len(str(path))} > {_MAX_PATH_LEN}. "
                 "Possible path traversal or DoS attempt."
             )
 
-        # 校验路径组成部分数量（防超深嵌套）
         if len(path.parts) > _MAX_PATH_LOOP_TIMES:
-            raise ValueError("Path has too many components (nested levels), possible attack.")
+            raise ValueError("Path has too many components, more than %d. Possible attack." % _MAX_PATH_LOOP_TIMES)
 
         current = Path("/") if path.is_absolute() else Path.cwd()
 
         for part in path.parts[1:] if path.is_absolute() else path.parts:
-            # 校验单个目录名长度
             if len(part) > _MAX_SINGLE_DIR_NAME_LEN:
-                raise ValueError("Directory name too long, possible attack.")
+                raise ValueError("Directory name too long, more than %d characters." % _MAX_SINGLE_DIR_NAME_LEN)
 
             current = current / part
             if not current.exists():
@@ -119,8 +113,7 @@ class Saver:
         self.cache_module.clear()
         self._find_all_embed_cache_instance(module)
         self._check_emb_cache_instance_len()
-        if not os.path.exists(path):
-            Saver.safe_makedirs(path)
+        Saver.safe_makedirs(path)
         logging.info("In save scene, path:%s, cache_module info:%s", path, self.cache_module)
         for mod in self.cache_module:
             logging.info("In save scene, embcache_mgr info:%s", mod.embcache_mgr)
