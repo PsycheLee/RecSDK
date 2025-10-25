@@ -81,13 +81,13 @@ class Saver:
             )
 
         if len(path.parts) > _MAX_PATH_LOOP_TIMES:
-            raise ValueError("Path has too many components, more than %d. Possible attack." % _MAX_PATH_LOOP_TIMES)
+            raise ValueError(f"Path has too many components: {len(path.parts)} > {_MAX_PATH_LOOP_TIMES}. "
 
         current = Path("/") if path.is_absolute() else Path.cwd()
 
         for part in path.parts[1:] if path.is_absolute() else path.parts:
             if len(part) > _MAX_SINGLE_DIR_NAME_LEN:
-                raise ValueError("Directory name too long, more than %d characters." % _MAX_SINGLE_DIR_NAME_LEN)
+                raise ValueError(f"Directory name too long: {len(part)} > {_MAX_SINGLE_DIR_NAME_LEN}. "
 
             current = current / part
             if not current.exists():
