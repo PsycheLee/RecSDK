@@ -101,7 +101,7 @@ void EmbeddingDDR::Load(const string& savePath, map<string, unordered_set<emb_ca
     if (rs != 0) {
         auto error = Error(ModuleName::M_OCK_CTR, ErrorType::LOGIC_ERROR,
                            StringFormat("Invoke embCache_->ResetOffsetMappers failed, table:%s, error code:%d.",
-                                        name.c_str(), rc));
+                                        name.c_str(), rs));
         LOG_ERROR(error.ToString());
         throw std::invalid_argument(error.ToString());
     }
