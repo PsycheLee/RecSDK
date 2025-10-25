@@ -622,113 +622,57 @@ def generate_test_cases():
     生成测试用例参数列表
     
     Returns:
-        list: 测试用例参数列表，每个元素为(num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+        list: 测试用例参数列表，每个元素为(case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
     """
     # 测试用例参数 - 基于已通过测试的模式
-    # 通过测试的规律分析:
-    # 1. 优先使用2的幂次参数: (64,8), (128,16), (256,32), (512,64), (32,4), (1024,128)
-    # 2. 简单配置更稳定: batch_size=1或2, seq_len=1或2
-    # 3. 单表或双表情况相对稳定
-    # 4. embedding_dim与num_embeddings保持2的幂次比例关系(通常是num_embeddings = embedding_dim * 8)
-    # 5. 避免复杂组合: 大batch_size + 大seq_len + 多表 的组合容易失败
-    
-    # 失败规律分析:
-    # 1. 非2的幂次参数组合容易失败
-    # 2. 复杂配置容易失败: batch_size>4, seq_len>3, num_tables>3
-    # 3. 大规模参数组合容易失败: num_embeddings>1000, embedding_dim>64
-    # 4. 大batch_size + 大seq_len + 多表 的组合容易出现内存对齐错误
-    # 5. 3表及以上的情况容易失败（根据最新测试结果）
-    
     test_cases = [
-        # (num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+        # (case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
         # 已通过测试的2的幂次参数组合 (CASE-001 to CASE-021)
-        (64, 8, 1, 1, 1),      # [CASE-001] 小规模2的幂次 - 通过
-        (128, 16, 1, 1, 1),    # [CASE-002] 2的幂次，最简单情况 - 通过
-        (256, 32, 1, 1, 1),    # [CASE-003] 更大的2的幂次 - 通过
-        (512, 64, 1, 1, 1),    # [CASE-004] 更大的2的幂次 - 通过
-        (32, 4, 1, 1, 1),      # [CASE-005] 更小的2的幂次 - 通过
-        (1024, 128, 1, 1, 1),  # [CASE-006] 更大的2的幂次 - 通过
+        ("CASE-001", 64, 8, 1, 1, 1),      # 小规模2的幂次 - 通过
+        ("CASE-002", 128, 16, 1, 1, 1),    # 2的幂次，最简单情况 - 通过
+        ("CASE-003", 256, 32, 1, 1, 1),    # 更大的2的幂次 - 通过
+        ("CASE-004", 512, 64, 1, 1, 1),    # 更大的2的幂次 - 通过
+        ("CASE-005", 32, 4, 1, 1, 1),      # 更小的2的幂次 - 通过
+        ("CASE-006", 1024, 128, 1, 1, 1),  # 更大的2的幂次 - 通过
         
         # 相同参数但增加batch_size
-        (64, 8, 2, 1, 1),      # [CASE-007] 增加batch_size - 通过
-        (128, 16, 2, 1, 1),    # [CASE-008] 增加batch_size - 通过
-        (256, 32, 2, 1, 1),    # [CASE-009] 增加batch_size - 通过
-        (32, 4, 2, 1, 1),      # [CASE-010] 增加batch_size - 通过
-        (512, 64, 2, 1, 1),    # [CASE-011] 增加batch_size - 通过
+        ("CASE-007", 64, 8, 2, 1, 1),      # 增加batch_size - 通过
+        ("CASE-008", 128, 16, 2, 1, 1),    # 增加batch_size - 通过
+        ("CASE-009", 256, 32, 2, 1, 1),    # 增加batch_size - 通过
+        ("CASE-010", 32, 4, 2, 1, 1),      # 增加batch_size - 通过
+        ("CASE-011", 512, 64, 2, 1, 1),    # 增加batch_size - 通过
         
         # 相同参数但增加seq_len
-        (64, 8, 1, 2, 1),      # [CASE-012] 增加seq_len - 通过
-        (128, 16, 1, 2, 1),    # [CASE-013] 增加seq_len - 通过
-        (256, 32, 1, 2, 1),    # [CASE-014] 增加seq_len - 通过
-        (32, 4, 1, 2, 1),      # [CASE-015] 增加seq_len - 通过
-        (512, 64, 1, 2, 1),    # [CASE-016] 增加seq_len - 通过
+        ("CASE-012", 64, 8, 1, 2, 1),      # 增加seq_len - 通过
+        ("CASE-013", 128, 16, 1, 2, 1),    # 增加seq_len - 通过
+        ("CASE-014", 256, 32, 1, 2, 1),    # 增加seq_len - 通过
+        ("CASE-015", 32, 4, 1, 2, 1),      # 增加seq_len - 通过
+        ("CASE-016", 512, 64, 1, 2, 1),    # 增加seq_len - 通过
         
         # 相同参数但增加batch_size和seq_len
-        (64, 8, 2, 2, 1),      # [CASE-017] 增加batch_size和seq_len - 通过
-        (128, 16, 2, 2, 1),    # [CASE-018] 增加batch_size和seq_len - 通过
-        (256, 32, 2, 2, 1),    # [CASE-019] 增加batch_size和seq_len - 通过
-        (32, 4, 2, 2, 1),      # [CASE-020] 增加batch_size和seq_len - 通过
+        ("CASE-017", 64, 8, 2, 2, 1),      # 增加batch_size和seq_len - 通过
+        ("CASE-018", 128, 16, 2, 2, 1),    # 增加batch_size和seq_len - 通过
+        ("CASE-019", 256, 32, 2, 2, 1),    # 增加batch_size和seq_len - 通过
+        ("CASE-020", 32, 4, 2, 2, 1),      # 增加batch_size和seq_len - 通过
         
         # 多表情况 - 基于已通过测试的模式
-        (64, 8, 1, 1, 2),      # [CASE-021] 2表最简单情况 - 通过
-        
-        # 根据最新测试结果，以下用例失败，移到待测试区域
-        # (128, 16, 1, 1, 2),    # [CASE-022] 2表简单情况 - 失败
-        # (256, 32, 1, 1, 2),    # [CASE-023] 2表简单情况 - 失败
-        # (32, 4, 1, 1, 2),      # [CASE-024] 2表简单情况 - 失败
+        ("CASE-021", 64, 8, 1, 1, 2),      # 2表最简单情况 - 通过
         
         # 需要进一步测试的用例（基于通过规律扩展）
-        # 新的测试策略：基于已通过的规律，尝试更保守的参数组合
-        # 保持2表但使用更小的参数
-        (32, 4, 1, 1, 2),      # [CASE-022] 2表更小参数 - 待测试
-        (64, 8, 1, 1, 2),      # [CASE-023] 重复测试2表情况 - 待确认
-        (128, 16, 1, 1, 1),    # [CASE-024] 单表但较大参数 - 待测试
-        
-        # 尝试3表但使用最小参数
-        (32, 4, 1, 1, 3),      # [CASE-025] 3表最小参数 - 待测试
-        
-        # 保持单表但尝试不同的参数比例
-        (64, 4, 1, 1, 1),      # [CASE-026] 不同比例参数 - 待测试
-        (128, 8, 1, 1, 1),     # [CASE-027] 不同比例参数 - 待测试
-        (256, 16, 1, 1, 1),    # [CASE-028] 不同比例参数 - 待测试
-        
-        # 保持简单配置但增加batch_size
-        (64, 8, 4, 1, 1),      # [CASE-029] 增加更大batch_size - 待测试
-        (32, 4, 4, 1, 1),      # [CASE-030] 小参数增加batch_size - 待测试
-        
-        # 保持简单配置但增加seq_len
-        (64, 8, 1, 4, 1),      # [CASE-031] 增加更大seq_len - 待测试
-        (32, 4, 1, 4, 1),      # [CASE-032] 小参数增加seq_len - 待测试
-        
-        # 一些非2的幂次但之前有成功用例
-        (100, 16, 1, 1, 1),    # [CASE-033] 原始成功用例 - 待测试
-        (100, 16, 2, 1, 1),    # [CASE-034] 增加batch_size - 待测试
-        (100, 16, 1, 2, 1),    # [CASE-035] 增加seq_len - 待测试
-        
-        # 需要进一步测试的用例（可能存在问题）
-        # (128, 16, 1, 1, 2),    # [CASE-036] 2表情况 - 可能失败
-        # (256, 32, 1, 1, 2),    # [CASE-037] 2表情况 - 可能失败
-        # (64, 8, 1, 1, 3),      # [CASE-038] 3表情况 - 可能失败
-        # (200, 8, 1, 1, 1),     # [CASE-039] 非2的幂次参数 - 可能失败
-        # (150, 24, 1, 1, 1),    # [CASE-040] 非标准参数 - 可能失败
-        # (180, 20, 1, 2, 1),    # [CASE-041] 非标准参数 - 可能失败
-        # (512, 64, 1, 1, 2),    # [CASE-042] 大参数2表 - 可能失败
-        # (512, 64, 2, 1, 1),    # [CASE-043] 较大参数增加batch_size - 可能失败
-        # (32, 4, 4, 4, 1),      # [CASE-044] 小参数但大批量 - 可能失败
-        # (512, 64, 1, 1, 3),    # [CASE-045] 大参数3表 - 可能失败
-        
-        # 注释掉之前失败的复杂用例
-        # (100, 16, 4, 2, 3),  # [CASE-101] 复杂多表情况 - 已知失败
-        # (100, 16, 4, 2, 5),  # [CASE-102] 更复杂的多表情况 - 已知失败
-        # (50, 32, 2, 5, 1),   # [CASE-103] 大序列长度情况 - 已知失败
-        # (50, 32, 2, 5, 3),   # [CASE-104] 大序列长度多表情况 - 已知失败
-        # (200, 8, 8, 3, 1),   # [CASE-105] 大batch_size情况 - 已知失败
-        # (200, 8, 8, 3, 2),   # [CASE-106] 大batch_size多表情况 - 已知失败
-        # (200, 8, 8, 3, 4),   # [CASE-107] 大batch_size复杂多表情况 - 已知失败
-        # (1000, 128, 1, 1, 1),# [CASE-108] 大规模单表情况 - 已知失败
-        # (1000, 128, 1, 1, 2),# [CASE-109] 大规模双表情况 - 已知失败
-        # (500, 64, 16, 10, 1),# [CASE-110] 大batch_size大序列长度情况 - 已知失败
-        # (500, 64, 16, 10, 3),# [CASE-111] 大batch_size大序列长度多表情况 - 已知失败
+        ("CASE-022", 32, 4, 1, 1, 2),      # 2表更小参数 - 待测试
+        ("CASE-023", 64, 8, 1, 1, 2),      # 重复测试2表情况 - 待确认
+        ("CASE-024", 128, 16, 1, 1, 1),    # 单表但较大参数 - 待测试
+        ("CASE-025", 32, 4, 1, 1, 3),      # 3表最小参数 - 待测试
+        ("CASE-026", 64, 4, 1, 1, 1),      # 不同比例参数 - 待测试
+        ("CASE-027", 128, 8, 1, 1, 1),     # 不同比例参数 - 待测试
+        ("CASE-028", 256, 16, 1, 1, 1),    # 不同比例参数 - 待测试
+        ("CASE-029", 64, 8, 4, 1, 1),      # 增加更大batch_size - 待测试
+        ("CASE-030", 32, 4, 4, 1, 1),      # 小参数增加batch_size - 待测试
+        ("CASE-031", 64, 8, 1, 4, 1),      # 增加更大seq_len - 待测试
+        ("CASE-032", 32, 4, 1, 4, 1),      # 小参数增加seq_len - 待测试
+        ("CASE-033", 100, 16, 1, 1, 1),    # 原始成功用例 - 待测试
+        ("CASE-034", 100, 16, 2, 1, 1),    # 增加batch_size - 待测试
+        ("CASE-035", 100, 16, 1, 2, 1),    # 增加seq_len - 待测试
     ]
     return test_cases
 
@@ -745,7 +689,7 @@ def print_test_summary(test_results):
     test_cases = generate_test_cases()
     case_id_map = {}
     for i, case in enumerate(test_cases):
-        case_id = f"CASE-{i+1:03d}"
+        case_id = test_cases[i][0]
         case_id_map[case] = case_id
     
     for params, success, msg in test_results:
@@ -927,16 +871,9 @@ def run_single_test_case(test_case, device_manager, device_type):
     Returns:
         tuple: (test_case_params, success, message)
     """
-    # 创建用例ID映射表
-    test_cases = generate_test_cases()
-    case_id_map = {}
-    for i, case in enumerate(test_cases):
-        case_id = f"CASE-{i+1:03d}"
-        case_id_map[case] = case_id
-    
-    num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
-    case_id = case_id_map.get(test_case, "UNKNOWN")
-    print(f"\n测试用例 [{case_id}]:")
+
+    num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case[1:]
+    print(f"\n测试用例 [{test_case[0]}]:")
     print(f"  参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
           f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}")
     
