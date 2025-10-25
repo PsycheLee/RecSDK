@@ -685,16 +685,8 @@ def print_test_summary(test_results):
         test_results: 测试结果列表
     """
     print("\n=== 测试总结 ===")
-    # 创建用例ID映射表
-    test_cases = generate_test_cases()
-    case_id_map = {}
-    for i, case in enumerate(test_cases):
-        case_id = test_cases[i][0]
-        case_id_map[case] = case_id
-    
-    for params, success, msg in test_results:
-        num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = params
-        case_id = case_id_map.get(params, "UNKNOWN")
+    for test_case, success, msg in test_results:
+        case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
         status = "✓ 通过" if success else "✗ 失败"
         print(f"[{case_id}] 参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")
         if not success:
@@ -864,16 +856,16 @@ def run_single_test_case(test_case, device_manager, device_type):
     运行单个测试用例
     
     Args:
-        test_case: 测试用例参数 (num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+        test_case: 测试用例参数 (case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
         device_manager: 设备管理器
         device_type: 设备类型
     
     Returns:
         tuple: (test_case_params, success, message)
     """
-
-    num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case[1:]
-    print(f"\n测试用例 [{test_case[0]}]:")
+    
+    case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
+    print(f"\n测试用例 [{case_id}]:")
     print(f"  参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
           f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}")
     
