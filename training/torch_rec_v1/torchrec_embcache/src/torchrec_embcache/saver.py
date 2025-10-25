@@ -24,9 +24,8 @@ _SAVE_PATH_MIN_LEN = 1
 _DIR_MODE = 0o750
 _MAX_RECURSIZE_TIMES = 500
 _MAX_LOOP_TIMES = 500
-_MAX_PATH_LEN = 4096  # 文件系统最大路径长度限制
-_MAX_PATH_LOOP_TIMES = 1000  # 路径组成部分最大数量限制
-_MAX_SINGLE_DIR_NAME_LEN = 255  # 单个目录名最大长度限制
+_MAX_PATH_LEN = 4096
+_MAX_SINGLE_DIR_NAME_LEN = 255
 
 
 class Saver:
@@ -80,8 +79,8 @@ class Saver:
                 "Possible path traversal or DoS attempt."
             )
 
-        if len(path.parts) > _MAX_PATH_LOOP_TIMES:
-            raise ValueError(f"Path has too many components: {len(path.parts)} > {_MAX_PATH_LOOP_TIMES}. "
+        if len(path.parts) > _MAX_LOOP_TIMES:
+            raise ValueError(f"Path has too many components: {len(path.parts)} > {_MAX_LOOP_TIMES}. "
 
         current = Path("/") if path.is_absolute() else Path.cwd()
 
