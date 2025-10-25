@@ -644,7 +644,8 @@ FkvState MapperBase::PutKeyValue(uint64_t key, uint64_t& value, EmbCache::NetHas
     return FkvState::FKV_FAIL;
 }
 
-void MapperBase::ExtractKeyValInBuck(EmbCache::NetHashBucket *buck, std::vector<std::pair<uint64_t, uint64_t>>& kvVec) const
+void MapperBase::ExtractKeyValInBuck(EmbCache::NetHashBucket *buck,
+                                     std::vector<std::pair<uint64_t, uint64_t>>& kvVec) const
 {
     while (buck) {
         for (size_t k = 0; k < K_KVNUMINBUCKET; k++) {

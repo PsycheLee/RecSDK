@@ -177,7 +177,7 @@ private:
                 }
                 return false;
             }
-            auto newAddress = reinterpret_cast<uint64_t>malloc(newSize);
+            auto newAddress = reinterpret_cast<uint64_t>(malloc(newSize));
             if (newAddress == 0) {
                 ock::ExternalLogger::PrintLog(ock::LogLevel::WARN, "Refill thread allocate memory failed!");
                 return false;
