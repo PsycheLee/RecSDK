@@ -76,15 +76,15 @@ public:
     std::vector<InitializerInfo> initializerInfos;
 
     AutoRefillEmbeddingMemoryPool(uint64_t bufferSize, std::vector<InitializerInfo> initInfos, uint32_t extEmbSize,
-                                  uint64_t hostVocabSize, uint32_t refillThreadNum = 1)
+                                  uint64_t hostVocabSize, uint32_t refillThreadNum)
         : extEmbeddingSize(extEmbSize),
           initializerInfos(std::move(initInfos)),
           maxBufferSize(bufferSize),
           totalLeftVocabSize(hostVocabSize),
-          numThreads(refillThreadNum)
+          numThreads(refillThreadNum),
+          itemSize(extEmbeddingSize * sizeof(float)),
+          maxExpandSize(maxBufferSize * itemSize)
     {
-        itemSize = extEmbeddingSize * sizeof(float);
-        maxExpandSize = maxBufferSize * itemSize;
         for (uint32_t i = 0; i < numThreads; i++) {
             producerThreads.emplace_back([this] { ProducerWorker(); });
         }
@@ -146,7 +146,7 @@ public:
 private:
     uint64_t maxBufferSize;
     uint64_t totalLeftVocabSize;
-    uint32_t numThreads;
+    uint32_t numThreads {1};
     std::atomic<uint64_t> currBufferSize{0};
     volatile std::atomic<bool> stop = false;
     volatile std::atomic<bool> full = false;
@@ -168,7 +168,7 @@ private:
         if (HM_UNLIKELY(currentMemoryUint.leftCapacity <= 0)) {
             /* need to expand memory */
             uint64_t maxSize = std::min(maxExpandSize, totalLeftVocabSize * itemSize);
-            uint64_t newSize = currentMemoryUint.capacity
+            uint64_t newSize = (currentMemoryUint.capacity != 0)
                                    ? std::min(currentMemoryUint.capacity * dynamicExpandRatio, maxSize)
                                    : itemSize;
             if (newSize == 0) {
@@ -177,7 +177,7 @@ private:
                 }
                 return false;
             }
-            auto newAddress = (uint64_t)malloc(newSize);
+            auto newAddress = reinterpret_cast<uint64_t>malloc(newSize);
             if (newAddress == 0) {
                 ock::ExternalLogger::PrintLog(ock::LogLevel::WARN, "Refill thread allocate memory failed!");
                 return false;
@@ -250,7 +250,7 @@ public:
         MapperBase::UnInitialize();
     }
 
-    FkvState Remove(uint64_t key)
+    FkvState Remove(uint64_t key) override
     {
         return MapperBase::Remove(key, [&](uint64_t value) {
             emExpendMemInfoPtr->GetValueToBeRecycled(value);
