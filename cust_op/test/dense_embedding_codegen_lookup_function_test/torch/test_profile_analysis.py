@@ -628,75 +628,75 @@ def generate_test_cases():
     test_cases = [
         # (num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
         # 已通过测试的2的幂次参数组合
-        (64, 8, 1, 1, 1),      # 小规模2的幂次
-        (128, 16, 1, 1, 1),    # 2的幂次，最简单情况
-        (256, 32, 1, 1, 1),    # 更大的2的幂次
-        (512, 64, 1, 1, 1),    # 更大的2的幂次
-        (32, 4, 1, 1, 1),      # 更小的2的幂次
-        (1024, 128, 1, 1, 1),  # 更大的2的幂次
+        (64, 8, 1, 1, 1),      # [CASE-001] 小规模2的幂次
+        (128, 16, 1, 1, 1),    # [CASE-002] 2的幂次，最简单情况
+        (256, 32, 1, 1, 1),    # [CASE-003] 更大的2的幂次
+        (512, 64, 1, 1, 1),    # [CASE-004] 更大的2的幂次
+        (32, 4, 1, 1, 1),      # [CASE-005] 更小的2的幂次
+        (1024, 128, 1, 1, 1),  # [CASE-006] 更大的2的幂次
         
         # 相同参数但增加batch_size
-        (64, 8, 2, 1, 1),      # 增加batch_size
-        (128, 16, 2, 1, 1),    # 增加batch_size
-        (256, 32, 2, 1, 1),    # 增加batch_size
-        (32, 4, 2, 1, 1),      # 增加batch_size
-        (512, 64, 2, 1, 1),    # 增加batch_size
+        (64, 8, 2, 1, 1),      # [CASE-007] 增加batch_size
+        (128, 16, 2, 1, 1),    # [CASE-008] 增加batch_size
+        (256, 32, 2, 1, 1),    # [CASE-009] 增加batch_size
+        (32, 4, 2, 1, 1),      # [CASE-010] 增加batch_size
+        (512, 64, 2, 1, 1),    # [CASE-011] 增加batch_size
         
         # 相同参数但增加seq_len
-        (64, 8, 1, 2, 1),      # 增加seq_len
-        (128, 16, 1, 2, 1),    # 增加seq_len
-        (256, 32, 1, 2, 1),    # 增加seq_len
-        (32, 4, 1, 2, 1),      # 增加seq_len
-        (512, 64, 1, 2, 1),    # 增加seq_len
+        (64, 8, 1, 2, 1),      # [CASE-012] 增加seq_len
+        (128, 16, 1, 2, 1),    # [CASE-013] 增加seq_len
+        (256, 32, 1, 2, 1),    # [CASE-014] 增加seq_len
+        (32, 4, 1, 2, 1),      # [CASE-015] 增加seq_len
+        (512, 64, 1, 2, 1),    # [CASE-016] 增加seq_len
         
         # 相同参数但增加batch_size和seq_len
-        (64, 8, 2, 2, 1),      # 增加batch_size和seq_len
-        (128, 16, 2, 2, 1),    # 增加batch_size和seq_len
-        (256, 32, 2, 2, 1),    # 增加batch_size和seq_len
-        (32, 4, 2, 2, 1),      # 增加batch_size和seq_len
+        (64, 8, 2, 2, 1),      # [CASE-017] 增加batch_size和seq_len
+        (128, 16, 2, 2, 1),    # [CASE-018] 增加batch_size和seq_len
+        (256, 32, 2, 2, 1),    # [CASE-019] 增加batch_size和seq_len
+        (32, 4, 2, 2, 1),      # [CASE-020] 增加batch_size和seq_len
         
         # 多表情况 - 基于已通过测试的模式
-        (64, 8, 1, 1, 2),      # 2表最简单情况
-        (128, 16, 1, 1, 2),    # 2表简单情况
-        (256, 32, 1, 1, 2),    # 2表简单情况
-        (32, 4, 1, 1, 2),      # 2表简单情况
+        (64, 8, 1, 1, 2),      # [CASE-021] 2表最简单情况
+        (128, 16, 1, 1, 2),    # [CASE-022] 2表简单情况
+        (256, 32, 1, 1, 2),    # [CASE-023] 2表简单情况
+        (32, 4, 1, 1, 2),      # [CASE-024] 2表简单情况
         
         # 相同参数但增加batch_size
-        (64, 8, 2, 1, 2),      # 2表增加batch_size
-        (128, 16, 2, 1, 2),    # 2表增加batch_size
-        (256, 32, 2, 1, 2),    # 2表增加batch_size
+        (64, 8, 2, 1, 2),      # [CASE-025] 2表增加batch_size
+        (128, 16, 2, 1, 2),    # [CASE-026] 2表增加batch_size
+        (256, 32, 2, 1, 2),    # [CASE-027] 2表增加batch_size
         
         # 相同参数但增加seq_len
-        (64, 8, 1, 2, 2),      # 2表增加seq_len
-        (128, 16, 1, 2, 2),    # 2表增加seq_len
-        (256, 32, 1, 2, 2),    # 2表增加seq_len
+        (64, 8, 1, 2, 2),      # [CASE-028] 2表增加seq_len
+        (128, 16, 1, 2, 2),    # [CASE-029] 2表增加seq_len
+        (256, 32, 1, 2, 2),    # [CASE-030] 2表增加seq_len
         
         # 3表情况 - 基于已通过测试的模式
-        (64, 8, 1, 1, 3),      # 3表情况
-        (128, 16, 1, 1, 3),    # 3表情况
-        (32, 4, 1, 1, 3),      # 3表情况
+        (64, 8, 1, 1, 3),      # [CASE-031] 3表情况
+        (128, 16, 1, 1, 3),    # [CASE-032] 3表情况
+        (32, 4, 1, 1, 3),      # [CASE-033] 3表情况
         
         # 一些非2的幂次但通过测试的参数
-        (100, 16, 1, 1, 1),    # 原始成功用例
-        (100, 16, 2, 1, 1),    # 增加batch_size
-        (100, 16, 1, 2, 1),    # 增加seq_len
-        (100, 16, 2, 2, 1),    # 增加batch_size和seq_len
-        (100, 16, 1, 1, 2),    # 2表情况
-        (100, 16, 2, 1, 2),    # 2表增加batch_size
-        (100, 16, 1, 2, 2),    # 2表增加seq_len
+        (100, 16, 1, 1, 1),    # [CASE-034] 原始成功用例
+        (100, 16, 2, 1, 1),    # [CASE-035] 增加batch_size
+        (100, 16, 1, 2, 1),    # [CASE-036] 增加seq_len
+        (100, 16, 2, 2, 1),    # [CASE-037] 增加batch_size和seq_len
+        (100, 16, 1, 1, 2),    # [CASE-038] 2表情况
+        (100, 16, 2, 1, 2),    # [CASE-039] 2表增加batch_size
+        (100, 16, 1, 2, 2),    # [CASE-040] 2表增加seq_len
         
         # 注释掉之前失败的复杂用例
-        # (100, 16, 4, 2, 3),
-        # (100, 16, 4, 2, 5),
-        # (50, 32, 2, 5, 1),
-        # (50, 32, 2, 5, 3),
-        # (200, 8, 8, 3, 1),
-        # (200, 8, 8, 3, 2),
-        # (200, 8, 8, 3, 4),
-        # (1000, 128, 1, 1, 1),
-        # (1000, 128, 1, 1, 2),
-        # (500, 64, 16, 10, 1),
-        # (500, 64, 16, 10, 3),
+        # (100, 16, 4, 2, 3),  # [CASE-101] 复杂多表情况
+        # (100, 16, 4, 2, 5),  # [CASE-102] 更复杂的多表情况
+        # (50, 32, 2, 5, 1),   # [CASE-103] 大序列长度情况
+        # (50, 32, 2, 5, 3),   # [CASE-104] 大序列长度多表情况
+        # (200, 8, 8, 3, 1),   # [CASE-105] 大batch_size情况
+        # (200, 8, 8, 3, 2),   # [CASE-106] 大batch_size多表情况
+        # (200, 8, 8, 3, 4),   # [CASE-107] 大batch_size复杂多表情况
+        # (1000, 128, 1, 1, 1),# [CASE-108] 大规模单表情况
+        # (1000, 128, 1, 1, 2),# [CASE-109] 大规模双表情况
+        # (500, 64, 16, 10, 1),# [CASE-110] 大batch_size大序列长度情况
+        # (500, 64, 16, 10, 3),# [CASE-111] 大batch_size大序列长度多表情况
     ]
     return test_cases
 
@@ -709,10 +709,18 @@ def print_test_summary(test_results):
         test_results: 测试结果列表
     """
     print("\n=== 测试总结 ===")
+    # 创建用例ID映射表
+    test_cases = generate_test_cases()
+    case_id_map = {}
+    for i, case in enumerate(test_cases):
+        case_id = f"CASE-{i+1:03d}"
+        case_id_map[case] = case_id
+    
     for params, success, msg in test_results:
         num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = params
+        case_id = case_id_map.get(params, "UNKNOWN")
         status = "✓ 通过" if success else "✗ 失败"
-        print(f"参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")
+        print(f"[{case_id}] 参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")
         if not success:
             print(f"  错误信息: {msg}")
 
@@ -887,8 +895,16 @@ def run_single_test_case(test_case, device_manager, device_type):
     Returns:
         tuple: (test_case_params, success, message)
     """
+    # 创建用例ID映射表
+    test_cases = generate_test_cases()
+    case_id_map = {}
+    for i, case in enumerate(test_cases):
+        case_id = f"CASE-{i+1:03d}"
+        case_id_map[case] = case_id
+    
     num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
-    print(f"\n测试用例:")
+    case_id = case_id_map.get(test_case, "UNKNOWN")
+    print(f"\n测试用例 [{case_id}]:")
     print(f"  参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
           f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}")
     
