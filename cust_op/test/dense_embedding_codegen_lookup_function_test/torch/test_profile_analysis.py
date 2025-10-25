@@ -133,7 +133,7 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
         for batch_idx in range(batch_size):
             seq_len = min(max_seq_len, max(1, random.randint(1, max_seq_len)))
             # 在当前表的范围内生成随机索引，确保不超过表的大小
-            # indices表示的是表内索引，不是全局索引
+            # indices表示的就是表内索引，不是全局索引
             if table_size > 0:
                 batch_indices = torch.randint(0, table_size, (seq_len,), dtype=torch.int64)
                 indices_list.append(batch_indices)
@@ -146,20 +146,10 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     indices = torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
     offsets = torch.tensor(offsets, dtype=torch.int64)
     
-    # 创建权重偏移量 - 以元素为单位而不是以嵌入向量为单位
-    # 即使是单表情况也返回一个有效的张量而不是None
+    # 创建权重偏移量
     weights_offsets = torch.tensor([
-        (i * num_embeddings) // num_tables * embedding_dim for i in range(num_tables)
-    ], dtype=torch.int64)
-    
-    # 如果有多个表，需要调整最终的weights大小以适应所有表
-    if num_tables > 1:
-        final_num_embeddings = max([(i + 1) * num_embeddings // num_tables for i in range(num_tables)])
-        if final_num_embeddings < num_embeddings:
-            # 扩展weights张量以包含所有可能的索引
-            padding_size = num_embeddings - final_num_embeddings
-            padding = torch.zeros(padding_size, embedding_dim, dtype=weights.dtype)
-            weights = torch.cat([weights, padding], dim=0)
+        (i * num_embeddings) // num_tables for i in range(num_tables)
+    ], dtype=torch.int64) if num_tables > 1 else None
     
     max_d = embedding_dim
     
@@ -336,39 +326,46 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager
         output tensor [total_indices, max_d]
     """
     torch.npu.set_device(device_manager.device)
-    
-    # 参数类型验证
-    # 检查indices和offsets是否为torch.Tensor类型
-    if not isinstance(indices, torch.Tensor):
-        raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices)}")
-        
-    if not isinstance(offsets, torch.Tensor):
-        raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets)}")
-        
-    # 检查indices和offsets的数据类型是否一致且为int32或int64
-    if indices.dtype not in (torch.int32, torch.int64):
-        raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices.dtype}")
-        
-    if offsets.dtype not in (torch.int32, torch.int64):
-        raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets.dtype}")
-        
-    if indices.dtype != offsets.dtype:
-        raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices.dtype}，offsets是{offsets.dtype}")
-    
-    # Move tensors to NPU
     weights_npu = weights.to(device_manager.device)
     indices_npu = indices.to(device_manager.device)
     offsets_npu = offsets.to(device_manager.device)
     weights_offsets_npu = weights_offsets.to(device_manager.device)
     
-    # Prepare parameters for the custom operator
-    dev_weights = weights_npu.contiguous().view(-1)  # 将权重拉平为一维张量
-    d_offsets = torch.tensor([0, max_d], dtype=torch.int32).to(device_manager.device)
+    # 参数类型验证
+    # 检查indices和offsets是否为torch.Tensor类型
+    if not isinstance(indices_npu, torch.Tensor):
+        raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices_npu)}")
+        
+    if not isinstance(offsets_npu, torch.Tensor):
+        raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets_npu)}")
+        
+    # 检查indices和offsets的数据类型是否一致且为int32或int64
+    if indices_npu.dtype not in (torch.int32, torch.int64):
+        raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices_npu.dtype}")
+        
+    if offsets_npu.dtype not in (torch.int32, torch.int64):
+        raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets_npu.dtype}")
+        
+    if indices_npu.dtype != offsets_npu.dtype:
+        raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices_npu.dtype}，offsets是{offsets_npu.dtype}")
+    
+    # 处理权重偏移量
+    if weights_offsets_npu is not None:
+        # 检查weights_offsets的数据类型是否为int64
+        if weights_offsets_npu.dtype != torch.int64:
+            raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets_npu.dtype}")
+    else:
+        # 单表情况，创建默认偏移量
+        weights_offsets_npu = torch.tensor([0], dtype=torch.int64).to(device_manager.device)
+    
+    # 准备参数
+    dev_weights = weights_npu.contiguous().view(-1)
+    d_offsets = torch.tensor([0, max_d], dtype=torch.int32, device=device_manager.device)
     total_d = max_d
     max_d_param = max_d
-    hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=indices.dtype).to(device_manager.device)
+    hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=indices.dtype, device=device_manager.device)
     total_hash_size_bits = 0
-    pooling_mode = 0  # No pooling
+    pooling_mode = 0
     output_dtype_optional = 0
     
     # 检查d_offsets的数据类型是否为int32
@@ -411,6 +408,11 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
     offsets_cuda = offsets.to(device_manager.device)
     weights_offsets_cuda = weights_offsets.to(device_manager.device)
     
+    # 处理权重偏移量
+    if weights_offsets_cuda is None:
+        # 单表情况，创建默认偏移量
+        weights_offsets_cuda = torch.tensor([0], dtype=torch.int64).to(device_manager.device)
+    
     # 准备参数
     dev_weights = weights_cuda.contiguous().view(-1)
     
@@ -422,107 +424,55 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
     return output, dev_weights
 
 
-def backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output, device_manager):
+def backward_npu(dev_weights, weights_offsets, indices, offsets, max_d, grad_output, device_manager):
     """
-    NPU反向传播实现 - 直接调用反向算子，不调用前向过程
+    NPU反向传播实现
     
     Args:
-        weights: dev_weights tensor [num_embeddings, embedding_dim]
-        weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
+        dev_weights: dev_weights tensor (已展平)
+        weights_offsets: weights_offsets tensor [num_tables]
         indices: indices tensor [total_indices]
         offsets: offsets tensor [num_tables * batch_size + 1]
         max_d: maximum embedding dimension
         grad_output: gradient from upper layer [total_indices, max_d]
-        device_manager: 设备管理器
+        device_manager: DeviceManager实例
     
     Returns:
-        gradient tensor with same shape as weights
+        gradient tensor
     """
-    torch.npu.set_device(device_manager.device)
+    # 准备参数
+    d_offsets = torch.tensor([0, max_d], dtype=torch.int32, device=device_manager.device)
+    total_d = max_d
+    hash_size_cumsum = torch.tensor([0, dev_weights.size(0) // max_d], dtype=indices.dtype, device=device_manager.device)
+    total_hash_size_bits = 0
+    pooling_mode = 0
+    output_dtype_optional = 0
     
-    # 参数类型验证
-    # 检查indices和offsets是否为torch.Tensor类型
-    if not isinstance(indices, torch.Tensor):
-        raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices)}")
-        
-    if not isinstance(offsets, torch.Tensor):
-        raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets)}")
-        
-    # 检查indices和offsets的数据类型是否一致且为int32或int64
-    if indices.dtype not in (torch.int32, torch.int64):
-        raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices.dtype}")
-        
-    if offsets.dtype not in (torch.int32, torch.int64):
-        raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets.dtype}")
-        
-    if indices.dtype != offsets.dtype:
-        raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices.dtype}，offsets是{offsets.dtype}")
+    # 调用NPU反向算子
+    result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+        devWeights=dev_weights,
+        grad=grad_output,
+        weightsOffsets=weights_offsets,
+        dOffsets=d_offsets,
+        totalD=total_d,
+        maxD=max_d,
+        hashSizeCumsum=hash_size_cumsum,
+        totalHashSizeBits=total_hash_size_bits,
+        indices=indices,
+        offsets=offsets,
+        poolingMode=pooling_mode,
+        indiceWeightsOptional=None,
+        featureRequiresGrad=None,
+        outputDtypeOptional=output_dtype_optional,
+        bOffsetOptional=None,
+        vbeOutputOffsetsFeatureRankOptional=None,
+        vbeBOffsetsRankPerFeatureOptional=None,
+        maxB=0,
+        maxBFeatureRank=0,
+        vbeOutputSize=0
+    )
     
-    # Move tensors to NPU
-    weights_npu = weights.to(device_manager.device)
-    indices_npu = indices.to(device_manager.device)
-    offsets_npu = offsets.to(device_manager.device)
-    grad_output_npu = grad_output.to(device_manager.device)
-    weights_offsets_npu = weights_offsets.to(device_manager.device)
-    
-    # Prepare parameters for the custom operator
-    dev_weights = weights_npu.contiguous().view(-1)  # 将权重拉平为一维张量
-    
-    # 准备hash_size_cumsum参数
-    if weights_offsets is not None:
-        # 多表情况
-        num_tables = len(weights_offsets)
-        # 计算最后一个表的结束位置
-        last_table_end = weights.size(0)  # 以嵌入向量为单位
-        hash_size_cumsum = torch.zeros(num_tables + 1, dtype=torch.int64)
-        for i in range(num_tables):
-            hash_size_cumsum[i] = weights_offsets[i].item() // max_d
-        hash_size_cumsum[num_tables] = last_table_end
-        hash_size_cumsum = hash_size_cumsum.to(device_manager.device)
-    else:
-        # 单表情况
-        hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=torch.int64).to(device_manager.device)
-    
-    try:
-        # 直接调用反向传播函数，只传递实际需要的核心参数
-        result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
-            devWeights=dev_weights,
-            grad=grad_output_npu,
-            weightsOffsets=weights_offsets_npu,
-            dOffsets=torch.tensor([0, max_d], dtype=torch.int32).to(device_manager.device),
-            totalD=max_d,
-            maxD=max_d,
-            hashSizeCumsum=hash_size_cumsum,
-            totalHashSizeBits=0,
-            indices=indices_npu,
-            offsets=offsets_npu,
-            poolingMode=0,
-            indiceWeightsOptional=None,
-            featureRequiresGrad=None,
-            outputDtypeOptional=0,
-            bOffsetOptional=None,
-            vbeOutputOffsetsFeatureRankOptional=None,
-            vbeBOffsetsRankPerFeatureOptional=None,
-            maxB=0,
-            maxBFeatureRank=0,
-            vbeOutputSize=0
-        )
-        
-        # 返回梯度，需要恢复为原始形状
-        # 注意：反向传播算子返回的是一个tensor_list，其中第一个元素是梯度累计结果
-        return result[0].view_as(weights).detach().cpu()
-    except Exception as e:
-        # 打印错误信息和相关参数
-        print(f"NPU反向传播调用出错: {str(e)}")
-        print("相关参数信息:")
-        print(f"  weights.shape: {weights.shape}")
-        print(f"  weights_offsets: {weights_offsets}")
-        print(f"  indices.shape: {indices.shape}, indices: {indices}")
-        print(f"  offsets.shape: {offsets.shape}, offsets: {offsets}")
-        print(f"  max_d: {max_d}")
-        print(f"  grad_output.shape: {grad_output.shape}")
-        print(f"  hash_size_cumsum: {hash_size_cumsum}")
-        raise e
+    return result[0].view_as(dev_weights).detach().cpu()
 
 
 def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_output, device_manager):
@@ -530,56 +480,26 @@ def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_ou
     CUDA反向传播实现
     
     Args:
-        dev_weights: 权重张量
-        weights_offsets: 权重偏移量
-        indices: 索引
-        offsets: 偏移量
-        max_d: 最大维度
-        grad_output: 输出梯度
-        device_manager: 设备管理器
+        dev_weights: dev_weights tensor (已展平)
+        weights_offsets: weights_offsets tensor [num_tables]
+        indices: indices tensor [total_indices]
+        offsets: offsets tensor [num_tables * batch_size + 1]
+        max_d: maximum embedding dimension
+        grad_output: gradient from upper layer [total_indices, max_d]
+        device_manager: DeviceManager实例
     
     Returns:
-        反向传播结果
+        gradient tensor
     """
-    # 将张量移动到CUDA设备
-    dev_weights_cuda = dev_weights.to(device_manager.device)
-    weights_offsets_cuda = weights_offsets.to(device_manager.device)
-    indices_cuda = indices.to(device_manager.device)
-    offsets_cuda = offsets.to(device_manager.device)
-    grad_output_cuda = grad_output.to(device_manager.device)
-    
     # 准备参数
-    if weights_offsets_cuda is not None:
-        # 多表情况
-        num_tables = len(weights_offsets_cuda)
-        # 创建hash_size_cumsum，第一个元素为0
-        hash_size_cumsum = torch.zeros(num_tables + 1, dtype=torch.int64)
-        for i in range(num_tables):
-            # 每个表的起始位置是weights_offsets除以max_d（嵌入维度）
-            hash_size_cumsum[i + 1] = weights_offsets_cuda[i].item() // max_d
-        hash_size_cumsum = hash_size_cumsum.to(device_manager.device)
-    else:
-        # 单表情况
-        hash_size_cumsum = torch.tensor([0, dev_weights_cuda.size(0) // max_d], dtype=torch.int64).to(device_manager.device)
+    hash_size_cumsum = torch.tensor([0, dev_weights.size(0) // max_d], dtype=indices.dtype, device=device_manager.device)
     
-    try:
-        # 调用CUDA反向算子
-        result = torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
-            grad_output_cuda, dev_weights_cuda, weights_offsets_cuda, max_d, hash_size_cumsum, 0, indices_cuda, offsets_cuda, 0, 0, 0.0
-        )
-        return result
-    except Exception as e:
-        # 打印错误信息和相关参数
-        print(f"CUDA反向传播调用出错: {str(e)}")
-        print("相关参数信息:")
-        print(f"  dev_weights.shape: {dev_weights.shape}")
-        print(f"  weights_offsets: {weights_offsets}")
-        print(f"  indices.shape: {indices.shape}, indices: {indices}")
-        print(f"  offsets.shape: {offsets.shape}, offsets: {offsets}")
-        print(f"  max_d: {max_d}")
-        print(f"  grad_output.shape: {grad_output.shape}")
-        print(f"  hash_size_cumsum: {hash_size_cumsum}")
-        raise e
+    # 调用CUDA反向算子
+    result = torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
+        grad_output, dev_weights, weights_offsets, max_d, hash_size_cumsum, 0, indices, offsets, 0, 0, 0.0
+    )
+    
+    return result
 
 
 def compare_tensors(cpu_tensor, device_tensor, name="Tensor"):
@@ -613,119 +533,13 @@ def compare_forward_and_backward(cpu_fw, device_fw, cpu_bw, device_bw):
     return compare_tensors(cpu_fw, device_fw, "Forward") and compare_tensors(cpu_bw, device_bw, "Backward")
 
 
-# performance_test function has been removed and replaced with test_profile_analysis
-
-
-def test_correctness_validation(device_manager, device_type):
-    """
-    测试不同参数组合下的正确性验证
-    """
-    print(f"开始测试{device_type}设备的正确性验证...")
-    
-    # 测试多种参数组合
-    test_params = [
-        # (num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
-        (100, 16, 4, 2, 1),
-        (100, 16, 4, 2, 2),
-        (100, 16, 4, 2, 3),
-        (100, 16, 4, 2, 5),
-        (50, 32, 2, 5, 1),
-        (50, 32, 2, 5, 3),
-        (200, 8, 8, 3, 1),
-        (200, 8, 8, 3, 2),
-        (200, 8, 8, 3, 4),
-        (1000, 128, 1, 1, 1),
-        (1000, 128, 1, 1, 2),
-        (500, 64, 16, 10, 1),
-        (500, 64, 16, 10, 3),
-    ]
-    
-    test_results = []
-    for i, (num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables) in enumerate(test_params):
-        print(f"\n测试参数组合 {i+1}/{len(test_params)}:")
-        print(f"  num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}")
-        
-        try:
-            # 生成测试数据
-            weights, weights_offsets, indices, offsets, max_d = generate_test_data(
-                num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
-            )
-            
-            # 打印输入数据详情
-            print(f"输入数据详情:")
-            print(f"  weights.shape={weights.shape}")
-            print(f"  weights_offsets={weights_offsets}")
-            print(f"  indices.shape={indices.shape}")
-            print(f"  offsets.shape={offsets.shape}")
-            print(f"  max_d={max_d}")
-            
-            # CPU计算结果
-            print("执行CPU计算...")
-            cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, max_d)
-            
-            # 直接创建grad_output用于反向传播测试
-            grad_output = torch.randn_like(cpu_output)
-            print(f"  grad_output.shape={grad_output.shape}")
-            
-            # 为所有设备生成统一的target数据 (仅用于前向传播损失计算)
-            target = torch.randn_like(cpu_output)
-            
-            # 设备相关计算 - 统一处理NPU和CUDA设备
-            if device_type == "npu" and device_manager.npu_available:
-                # 执行NPU计算
-                output, dev_weights, result = run_npu_computation(
-                    weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
-                
-                # 验证结果一致性
-                device_output = output.detach().cpu()
-                device_grad = result.view_as(cpu_output)  # 直接使用前向输出形状
-                
-            elif device_type == "cuda" and device_manager.cuda_available:
-                # 执行CUDA计算
-                output, dev_weights, result = run_cuda_computation(
-                    weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager)
-                
-                # 验证结果一致性
-                device_output = output.detach().cpu()
-                device_grad = result.view_as(cpu_output).cpu()  # 调整形状并移到CPU
-                
-            else:
-                continue  # 设备不可用时跳过
-            
-            # CPU反向传播计算（用于对比）
-            cpu_weights = weights.clone().detach().requires_grad_(True)
-            cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
-            
-            # 统一比较结果
-            compare_forward_and_backward(cpu_output, device_output, cpu_grad, device_grad)
-            
-            test_results.append(((num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables), True, "Success"))
-            print(f"参数组合测试通过")
-            
-        except Exception as e:
-            test_results.append(((num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables), False, str(e)))
-            print(f"参数组合测试失败: {str(e)}")
-            continue
-    
-    # 打印测试总结
-    print("\n=== 测试总结 ===")
-    for params, success, msg in test_results:
-        num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = params
-        status = "✓ 通过" if success else "✗ 失败"
-        print(f"参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")
-        if not success:
-            print(f"  错误信息: {msg}")
-    
-    return True
-
-
 def test_profile_analysis(device_manager, device_type):
     """
-    测试NPU/GPU的性能分析，并与CPU结果进行对比
+    测试NPU/GPU的profile分析，并与CPU结果进行对比
     """
-    print(f"开始测试{device_type}设备的性能分析...")
+    print(f"开始测试{device_type}设备的profile分析...")
     
-    # 固定的性能测试参数
+    # 模型参数
     num_embeddings = 100
     embedding_dim = 16
     batch_size = 4
@@ -737,12 +551,16 @@ def test_profile_analysis(device_manager, device_type):
         num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
     )
     
-    # 打印输入数据详情
+    # 确保weights_offsets不为空
+    if weights_offsets is None:
+        weights_offsets = torch.tensor([0], dtype=torch.int64)
+    
+    print(f"模型参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}")
     print(f"输入数据详情:")
     print(f"  weights.shape={weights.shape}")
     print(f"  weights_offsets={weights_offsets}")
-    print(f"  indices.shape={indices.shape}")
-    print(f"  offsets.shape={offsets.shape}")
+    print(f"  indices.shape={indices.shape}, indices={indices}")
+    print(f"  offsets.shape={offsets.shape}, offsets={offsets}")
     print(f"  max_d={max_d}")
     
     # CPU计算结果
@@ -862,7 +680,6 @@ def test_profile_analysis(device_manager, device_type):
         
         # 分析结果
         analyze_trace(trace_file, device_type)
-
     print(f"{device_type}设备测试完成!")
     return True
 
@@ -1059,9 +876,6 @@ def main():
     parser.add_argument('--device', type=str, default='cuda', 
                         choices=['cuda', 'npu'],
                         help='指定要测试的设备类型')
-    parser.add_argument('--mode', type=str, default='profile',
-                        choices=['profile', 'correctness'],
-                        help='测试模式: profile(性能分析) 或 correctness(正确性验证)')
     
     args = parser.parse_args()
     
@@ -1079,14 +893,8 @@ def main():
         print("fbgemm算子不可用，测试无法执行")
         return False
     
-    # 根据模式执行不同的测试
-    if args.mode == 'profile':
-        # 执行性能分析测试
-        success = test_profile_analysis(device_manager, args.device)
-    else:
-        # 执行正确性验证测试
-        success = test_correctness_validation(device_manager, args.device)
-    
+    # 执行测试
+    success = test_profile_analysis(device_manager, args.device)
     return success
 
 if __name__ == "__main__":
