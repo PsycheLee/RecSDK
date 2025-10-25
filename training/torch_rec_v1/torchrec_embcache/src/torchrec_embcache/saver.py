@@ -20,11 +20,8 @@ from torchrec_embcache.utils import check_path, safe_makedirs
 
 SAVE_PATH_MAX_LEN = 1024
 TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"
-_SAVE_PATH_MIN_LEN = 1
 _MAX_RECURSIZE_TIMES = 500
 _MAX_LOOP_TIMES = 500
-_MAX_PATH_LEN = 4096
-_MAX_SINGLE_DIR_NAME_LEN = 255
 
 
 class Saver:
