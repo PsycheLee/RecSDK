@@ -1,4 +1,4 @@
-/* Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -99,6 +99,10 @@ namespace optiling {
         }
 
         int32_t updateType = *(attrPointer);
+        if (updateType != 0 && updateType != 1) {
+            printf("Attr update_type is not 0 or 1\n");
+            return ge::GRAPH_FAILED;
+        }
         ge::DataType inputDatatype = inputTensor1->GetDataType();
         int32_t embeddingType;
         if (inputDatatype == ge::DT_FLOAT16) {
@@ -139,6 +143,10 @@ namespace optiling {
         tiling.set_input_dim_aligned(inputDimAligned);
 
         context->SetBlockDim(BLOCK_DIM);
+        if (CheckPointer(context->GetRawTilingData(), "GetRawTilingData RawTilingData") != ge::GRAPH_SUCCESS) {
+            return ge::GRAPH_FAILED;
+        }
+
         tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
         context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
 

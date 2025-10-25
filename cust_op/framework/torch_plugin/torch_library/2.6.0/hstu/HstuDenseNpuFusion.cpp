@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -167,8 +167,7 @@ at::Tensor hstu_dense_forward_impl_npu(
     const std::string layout,
     c10::optional<at::IntArrayRef> seqOffset)
 {
-    TORCH_CHECK(layout == "normal" || layout == "jagged",
-        "The layout should be normal/jagged but got ", layout);
+    TORCH_CHECK(layout == "normal" || layout == "jagged", "The layout should be normal/jagged");
 
     check_tensor_non_empty(q, "q");
     check_tensor_non_empty(k, "k");
@@ -176,6 +175,20 @@ at::Tensor hstu_dense_forward_impl_npu(
 
     TORCH_CHECK(q.scalar_type() == at::kHalf || q.scalar_type() == at::kFloat || q.scalar_type() == at::kBFloat16,
                 "float16, float32 or bfloat16 tensor expected but got a tensor with dtype: ", q.scalar_type());
+    
+    // NPU设备校验
+    std::vector<at::Tensor> tensors = {q, k, v};
+    std::vector<std::string> names = {"q", "k", "v"};
+    
+    if (mask.has_value() && mask.value().defined()) {
+        tensors.push_back(mask.value());
+        names.push_back("mask");
+    }
+    if (attnBias.has_value() && attnBias.value().defined()) {
+        tensors.push_back(attnBias.value());
+        names.push_back("attnBias");
+    }
+    check_tensor_npu_device(tensors, names);
 
     if (layout == "normal") {
         return hstu_dense_normal_forward_impl_npu(q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale, seqOffset);
@@ -309,7 +322,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_jagged_bac
     } else {
         attnBiasGradOutput = at::Tensor();
     }
-    
+
     const char *layout = "jagged";
     EXEC_NPU_CMD(aclnnHstuDenseBackward, denseGrad, denseQ, denseK, denseV, denseMask, denseAttnBias, layout, maskType,
         maxSeqLen, realSiluScale, acSeqOffset, qGradOutput, kGradOutput, vGradOutput, attnBiasGradOutput);
@@ -334,8 +347,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     const double siluScale,
     c10::optional<at::IntArrayRef> seqOffset)
 {
-    TORCH_CHECK(layout == "normal" || layout == "jagged",
-        "The layout should be normal/jagged but got ", layout);
+    TORCH_CHECK(layout == "normal" || layout == "jagged", "The layout should be normal/jagged");
     
     check_tensor_non_empty(grad, "grad");
     check_tensor_non_empty(q, "q");
@@ -344,6 +356,21 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
 
     TORCH_CHECK(q.scalar_type() == at::kHalf || q.scalar_type() == at::kFloat || q.scalar_type() == at::kBFloat16,
                 "float16, float32 or bfloat16 tensor expected but got a tensor with dtype: ", q.scalar_type());
+    
+    // NPU设备校验
+    std::vector<at::Tensor> tensors = {q, k, v};
+    std::vector<std::string> names = {"q", "k", "v"};
+    
+    if (mask.has_value() && mask.value().defined()) {
+        tensors.push_back(mask.value());
+        names.push_back("mask");
+    }
+    if (attnBias.has_value() && attnBias.value().defined()) {
+        tensors.push_back(attnBias.value());
+        names.push_back("attnBias");
+    }
+    
+    check_tensor_npu_device(tensors, names);
 
     if (layout == "normal") {
         return hstu_dense_normal_backward_impl_npu(grad, q, k, v, mask, attnBias, maskType, maxSeqLen, siluScale,

@@ -11,6 +11,7 @@
 #include <torch/library.h>
 #include "torch/extension.h"
 #include "../common/pytorch_npu_helper.hpp"
+#include "../common/common_utils.h"
 #include "split_embedding_codegen_common_utils.h"
 #include "split_embedding_codegen_forward_unweighted.h"
 

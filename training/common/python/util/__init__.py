@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,10 +15,6 @@
 # limitations under the License.
 # ==============================================================================
 
-__all__ = ["hccl_ops",
-            "npu_ops",
-            "NPUCheckpointSaverHook",
-            "NPULossScaleOptimizer"]
+__all__ = ["hccl_ops"]
 
-from rec_sdk_common.util.tf_adapter import hccl_ops, npu_ops, NPUCheckpointSaverHook, \
-        NPULossScaleOptimizer
+from rec_sdk_common.util.tf_adapter import hccl_ops
