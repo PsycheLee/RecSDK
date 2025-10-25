@@ -76,15 +76,15 @@ public:
     std::vector<InitializerInfo> initializerInfos;
 
     AutoRefillEmbeddingMemoryPool(uint64_t bufferSize, std::vector<InitializerInfo> initInfos, uint32_t extEmbSize,
-                                  uint64_t hostVocabSize, uint32_t refillThreadNum)
+                                  uint64_t hostVocabSize, uint32_t refillThreadNum = 1)
         : extEmbeddingSize(extEmbSize),
           initializerInfos(std::move(initInfos)),
           maxBufferSize(bufferSize),
           totalLeftVocabSize(hostVocabSize),
-          numThreads(refillThreadNum),
-          itemSize(extEmbeddingSize * sizeof(float)),
-          maxExpandSize(maxBufferSize * itemSize)
+          numThreads(refillThreadNum)
     {
+        itemSize = extEmbeddingSize * sizeof(float);
+        maxExpandSize = maxBufferSize * itemSize;
         for (uint32_t i = 0; i < numThreads; i++) {
             producerThreads.emplace_back([this] { ProducerWorker(); });
         }
@@ -146,7 +146,7 @@ public:
 private:
     uint64_t maxBufferSize;
     uint64_t totalLeftVocabSize;
-    uint32_t numThreads {1};
+    uint32_t numThreads;
     std::atomic<uint64_t> currBufferSize{0};
     volatile std::atomic<bool> stop = false;
     volatile std::atomic<bool> full = false;

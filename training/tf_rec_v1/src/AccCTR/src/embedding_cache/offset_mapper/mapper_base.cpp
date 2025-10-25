@@ -382,10 +382,6 @@ FkvState MapperBase::Put(uint64_t key, uint64_t value)
 
     /* get bucket */
     auto buck = &(mSubMaps[key % gSubMapCount][key % mBucketCount]);
-    if (buck == nullptr) {
-        ock::ExternalLogger::PrintLog(ock::LogLevel::ERROR, "get bucket failed, pointers is nullptr");
-        return FkvState::FKV_FAIL;
-    }
     // Execute `Put` operation on the first bucket when not find.
     // `Put` from the first bucket to reuse the previously removed location.
     /* try 8192 times */
@@ -570,10 +566,6 @@ void MapperBase::FreeOverFlowedEntries()
 FkvState MapperBase::PutKeyValue(uint64_t key, uint64_t& value, EmbCache::NetHashBucket *buck,
     const std::function<BeforePutFuncState()>& beforePutFunc)
 {
-    if (buck == nullptr) {
-        ock::ExternalLogger::PrintLog(ock::LogLevel::ERROR, "get bucket failed, pointers is nullptr");
-        return FkvState::FKV_FAIL;
-    }
         /* try 8192 times */
     for (uint16_t i = 0; i < 8192; i++) {
         /* loop all buckets linked */
