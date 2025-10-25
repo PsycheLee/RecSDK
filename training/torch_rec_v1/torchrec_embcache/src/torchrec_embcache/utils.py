@@ -148,4 +148,4 @@ def safe_makedirs(path: str):
 
         current = current / part
         if not current.exists():
-            os.mkdir(current, mode=_DIR_MODE, exist_ok=True)
+            os.makedirs(current, mode=_DIR_MODE, exist_ok=True)
