@@ -93,7 +93,7 @@ class Saver:
         for part in path.parts[1:] if path.is_absolute() else path.parts:
             # 校验单个目录名长度
             if len(part) > _MAX_SINGLE_DIR_NAME_LEN:
-                raise ValueError(f"Directory name too long: {part}")
+                raise ValueError("Directory name too long, possible attack.")
 
             current = current / part
             if not current.exists():
