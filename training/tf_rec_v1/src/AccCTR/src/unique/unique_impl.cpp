@@ -229,8 +229,10 @@ int UniqueImpl::CheckEnhancedUniqueConf(const UniqueConf &conf)
             return H_NUM_SMALL;
         }
         if (conf.performance) {
+            // 判断是不是2的N次幂
             bool isExponentOfTwo =
-                (conf.shardingNum > 0) && ((static_cast<unsigned int>(conf.shardingNum) & static_cast<unsigned int>(conf.shardingNum - 1)) == 0); // 判断是不是2的N次幂
+                (conf.shardingNum > 0) && 
+                ((static_cast<unsigned int>(conf.shardingNum) & static_cast<unsigned int>(conf.shardingNum - 1)) == 0);
             if (!isExponentOfTwo) {
                 ExternalLogger::PrintLog(LogLevel::ERROR, "if performance is true, shardingNum must be 2^N");
                 return H_ERROR;

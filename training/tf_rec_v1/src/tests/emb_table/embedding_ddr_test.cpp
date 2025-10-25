@@ -256,8 +256,8 @@ TEST_F(EmbeddingDDRTest, TestSetOptimizerInfo)
     info.optimName = "Adam";
     info.optimParams = {"momentum", "velocity"};
     table->SetOptimizerInfo(info);
-    EXPECT_EQ(table->optimName, info.optimName);
-    EXPECT_EQ(table->optimParams, info.optimParams);
+    EXPECT_EQ(table->optimName_, info.optimName);
+    EXPECT_EQ(table->optimParams_, info.optimParams);
 }
 
 TEST_F(EmbeddingDDRTest, TestLoadKeyShouldThrowErrorWhenFileNoExist)
@@ -285,7 +285,7 @@ TEST_F(EmbeddingDDRTest, TestLoadKeyShouldLoadKeySizeEqualSaveKeySizeWhenNoError
         table->SetFileSystemPtr(savePath.str());
         table->LoadKey(savePath.str(), keys);
         EXPECT_EQ(keys.size(), keySize);
-        EXPECT_EQ(table->hostLoadOffset.size(), keySize);
+        EXPECT_EQ(table->hostLoadOffset_.size(), keySize);
     }
 }
 
@@ -304,7 +304,7 @@ TEST_F(EmbeddingDDRTest, TestLoadEmbeddingShouldEmbeddingSizeEqualSaveKeySizeWhe
         const size_t keySize = 5;
         const size_t embSize = 10;
         table->embSize_ = embSize;
-        table->hostLoadOffset = {0, 1, 2, 3, 4};
+        table->hostLoadOffset_ = {0, 1, 2, 3, 4};
         vector<vector<float>> embeddings;
         table->SetFileSystemPtr(savePath.str());
         table->LoadEmbedding(savePath.str(), embeddings);
@@ -345,7 +345,7 @@ TEST_F(EmbeddingDDRTest, TestLoadOptimizerSlotShouldOptimizerSlotsSizeEqualSavek
         const size_t keySize = 5;
         const size_t embSize = 10;
         table->embSize_ = embSize;
-        table->hostLoadOffset = {0, 1, 2, 3, 4};
+        table->hostLoadOffset_ = {0, 1, 2, 3, 4};
         vector<vector<float>> optimizerSlots;
         table->SetFileSystemPtr(savePath.str());
         table->LoadOptimizerSlot(savePath.str(), optimizerSlots);

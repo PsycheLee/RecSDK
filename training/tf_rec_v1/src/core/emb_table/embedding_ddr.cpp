@@ -28,7 +28,7 @@ EmbeddingDDR::EmbeddingDDR()
 }
 
 EmbeddingDDR::EmbeddingDDR(const EmbInfo& info, const RankInfo& rankInfo, int inSeed)
-    : EmbeddingTable(info, rankInfo, inSeed), deviceId(rankInfo.deviceId)
+    : EmbeddingTable(info, rankInfo, inSeed), deviceId_(rankInfo.deviceId)
 {
     LOG_INFO("Init DDR table:{}, devVocabSize:{}, hostVocabSize:{}.", name, devVocabSize, hostVocabSize);
 }
@@ -147,14 +147,14 @@ void EmbeddingDDR::LoadKey(const string &savePath, vector<emb_cache_key_t> &keys
         throw std::runtime_error(error.ToString());
     }
 
-    hostLoadOffset.clear();
+    hostLoadOffset_.clear();
     size_t loadKeySize = fileSize / sizeof(int64_t);
     for (size_t i = 0; i < loadKeySize; i++) {
         // 分配到不同的卡
         if (!embInfo_.isDp && buf[i] % rankSize_ != rankId_) {
             continue;
         }
-        hostLoadOffset.emplace_back(i);
+        hostLoadOffset_.emplace_back(i);
         keys.emplace_back(static_cast<emb_cache_key_t>(buf[i]));
     }
 
@@ -165,7 +165,7 @@ void EmbeddingDDR::LoadKey(const string &savePath, vector<emb_cache_key_t> &keys
 void EmbeddingDDR::LoadEmbedding(const string &savePath, vector<vector<float>> &embeddings)
 {
     // must init first
-    for (size_t i = 0; i < hostLoadOffset.size(); i++) {
+    for (size_t i = 0; i < hostLoadOffset_.size(); i++) {
         vector<float> tmp(embSize_);
         embeddings.emplace_back(tmp);
     }
@@ -178,8 +178,8 @@ void EmbeddingDDR::LoadEmbedding(const string &savePath, vector<vector<float>> &
     CheckFileSystemPtr();
     ssize_t res;
     try {
-        res = fileSystemPtr_->Read(embedStream.str(), embeddings, 0, hostLoadOffset, embSize_);
-        size_t fileSize = hostLoadOffset.size() * embSize_ * sizeof(float);
+        res = fileSystemPtr_->Read(embedStream.str(), embeddings, 0, hostLoadOffset_, embSize_);
+        size_t fileSize = hostLoadOffset_.size() * embSize_ * sizeof(float);
         CheckReadKeyFileBytes(res, ss.str(), fileSize);
     } catch (std::runtime_error& e) {
         auto error = Error(ModuleName::M_EMB_TABLE, ErrorType::IO_ERROR,
@@ -193,13 +193,13 @@ void EmbeddingDDR::LoadEmbedding(const string &savePath, vector<vector<float>> &
 
 void EmbeddingDDR::LoadOptimizerSlot(const string &savePath, vector<vector<float>> &optimizerSlots)
 {
-    if (optimParams.size() == 0) {
+    if (optimParams_.size() == 0) {
         LOG_DEBUG("Optimizer has no slot data to load, table:{}.", name);
         return;
     }
 
     // must init first
-    for (size_t i = 0; i < hostLoadOffset.size(); i++) {
+    for (size_t i = 0; i < hostLoadOffset_.size(); i++) {
         vector<float> tmp(extEmbSize_ - embSize_);
         optimizerSlots.emplace_back(tmp);
     }
@@ -209,14 +209,14 @@ void EmbeddingDDR::LoadOptimizerSlot(const string &savePath, vector<vector<float
 
     CheckFileSystemPtr();
     int64_t slotIdx = 0;
-    for (const auto &param: optimParams) {
+    for (const auto &param: optimParams_) {
         stringstream paramStream;
-        paramStream << ss.str() << "/" << optimName + "_" + param << "/slice.data";
+        paramStream << ss.str() << "/" << optimName_ + "_" + param << "/slice.data";
 
         ssize_t res;
         try {
-            res = fileSystemPtr_->Read(paramStream.str(), optimizerSlots, slotIdx, hostLoadOffset, embSize_);
-            size_t fileSize = hostLoadOffset.size() * embSize_ * sizeof(float);
+            res = fileSystemPtr_->Read(paramStream.str(), optimizerSlots, slotIdx, hostLoadOffset_, embSize_);
+            size_t fileSize = hostLoadOffset_.size() * embSize_ * sizeof(float);
             CheckReadKeyFileBytes(res, ss.str(), fileSize);
         } catch (std::runtime_error& e) {
             auto error = Error(ModuleName::M_EMB_TABLE, ErrorType::IO_ERROR,
@@ -244,7 +244,7 @@ void EmbeddingDDR::Save(const string& savePath, const int pythonBatchId, bool sa
     // Wait until SyncLatestEmbedding finish.
     LOG_INFO("Start waiting until SyncLatestEmbedding finish, table:{}.", name);
     int loopCnt = 0;
-    while (!isSyncFinish) {
+    while (!isSyncFinish_) {
         this_thread::sleep_for(1s);
         ++loopCnt;
         if (loopCnt >= MAX_WAIT_LOOP) {
@@ -287,7 +287,7 @@ void EmbeddingDDR::Save(const string& savePath, const int pythonBatchId, bool sa
 
 void EmbeddingDDR::SyncLatestEmbedding(const int pythonBatchId)
 {
-    isSyncFinish = false;
+    isSyncFinish_ = false;
 
     // 导出host记录的存在于npu的embedding
     std::vector<std::pair<uint64_t, uint64_t>> koVec;
@@ -316,14 +316,14 @@ void EmbeddingDDR::SyncLatestEmbedding(const int pythonBatchId)
             LOG_ERROR(error.ToString());
             throw runtime_error(error.ToString());
         }
-        isSyncFinish = true;
+        isSyncFinish_ = true;
         LOG_INFO("Finish SyncLatestEmbedding, empty keys, table:{}, pythonBatchId:{}.", name, pythonBatchId);
         return;
     }
 
     BatchSynchronization(pythonBatchId, swapOutKeys);
 
-    isSyncFinish = true;
+    isSyncFinish_ = true;
     LOG_INFO("Finish SyncLatestEmbedding, table:{}, pythonBatchId:{}, total swapOutKeys.size:{}.",
              name, pythonBatchId, swapOutKeys.size());
 }
@@ -418,9 +418,9 @@ void EmbeddingDDR::SaveOptimizerSlot(const string& savePath, vector<vector<float
     }
 
     size_t slotIdx = 0;
-    for (const auto &slotName: optimParams) {
+    for (const auto &slotName: optimParams_) {
         stringstream ss;
-        ss << savePath << "/" << name << "/" << optimName + "_" + slotName << "/";
+        ss << savePath << "/" << name << "/" << optimName_ + "_" + slotName << "/";
         MakeDir(ss.str());
         ss << "slice_" << rankId_ << ".data";
 
@@ -452,8 +452,8 @@ vector<int64_t> EmbeddingDDR::GetDeviceOffset()
 
 void EmbeddingDDR::SetOptimizerInfo(OptimizerInfo& optimizerInfo)
 {
-    optimName = optimizerInfo.optimName;
-    optimParams = optimizerInfo.optimParams;
+    optimName_ = optimizerInfo.optimName;
+    optimParams_ = optimizerInfo.optimParams;
 }
 
 void EmbeddingDDR::SetCacheManager(CacheManager *cm)
