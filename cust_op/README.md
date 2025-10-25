@@ -2,6 +2,7 @@
 在推荐训练中，存在部分算子无NPU实现，或已有NPU实现但性能较差，不能满足推荐训练需求。RecSDK提供了自定义算子用于支持或加速推荐模型NPU训练。其中部分自定义算子已绑定到开源API(将开源API的backend实现转发到NPU)
 ,导入RecSDK软件包后，可直接通过开源API调用到自定义算子。其余算子则需通过PTA层注册的mxrec模块进行调用。详情请参考各算子目录下的README文件。
 
+说明：本说明文档只针对Torch框架下适配的推荐算子
 
 ## 算子文件结构
 
@@ -21,7 +22,7 @@
 ## 单算子使用说明
 1.算子编译
 
-进入指定算子的功能实现目录，执行指令对算子进行编译和部署，默认编译安装Atlas A2训练系列产品AI Core类型。
+进入指定算子的功能实现目录(ascendc_op/ai_core_op/目录下)，执行指令对算子进行编译和部署，默认编译安装Atlas A2训练系列产品AI Core类型。
 ```shell
 bash run.sh
 ```
@@ -43,7 +44,7 @@ source /usr/local/Ascend/ascend-toolkit/set_env.sh
 ```
 2.算子适配层编译
 
-进入算子适配层，并进入到指定的算子目录。执行算子适配层编译。
+进入算子适配层(framework/torch_plugin/torch_library/2.6.0/目录下)，并进入到指定的算子目录。执行算子适配层编译。
 ```shell
 bash build_ops.sh
 ```
