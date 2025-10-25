@@ -149,7 +149,7 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     # 创建权重偏移量
     weights_offsets = torch.tensor([
         (i * num_embeddings) // num_tables for i in range(num_tables)
-    ], dtype=torch.int64) if num_tables > 1 else None
+    ], dtype=torch.int64) if num_tables > 1 else torch.tensor([0], dtype=torch.int64)
     
     max_d = embedding_dim
     
@@ -539,46 +539,90 @@ def test_profile_analysis(device_manager, device_type):
     """
     print(f"开始测试{device_type}设备的profile分析...")
     
-    # 模型参数
-    num_embeddings = 100
-    embedding_dim = 16
-    batch_size = 4
-    max_seq_len = 2
-    num_tables = 1
+    # 生成测试用例
+    test_cases = generate_test_cases()
     
-    # 生成测试数据
-    weights, weights_offsets, indices, offsets, max_d = generate_test_data(
-        num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
-    )
+    # 记录测试结果
+    test_results = []
     
-    # 确保weights_offsets不为空
-    if weights_offsets is None:
-        weights_offsets = torch.tensor([0], dtype=torch.int64)
+    # 遍历执行测试用例
+    for i, test_case in enumerate(test_cases):
+        print(f"\n测试用例 {i+1}/{len(test_cases)}:")
+        result = run_single_test_case(test_case, device_manager, device_type)
+        test_results.append(result)
     
-    print(f"模型参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}")
-    print(f"输入数据详情:")
-    print(f"  weights.shape={weights.shape}")
-    print(f"  weights_offsets={weights_offsets}")
-    print(f"  indices.shape={indices.shape}, indices={indices}")
-    print(f"  offsets.shape={offsets.shape}, offsets={offsets}")
-    print(f"  max_d={max_d}")
+    # 打印测试总结
+    print_test_summary(test_results)
     
-    # CPU计算结果
-    print("执行CPU计算...")
-    cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, max_d)
+    print(f"{device_type}设备测试完成!")
+    return True
+
+
+def generate_test_cases():
+    """
+    生成测试用例参数列表
     
-    # 直接创建grad_output用于反向传播测试
-    grad_output = torch.randn_like(cpu_output)
-    print(f"  grad_output.shape={grad_output.shape}")
+    Returns:
+        list: 测试用例参数列表，每个元素为(num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+    """
+    test_cases = [
+        # (num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+        (100, 16, 4, 2, 1),
+        (100, 16, 4, 2, 2),
+        (100, 16, 4, 2, 3),
+        (100, 16, 4, 2, 5),
+        (50, 32, 2, 5, 1),
+        (50, 32, 2, 5, 3),
+        (200, 8, 8, 3, 1),
+        (200, 8, 8, 3, 2),
+        (200, 8, 8, 3, 4),
+        (1000, 128, 1, 1, 1),
+        (1000, 128, 1, 1, 2),
+        (500, 64, 16, 10, 1),
+        (500, 64, 16, 10, 3),
+    ]
+    return test_cases
+
+
+def print_test_summary(test_results):
+    """
+    打印测试总结
     
-    # 为所有设备生成统一的target数据 (仅用于前向传播损失计算)
-    target = torch.randn_like(cpu_output)
+    Args:
+        test_results: 测试结果列表
+    """
+    print("\n=== 测试总结 ===")
+    for params, success, msg in test_results:
+        num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = params
+        status = "✓ 通过" if success else "✗ 失败"
+        print(f"参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")
+        if not success:
+            print(f"  错误信息: {msg}")
+
+
+def run_npu_test_case(weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager, cpu_output):
+    """
+    运行单个NPU测试用例
     
-    # 设备相关计算
-    if device_type == "npu" and device_manager.npu_available:
-        print("启用NPU性能分析模式...")
+    Args:
+        weights: 权重张量
+        weights_offsets: 权重偏移量
+        indices: 索引
+        offsets: 偏移量
+        max_d: 最大维度
+        grad_output: 输出梯度
+        target: 目标值
+        device_manager: 设备管理器
+        cpu_output: CPU计算结果
+    
+    Returns:
+        bool: 是否成功执行
+        str: 错误信息（如果有的话）
+    """
+    try:
+        print("  启用NPU性能分析模式...")
         # 预热运行
-        print("执行预热运行...")
+        print("  执行预热运行...")
         for i in range(20):
             # 执行计算
             output, dev_weights, result = run_npu_computation(
@@ -592,7 +636,7 @@ def test_profile_analysis(device_manager, device_type):
             torch.npu.synchronize()
         
         # 正式性能测试
-        print("执行正式性能测试...")
+        print("  执行正式性能测试...")
         with profile(activities=[ProfilerActivity.CPU], 
                      record_shapes=True,
                      profile_memory=True,
@@ -623,15 +667,41 @@ def test_profile_analysis(device_manager, device_type):
         # 保存性能分析结果到文件
         trace_file = "npu_trace.json"
         prof.export_chrome_trace(trace_file)
-        print(f"\nNPU性能分析追踪数据已保存到 {trace_file}")
+        print(f"\n  NPU性能分析追踪数据已保存到 {trace_file}")
         
         # 分析结果
-        analyze_trace(trace_file, device_type)
+        analyze_trace(trace_file, "npu")
         
-    elif device_type == "cuda" and device_manager.cuda_available:
-        print("启用CUDA性能分析模式...")
+        return True, "Success"
+    except Exception as e:
+        error_msg = str(e)
+        print(f"  用例测试失败: {error_msg}")
+        return False, error_msg
+
+
+def run_cuda_test_case(weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager, cpu_output):
+    """
+    运行单个CUDA测试用例
+    
+    Args:
+        weights: 权重张量
+        weights_offsets: 权重偏移量
+        indices: 索引
+        offsets: 偏移量
+        max_d: 最大维度
+        grad_output: 输出梯度
+        target: 目标值
+        device_manager: 设备管理器
+        cpu_output: CPU计算结果
+    
+    Returns:
+        bool: 是否成功执行
+        str: 错误信息（如果有的话）
+    """
+    try:
+        print("  启用CUDA性能分析模式...")
         # 预热运行
-        print("执行预热运行...")
+        print("  执行预热运行...")
         for i in range(20):
             # 执行计算
             output, dev_weights, result = run_cuda_computation(
@@ -645,7 +715,7 @@ def test_profile_analysis(device_manager, device_type):
             torch.cuda.synchronize()
         
         # 正式性能测试
-        print("执行正式性能测试...")
+        print("  执行正式性能测试...")
         with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], 
                      record_shapes=True,
                      profile_memory=True,
@@ -676,12 +746,71 @@ def test_profile_analysis(device_manager, device_type):
         # 保存性能分析结果到文件
         trace_file = "cuda_trace.json"
         prof.export_chrome_trace(trace_file)
-        print(f"\nCUDA性能分析追踪数据已保存到 {trace_file}")
+        print(f"\n  CUDA性能分析追踪数据已保存到 {trace_file}")
         
         # 分析结果
-        analyze_trace(trace_file, device_type)
-    print(f"{device_type}设备测试完成!")
-    return True
+        analyze_trace(trace_file, "cuda")
+        
+        return True, "Success"
+    except Exception as e:
+        error_msg = str(e)
+        print(f"  用例测试失败: {error_msg}")
+        return False, error_msg
+
+
+def run_single_test_case(test_case, device_manager, device_type):
+    """
+    运行单个测试用例
+    
+    Args:
+        test_case: 测试用例参数 (num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+        device_manager: 设备管理器
+        device_type: 设备类型
+    
+    Returns:
+        tuple: (test_case_params, success, message)
+    """
+    num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
+    print(f"\n测试用例:")
+    print(f"  参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
+          f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}")
+    
+    try:
+        # 生成测试数据
+        weights, weights_offsets, indices, offsets, max_d = generate_test_data(
+            num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
+        )
+        
+        print(f"  输入数据详情:")
+        print(f"    weights.shape={weights.shape}")
+        print(f"    weights_offsets={weights_offsets}")
+        print(f"    indices.shape={indices.shape}")
+        print(f"    offsets.shape={offsets.shape}")
+        print(f"    max_d={max_d}")
+        
+        # CPU计算结果
+        print("  执行CPU计算...")
+        cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, max_d)
+        
+        # 直接创建grad_output用于反向传播测试
+        grad_output = torch.randn_like(cpu_output)
+        print(f"    grad_output.shape={grad_output.shape}")
+        
+        # 为所有设备生成统一的target数据 (仅用于前向传播损失计算)
+        target = torch.randn_like(cpu_output)
+        
+        # 设备相关计算
+        if device_type == "npu" and device_manager.npu_available:
+            return (test_case, *run_npu_test_case(weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager, cpu_output))
+        elif device_type == "cuda" and device_manager.cuda_available:
+            return (test_case, *run_cuda_test_case(weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager, cpu_output))
+        else:
+            return (test_case, False, f"设备 {device_type} 不可用")
+            
+    except Exception as e:
+        error_msg = str(e)
+        print(f"  用例测试失败: {error_msg}")
+        return (test_case, False, error_msg)
 
 
 def run_npu_computation(weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager):
