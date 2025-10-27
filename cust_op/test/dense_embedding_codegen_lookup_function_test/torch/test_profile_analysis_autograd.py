@@ -412,10 +412,10 @@ def generate_test_cases():
         ("CASE-264", 512, 4, 2, 1, 256),      # num_embeddings == num_tables * 2 + batch_size
         ("CASE-265", 512, 4, 1, 2, 256),      # num_embeddings == num_tables * 2 + seq_len
         ("CASE-266", 512, 4, 2, 2, 256),      # num_embeddings == num_tables * 2 + batch_size + seq_len
-        ("CASE-267", 256, 2, 1, 1, 128),      # num_embeddings == num_tables * 2
-        ("CASE-268", 256, 2, 2, 1, 128),      # num_embeddings == num_tables * 2 + batch_size
-        ("CASE-269", 256, 2, 1, 2, 128),      # num_embeddings == num_tables * 2 + seq_len
-        ("CASE-270", 256, 2, 2, 2, 128),      # num_embeddings == num_tables * 2 + batch_size + seq_len
+        ("CASE-267", 256, 4, 1, 1, 128),      # num_embeddings == num_tables * 2 (修正embedding_dim为4的倍数)
+        ("CASE-268", 256, 4, 2, 1, 128),      # num_embeddings == num_tables * 2 + batch_size (修正embedding_dim为4的倍数)
+        ("CASE-269", 256, 4, 1, 2, 128),      # num_embeddings == num_tables * 2 + seq_len (修正embedding_dim为4的倍数)
+        ("CASE-270", 256, 4, 2, 2, 128),      # num_embeddings == num_tables * 2 + batch_size + seq_len (修正embedding_dim为4的倍数)
         
         # 更多极限值测试
         ("CASE-271", 4096, 256, 1, 1, 1024),  # 超大num_embeddings + 最大num_tables
@@ -442,14 +442,14 @@ def generate_test_cases():
         ("CASE-290", 1200, 16, 2, 2, 128),    # 中等num_embeddings + 中等num_tables + batch_size + seq_len
         
         # 特殊比例极限值测试
-        ("CASE-291", 1028, 4, 1, 1, 1024),    # num_embeddings略大于num_tables + 小embedding_dim
-        ("CASE-292", 1028, 4, 2, 1, 1024),    # num_embeddings略大于num_tables + 小embedding_dim + batch_size
-        ("CASE-293", 1028, 4, 1, 2, 1024),    # num_embeddings略大于num_tables + 小embedding_dim + seq_len
-        ("CASE-294", 1028, 4, 2, 2, 1024),    # num_embeddings略大于num_tables + 小embedding_dim + batch_size + seq_len
-        ("CASE-295", 2048, 2, 1, 1, 1024),    # 大num_embeddings + 最大num_tables + 最小embedding_dim
-        ("CASE-296", 2048, 2, 2, 1, 1024),    # 大num_embeddings + 最大num_tables + 最小embedding_dim + batch_size
-        ("CASE-297", 2048, 2, 1, 2, 1024),    # 大num_embeddings + 最大num_tables + 最小embedding_dim + seq_len
-        ("CASE-298", 2048, 2, 2, 2, 1024),    # 大num_embeddings + 最大num_tables + 最小embedding_dim + batch_size + seq_len
+        ("CASE-291", 1028, 4, 1, 1, 1024),    # num_embeddings略大于num_tables + 最小embedding_dim(4)
+        ("CASE-292", 1028, 4, 2, 1, 1024),    # num_embeddings略大于num_tables + 最小embedding_dim + batch_size
+        ("CASE-293", 1028, 4, 1, 2, 1024),    # num_embeddings略大于num_tables + 最小embedding_dim + seq_len
+        ("CASE-294", 1028, 4, 2, 2, 1024),    # num_embeddings略大于num_tables + 最小embedding_dim + batch_size + seq_len
+        ("CASE-295", 2048, 4, 1, 1, 1024),    # 大num_embeddings + 最大num_tables + 最小embedding_dim
+        ("CASE-296", 2048, 4, 2, 1, 1024),    # 大num_embeddings + 最大num_tables + 最小embedding_dim + batch_size
+        ("CASE-297", 2048, 4, 1, 2, 1024),    # 大num_embeddings + 最大num_tables + 最小embedding_dim + seq_len
+        ("CASE-298", 2048, 4, 2, 2, 1024),    # 大num_embeddings + 最大num_tables + 最小embedding_dim + batch_size + seq_len
         
         # 边界值测试
         ("CASE-299", 1025, 8, 4, 4, 1024),    # 刚好满足条件 + 大batch_size + 大seq_len
