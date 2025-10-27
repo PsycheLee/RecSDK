@@ -493,7 +493,8 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
             offsets_cuda,
             pooling_mode,
             None,
-            None
+            None,
+            weights_offsets_cuda  # weights_placements参数
         )
         return result, dev_weights
     except RuntimeError as e:
