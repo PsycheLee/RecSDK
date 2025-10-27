@@ -176,7 +176,7 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d):
     max_d_param = max_d
     hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=indices.dtype).to(DEVICE_ID)
     total_hash_size_bits = 0
-    pooling_mode = 0  # No pooling
+    pooling_mode = 2  # No pooling
     output_dtype_optional = 0
     
     # 检查d_offsets的数据类型是否为int32
