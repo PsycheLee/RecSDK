@@ -1,0 +1,476 @@
+其他备份： 
+
+c5a7077 提交（引入mixed_D参数）
+这个提交是在2025年1月8日进行的，标题为"Optimzed backward pass for ROCm devices (pt 2)"。它引入了mixed_D参数，主要变更包括：
+1.在SplitTableBatchedEmbeddingBagsCodegen和DenseTableBatchedEmbeddingBagsCodegen类中添加了self.mixed_D属性
+2.在调用底层操作时传递mixed_D参数
+3.在代码生成模板中添加了mixed_D参数
+8b02cbe 提交（移除mixed_D参数）
+这个提交是在2025年1月21日进行的，标题为"Back out Optimzed backward pass for ROCm devices (pt 2)"。正如标题所示，这是对之前提交的回退操作，移除了mixed_D参数。主要变更包括：
+1.移除了SplitTableBatchedEmbeddingBagsCodegen和DenseTableBatchedEmbeddingBagsCodegen类中的self.mixed_D属性
+2.在调用底层操作时不再传递mixed_D参数
+3.从代码生成模板中移除了mixed_D参数
+
+
+
+
+# Complete TorchRec API Summary
+
+This document provides a comprehensive overview of all public APIs exposed by the torch_rec_v1 modules.
+
+## Table of Contents
+1. [Hybrid TorchRec](#hybrid-torchrec)
+   - [Root Package](#root-package)
+   - [Sparse Module](#sparse-module)
+   - [Distributed Module](#distributed-module)
+   - [Distributed Sharding Module](#distributed-sharding-module)
+   - [Hybrid Lookup Invoke Module](#hybrid-lookup-invoke-module)
+   - [Modules](#modules)
+2. [TorchRec EmbCache](#torchrec-embcache)
+   - [Root Package](#embcache-root-package)
+   - [Sparse Module](#embcache-sparse-module)
+   - [Distributed Module](#embcache-distributed-module)
+   - [Distributed Embedding Module](#embcache-distributed-embedding-module)
+   - [Distributed Embedding Bag Module](#embcache-distributed-embedding-bag-module)
+   - [Distributed Sharding Module](#embcache-distributed-sharding-module)
+   - [Utils Module](#embcache-utils-module)
+   - [Saver Module](#embcache-saver-module)
+   - [Pybind Module](#embcache-pybind-module)
+3. [TorchRec NPU](#torchrec-npu)
+
+## Hybrid TorchRec
+
+### Root Package
+
+Exposed classes and functions from `hybrid_torchrec/__init__.py`:
+
+```python
+from hybrid_torchrec.modules.hash_embeddingbag import (
+    HashEmbeddingBagCollection,
+    HashEmbeddingBagConfig,
+    HybridHashTable,
+)
+
+__all__ = ["HashEmbeddingBagCollection", "HashEmbeddingBagConfig"]
+```
+
+### Sparse Module
+
+Exposed classes and functions from `hybrid_torchrec/sparse/__init__.py`:
+
+```python
+from hybrid_torchrec.sparse.jagged_tensor_with_count import JaggedTensorWithCount, KeyedJaggedTensorWithCount
+from hybrid_torchrec.sparse.extended_jagged_tensor import ExtendedJaggedTensor, KeyedExtendedJaggedTensor
+
+__all__ = [
+    "JaggedTensorWithCount",
+    "KeyedJaggedTensorWithCount",
+    "ExtendedJaggedTensor",
+    "KeyedExtendedJaggedTensor",
+]
+```
+
+#### JaggedTensorWithCount
+
+```python
+class JaggedTensorWithCount(ExtendedJaggedTensor):
+    """带有计数信息的JaggedTensor"""
+    
+    _fields = "_counts"
+
+    def __init__(
+        self,
+        values: torch.Tensor,
+        weights: Optional[torch.Tensor] = None,
+        lengths: Optional[torch.Tensor] = None,
+        offsets: Optional[torch.Tensor] = None,
+        counts: Optional[torch.Tensor] = None,
+    ) -> None
+```
+
+#### KeyedJaggedTensorWithCount
+
+```python
+class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount]):
+    """带有计数信息的KeyedJaggedTensor"""
+    
+    _fields = "_counts"
+
+    def __init__(
+        self,
+        keys: List[str],
+        values: torch.Tensor,
+        counts: Optional[torch.Tensor] = None,
+        weights: Optional[torch.Tensor] = None,
+        lengths: Optional[torch.Tensor] = None,
+        offsets: Optional[torch.Tensor] = None,
+        stride: Optional[int] = None,
+        stride_per_key_per_rank: Optional[List[List[int]]] = None,
+        # Below exposed to ensure torch.script-able
+        stride_per_key: Optional[List[int]] = None,
+        length_per_key: Optional[List[int]] = None,
+        lengths_offset_per_key: Optional[List[int]] = None,
+        offset_per_key: Optional[List[int]] = None,
+        index_per_key: Optional[Dict[str, int]] = None,
+        jt_dict: Optional[Dict[str, JaggedTensor]] = None,
+        inverse_indices: Optional[Tuple[List[str], torch.Tensor]] = None,
+    ) -> None
+```
+
+#### ExtendedJaggedTensor
+
+```python
+class ExtendedJaggedTensor:
+    def __init__(
+        self,
+        values: torch.Tensor,
+        extra: Optional[torch.Tensor] = None,
+        weights: Optional[torch.Tensor] = None,
+        lengths: Optional[torch.Tensor] = None,
+        offsets: Optional[torch.Tensor] = None,
+    ) -> None
+```
+
+#### KeyedExtendedJaggedTensor
+
+```python
+class KeyedExtendedJaggedTensor:
+    def __init__(
+        self,
+        keys: List[str],
+        values: torch.Tensor,
+        extra: Optional[torch.Tensor] = None,
+        weights: Optional[torch.Tensor] = None,
+        lengths: Optional[torch.Tensor] = None,
+        offsets: Optional[torch.Tensor] = None,
+        stride: Optional[int] = None,
+        stride_per_key_per_rank: Optional[List[List[int]]] = None,
+        # Below exposed to ensure torch.script-able
+        stride_per_key: Optional[List[int]] = None,
+        length_per_key: Optional[List[int]] = None,
+        lengths_offset_per_key: Optional[List[int]] = None,
+        offset_per_key: Optional[List[int]] = None,
+        index_per_key: Optional[Dict[str, int]] = None,
+        jt_dict: Optional[Dict[str, JaggedTensor]] = None,
+        inverse_indices: Optional[Tuple[List[str], torch.Tensor]] = None,
+        field_tensors: Optional[Dict[str, torch.Tensor]] = None,
+    ) -> None
+```
+
+### Distributed Module
+
+Exposed classes and functions from `hybrid_torchrec/distributed/__init__.py`:
+
+```python
+from hybrid_torchrec.distributed.hybrid_train_pipeline import HybridTrainPipelineSparseDist
+from hybrid_torchrec.distributed.sharding_plan import get_default_hybrid_sharders
+
+__all__ = ["HybridTrainPipelineSparseDist", "get_default_hybrid_sharders"]
+```
+
+#### HybridTrainPipelineSparseDist
+
+```python
+class HybridTrainPipelineSparseDist(TrainPipelineSparseDist[In, Out]):
+    """
+    This pipeline overlaps device transfer, and `ShardedModule.input_dist()` with
+    forward and backward. This helps hide the all2all latency while preserving the
+    training forward / backward ordering.
+    """
+    
+    def __init__(
+        self,
+        model: torch.nn.Module,
+        optimizer: torch.optim.Optimizer,
+        device: torch.device,
+        execute_all_batches: bool = True,
+        apply_jit: bool = False,
+        return_loss: bool = False,
+        pipe_n_batch: int = 6,
+    ) -> None
+```
+
+### Distributed Sharding Module
+
+Exposed classes and functions from `hybrid_torchrec/distributed/sharding/__init__.py`:
+(None explicitly exported)
+
+### Hybrid Lookup Invoke Module
+
+Exposed modules from `hybrid_torchrec/hybrid_lookup_invoke/__init__.py`:
+
+```python
+import hybrid_torchrec.hybrid_lookup_invoke.hybrid_lookup_adagrad as lookup_adagrad  # noqa: F401
+import hybrid_torchrec.hybrid_lookup_invoke.hybrid_lookup_adam as lookup_adam  # noqa: F401
+import hybrid_torchrec.hybrid_lookup_invoke.hybrid_lookup_sgd as lookup_sgd  # noqa: F401
+import hybrid_torchrec.hybrid_lookup_invoke.hybrid_lookup_args as lookup_args  # noqa: F401
+```
+
+### Modules
+
+No public APIs explicitly exported from `hybrid_torchrec/modules/__init__.py`.
+
+#### HashEmbeddingBagConfig
+
+```python
+class HashEmbeddingBagConfig(EmbeddingBagConfig):
+    def __init__(
+        self,
+        name: str,
+        embedding_dim: int,
+        num_embeddings: int,
+        feature_names: Optional[List[str]] = None,
+        weight_init_max: Optional[float] = None,
+        weight_init_min: Optional[float] = None,
+        num_embeddings_post_pruning: Optional[int] = None,
+        init_fn: Optional[Callable[[torch.Tensor], None]] = None,
+        data_type: DataType = DataType.FP32,
+        pooling: PoolingType = PoolingType.SUM,
+    ) -> None
+```
+
+#### HybridHashTable
+
+```python
+class HybridHashTable(torch.nn.Module):
+    def __init__(self, config: HashEmbeddingBagConfig, device: torch.device) -> None
+```
+
+#### HashEmbeddingBagCollection
+
+```python
+class HashEmbeddingBagCollection(EmbeddingBagCollectionInterface):
+    def __init__(
+        self,
+        tables: List[HashEmbeddingBagConfig],
+        is_weighted: bool = False,
+        device: Optional[torch.device] = None,
+    ) -> None
+```
+
+### Functions
+
+#### get_default_hybrid_sharders
+
+```python
+def get_default_hybrid_sharders() -> List[ModuleSharder[nn.Module]]
+```
+
+## TorchRec EmbCache
+
+### EmbCache Root Package
+
+No public APIs explicitly exported from `torchrec_embcache/__init__.py`.
+
+### EmbCache Sparse Module
+
+Exposed classes and functions from `torchrec_embcache/sparse/__init__.py`:
+
+```python
+from torchrec_embcache.sparse.jagged_tensor_with_timestamp import (
+    JaggedTensorWithTimestamp,
+    KeyedJaggedTensorWithTimestamp,
+)
+
+__all__ = [
+    JaggedTensorWithTimestamp,
+    KeyedJaggedTensorWithTimestamp,
+]
+```
+
+#### JaggedTensorWithTimestamp
+
+```python
+class JaggedTensorWithTimestamp(ExtendedJaggedTensor):
+    """带有时间戳信息的JaggedTensor"""
+    
+    _fields = "_timestamps"
+
+    def __init__(
+        self,
+        values: torch.Tensor,
+        weights: Optional[torch.Tensor] = None,
+        lengths: Optional[torch.Tensor] = None,
+        offsets: Optional[torch.Tensor] = None,
+        timestamps: Optional[torch.Tensor] = None,
+    ) -> None
+```
+
+#### KeyedJaggedTensorWithTimestamp
+
+```python
+class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithTimestamp]):
+    """带有时间戳信息的KeyedJaggedTensor"""
+    
+    _fields = "_timestamps"
+
+    def __init__(
+        self,
+        keys: List[str],
+        values: torch.Tensor,
+        timestamps: Optional[torch.Tensor] = None,
+        weights: Optional[torch.Tensor] = None,
+        lengths: Optional[torch.Tensor] = None,
+        offsets: Optional[torch.Tensor] = None,
+        stride: Optional[int] = None,
+        stride_per_key_per_rank: Optional[List[List[int]]] = None,
+        # Below exposed to ensure torch.script-able
+        stride_per_key: Optional[List[int]] = None,
+        length_per_key: Optional[List[int]] = None,
+        lengths_offset_per_key: Optional[List[int]] = None,
+        offset_per_key: Optional[List[int]] = None,
+        index_per_key: Optional[Dict[str, int]] = None,
+        jt_dict: Optional[Dict[str, JaggedTensor]] = None,
+        inverse_indices: Optional[Tuple[List[str], torch.Tensor]] = None,
+        # 为兼容重构后的基类添加extra参数
+        extra: Optional[torch.Tensor] = None,
+    ) -> None
+```
+
+### EmbCache Distributed Module
+
+Exposed classes and functions from `torchrec_embcache/distributed/__init__.py`:
+(None explicitly exported)
+
+#### Distributed Configs
+
+```python
+@dataclass
+class AdmitAndEvictConfig:
+    """
+    AdmitAndEvictConfig is a dataclass that represents an admit and evict config of a single embedding table.
+    """
+    admit_threshold: Optional[int] = _DEFAULT_ADMIT_THRESHOLD
+    not_admitted_default_value: Optional[float] = 0.0
+    evict_threshold: Optional[int] = _DEFAULT_EVICT_THRESHOLD  # unit: seconds
+    evict_step_interval: Optional[int] = 0
+
+    def is_feature_admit_enabled(self) -> bool
+    def is_feature_evict_enabled(self) -> bool
+    def is_feature_filter_enabled(self) -> bool
+```
+
+### EmbCache Distributed Embedding Module
+
+Classes from `torchrec_embcache/distributed/embedding.py`:
+
+#### EmbCacheHashTable
+
+```python
+class EmbCacheHashTable(torch.nn.Module):
+    def __init__(self, config: EmbeddingConfig, device: torch.device) -> None
+```
+
+#### EmbCacheEmbeddingCollection
+
+```python
+class EmbCacheEmbeddingCollection(EmbeddingCollection):
+    def __init__(
+        self,
+        tables: List[EmbCacheEmbeddingConfig | EmbeddingConfig],
+        world_size: int,
+        batch_size: int,
+        multi_hot_sizes: List[int],
+        need_indices: bool = False,
+        need_accumulate_offset: bool = True,
+        device: Optional[torch.device] = None,
+        embedding_optimizer_cls: Type[torch.optim.Optimizer] = torch.optim.Adagrad,
+    ) -> None
+```
+
+### EmbCache Distributed Embedding Bag Module
+
+Classes from `torchrec_embcache/distributed/embedding_bag.py`:
+
+#### EmbCacheHashTable
+
+```python
+class EmbCacheHashTable(torch.nn.Module):
+    def __init__(self, config: EmbeddingBagConfig, device: torch.device) -> None
+```
+
+#### EmbCacheEmbeddingBagCollection
+
+```python
+class EmbCacheEmbeddingBagCollection(EmbeddingBagCollection):
+    """
+    EmbeddingBagCollection represents a collection of pooled embeddings (`EmbeddingBags`).
+    """
+    def __init__(
+        self,
+        tables: List[EmbCacheEmbeddingBagConfig | EmbeddingBagConfig],
+        is_weighted: bool = False,
+        device: Optional[torch.device] = None,
+        need_indices: bool = False,
+    ) -> None
+```
+
+### EmbCache Distributed Sharding Module
+
+No public APIs explicitly exported from `torchrec_embcache/distributed/sharding/__init__.py`.
+
+### EmbCache Utils Module
+
+Utility functions from `torchrec_embcache/utils.py`:
+
+```python
+def check_str_type(string_value: str) -> None
+def check_str_type_and_len(string_value: str, min_length: int, max_length: int) -> None
+def check_path(value: str, need_exist: bool = False, is_dir: bool = False, **kwargs) -> None
+```
+
+### EmbCache Saver Module
+
+Classes from `torchrec_embcache/saver.py`:
+
+```python
+class Saver:
+    def __init__(self, rank: int = None)
+    @staticmethod
+    def is_timestamp_format(dir_name: str) -> bool
+```
+
+### EmbCache Pybind Module
+
+Classes from `torchrec_embcache/embcache_pybind.pyi`:
+
+```python
+class InitializerType(Enum):
+    LINEAR = 0
+    TRUNCATED_NORMAL = 1
+    UNIFORM = 2
+
+class AdmitAndEvictConfig:
+    admit_threshold: Optional[int]
+    not_admitted_default_value: Optional[float]
+    evict_threshold: Optional[int]
+    evict_step_interval: Optional[int]
+
+class EmbConfig:
+    table_name: str
+    initializer_type: InitializerType  # LINEAR TRUNCATED_NORMAL UNIFORM
+    emb_dim: int
+    optim_num: int
+    cache_size: int
+    weight_init_min: float = 0.0
+    weight_init_max: float = 1.0
+    weight_init_mean: float = 0.5
+    weight_init_stddev: float = 0.5
+    admit_and_evict_config: AdmitAndEvictConfig
+
+class SwapInfo:
+    swapout_keys: List[List[int]]
+    swapout_offs: torch.Tensor
+    swapin_keys: List[List[int]]
+    swapin_offs: torch.Tensor
+    batch_offs: torch.Tensor
+
+class SwapinTensor:
+    swapout_keys: List[List[int]]
+    swapin_optims: List[torch.Tensor]
+    jagged_offs: torch.Tensor
+```
+
+## TorchRec NPU
+
+The torchrec_npu directory contains patch files and build scripts but does not expose Python APIs directly.
