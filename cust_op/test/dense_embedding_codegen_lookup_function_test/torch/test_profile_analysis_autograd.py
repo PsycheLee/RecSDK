@@ -519,6 +519,90 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     
     return weights, weights_offsets, indices, offsets, max_d
 
+def lookup_cpu(dev_weights, weights_offsets, indices, offsets, max_d):
+    """
+    CPU参考实现的前向查找函数
+    
+    Args:
+        dev_weights: 权重张量
+        weights_offsets: 权重偏移量
+        indices: 索引张量
+        offsets: 偏移量张量
+        max_d: 最大维度
+    
+    Returns:
+        输出张量
+    """
+    num_tables = len(weights_offsets)
+    total_batch_size = len(offsets) - 1
+    output_size = total_batch_size * max_d
+    output = torch.zeros(output_size, dtype=torch.float32)
+    
+    for batch_idx in range(total_batch_size):
+        for table_idx in range(num_tables):
+            # 获取当前表的权重偏移
+            weight_offset = weights_offsets[table_idx]
+            
+            # 获取当前样本在表中的索引起始和结束位置
+            start = offsets[batch_idx] + table_idx * (len(offsets) - 1)
+            end = offsets[batch_idx + 1] + table_idx * (len(offsets) - 1)
+            
+            # 获取当前样本在当前表中的索引
+            table_indices = indices[start:end]
+            
+            # 计算输出位置
+            out_idx = batch_idx * max_d
+            
+            # 执行查找操作
+            for idx in table_indices:
+                embedding = dev_weights[idx + weight_offset:idx + weight_offset + max_d]
+                output[out_idx:out_idx + max_d] += embedding
+                out_idx += max_d
+    
+    return output
+
+def backward_cpu(dev_weights, weights_offsets, indices, offsets, max_d, grad_output):
+    """
+    CPU参考实现的反向传播函数
+    
+    Args:
+        dev_weights: 权重张量
+        weights_offsets: 权重偏移量
+        indices: 索引张量
+        offsets: 偏移量张量
+        max_d: 最大维度
+        grad_output: 输出梯度
+    
+    Returns:
+        权重梯度
+    """
+    grad_weights = torch.zeros_like(dev_weights)
+    num_tables = len(weights_offsets)
+    total_batch_size = len(offsets) - 1
+    
+    for batch_idx in range(total_batch_size):
+        for table_idx in range(num_tables):
+            # 获取当前表的权重偏移
+            weight_offset = weights_offsets[table_idx]
+            
+            # 获取当前样本在表中的索引起始和结束位置
+            start = offsets[batch_idx] + table_idx * (len(offsets) - 1)
+            end = offsets[batch_idx + 1] + table_idx * (len(offsets) - 1)
+            
+            # 获取当前样本在当前表中的索引
+            table_indices = indices[start:end]
+            
+            # 计算输入梯度位置
+            out_idx = batch_idx * max_d
+            
+            # 累加梯度
+            for idx in table_indices:
+                grad_weights[idx + weight_offset:idx + weight_offset + max_d] += \
+                    grad_output[out_idx:out_idx + max_d]
+                out_idx += max_d
+    
+    return grad_weights
+
 def run_single_test_case(test_case, device_manager, device_type):
     """
     运行单个测试用例
@@ -550,21 +634,8 @@ def run_single_test_case(test_case, device_manager, device_type):
         print(f"    offsets.shape={offsets.shape}")
         print(f"    max_d={max_d}")
         
-        # CPU前向传播和反向传播结果用于对比
-        cpu_model = SimpleEmbeddingModel(num_embeddings, embedding_dim, "cpu")
-        with torch.no_grad():
-            cpu_model.embedding_weights.copy_(weights)
-        cpu_model.train()
-        
-        # CPU前向传播
-        cpu_output = cpu_model(indices, offsets)
-        
-        # CPU反向传播
-        cpu_target = torch.randn_like(cpu_output)
-        cpu_loss_fn = nn.MSELoss()
-        cpu_loss = cpu_loss_fn(cpu_output, cpu_target)
-        cpu_loss.backward()
-        cpu_grad = cpu_model.embedding_weights.grad.clone()
+        # CPU前向传播结果用于对比
+        cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, max_d)
         
         # 创建设备模型
         model = SimpleEmbeddingModel(num_embeddings, embedding_dim, device_manager.device)
@@ -586,15 +657,38 @@ def run_single_test_case(test_case, device_manager, device_type):
         else:
             print("  前向传播结果验证通过")
         
+        # 创建模型
+        model = SimpleEmbeddingModel(num_embeddings, embedding_dim, device_manager.device)
+        with torch.no_grad():
+            model.embedding_weights.copy_(weights.to(device_manager.device))
+        model.train()  # 设置为训练模式
+        
+        # 确保输入在正确的设备上
+        device_indices = indices.to(device_manager.device)
+        device_offsets = offsets.to(device_manager.device)
+        
+        # 设备前向传播
+        device_output = model(device_indices, device_offsets)
+        
+        # 与CPU结果对比前向传播
+        if not torch.allclose(cpu_output.to(device_manager.device), device_output, rtol=1e-4, atol=1e-4):
+            print("  前向传播结果与CPU实现不一致!")
+            return (test_case, False, "前向传播结果与CPU实现不一致")
+        else:
+            print("  前向传播结果验证通过")
+        
+        # CPU反向传播结果用于对比
+        # 创建随机梯度输出用于反向传播
+        cpu_grad_output = torch.randn_like(cpu_output)
+        cpu_grad = backward_cpu(weights, weights_offsets, indices, offsets, max_d, cpu_grad_output)
+        
         # 设备反向传播
-        device_target = torch.randn_like(device_output)
-        device_loss_fn = nn.MSELoss()
-        device_loss = device_loss_fn(device_output, device_target)
-        device_loss.backward()
-        device_grad = model.embedding_weights.grad.clone()
+        device_grad_output = cpu_grad_output.to(device_manager.device)
+        device_output.backward(device_grad_output)
+        device_grad = model.embedding_weights.grad.clone().cpu()
         
         # 与CPU结果对比反向传播
-        if not torch.allclose(cpu_grad.to(device_manager.device), device_grad, rtol=1e-4, atol=1e-4):
+        if not torch.allclose(cpu_grad, device_grad, rtol=1e-4, atol=1e-4):
             print("  反向传播结果与CPU实现不一致!")
             return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
