@@ -19,24 +19,24 @@ torch.ops.mxrec.dense_to_jagged_backward(Tensor values, Tensor[] offsets, int ma
 dense_to_jagged_backward接口为dense_to_jagged算子的反向算子jagged_to_padded_dense接口，具体调用请参考`jagged_to_padded_dense`算子调用。
 
 #### 参数说明
-|  名称  |  类型  |  数据类型  |  数据格式  |  范围  |  备注  |
-|  ---- |  ---- |  ----  |  ----  |  ----  |  ----  |
-|  dense | 输入，Tensor | float32/int64 | [dim0, dim1, dim2] | dim0 <= std::numeric_limits<int>::max() - 1 | 仅支持三维 |
-|  offsets | 输入，Tensor[] | int32/int64 | [dim0 + 1] | dim0 + 1 <= std::numeric_limits<int>::max()<br>数值必须从0开始依次递增 | 仅支持一维 |
-|  total_L | 输入(可选)，SymInt | int | NA | 有值时必须等于offset[-1] |  |
-|  jagged_dense | dense_to_jagged_forward输出，Tensor | float32/int64 | [jagged_dim0, dim2] | NA |  |
-|  (jagged_dense, offsets) | dense_to_jagged输出，元组 | (float32/int64, int32/int64) | jagged_dense[jagged_dim0, dim2]<br>offsets即为输入的入参offsets | NA |  |
+|  名称  |  输入/输出  | 参数类型 |  数据类型  |  数据格式  |  范围  |  说明  |
+|  ---- |  ---- |  ----  |  ----  |  ----  |  ----  |  ----  |
+|  dense | 输入 | Tensor | float32/int64 | [dim0, dim1, dim2] | dim0 <= std::numeric_limits<int>::max() - 1 | 仅支持三维 |
+|  offsets | 输入 | Tensor[] | int32/int64 | [dim0 + 1] | dim0 + 1 <= std::numeric_limits<int>::max()<br>数值必须从0开始依次递增 | 仅支持一维 |
+|  total_L | 输入(可选) | SymInt | int | NA | 有值时必须等于offset[-1] | NA |
+|  jagged_dense | 输出 | Tensor | float32/int64 | [jagged_dim0, dim2] | NA | dense_to_jagged_forward输出 |
+|  (jagged_dense, offsets) | 输出 | Tuple | (float32/int64, int32/int64) | ([jagged_dim0, dim2], [dim0 + 1]) | NA | dense_to_jagged输出，offsets即为输入参数offsets |
 
 
 ### 运行算子样例
 
 一、算子编译与部署
 
-运行此样例前，请参考[RecSDK\cust_op\README.md](../../../../../README.md)中"单算子使用说明"-"1.算子编译"章节。
+算子编译部署请参考[RecSDK\cust_op\README.md](../../../../../README.md)中"单算子使用说明"-"1.算子编译"章节。
 
 二、Pytorch编译
 
-Pytorch框架适配层编译参考[RecSDK\cust_op\README.md](../../../../../README.md)中"单算子使用说明"-"2.算子适配层编译"
+Pytorch框架适配层编译请参考[RecSDK\cust_op\README.md](../../../../../README.md)中"单算子使用说明"-"2.算子适配层编译"。
 
 三、算子调用示例,以下以pytest方式调用为例
 ```
@@ -96,4 +96,4 @@ def test_dense_to_jagged(dims, types, output_size_type, is_mxrec):
         jagged_embedding = torch.ops.fbgemm.dense_to_jagged(dense_torch, [jagged_id_offset], output_size)[0]
 ```
 
-注：上诉用例为通用场景执行，更详细精度、多场景测试用例请参考源码目录`RecSDK\cust_op\test\dense_to_jagged\torch`下测试用例。
+注：上诉用例为通用场景执行，更详细精度、多场景测试用例请参考用例[`RecSDK\cust_op\test\dense_to_jagged\torch\test_dense_to_jagged.py`](../../../../../test/dense_to_jagged/torch/test_dense_to_jagged.py)。
