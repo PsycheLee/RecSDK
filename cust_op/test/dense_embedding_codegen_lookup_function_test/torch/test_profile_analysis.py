@@ -325,7 +325,8 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager
     Returns:
         output tensor [total_indices, max_d]
     """
-    torch.npu.set_device(device_manager.device)
+    # torch.npu.set_device(device_manager.device)
+    torch.cuda.set_device(device_manager.device)
     weights_npu = weights.to(device_manager.device)
     indices_npu = indices.to(device_manager.device)
     offsets_npu = offsets.to(device_manager.device)
