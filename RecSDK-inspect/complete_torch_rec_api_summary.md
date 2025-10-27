@@ -534,6 +534,20 @@ These variables are used in the build shell scripts:
    ARCH=$(uname -m)
    ```
 
+### Python Runtime Environment Variables
+
+These environment variables are used at runtime in Python code:
+
+1. **POST_INPUT_THREADS** - Controls the number of threads in the ThreadPoolExecutorSingleton for post-input processing (default: 6, max: 12)
+   ```python
+   max_threads = int(os.environ.get("POST_INPUT_THREADS", DEFAULT_POST_INPUT_THREADS))
+   ```
+
+2. **WORLD_SIZE** - Used in test files to configure the distributed training environment
+   ```python
+   WORLD_SIZE_STR = str(os.environ.get("WORLD_SIZE", "2"))
+   ```
+
 ### Python Environment
 
 The modules also depend on standard Python environment variables such as:
