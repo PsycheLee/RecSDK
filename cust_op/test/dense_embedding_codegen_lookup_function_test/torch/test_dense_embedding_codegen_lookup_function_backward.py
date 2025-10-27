@@ -222,7 +222,7 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
         for batch_idx in range(batch_size):
             seq_len = min(max_seq_len, max(1, random.randint(1, max_seq_len)))
             # 在当前表的范围内生成随机索引，确保不超过表的大小
-            # indices表示的是表内索引，不是全局索引
+            # indices表示的就是表内索引，不是全局索引
             if table_size > 0:
                 batch_indices = torch.randint(0, table_size, (seq_len,), dtype=torch.int64)
                 indices_list.append(batch_indices)
@@ -238,7 +238,7 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     # 创建权重偏移量 - 以元素为单位而不是以嵌入向量为单位
     weights_offsets = torch.tensor([
         (i * num_embeddings) // num_tables * embedding_dim for i in range(num_tables)
-    ], dtype=torch.int64) if num_tables > 1 else None
+    ], dtype=torch.int64)
     
     # 如果有多个表，需要调整最终的weights大小以适应所有表
     if num_tables > 1:
