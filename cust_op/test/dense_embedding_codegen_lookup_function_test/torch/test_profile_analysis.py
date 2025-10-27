@@ -365,7 +365,7 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager
     max_d_param = max_d
     hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=indices.dtype, device=device_manager.device)
     total_hash_size_bits = 0
-    pooling_mode = 0
+    pooling_mode = 2
     output_dtype_optional = 0
     
     # 检查d_offsets的数据类型是否为int32
@@ -442,7 +442,7 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
     
     # 调用CUDA算子
     output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
-        dev_weights, weights_offsets_cuda, max_d, indices_cuda, offsets_cuda, 0, False
+        dev_weights, weights_offsets_cuda, max_d, indices_cuda, offsets_cuda, 2, False
     )
     
     return output, dev_weights
@@ -990,7 +990,9 @@ def run_cuda_computation(weights, weights_offsets, indices, offsets, max_d, grad
         target = target.contiguous()
     
     # 前向传播 - CUDA前向算子
-    output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
+    # output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
+    output, dev_weights = lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager)
+
     # 确保output需要梯度
     output.requires_grad_(True)
     
