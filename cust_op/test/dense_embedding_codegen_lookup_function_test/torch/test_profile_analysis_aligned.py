@@ -172,7 +172,8 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
             # 在当前表的范围内生成随机索引，确保不超过表的大小
             # indices表示的就是表内索引，不是全局索引
             if table_size > 0:
-                batch_indices = torch.randint(0, table_size, (seq_len,), dtype=torch.int64)
+                # 保证索引在[0, table_size)范围内
+                batch_indices = torch.randint(0, max(1, table_size), (seq_len,), dtype=torch.int64)
                 indices_list.append(batch_indices)
                 table_total_indices += len(batch_indices)
         
@@ -465,6 +466,17 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
     dev_weights = weights_cuda.view(-1)
     dev_weights = ensure_tensor_alignment(dev_weights)
     
+    # 验证参数
+    if indices_cuda.numel() > 0 and offsets_cuda.numel() > 0:
+        # 检查索引是否在有效范围内
+        if indices_cuda.min() < 0:
+            raise ValueError(f"索引包含负数: {indices_cuda.min()}")
+        
+        # 计算最大可能的索引值
+        max_possible_index = dev_weights.size(0) // max_d
+        if indices_cuda.max() >= max_possible_index:
+            raise ValueError(f"索引超出范围: 最大索引 {indices_cuda.max()}, 最大允许值 {max_possible_index-1}")
+    
     # 调用CUDA算子 - 数据并行版本
     try:
         output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
@@ -472,11 +484,17 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
         )
         return output, dev_weights
     except RuntimeError as e:
-        if "aligned" in str(e).lower():
-            print("调用dense_embedding_nobag_codegen_forward_unweighted_cuda时出现对齐错误")
-            raise e
+        print(f"CUDA前向传播错误: {e}")
+        print("参数详情:")
+        print(f"  dev_weights.shape: {dev_weights.shape}")
+        print(f"  weights_offsets_cuda: {weights_offsets_cuda}")
+        print(f"  max_d: {max_d}")
+        if indices_cuda.numel() > 0:
+            print(f"  indices_cuda.shape: {indices_cuda.shape}, min: {indices_cuda.min()}, max: {indices_cuda.max()}")
         else:
-            raise e
+            print(f"  indices_cuda.shape: {indices_cuda.shape}")
+        print(f"  offsets_cuda: {offsets_cuda}")
+        raise e
 
 
 def backward_npu(dev_weights, weights_offsets, indices, offsets, max_d, grad_output, device_manager):
@@ -532,7 +550,7 @@ def backward_npu(dev_weights, weights_offsets, indices, offsets, max_d, grad_out
 
 def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_output, device_manager):
     """
-    CUDA反向传播实现
+    CUDA反向传播实现，使用张量对齐方案
     
     Args:
         dev_weights: dev_weights tensor (已展平)
@@ -546,17 +564,9 @@ def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_ou
     Returns:
         gradient tensor
     """
-    # 确保所有输入张量在CPU上是连续的
-    if not dev_weights.is_contiguous():
-        dev_weights = dev_weights.contiguous()
-    if not weights_offsets.is_contiguous():
-        weights_offsets = weights_offsets.contiguous()
-    if not indices.is_contiguous():
-        indices = indices.contiguous()
-    if not offsets.is_contiguous():
-        offsets = offsets.contiguous()
-    if not grad_output.is_contiguous():
-        grad_output = grad_output.contiguous()
+    # 确保所有输入张量在CPU上是连续的并满足对齐要求
+    dev_weights, weights_offsets, indices, offsets, grad_output = ensure_all_tensors_aligned(
+        dev_weights, weights_offsets, indices, offsets, grad_output)
     
     # 将张量移动到CUDA设备
     dev_weights_cuda = dev_weights.to(device_manager.device)
@@ -565,31 +575,45 @@ def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_ou
     offsets_cuda = offsets.to(device_manager.device)
     grad_output_cuda = grad_output.to(device_manager.device)
     
-    # 确保所有CUDA张量是连续的
-    if not dev_weights_cuda.is_contiguous():
-        dev_weights_cuda = dev_weights_cuda.contiguous()
-    if not weights_offsets_cuda.is_contiguous():
-        weights_offsets_cuda = weights_offsets_cuda.contiguous()
-    if not indices_cuda.is_contiguous():
-        indices_cuda = indices_cuda.contiguous()
-    if not offsets_cuda.is_contiguous():
-        offsets_cuda = offsets_cuda.contiguous()
-    if not grad_output_cuda.is_contiguous():
-        grad_output_cuda = grad_output_cuda.contiguous()
+    # 确保所有CUDA张量是连续的并满足对齐要求
+    dev_weights_cuda, weights_offsets_cuda, indices_cuda, offsets_cuda, grad_output_cuda = ensure_all_tensors_aligned(
+        dev_weights_cuda, weights_offsets_cuda, indices_cuda, offsets_cuda, grad_output_cuda)
     
     # 准备参数
     hash_size_cumsum = torch.tensor([0, dev_weights_cuda.size(0) // max_d], dtype=indices.dtype, device=device_manager.device)
+    hash_size_cumsum = ensure_tensor_alignment(hash_size_cumsum)
     
-    # 确保hash_size_cumsum是连续的
-    if not hash_size_cumsum.is_contiguous():
-        hash_size_cumsum = hash_size_cumsum.contiguous()
+    # 验证参数
+    if indices_cuda.numel() > 0:
+        # 检查索引是否在有效范围内
+        if indices_cuda.min() < 0:
+            raise ValueError(f"反向传播索引包含负数: {indices_cuda.min()}")
+        
+        # 计算最大可能的索引值
+        max_possible_index = dev_weights_cuda.size(0) // max_d
+        if indices_cuda.max() >= max_possible_index:
+            raise ValueError(f"反向传播索引超出范围: 最大索引 {indices_cuda.max()}, 最大允许值 {max_possible_index-1}")
     
     # 调用CUDA反向算子
-    result = torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
-        grad_output_cuda, dev_weights_cuda, weights_offsets_cuda, max_d, hash_size_cumsum, 0, indices_cuda, offsets_cuda, 0, 0, 0.0
-    )
-    
-    return result
+    try:
+        result = torch.ops.fbgemm.split_embedding_nobag_backward_codegen_dense_unweighted_exact_cuda(
+            grad_output_cuda, dev_weights_cuda, weights_offsets_cuda, max_d, hash_size_cumsum, 0, indices_cuda, offsets_cuda, 0, 0, 0.0
+        )
+        return result
+    except RuntimeError as e:
+        print(f"CUDA反向传播错误: {e}")
+        print("参数详情:")
+        print(f"  grad_output_cuda.shape: {grad_output_cuda.shape}")
+        print(f"  dev_weights_cuda.shape: {dev_weights_cuda.shape}")
+        print(f"  weights_offsets_cuda: {weights_offsets_cuda}")
+        print(f"  max_d: {max_d}")
+        print(f"  hash_size_cumsum: {hash_size_cumsum}")
+        if indices_cuda.numel() > 0:
+            print(f"  indices_cuda.shape: {indices_cuda.shape}, min: {indices_cuda.min()}, max: {indices_cuda.max()}")
+        else:
+            print(f"  indices_cuda.shape: {indices_cuda.shape}")
+        print(f"  offsets_cuda: {offsets_cuda}")
+        raise e
 
 
 def compare_tensors(cpu_tensor, device_tensor, name="Tensor"):
