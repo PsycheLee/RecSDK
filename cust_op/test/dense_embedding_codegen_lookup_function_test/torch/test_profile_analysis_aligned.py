@@ -389,7 +389,7 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager
 
 def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager):
     """
-    CUDA前向传播实现
+    CUDA前向传播实现，使用张量对齐方案
     
     Args:
         weights: dev_weights tensor [num_embeddings, embedding_dim]
@@ -404,15 +404,9 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
     """
     torch.cuda.set_device(device_manager.device)
     
-    # 确保所有输入张量在CPU上是连续的
-    if not weights.is_contiguous():
-        weights = weights.contiguous()
-    if not indices.is_contiguous():
-        indices = indices.contiguous()
-    if not offsets.is_contiguous():
-        offsets = offsets.contiguous()
-    if weights_offsets is not None and not weights_offsets.is_contiguous():
-        weights_offsets = weights_offsets.contiguous()
+    # 确保所有输入张量在CPU上是连续的并满足对齐要求
+    weights, indices, offsets, weights_offsets = ensure_all_tensors_aligned(
+        weights, indices, offsets, weights_offsets)
     
     # 将张量移动到CUDA设备
     weights_cuda = weights.to(device_manager.device)
@@ -424,28 +418,72 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
     if weights_offsets_cuda is None:
         # 单表情况，创建默认偏移量
         weights_offsets_cuda = torch.tensor([0], dtype=torch.int64, device=device_manager.device)
+        weights_offsets_cuda = ensure_tensor_alignment(weights_offsets_cuda)
     
-    # 确保所有CUDA张量是连续的
-    if not weights_cuda.is_contiguous():
-        weights_cuda = weights_cuda.contiguous()
-    if not indices_cuda.is_contiguous():
-        indices_cuda = indices_cuda.contiguous()
-    if not offsets_cuda.is_contiguous():
-        offsets_cuda = offsets_cuda.contiguous()
-    if not weights_offsets_cuda.is_contiguous():
-        weights_offsets_cuda = weights_offsets_cuda.contiguous()
+    # 确保所有CUDA张量是连续的并满足对齐要求
+    weights_cuda, indices_cuda, offsets_cuda, weights_offsets_cuda = ensure_all_tensors_aligned(
+        weights_cuda, indices_cuda, offsets_cuda, weights_offsets_cuda)
     
     # 准备参数，确保dev_weights是连续的
     dev_weights = weights_cuda.view(-1)
-    if not dev_weights.is_contiguous():
-        dev_weights = dev_weights.contiguous()
+    dev_weights = ensure_tensor_alignment(dev_weights)
     
-    # 调用CUDA算子
-    output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
-        dev_weights, weights_offsets_cuda, max_d, indices_cuda, offsets_cuda, 0, False
-    )
+    # 准备其他参数并确保对齐
+    D_offsets = torch.tensor([0, max_d], dtype=torch.int32, device=device_manager.device)
+    D_offsets = ensure_tensor_alignment(D_offsets)
     
-    return output, dev_weights
+    total_D = max_d
+    max_D = max_d
+    hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=indices.dtype, device=device_manager.device)
+    hash_size_cumsum = ensure_tensor_alignment(hash_size_cumsum)
+    total_hash_size_bits = 0
+    pooling_mode = 0
+    
+    # 确保所有参数都对齐
+    D_offsets, hash_size_cumsum = ensure_all_tensors_aligned(D_offsets, hash_size_cumsum)
+    
+    # 调用CUDA算子 - 尝试直接调用模型并行版本
+    try:
+        result = torch.ops.fbgemm.split_embedding_codegen_forward_unweighted_cuda(
+            dev_weights, 
+            weights_offsets_cuda, 
+            D_offsets, 
+            total_D,
+            max_D,
+            hash_size_cumsum,
+            total_hash_size_bits,
+            indices_cuda,
+            offsets_cuda,
+            pooling_mode,
+            None,
+            None
+        )
+        return result, dev_weights
+    except RuntimeError as e:
+        if "aligned" in str(e).lower():
+            print("调用split_embedding_codegen_forward_unweighted_cuda时出现对齐错误，尝试使用默认路径")
+            # 准备参数，确保所有参数满足要求
+            d_offsets = torch.tensor([0, max_d], dtype=torch.int32, device=device_manager.device)
+            d_offsets = ensure_tensor_alignment(d_offsets)
+            
+            total_d = max_d
+            max_d_param = max_d
+            hash_size_cumsum_default = torch.tensor([0, weights.size(0)], dtype=indices.dtype, device=device_manager.device)
+            hash_size_cumsum_default = ensure_tensor_alignment(hash_size_cumsum_default)
+            total_hash_size_bits = 0
+            pooling_mode = 0
+            output_dtype_optional = 0
+            
+            # 调用默认路径
+            output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
+                dev_weights, weights_offsets_cuda, d_offsets, total_d, max_d_param,
+                hash_size_cumsum_default, total_hash_size_bits, indices_cuda,
+                offsets_cuda, pooling_mode, None, None, output_dtype_optional,
+                None, None, None, 0, 0, 0
+            )
+            return output, dev_weights
+        else:
+            raise e
 
 
 def backward_npu(dev_weights, weights_offsets, indices, offsets, max_d, grad_output, device_manager):
@@ -960,7 +998,7 @@ def run_npu_computation(weights, weights_offsets, indices, offsets, max_d, grad_
 
 def run_cuda_computation(weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager):
     """
-    在CUDA上执行前向和反向传播计算
+    在CUDA上执行前向和反向传播计算，使用张量对齐方案
     
     Args:
         weights: 权重张量
@@ -975,19 +1013,9 @@ def run_cuda_computation(weights, weights_offsets, indices, offsets, max_d, grad
     Returns:
         output, dev_weights, result: 前向输出、设备权重和反向结果
     """
-    # 确保所有输入张量在CPU上是连续的
-    if not weights.is_contiguous():
-        weights = weights.contiguous()
-    if not indices.is_contiguous():
-        indices = indices.contiguous()
-    if not offsets.is_contiguous():
-        offsets = offsets.contiguous()
-    if weights_offsets is not None and not weights_offsets.is_contiguous():
-        weights_offsets = weights_offsets.contiguous()
-    if not grad_output.is_contiguous():
-        grad_output = grad_output.contiguous()
-    if not target.is_contiguous():
-        target = target.contiguous()
+    # 确保所有输入张量在CPU上是连续的并满足对齐要求
+    weights, indices, offsets, weights_offsets, grad_output, target = ensure_all_tensors_aligned(
+        weights, indices, offsets, weights_offsets, grad_output, target)
     
     # 前向传播 - CUDA前向算子
     output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
@@ -996,8 +1024,7 @@ def run_cuda_computation(weights, weights_offsets, indices, offsets, max_d, grad
     
     # 计算损失（仅用于前向传播测试，不用于反向传播）
     target_cuda = target.to(device_manager.device)
-    if not target_cuda.is_contiguous():
-        target_cuda = target_cuda.contiguous()
+    target_cuda, = ensure_all_tensors_aligned(target_cuda)
         
     loss_fn = nn.MSELoss()
     loss = loss_fn(output, target_cuda)
@@ -1005,20 +1032,16 @@ def run_cuda_computation(weights, weights_offsets, indices, offsets, max_d, grad
     # 反向传播 - CUDA反向算子
     # 使用直接创建的grad_output而不是自动微分计算得到的梯度
     grad_output_cuda = grad_output.to(device_manager.device)
-    if not grad_output_cuda.is_contiguous():
-        grad_output_cuda = grad_output_cuda.contiguous()
+    grad_output_cuda, = ensure_all_tensors_aligned(grad_output_cuda)
         
     weights_offsets_cuda = weights_offsets.to(device_manager.device)
-    if not weights_offsets_cuda.is_contiguous():
-        weights_offsets_cuda = weights_offsets_cuda.contiguous()
+    weights_offsets_cuda, = ensure_all_tensors_aligned(weights_offsets_cuda)
         
     indices_cuda = indices.to(device_manager.device)
-    if not indices_cuda.is_contiguous():
-        indices_cuda = indices_cuda.contiguous()
+    indices_cuda, = ensure_all_tensors_aligned(indices_cuda)
         
     offsets_cuda = offsets.to(device_manager.device)
-    if not offsets_cuda.is_contiguous():
-        offsets_cuda = offsets_cuda.contiguous()
+    offsets_cuda, = ensure_all_tensors_aligned(offsets_cuda)
         
     result = backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
     
