@@ -550,13 +550,55 @@ def run_single_test_case(test_case, device_manager, device_type):
         print(f"    offsets.shape={offsets.shape}")
         print(f"    max_d={max_d}")
         
-        # 创建模型
+        # CPU前向传播和反向传播结果用于对比
+        cpu_model = SimpleEmbeddingModel(num_embeddings, embedding_dim, "cpu")
+        with torch.no_grad():
+            cpu_model.embedding_weights.copy_(weights)
+        cpu_model.train()
+        
+        # CPU前向传播
+        cpu_output = cpu_model(indices, offsets)
+        
+        # CPU反向传播
+        cpu_target = torch.randn_like(cpu_output)
+        cpu_loss_fn = nn.MSELoss()
+        cpu_loss = cpu_loss_fn(cpu_output, cpu_target)
+        cpu_loss.backward()
+        cpu_grad = cpu_model.embedding_weights.grad.clone()
+        
+        # 创建设备模型
         model = SimpleEmbeddingModel(num_embeddings, embedding_dim, device_manager.device)
+        with torch.no_grad():
+            model.embedding_weights.copy_(weights.to(device_manager.device))
         model.train()  # 设置为训练模式
         
         # 确保输入在正确的设备上
-        indices = indices.to(device_manager.device)
-        offsets = offsets.to(device_manager.device)
+        device_indices = indices.to(device_manager.device)
+        device_offsets = offsets.to(device_manager.device)
+        
+        # 设备前向传播
+        device_output = model(device_indices, device_offsets)
+        
+        # 与CPU结果对比前向传播
+        if not torch.allclose(cpu_output.to(device_manager.device), device_output, rtol=1e-4, atol=1e-4):
+            print("  前向传播结果与CPU实现不一致!")
+            return (test_case, False, "前向传播结果与CPU实现不一致")
+        else:
+            print("  前向传播结果验证通过")
+        
+        # 设备反向传播
+        device_target = torch.randn_like(device_output)
+        device_loss_fn = nn.MSELoss()
+        device_loss = device_loss_fn(device_output, device_target)
+        device_loss.backward()
+        device_grad = model.embedding_weights.grad.clone()
+        
+        # 与CPU结果对比反向传播
+        if not torch.allclose(cpu_grad.to(device_manager.device), device_grad, rtol=1e-4, atol=1e-4):
+            print("  反向传播结果与CPU实现不一致!")
+            return (test_case, False, "反向传播结果与CPU实现不一致")
+        else:
+            print("  反向传播结果验证通过")
         
         # 启用性能分析模式
         print("启用性能分析模式...")
