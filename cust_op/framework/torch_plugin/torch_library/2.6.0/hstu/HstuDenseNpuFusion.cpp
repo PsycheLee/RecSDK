@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -180,11 +180,11 @@ at::Tensor hstu_dense_forward_impl_npu(
     std::vector<at::Tensor> tensors = {q, k, v};
     std::vector<std::string> names = {"q", "k", "v"};
     
-    if (mask.has_value()) {
+    if (mask.has_value() && mask.value().defined()) {
         tensors.push_back(mask.value());
         names.push_back("mask");
     }
-    if (attnBias.has_value()) {
+    if (attnBias.has_value() && attnBias.value().defined()) {
         tensors.push_back(attnBias.value());
         names.push_back("attnBias");
     }
@@ -361,11 +361,11 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     std::vector<at::Tensor> tensors = {q, k, v};
     std::vector<std::string> names = {"q", "k", "v"};
     
-    if (mask.has_value()) {
+    if (mask.has_value() && mask.value().defined()) {
         tensors.push_back(mask.value());
         names.push_back("mask");
     }
-    if (attnBias.has_value()) {
+    if (attnBias.has_value() && attnBias.value().defined()) {
         tensors.push_back(attnBias.value());
         names.push_back("attnBias");
     }
