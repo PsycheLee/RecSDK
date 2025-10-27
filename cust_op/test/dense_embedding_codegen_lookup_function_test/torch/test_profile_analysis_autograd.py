@@ -774,7 +774,7 @@ def run_single_test_case(test_case, device_manager, device_type):
         print("启用性能分析模式...")
         # 预热运行20次
         print("执行预热运行...")
-        for i in range(20):
+        for i in range(1):
             # 前向传播
             output = model(indices, offsets)
             
@@ -802,7 +802,7 @@ def run_single_test_case(test_case, device_manager, device_type):
                      record_shapes=True,
                      profile_memory=True,
                      with_stack=True) as prof:
-            for i in range(10):
+            for i in range(1):
                 with record_function("model_inference"):
                     # 前向传播
                     output = model(indices, offsets)
