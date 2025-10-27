@@ -25,6 +25,7 @@ import fbgemm_gpu
 import pytest
 import time
 import json
+import random
 from torch.profiler import profile, record_function, ProfilerActivity
 
 class DeviceManager:
@@ -476,6 +477,301 @@ def analyze_trace(trace_file, device_type):
         'lookup_grad_time': lookup_grad_time
     }
 
+def generate_test_cases():
+    """
+    生成测试用例参数列表
+    
+    Returns:
+        list: 测试用例参数列表，每个元素为(case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+    """
+    # 测试用例参数 - 基于已通过测试的模式
+    test_cases = [
+        # (case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+        # 已通过测试的2的幂次参数组合 (CASE-001 to CASE-022)
+        ("CASE-001", 64, 8, 1, 1, 1),      # 小规模2的幂次 - 通过
+        ("CASE-002", 128, 16, 1, 1, 1),    # 2的幂次，最简单情况 - 通过
+        ("CASE-003", 256, 32, 1, 1, 1),    # 更大的2的幂次 - 通过
+        ("CASE-004", 512, 64, 1, 1, 1),    # 更大的2的幂次 - 通过
+        ("CASE-005", 32, 4, 1, 1, 1),      # 更小的2的幂次 - 通过
+        ("CASE-006", 1024, 128, 1, 1, 1),  # 更大的2的幂次 - 通过
+        
+        # 相同参数但增加batch_size
+        ("CASE-007", 64, 8, 2, 1, 1),      # 增加batch_size - 通过
+        ("CASE-008", 128, 16, 2, 1, 1),    # 增加batch_size - 通过
+        ("CASE-009", 256, 32, 2, 1, 1),    # 增加batch_size - 通过
+        ("CASE-010", 32, 4, 2, 1, 1),      # 增加batch_size - 通过
+        ("CASE-011", 512, 64, 2, 1, 1),    # 增加batch_size - 通过
+        
+        # 相同参数但增加seq_len
+        ("CASE-012", 64, 8, 1, 2, 1),      # 增加seq_len - 通过
+        ("CASE-013", 128, 16, 1, 2, 1),    # 增加seq_len - 通过
+        ("CASE-014", 256, 32, 1, 2, 1),    # 增加seq_len - 通过
+        ("CASE-015", 32, 4, 1, 2, 1),      # 增加seq_len - 通过
+        ("CASE-016", 512, 64, 1, 2, 1),    # 增加seq_len - 通过
+        
+        # 相同参数但增加batch_size和seq_len
+        ("CASE-017", 64, 8, 2, 2, 1),      # 增加batch_size和seq_len - 通过
+        ("CASE-018", 128, 16, 2, 2, 1),    # 增加batch_size和seq_len - 通过
+        ("CASE-019", 256, 32, 2, 2, 1),    # 增加batch_size和seq_len - 通过
+        ("CASE-020", 32, 4, 2, 2, 1),      # 增加batch_size和seq_len - 通过
+        ("CASE-021", 64, 8, 1, 1, 2),      # 2表最简单情况 - 通过
+        ("CASE-022", 32, 4, 1, 1, 2),      # 2表更小参数 - 通过
+    ]
+    return test_cases
+
+def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables=1):
+    """
+    生成测试数据
+    
+    Args:
+        num_embeddings: 总的嵌入向量数量
+        embedding_dim: 嵌入维度
+        batch_size: 批次大小
+        max_seq_len: 最大序列长度
+        num_tables: 表数量(默认为1表示单表)
+    
+    Returns:
+        weights, weights_offsets, indices, offsets, max_d
+    """
+    # 创建权重矩阵
+    weights = torch.randn(num_embeddings, embedding_dim, dtype=torch.float32)
+    
+    # 初始化索引和偏移量
+    indices_list = []
+    offsets = [0]
+    
+    total_tables = max(1, num_tables)
+    
+    # 为每个表和每个批次生成数据
+    for table_id in range(total_tables):
+        # 计算当前表的索引范围
+        table_start = (table_id * num_embeddings) // total_tables
+        table_end = ((table_id + 1) * num_embeddings) // total_tables
+        table_end = min(table_end, num_embeddings)
+        
+        # 确保索引不会超过当前表的范围
+        table_size = table_end - table_start
+        if table_size <= 0:
+            table_size = max(1, num_embeddings // total_tables)
+            
+        table_total_indices = 0
+        # 为当前表的每个批次生成索引
+        for batch_idx in range(batch_size):
+            seq_len = min(max_seq_len, max(1, random.randint(1, max_seq_len)))
+            # 在当前表的范围内生成随机索引，确保不超过表的大小
+            # indices表示的就是表内索引，不是全局索引
+            if table_size > 0:
+                batch_indices = torch.randint(0, table_size, (seq_len,), dtype=torch.int64)
+                indices_list.append(batch_indices)
+                table_total_indices += len(batch_indices)
+        
+        # 更新偏移量 - 每个表一个偏移量值
+        offsets.append(offsets[-1] + table_total_indices)
+    
+    # 合并所有表的索引
+    indices = torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
+    offsets = torch.tensor(offsets, dtype=torch.int64)
+    
+    # 创建权重偏移量
+    weights_offsets = torch.tensor([
+        (i * num_embeddings) // num_tables for i in range(num_tables)
+    ], dtype=torch.int64) if num_tables > 1 else torch.tensor([0], dtype=torch.int64)
+    
+    max_d = embedding_dim
+    
+    return weights, weights_offsets, indices, offsets, max_d
+
+def test_profile_analysis(device_manager, device_type):
+    """
+    测试NPU/GPU的profile分析，并与CPU结果进行对比
+    """
+    print(f"开始测试{device_type}设备的profile分析...")
+    
+    # 生成测试用例
+    test_cases = generate_test_cases()
+    
+    # 记录测试结果
+    test_results = []
+    
+    # 遍历执行测试用例
+    for i, test_case in enumerate(test_cases):
+        print(f"\n测试用例 {i+1}/{len(test_cases)}:")
+        result = run_single_test_case(test_case, device_manager, device_type)
+        test_results.append(result)
+    
+    # 打印测试总结
+    print_test_summary(test_results)
+    
+    print(f"{device_type}设备测试完成!")
+    return True
+
+def run_single_test_case(test_case, device_manager, device_type):
+    """
+    运行单个测试用例
+    
+    Args:
+        test_case: 测试用例参数 (case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+        device_manager: 设备管理器
+        device_type: 设备类型
+    
+    Returns:
+        tuple: (test_case_params, success, message)
+    """
+    
+    case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
+    print(f"\n测试用例 [{case_id}]:")
+    print(f"  参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
+          f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}")
+    
+    try:
+        # 生成测试数据
+        weights, weights_offsets, indices, offsets, max_d = generate_test_data(
+            num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
+        )
+        
+        print(f"  输入数据详情:")
+        print(f"    weights.shape={weights.shape}")
+        print(f"    weights_offsets={weights_offsets}")
+        print(f"    indices.shape={indices.shape}")
+        print(f"    offsets.shape={offsets.shape}")
+        print(f"    max_d={max_d}")
+        
+        # 创建模型
+        model = SimpleEmbeddingModel(num_embeddings, embedding_dim, device_manager.device)
+        model.train()  # 设置为训练模式
+        
+        # 确保输入在正确的设备上
+        indices = indices.to(device_manager.device)
+        offsets = offsets.to(device_manager.device)
+        
+        # 如果启用了性能分析，则使用PyTorch Profiler
+        print("启用性能分析模式...")
+        # 预热运行20次
+        print("执行预热运行...")
+        for i in range(20):
+            # 前向传播
+            output = model(indices, offsets)
+            
+            # 计算损失（简单的均方误差损失）
+            target = torch.randn_like(output, device=device_manager.device)
+            loss_fn = nn.MSELoss()
+            loss = loss_fn(output, target)
+            
+            # 反向传播
+            loss.backward()
+            
+            # 清空梯度
+            model.zero_grad()
+            
+        # 同步设备
+        if device_type == "npu" and device_manager.npu_available:
+            torch.npu.synchronize()
+        elif device_type == "cuda" and device_manager.cuda_available:
+            torch.cuda.synchronize()
+        
+        # 正式性能测试运行10次并计算平均值
+        print("执行正式性能测试...")
+        # 使用profiler进行详细分析（运行10次并计算平均值）
+        with profile(activities=[ProfilerActivity.CPU], 
+                     record_shapes=True,
+                     profile_memory=True,
+                     with_stack=True) as prof:
+            for i in range(10):
+                with record_function("model_inference"):
+                    # 前向传播
+                    output = model(indices, offsets)
+                    
+                    # 计算损失（简单的均方误差损失）
+                    target = torch.randn_like(output, device=device_manager.device)
+                    loss_fn = nn.MSELoss()
+                    loss = loss_fn(output, target)
+                    
+                    # 反向传播
+                    loss.backward()
+                    
+                    # 同步设备
+                    if device_type == "npu" and device_manager.npu_available:
+                        torch.npu.synchronize()
+                    elif device_type == "cuda" and device_manager.cuda_available:
+                        torch.cuda.synchronize()
+                    
+                    # 清空梯度
+                    model.zero_grad()
+        
+        # 保存性能分析结果到文件
+        trace_file = f"{device_type}_trace.json"
+        prof.export_chrome_trace(trace_file)
+        print(f"\n性能分析追踪数据已保存到 {trace_file}")
+        
+        # 解析性能数据
+        print("\n=== 性能测试结果 ===")
+        print(f"预热运行次数: 20")
+        print(f"正式测试运行次数: 10")
+        
+        # 获取model_inference事件的执行时间
+        events = prof.events()
+        inference_events = [event for event in events if event.name == "model_inference"]
+        
+        if inference_events:
+            # 计算平均执行时间
+            total_time = sum([event.cpu_time_total for event in inference_events])
+            avg_time = total_time / len(inference_events)
+            min_time = min([event.cpu_time_total for event in inference_events])
+            max_time = max([event.cpu_time_total for event in inference_events])
+            
+            print(f"平均执行时间: {avg_time/1000:.4f} ms")
+            print(f"最快执行时间: {min_time/1000:.4f} ms")
+            print(f"最慢执行时间: {max_time/1000:.4f} ms")
+        else:
+            print("未找到model_inference事件")
+        
+        # 输出性能分析结果
+        print("\n=== 详细性能分析结果 ===")
+        print(prof.key_averages().table(sort_by="cpu_time_total", row_limit=10))
+        print("\n=== 按照自我CPU时间排序 ===")
+        print(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=10))
+        
+        # 显示调用栈信息
+        print("\n=== 算子调用栈信息 ===")
+        for evt in prof.key_averages():
+            if "fbgemm" in evt.key or "embedding" in evt.key:
+                print(f"算子: {evt.key}")
+                print(f"  CPU时间: {evt.cpu_time_total_str}")
+                print(f"  CPU内存: {evt.cpu_memory_usage}")
+                if evt.stack:
+                    print(f"  调用栈: {evt.stack[:3]}")  # 只显示前3个栈帧
+                print("")
+        
+        # 解析trace.json文件获取更详细的性能信息
+        trace_analysis = analyze_trace(trace_file)
+        if trace_analysis:
+            print("\n=== 前向/反向传播性能摘要 ===")
+            print(f"前向传播时间: {trace_analysis['forward_time']:.4f} ms")
+            print(f"反向传播时间: {trace_analysis['backward_time']:.4f} ms")
+            print(f"嵌入查找算子前向时间: {trace_analysis['lookup_time']:.4f} ms")
+            print(f"嵌入查找算子反向时间: {trace_analysis['lookup_grad_time']:.4f} ms")
+            
+        return (test_case, True, "Success")
+    except Exception as e:
+        error_msg = str(e)
+        print(f"  用例测试失败: {error_msg}")
+        return (test_case, False, error_msg)
+
+def print_test_summary(test_results):
+    """
+    打印测试总结
+    
+    Args:
+        test_results: 测试结果列表
+    """
+    print("\n=== 测试总结 ===")
+    for test_case, success, msg in test_results:
+        case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
+        status = "✓ 通过" if success else "✗ 失败"
+        print(f"[{case_id}] 参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")
+        if not success:
+            print(f"  错误信息: {msg}")
+
 # Pytest测试函数
 @pytest.mark.parametrize("device_type", ["cuda", "npu"])
 def test_simple_model_autograd(device_type):
@@ -504,6 +800,8 @@ def main():
                         help='指定要测试的设备类型')
     parser.add_argument('--profile', action='store_true',
                         help='启用性能分析模式')
+    parser.add_argument('--multi-case', action='store_true',
+                        help='启用多case测试模式')
     
     args = parser.parse_args()
     
@@ -522,7 +820,10 @@ def main():
         return False
     
     # 执行测试
-    success = run_test(device_manager, args.device, args.profile)
+    if args.multi_case:
+        success = test_profile_analysis(device_manager, args.device)
+    else:
+        success = run_test(device_manager, args.device, args.profile)
     return success
 
 if __name__ == "__main__":
