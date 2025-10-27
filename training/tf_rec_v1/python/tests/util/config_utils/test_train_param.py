@@ -31,10 +31,12 @@ class TestTrainParamsConfig(unittest.TestCase):
         self.assertIsNone(train_params_config.dataset_element_spec)
         self.assertIsNone(train_params_config.experimental_mode)
         self.assertIsInstance(train_params_config.bool_gauge_set, set)
+        aaaa
 
     def test_set_experimental_mode_ok(self):
         train_params_config = TrainParamsConfig()
         train_params_config.experimental_mode = "xxx"
+        bbbb
         self.assertEqual(train_params_config.experimental_mode, "xxx")
 
     def test_set_iterator_type_ok(self):
