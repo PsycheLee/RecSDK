@@ -21,6 +21,8 @@ import sysconfig
 import torch
 import pytest
 import fbgemm_gpu
+import os
+import numpy as np
 
 # 配置日志格式，包含文件名、函数名和行号
 logging.basicConfig(
@@ -274,22 +276,58 @@ def test_dense_embedding_codegen_lookup_function_backward(num_embeddings, embedd
     logger.info(f"测试参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
                 f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}")
     
-    # 调用CPU版本
-    cpu_grad = backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output)
+    try:
+        # 调用CPU版本
+        cpu_grad = backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output)
+        
+        # 调用NPU版本
+        npu_grad = backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output)
+        
+        # 验证输出形状一致
+        if cpu_grad.shape != npu_grad.shape:
+            logger.error(f"输出形状不匹配: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}")
+            # 保存失败的测试数据
+            save_failed_test_data(weights, weights_offsets, indices, offsets, grad_output, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+            raise AssertionError(f"输出形状不匹配: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}")
+        
+        # 验证输出结果一致
+        if not torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
+            logger.error("CPU和NPU输出不一致")
+            # 保存失败的测试数据
+            save_failed_test_data(weights, weights_offsets, indices, offsets, grad_output, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+            raise AssertionError("CPU和NPU输出不一致")
+        
+        logger.info("✓ 参数化测试通过")
+    except Exception as e:
+        # 保存失败的测试数据
+        save_failed_test_data(weights, weights_offsets, indices, offsets, grad_output, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+        raise e
+
+
+def save_failed_test_data(weights, weights_offsets, indices, offsets, grad_output, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables):
+    """
+    保存失败的测试数据为numpy格式
+    """
+    # 创建保存目录
+    save_dir = "failed_test_data"
+    if not os.path.exists(save_dir):
+        os.makedirs(save_dir)
     
-    # 调用NPU版本
-    npu_grad = backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output)
+    # 生成文件名
+    filename_prefix = f"failed_test_{num_embeddings}_{embedding_dim}_{batch_size}_{max_seq_len}_{num_tables}"
     
-    # 验证输出形状一致
-    if cpu_grad.shape != npu_grad.shape:
-        logger.error(f"输出形状不匹配: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}")
-        raise AssertionError(f"输出形状不匹配: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}")
+    # 保存各个张量为numpy格式
+    np.save(os.path.join(save_dir, f"{filename_prefix}_weights.npy"), weights.detach().cpu().numpy())
+    if weights_offsets is not None:
+        np.save(os.path.join(save_dir, f"{filename_prefix}_weights_offsets.npy"), weights_offsets.detach().cpu().numpy())
+    else:
+        # 保存一个空数组表示None
+        np.save(os.path.join(save_dir, f"{filename_prefix}_weights_offsets.npy"), np.array([]))
+    np.save(os.path.join(save_dir, f"{filename_prefix}_indices.npy"), indices.detach().cpu().numpy())
+    np.save(os.path.join(save_dir, f"{filename_prefix}_offsets.npy"), offsets.detach().cpu().numpy())
+    np.save(os.path.join(save_dir, f"{filename_prefix}_grad_output.npy"), grad_output.detach().cpu().numpy())
     
-    # 验证输出结果一致
-    if not torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
-        raise AssertionError("CPU和NPU输出不一致")
-    
-    logger.info("✓ 参数化测试通过")
+    logger.info(f"失败的测试数据已保存到 {save_dir} 目录下")
 
 test_cases = [
         # (case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
