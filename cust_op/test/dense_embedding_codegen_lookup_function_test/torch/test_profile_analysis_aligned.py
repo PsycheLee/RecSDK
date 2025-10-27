@@ -465,61 +465,16 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
     dev_weights = weights_cuda.view(-1)
     dev_weights = ensure_tensor_alignment(dev_weights)
     
-    # 准备其他参数并确保对齐
-    D_offsets = torch.tensor([0, max_d], dtype=torch.int32, device=device_manager.device)
-    D_offsets = ensure_tensor_alignment(D_offsets)
-    
-    total_D = max_d
-    max_D = max_d
-    hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=indices.dtype, device=device_manager.device)
-    hash_size_cumsum = ensure_tensor_alignment(hash_size_cumsum)
-    total_hash_size_bits = 0
-    pooling_mode = 0
-    
-    # 确保所有参数都对齐
-    D_offsets, hash_size_cumsum = ensure_all_tensors_aligned(D_offsets, hash_size_cumsum)
-    
-    # 调用CUDA算子 - 尝试直接调用模型并行版本
+    # 调用CUDA算子 - 数据并行版本
     try:
-        result = torch.ops.fbgemm.split_embedding_codegen_forward_unweighted_cuda(
-            dev_weights, 
-            weights_offsets_cuda, 
-            D_offsets, 
-            total_D,
-            max_D,
-            hash_size_cumsum,
-            total_hash_size_bits,
-            indices_cuda,
-            offsets_cuda,
-            pooling_mode,
-            None,
-            None,
-            weights_offsets_cuda  # weights_placements参数
+        output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
+            dev_weights, weights_offsets_cuda, max_d, indices_cuda, offsets_cuda, 0, False
         )
-        return result, dev_weights
+        return output, dev_weights
     except RuntimeError as e:
         if "aligned" in str(e).lower():
-            print("调用split_embedding_codegen_forward_unweighted_cuda时出现对齐错误，尝试使用默认路径")
-            # 准备参数，确保所有参数满足要求
-            d_offsets = torch.tensor([0, max_d], dtype=torch.int32, device=device_manager.device)
-            d_offsets = ensure_tensor_alignment(d_offsets)
-            
-            total_d = max_d
-            max_d_param = max_d
-            hash_size_cumsum_default = torch.tensor([0, weights.size(0)], dtype=indices.dtype, device=device_manager.device)
-            hash_size_cumsum_default = ensure_tensor_alignment(hash_size_cumsum_default)
-            total_hash_size_bits = 0
-            pooling_mode = 0
-            output_dtype_optional = 0
-            
-            # 调用默认路径
-            output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
-                dev_weights, weights_offsets_cuda, d_offsets, total_d, max_d_param,
-                hash_size_cumsum_default, total_hash_size_bits, indices_cuda,
-                offsets_cuda, pooling_mode, None, None, output_dtype_optional,
-                None, None, None, 0, 0, 0
-            )
-            return output, dev_weights
+            print("调用dense_embedding_nobag_codegen_forward_unweighted_cuda时出现对齐错误")
+            raise e
         else:
             raise e
 
