@@ -543,29 +543,98 @@ These environment variables are used at runtime in Python code:
    max_threads = int(os.environ.get("POST_INPUT_THREADS", DEFAULT_POST_INPUT_THREADS))
    ```
 
-2. **WORLD_SIZE** - Used in test files to configure the distributed training environment
+2. **INPUT_DIST_THREADS** - Controls the number of threads for input distribution processing
+   ```python
+   max_threads = int(os.environ.get("INPUT_DIST_THREADS", DEFAULT_INPUT_DIST_THREADS))
+   ```
+
+3. **ENABLE_PARALLEL_GLOBAL_UNIQUE** - Enables parallel global unique processing
+   ```python
+   use_parallel = os.getenv("ENABLE_PARALLEL_GLOBAL_UNIQUE", "0") == "1"
+   ```
+
+4. **WORLD_SIZE** - Used in test files to configure the distributed training environment
    ```python
    WORLD_SIZE_STR = str(os.environ.get("WORLD_SIZE", "2"))
    ```
 
-3. **MASTER_ADDR** - Used in distributed training to specify the master address
+5. **MASTER_ADDR** - Used in distributed training to specify the master address
    ```python
    os.environ["MASTER_ADDR"] = "127.0.0.1"
    ```
 
-4. **MASTER_PORT** - Used in distributed training to specify the master port
+6. **MASTER_PORT** - Used in distributed training to specify the master port
    ```python
    os.environ["MASTER_PORT"] = "6001"
    ```
 
-5. **GLOO_SOCKET_IFNAME** - Used in distributed training to specify the network interface
+7. **GLOO_SOCKET_IFNAME** - Used in distributed training to specify the network interface
    ```python
    os.environ["GLOO_SOCKET_IFNAME"] = "lo"
    ```
 
-6. **LOCAL_RANK** - Used in distributed training to specify the local rank
+8. **LOCAL_RANK** - Used in distributed training to specify the local rank
    ```python
    os.environ["LOCAL_RANK"] = "0"
+   ```
+
+9. **EMBCACHE_SIZE_ON_DEVICE_MEM** - Controls the size of embedding cache on device memory
+   ```python
+   embcache_size_on_device_mem = int(os.getenv("EMBCACHE_SIZE_ON_DEVICE_MEM", "17179869184"))
+   ```
+
+10. **DO_EC_LOCAL_UNIQUE** - Controls local unique processing for embedding cache
+    ```python
+    self._do_unique = os.environ.get("DO_EC_LOCAL_UNIQUE", "False").lower() in yes_str and is_ec
+    ```
+
+11. **LOCAL_UNIQUE_PARALLEL_BATCH_NUM** - Controls the number of parallel batches for local unique processing
+    ```python
+    local_unique_parallel_batch_num = os.environ.get("LOCAL_UNIQUE_PARALLEL_BATCH_NUM", "2")
+    ```
+
+### Test Script Environment Variables
+
+These environment variables are used in test scripts:
+
+1. **LD_PRELOAD** - Preloads libraries before running tests
+   ```bash
+   export LD_PRELOAD=/usr/lib64/libgomp.so.1
+   ```
+
+2. **LD_LIBRARY_PATH** - Specifies library search paths
+   ```bash
+   export LD_LIBRARY_PATH="$SITE_PACKAGES:$TORCH_LIB_PATH:$CUSTOM_LIB_PATH:$LD_LIBRARY_PATH"
+   ```
+
+3. **OMP_NUM_THREADS** - Controls the number of OpenMP threads
+   ```bash
+   export OMP_NUM_THREADS=12
+   ```
+
+4. **PYTORCH_NPU_ALLOC_CONF** - Configures PyTorch NPU memory allocation
+   ```bash
+   export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+   ```
+
+5. **WITH_EMBCACHE** - Enables embedding cache functionality
+   ```bash
+   export WITH_EMBCACHE=1
+   ```
+
+6. **ENABLE_FAST_HASHMAP** - Enables fast hashmap implementation
+   ```bash
+   export ENABLE_FAST_HASHMAP=false
+   ```
+
+7. **FAST_HASHMAP_RESERVE_BUCKET_NUM** - Controls the number of buckets reserved for fast hashmap
+   ```bash
+   export FAST_HASHMAP_RESERVE_BUCKET_NUM=2097152
+   ```
+
+8. **ASCEND_RT_VISIBLE_DEVICES** - Specifies visible Ascend devices
+   ```bash
+   export ASCEND_RT_VISIBLE_DEVICES=6,7
    ```
 
 ### Python Environment
