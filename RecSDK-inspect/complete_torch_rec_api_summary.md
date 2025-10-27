@@ -474,3 +474,70 @@ class SwapinTensor:
 ## TorchRec NPU
 
 The torchrec_npu directory contains patch files and build scripts but does not expose Python APIs directly.
+
+## Environment Variables
+
+Based on the analysis of the build scripts and setup files, here are the environment variables used in the torch_rec_v1 modules:
+
+### Build System Environment Variables
+
+1. **BUILD_VERSION** - Used in both hybrid_torchrec and torchrec_embcache setup.py files to override the version specified in version.txt
+   ```python
+   if "BUILD_VERSION" in os.environ:
+       version = os.environ["BUILD_VERSION"]
+   ```
+
+2. **CMAKE_BUILD_TYPE** - Used in torchrec_embcache CMakeLists.txt to set the build type (Release, Debug, UT)
+   ```cmake
+   if(NOT CMAKE_BUILD_TYPE)
+       set(CMAKE_BUILD_TYPE "Release")
+   endif()
+   ```
+
+3. **CMAKE_INSTALL_PREFIX** - Used in torchrec_embcache CMakeLists.txt to set the installation path
+   ```cmake
+   if(NOT CMAKE_INSTALL_PREFIX)
+       set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/cmake_build/install")
+   endif()
+   ```
+
+4. **CXXFLAGS** - Referenced in hybrid_torchrec CMakeLists.txt for C++ compiler flags
+   ```cmake
+   set(CMAKE_CXX_FLAGS_RELEASE "$ENV{CXXFLAGS} -ffunction-sections -O3 -Wfatal-errors -DNDEBUG -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -s")
+   ```
+
+### Shell Script Variables
+
+These variables are used in the build shell scripts:
+
+1. **SCRIPT_PATH** - Stores the path of the current script
+   ```bash
+   SCRIPT_PATH=$(cd $(dirname $0); pwd)
+   ```
+
+2. **TORCHREC_EMBCACHE_PATH** - Points to the torchrec_embcache directory
+   ```bash
+   TORCHREC_EMBCACHE_PATH="${SCRIPT_PATH}/../torchrec_embcache"
+   ```
+
+3. **VERSION** - Extracted from version.txt file
+   ```bash
+   if [ ! -f "${version_file}" ]; then
+     VERSION="1.0.0"
+   else
+     VERSION=$(head -n 1 "${version_file}")
+   fi
+   ```
+
+4. **ARCH** - System architecture, obtained using uname
+   ```bash
+   ARCH=$(uname -m)
+   ```
+
+### Python Environment
+
+The modules also depend on standard Python environment variables such as:
+- **PYTHONPATH** - To locate Python modules
+- **LD_LIBRARY_PATH** - To find shared libraries at runtime
+
+Note: No custom environment variables were found that are specific to the runtime behavior of the modules. Most environment variables are used during the build process rather than at runtime.
