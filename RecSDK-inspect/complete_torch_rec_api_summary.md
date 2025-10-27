@@ -487,25 +487,6 @@ Based on the analysis of the build scripts and setup files, here are the environ
        version = os.environ["BUILD_VERSION"]
    ```
 
-2. **CMAKE_BUILD_TYPE** - Used in torchrec_embcache CMakeLists.txt to set the build type (Release, Debug, UT)
-   ```cmake
-   if(NOT CMAKE_BUILD_TYPE)
-       set(CMAKE_BUILD_TYPE "Release")
-   endif()
-   ```
-
-3. **CMAKE_INSTALL_PREFIX** - Used in torchrec_embcache CMakeLists.txt to set the installation path
-   ```cmake
-   if(NOT CMAKE_INSTALL_PREFIX)
-       set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/cmake_build/install")
-   endif()
-   ```
-
-4. **CXXFLAGS** - Referenced in hybrid_torchrec CMakeLists.txt for C++ compiler flags
-   ```cmake
-   set(CMAKE_CXX_FLAGS_RELEASE "$ENV{CXXFLAGS} -ffunction-sections -O3 -Wfatal-errors -DNDEBUG -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -s")
-   ```
-
 ### Shell Script Variables
 
 These variables are used in the build shell scripts:
@@ -579,7 +560,7 @@ These environment variables are used at runtime in Python code and have specific
    ```
 
 4. **LOCAL_UNIQUE_PARALLEL_BATCH_NUM** - Controls the number of parallel batches for local unique processing
-   - Default value: 2
+   - Default value: 2 (in code), 4 (in test scripts)
    - Valid values: Any positive integer
    - Error handling: Raises ValueError for non-numeric values
    ```python
@@ -591,6 +572,15 @@ These environment variables are used at runtime in Python code and have specific
        )
    ```
 
+5. **WORLD_SIZE** - Controls the number of processes in distributed training
+   - Default value: 2
+   - Valid values: Any positive integer
+   - Used in test_feature_filter.py:
+   ```python
+   WORLD_SIZE_STR = str(os.environ.get("WORLD_SIZE", "2"))
+   WORLD_SIZE = int(WORLD_SIZE_STR) if WORLD_SIZE_STR.isalnum() else 2
+   ```
+
 ### Python Runtime Environment Variables Without Validation
 
 These environment variables are used at runtime in Python code but do not have explicit validation:
@@ -600,39 +590,34 @@ These environment variables are used at runtime in Python code but do not have e
    use_parallel = os.getenv("ENABLE_PARALLEL_GLOBAL_UNIQUE", "0") == "1"
    ```
 
-2. **WORLD_SIZE** - Used in test files to configure the distributed training environment
-   ```python
-   WORLD_SIZE_STR = str(os.environ.get("WORLD_SIZE", "2"))
-   ```
-
-3. **MASTER_ADDR** - Used in distributed training to specify the master address
+2. **MASTER_ADDR** - Used in distributed training to specify the master address
    ```python
    os.environ["MASTER_ADDR"] = "127.0.0.1"
    ```
 
-4. **MASTER_PORT** - Used in distributed training to specify the master port
+3. **MASTER_PORT** - Used in distributed training to specify the master port
    ```python
    os.environ["MASTER_PORT"] = "6001"
    ```
 
-5. **GLOO_SOCKET_IFNAME** - Used in distributed training to specify the network interface
+4. **GLOO_SOCKET_IFNAME** - Used in distributed training to specify the network interface
    ```python
    os.environ["GLOO_SOCKET_IFNAME"] = "lo"
    ```
 
-6. **LOCAL_RANK** - Used in distributed training to specify the local rank
+5. **LOCAL_RANK** - Used in distributed training to specify the local rank
    ```python
    os.environ["LOCAL_RANK"] = "0"
    ```
 
-7. **DO_EC_LOCAL_UNIQUE** - Controls local unique processing for embedding cache
+6. **DO_EC_LOCAL_UNIQUE** - Controls local unique processing for embedding cache
    ```python
    self._do_unique = os.environ.get("DO_EC_LOCAL_UNIQUE", "False").lower() in yes_str and is_ec
    ```
 
 ### Test Script Environment Variables
 
-These environment variables are used in test scripts:
+These environment variables are used in test scripts with their default values:
 
 1. **LD_PRELOAD** - Preloads libraries before running tests
    ```bash
@@ -645,39 +630,73 @@ These environment variables are used in test scripts:
    ```
 
 3. **OMP_NUM_THREADS** - Controls the number of OpenMP threads
+   - Default value: 12
    ```bash
    export OMP_NUM_THREADS=12
    ```
 
 4. **PYTORCH_NPU_ALLOC_CONF** - Configures PyTorch NPU memory allocation
+   - Default value: expandable_segments:True
    ```bash
    export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
    ```
 
 5. **WITH_EMBCACHE** - Enables embedding cache functionality
+   - Default value: 1
    ```bash
    export WITH_EMBCACHE=1
    ```
 
-6. **ENABLE_FAST_HASHMAP** - Enables fast hashmap implementation
+6. **EMBCACHE_SIZE_ON_DEVICE_MEM** - Controls the size of embedding cache on device memory
+   - Default value: 1048576 (1MB)
+   ```bash
+   export EMBCACHE_SIZE_ON_DEVICE_MEM=$((1*1024*1024))
+   ```
+
+7. **ENABLE_FAST_HASHMAP** - Enables fast hashmap implementation
+   - Default value: false
    ```bash
    export ENABLE_FAST_HASHMAP=false
    ```
 
-7. **FAST_HASHMAP_RESERVE_BUCKET_NUM** - Controls the number of buckets reserved for fast hashmap
+8. **FAST_HASHMAP_RESERVE_BUCKET_NUM** - Controls the number of buckets reserved for fast hashmap
+   - Default value: 2097152
    ```bash
    export FAST_HASHMAP_RESERVE_BUCKET_NUM=2097152
    ```
 
-8. **ASCEND_RT_VISIBLE_DEVICES** - Specifies visible Ascend devices
+9. **WORLD_SIZE** - Controls the number of processes in distributed training
+   - Default value: 2
    ```bash
-   export ASCEND_RT_VISIBLE_DEVICES=6,7
+   export WORLD_SIZE=2
    ```
+
+10. **ASCEND_RT_VISIBLE_DEVICES** - Specifies visible Ascend devices
+    - Default value: 6,7
+    ```bash
+    export ASCEND_RT_VISIBLE_DEVICES=6,7
+    ```
+
+11. **ENABLE_PARALLEL_GLOBAL_UNIQUE** - Enables parallel global unique processing
+    - Default value: 1 (when enabled)
+    ```bash
+    export ENABLE_PARALLEL_GLOBAL_UNIQUE=1
+    ```
+
+12. **DO_EC_LOCAL_UNIQUE** - Controls local unique processing for embedding cache
+    - Default value: 1 (when enabled)
+    ```bash
+    export DO_EC_LOCAL_UNIQUE=1
+    ```
+
+13. **LOCAL_UNIQUE_PARALLEL_BATCH_NUM** - Controls the number of parallel batches for local unique processing
+    - Default value: 4 (in test scripts)
+    ```bash
+    export LOCAL_UNIQUE_PARALLEL_BATCH_NUM=4
+    ```
 
 ### Python Environment
 
 The modules also depend on standard Python environment variables such as:
 - **PYTHONPATH** - To locate Python modules
 - **LD_LIBRARY_PATH** - To find shared libraries at runtime
-
-Note: No custom environment variables were found that are specific to the runtime behavior of the modules. Most environment variables are used during the build process rather than at runtime.
