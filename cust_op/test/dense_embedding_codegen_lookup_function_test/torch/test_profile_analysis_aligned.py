@@ -36,6 +36,11 @@ def ensure_tensor_alignment(tensor, alignment=16):
     Returns:
         对齐后的张量
     """
+    # 如果张量已经在GPU上，先移回CPU处理
+    if tensor.is_cuda:
+        tensor = tensor.cpu()
+    
+    # 确保张量是连续的
     if not tensor.is_contiguous():
         tensor = tensor.contiguous()
     
@@ -456,11 +461,12 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
     if weights_offsets_cuda is None:
         # 单表情况，创建默认偏移量
         weights_offsets_cuda = torch.tensor([0], dtype=torch.int64, device=device_manager.device)
-        weights_offsets_cuda = ensure_tensor_alignment(weights_offsets_cuda)
     
     # 确保所有CUDA张量是连续的并满足对齐要求
-    weights_cuda, indices_cuda, offsets_cuda, weights_offsets_cuda = ensure_all_tensors_aligned(
-        weights_cuda, indices_cuda, offsets_cuda, weights_offsets_cuda)
+    weights_cuda = ensure_tensor_alignment(weights_cuda)
+    indices_cuda = ensure_tensor_alignment(indices_cuda)
+    offsets_cuda = ensure_tensor_alignment(offsets_cuda)
+    weights_offsets_cuda = ensure_tensor_alignment(weights_offsets_cuda)
     
     # 准备参数，确保dev_weights是连续的
     dev_weights = weights_cuda.view(-1)
@@ -576,8 +582,11 @@ def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_ou
     grad_output_cuda = grad_output.to(device_manager.device)
     
     # 确保所有CUDA张量是连续的并满足对齐要求
-    dev_weights_cuda, weights_offsets_cuda, indices_cuda, offsets_cuda, grad_output_cuda = ensure_all_tensors_aligned(
-        dev_weights_cuda, weights_offsets_cuda, indices_cuda, offsets_cuda, grad_output_cuda)
+    dev_weights_cuda = ensure_tensor_alignment(dev_weights_cuda)
+    weights_offsets_cuda = ensure_tensor_alignment(weights_offsets_cuda)
+    indices_cuda = ensure_tensor_alignment(indices_cuda)
+    offsets_cuda = ensure_tensor_alignment(offsets_cuda)
+    grad_output_cuda = ensure_tensor_alignment(grad_output_cuda)
     
     # 准备参数
     hash_size_cumsum = torch.tensor([0, dev_weights_cuda.size(0) // max_d], dtype=indices.dtype, device=device_manager.device)
