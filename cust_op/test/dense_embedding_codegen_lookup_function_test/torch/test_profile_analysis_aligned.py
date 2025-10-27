@@ -25,6 +25,43 @@ import json
 from torch.profiler import profile, record_function, ProfilerActivity
 import fbgemm_gpu
 
+def ensure_tensor_alignment(tensor, alignment=16):
+    """
+    确保张量满足指定的内存对齐要求
+    
+    Args:
+        tensor: 输入张量
+        alignment: 对齐边界（默认16字节对齐）
+    
+    Returns:
+        对齐后的张量
+    """
+    if not tensor.is_contiguous():
+        tensor = tensor.contiguous()
+    
+    # 检查指针是否对齐
+    ptr = tensor.data_ptr()
+    if ptr % alignment != 0:
+        # 创建新的对齐张量
+        aligned_tensor = torch.empty_like(tensor)
+        aligned_tensor.copy_(tensor)
+        return aligned_tensor
+    
+    return tensor
+
+def ensure_all_tensors_aligned(*tensors, alignment=16):
+    """
+    确保所有张量都满足指定的内存对齐要求
+    
+    Args:
+        *tensors: 可变数量的张量
+        alignment: 对齐边界（默认16字节对齐）
+    
+    Returns:
+        对齐后的张量列表
+    """
+    return [ensure_tensor_alignment(tensor, alignment) for tensor in tensors]
+
 class DeviceManager:
     """
     设备管理器，用于管理NPU、CUDA等设备
