@@ -743,7 +743,7 @@ def run_single_test_case(test_case, device_manager, device_type):
                 print("")
         
         # 解析trace.json文件获取更详细的性能信息
-        trace_analysis = analyze_trace(trace_file)
+        trace_analysis = analyze_trace(trace_file, device_type)
         if trace_analysis:
             print("\n=== 前向/反向传播性能摘要 ===")
             print(f"前向传播时间: {trace_analysis['forward_time']:.4f} ms")
