@@ -156,8 +156,8 @@ class WideDeep:
 bash build.sh # 编译算子适配层
 cd ./test
 bash tdt_swap_test.sh
-export HUGE_TLB_ENABLE=1  # 开启大页内存
-bash rma_swap_test.sh # 运行检查服务器是否开启大页内存，没有开启后再运行脚本
+export HUGE_TLB_ENABLE=1
+bash rma_swap_test.sh # 确认服务器开启大页内存后后再运行该脚本
 ```
 
 主要日志：

@@ -29,14 +29,16 @@ namespace {
     int32_t* ValidateAndConvertGmemAttr(const std::string &gmemAttr)
     {
         try {
+            // 4-byte alignment check
             std::uint64_t addr = std::stoull(gmemAttr, nullptr, 16);
-            if (addr % alignof(int32_t) != 0 ) {
-                LOG_ERROR("gememAttr not 4-byte aligned");
+            if (addr % alignof(int32_t) != 0) {
+                LOG_ERROR("gmemAttr not 4-byte aligned");
                 return nullptr;
             }
 
+            // address range check
             if (addr < kUserBottom || addr > kUserTop) {
-                LOG_ERROR("gememAttr address not in user space range");
+                LOG_ERROR("gmemAttr address not in user space range");
                 return nullptr;
             }
 
