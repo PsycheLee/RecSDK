@@ -534,64 +534,101 @@ These variables are used in the build shell scripts:
    ARCH=$(uname -m)
    ```
 
-### Python Runtime Environment Variables
+### Python Runtime Environment Variables With Value Range Validation
 
-These environment variables are used at runtime in Python code:
+These environment variables are used at runtime in Python code and have specific value range validation:
 
-1. **POST_INPUT_THREADS** - Controls the number of threads in the ThreadPoolExecutorSingleton for post-input processing (default: 6, max: 12)
+1. **POST_INPUT_THREADS** - Controls the number of threads in the ThreadPoolExecutorSingleton for post-input processing
+   - Default value: 6
+   - Valid range: [1, 12]
+   - Error handling: Raises ValueError for out-of-range values or non-integer values
    ```python
+   DEFAULT_POST_INPUT_THREADS = 6
+   MAX_POST_INPUT_THREADS = 12
+   
    max_threads = int(os.environ.get("POST_INPUT_THREADS", DEFAULT_POST_INPUT_THREADS))
+   if max_threads <= 0 or max_threads > MAX_POST_INPUT_THREADS:
+       raise ValueError(f"POST_INPUT_THREADS expected in range [1, {MAX_POST_INPUT_THREADS}],"
+                        f"but got {max_threads}.") 
    ```
 
 2. **INPUT_DIST_THREADS** - Controls the number of threads for input distribution processing
+   - Default value: 6
+   - Valid range: [1, 12]
+   - Error handling: Raises ValueError for out-of-range values or non-integer values
    ```python
+   DEFAULT_INPUT_DIST_THREADS = 6
+   MAX_INPUT_DIST_THREADS = 12
+   
    max_threads = int(os.environ.get("INPUT_DIST_THREADS", DEFAULT_INPUT_DIST_THREADS))
+   if max_threads <= 0 or max_threads > MAX_INPUT_DIST_THREADS:
+       raise ValueError(f"INPUT_DIST_THREADS expected in range [1, {MAX_INPUT_DIST_THREADS}],"
+                        f"but got {max_threads}.") 
    ```
 
-3. **ENABLE_PARALLEL_GLOBAL_UNIQUE** - Enables parallel global unique processing
+3. **EMBCACHE_SIZE_ON_DEVICE_MEM** - Controls the size of embedding cache on device memory
+   - Default value: 17179869184 (16GB)
+   - Valid values: Any positive integer
+   - Error handling: Raises ValueError for non-integer values
+   ```python
+   try:
+       embcache_size_on_device_mem = int(os.getenv("EMBCACHE_SIZE_ON_DEVICE_MEM", "17179869184"))
+   except ValueError as err:
+       logger.error("environ EMBCACHE_SIZE_ON_DEVICE_MEM must be int: %s", err)
+       raise err
+   ```
+
+4. **LOCAL_UNIQUE_PARALLEL_BATCH_NUM** - Controls the number of parallel batches for local unique processing
+   - Default value: 2
+   - Valid values: Any positive integer
+   - Error handling: Raises ValueError for non-numeric values
+   ```python
+   local_unique_parallel_batch_num = os.environ.get("LOCAL_UNIQUE_PARALLEL_BATCH_NUM", "2")
+   if not local_unique_parallel_batch_num.isdigit():
+       raise ValueError(
+           f"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be a number"
+           f"but got {local_unique_parallel_batch_num}."
+       )
+   ```
+
+### Python Runtime Environment Variables Without Validation
+
+These environment variables are used at runtime in Python code but do not have explicit validation:
+
+1. **ENABLE_PARALLEL_GLOBAL_UNIQUE** - Enables parallel global unique processing
    ```python
    use_parallel = os.getenv("ENABLE_PARALLEL_GLOBAL_UNIQUE", "0") == "1"
    ```
 
-4. **WORLD_SIZE** - Used in test files to configure the distributed training environment
+2. **WORLD_SIZE** - Used in test files to configure the distributed training environment
    ```python
    WORLD_SIZE_STR = str(os.environ.get("WORLD_SIZE", "2"))
    ```
 
-5. **MASTER_ADDR** - Used in distributed training to specify the master address
+3. **MASTER_ADDR** - Used in distributed training to specify the master address
    ```python
    os.environ["MASTER_ADDR"] = "127.0.0.1"
    ```
 
-6. **MASTER_PORT** - Used in distributed training to specify the master port
+4. **MASTER_PORT** - Used in distributed training to specify the master port
    ```python
    os.environ["MASTER_PORT"] = "6001"
    ```
 
-7. **GLOO_SOCKET_IFNAME** - Used in distributed training to specify the network interface
+5. **GLOO_SOCKET_IFNAME** - Used in distributed training to specify the network interface
    ```python
    os.environ["GLOO_SOCKET_IFNAME"] = "lo"
    ```
 
-8. **LOCAL_RANK** - Used in distributed training to specify the local rank
+6. **LOCAL_RANK** - Used in distributed training to specify the local rank
    ```python
    os.environ["LOCAL_RANK"] = "0"
    ```
 
-9. **EMBCACHE_SIZE_ON_DEVICE_MEM** - Controls the size of embedding cache on device memory
+7. **DO_EC_LOCAL_UNIQUE** - Controls local unique processing for embedding cache
    ```python
-   embcache_size_on_device_mem = int(os.getenv("EMBCACHE_SIZE_ON_DEVICE_MEM", "17179869184"))
+   self._do_unique = os.environ.get("DO_EC_LOCAL_UNIQUE", "False").lower() in yes_str and is_ec
    ```
-
-10. **DO_EC_LOCAL_UNIQUE** - Controls local unique processing for embedding cache
-    ```python
-    self._do_unique = os.environ.get("DO_EC_LOCAL_UNIQUE", "False").lower() in yes_str and is_ec
-    ```
-
-11. **LOCAL_UNIQUE_PARALLEL_BATCH_NUM** - Controls the number of parallel batches for local unique processing
-    ```python
-    local_unique_parallel_batch_num = os.environ.get("LOCAL_UNIQUE_PARALLEL_BATCH_NUM", "2")
-    ```
 
 ### Test Script Environment Variables
 
