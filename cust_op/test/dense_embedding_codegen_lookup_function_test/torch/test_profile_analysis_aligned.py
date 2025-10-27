@@ -36,6 +36,9 @@ def ensure_tensor_alignment(tensor, alignment=16):
     Returns:
         对齐后的张量
     """
+    # 记录张量的设备信息
+    original_device = tensor.device
+    
     # 如果张量已经在GPU上，先移回CPU处理
     if tensor.is_cuda:
         tensor = tensor.cpu()
@@ -50,7 +53,14 @@ def ensure_tensor_alignment(tensor, alignment=16):
         # 创建新的对齐张量
         aligned_tensor = torch.empty_like(tensor)
         aligned_tensor.copy_(tensor)
+        # 如果原始张量在GPU上，将对齐后的张量移回GPU
+        if original_device.type == 'cuda':
+            aligned_tensor = aligned_tensor.to(original_device)
         return aligned_tensor
+    
+    # 如果原始张量在GPU上，确保对齐后的张量也在GPU上
+    if original_device.type == 'cuda':
+        tensor = tensor.to(original_device)
     
     return tensor
 
@@ -493,13 +503,18 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
         print(f"CUDA前向传播错误: {e}")
         print("参数详情:")
         print(f"  dev_weights.shape: {dev_weights.shape}")
+        print(f"  dev_weights.device: {dev_weights.device}")
         print(f"  weights_offsets_cuda: {weights_offsets_cuda}")
+        print(f"  weights_offsets_cuda.device: {weights_offsets_cuda.device if weights_offsets_cuda is not None else 'N/A'}")
         print(f"  max_d: {max_d}")
         if indices_cuda.numel() > 0:
             print(f"  indices_cuda.shape: {indices_cuda.shape}, min: {indices_cuda.min()}, max: {indices_cuda.max()}")
+            print(f"  indices_cuda.device: {indices_cuda.device}")
         else:
             print(f"  indices_cuda.shape: {indices_cuda.shape}")
+            print(f"  indices_cuda.device: {indices_cuda.device}")
         print(f"  offsets_cuda: {offsets_cuda}")
+        print(f"  offsets_cuda.device: {offsets_cuda.device}")
         raise e
 
 
@@ -613,15 +628,22 @@ def backward_cuda(dev_weights, weights_offsets, indices, offsets, max_d, grad_ou
         print(f"CUDA反向传播错误: {e}")
         print("参数详情:")
         print(f"  grad_output_cuda.shape: {grad_output_cuda.shape}")
+        print(f"  grad_output_cuda.device: {grad_output_cuda.device}")
         print(f"  dev_weights_cuda.shape: {dev_weights_cuda.shape}")
+        print(f"  dev_weights_cuda.device: {dev_weights_cuda.device}")
         print(f"  weights_offsets_cuda: {weights_offsets_cuda}")
+        print(f"  weights_offsets_cuda.device: {weights_offsets_cuda.device}")
         print(f"  max_d: {max_d}")
         print(f"  hash_size_cumsum: {hash_size_cumsum}")
+        print(f"  hash_size_cumsum.device: {hash_size_cumsum.device}")
         if indices_cuda.numel() > 0:
             print(f"  indices_cuda.shape: {indices_cuda.shape}, min: {indices_cuda.min()}, max: {indices_cuda.max()}")
+            print(f"  indices_cuda.device: {indices_cuda.device}")
         else:
             print(f"  indices_cuda.shape: {indices_cuda.shape}")
+            print(f"  indices_cuda.device: {indices_cuda.device}")
         print(f"  offsets_cuda: {offsets_cuda}")
+        print(f"  offsets_cuda.device: {offsets_cuda.device}")
         raise e
 
 
