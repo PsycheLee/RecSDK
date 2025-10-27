@@ -146,7 +146,7 @@ class SimpleEmbeddingModel(nn.Module):
         hash_size_cumsum = torch.tensor([0, self.embedding_weights.size(0)], dtype=indices.dtype, device=self.device)
         total_d = max_d
         total_hash_size_bits = 0
-        pooling_mode = 0
+        pooling_mode = 2
         output_dtype_optional = 0
         
         # 检查d_offsets的数据类型是否为int32
