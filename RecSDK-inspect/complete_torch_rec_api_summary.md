@@ -548,6 +548,26 @@ These environment variables are used at runtime in Python code:
    WORLD_SIZE_STR = str(os.environ.get("WORLD_SIZE", "2"))
    ```
 
+3. **MASTER_ADDR** - Used in distributed training to specify the master address
+   ```python
+   os.environ["MASTER_ADDR"] = "127.0.0.1"
+   ```
+
+4. **MASTER_PORT** - Used in distributed training to specify the master port
+   ```python
+   os.environ["MASTER_PORT"] = "6001"
+   ```
+
+5. **GLOO_SOCKET_IFNAME** - Used in distributed training to specify the network interface
+   ```python
+   os.environ["GLOO_SOCKET_IFNAME"] = "lo"
+   ```
+
+6. **LOCAL_RANK** - Used in distributed training to specify the local rank
+   ```python
+   os.environ["LOCAL_RANK"] = "0"
+   ```
+
 ### Python Environment
 
 The modules also depend on standard Python environment variables such as:
