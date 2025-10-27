@@ -519,88 +519,157 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     
     return weights, weights_offsets, indices, offsets, max_d
 
-def lookup_cpu(dev_weights, weights_offsets, indices, offsets, max_d):
+def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
     """
-    CPU参考实现的前向查找函数
+    CPU实现用于对比测试 - 与NPU版本保持参数一致
     
     Args:
-        dev_weights: 权重张量
-        weights_offsets: 权重偏移量
-        indices: 索引张量
-        offsets: 偏移量张量
-        max_d: 最大维度
+        weights: dev_weights tensor [num_embeddings, embedding_dim]
+        weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
+        indices: indices tensor [total_indices]
+        offsets: offsets tensor [num_tables * batch_size + 1]
+        max_d: maximum embedding dimension
     
     Returns:
-        输出张量
+        output tensor [total_indices, max_d]
     """
-    num_tables = len(weights_offsets)
-    total_batch_size = len(offsets) - 1
-    output_size = total_batch_size * max_d
-    output = torch.zeros(output_size, dtype=torch.float32)
+    # Validate inputs
+    if not isinstance(weights, torch.Tensor) or weights.dim() != 2:
+        raise ValueError("weights must be a 2D tensor")
     
-    for batch_idx in range(total_batch_size):
-        for table_idx in range(num_tables):
-            # 获取当前表的权重偏移
-            weight_offset = weights_offsets[table_idx]
-            
-            # 获取当前样本在表中的索引起始和结束位置
-            start = offsets[batch_idx] + table_idx * (len(offsets) - 1)
-            end = offsets[batch_idx + 1] + table_idx * (len(offsets) - 1)
-            
-            # 获取当前样本在当前表中的索引
-            table_indices = indices[start:end]
-            
-            # 计算输出位置
-            out_idx = batch_idx * max_d
-            
-            # 执行查找操作
-            for idx in table_indices:
-                embedding = dev_weights[idx + weight_offset:idx + weight_offset + max_d]
-                output[out_idx:out_idx + max_d] += embedding
-                out_idx += max_d
+    if not isinstance(indices, torch.Tensor) or indices.dim() != 1:
+        raise ValueError("indices must be a 1D tensor")
+        
+    if not isinstance(offsets, torch.Tensor) or offsets.dim() != 1:
+        raise ValueError("offsets must be a 1D tensor")
+        
+    if len(offsets) <= 1:
+        raise ValueError("offsets must have at least 2 elements")
     
-    return output
+    # Check index bounds
+    if indices.numel() > 0 and (indices.min() < 0 or indices.max() >= weights.size(0)):
+        raise IndexError("indices out of bounds")
+    
+    # 计算表数量
+    if weights_offsets is not None:
+        num_tables = len(weights_offsets)
+        # 确保weights_offsets是tensor且可索引
+        if not isinstance(weights_offsets, torch.Tensor):
+            raise ValueError("weights_offsets must be a tensor when provided")
+    else:
+        num_tables = 1
+    
+    # 验证offsets长度
+    if len(offsets) != num_tables + 1:
+        raise ValueError(f"offsets长度应为{num_tables + 1}，实际为{len(offsets)}")
+    
+    # 获取嵌入维度
+    embedding_dim = weights.size(1) if weights.dim() > 1 else 1
+    
+    result = []
+    
+    # 统一处理单表和多表情况
+    for i in range(num_tables):
+        # 计算当前表的索引范围 - 直接使用offsets[i]到offsets[i+1]
+        indices_start = int(offsets[i].item()) if hasattr(offsets[i], 'item') else int(offsets[i])
+        indices_end = int(offsets[i + 1].item()) if hasattr(offsets[i + 1], 'item') else int(offsets[i + 1])
+        
+        # 获取当前表的权重偏移量，需要除以嵌入维度得到实际的索引偏移
+        weight_offset = int(weights_offsets[i].item()) // embedding_dim if weights_offsets is not None else 0
+        
+        # 计算当前表的大小（以嵌入向量为单位）
+        if weights_offsets is not None:
+            if i < num_tables - 1:
+                table_size = (int(weights_offsets[i + 1].item()) - int(weights_offsets[i].item())) // embedding_dim
+            else:
+                table_size = (weights.size(0) * embedding_dim - int(weights_offsets[i].item())) // embedding_dim
+        else:
+            table_size = weights.size(0)
+        
+        # 处理当前表的所有索引
+        for j in range(indices_start, indices_end):
+            if j < len(indices):
+                idx = indices[j]
+                actual_idx = int(idx.item()) + weight_offset if hasattr(idx, 'item') else int(idx) + weight_offset
+                             
+                # 确保索引在权重张量范围内
+                if actual_idx < weights.size(0):
+                    embedding = weights[actual_idx]
+                    # 确保维度正确
+                    if embedding.size(0) < max_d:
+                        padded = torch.zeros(max_d, dtype=embedding.dtype)
+                        padded[:embedding.size(0)] = embedding
+                        result.append(padded)
+                    elif embedding.size(0) > max_d:
+                        result.append(embedding[:max_d])
+                    else:
+                        result.append(embedding)
+                else:
+                    print(f"索引{idx}超出权重范围，将使用0填充")
+    
+    return torch.stack(result, dim=0) if result else torch.empty(0, max_d, dtype=weights.dtype)
 
-def backward_cpu(dev_weights, weights_offsets, indices, offsets, max_d, grad_output):
+def backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output):
     """
-    CPU参考实现的反向传播函数
+    CPU反向传播实现 - 直接实现反向逻辑，不依赖前向过程
     
     Args:
-        dev_weights: 权重张量
-        weights_offsets: 权重偏移量
-        indices: 索引张量
-        offsets: 偏移量张量
-        max_d: 最大维度
-        grad_output: 输出梯度
+        weights: dev_weights tensor [num_embeddings, embedding_dim]
+        weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
+        indices: indices tensor [total_indices]
+        offsets: offsets tensor [num_tables * batch_size + 1]
+        max_d: maximum embedding dimension
+        grad_output: gradient from upper layer [total_indices, max_d]
     
     Returns:
-        权重梯度
+        gradient tensor with same shape as weights
     """
-    grad_weights = torch.zeros_like(dev_weights)
-    num_tables = len(weights_offsets)
-    total_batch_size = len(offsets) - 1
+    # 创建梯度张量，初始化为0，与NPU版本保持一致
+    grad_weights = torch.zeros_like(weights)
     
-    for batch_idx in range(total_batch_size):
-        for table_idx in range(num_tables):
-            # 获取当前表的权重偏移
-            weight_offset = weights_offsets[table_idx]
-            
-            # 获取当前样本在表中的索引起始和结束位置
-            start = offsets[batch_idx] + table_idx * (len(offsets) - 1)
-            end = offsets[batch_idx + 1] + table_idx * (len(offsets) - 1)
-            
-            # 获取当前样本在当前表中的索引
-            table_indices = indices[start:end]
-            
-            # 计算输入梯度位置
-            out_idx = batch_idx * max_d
-            
-            # 累加梯度
-            for idx in table_indices:
-                grad_weights[idx + weight_offset:idx + weight_offset + max_d] += \
-                    grad_output[out_idx:out_idx + max_d]
-                out_idx += max_d
+    # 获取嵌入维度
+    embedding_dim = weights.size(1) if weights.dim() > 1 else 1
     
+    # 计算表数量
+    num_tables = len(weights_offsets) if weights_offsets is not None else 1
+    
+    # 处理每个表
+    for i in range(num_tables):
+        # 计算当前表的索引范围
+        indices_start = int(offsets[i].item()) if hasattr(offsets[i], 'item') else int(offsets[i])
+        indices_end = int(offsets[i + 1].item()) if hasattr(offsets[i + 1], 'item') else int(offsets[i + 1])
+        
+        # 获取当前表的权重偏移量，需要除以嵌入维度得到实际的索引偏移
+        weight_offset = int(weights_offsets[i].item()) // embedding_dim if weights_offsets is not None else 0
+        
+        # 计算当前表的大小（以嵌入向量为单位）
+        if weights_offsets is not None:
+            if i < num_tables - 1:
+                table_size = (int(weights_offsets[i + 1].item()) - int(weights_offsets[i].item())) // embedding_dim
+            else:
+                table_size = (weights.size(0) * embedding_dim - int(weights_offsets[i].item())) // embedding_dim
+        else:
+            table_size = weights.size(0)
+        
+        # 处理当前表的所有索引
+        for j in range(indices_start, indices_end):
+            if j < len(indices):
+                idx = indices[j]
+                actual_idx = int(idx.item()) + weight_offset if hasattr(idx, 'item') else int(idx) + weight_offset
+                
+                # 检查索引是否超出总权重范围
+                if actual_idx >= weights.size(0):
+                    print(f"索引 {actual_idx} 超出权重张量范围 {weights.size(0)}")
+                
+                # 检查索引是否超出当前表范围
+                raw_idx = int(idx.item()) if hasattr(idx, 'item') else int(idx)
+                if raw_idx >= table_size:
+                    print(f"索引 {raw_idx} 超出表 {i} 的范围 {table_size}")
+                
+                # 将grad_output的梯度累加到对应位置的grad_weights中
+                if actual_idx < weights.size(0):
+                    grad_weights[actual_idx, :max_d] += grad_output[j, :]
+
     return grad_weights
 
 def run_single_test_case(test_case, device_manager, device_type):
