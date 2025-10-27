@@ -27,21 +27,21 @@ public:
     EmbeddingDDR(const EmbInfo& info, const RankInfo& rankInfo, int inSeed);
 
     EmbeddingDDR(const EmbeddingDDR&) = delete;
-    
+
     EmbeddingDDR& operator=(const EmbeddingDDR&) = delete;
 
-    ~EmbeddingDDR();
-
-    virtual void Key2Offset(std::vector<emb_key_t>& splitKey, int channel);
-
-    virtual void Key2OffsetForDp(std::vector<emb_key_t>& keys, int channel);
-
-    virtual int64_t capacity() const;
+    ~EmbeddingDDR() override;
 
     virtual void EvictKeys(const vector<emb_key_t>& keys);
 
+    int64_t capacity() const override;
+
+    void Key2Offset(std::vector<emb_key_t>& splitKey, int channel) override;
+
+    void Key2OffsetForDp(std::vector<emb_key_t>& keys, int channel) override;
+
     void Load(const string& savePath, map<string, unordered_set<emb_cache_key_t>>& trainKeySet,
-              const vector<string>& warmStartTables);
+              const vector<string>& warmStartTables) override;
 
     void LoadKey(const string& savePath, vector<emb_cache_key_t>& keys);
 
@@ -49,9 +49,10 @@ public:
 
     void LoadOptimizerSlot(const string& savePath, vector<vector<float>>& optimizerSlots);
 
-    void Save(const string& savePath, const int pythonBatchId, bool saveDelta, const map<emb_key_t, KeyInfo>& keyInfo);
+    void Save(const string& savePath, const int pythonBatchId, bool saveDelta,
+              const map<emb_key_t, KeyInfo>& keyInfo) override;
 
-    void SyncLatestEmbedding(const int pythonBatchId);
+    void SyncLatestEmbedding(const int pythonBatchId) override;
 
     void SaveKey(const string& savePath, vector<emb_cache_key_t>& keys);
 
@@ -59,15 +60,15 @@ public:
 
     void SaveOptimizerSlot(const string& savePath, vector<vector<float>>& optimizerSlots, size_t keySize);
 
-    vector<int64_t> GetDeviceOffset();
+    vector<int64_t> GetDeviceOffset() override;
 
-    void SetOptimizerInfo(OptimizerInfo& optimizerInfo);
+    void SetOptimizerInfo(OptimizerInfo& optimizerInfo) override;
 
-    void SetCacheManager(CacheManager *cm);
+    void SetCacheManager(CacheManager* cm) override;
 
-    TableInfo GetTableInfo();
+    TableInfo GetTableInfo() override;
 
-    void SetHDTransfer(HDTransfer* hdTransfer);
+    void SetHDTransfer(HDTransfer* hdTransfer) override;
 
     void LoadKey(const string& savePath);
 
@@ -75,36 +76,36 @@ public:
 
     void SaveKey(const string& savePath);
 
-    void SaveEmbData(const string &savePath);
+    void SaveEmbData(const string& savePath);
 
     void SaveOptimData(const string& savePath);
 
     void SaveEmbAndOptim(const string& savePath);
 
-    void SetEmbCache(ock::ctr::EmbCacheManagerPtr embCache);
+    void SetEmbCache(ock::ctr::EmbCacheManagerPtr embCache) override;
 
-    void BackUpTrainStatus();
+    void BackUpTrainStatus() override;
 
-    void RecoverTrainStatus();
+    void RecoverTrainStatus() override;
 
 GTEST_PRIVATE:
 
     void EmbeddingUpdateWithSSD(const vector<uint64_t>& swapOutKeys, float* deviceDataPtr);
 
     void BatchSynchronization(int pythonBatchId, vector<uint64_t>& swapOutKeys);
-   
+
     std::string optimName_;
     std::vector<std::string> optimParams_;
 
     vector<int64_t> hostLoadOffset_;
 
-    HDTransfer *hdTransfer_ = nullptr;
+    HDTransfer* hdTransfer_ = nullptr;
     ock::ctr::EmbCacheManagerPtr embCache_ = nullptr;
     int deviceId_ = -1;
     bool isSyncFinish_ = true;
     static constexpr int MAX_WAIT_LOOP = 1800;
 };
 
-}
+}  // namespace MxRec
 
-#endif // MX_REC_EMBEDDING_DDR_H
+#endif  // MX_REC_EMBEDDING_DDR_H
