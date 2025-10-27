@@ -327,10 +327,10 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager
     """
     # torch.npu.set_device(device_manager.device)
     torch.cuda.set_device(device_manager.device)
-    weights_npu = weights.to(device_manager.device)
-    indices_npu = indices.to(device_manager.device)
-    offsets_npu = offsets.to(device_manager.device)
-    weights_offsets_npu = weights_offsets.to(device_manager.device)
+    weights_npu = weights.contiguous().to(device_manager.device)
+    indices_npu = indices.contiguous().to(device_manager.device)
+    offsets_npu = offsets.contiguous().to(device_manager.device)
+    weights_offsets_npu = weights_offsets.contiguous().to(device_manager.device)
     
     # 参数类型验证
     # 检查indices和offsets是否为torch.Tensor类型
