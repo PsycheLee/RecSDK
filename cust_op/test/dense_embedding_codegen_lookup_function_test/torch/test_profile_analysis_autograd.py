@@ -794,8 +794,10 @@ def run_single_test_case(test_case, device_manager, device_type):
         
         return (test_case, True, "Success")
     except Exception as e:
+        import traceback
         error_msg = str(e)
         print(f"  用例测试失败: {error_msg}")
+        print(f"  异常堆栈信息:\n{traceback.format_exc()}")
         return (test_case, False, error_msg)
 
 def print_test_summary(test_results):
