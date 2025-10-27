@@ -288,7 +288,7 @@ def run_test(device_manager, device_type, run_profile=False):
                 print("")
         
         # 解析trace.json文件获取更详细的性能信息
-        trace_analysis = analyze_trace("trace.json")
+        trace_analysis = analyze_trace("trace.json", device_type)
         if trace_analysis:
             print("\n=== 前向/反向传播性能摘要 ===")
             print(f"前向传播时间: {trace_analysis['forward_time']:.4f} ms")
@@ -325,9 +325,30 @@ def run_test(device_manager, device_type, run_profile=False):
     print(f"设备 {device_type} 上的简单模型测试完成!")
     return True
 
-def analyze_trace(trace_file):
+def print_event_details(aggregated_events, event_type, device_type):
     """
-    分析trace.json文件，提取前向和反向传播的性能数据
+    打印事件详细信息
+    """
+    print(f"\n=== {event_type}算子详细信息（合并同名算子） ===")
+    print(f"{device_type.upper()}设备")
+    # 按持续时间排序并显示
+    sorted_events = sorted(aggregated_events.items(), key=lambda x: x[1]['total_time'], reverse=True)
+    for i, (name, data) in enumerate(sorted_events, 1):
+        total_time_ms = data['total_time'] / 1000  # 转换为毫秒
+        count = data['count']
+        avg_time_ms = total_time_ms / count
+        cpu_memory = data.get('cpu_memory', 0)
+        cuda_memory = data.get('cuda_memory', 0) if 'cuda_memory' in data else 0
+        print(f"{i:2d}. {name:<50} "
+              f"总时间: {total_time_ms:>8.4f} ms  "
+              f"调用次数: {count:>3}  "
+              f"平均时间: {avg_time_ms:>8.4f} ms  "
+              f"CPU内存: {cpu_memory:>6} B  "
+              f"CUDA内存: {cuda_memory:>6} B")
+
+def analyze_trace(trace_file, device_type):
+    """
+    分析trace文件
     """
     if not os.path.exists(trace_file):
         print(f"未找到trace文件: {trace_file}")
@@ -339,21 +360,28 @@ def analyze_trace(trace_file):
     # 提取事件数据
     trace_events = trace_data.get('traceEvents', [])
     
-    # 查找前向和反向传播相关的事件
+    # 查找相关事件
     forward_events = []
     backward_events = []
     fbgemm_events = []
+    mxrec_events = []
+    aclnn_dense_events = []
     embedding_events = []
     
     for event in trace_events:
-        if event.get('name') and 'forward' in event['name'].lower():
-            forward_events.append(event)
-        elif event.get('name') and 'backward' in event['name'].lower():
-            backward_events.append(event)
-        elif event.get('name') and 'fbgemm' in event['name'].lower():
-            fbgemm_events.append(event)
-        elif event.get('name') and 'embedding' in event['name'].lower():
-            embedding_events.append(event)
+        if event.get('name'):
+            if 'forward' in event['name'].lower():
+                forward_events.append(event)
+            elif 'backward' in event['name'].lower():
+                backward_events.append(event)
+            elif 'fbgemm' in event['name'].lower():
+                fbgemm_events.append(event)
+            elif 'mxrec' in event['name'].lower():
+                mxrec_events.append(event)
+            elif 'aclnndense' in event['name'].lower():
+                aclnn_dense_events.append(event)
+            elif 'embedding' in event['name'].lower():
+                embedding_events.append(event)
     
     # 统计各类事件的总时间
     def calculate_total_time(events):
@@ -366,6 +394,8 @@ def analyze_trace(trace_file):
     forward_time = calculate_total_time(forward_events)
     backward_time = calculate_total_time(backward_events)
     fbgemm_time = calculate_total_time(fbgemm_events)
+    mxrec_time = calculate_total_time(mxrec_events)
+    aclnn_dense_time = calculate_total_time(aclnn_dense_events)
     embedding_time = calculate_total_time(embedding_events)
     
     # 查找与dense_embedding_codegen_lookup_function相关的事件
@@ -382,60 +412,65 @@ def analyze_trace(trace_file):
     lookup_time = calculate_total_time(lookup_events)
     lookup_grad_time = calculate_total_time(lookup_grad_events)
     
-    # 输出分析结果
-    print("\n=== Trace文件性能分析结果 ===")
+    print(f"\n=== {device_type.upper()} Trace文件分析结果 ===")
     print(f"前向传播总时间: {forward_time:.4f} ms")
     print(f"反向传播总时间: {backward_time:.4f} ms")
     print(f"FBGEMM相关算子总时间: {fbgemm_time:.4f} ms")
+    print(f"MXREC相关算子总时间: {mxrec_time:.4f} ms")
+    print(f"ACLNN DENSE相关算子总时间: {aclnn_dense_time:.4f} ms")
     print(f"嵌入相关算子总时间: {embedding_time:.4f} ms")
     print(f"dense_embedding_codegen_lookup_function前向算子时间: {lookup_time:.4f} ms")
     print(f"dense_embedding_codegen_lookup_function反向算子时间: {lookup_grad_time:.4f} ms")
     
-    # 合并同名算子并计算CPU自时间、调用次数和平均时间
+    # 合并同名算子并计算统计信息
     def aggregate_events_by_name(events):
         aggregated = {}
         for event in events:
             name = event.get('name', 'Unknown')
-            dur = event.get('dur', 0)
+            dur = event.get('dur', 0) if 'dur' in event else 0
             if name in aggregated:
                 aggregated[name]['total_time'] += dur
                 aggregated[name]['count'] += 1
+                aggregated[name]['cpu_memory'] += event.get('args', {}).get('cpu_memory_usage', 0) if 'args' in event else 0
+                # CUDA内存使用情况（如果存在）
+                if 'args' in event and 'cuda_memory_usage' in event['args']:
+                    aggregated[name]['cuda_memory'] = aggregated[name].get('cuda_memory', 0) + event['args']['cuda_memory_usage']
             else:
                 aggregated[name] = {
                     'total_time': dur,
-                    'count': 1
+                    'count': 1,
+                    'cpu_memory': event.get('args', {}).get('cpu_memory_usage', 0) if 'args' in event else 0
                 }
+                # CUDA内存使用情况（如果存在）
+                if 'args' in event and 'cuda_memory_usage' in event['args']:
+                    aggregated[name]['cuda_memory'] = event['args']['cuda_memory_usage']
         return aggregated
     
-    # 输出详细的FBGEMM事件信息（合并同名算子）
-    if fbgemm_events:
-        print("\n=== FBGEMM算子详细信息（合并同名算子） ===")
-        aggregated_fbgemm = aggregate_events_by_name(fbgemm_events)
-        # 按持续时间排序并显示
-        sorted_fbgemm_events = sorted(aggregated_fbgemm.items(), key=lambda x: x[1]['total_time'], reverse=True)
-        for i, (name, data) in enumerate(sorted_fbgemm_events, 1):
-            total_time_ms = data['total_time'] / 1000  # 转换为毫秒
-            count = data['count']
-            avg_time_ms = total_time_ms / count
-            print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms")
+    # 定义事件类型配置
+    event_configs = [
+        (fbgemm_events, "FBGEMM"),
+        (mxrec_events, "MXREC"), 
+        (aclnn_dense_events, "ACLNN DENSE")
+    ]
     
-    # 输出详细的嵌入查找事件信息（合并同名算子）
+    # 统一处理各类事件的输出
+    for events, event_type in event_configs:
+        if events:
+            aggregated_events = aggregate_events_by_name(events)
+            print_event_details(aggregated_events, event_type, device_type)
+    
+    # 特别处理嵌入查找事件
     if lookup_events or lookup_grad_events:
-        print("\n=== Dense Embedding算子详细信息（合并同名算子） ===")
         all_lookup_events = lookup_events + lookup_grad_events
         aggregated_lookup = aggregate_events_by_name(all_lookup_events)
-        # 按持续时间排序并显示
-        sorted_lookup_events = sorted(aggregated_lookup.items(), key=lambda x: x[1]['total_time'], reverse=True)
-        for i, (name, data) in enumerate(sorted_lookup_events, 1):
-            total_time_ms = data['total_time'] / 1000  # 转换为毫秒
-            count = data['count']
-            avg_time_ms = total_time_ms / count
-            print(f"{i:2d}. {name:<50} 总时间: {total_time_ms:>8.4f} ms  调用次数: {count:>3}  平均时间: {avg_time_ms:>8.4f} ms")
+        print_event_details(aggregated_lookup, "Dense Embedding", device_type)
     
     return {
         'forward_time': forward_time,
         'backward_time': backward_time,
         'fbgemm_time': fbgemm_time,
+        'mxrec_time': mxrec_time,
+        'aclnn_dense_time': aclnn_dense_time,
         'embedding_time': embedding_time,
         'lookup_time': lookup_time,
         'lookup_grad_time': lookup_grad_time
