@@ -781,8 +781,10 @@ def run_npu_test_case(weights, weights_offsets, indices, offsets, max_d, grad_ou
         
         return True, "Success"
     except Exception as e:
+        import traceback
         error_msg = str(e)
         print(f"  用例测试失败: {error_msg}")
+        print(f"  异常堆栈信息:\n{traceback.format_exc()}")
         return False, error_msg
 
 
