@@ -672,6 +672,33 @@ def backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output)
 
     return grad_weights
 
+def compare_tensors(cpu_tensor, device_tensor, name="Tensor"):
+    """
+    对比两个张量，先对比shape再对比数据
+    
+    Args:
+        cpu_tensor: CPU上的张量
+        device_tensor: 设备(NPU/CUDA)上的张量
+        name: 张量名称，用于打印信息
+    
+    Returns:
+        bool: 是否一致
+    """
+    # 先对比shape
+    if cpu_tensor.shape != device_tensor.shape:
+        print(f"✗ {name} shape不一致: CPU={cpu_tensor.shape}, Device={device_tensor.shape}")
+        return False
+    
+    # 再对比数据
+    if torch.allclose(cpu_tensor, device_tensor, rtol=1e-4, atol=1e-4):
+        print(f"✓ {name}与CPU一致")
+        return True
+    else:
+        max_diff = (cpu_tensor - device_tensor).abs().max()
+        print(f"✗ {name}与CPU不一致")
+        print(f"  最大差异: {max_diff}")
+        return False
+
 def run_single_test_case(test_case, device_manager, device_type):
     """
     运行单个测试用例
@@ -720,27 +747,7 @@ def run_single_test_case(test_case, device_manager, device_type):
         device_output = model(device_indices, device_offsets)
         
         # 与CPU结果对比前向传播
-        if not torch.allclose(cpu_output.to(device_manager.device), device_output, rtol=1e-4, atol=1e-4):
-            print("  前向传播结果与CPU实现不一致!")
-            return (test_case, False, "前向传播结果与CPU实现不一致")
-        else:
-            print("  前向传播结果验证通过")
-        
-        # 创建模型
-        model = SimpleEmbeddingModel(num_embeddings, embedding_dim, device_manager.device)
-        with torch.no_grad():
-            model.embedding_weights.copy_(weights.to(device_manager.device))
-        model.train()  # 设置为训练模式
-        
-        # 确保输入在正确的设备上
-        device_indices = indices.to(device_manager.device)
-        device_offsets = offsets.to(device_manager.device)
-        
-        # 设备前向传播
-        device_output = model(device_indices, device_offsets)
-        
-        # 与CPU结果对比前向传播
-        if not torch.allclose(cpu_output.to(device_manager.device), device_output, rtol=1e-4, atol=1e-4):
+        if not compare_tensors(cpu_output, device_output.cpu(), "前向传播输出"):
             print("  前向传播结果与CPU实现不一致!")
             return (test_case, False, "前向传播结果与CPU实现不一致")
         else:
@@ -757,7 +764,7 @@ def run_single_test_case(test_case, device_manager, device_type):
         device_grad = model.embedding_weights.grad.clone().cpu()
         
         # 与CPU结果对比反向传播
-        if not torch.allclose(cpu_grad, device_grad, rtol=1e-4, atol=1e-4):
+        if not compare_tensors(cpu_grad, device_grad, "反向传播梯度"):
             print("  反向传播结果与CPU实现不一致!")
             return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
