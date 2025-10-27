@@ -233,6 +233,227 @@ def generate_test_cases():
         ("CASE-048", 32, 4, 1, 1, 4),      # 4表最小参数 - 待测试
         ("CASE-049", 64, 8, 1, 1, 4),      # 4表简单情况 - 待测试
         ("CASE-050", 32, 4, 2, 1, 3),      # 3表更小参数增加batch_size - 待测试
+        
+        # 参数化扩展测试用例 (CASE-051 to CASE-100)
+        ("CASE-051", 16, 2, 1, 1, 1),      # 更小的参数
+        ("CASE-052", 16, 2, 2, 1, 1),      # 更小的参数 + batch_size
+        ("CASE-053", 16, 2, 1, 2, 1),      # 更小的参数 + seq_len
+        ("CASE-054", 16, 2, 2, 2, 1),      # 更小的参数 + batch_size + seq_len
+        ("CASE-055", 16, 2, 1, 1, 2),      # 更小的参数 + 2 tables
+        ("CASE-056", 16, 2, 1, 1, 3),      # 更小的参数 + 3 tables
+        ("CASE-057", 16, 2, 2, 1, 2),      # 更小的参数 + batch_size + 2 tables
+        ("CASE-058", 16, 2, 1, 2, 2),      # 更小的参数 + seq_len + 2 tables
+        ("CASE-059", 16, 2, 2, 2, 2),      # 更小的参数 + batch_size + seq_len + 2 tables
+        ("CASE-060", 16, 2, 2, 2, 3),      # 更小的参数 + batch_size + seq_len + 3 tables
+        
+        # 更多2的幂次参数组合
+        ("CASE-061", 8, 2, 1, 1, 1),       # 最小2的幂次参数
+        ("CASE-062", 8, 2, 2, 1, 1),       # 最小2的幂次参数 + batch_size
+        ("CASE-063", 8, 2, 1, 2, 1),       # 最小2的幂次参数 + seq_len
+        ("CASE-064", 8, 2, 2, 2, 1),       # 最小2的幂次参数 + batch_size + seq_len
+        ("CASE-065", 8, 2, 1, 1, 2),       # 最小2的幂次参数 + 2 tables
+        ("CASE-066", 8, 2, 2, 1, 2),       # 最小2的幂次参数 + batch_size + 2 tables
+        ("CASE-067", 8, 2, 1, 2, 2),       # 最小2的幂次参数 + seq_len + 2 tables
+        ("CASE-068", 8, 2, 2, 2, 2),       # 最小2的幂次参数 + batch_size + seq_len + 2 tables
+        
+        # 大参数测试
+        ("CASE-069", 2048, 256, 1, 1, 1),  # 更大的参数
+        ("CASE-070", 2048, 256, 2, 1, 1),  # 更大的参数 + batch_size
+        ("CASE-071", 2048, 256, 1, 2, 1),  # 更大的参数 + seq_len
+        ("CASE-072", 2048, 256, 2, 2, 1),  # 更大的参数 + batch_size + seq_len
+        ("CASE-073", 2048, 256, 1, 1, 2),  # 更大的参数 + 2 tables
+        ("CASE-074", 2048, 256, 2, 1, 2),  # 更大的参数 + batch_size + 2 tables
+        ("CASE-075", 2048, 256, 1, 2, 2),  # 更大的参数 + seq_len + 2 tables
+        ("CASE-076", 2048, 256, 2, 2, 2),  # 更大的参数 + batch_size + seq_len + 2 tables
+        
+        # 多表测试
+        ("CASE-077", 64, 8, 1, 1, 5),      # 5 tables
+        ("CASE-078", 64, 8, 2, 1, 5),      # 5 tables + batch_size
+        ("CASE-079", 64, 8, 1, 2, 5),      # 5 tables + seq_len
+        ("CASE-080", 64, 8, 2, 2, 5),      # 5 tables + batch_size + seq_len
+        ("CASE-081", 32, 4, 1, 1, 5),      # 5 tables + 小参数
+        ("CASE-082", 32, 4, 2, 1, 5),      # 5 tables + 小参数 + batch_size
+        ("CASE-083", 32, 4, 1, 2, 5),      # 5 tables + 小参数 + seq_len
+        ("CASE-084", 32, 4, 2, 2, 5),      # 5 tables + 小参数 + batch_size + seq_len
+        
+        # 更多表测试
+        ("CASE-085", 64, 8, 1, 1, 6),      # 6 tables
+        ("CASE-086", 64, 8, 1, 1, 7),      # 7 tables
+        ("CASE-087", 64, 8, 1, 1, 8),      # 8 tables
+        ("CASE-088", 32, 4, 1, 1, 6),      # 6 tables + 小参数
+        ("CASE-089", 32, 4, 1, 1, 7),      # 7 tables + 小参数
+        ("CASE-090", 32, 4, 1, 1, 8),      # 8 tables + 小参数
+        
+        # 特殊比例参数
+        ("CASE-091", 128, 4, 1, 1, 1),     # embedding_dim远小于num_embeddings
+        ("CASE-092", 128, 4, 2, 1, 1),     # embedding_dim远小于num_embeddings + batch_size
+        ("CASE-093", 128, 4, 1, 2, 1),     # embedding_dim远小于num_embeddings + seq_len
+        ("CASE-094", 128, 4, 2, 2, 1),     # embedding_dim远小于num_embeddings + batch_size + seq_len
+        ("CASE-095", 32, 64, 1, 1, 1),     # embedding_dim远大于num_embeddings
+        ("CASE-096", 32, 64, 2, 1, 1),     # embedding_dim远大于num_embeddings + batch_size
+        ("CASE-097", 32, 64, 1, 2, 1),     # embedding_dim远大于num_embeddings + seq_len
+        ("CASE-098", 32, 64, 2, 2, 1),     # embedding_dim远大于num_embeddings + batch_size + seq_len
+        
+        # 极端batch_size和seq_len
+        ("CASE-099", 64, 8, 8, 1, 1),      # 大batch_size
+        ("CASE-100", 64, 8, 1, 8, 1),      # 大seq_len
+        
+        # 质数参数测试用例 (CASE-101 to CASE-150)
+        ("CASE-101", 17, 3, 1, 1, 1),      # 质数参数
+        ("CASE-102", 19, 5, 1, 1, 1),      # 质数参数
+        ("CASE-103", 23, 7, 1, 1, 1),      # 质数参数
+        ("CASE-104", 29, 11, 1, 1, 1),     # 质数参数
+        ("CASE-105", 31, 13, 1, 1, 1),     # 质数参数
+        ("CASE-106", 37, 17, 1, 1, 1),     # 质数参数
+        ("CASE-107", 41, 19, 1, 1, 1),     # 质数参数
+        ("CASE-108", 43, 23, 1, 1, 1),     # 质数参数
+        ("CASE-109", 47, 29, 1, 1, 1),     # 质数参数
+        ("CASE-110", 53, 31, 1, 1, 1),     # 质数参数
+        
+        # 质数参数 + 多表
+        ("CASE-111", 17, 3, 1, 1, 2),      # 质数参数 + 2 tables
+        ("CASE-112", 19, 5, 1, 1, 3),      # 质数参数 + 3 tables
+        ("CASE-113", 23, 7, 1, 1, 5),      # 质数参数 + 5 tables
+        ("CASE-114", 29, 11, 1, 1, 7),     # 质数参数 + 7 tables
+        ("CASE-115", 31, 13, 1, 1, 11),    # 质数参数 + 11 tables
+        
+        # 质数参数 + batch_size/seq_len
+        ("CASE-116", 17, 3, 2, 1, 1),      # 质数参数 + batch_size
+        ("CASE-117", 19, 5, 1, 2, 1),      # 质数参数 + seq_len
+        ("CASE-118", 23, 7, 2, 2, 1),      # 质数参数 + batch_size + seq_len
+        ("CASE-119", 29, 11, 3, 1, 1),     # 质数参数 + batch_size
+        ("CASE-120", 31, 13, 1, 3, 1),     # 质数参数 + seq_len
+        
+        # 更大的质数参数
+        ("CASE-121", 67, 37, 1, 1, 1),     # 大质数参数
+        ("CASE-122", 71, 41, 1, 1, 1),     # 大质数参数
+        ("CASE-123", 73, 43, 1, 1, 1),     # 大质数参数
+        ("CASE-124", 79, 47, 1, 1, 1),     # 大质数参数
+        ("CASE-125", 83, 53, 1, 1, 1),     # 大质数参数
+        ("CASE-126", 89, 59, 1, 1, 1),     # 大质数参数
+        ("CASE-127", 97, 61, 1, 1, 1),     # 大质数参数
+        ("CASE-128", 101, 67, 1, 1, 1),    # 大质数参数
+        ("CASE-129", 103, 71, 1, 1, 1),    # 大质数参数
+        ("CASE-130", 107, 73, 1, 1, 1),    # 大质数参数
+        
+        # 质数参数组合 + 多表
+        ("CASE-131", 67, 37, 1, 1, 2),     # 大质数参数 + 2 tables
+        ("CASE-132", 71, 41, 1, 1, 3),     # 大质数参数 + 3 tables
+        ("CASE-133", 73, 43, 1, 1, 5),     # 大质数参数 + 5 tables
+        ("CASE-134", 79, 47, 1, 1, 7),     # 大质数参数 + 7 tables
+        ("CASE-135", 83, 53, 1, 1, 11),    # 大质数参数 + 11 tables
+        
+        # 特殊数值测试 (CASE-136 to CASE-200)
+        ("CASE-136", 99, 9, 1, 1, 1),      # 99和9的组合
+        ("CASE-137", 101, 10, 1, 1, 1),    # 101和10的组合
+        ("CASE-138", 121, 11, 1, 1, 1),    # 121(11^2)和11的组合
+        ("CASE-139", 125, 5, 1, 1, 1),     # 125(5^3)和5的组合
+        ("CASE-140", 169, 13, 1, 1, 1),    # 169(13^2)和13的组合
+        ("CASE-141", 289, 17, 1, 1, 1),    # 289(17^2)和17的组合
+        ("CASE-142", 361, 19, 1, 1, 1),    # 361(19^2)和19的组合
+        ("CASE-143", 529, 23, 1, 1, 1),    # 529(23^2)和23的组合
+        ("CASE-144", 841, 29, 1, 1, 1),    # 841(29^2)和29的组合
+        ("CASE-145", 961, 31, 1, 1, 1),    # 961(31^2)和31的组合
+        
+        # 特殊数值 + 多表
+        ("CASE-146", 99, 9, 1, 1, 2),      # 特殊数值 + 2 tables
+        ("CASE-147", 121, 11, 1, 1, 3),    # 特殊数值 + 3 tables
+        ("CASE-148", 169, 13, 1, 1, 5),    # 特殊数值 + 5 tables
+        ("CASE-149", 289, 17, 1, 1, 7),    # 特殊数值 + 7 tables
+        ("CASE-150", 361, 19, 1, 1, 11),   # 特殊数值 + 11 tables
+        
+        # 极端多表测试 (CASE-201 to CASE-250)
+        ("CASE-201", 32, 4, 1, 1, 13),     # 13 tables
+        ("CASE-202", 32, 4, 1, 1, 17),     # 17 tables
+        ("CASE-203", 32, 4, 1, 1, 19),     # 19 tables
+        ("CASE-204", 32, 4, 1, 1, 23),     # 23 tables
+        ("CASE-205", 32, 4, 1, 1, 29),     # 29 tables
+        ("CASE-206", 32, 4, 1, 1, 31),     # 31 tables
+        ("CASE-207", 32, 4, 1, 1, 37),     # 37 tables
+        ("CASE-208", 32, 4, 1, 1, 41),     # 41 tables
+        ("CASE-209", 32, 4, 1, 1, 43),     # 43 tables
+        ("CASE-210", 32, 4, 1, 1, 47),     # 47 tables
+        
+        # 极端多表 + batch_size/seq_len
+        ("CASE-211", 32, 4, 2, 1, 13),     # 13 tables + batch_size
+        ("CASE-212", 32, 4, 1, 2, 17),     # 17 tables + seq_len
+        ("CASE-213", 32, 4, 2, 2, 19),     # 19 tables + batch_size + seq_len
+        ("CASE-214", 32, 4, 3, 1, 23),     # 23 tables + batch_size
+        ("CASE-215", 32, 4, 1, 3, 29),     # 29 tables + seq_len
+        
+        # 接近限制的多表测试
+        ("CASE-216", 32, 4, 1, 1, 64),     # 64 tables
+        ("CASE-217", 32, 4, 1, 1, 128),    # 128 tables
+        ("CASE-218", 32, 4, 1, 1, 256),    # 256 tables
+        ("CASE-219", 32, 4, 1, 1, 512),    # 512 tables
+        ("CASE-220", 32, 4, 1, 1, 1024),   # 1024 tables (最大限制)
+        
+        # 接近限制的多表 + batch_size/seq_len
+        ("CASE-221", 32, 4, 2, 1, 64),     # 64 tables + batch_size
+        ("CASE-222", 32, 4, 1, 2, 128),    # 128 tables + seq_len
+        ("CASE-223", 32, 4, 2, 2, 256),    # 256 tables + batch_size + seq_len
+        ("CASE-224", 32, 4, 3, 1, 512),    # 512 tables + batch_size
+        ("CASE-225", 32, 4, 1, 3, 1024),   # 1024 tables + seq_len
+        
+        # 极限值测试用例 - 确保num_embeddings > num_tables(<=1024) (CASE-251 to CASE-300)
+        ("CASE-251", 2048, 128, 1, 1, 1024),  # 最大num_tables
+        ("CASE-252", 2048, 128, 2, 1, 1024),  # 最大num_tables + batch_size
+        ("CASE-253", 2048, 128, 1, 2, 1024),  # 最大num_tables + seq_len
+        ("CASE-254", 2048, 128, 2, 2, 1024),  # 最大num_tables + batch_size + seq_len
+        ("CASE-255", 1025, 16, 1, 1, 1024),   # 刚好满足num_embeddings > num_tables
+        ("CASE-256", 1025, 16, 2, 1, 1024),   # 刚好满足num_embeddings > num_tables + batch_size
+        ("CASE-257", 1025, 16, 1, 2, 1024),   # 刚好满足num_embeddings > num_tables + seq_len
+        ("CASE-258", 1025, 16, 2, 2, 1024),   # 刚好满足num_embeddings > num_tables + batch_size + seq_len
+        ("CASE-259", 1024, 8, 1, 1, 512),     # num_embeddings == num_tables * 2
+        ("CASE-260", 1024, 8, 2, 1, 512),     # num_embeddings == num_tables * 2 + batch_size
+        ("CASE-261", 1024, 8, 1, 2, 512),     # num_embeddings == num_tables * 2 + seq_len
+        ("CASE-262", 1024, 8, 2, 2, 512),     # num_embeddings == num_tables * 2 + batch_size + seq_len
+        ("CASE-263", 512, 4, 1, 1, 256),      # num_embeddings == num_tables * 2
+        ("CASE-264", 512, 4, 2, 1, 256),      # num_embeddings == num_tables * 2 + batch_size
+        ("CASE-265", 512, 4, 1, 2, 256),      # num_embeddings == num_tables * 2 + seq_len
+        ("CASE-266", 512, 4, 2, 2, 256),      # num_embeddings == num_tables * 2 + batch_size + seq_len
+        ("CASE-267", 256, 2, 1, 1, 128),      # num_embeddings == num_tables * 2
+        ("CASE-268", 256, 2, 2, 1, 128),      # num_embeddings == num_tables * 2 + batch_size
+        ("CASE-269", 256, 2, 1, 2, 128),      # num_embeddings == num_tables * 2 + seq_len
+        ("CASE-270", 256, 2, 2, 2, 128),      # num_embeddings == num_tables * 2 + batch_size + seq_len
+        
+        # 更多极限值测试
+        ("CASE-271", 4096, 256, 1, 1, 1024),  # 超大num_embeddings + 最大num_tables
+        ("CASE-272", 4096, 256, 2, 1, 1024),  # 超大num_embeddings + 最大num_tables + batch_size
+        ("CASE-273", 4096, 256, 1, 2, 1024),  # 超大num_embeddings + 最大num_tables + seq_len
+        ("CASE-274", 4096, 256, 2, 2, 1024),  # 超大num_embeddings + 最大num_tables + batch_size + seq_len
+        ("CASE-275", 8192, 512, 1, 1, 1024),  # 极大num_embeddings + 最大num_tables
+        ("CASE-276", 8192, 512, 2, 1, 1024),  # 极大num_embeddings + 最大num_tables + batch_size
+        ("CASE-277", 8192, 512, 1, 2, 1024),  # 极大num_embeddings + 最大num_tables + seq_len
+        ("CASE-278", 8192, 512, 2, 2, 1024),  # 极大num_embeddings + 最大num_tables + batch_size + seq_len
+        
+        # 中等极限值测试
+        ("CASE-279", 2000, 64, 1, 1, 512),    # 中等num_embeddings + 中等num_tables
+        ("CASE-280", 2000, 64, 2, 1, 512),    # 中等num_embeddings + 中等num_tables + batch_size
+        ("CASE-281", 2000, 64, 1, 2, 512),    # 中等num_embeddings + 中等num_tables + seq_len
+        ("CASE-282", 2000, 64, 2, 2, 512),    # 中等num_embeddings + 中等num_tables + batch_size + seq_len
+        ("CASE-283", 1500, 32, 1, 1, 256),    # 中等num_embeddings + 中等num_tables
+        ("CASE-284", 1500, 32, 2, 1, 256),    # 中等num_embeddings + 中等num_tables + batch_size
+        ("CASE-285", 1500, 32, 1, 2, 256),    # 中等num_embeddings + 中等num_tables + seq_len
+        ("CASE-286", 1500, 32, 2, 2, 256),    # 中等num_embeddings + 中等num_tables + batch_size + seq_len
+        ("CASE-287", 1200, 16, 1, 1, 128),    # 中等num_embeddings + 中等num_tables
+        ("CASE-288", 1200, 16, 2, 1, 128),    # 中等num_embeddings + 中等num_tables + batch_size
+        ("CASE-289", 1200, 16, 1, 2, 128),    # 中等num_embeddings + 中等num_tables + seq_len
+        ("CASE-290", 1200, 16, 2, 2, 128),    # 中等num_embeddings + 中等num_tables + batch_size + seq_len
+        
+        # 特殊比例极限值测试
+        ("CASE-291", 1028, 4, 1, 1, 1024),    # num_embeddings略大于num_tables + 小embedding_dim
+        ("CASE-292", 1028, 4, 2, 1, 1024),    # num_embeddings略大于num_tables + 小embedding_dim + batch_size
+        ("CASE-293", 1028, 4, 1, 2, 1024),    # num_embeddings略大于num_tables + 小embedding_dim + seq_len
+        ("CASE-294", 1028, 4, 2, 2, 1024),    # num_embeddings略大于num_tables + 小embedding_dim + batch_size + seq_len
+        ("CASE-295", 2048, 2, 1, 1, 1024),    # 大num_embeddings + 最大num_tables + 最小embedding_dim
+        ("CASE-296", 2048, 2, 2, 1, 1024),    # 大num_embeddings + 最大num_tables + 最小embedding_dim + batch_size
+        ("CASE-297", 2048, 2, 1, 2, 1024),    # 大num_embeddings + 最大num_tables + 最小embedding_dim + seq_len
+        ("CASE-298", 2048, 2, 2, 2, 1024),    # 大num_embeddings + 最大num_tables + 最小embedding_dim + batch_size + seq_len
+        
+        # 边界值测试
+        ("CASE-299", 1025, 8, 4, 4, 1024),    # 刚好满足条件 + 大batch_size + 大seq_len
+        ("CASE-300", 4096, 128, 4, 4, 1024),  # 超大参数组合
     ]
     return test_cases
 
