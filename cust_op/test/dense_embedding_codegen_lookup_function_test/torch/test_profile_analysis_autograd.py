@@ -835,7 +835,7 @@ def run_single_test_case(test_case, device_manager, device_type):
         logger.info(f"    max_d={max_d}")
         
         # CPU前向传播结果用于对比
-        cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, max_d)
+        cpu_output = lookup_cpu(weights.reshape(-1, embedding_dim), weights_offsets, indices, offsets, max_d)
         
         # 创建设备模型
         model = SimpleEmbeddingModel(num_embeddings, embedding_dim, weights_offsets, device_manager.device)
