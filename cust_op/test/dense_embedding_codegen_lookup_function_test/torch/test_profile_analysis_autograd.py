@@ -761,7 +761,7 @@ def run_single_test_case(test_case, device_manager, device_type):
         if not compare_tensors(cpu_output, device_output.cpu(), "前向传播输出"):
             print("  前向传播结果与CPU实现不一致!")
             print(f"  输入数据详情:")
-            print(f"    weights={weights[:,:]}")
+            print(f"    weights={weights[:,:4]}")
             print(f"    weights_offsets={weights_offsets}")
             print(f"    indices={indices}")
             print(f"    offsets={offsets}")
@@ -780,8 +780,8 @@ def run_single_test_case(test_case, device_manager, device_type):
             print(f"    device_output.dtype={device_output.dtype}")
             # 打印部分数据用于对比
             print(f"  部分输出数据对比 (前10个元素):")
-            print(f"    CPU输出: {cpu_output[:, :]}")
-            print(f"    设备输出: {device_output[:, :]}")
+            print(f"    CPU输出: {cpu_output[:, :4]}")
+            print(f"    设备输出: {device_output[:, :4]}")
 
             return (test_case, False, "前向传播结果与CPU实现不一致")
         # CPU前向传播结果用于对比
