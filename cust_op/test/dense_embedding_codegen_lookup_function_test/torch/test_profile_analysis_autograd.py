@@ -124,12 +124,30 @@ class SimpleEmbeddingModel(nn.Module):
     def __init__(self, num_embeddings, embedding_dim, weights_offsets, device):
         super(SimpleEmbeddingModel, self).__init__()
         self.device = device
-        # 创建可学习的嵌入权重
+        # 创建可学习的嵌入权重，初始化为零，后续通过外部copy_进行赋值
         self.embedding_weights = nn.Parameter(
-            torch.randn(num_embeddings, embedding_dim, dtype=torch.float32, device=device)
+            torch.zeros(num_embeddings * embedding_dim, dtype=torch.float32, device=device)
         )
         self.weights_offsets = weights_offsets.to(device)
         
+        # 构建D_offsets，与FBGEMM对齐
+        D_offsets = [0, embedding_dim]
+        self.register_buffer(
+            "D_offsets",
+            torch.tensor(D_offsets, device=device, dtype=torch.int32),
+        )
+        
+        # 构建hash_size_cumsum，与FBGEMM对齐
+        hash_size_cumsum = [0, num_embeddings]
+        self.register_buffer(
+            "hash_size_cumsum",
+            torch.tensor(hash_size_cumsum, device=device, dtype=torch.int64),
+        )
+        
+        self.total_D = embedding_dim
+        self.max_D = embedding_dim
+        self.total_hash_size_bits = int(torch.log2(torch.tensor(float(num_embeddings))) + 1) if num_embeddings > 0 else 0
+
     def forward(self, indices, offsets):
         """
         前向传播
@@ -160,20 +178,20 @@ class SimpleEmbeddingModel(nn.Module):
         if self.weights_offsets.dtype != torch.int64:
             raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{self.weights_offsets.dtype}")
         
-        # 准备参数
-        dev_weights = self.embedding_weights.contiguous().view(-1)
-        d_offsets = torch.tensor([0, self.embedding_weights.size(1)], dtype=torch.int32, device=self.device)
-        max_d = self.embedding_weights.size(1)
-        hash_size_cumsum = torch.tensor([0, self.embedding_weights.size(0)], dtype=indices.dtype, device=self.device)
-        logger.info(f"hash_size_cumsum {hash_size_cumsum}")
-        total_d = max_d
-        total_hash_size_bits = 0
-        pooling_mode = 2
-        output_dtype_optional = 0
+        # 准备参数，与FBGEMM对齐
+        dev_weights = self.embedding_weights
+        weights_offsets = self.weights_offsets
+        D_offsets = self.D_offsets
+        total_D = self.total_D
+        max_D = self.max_D
+        hash_size_cumsum = self.hash_size_cumsum
+        total_hash_size_bits = self.total_hash_size_bits
+        pooling_mode = 2  # No pooling
+        output_dtype_optional = 0  # FP32
         
         # 检查d_offsets的数据类型是否为int32
-        if d_offsets.dtype != torch.int32:
-            raise TypeError(f"d_offsets的数据类型必须是torch.int32，但得到的是{d_offsets.dtype}")
+        if D_offsets.dtype != torch.int32:
+            raise TypeError(f"D_offsets的数据类型必须是torch.int32，但得到的是{D_offsets.dtype}")
             
         # 检查hash_size_cumsum的数据类型是否为int32或int64
         if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
@@ -183,12 +201,12 @@ class SimpleEmbeddingModel(nn.Module):
         logger.info(f"  算子输入参数详情:")
         logger.info(f"    dev_weights.shape={dev_weights.shape}")
         logger.info(f"    dev_weights.dtype={dev_weights.dtype}")
-        logger.info(f"    self.weights_offsets={self.weights_offsets}")
-        logger.info(f"    self.weights_offsets.dtype={self.weights_offsets.dtype}")
-        logger.info(f"    d_offsets={d_offsets}")
-        logger.info(f"    d_offsets.dtype={d_offsets.dtype}")
-        logger.info(f"    total_d={total_d}")
-        logger.info(f"    max_d={max_d}")
+        logger.info(f"    weights_offsets={weights_offsets}")
+        logger.info(f"    weights_offsets.dtype={weights_offsets.dtype}")
+        logger.info(f"    D_offsets={D_offsets}")
+        logger.info(f"    D_offsets.dtype={D_offsets.dtype}")
+        logger.info(f"    total_D={total_D}")
+        logger.info(f"    max_D={max_D}")
         logger.info(f"    hash_size_cumsum={hash_size_cumsum}")
         logger.info(f"    hash_size_cumsum.dtype={hash_size_cumsum.dtype}")
         logger.info(f"    total_hash_size_bits={total_hash_size_bits}")
@@ -200,10 +218,25 @@ class SimpleEmbeddingModel(nn.Module):
         logger.info(f"    output_dtype_optional={output_dtype_optional}")
         
         output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
-            dev_weights, self.weights_offsets, d_offsets, total_d, max_d,
-            hash_size_cumsum, total_hash_size_bits, indices,
-            offsets, pooling_mode, None, None, output_dtype_optional,
-            None, None, None, 0, 0, 0
+            dev_weights=dev_weights,
+            weights_offsets=weights_offsets,
+            D_offsets=D_offsets,
+            total_D=total_D,
+            max_D=max_D,
+            hash_size_cumsum=hash_size_cumsum,
+            total_hash_size_bits=total_hash_size_bits,
+            indices=indices,
+            offsets=offsets,
+            pooling_mode=pooling_mode,
+            indice_weights=None,
+            feature_requires_grad=None,
+            output_dtype=output_dtype_optional,
+            bOffsetOptional=None,
+            vbeOutputOffsetsFeatureRankOptional=None,
+            vbeBOffsetsRankPerFeatureOptional=None,
+            maxB=0,
+            maxBFeatureRank=0,
+            vbeOutputSize=0
         )
 
         return output
