@@ -30,11 +30,23 @@ import logging
 import traceback
 from torch.profiler import profile, record_function, ProfilerActivity
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] %(levelname)s: %(message)s'
-)
+# 创建logger
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
+
+# 创建控制台handler并设置级别
+console_handler = logging.StreamHandler()
+console_handler.setLevel(logging.INFO)
+
+# 创建formatter
+formatter = logging.Formatter('%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] %(levelname)s: %(message)s')
+console_handler.setFormatter(formatter)
+
+# 添加handler到logger
+logger.addHandler(console_handler)
+
+# 确保日志系统正常工作
+logger.propagate = False
 
 
 class DeviceManager:
