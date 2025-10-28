@@ -855,7 +855,7 @@ def run_single_test_case(test_case, device_manager, device_type):
         if not compare_tensors(cpu_output, device_output.cpu(), "前向传播输出"):
             logger.error("  前向传播结果与CPU实现不一致!")
             logger.info(f"  输入数据详情:")
-            logger.info(f"    weights={weights[:,:4]}")
+            logger.info(f"    weights={weights.reshape(-1, embedding_dim)[:,:4]}")
             logger.info(f"    weights_offsets={weights_offsets}")
             logger.info(f"    indices={indices}")
             logger.info(f"    offsets={offsets}")
