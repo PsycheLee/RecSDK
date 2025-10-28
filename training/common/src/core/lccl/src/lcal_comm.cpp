@@ -409,7 +409,7 @@ int LcalComm::InitMem()
     ASD_LOG(DEBUG) << "maxBuffSize " << LCAL_BUFF_BYTES;
     int memRank = (GetChipName() < ChipName::CHIP_910_9391) ? localRank_ : rank_;
     aclError ret = aclrtMalloc(
-        reinterpret_cast<void **>&peerMem_[memRank], LCAL_BUFF_BYTES,
+        reinterpret_cast<void **>(&peerMem_[memRank]), LCAL_BUFF_BYTES,
         (GetChipName() == ChipName::CHIP_310P3) ? ACL_MEM_MALLOC_HUGE_FIRST_P2P : ACL_MEM_MALLOC_HUGE_FIRST);
     if (ret != ACL_SUCCESS) {
         ASD_LOG(ERROR) << "allocate device mem error " << __FILE__ << ":" << __LINE__ << " " << ret;

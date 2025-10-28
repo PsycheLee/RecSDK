@@ -50,8 +50,6 @@ if os.path.exists("rec_sdk_common"):
 
 shutil.copytree("python", "mx_rec")
 
-common_version = Version(args.version)
-
 current_dir = os.path.dirname(os.path.abspath(__file__))
 source_path = os.path.join(current_dir, "..", "common", "rec_sdk_common")
 dest_path = os.path.join(current_dir, "rec_sdk_common")
