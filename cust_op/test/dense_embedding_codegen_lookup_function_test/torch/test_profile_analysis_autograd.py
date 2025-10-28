@@ -121,41 +121,30 @@ class SimpleEmbeddingModel(nn.Module):
     """
     简单的嵌入模型用于测试dense_embedding_codegen_lookup_function的前向和反向传播
     """
-    def __init__(self, device):
+    def __init__(self, num_embeddings, embedding_dim, weights_offsets, device):
         super(SimpleEmbeddingModel, self).__init__()
         self.device = device
+        # 创建可学习的嵌入权重
+        self.embedding_weights = nn.Parameter(
+            torch.randn(num_embeddings, embedding_dim, dtype=torch.float32, device=device)
+        )
+        self.weights_offsets = weights_offsets.to(device)
         
-    def forward(self, weights, weights_offsets, indices, offsets, max_d):
+    def forward(self, indices, offsets):
         """
         前向传播
-        
-        Args:
-            weights: dev_weights tensor [num_embeddings, embedding_dim]
-            weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
-            indices: indices tensor [total_indices]
-            offsets: offsets tensor [num_tables * batch_size + 1]
-            max_d: maximum embedding dimension
         """
         # 确保输入在正确的设备上
-        weights = weights.to(self.device)
         indices = indices.to(self.device)
         offsets = offsets.to(self.device)
-        weights_offsets = weights_offsets.to(self.device) if weights_offsets is not None else None
         
         # 参数类型验证
-        # 检查weights是否为torch.Tensor类型且为2D张量
-        if not isinstance(weights, torch.Tensor) or weights.dim() != 2:
-            raise ValueError("weights must be a 2D tensor")
-            
         # 检查indices和offsets是否为torch.Tensor类型
-        if not isinstance(indices, torch.Tensor) or indices.dim() != 1:
-            raise ValueError("indices must be a 1D tensor")
+        if not isinstance(indices, torch.Tensor):
+            raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices)}")
             
-        if not isinstance(offsets, torch.Tensor) or offsets.dim() != 1:
-            raise ValueError("offsets must be a 1D tensor")
-            
-        if len(offsets) <= 1:
-            raise ValueError("offsets must have at least 2 elements")
+        if not isinstance(offsets, torch.Tensor):
+            raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets)}")
             
         # 检查indices和offsets的数据类型是否一致且为int32或int64
         if indices.dtype not in (torch.int32, torch.int64):
@@ -168,16 +157,14 @@ class SimpleEmbeddingModel(nn.Module):
             raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices.dtype}，offsets是{offsets.dtype}")
         
         # 检查weights_offsets的数据类型是否为int64
-        if weights_offsets is not None:
-            if weights_offsets.dtype != torch.int64:
-                raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets.dtype}")
+        if self.weights_offsets.dtype != torch.int64:
+            raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{self.weights_offsets.dtype}")
         
         # 准备参数
-        dev_weights = weights.contiguous().view(-1)
-        embedding_dim = weights.size(1)
-        num_embeddings = weights.size(0)
-        d_offsets = torch.tensor([0, embedding_dim], dtype=torch.int32, device=self.device)
-        hash_size_cumsum = torch.tensor([0, num_embeddings], dtype=indices.dtype, device=self.device)
+        dev_weights = self.embedding_weights.contiguous().view(-1)
+        d_offsets = torch.tensor([0, self.embedding_weights.size(1)], dtype=torch.int32, device=self.device)
+        max_d = self.embedding_weights.size(1)
+        hash_size_cumsum = torch.tensor([0, self.embedding_weights.size(0)], dtype=indices.dtype, device=self.device)
         logger.info(f"hash_size_cumsum {hash_size_cumsum}")
         total_d = max_d
         total_hash_size_bits = 0
@@ -196,8 +183,8 @@ class SimpleEmbeddingModel(nn.Module):
         logger.info(f"  算子输入参数详情:")
         logger.info(f"    dev_weights.shape={dev_weights.shape}")
         logger.info(f"    dev_weights.dtype={dev_weights.dtype}")
-        logger.info(f"    weights_offsets={weights_offsets}")
-        logger.info(f"    weights_offsets.dtype={weights_offsets.dtype}")
+        logger.info(f"    self.weights_offsets={self.weights_offsets}")
+        logger.info(f"    self.weights_offsets.dtype={self.weights_offsets.dtype}")
         logger.info(f"    d_offsets={d_offsets}")
         logger.info(f"    d_offsets.dtype={d_offsets.dtype}")
         logger.info(f"    total_d={total_d}")
@@ -213,7 +200,7 @@ class SimpleEmbeddingModel(nn.Module):
         logger.info(f"    output_dtype_optional={output_dtype_optional}")
         
         output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
-            dev_weights, weights_offsets, d_offsets, total_d, max_d,
+            dev_weights, self.weights_offsets, d_offsets, total_d, max_d,
             hash_size_cumsum, total_hash_size_bits, indices,
             offsets, pooling_mode, None, None, output_dtype_optional,
             None, None, None, 0, 0, 0
@@ -813,10 +800,18 @@ def run_single_test_case(test_case, device_manager, device_type):
         cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, max_d)
         
         # 创建设备模型
-        model = SimpleEmbeddingModel(device_manager.device)
+        model = SimpleEmbeddingModel(num_embeddings, embedding_dim, weights_offsets, device_manager.device)
+        
+        with torch.no_grad():
+            model.embedding_weights.copy_(weights.to(device_manager.device))
+        model.train()  # 设置为训练模式
+        
+        # 确保输入在正确的设备上
+        device_indices = indices.to(device_manager.device)
+        device_offsets = offsets.to(device_manager.device)
         
         # 设备前向传播
-        device_output = model(indices, offsets, num_embeddings, embedding_dim, weights_offsets)
+        device_output = model(device_indices, device_offsets)
         
         # 与CPU结果对比前向传播
         if not compare_tensors(cpu_output, device_output.cpu(), "前向传播输出"):
