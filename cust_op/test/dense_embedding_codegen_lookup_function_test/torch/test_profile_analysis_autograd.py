@@ -155,7 +155,26 @@ class SimpleEmbeddingModel(nn.Module):
         if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
             raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
         
-        # 调用fbgemm自定义算子
+        # 打印所有输入参数用于调试
+        print(f"  算子输入参数详情:")
+        print(f"    dev_weights.shape={dev_weights.shape}")
+        print(f"    dev_weights.dtype={dev_weights.dtype}")
+        print(f"    self.weights_offsets={self.weights_offsets}")
+        print(f"    self.weights_offsets.dtype={self.weights_offsets.dtype}")
+        print(f"    d_offsets={d_offsets}")
+        print(f"    d_offsets.dtype={d_offsets.dtype}")
+        print(f"    total_d={total_d}")
+        print(f"    max_d={max_d}")
+        print(f"    hash_size_cumsum={hash_size_cumsum}")
+        print(f"    hash_size_cumsum.dtype={hash_size_cumsum.dtype}")
+        print(f"    total_hash_size_bits={total_hash_size_bits}")
+        print(f"    indices={indices}")
+        print(f"    indices.dtype={indices.dtype}")
+        print(f"    offsets={offsets}")
+        print(f"    offsets.dtype={offsets.dtype}")
+        print(f"    pooling_mode={pooling_mode}")
+        print(f"    output_dtype_optional={output_dtype_optional}")
+        
         output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
             dev_weights, self.weights_offsets, d_offsets, total_d, max_d,
             hash_size_cumsum, total_hash_size_bits, indices,
