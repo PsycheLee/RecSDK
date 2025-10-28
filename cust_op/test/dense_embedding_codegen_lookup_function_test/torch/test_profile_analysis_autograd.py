@@ -1008,6 +1008,7 @@ def main():
                         help='指定要测试的设备类型')
     
     args = parser.parse_args()
+    logger.info(f"测试参数: {args}")
     
     # 创建设备管理器
     device_manager = DeviceManager()
