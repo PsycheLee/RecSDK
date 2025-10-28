@@ -235,7 +235,6 @@ class SimpleEmbeddingModel(nn.Module):
         None,
         None,
         0,
-        0,
         0
     )
 
