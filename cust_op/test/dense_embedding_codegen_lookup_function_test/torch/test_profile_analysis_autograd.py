@@ -760,7 +760,33 @@ def run_single_test_case(test_case, device_manager, device_type):
         # 与CPU结果对比前向传播
         if not compare_tensors(cpu_output, device_output.cpu(), "前向传播输出"):
             print("  前向传播结果与CPU实现不一致!")
+            print(f"  输入数据详情:")
+            print(f"    weights={weights[:,:4]}")
+            print(f"    weights_offsets={weights_offsets}")
+            print(f"    indices={indices}")
+            print(f"    offsets={offsets}")
+            print(f"    max_d={max_d}")
+            print(f"    device_type={device_type}")
+            print(f"    case_id={case_id}")
+            print(f"    num_embeddings={num_embeddings}")
+            print(f"    embedding_dim={embedding_dim}")
+            print(f"    batch_size={batch_size}")
+            print(f"    max_seq_len={max_seq_len}")
+            print(f"    num_tables={num_tables}")
+            print(f"  输出数据详情:")
+            print(f"    cpu_output.shape={cpu_output.shape}")
+            print(f"    device_output.shape={device_output.shape}")
+            print(f"    cpu_output.dtype={cpu_output.dtype}")
+            print(f"    device_output.dtype={device_output.dtype}")
+            # 打印部分数据用于对比
+            print(f"  部分输出数据对比 (前10个元素):")
+            cpu_data = cpu_output.flatten()[:10]
+            device_data = device_output.flatten()[:10]
+            print(f"    CPU输出: {cpu_data}")
+            print(f"    设备输出: {device_data}")
+            print(f"    差异: {torch.abs(cpu_data - device_data)}")
             return (test_case, False, "前向传播结果与CPU实现不一致")
+        # CPU前向传播结果用于对比
         else:
             print("  前向传播结果验证通过")
         
@@ -777,6 +803,31 @@ def run_single_test_case(test_case, device_manager, device_type):
         # 与CPU结果对比反向传播
         if not compare_tensors(cpu_grad, device_grad, "反向传播梯度"):
             print("  反向传播结果与CPU实现不一致!")
+            print(f"  输入数据详情:")
+            print(f"    weights={weights}")
+            print(f"    weights_offsets={weights_offsets}")
+            print(f"    indices={indices}")
+            print(f"    offsets={offsets}")
+            print(f"    max_d={max_d}")
+            print(f"    device_type={device_type}")
+            print(f"    case_id={case_id}")
+            print(f"    num_embeddings={num_embeddings}")
+            print(f"    embedding_dim={embedding_dim}")
+            print(f"    batch_size={batch_size}")
+            print(f"    max_seq_len={max_seq_len}")
+            print(f"    num_tables={num_tables}")
+            print(f"  输出数据详情:")
+            print(f"    cpu_grad.shape={cpu_grad.shape}")
+            print(f"    device_grad.shape={device_grad.shape}")
+            print(f"    cpu_grad.dtype={cpu_grad.dtype}")
+            print(f"    device_grad.dtype={device_grad.dtype}")
+            # 打印部分数据用于对比
+            print(f"  部分梯度数据对比 (前10个元素):")
+            cpu_grad_data = cpu_grad.flatten()[:10]
+            device_grad_data = device_grad.flatten()[:10]
+            print(f"    CPU梯度: {cpu_grad_data}")
+            print(f"    设备梯度: {device_grad_data}")
+            print(f"    差异: {torch.abs(cpu_grad_data - device_grad_data)}")
             return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
             print("  反向传播结果验证通过")
