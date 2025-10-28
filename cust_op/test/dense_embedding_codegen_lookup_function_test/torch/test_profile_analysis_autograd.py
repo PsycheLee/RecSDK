@@ -841,11 +841,8 @@ def run_single_test_case(test_case, device_manager, device_type):
             print(f"    device_grad.dtype={device_grad.dtype}")
             # 打印部分数据用于对比
             print(f"  部分梯度数据对比 (前10个元素):")
-            cpu_grad_data = cpu_grad.flatten()[:10]
-            device_grad_data = device_grad.flatten()[:10]
-            print(f"    CPU梯度: {cpu_grad_data}")
-            print(f"    设备梯度: {device_grad_data}")
-            print(f"    差异: {torch.abs(cpu_grad_data - device_grad_data)}")
+            print(f"    CPU梯度: {cpu_grad}")
+            print(f"    设备梯度: {device_grad}")
             return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
             print("  反向传播结果验证通过")
