@@ -780,11 +780,9 @@ def run_single_test_case(test_case, device_manager, device_type):
             print(f"    device_output.dtype={device_output.dtype}")
             # 打印部分数据用于对比
             print(f"  部分输出数据对比 (前10个元素):")
-            cpu_data = cpu_output.flatten()[:10]
-            device_data = device_output.flatten()[:10]
-            print(f"    CPU输出: {cpu_data}")
-            print(f"    设备输出: {device_data}")
-            print(f"    差异: {torch.abs(cpu_data - device_data)}")
+            print(f"    CPU输出: {cpu_output[:, :4]}")
+            print(f"    设备输出: {device_output[:, :4]}")
+
             return (test_case, False, "前向传播结果与CPU实现不一致")
         # CPU前向传播结果用于对比
         else:
