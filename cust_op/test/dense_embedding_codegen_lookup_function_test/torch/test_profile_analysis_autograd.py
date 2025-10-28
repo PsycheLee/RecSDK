@@ -971,7 +971,6 @@ def run_single_test_case(test_case, device_manager, device_type):
                 logger.info("")
         return (test_case, True, "Success")
     except Exception as e:
-        import traceback
         error_msg = str(e)
         logger.error(f"  用例测试失败: {error_msg}")
         logger.error(f"  异常堆栈信息:\n{traceback.format_exc()}")
