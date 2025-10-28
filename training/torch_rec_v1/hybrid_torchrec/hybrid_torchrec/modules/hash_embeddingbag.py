@@ -229,7 +229,6 @@ class HashEmbeddingBagCollection(EmbeddingBagCollectionInterface):
         self._device: torch.device = (
             device if device is not None else torch.device("cpu")
         )
-
         table_names = set()
         for embedding_config in tables:
             check_embedding_config_valid(embedding_config)
@@ -237,23 +236,10 @@ class HashEmbeddingBagCollection(EmbeddingBagCollectionInterface):
             if embedding_config.name in table_names:
                 raise ValueError(f"Duplicate table name {embedding_config.name}")
             table_names.add(embedding_config.name)
-            dtype = (
-                torch.float32
-                if embedding_config.data_type == DataType.FP32
-                else torch.float16
+            self.embedding_bags[embedding_config.name] = HybridHashTable(
+                config=embedding_config,
+                device=self._device,
             )
-            is_hybrid_device = (
-                isinstance(device, str) and device in HYBRID_SUPPORT_DEVICE
-            ) or (hasattr(device, "type") and device.type in HYBRID_SUPPORT_DEVICE)
-            if is_hybrid_device:
-                self.embedding_bags[embedding_config.name] = HybridHashTable(
-                    config=embedding_config,
-                    device=self._device,
-                )
-            else:
-                raise NotImplementedError(
-                    f"HashEmbeddingBagCollection for {device} is not implemented, the device is {device}"
-                )
 
             if not embedding_config.feature_names:
                 embedding_config.feature_names = [embedding_config.name]

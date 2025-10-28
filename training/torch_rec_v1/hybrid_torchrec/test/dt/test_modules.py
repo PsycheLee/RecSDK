@@ -324,21 +324,14 @@ class TestHashEmbeddingBagCollection:
 
         # 表名相同
         with pytest.raises(ValueError, match="Duplicate table name"):
-            model = HashEmbeddingBagCollection(
+            _ = HashEmbeddingBagCollection(
                 tables=[config1, config3],
                 is_weighted=False,
                 device="cpu"
             )
-        # device不支持
-        with pytest.raises(NotImplementedError, match="not implemented"):
-            model = HashEmbeddingBagCollection(
-                tables=[config1, config2],
-                is_weighted=False,
-                device="dpu"
-            )
 
     @staticmethod
-    def test_invalid_emb_config_params(self):
+    def test_invalid_emb_config_params():
         """测试HashEmbeddingBagCollection参数检查"""
         def _create_table_configs(table_num: int):
             return [HashEmbeddingBagConfig(
