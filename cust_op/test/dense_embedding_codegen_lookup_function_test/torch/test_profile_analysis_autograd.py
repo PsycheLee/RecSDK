@@ -20,11 +20,20 @@ import torch
 import torch.nn as nn
 import argparse
 import os
+import fbgemm_gpu
+import pytest
+import time
 import json
 import random
+import logging
 from torch.profiler import profile, record_function, ProfilerActivity
-import fbgemm_gpu
 
+# 配置日志格式，包含文件名、函数名和行号
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] %(levelname)s: %(message)s'
+)
+logger = logging.getLogger(__name__)
 class DeviceManager:
     """
     设备管理器，用于管理NPU、CUDA等设备
@@ -57,13 +66,13 @@ class DeviceManager:
                 self.npu_available = True
                 self.device = "npu:0"
                 torch.npu.set_device(self.device)
-                print("NPU设备初始化成功")
+                logger.info("NPU设备初始化成功")
                 return self.device
             else:
-                print("NPU设备不可用")
+                logger.info("NPU设备不可用")
                 return None
         except Exception as e:
-            print(f"NPU设备初始化失败: {e}")
+            logger.info(f"NPU设备初始化失败: {e}")
             self.npu_available = False
             return None
     
@@ -74,10 +83,10 @@ class DeviceManager:
         self.cuda_available = torch.cuda.is_available()
         if self.cuda_available:
             self.device = "cuda:0"
-            print("CUDA设备初始化成功")
+            logger.info("CUDA设备初始化成功")
             return self.device
         else:
-            print("CUDA设备不可用")
+            logger.info("CUDA设备不可用")
             return None
     
     def check_fbgemm_availability(self):
@@ -87,9 +96,9 @@ class DeviceManager:
         try:
             _ = torch.ops.fbgemm.dense_embedding_codegen_lookup_function
             self.fbgemm_available = True
-            print("fbgemm算子可用")
+            logger.info("fbgemm算子可用")
         except AttributeError:
-            print("fbgemm算子不可用")
+            logger.info("fbgemm算子不可用")
         
         return self.fbgemm_available
 
@@ -141,7 +150,7 @@ class SimpleEmbeddingModel(nn.Module):
         d_offsets = torch.tensor([0, self.embedding_weights.size(1)], dtype=torch.int32, device=self.device)
         max_d = self.embedding_weights.size(1)
         hash_size_cumsum = torch.tensor([0, self.embedding_weights.size(0)], dtype=indices.dtype, device=self.device)
-        print(f"hash_size_cumsum {hash_size_cumsum}")
+        logger.info(f"hash_size_cumsum {hash_size_cumsum}")
         total_d = max_d
         total_hash_size_bits = 0
         pooling_mode = 2
@@ -156,24 +165,24 @@ class SimpleEmbeddingModel(nn.Module):
             raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
         
         # 打印所有输入参数用于调试
-        print(f"  算子输入参数详情:")
-        print(f"    dev_weights.shape={dev_weights.shape}")
-        print(f"    dev_weights.dtype={dev_weights.dtype}")
-        print(f"    self.weights_offsets={self.weights_offsets}")
-        print(f"    self.weights_offsets.dtype={self.weights_offsets.dtype}")
-        print(f"    d_offsets={d_offsets}")
-        print(f"    d_offsets.dtype={d_offsets.dtype}")
-        print(f"    total_d={total_d}")
-        print(f"    max_d={max_d}")
-        print(f"    hash_size_cumsum={hash_size_cumsum}")
-        print(f"    hash_size_cumsum.dtype={hash_size_cumsum.dtype}")
-        print(f"    total_hash_size_bits={total_hash_size_bits}")
-        print(f"    indices={indices}")
-        print(f"    indices.dtype={indices.dtype}")
-        print(f"    offsets={offsets}")
-        print(f"    offsets.dtype={offsets.dtype}")
-        print(f"    pooling_mode={pooling_mode}")
-        print(f"    output_dtype_optional={output_dtype_optional}")
+        logger.info(f"  算子输入参数详情:")
+        logger.info(f"    dev_weights.shape={dev_weights.shape}")
+        logger.info(f"    dev_weights.dtype={dev_weights.dtype}")
+        logger.info(f"    self.weights_offsets={self.weights_offsets}")
+        logger.info(f"    self.weights_offsets.dtype={self.weights_offsets.dtype}")
+        logger.info(f"    d_offsets={d_offsets}")
+        logger.info(f"    d_offsets.dtype={d_offsets.dtype}")
+        logger.info(f"    total_d={total_d}")
+        logger.info(f"    max_d={max_d}")
+        logger.info(f"    hash_size_cumsum={hash_size_cumsum}")
+        logger.info(f"    hash_size_cumsum.dtype={hash_size_cumsum.dtype}")
+        logger.info(f"    total_hash_size_bits={total_hash_size_bits}")
+        logger.info(f"    indices={indices}")
+        logger.info(f"    indices.dtype={indices.dtype}")
+        logger.info(f"    offsets={offsets}")
+        logger.info(f"    offsets.dtype={offsets.dtype}")
+        logger.info(f"    pooling_mode={pooling_mode}")
+        logger.info(f"    output_dtype_optional={output_dtype_optional}")
         
         output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
             dev_weights, self.weights_offsets, d_offsets, total_d, max_d,
@@ -634,7 +643,7 @@ def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
                     else:
                         result.append(embedding)
                 else:
-                    print(f"索引{idx}超出权重范围，将使用0填充")
+                    logger.info(f"索引{idx}超出权重范围，将使用0填充")
     
     return torch.stack(result, dim=0) if result else torch.empty(0, max_d, dtype=weights.dtype)
 
@@ -688,12 +697,12 @@ def backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output)
                 
                 # 检查索引是否超出总权重范围
                 if actual_idx >= weights.size(0):
-                    print(f"索引 {actual_idx} 超出权重张量范围 {weights.size(0)}")
+                    logger.info(f"索引 {actual_idx} 超出权重张量范围 {weights.size(0)}")
                 
                 # 检查索引是否超出当前表范围
                 raw_idx = int(idx.item()) if hasattr(idx, 'item') else int(idx)
                 if raw_idx >= table_size:
-                    print(f"索引 {raw_idx} 超出表 {i} 的范围 {table_size}")
+                    logger.info(f"索引 {raw_idx} 超出表 {i} 的范围 {table_size}")
                 
                 # 将grad_output的梯度累加到对应位置的grad_weights中
                 if actual_idx < weights.size(0):
@@ -715,19 +724,19 @@ def compare_tensors(cpu_tensor, device_tensor, name="Tensor"):
     """
     # 先对比shape
     if cpu_tensor.shape != device_tensor.shape:
-        print(f"✗ {name} shape不一致: CPU={cpu_tensor.shape}, Device={device_tensor.shape}")
+        logger.error(f"✗ {name} shape不一致: CPU={cpu_tensor.shape}, Device={device_tensor.shape}")
         return False
     else:
-        print(f"✗ {name} shape一致: CPU={cpu_tensor.shape}, Device={device_tensor.shape}")
+        logger.info(f"✓ {name} shape一致: CPU={cpu_tensor.shape}, Device={device_tensor.shape}")
 
     # 再对比数据
     if torch.allclose(cpu_tensor, device_tensor, rtol=1e-4, atol=1e-4):
-        print(f"✓ {name}与CPU一致")
+        logger.info(f"✓ {name}与CPU一致")
         return True
     else:
         max_diff = (cpu_tensor - device_tensor).abs().max()
-        print(f"✗ {name}与CPU不一致")
-        print(f"  最大差异: {max_diff}")
+        logger.error(f"✗ {name}与CPU不一致")
+        logger.error(f"  最大差异: {max_diff}")
         return False
 
 def run_single_test_case(test_case, device_manager, device_type):
@@ -744,8 +753,8 @@ def run_single_test_case(test_case, device_manager, device_type):
     """
     
     case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
-    print(f"\n测试用例 [{case_id}]:")
-    print(f"  参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
+    logger.info(f"\n测试用例 [{case_id}]:")
+    logger.info(f"  参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
           f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}")
     
     try:
@@ -754,12 +763,12 @@ def run_single_test_case(test_case, device_manager, device_type):
             num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
         )
         
-        print(f"  输入数据详情:")
-        print(f"    weights.shape={weights.shape}")
-        print(f"    weights_offsets={weights_offsets}")
-        print(f"    indices.shape={indices.shape}")
-        print(f"    offsets.shape={offsets.shape}")
-        print(f"    max_d={max_d}")
+        logger.info(f"  输入数据详情:")
+        logger.info(f"    weights.shape={weights.shape}")
+        logger.info(f"    weights_offsets={weights_offsets}")
+        logger.info(f"    indices.shape={indices.shape}")
+        logger.info(f"    offsets.shape={offsets.shape}")
+        logger.info(f"    max_d={max_d}")
         
         # CPU前向传播结果用于对比
         cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, max_d)
@@ -779,34 +788,34 @@ def run_single_test_case(test_case, device_manager, device_type):
         
         # 与CPU结果对比前向传播
         if not compare_tensors(cpu_output, device_output.cpu(), "前向传播输出"):
-            print("  前向传播结果与CPU实现不一致!")
-            print(f"  输入数据详情:")
-            print(f"    weights={weights[:,:4]}")
-            print(f"    weights_offsets={weights_offsets}")
-            print(f"    indices={indices}")
-            print(f"    offsets={offsets}")
-            print(f"    max_d={max_d}")
-            print(f"    device_type={device_type}")
-            print(f"    case_id={case_id}")
-            print(f"    num_embeddings={num_embeddings}")
-            print(f"    embedding_dim={embedding_dim}")
-            print(f"    batch_size={batch_size}")
-            print(f"    max_seq_len={max_seq_len}")
-            print(f"    num_tables={num_tables}")
-            print(f"  输出数据详情:")
-            print(f"    cpu_output.shape={cpu_output.shape}")
-            print(f"    device_output.shape={device_output.shape}")
-            print(f"    cpu_output.dtype={cpu_output.dtype}")
-            print(f"    device_output.dtype={device_output.dtype}")
+            logger.info("  前向传播结果与CPU实现不一致!")
+            logger.info(f"  输入数据详情:")
+            logger.info(f"    weights={weights[:,:4]}")
+            logger.info(f"    weights_offsets={weights_offsets}")
+            logger.info(f"    indices={indices}")
+            logger.info(f"    offsets={offsets}")
+            logger.info(f"    max_d={max_d}")
+            logger.info(f"    device_type={device_type}")
+            logger.info(f"    case_id={case_id}")
+            logger.info(f"    num_embeddings={num_embeddings}")
+            logger.info(f"    embedding_dim={embedding_dim}")
+            logger.info(f"    batch_size={batch_size}")
+            logger.info(f"    max_seq_len={max_seq_len}")
+            logger.info(f"    num_tables={num_tables}")
+            logger.info(f"  输出数据详情:")
+            logger.info(f"    cpu_output.shape={cpu_output.shape}")
+            logger.info(f"    device_output.shape={device_output.shape}")
+            logger.info(f"    cpu_output.dtype={cpu_output.dtype}")
+            logger.info(f"    device_output.dtype={device_output.dtype}")
             # 打印部分数据用于对比
-            print(f"  部分输出数据对比 (前10个元素):")
-            print(f"    CPU输出: {cpu_output[:, :4]}")
-            print(f"    设备输出: {device_output[:, :4]}")
+            logger.info(f"  部分输出数据对比 (前10个元素):")
+            logger.info(f"    CPU输出: {cpu_output[:, :4]}")
+            logger.info(f"    设备输出: {device_output[:, :4]}")
 
             return (test_case, False, "前向传播结果与CPU实现不一致")
         # CPU前向传播结果用于对比
         else:
-            print("  前向传播结果验证通过")
+            logger.info("  前向传播结果验证通过")
         
         # CPU反向传播结果用于对比
         # 创建随机梯度输出用于反向传播
@@ -820,37 +829,37 @@ def run_single_test_case(test_case, device_manager, device_type):
         
         # 与CPU结果对比反向传播
         if not compare_tensors(cpu_grad, device_grad, "反向传播梯度"):
-            print("  反向传播结果与CPU实现不一致!")
-            print(f"  输入数据详情:")
-            print(f"    weights={weights}")
-            print(f"    weights_offsets={weights_offsets}")
-            print(f"    indices={indices}")
-            print(f"    offsets={offsets}")
-            print(f"    max_d={max_d}")
-            print(f"    device_type={device_type}")
-            print(f"    case_id={case_id}")
-            print(f"    num_embeddings={num_embeddings}")
-            print(f"    embedding_dim={embedding_dim}")
-            print(f"    batch_size={batch_size}")
-            print(f"    max_seq_len={max_seq_len}")
-            print(f"    num_tables={num_tables}")
-            print(f"  输出数据详情:")
-            print(f"    cpu_grad.shape={cpu_grad.shape}")
-            print(f"    device_grad.shape={device_grad.shape}")
-            print(f"    cpu_grad.dtype={cpu_grad.dtype}")
-            print(f"    device_grad.dtype={device_grad.dtype}")
+            logger.info("  反向传播结果与CPU实现不一致!")
+            logger.info(f"  输入数据详情:")
+            logger.info(f"    weights={weights}")
+            logger.info(f"    weights_offsets={weights_offsets}")
+            logger.info(f"    indices={indices}")
+            logger.info(f"    offsets={offsets}")
+            logger.info(f"    max_d={max_d}")
+            logger.info(f"    device_type={device_type}")
+            logger.info(f"    case_id={case_id}")
+            logger.info(f"    num_embeddings={num_embeddings}")
+            logger.info(f"    embedding_dim={embedding_dim}")
+            logger.info(f"    batch_size={batch_size}")
+            logger.info(f"    max_seq_len={max_seq_len}")
+            logger.info(f"    num_tables={num_tables}")
+            logger.info(f"  输出数据详情:")
+            logger.info(f"    cpu_grad.shape={cpu_grad.shape}")
+            logger.info(f"    device_grad.shape={device_grad.shape}")
+            logger.info(f"    cpu_grad.dtype={cpu_grad.dtype}")
+            logger.info(f"    device_grad.dtype={device_grad.dtype}")
             # 打印部分数据用于对比
-            print(f"  部分梯度数据对比 (前10个元素):")
-            print(f"    CPU梯度: {cpu_grad}")
-            print(f"    设备梯度: {device_grad}")
+            logger.info(f"  部分梯度数据对比 (前10个元素):")
+            logger.info(f"    CPU梯度: {cpu_grad}")
+            logger.info(f"    设备梯度: {device_grad}")
             return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
-            print("  反向传播结果验证通过")
+            logger.info("  反向传播结果验证通过")
         
         # 启用性能分析模式
-        print("启用性能分析模式...")
+        logger.info("启用性能分析模式...")
         # 预热运行20次
-        print("执行预热运行...")
+        logger.info("执行预热运行...")
         for i in range(1):
             # 前向传播
             output = model(indices, offsets)
@@ -873,7 +882,7 @@ def run_single_test_case(test_case, device_manager, device_type):
             torch.cuda.synchronize()
         
         # 正式性能测试运行10次并计算平均值
-        print("执行正式性能测试...")
+        logger.info("执行正式性能测试...")
         # 使用profiler进行详细分析（运行10次并计算平均值）
         with profile(activities=[ProfilerActivity.CPU], 
                      record_shapes=True,
@@ -904,12 +913,12 @@ def run_single_test_case(test_case, device_manager, device_type):
         # 保存性能分析结果到文件
         trace_file = f"{device_type}_{case_id}_trace.json"
         prof.export_chrome_trace(trace_file)
-        print(f"\n性能分析追踪数据已保存到 {trace_file}")
+        logger.info(f"\n性能分析追踪数据已保存到 {trace_file}")
         
         # 解析性能数据
-        print("\n=== 性能测试结果 ===")
-        print(f"预热运行次数: 20")
-        print(f"正式测试运行次数: 10")
+        logger.info("\n=== 性能测试结果 ===")
+        logger.info(f"预热运行次数: 20")
+        logger.info(f"正式测试运行次数: 10")
         
         # 获取model_inference事件的执行时间
         events = prof.events()
@@ -922,35 +931,35 @@ def run_single_test_case(test_case, device_manager, device_type):
             min_time = min([event.cpu_time_total for event in inference_events])
             max_time = max([event.cpu_time_total for event in inference_events])
             
-            print(f"平均执行时间: {avg_time/1000:.4f} ms")
-            print(f"最快执行时间: {min_time/1000:.4f} ms")
-            print(f"最慢执行时间: {max_time/1000:.4f} ms")
+            logger.info(f"平均执行时间: {avg_time/1000:.4f} ms")
+            logger.info(f"最快执行时间: {min_time/1000:.4f} ms")
+            logger.info(f"最慢执行时间: {max_time/1000:.4f} ms")
         else:
-            print("未找到model_inference事件")
+            logger.info("未找到model_inference事件")
         
         # 输出性能分析结果
-        print("\n=== 详细性能分析结果 ===")
-        print(prof.key_averages().table(sort_by="cpu_time_total", row_limit=10))
-        print("\n=== 按照自我CPU时间排序 ===")
-        print(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=10))
+        logger.info("\n=== 详细性能分析结果 ===")
+        logger.info(prof.key_averages().table(sort_by="cpu_time_total", row_limit=10))
+        logger.info("\n=== 按照自我CPU时间排序 ===")
+        logger.info(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=10))
         
         # 显示调用栈信息
-        print("\n=== 算子调用栈信息 ===")
+        logger.info("\n=== 算子调用栈信息 ===")
         for evt in prof.key_averages():
             if "fbgemm" in evt.key or "embedding" in evt.key:
-                print(f"算子: {evt.key}")
-                print(f"  CPU时间: {evt.cpu_time_total_str}")
-                print(f"  CPU内存: {evt.cpu_memory_usage}")
+                logger.info(f"算子: {evt.key}")
+                logger.info(f"  CPU时间: {evt.cpu_time_total_str}")
+                logger.info(f"  CPU内存: {evt.cpu_memory_usage}")
                 if evt.stack:
-                    print(f"  调用栈: {evt.stack[:3]}")  # 只显示前3个栈帧
-                print("")
+                    logger.info(f"  调用栈: {evt.stack[:3]}")  # 只显示前3个栈帧
+                logger.info("")
         
         return (test_case, True, "Success")
     except Exception as e:
         import traceback
         error_msg = str(e)
-        print(f"  用例测试失败: {error_msg}")
-        print(f"  异常堆栈信息:\n{traceback.format_exc()}")
+        logger.info(f"  用例测试失败: {error_msg}")
+        logger.info(f"  异常堆栈信息:\n{traceback.format_exc()}")
         return (test_case, False, error_msg)
 
 def print_test_summary(test_results):
@@ -960,19 +969,19 @@ def print_test_summary(test_results):
     Args:
         test_results: 测试结果列表
     """
-    print("\n=== 测试总结 ===")
+    logger.info("\n=== 测试总结 ===")
     for test_case, success, msg in test_results:
         case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
         status = "✓ 通过" if success else "✗ 失败"
-        print(f"[{case_id}] 参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")
+        logger.info(f"[{case_id}] 参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")
         if not success:
-            print(f"  错误信息: {msg}")
+            logger.info(f"  错误信息: {msg}")
 
 def test_profile_analysis(device_manager, device_type):
     """
     测试NPU/GPU的profile分析，使用自动梯度方式
     """
-    print(f"开始测试{device_type}设备的profile分析...")
+    logger.info(f"开始测试{device_type}设备的profile分析...")
     
     # 生成测试用例
     test_cases = generate_test_cases()
@@ -982,14 +991,14 @@ def test_profile_analysis(device_manager, device_type):
     
     # 遍历执行测试用例
     for i, test_case in enumerate(test_cases):
-        print(f"\n测试用例 {i+1}/{len(test_cases)}:")
+        logger.info(f"\n测试用例 {i+1}/{len(test_cases)}:")
         result = run_single_test_case(test_case, device_manager, device_type)
         test_results.append(result)
     
     # 打印测试总结
     print_test_summary(test_results)
     
-    print(f"{device_type}设备测试完成!")
+    logger.info(f"{device_type}设备测试完成!")
     return True
 
 def main():
@@ -1006,12 +1015,12 @@ def main():
     # 初始化设备
     device = device_manager.initialize_device(args.device)
     if device is None:
-        print(f"设备 {args.device} 初始化失败，测试无法执行")
+        logger.info(f"设备 {args.device} 初始化失败，测试无法执行")
         return False
     
     # 检查fbgemm算子是否可用
     if not device_manager.check_fbgemm_availability():
-        print("fbgemm算子不可用，测试无法执行")
+        logger.info("fbgemm算子不可用，测试无法执行")
         return False
     
     # 执行测试
