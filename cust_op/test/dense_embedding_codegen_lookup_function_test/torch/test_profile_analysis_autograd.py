@@ -836,7 +836,7 @@ def run_single_test_case(test_case, device_manager, device_type):
         model = SimpleEmbeddingModel(num_embeddings, embedding_dim, weights_offsets, device_manager.device)
         
         with torch.no_grad():
-            model.embedding_weights.copy_(weights.to(device_manager.device))
+            model.embedding_weights.copy_(weights.reshape(-1).to(device_manager.device))
         model.train()  # 设置为训练模式
         
         # 确保输入在正确的设备上
