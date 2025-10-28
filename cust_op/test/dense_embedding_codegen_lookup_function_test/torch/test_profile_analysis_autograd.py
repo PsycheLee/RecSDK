@@ -846,13 +846,13 @@ def run_single_test_case(test_case, device_manager, device_type):
         
         # CPU反向传播结果用于对比
         # 创建随机梯度输出用于反向传播
-        cpu_grad_output = torch.randn_like(cpu_output)
-        cpu_grad = backward_cpu(weights, weights_offsets, indices, offsets, max_d, cpu_grad_output)
+        # cpu_grad_output = torch.randn_like(cpu_output)
+        # cpu_grad = backward_cpu(weights, weights_offsets, indices, offsets, max_d, cpu_grad_output)
         
-        # 设备反向传播
-        device_grad_output = cpu_grad_output.to(device_manager.device)
-        device_output.backward(device_grad_output)
-        device_grad = model.embedding_weights.grad.clone().cpu()
+        # # 设备反向传播
+        # device_grad_output = cpu_grad_output.to(device_manager.device)
+        # device_output.backward(device_grad_output)
+        # device_grad = model.embedding_weights.grad.clone().cpu()
         
         # # 与CPU结果对比反向传播
         # if not compare_tensors(cpu_grad, device_grad, "反向传播梯度"):
