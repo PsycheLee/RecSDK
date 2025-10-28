@@ -27,7 +27,7 @@ import subprocess
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", default="7.3.RC1")
+    parser.add_argument("--version", default="7.2.RC1")
     parser.add_argument("--description", default="")
 
     paras, unknown = parser.parse_known_args()
@@ -49,6 +49,8 @@ if os.path.exists("rec_sdk_common"):
     shutil.rmtree("rec_sdk_common")
 
 shutil.copytree("python", "mx_rec")
+
+common_version = Version(args.version)
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 source_path = os.path.join(current_dir, "..", "common", "rec_sdk_common")
