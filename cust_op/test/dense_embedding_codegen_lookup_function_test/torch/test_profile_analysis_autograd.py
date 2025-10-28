@@ -141,6 +141,7 @@ class SimpleEmbeddingModel(nn.Module):
         d_offsets = torch.tensor([0, self.embedding_weights.size(1)], dtype=torch.int32, device=self.device)
         max_d = self.embedding_weights.size(1)
         hash_size_cumsum = torch.tensor([0, self.embedding_weights.size(0)], dtype=indices.dtype, device=self.device)
+        print(f"hash_size_cumsum {hash_size_cumsum}")
         total_d = max_d
         total_hash_size_bits = 0
         pooling_mode = 2
