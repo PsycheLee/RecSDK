@@ -218,24 +218,24 @@ class SimpleEmbeddingModel(nn.Module):
         logger.info(f"    output_dtype_optional={output_dtype_optional}")
         
         output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
-            dev_weights=dev_weights,
-            weights_offsets=weights_offsets,
-            D_offsets=D_offsets,
-            total_D=total_D,
-            max_D=max_D,
-            hash_size_cumsum=hash_size_cumsum,
-            total_hash_size_bits=total_hash_size_bits,
-            indices=indices,
-            offsets=offsets,
-            pooling_mode=pooling_mode,
-            None,
-            None,
-            output_dtype_optional,
-            None,
-            None,
-            0,
-            0,
-            0
+            dev_weights,
+            weights_offsets,
+            D_offsets,
+            total_D,
+            max_D,
+            hash_size_cumsum,
+            total_hash_size_bits,
+            indices,
+            offsets,
+            pooling_mode,
+            None,  # indice_weights
+            None,  # feature_requires_grad
+            output_dtype_optional,  # output_dtype
+            None,  # lxu_cache_locations
+            None,  # uvm_cache_stats
+            0,     # max_index
+            0,     # use_prefetch
+            0      # output_stride
         )
 
         return output
