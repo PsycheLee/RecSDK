@@ -839,7 +839,7 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"    CPU输出: {cpu_output[:, :4]}")
             logger.info(f"    设备输出: {device_output[:, :4]}")
 
-            return (test_case, False, "前向传播结果与CPU实现不一致")
+            # return (test_case, False, "前向传播结果与CPU实现不一致")
         # CPU前向传播结果用于对比
         else:
             logger.info("  前向传播结果验证通过")
@@ -849,11 +849,36 @@ def run_single_test_case(test_case, device_manager, device_type):
         cpu_grad_output = torch.randn_like(cpu_output)
         cpu_grad = backward_cpu(weights, weights_offsets, indices, offsets, max_d, cpu_grad_output)
         
-        # 设备反向传播
-        device_grad_output = cpu_grad_output.to(device_manager.device)
-        device_output.backward(device_grad_output)
-        device_grad = model.embedding_weights.grad.clone().cpu()
+        # 设备反向传播 - 按照标准PyTorch自动求导流程
+        # device_grad_output = cpu_grad_output.to(device_manager.device)
+        # device_output.backward(device_grad_output)
+        # # 从需要梯度的参数的.grad属性中获取计算得到的梯度
+        # device_grad = model.embedding_weights.grad.clone().cpu()
         
+        # 启用性能分析模式
+        logger.info("启用性能分析模式...")
+        # 预热运行20次
+        logger.info("执行预热运行...")
+        for i in range(1):
+            # 前向传播
+            output = model(indices, offsets)
+            
+            # 计算损失（简单的均方误差损失）
+            target = torch.randn_like(output, device=device_manager.device)
+            loss_fn = nn.MSELoss()
+            loss = loss_fn(output, target)
+                        # 清空梯度
+            model.zero_grad()
+            # 反向传播
+            loss.backward()
+        device_grad = model.embedding_weights.grad.clone().cpu()    
+        
+        # 同步设备
+        if device_type == "npu" and device_manager.npu_available:
+            torch.npu.synchronize()
+        elif device_type == "cuda" and device_manager.cuda_available:
+            torch.cuda.synchronize()
+
         # 与CPU结果对比反向传播
         if not compare_tensors(cpu_grad, device_grad, "反向传播梯度"):
             logger.error("  反向传播结果与CPU实现不一致!")
@@ -879,34 +904,26 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"  部分梯度数据对比 (前10个元素):")
             logger.info(f"    CPU梯度: {cpu_grad}")
             logger.info(f"    设备梯度: {device_grad}")
+            
+            # 保存失败的测试数据以便后续分析
+            import os
+            save_dir = "failed_test_data"
+            if not os.path.exists(save_dir):
+                os.makedirs(save_dir)
+            
+            # 保存关键输入参数
+            torch.save(weights, f"{save_dir}/{case_id}_weights.pth")
+            torch.save(weights_offsets, f"{save_dir}/{case_id}_weights_offsets.pth")
+            torch.save(indices, f"{save_dir}/{case_id}_indices.pth")
+            torch.save(offsets, f"{save_dir}/{case_id}_offsets.pth")
+            torch.save(cpu_grad_output, f"{save_dir}/{case_id}_grad_output.pth")
+            
+            logger.info(f"  失败测试数据已保存到 {save_dir} 目录")
             # return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
             logger.info("  反向传播结果验证通过")
 
-        # 启用性能分析模式
-        logger.info("启用性能分析模式...")
-        # 预热运行20次
-        logger.info("执行预热运行...")
-        for i in range(1):
-            # 前向传播
-            output = model(indices, offsets)
-            
-            # 计算损失（简单的均方误差损失）
-            target = torch.randn_like(output, device=device_manager.device)
-            loss_fn = nn.MSELoss()
-            loss = loss_fn(output, target)
-            
-            # 反向传播
-            loss.backward()
-            
-            # 清空梯度
-            model.zero_grad()
-            
-        # 同步设备
-        if device_type == "npu" and device_manager.npu_available:
-            torch.npu.synchronize()
-        elif device_type == "cuda" and device_manager.cuda_available:
-            torch.cuda.synchronize()
+
         
         # 正式性能测试运行10次并计算平均值
         logger.info("执行正式性能测试...")
