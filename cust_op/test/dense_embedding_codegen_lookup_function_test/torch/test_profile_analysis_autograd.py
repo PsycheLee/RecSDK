@@ -104,7 +104,7 @@ class SimpleEmbeddingModel(nn.Module):
         self.embedding_weights = nn.Parameter(
             torch.randn(num_embeddings, embedding_dim, dtype=torch.float32, device=device)
         )
-        self.weights_offsets = weights_offsets
+        self.weights_offsets = weights_offsets.to(device)
         
     def forward(self, indices, offsets):
         """
