@@ -170,7 +170,7 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d):
         weights_offsets_npu = torch.tensor([0], dtype=torch.int64).to(DEVICE_ID)
     
     # Prepare parameters for the custom operator
-    dev_weights = weights_npu  # 不再将权重拉平为一维张量
+    dev_weights = weights_npu.contiguous().view(-1)  # 不再将权重拉平为一维张量
     d_offsets = torch.tensor([0, max_d], dtype=torch.int32).to(DEVICE_ID)
     total_d = max_d
     max_d_param = max_d
