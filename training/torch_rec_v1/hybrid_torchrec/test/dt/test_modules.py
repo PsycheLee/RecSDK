@@ -26,6 +26,7 @@ from hybrid_torchrec.modules.hash_embeddingbag import (
     HashEmbeddingBagConfig,
     HashEmbeddingBagCollection
 )
+from hybrid_torchrec.constants import MAX_NUM_TABLES
 from torchrec import KeyedJaggedTensor, KeyedTensor
 from torchrec.modules.embedding_configs import (
     DataType,
@@ -252,6 +253,18 @@ class TestEmbeddingConfigValid:
             )
             check_embedding_config_valid(config)
 
+    @staticmethod
+    def test_need_pos_validation():
+        """测试need_pos参数检查"""
+        with pytest.raises(ValueError, match="only support False"):
+            config = HashEmbeddingBagConfig(
+                embedding_dim=8,
+                num_embeddings=100,
+                feature_names=["feat"],
+                need_pos=True,  # 不支持False参数场景
+            )
+            check_embedding_config_valid(config)
+
 
 class TestHashEmbeddingBagCollection:
     # 测试用例
@@ -324,6 +337,46 @@ class TestHashEmbeddingBagCollection:
                 tables=[config1, config2],
                 is_weighted=False,
                 device="dpu"
+            )
+
+    def test_invalid_emb_config_params(self):
+        """测试HashEmbeddingBagCollection参数检查"""
+        def _create_table_configs(table_num: int):
+            return [HashEmbeddingBagConfig(
+                name=f"table{i}",
+                embedding_dim=128,
+                num_embeddings=4000,
+                feature_names=["feature1"],
+                data_type=DataType.FP32,
+                pooling=PoolingType.SUM
+            ) for i in table_num]
+
+        with pytest.raises(ValueError, match=f"{MAX_NUM_TABLES}"):
+            invalid_config_num = MAX_NUM_TABLES + 1
+            _ = HashEmbeddingBagCollection(
+                tables=_create_table_configs(invalid_config_num),
+                is_weighted=False,
+                device="cpu"
+            )
+        with pytest.raises(ValueError, match="must be False"):
+            _ = HashEmbeddingBagCollection(
+                tables=_create_table_configs(1),
+                is_weighted=True,  # 不支持True
+                device="cpu"
+            )
+        with pytest.raises(ValueError, match="must be a list"):
+            _ = HashEmbeddingBagCollection(
+                tables="param is not list object",  # 参数类型错误
+                is_weighted=False,
+                device="cpu"
+            )
+        with pytest.raises(ValueError, match="HashEmbeddingBagConfig object"):
+            tables = _create_table_configs(1)
+            tables.append("str")
+            _ = HashEmbeddingBagCollection(
+                tables=tables,  # 列表中不支持的元素类型
+                is_weighted=False,
+                device="cpu"
             )
 
     @staticmethod

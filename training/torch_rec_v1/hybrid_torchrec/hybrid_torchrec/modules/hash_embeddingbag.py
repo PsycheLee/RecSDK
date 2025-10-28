@@ -17,8 +17,9 @@ from hybrid_torchrec.modules.ids_process import IdsMapper
 from hybrid_torchrec.constants import (
     MAX_EMBEDDINGS_DIM,
     MAX_NUM_EMBEDDINGS,
-    EMBEDDINGS_DIM_ALIGNMENT,
+    EMBEDDINGS_DIM_ALIGNMENT, MAX_NUM_TABLES,
 )
+from hybrid_torchrec.utils import check
 from torchrec.modules.embedding_configs import (
     DataType,
     EmbeddingBagConfig,
@@ -96,6 +97,7 @@ def is_valid_feat_name(feat_name):
 
 
 def check_embedding_config_valid(config: HashEmbeddingBagConfig):
+    check(config.need_pos is False, "the attribute 'need_pos' of embedding config only support False value.")
     if config.embedding_dim % EMBEDDINGS_DIM_ALIGNMENT != 0:
         raise ValueError(
             f"The embedding dim should be a multiple of 8, but is {config.embedding_dim}"
@@ -203,7 +205,14 @@ class HashEmbeddingBagCollection(EmbeddingBagCollectionInterface):
         is_weighted: bool = False,
         device: Optional[torch.device] = None,
     ) -> None:
-        super().__init__()
+        check(isinstance(is_weighted, bool) and is_weighted,
+              "param 'is_weighted' must be boolean and value must be False")
+        check(isinstance(tables, list), "param 'tables' must be a list of HashEmbeddingBagConfig objects")
+        check(len(tables) <= MAX_NUM_TABLES,
+              f"length of 'tables' must be less than or equal to {MAX_NUM_TABLES}, but got:{len(tables)}")
+        check(all([isinstance(item, HashEmbeddingBagConfig) for item in tables]),
+              "all elements in param 'tables' must is a HashEmbeddingBagConfig object")
+        super(tables).__init__()
         torch._C._log_api_usage_once(f"torchrec.modules.{self.__class__.__name__}")
         self._is_weighted = is_weighted
         self.embedding_bags: nn.ModuleDict = nn.ModuleDict()
