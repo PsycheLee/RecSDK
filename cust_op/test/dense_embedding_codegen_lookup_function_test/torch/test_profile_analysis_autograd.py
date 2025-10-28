@@ -799,7 +799,6 @@ def run_single_test_case(test_case, device_manager, device_type):
         # CPU前向传播结果用于对比
         cpu_output = lookup_cpu(weights, weights_offsets, indices, offsets, max_d)
         
-        device_manager.device = 'cpu'
         # 创建设备模型
         model = SimpleEmbeddingModel(num_embeddings, embedding_dim, weights_offsets, device_manager.device)
         
