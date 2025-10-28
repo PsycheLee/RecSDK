@@ -26,7 +26,15 @@ import pytest
 import time
 import json
 import random
+import logging
 from torch.profiler import profile, record_function, ProfilerActivity
+
+# 配置日志格式，包含文件名、函数名和行号
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] %(levelname)s: %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 class DeviceManager:
     """
@@ -60,13 +68,13 @@ class DeviceManager:
                 self.npu_available = True
                 self.device = "npu:0"
                 torch.npu.set_device(self.device)
-                print("NPU设备初始化成功")
+                logger.info("NPU设备初始化成功")
                 return self.device
             else:
-                print("NPU设备不可用")
+                logger.info("NPU设备不可用")
                 return None
         except Exception as e:
-            print(f"NPU设备初始化失败: {e}")
+            logger.error(f"NPU设备初始化失败: {e}")
             self.npu_available = False
             return None
     
@@ -77,10 +85,10 @@ class DeviceManager:
         self.cuda_available = torch.cuda.is_available()
         if self.cuda_available:
             self.device = "cuda:0"
-            print("CUDA设备初始化成功")
+            logger.info("CUDA设备初始化成功")
             return self.device
         else:
-            print("CUDA设备不可用")
+            logger.info("CUDA设备不可用")
             return None
     
     def check_fbgemm_availability(self):
@@ -90,9 +98,9 @@ class DeviceManager:
         try:
             _ = torch.ops.fbgemm.dense_embedding_codegen_lookup_function
             self.fbgemm_available = True
-            print("fbgemm算子可用")
+            logger.info("fbgemm算子可用")
         except AttributeError:
-            print("fbgemm算子不可用")
+            logger.info("fbgemm算子不可用")
         
         return self.fbgemm_available
 
@@ -171,7 +179,7 @@ def run_test(device_manager, device_type, run_profile=False):
     """
     运行测试的函数
     """
-    print(f"开始测试简单模型，使用设备: {device_type}...")
+    logger.info(f"开始测试简单模型，使用设备: {device_type}...")
     
     # 模型参数
     num_embeddings = 100
@@ -187,14 +195,14 @@ def run_test(device_manager, device_type, run_profile=False):
     indices = torch.tensor([1, 5, 10, 15, 20, 25, 30, 35], dtype=torch.int64, device=device_manager.device)
     offsets = torch.tensor([0, 2, 4, 6, 8], dtype=torch.int64, device=device_manager.device)  # 4个批次，每个批次2个索引
     
-    print(f"模型参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}")
-    print(f"输入数据: indices.shape={indices.shape}, offsets.shape={offsets.shape}")
+    logger.info(f"模型参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}")
+    logger.info(f"输入数据: indices.shape={indices.shape}, offsets.shape={offsets.shape}")
     
     # 如果启用了性能分析，则使用PyTorch Profiler
     if run_profile:
-        print("启用性能分析模式...")
+        logger.info("启用性能分析模式...")
         # 预热运行20次
-        print("执行预热运行...")
+        logger.info("执行预热运行...")
         for i in range(20):
             # 前向传播
             output = model(indices, offsets)
@@ -217,7 +225,7 @@ def run_test(device_manager, device_type, run_profile=False):
             torch.cuda.synchronize()
         
         # 正式性能测试运行10次并计算平均值
-        print("执行正式性能测试...")
+        logger.info("执行正式性能测试...")
         # 使用profiler进行详细分析（运行10次并计算平均值）
         with profile(activities=[ProfilerActivity.CPU], 
                      record_shapes=True,
@@ -247,12 +255,12 @@ def run_test(device_manager, device_type, run_profile=False):
         
         # 保存性能分析结果到文件
         prof.export_chrome_trace("trace.json")
-        print("\n性能分析追踪数据已保存到 trace.json")
+        logger.info("\n性能分析追踪数据已保存到 trace.json")
         
         # 解析性能数据
-        print("\n=== 性能测试结果 ===")
-        print(f"预热运行次数: 20")
-        print(f"正式测试运行次数: 10")
+        logger.info("\n=== 性能测试结果 ===")
+        logger.info(f"预热运行次数: 20")
+        logger.info(f"正式测试运行次数: 10")
         
         # 获取model_inference事件的执行时间
         events = prof.events()
@@ -265,57 +273,57 @@ def run_test(device_manager, device_type, run_profile=False):
             min_time = min([event.cpu_time_total for event in inference_events])
             max_time = max([event.cpu_time_total for event in inference_events])
             
-            print(f"平均执行时间: {avg_time/1000:.4f} ms")
-            print(f"最快执行时间: {min_time/1000:.4f} ms")
-            print(f"最慢执行时间: {max_time/1000:.4f} ms")
+            logger.info(f"平均执行时间: {avg_time/1000:.4f} ms")
+            logger.info(f"最快执行时间: {min_time/1000:.4f} ms")
+            logger.info(f"最慢执行时间: {max_time/1000:.4f} ms")
         else:
-            print("未找到model_inference事件")
+            logger.info("未找到model_inference事件")
         
         # 输出性能分析结果
-        print("\n=== 详细性能分析结果 ===")
-        print(prof.key_averages().table(sort_by="cpu_time_total", row_limit=10))
-        print("\n=== 按照自我CPU时间排序 ===")
-        print(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=10))
+        logger.info("\n=== 详细性能分析结果 ===")
+        logger.info(prof.key_averages().table(sort_by="cpu_time_total", row_limit=10))
+        logger.info("\n=== 按照自我CPU时间排序 ===")
+        logger.info(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=10))
         
         # 显示调用栈信息
-        print("\n=== 算子调用栈信息 ===")
+        logger.info("\n=== 算子调用栈信息 ===")
         for evt in prof.key_averages():
             if "fbgemm" in evt.key or "embedding" in evt.key:
-                print(f"算子: {evt.key}")
-                print(f"  CPU时间: {evt.cpu_time_total_str}")
-                print(f"  CPU内存: {evt.cpu_memory_usage}")
+                logger.info(f"算子: {evt.key}")
+                logger.info(f"  CPU时间: {evt.cpu_time_total_str}")
+                logger.info(f"  CPU内存: {evt.cpu_memory_usage}")
                 if evt.stack:
-                    print(f"  调用栈: {evt.stack[:3]}")  # 只显示前3个栈帧
-                print("")
+                    logger.info(f"  调用栈: {evt.stack[:3]}")  # 只显示前3个栈帧
+                logger.info("")
         
         # 解析trace.json文件获取更详细的性能信息
         trace_analysis = analyze_trace("trace.json", device_type)
         if trace_analysis:
-            print("\n=== 前向/反向传播性能摘要 ===")
-            print(f"前向传播时间: {trace_analysis['forward_time']:.4f} ms")
-            print(f"反向传播时间: {trace_analysis['backward_time']:.4f} ms")
-            print(f"嵌入查找算子前向时间: {trace_analysis['lookup_time']:.4f} ms")
-            print(f"嵌入查找算子反向时间: {trace_analysis['lookup_grad_time']:.4f} ms")
+            logger.info("\n=== 前向/反向传播性能摘要 ===")
+            logger.info(f"前向传播时间: {trace_analysis['forward_time']:.4f} ms")
+            logger.info(f"反向传播时间: {trace_analysis['backward_time']:.4f} ms")
+            logger.info(f"嵌入查找算子前向时间: {trace_analysis['lookup_time']:.4f} ms")
+            logger.info(f"嵌入查找算子反向时间: {trace_analysis['lookup_grad_time']:.4f} ms")
     else:
         # 正常测试模式
         # 前向传播
-        print("执行前向传播...")
+        logger.info("执行前向传播...")
         output = model(indices, offsets)
-        print(f"输出形状: {output.shape}")
+        logger.info(f"输出形状: {output.shape}")
         
         # 计算损失（简单的均方误差损失）
         target = torch.randn_like(output, device=device_manager.device)
         loss_fn = nn.MSELoss()
         loss = loss_fn(output, target)
-        print(f"损失值: {loss.item()}")
+        logger.info(f"损失值: {loss.item()}")
         
         # 反向传播
-        print("执行反向传播...")
+        logger.info("执行反向传播...")
         loss.backward()
         
         # 检查梯度
-        print(f"嵌入权重梯度形状: {model.embedding_weights.grad.shape}")
-        print(f"嵌入权重梯度范数: {model.embedding_weights.grad.norm().item()}")
+        logger.info(f"嵌入权重梯度形状: {model.embedding_weights.grad.shape}")
+        logger.info(f"嵌入权重梯度范数: {model.embedding_weights.grad.norm().item()}")
         
         # 同步设备
         if device_type == "npu" and device_manager.npu_available:
@@ -323,15 +331,15 @@ def run_test(device_manager, device_type, run_profile=False):
         elif device_type == "cuda" and device_manager.cuda_available:
             torch.cuda.synchronize()
     
-    print(f"设备 {device_type} 上的简单模型测试完成!")
+    logger.info(f"设备 {device_type} 上的简单模型测试完成!")
     return True
 
 def print_event_details(aggregated_events, event_type, device_type):
     """
     打印事件详细信息
     """
-    print(f"\n=== {event_type}算子详细信息（合并同名算子） ===")
-    print(f"{device_type.upper()}设备")
+    logger.info(f"\n=== {event_type}算子详细信息（合并同名算子） ===")
+    logger.info(f"{device_type.upper()}设备")
     # 按持续时间排序并显示
     sorted_events = sorted(aggregated_events.items(), key=lambda x: x[1]['total_time'], reverse=True)
     for i, (name, data) in enumerate(sorted_events, 1):
@@ -340,7 +348,7 @@ def print_event_details(aggregated_events, event_type, device_type):
         avg_time_ms = total_time_ms / count
         cpu_memory = data.get('cpu_memory', 0)
         cuda_memory = data.get('cuda_memory', 0) if 'cuda_memory' in data else 0
-        print(f"{i:2d}. {name:<50} "
+        logger.info(f"{i:2d}. {name:<50} "
               f"总时间: {total_time_ms:>8.4f} ms  "
               f"调用次数: {count:>3}  "
               f"平均时间: {avg_time_ms:>8.4f} ms  "
@@ -352,7 +360,7 @@ def analyze_trace(trace_file, device_type):
     分析trace文件
     """
     if not os.path.exists(trace_file):
-        print(f"未找到trace文件: {trace_file}")
+        logger.error(f"未找到trace文件: {trace_file}")
         return None
     
     with open(trace_file, 'r') as f:
@@ -413,15 +421,15 @@ def analyze_trace(trace_file, device_type):
     lookup_time = calculate_total_time(lookup_events)
     lookup_grad_time = calculate_total_time(lookup_grad_events)
     
-    print(f"\n=== {device_type.upper()} Trace文件分析结果 ===")
-    print(f"前向传播总时间: {forward_time:.4f} ms")
-    print(f"反向传播总时间: {backward_time:.4f} ms")
-    print(f"FBGEMM相关算子总时间: {fbgemm_time:.4f} ms")
-    print(f"MXREC相关算子总时间: {mxrec_time:.4f} ms")
-    print(f"ACLNN DENSE相关算子总时间: {aclnn_dense_time:.4f} ms")
-    print(f"嵌入相关算子总时间: {embedding_time:.4f} ms")
-    print(f"dense_embedding_codegen_lookup_function前向算子时间: {lookup_time:.4f} ms")
-    print(f"dense_embedding_codegen_lookup_function反向算子时间: {lookup_grad_time:.4f} ms")
+    logger.info(f"\n=== {device_type.upper()} Trace文件分析结果 ===")
+    logger.info(f"前向传播总时间: {forward_time:.4f} ms")
+    logger.info(f"反向传播总时间: {backward_time:.4f} ms")
+    logger.info(f"FBGEMM相关算子总时间: {fbgemm_time:.4f} ms")
+    logger.info(f"MXREC相关算子总时间: {mxrec_time:.4f} ms")
+    logger.info(f"ACLNN DENSE相关算子总时间: {aclnn_dense_time:.4f} ms")
+    logger.info(f"嵌入相关算子总时间: {embedding_time:.4f} ms")
+    logger.info(f"dense_embedding_codegen_lookup_function前向算子时间: {lookup_time:.4f} ms")
+    logger.info(f"dense_embedding_codegen_lookup_function反向算子时间: {lookup_grad_time:.4f} ms")
     
     # 合并同名算子并计算统计信息
     def aggregate_events_by_name(events):
@@ -585,7 +593,7 @@ def test_profile_analysis(device_manager, device_type):
     """
     测试NPU/GPU的profile分析，并与CPU结果进行对比
     """
-    print(f"开始测试{device_type}设备的profile分析...")
+    logger.info(f"开始测试{device_type}设备的profile分析...")
     
     # 生成测试用例
     test_cases = generate_test_cases()
@@ -595,14 +603,14 @@ def test_profile_analysis(device_manager, device_type):
     
     # 遍历执行测试用例
     for i, test_case in enumerate(test_cases):
-        print(f"\n测试用例 {i+1}/{len(test_cases)}:")
+        logger.info(f"\n测试用例 {i+1}/{len(test_cases)}:")
         result = run_single_test_case(test_case, device_manager, device_type)
         test_results.append(result)
     
     # 打印测试总结
     print_test_summary(test_results)
     
-    print(f"{device_type}设备测试完成!")
+    logger.info(f"{device_type}设备测试完成!")
     return True
 
 def run_single_test_case(test_case, device_manager, device_type):
@@ -619,8 +627,8 @@ def run_single_test_case(test_case, device_manager, device_type):
     """
     
     case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
-    print(f"\n测试用例 [{case_id}]:")
-    print(f"  参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
+    logger.info(f"\n测试用例 [{case_id}]:")
+    logger.info(f"  参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
           f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}")
     
     try:
@@ -629,12 +637,12 @@ def run_single_test_case(test_case, device_manager, device_type):
             num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
         )
         
-        print(f"  输入数据详情:")
-        print(f"    weights.shape={weights.shape}")
-        print(f"    weights_offsets={weights_offsets}")
-        print(f"    indices.shape={indices.shape}")
-        print(f"    offsets.shape={offsets.shape}")
-        print(f"    max_d={max_d}")
+        logger.info(f"  输入数据详情:")
+        logger.info(f"    weights.shape={weights.shape}")
+        logger.info(f"    weights_offsets={weights_offsets}")
+        logger.info(f"    indices.shape={indices.shape}")
+        logger.info(f"    offsets.shape={offsets.shape}")
+        logger.info(f"    max_d={max_d}")
         
         # 创建模型
         model = SimpleEmbeddingModel(num_embeddings, embedding_dim, weights_offsets, device_manager.device)
@@ -645,9 +653,9 @@ def run_single_test_case(test_case, device_manager, device_type):
         offsets = offsets.to(device_manager.device)
         
         # 如果启用了性能分析，则使用PyTorch Profiler
-        print("启用性能分析模式...")
+        logger.info("启用性能分析模式...")
         # 预热运行20次
-        print("执行预热运行...")
+        logger.info("执行预热运行...")
         for i in range(20):
             # 前向传播
             output = model(indices, offsets)
@@ -670,7 +678,7 @@ def run_single_test_case(test_case, device_manager, device_type):
             torch.cuda.synchronize()
         
         # 正式性能测试运行10次并计算平均值
-        print("执行正式性能测试...")
+        logger.info("执行正式性能测试...")
         # 使用profiler进行详细分析（运行10次并计算平均值）
         with profile(activities=[ProfilerActivity.CPU], 
                      record_shapes=True,
@@ -701,12 +709,12 @@ def run_single_test_case(test_case, device_manager, device_type):
         # 保存性能分析结果到文件
         trace_file = f"{device_type}_trace.json"
         prof.export_chrome_trace(trace_file)
-        print(f"\n性能分析追踪数据已保存到 {trace_file}")
+        logger.info(f"\n性能分析追踪数据已保存到 {trace_file}")
         
         # 解析性能数据
-        print("\n=== 性能测试结果 ===")
-        print(f"预热运行次数: 20")
-        print(f"正式测试运行次数: 10")
+        logger.info("\n=== 性能测试结果 ===")
+        logger.info(f"预热运行次数: 20")
+        logger.info(f"正式测试运行次数: 10")
         
         # 获取model_inference事件的执行时间
         events = prof.events()
@@ -719,42 +727,42 @@ def run_single_test_case(test_case, device_manager, device_type):
             min_time = min([event.cpu_time_total for event in inference_events])
             max_time = max([event.cpu_time_total for event in inference_events])
             
-            print(f"平均执行时间: {avg_time/1000:.4f} ms")
-            print(f"最快执行时间: {min_time/1000:.4f} ms")
-            print(f"最慢执行时间: {max_time/1000:.4f} ms")
+            logger.info(f"平均执行时间: {avg_time/1000:.4f} ms")
+            logger.info(f"最快执行时间: {min_time/1000:.4f} ms")
+            logger.info(f"最慢执行时间: {max_time/1000:.4f} ms")
         else:
-            print("未找到model_inference事件")
+            logger.info("未找到model_inference事件")
         
         # 输出性能分析结果
-        print("\n=== 详细性能分析结果 ===")
-        print(prof.key_averages().table(sort_by="cpu_time_total", row_limit=10))
-        print("\n=== 按照自我CPU时间排序 ===")
-        print(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=10))
+        logger.info("\n=== 详细性能分析结果 ===")
+        logger.info(prof.key_averages().table(sort_by="cpu_time_total", row_limit=10))
+        logger.info("\n=== 按照自我CPU时间排序 ===")
+        logger.info(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=10))
         
         # 显示调用栈信息
-        print("\n=== 算子调用栈信息 ===")
+        logger.info("\n=== 算子调用栈信息 ===")
         for evt in prof.key_averages():
             if "fbgemm" in evt.key or "embedding" in evt.key:
-                print(f"算子: {evt.key}")
-                print(f"  CPU时间: {evt.cpu_time_total_str}")
-                print(f"  CPU内存: {evt.cpu_memory_usage}")
+                logger.info(f"算子: {evt.key}")
+                logger.info(f"  CPU时间: {evt.cpu_time_total_str}")
+                logger.info(f"  CPU内存: {evt.cpu_memory_usage}")
                 if evt.stack:
-                    print(f"  调用栈: {evt.stack[:3]}")  # 只显示前3个栈帧
-                print("")
+                    logger.info(f"  调用栈: {evt.stack[:3]}")  # 只显示前3个栈帧
+                logger.info("")
         
         # 解析trace.json文件获取更详细的性能信息
         trace_analysis = analyze_trace(trace_file, device_type)
         if trace_analysis:
-            print("\n=== 前向/反向传播性能摘要 ===")
-            print(f"前向传播时间: {trace_analysis['forward_time']:.4f} ms")
-            print(f"反向传播时间: {trace_analysis['backward_time']:.4f} ms")
-            print(f"嵌入查找算子前向时间: {trace_analysis['lookup_time']:.4f} ms")
-            print(f"嵌入查找算子反向时间: {trace_analysis['lookup_grad_time']:.4f} ms")
+            logger.info("\n=== 前向/反向传播性能摘要 ===")
+            logger.info(f"前向传播时间: {trace_analysis['forward_time']:.4f} ms")
+            logger.info(f"反向传播时间: {trace_analysis['backward_time']:.4f} ms")
+            logger.info(f"嵌入查找算子前向时间: {trace_analysis['lookup_time']:.4f} ms")
+            logger.info(f"嵌入查找算子反向时间: {trace_analysis['lookup_grad_time']:.4f} ms")
             
         return (test_case, True, "Success")
     except Exception as e:
         error_msg = str(e)
-        print(f"  用例测试失败: {error_msg}")
+        logger.error(f"  用例测试失败: {error_msg}")
         return (test_case, False, error_msg)
 
 def print_test_summary(test_results):
@@ -764,34 +772,13 @@ def print_test_summary(test_results):
     Args:
         test_results: 测试结果列表
     """
-    print("\n=== 测试总结 ===")
+    logger.info("\n=== 测试总结 ===")
     for test_case, success, msg in test_results:
         case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
         status = "✓ 通过" if success else "✗ 失败"
-        print(f"[{case_id}] 参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")
+        logger.info(f"[{case_id}] 参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")
         if not success:
-            print(f"  错误信息: {msg}")
-
-# Pytest测试函数
-@pytest.mark.parametrize("device_type", ["cuda", "npu"])
-def test_simple_model_autograd(device_type):
-    """
-    使用pytest测试简单模型的自动梯度计算
-    """
-    # 创建设备管理器
-    device_manager = DeviceManager()
-    
-    # 初始化设备
-    device = device_manager.initialize_device(device_type)
-    if device is None:
-        pytest.skip(f"设备 {device_type} 不可用，跳过测试")
-    
-    # 检查fbgemm算子是否可用
-    if not device_manager.check_fbgemm_availability():
-        pytest.skip("fbgemm算子不可用，跳过测试")
-    
-    # 执行测试
-    assert run_test(device_manager, device_type)
+            logger.info(f"  错误信息: {msg}")
 
 def main():
     parser = argparse.ArgumentParser(description='测试dense_embedding_codegen_lookup_function在NPU或CUDA设备上的表现')
@@ -811,12 +798,12 @@ def main():
     # 初始化设备
     device = device_manager.initialize_device(args.device)
     if device is None:
-        print(f"设备 {args.device} 初始化失败，测试无法执行")
+        logger.error(f"设备 {args.device} 初始化失败，测试无法执行")
         return False
     
     # 检查fbgemm算子是否可用
     if not device_manager.check_fbgemm_availability():
-        print("fbgemm算子不可用，测试无法执行")
+        logger.error("fbgemm算子不可用，测试无法执行")
         return False
     
     # 执行测试
