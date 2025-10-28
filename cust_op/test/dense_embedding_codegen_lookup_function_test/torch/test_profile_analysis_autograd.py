@@ -1009,6 +1009,8 @@ def main():
     
     args = parser.parse_args()
     logger.info(f"测试参数: {args}")
+    print(f"测试参数: {args}")
+
     
     # 创建设备管理器
     device_manager = DeviceManager()
