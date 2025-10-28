@@ -121,15 +121,13 @@ class SimpleEmbeddingModel(nn.Module):
     """
     简单的嵌入模型用于测试dense_embedding_codegen_lookup_function的前向和反向传播
     """
-    def __init__(self, num_embeddings, embedding_dim, weights_offsets, device):
+    def __init__(self, weights, num_embeddings, embedding_dim, weights_offsets, device):
         super(SimpleEmbeddingModel, self).__init__()
         self.device = device
         # 创建可学习的嵌入权重
         self.num_embeddings = num_embeddings
         self.embedding_dim = embedding_dim
-        self.weights = nn.Parameter(
-            torch.randn(num_embeddings * embedding_dim, dtype=torch.float32, device=device)
-        )
+        self.embedding_weights = weights.view(-1)
         
         # 构建D_offsets，与FBGEMM对齐
         D_offsets = [0, embedding_dim]
@@ -185,7 +183,7 @@ class SimpleEmbeddingModel(nn.Module):
             raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{self.weights_offsets.dtype}")
         
         # 准备参数，与FBGEMM对齐
-        dev_weights = self.weights
+        dev_weights = self.embedding_weights
         weights_offsets = self.weights_offsets
         D_offsets = self.D_offsets
         total_D = self.total_D
@@ -838,7 +836,7 @@ def run_single_test_case(test_case, device_manager, device_type):
         cpu_output = lookup_cpu(weights.reshape(-1, embedding_dim), weights_offsets, indices, offsets, max_d)
         
         # 创建设备模型
-        model = SimpleEmbeddingModel(num_embeddings, embedding_dim, weights_offsets, device_manager.device)
+        model = SimpleEmbeddingModel(weights, num_embeddings, embedding_dim, weights_offsets, device_manager.device)
         
         with torch.no_grad():
             model.embedding_weights.copy_(weights.to(device_manager.device))
