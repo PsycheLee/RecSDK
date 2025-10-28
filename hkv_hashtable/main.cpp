@@ -1,5 +1,5 @@
 
-float test_one_api_static(std::shared_ptr<Table>& table, const API_Select api,
+float test_one_api_static(const API_Select api,
                    const size_t dim, const size_t init_capacity,
                    const size_t key_num_per_op, const float load_factor,
                    const float hitrate = 0.6f) {
@@ -43,7 +43,7 @@ float test_one_api_static(std::shared_ptr<Table>& table, const API_Select api,
   CHECK_ACL(aclrtMemset(d_vectors, key_num_per_op * sizeof(V) * dim, 1, key_num_per_op * sizeof(V) * dim));
   CHECK_ACL(aclrtMemset(d_def_val, key_num_per_op * sizeof(V) * dim, 2, key_num_per_op * sizeof(V) * dim));
   CHECK_ACL(aclrtMemset(d_vectors_ptr, key_num_per_op * sizeof(V*), 0, key_num_per_op * sizeof(V*)));
-  CHECK_ACL(aclrtMemset(d_found, ey_num_per_op * sizeof(bool), 0, key_num_per_op * sizeof(bool)));
+  CHECK_ACL(aclrtMemset(d_found, key_num_per_op * sizeof(bool), 0, key_num_per_op * sizeof(bool)));
 
   aclrtStream stream = nullptr;
   CHECK_ACL(aclrtCreateStream(&stream));
@@ -60,7 +60,7 @@ float test_one_api_static(std::shared_ptr<Table>& table, const API_Select api,
   init_tiling.embeddingDim = embeddingDim;
   init_tiling.initializerMode = CONST_MOD;
   init_tiling.constantValue = 0.0f;
-  init_tiling.bucketLength = ROUND_UP8(VALUE_OFFSET + embeddingDim * FLOAT_TYPE_BYTES) / 8;
+  init_tiling.bucketLength = ROUND_UP8(VALUE_OFFSET + embeddingDim * FLOAT_TYPR_BYTES) / 8;
   init_tiling.useThreadDim = 512;
 
   uint8_t *h_tableHandle;
@@ -101,6 +101,7 @@ float test_one_api_static(std::shared_ptr<Table>& table, const API_Select api,
   int32_t loop_num_init = (key_num_init + key_num_per_op - 1) / key_num_per_op;
   K start = 0UL;
   int global_epoch = 0;
+  LookupOtInsertTilingData lookup_or_insert_tiling;
   for (; global_epoch < loop_num_init; global_epoch++) {
     uint64_t key_num_cur_insert =
       global_epoch == loop_num_init - 1 ? key_num_remain : key_num_per_op;
@@ -109,7 +110,6 @@ float test_one_api_static(std::shared_ptr<Table>& table, const API_Select api,
     CHECK_ACL(aclrtMemcpy(d_keys, key_num_cur_insert * sizeof(K), h_keys, key_num_cur_insert * sizeof(K), ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(aclrtMemcpy(d_vectors, key_num_cur_insert * sizeof(V) * dim, h_vectors, key_num_cur_insert * sizeof(V) * dim, ACL_MEMCPY_HOST_TO_DEVICE));
 
-    LookupOtInsertTilingData lookup_or_insert_tiling;
     lookup_or_insert_tiling.size = init_capacity;
     lookup_or_insert_tiling.embeddingDim = dim;
     lookup_or_insert_tiling.filterFreq = 0;
@@ -129,7 +129,7 @@ float test_one_api_static(std::shared_ptr<Table>& table, const API_Select api,
   // warmup
   int key_num_per_op_warmup = 1;
   lookup_or_insert_tiling.keyNum = key_num_per_op_warmup;
-  for (int i = 0; i < 9 i++, global_epoch++) {
+  for (int i = 0; i < 9; i++, global_epoch++) {
     switch (api) {
       case API_Select::find: {
         aclrtlaunch_embedding_hash_table_lookup_or_insert(blockDim, stream, d_tableHandle, d_keys, d_vectors, workspace, &lookup_or_insert_tiling);
@@ -167,7 +167,7 @@ float test_one_api_static(std::shared_ptr<Table>& table, const API_Select api,
     }
   }
 
-  CHECK_ACL(aclrtDestoryStream(stream));
+  CHECK_ACL(aclrtDestroyStream(stream));
 
   CHECK_ACL(aclrtFree(d_keys));
   CHECK_ACL(aclrtFree(d_scores_real));
