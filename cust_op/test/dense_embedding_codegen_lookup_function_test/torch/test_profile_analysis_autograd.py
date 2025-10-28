@@ -30,15 +30,11 @@ import logging
 import traceback
 from torch.profiler import profile, record_function, ProfilerActivity
 
-# 配置日志格式，包含文件名、函数名和行号
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] %(levelname)s: %(message)s',
-    # handlers=[
-    #     logging.StreamHandler(),  # 确保输出到控制台
-    #     logging.FileHandler('test_profile_analysis_autograd.log')  # 同时输出到文件
-    # ]
+    format='%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] %(levelname)s: %(message)s'
 )
+logger = logging.getLogger(__name__)
 logger = logging.getLogger(__name__)
 # 确保日志级别正确设置
 logger.setLevel(logging.INFO)
