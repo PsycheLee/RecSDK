@@ -515,6 +515,10 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     Returns:
         weights, weights_offsets, indices, offsets, max_d
     """
+    # 设置随机种子以确保可重现性
+    torch.manual_seed(42)
+    random.seed(42)
+    
     # 创建权重矩阵
     weights = torch.randn(num_embeddings, embedding_dim, dtype=torch.float32)
     
@@ -772,6 +776,13 @@ def run_single_test_case(test_case, device_manager, device_type):
     logger.info(f"  参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
           f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}")
     
+    # 在每个测试用例开始前进行设备同步和清理
+    if device_type == "cuda" and torch.cuda.is_available():
+        torch.cuda.empty_cache()
+        torch.cuda.synchronize()
+    elif device_type == "npu" and hasattr(torch, 'npu') and torch.npu.is_available():
+        torch.npu.synchronize()
+    
     try:
         # 生成测试数据
         weights, weights_offsets, indices, offsets, max_d = generate_test_data(
@@ -969,11 +980,27 @@ def run_single_test_case(test_case, device_manager, device_type):
                 if evt.stack:
                     logger.info(f"  调用栈: {evt.stack[:3]}")  # 只显示前3个栈帧
                 logger.info("")
+        
+        # 测试结束后进行设备同步和清理
+        if device_type == "cuda" and torch.cuda.is_available():
+            torch.cuda.synchronize()
+            torch.cuda.empty_cache()
+        elif device_type == "npu" and hasattr(torch, 'npu') and torch.npu.is_available():
+            torch.npu.synchronize()
+            
         return (test_case, True, "Success")
     except Exception as e:
         error_msg = str(e)
         logger.error(f"  用例测试失败: {error_msg}")
         logger.error(f"  异常堆栈信息:\n{traceback.format_exc()}")
+        
+        # 出现异常时也进行设备同步和清理
+        if device_type == "cuda" and torch.cuda.is_available():
+            torch.cuda.synchronize()
+            torch.cuda.empty_cache()
+        elif device_type == "npu" and hasattr(torch, 'npu') and torch.npu.is_available():
+            torch.npu.synchronize()
+            
         return (test_case, False, error_msg)
 
 
