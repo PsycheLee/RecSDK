@@ -743,6 +743,11 @@ def compare_tensors(cpu_tensor, device_tensor, name="Tensor"):
         logger.error(f"✗ {name}与CPU不一致")
         logger.error(f"  最大差异: {max_diff}")
         return False
+
+def run_single_test_case(test_case, device_manager, device_type):
+    """
+    运行单个测试用例
+    
     Args:
         test_case: 测试用例参数 (case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
         device_manager: 设备管理器
@@ -793,29 +798,48 @@ def compare_tensors(cpu_tensor, device_tensor, name="Tensor"):
             logger.info(f"    weights={weights[:,:4]}")
             logger.info(f"    weights_offsets={weights_offsets}")
             logger.info(f"    indices={indices}")
+            print(f"    indices={indices}")  # 添加print确保输出
             logger.info(f"    offsets={offsets}")
+            print(f"    offsets={offsets}")  # 添加print确保输出
             logger.info(f"    max_d={max_d}")
+            print(f"    max_d={max_d}")  # 添加print确保输出
             logger.info(f"    device_type={device_type}")
+            print(f"    device_type={device_type}")  # 添加print确保输出
             logger.info(f"    case_id={case_id}")
+            print(f"    case_id={case_id}")  # 添加print确保输出
             logger.info(f"    num_embeddings={num_embeddings}")
+            print(f"    num_embeddings={num_embeddings}")  # 添加print确保输出
             logger.info(f"    embedding_dim={embedding_dim}")
+            print(f"    embedding_dim={embedding_dim}")  # 添加print确保输出
             logger.info(f"    batch_size={batch_size}")
+            print(f"    batch_size={batch_size}")  # 添加print确保输出
             logger.info(f"    max_seq_len={max_seq_len}")
+            print(f"    max_seq_len={max_seq_len}")  # 添加print确保输出
             logger.info(f"    num_tables={num_tables}")
+            print(f"    num_tables={num_tables}")  # 添加print确保输出
             logger.info(f"  输出数据详情:")
+            print(f"  输出数据详情:")  # 添加print确保输出
             logger.info(f"    cpu_output.shape={cpu_output.shape}")
+            print(f"    cpu_output.shape={cpu_output.shape}")  # 添加print确保输出
             logger.info(f"    device_output.shape={device_output.shape}")
+            print(f"    device_output.shape={device_output.shape}")  # 添加print确保输出
             logger.info(f"    cpu_output.dtype={cpu_output.dtype}")
+            print(f"    cpu_output.dtype={cpu_output.dtype}")  # 添加print确保输出
             logger.info(f"    device_output.dtype={device_output.dtype}")
+            print(f"    device_output.dtype={device_output.dtype}")  # 添加print确保输出
             # 打印部分数据用于对比
             logger.info(f"  部分输出数据对比 (前10个元素):")
+            print(f"  部分输出数据对比 (前10个元素):")  # 添加print确保输出
             logger.info(f"    CPU输出: {cpu_output[:, :4]}")
+            print(f"    CPU输出: {cpu_output[:, :4]}")  # 添加print确保输出
             logger.info(f"    设备输出: {device_output[:, :4]}")
+            print(f"    设备输出: {device_output[:, :4]}")  # 添加print确保输出
 
             return (test_case, False, "前向传播结果与CPU实现不一致")
         # CPU前向传播结果用于对比
         else:
             logger.info("  前向传播结果验证通过")
+            print("  前向传播结果验证通过")  # 添加print确保输出
         
         # CPU反向传播结果用于对比
         # 创建随机梯度输出用于反向传播
@@ -950,13 +974,70 @@ def compare_tensors(cpu_tensor, device_tensor, name="Tensor"):
                 logger.info(f"算子: {evt.key}")
                 logger.info(f"  CPU时间: {evt.cpu_time_total_str}")
                 logger.info(f"  CPU内存: {evt.cpu_memory_usage}")
-import argparse
-import logging
+                print(f"  CPU内存: {evt.cpu_memory_usage}")  # 添加print确保输出
+                if evt.stack:
+                    logger.info(f"  调用栈: {evt.stack[:3]}")  # 只显示前3个栈帧
+                    print(f"  调用栈: {evt.stack[:3]}")  # 只显示前3个栈帧 # 添加print确保输出
+                logger.info("")
+                print("")  # 添加print确保输出
+        
+        return (test_case, True, "Success")
+    except Exception as e:
+        import traceback
+        error_msg = str(e)
+        logger.error(f"  用例测试失败: {error_msg}")
+        print(f"  用例测试失败: {error_msg}")  # 添加print确保输出
+        logger.error(f"  异常堆栈信息:\n{traceback.format_exc()}")
+        print(f"  异常堆栈信息:\n{traceback.format_exc()}")  # 添加print确保输出
+        return (test_case, False, error_msg)
 
-from device_manager import DeviceManager
-from test_profile_analysis import test_profile_analysis
 
-logger = logging.getLogger(__name__)
+def print_test_summary(test_results):
+    """
+    打印测试总结
+    
+    Args:
+        test_results: 测试结果列表
+    """
+    logger.info("\n=== 测试总结 ===")
+    print("\n=== 测试总结 ===")  # 添加print确保输出
+    for test_case, success, msg in test_results:
+        case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
+        status = "✓ 通过" if success else "✗ 失败"
+        logger.info(f"[{case_id}] 参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")
+        print(f"[{case_id}] 参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")  # 添加print确保输出
+        if not success:
+            logger.info(f"  错误信息: {msg}")
+            print(f"  错误信息: {msg}")  # 添加print确保输出
+
+
+def test_profile_analysis(device_manager, device_type):
+    """
+    测试NPU/GPU的profile分析，使用自动梯度方式
+    """
+    logger.info(f"开始测试{device_type}设备的profile分析...")
+    print(f"开始测试{device_type}设备的profile分析...")  # 添加print确保输出
+    
+    # 生成测试用例
+    test_cases = generate_test_cases()
+    
+    # 记录测试结果
+    test_results = []
+    
+    # 遍历执行测试用例
+    for i, test_case in enumerate(test_cases):
+        logger.info(f"\n测试用例 {i+1}/{len(test_cases)}:")
+        print(f"\n测试用例 {i+1}/{len(test_cases)}:")  # 添加print确保输出
+        result = run_single_test_case(test_case, device_manager, device_type)
+        test_results.append(result)
+    
+    # 打印测试总结
+    print_test_summary(test_results)
+    
+    logger.info(f"{device_type}设备测试完成!")
+    print(f"{device_type}设备测试完成!")  # 添加print确保输出
+    return True
+
 
 def main():
     parser = argparse.ArgumentParser(description='测试dense_embedding_codegen_lookup_function在NPU或CUDA设备上的表现（使用自动梯度）')
