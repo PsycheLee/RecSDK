@@ -228,15 +228,14 @@ class SimpleEmbeddingModel(nn.Module):
             indices=indices,
             offsets=offsets,
             pooling_mode=pooling_mode,
-            indice_weights=None,
-            feature_requires_grad=None,
-            output_dtype=output_dtype_optional,
-            bOffsetOptional=None,
-            vbeOutputOffsetsFeatureRankOptional=None,
-            vbeBOffsetsRankPerFeatureOptional=None,
-            maxB=0,
-            maxBFeatureRank=0,
-            vbeOutputSize=0
+            None,
+            None,
+            output_dtype_optional,
+            None,
+            None,
+            0,
+            0,
+            0
         )
 
         return output
