@@ -709,7 +709,7 @@ def print_test_summary(test_results):
 
 def run_npu_test_case(weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager, cpu_output):
     """
-    运行单个NPU测试用例
+    运行单个NPU测试用例 - 专注于反向传播性能测试
     
     Args:
         weights: 权重张量
@@ -790,7 +790,7 @@ def run_npu_test_case(weights, weights_offsets, indices, offsets, max_d, grad_ou
 
 def run_cuda_test_case(weights, weights_offsets, indices, offsets, max_d, grad_output, target, device_manager, cpu_output):
     """
-    运行单个CUDA测试用例
+    运行单个CUDA测试用例 - 专注于反向传播性能分析
     
     Args:
         weights: 权重张量
@@ -960,6 +960,19 @@ def run_npu_computation(weights, weights_offsets, indices, offsets, max_d, grad_
     offsets_npu = offsets.to(device_manager.device)
     result = backward_npu(dev_weights, weights_offsets_npu, indices_npu, offsets_npu, max_d, grad_output_npu, device_manager)
     
+    # 添加反向传播结果对比
+    print("  对比NPU反向传播结果...")
+    cpu_weights = weights.clone().detach().requires_grad_(True)
+    cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
+    npu_grad = result.view_as(cpu_grad)
+    
+    if compare_tensors(cpu_grad, npu_grad, "反向传播梯度"):
+        print("  NPU反向传播结果验证通过")
+    else:
+        print("  NPU反向传播结果验证失败")
+        print(f"    CPU梯度: {cpu_grad[:4]}")
+        print(f"    NPU梯度: {npu_grad[:4]}")
+    
     return output, dev_weights, result
 
 
@@ -995,8 +1008,8 @@ def run_cuda_computation(weights, weights_offsets, indices, offsets, max_d, grad
         target = target.contiguous()
     
     # 前向传播 - CUDA前向算子
-    # output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
-    output, dev_weights = lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager)
+    output, dev_weights = lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manager)
+    # output, dev_weights = lookup_npu(weights, weights_offsets, indices, offsets, max_d, device_manager)
 
     # 确保output需要梯度
     output.requires_grad_(True)
@@ -1028,6 +1041,19 @@ def run_cuda_computation(weights, weights_offsets, indices, offsets, max_d, grad
         offsets_cuda = offsets_cuda.contiguous()
         
     result = backward_cuda(dev_weights, weights_offsets_cuda, indices_cuda, offsets_cuda, max_d, grad_output_cuda, device_manager)
+    
+    # 添加反向传播结果对比
+    print("  对比CUDA反向传播结果...")
+    cpu_weights = weights.clone().detach().requires_grad_(True)
+    cpu_grad = backward_cpu(cpu_weights, weights_offsets, indices, offsets, max_d, grad_output)
+    cuda_grad = result.view_as(cpu_grad).cpu()
+    
+    if compare_tensors(cpu_grad, cuda_grad, "反向传播梯度"):
+        print("  CUDA反向传播结果验证通过")
+    else:
+        print("  CUDA反向传播结果验证失败")
+        print(f"    CPU梯度: {cpu_grad[:4]}")
+        print(f"    CUDA梯度: {cuda_grad[:4]}")
     
     return output, dev_weights, result
 
