@@ -790,7 +790,7 @@ def run_single_test_case(test_case, device_manager, device_type):
         
         # 创建设备模型
         model = SimpleEmbeddingModel(num_embeddings, embedding_dim, weights_offsets, device_manager.device)
-        return (test_case, True, "Success")
+        
         with torch.no_grad():
             model.embedding_weights.copy_(weights.to(device_manager.device))
         model.train()  # 设置为训练模式
@@ -871,7 +871,7 @@ def run_single_test_case(test_case, device_manager, device_type):
             return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
             logger.info("  反向传播结果验证通过")
-        
+        return (test_case, True, "Success")
         # 启用性能分析模式
         logger.info("启用性能分析模式...")
         # 预热运行20次
