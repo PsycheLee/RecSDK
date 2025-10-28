@@ -884,29 +884,29 @@ def run_single_test_case(test_case, device_manager, device_type):
         #     logger.info("  反向传播结果验证通过")
 
         # 启用性能分析模式
-        logger.info("启用性能分析模式...")
-        # 预热运行20次
-        logger.info("执行预热运行...")
-        for i in range(1):
-            # 前向传播
-            output = model(indices, offsets)
+        # logger.info("启用性能分析模式...")
+        # # 预热运行20次
+        # logger.info("执行预热运行...")
+        # for i in range(1):
+        #     # 前向传播
+        #     output = model(indices, offsets)
             
-            # 计算损失（简单的均方误差损失）
-            target = torch.randn_like(output, device=device_manager.device)
-            loss_fn = nn.MSELoss()
-            loss = loss_fn(output, target)
+        #     # 计算损失（简单的均方误差损失）
+        #     target = torch.randn_like(output, device=device_manager.device)
+        #     loss_fn = nn.MSELoss()
+        #     loss = loss_fn(output, target)
             
-            # 反向传播
-            loss.backward()
+        #     # 反向传播
+        #     loss.backward()
             
-            # 清空梯度
-            model.zero_grad()
+        #     # 清空梯度
+        #     model.zero_grad()
             
-        # 同步设备
-        if device_type == "npu" and device_manager.npu_available:
-            torch.npu.synchronize()
-        elif device_type == "cuda" and device_manager.cuda_available:
-            torch.cuda.synchronize()
+        # # 同步设备
+        # if device_type == "npu" and device_manager.npu_available:
+        #     torch.npu.synchronize()
+        # elif device_type == "cuda" and device_manager.cuda_available:
+        #     torch.cuda.synchronize()
         
         # 正式性能测试运行10次并计算平均值
         logger.info("执行正式性能测试...")
@@ -920,13 +920,13 @@ def run_single_test_case(test_case, device_manager, device_type):
                     # 前向传播
                     output = model(indices, offsets)
                     
-                    # 计算损失（简单的均方误差损失）
-                    target = torch.randn_like(output, device=device_manager.device)
-                    loss_fn = nn.MSELoss()
-                    loss = loss_fn(output, target)
+                    # # 计算损失（简单的均方误差损失）
+                    # target = torch.randn_like(output, device=device_manager.device)
+                    # loss_fn = nn.MSELoss()
+                    # loss = loss_fn(output, target)
                     
-                    # 反向传播
-                    loss.backward()
+                    # # 反向传播
+                    # loss.backward()
                     
                     # 同步设备
                     if device_type == "npu" and device_manager.npu_available:
