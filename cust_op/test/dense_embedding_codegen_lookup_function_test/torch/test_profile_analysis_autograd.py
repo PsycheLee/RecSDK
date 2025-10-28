@@ -35,7 +35,6 @@ logging.basicConfig(
     format='%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] %(levelname)s: %(message)s'
 )
 logger = logging.getLogger(__name__)
-logger = logging.getLogger(__name__)
 # 确保日志级别正确设置
 logger.setLevel(logging.INFO)
 
