@@ -420,13 +420,8 @@ int LcalComm::InitMem()
     return LCAL_SUCCESS;
 }
 
-int LcalComm::GetPid(uint32_t pids[LCAL_MAX_RANK_SIZE], int pidsSize)
+int LcalComm::GetPid(uint32_t pids[LCAL_MAX_RANK_SIZE])
 {
-    if (pidsSize > LCAL_MAX_RANK_SIZE) {
-        ASD_LOG(ERROR) << "Pids array's max length should be " << LCAL_MAX_RANK_SIZE << ", but now is " << pidsSize;
-        return LCAL_ERROR_PARA_CHECK_FAIL;
-    }
-
     if (rtDeviceGetBareTgid(&pids[rank_]) != 0) {  // 获取docker外的进程id，bare指docker外
         ASD_LOG(ERROR) << "DeviceGetBareTgid err " << __LINE__;
         return LCAL_ERROR_INTERNAL;
@@ -443,13 +438,8 @@ int LcalComm::GetPid(uint32_t pids[LCAL_MAX_RANK_SIZE], int pidsSize)
     return LCAL_SUCCESS;
 }
 
-int LcalComm::GetSidId(int64_t sdids[LCAL_MAX_RANK_SIZE], int sidIdSize)
+int LcalComm::GetSidId(int64_t sdids[LCAL_MAX_RANK_SIZE])
 {
-    if (sidIdSize > LCAL_MAX_RANK_SIZE) {
-        ASD_LOG(ERROR) << "SidId array's max length should be " << LCAL_MAX_RANK_SIZE << ", but now is " << sidIdSize;
-        return LCAL_ERROR_PARA_CHECK_FAIL;
-    }
-
     if ((physicalInfo_.chipName >= ChipName::CHIP_910_9391) && (physicalInfo_.chipName < ChipName::RESERVED)) {
         const int rtModuleTypeSystem = 0;
         const int infoTypeSdid = 26;

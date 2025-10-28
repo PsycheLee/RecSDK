@@ -86,8 +86,8 @@ GTEST_PRIVATE:
     TEST_VIRTUAL void CloseIpcMem();
     TEST_VIRTUAL void FreePeerMem(int8_t*& mem);
     virtual int InitMem();
-    virtual int GetSidId(int64_t sdids[LCAL_MAX_RANK_SIZE], int sidIdSize);
-    virtual int GetPid(uint32_t pids[LCAL_MAX_RANK_SIZE], int pidsSize);
+    virtual int GetSidId(int64_t sdids[LCAL_MAX_RANK_SIZE]);
+    virtual int GetPid(uint32_t pids[LCAL_MAX_RANK_SIZE]);
     virtual int GetName(std::string& name, char names[LCAL_MAX_RANK_SIZE][IPC_NAME_SIZE]);
     virtual int SyncCommArgs();
 };
