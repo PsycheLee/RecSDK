@@ -34,10 +34,10 @@ from torch.profiler import profile, record_function, ProfilerActivity
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] %(levelname)s: %(message)s',
-    handlers=[
-        logging.StreamHandler(),  # 确保输出到控制台
-        logging.FileHandler('test_profile_analysis_autograd.log')  # 同时输出到文件
-    ]
+    # handlers=[
+    #     logging.StreamHandler(),  # 确保输出到控制台
+    #     logging.FileHandler('test_profile_analysis_autograd.log')  # 同时输出到文件
+    # ]
 )
 logger = logging.getLogger(__name__)
 # 确保日志级别正确设置
