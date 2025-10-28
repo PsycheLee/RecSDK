@@ -97,7 +97,7 @@ class SimpleEmbeddingModel(nn.Module):
     """
     简单的嵌入模型用于测试dense_embedding_codegen_lookup_function的前向和反向传播
     """
-    def __init__(self, num_embeddings, weights_offsets, embedding_dim, device):
+    def __init__(self, num_embeddings, embedding_dim, weights_offsets, device):
         super(SimpleEmbeddingModel, self).__init__()
         self.device = device
         # 创建可学习的嵌入权重
