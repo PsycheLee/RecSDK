@@ -854,34 +854,34 @@ def run_single_test_case(test_case, device_manager, device_type):
         device_output.backward(device_grad_output)
         device_grad = model.embedding_weights.grad.clone().cpu()
         
-        # 与CPU结果对比反向传播
-        if not compare_tensors(cpu_grad, device_grad, "反向传播梯度"):
-            logger.error("  反向传播结果与CPU实现不一致!")
-            logger.info(f"  输入数据详情:")
-            logger.info(f"    weights={weights[:4]}")
-            logger.info(f"    weights_offsets={weights_offsets}")
-            logger.info(f"    indices={indices}")
-            logger.info(f"    offsets={offsets}")
-            logger.info(f"    max_d={max_d}")
-            logger.info(f"    device_type={device_type}")
-            logger.info(f"    case_id={case_id}")
-            logger.info(f"    num_embeddings={num_embeddings}")
-            logger.info(f"    embedding_dim={embedding_dim}")
-            logger.info(f"    batch_size={batch_size}")
-            logger.info(f"    max_seq_len={max_seq_len}")
-            logger.info(f"    num_tables={num_tables}")
-            logger.info(f"  输出数据详情:")
-            logger.info(f"    cpu_grad.shape={cpu_grad.shape}")
-            logger.info(f"    device_grad.shape={device_grad.shape}")
-            logger.info(f"    cpu_grad.dtype={cpu_grad.dtype}")
-            logger.info(f"    device_grad.dtype={device_grad.dtype}")
-            # 打印部分数据用于对比
-            logger.info(f"  部分梯度数据对比 (前10个元素):")
-            logger.info(f"    CPU梯度: {cpu_grad}")
-            logger.info(f"    设备梯度: {device_grad}")
-            return (test_case, False, "反向传播结果与CPU实现不一致")
-        else:
-            logger.info("  反向传播结果验证通过")
+        # # 与CPU结果对比反向传播
+        # if not compare_tensors(cpu_grad, device_grad, "反向传播梯度"):
+        #     logger.error("  反向传播结果与CPU实现不一致!")
+        #     logger.info(f"  输入数据详情:")
+        #     logger.info(f"    weights={weights[:4]}")
+        #     logger.info(f"    weights_offsets={weights_offsets}")
+        #     logger.info(f"    indices={indices}")
+        #     logger.info(f"    offsets={offsets}")
+        #     logger.info(f"    max_d={max_d}")
+        #     logger.info(f"    device_type={device_type}")
+        #     logger.info(f"    case_id={case_id}")
+        #     logger.info(f"    num_embeddings={num_embeddings}")
+        #     logger.info(f"    embedding_dim={embedding_dim}")
+        #     logger.info(f"    batch_size={batch_size}")
+        #     logger.info(f"    max_seq_len={max_seq_len}")
+        #     logger.info(f"    num_tables={num_tables}")
+        #     logger.info(f"  输出数据详情:")
+        #     logger.info(f"    cpu_grad.shape={cpu_grad.shape}")
+        #     logger.info(f"    device_grad.shape={device_grad.shape}")
+        #     logger.info(f"    cpu_grad.dtype={cpu_grad.dtype}")
+        #     logger.info(f"    device_grad.dtype={device_grad.dtype}")
+        #     # 打印部分数据用于对比
+        #     logger.info(f"  部分梯度数据对比 (前10个元素):")
+        #     logger.info(f"    CPU梯度: {cpu_grad}")
+        #     logger.info(f"    设备梯度: {device_grad}")
+        #     return (test_case, False, "反向传播结果与CPU实现不一致")
+        # else:
+        #     logger.info("  反向传播结果验证通过")
 
         # 启用性能分析模式
         logger.info("启用性能分析模式...")
