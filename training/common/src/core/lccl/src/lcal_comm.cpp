@@ -22,7 +22,6 @@
 #include <set>
 #include <thread>
 
-#include <hccl/hccl.h>
 #include "asdops/utils/log/log.h"
 #include "tools/socket/lcal_sock_exchange.h"
 
@@ -145,7 +144,7 @@ int LcalComm::SyncCommArgs()
     commArgs_.rankSize = rankSize_;
     commArgs_.localRankSize = (localRankSize_ == -1) ? rankSize_ : localRankSize_;
     commArgs_.SetBuff(peerMem_);
-    int ret = aclrtMalloc((void **)(&commArgsPtr_), sizeof(commArgs_), ACL_MEM_MALLOC_HUGE_FIRST);
+    int ret = aclrtMalloc(reinterpret_cast<void **>(&commArgsPtr_), sizeof(commArgs_), ACL_MEM_MALLOC_HUGE_FIRST);
     if (ret != ACL_SUCCESS) {
         ASD_LOG(ERROR) << "aclrtMalloc err " << __LINE__ << " " << ret;
         return LCAL_ERROR_INTERNAL;
@@ -410,7 +409,7 @@ int LcalComm::InitMem()
     ASD_LOG(DEBUG) << "maxBuffSize " << LCAL_BUFF_BYTES;
     int memRank = (GetChipName() < ChipName::CHIP_910_9391) ? localRank_ : rank_;
     aclError ret = aclrtMalloc(
-        (void **)&peerMem_[memRank], LCAL_BUFF_BYTES,
+        reinterpret_cast<void **>&peerMem_[memRank], LCAL_BUFF_BYTES,
         (GetChipName() == ChipName::CHIP_310P3) ? ACL_MEM_MALLOC_HUGE_FIRST_P2P : ACL_MEM_MALLOC_HUGE_FIRST);
     if (ret != ACL_SUCCESS) {
         ASD_LOG(ERROR) << "allocate device mem error " << __FILE__ << ":" << __LINE__ << " " << ret;
@@ -421,8 +420,13 @@ int LcalComm::InitMem()
     return LCAL_SUCCESS;
 }
 
-int LcalComm::GetPid(uint32_t pids[LCAL_MAX_RANK_SIZE])
+int LcalComm::GetPid(uint32_t pids[LCAL_MAX_RANK_SIZE], int pidsSize)
 {
+    if (pidsSize > LCAL_MAX_RANK_SIZE) {
+        ASD_LOG(ERROR) << "Pids array's max length should be " << LCAL_MAX_RANK_SIZE << ", but now is " << pidsSize;
+        return LCAL_ERROR_PARA_CHECK_FAIL;
+    }
+
     if (rtDeviceGetBareTgid(&pids[rank_]) != 0) {  // 获取docker外的进程id，bare指docker外
         ASD_LOG(ERROR) << "DeviceGetBareTgid err " << __LINE__;
         return LCAL_ERROR_INTERNAL;
@@ -439,8 +443,13 @@ int LcalComm::GetPid(uint32_t pids[LCAL_MAX_RANK_SIZE])
     return LCAL_SUCCESS;
 }
 
-int LcalComm::GetSidId(int64_t sdids[LCAL_MAX_RANK_SIZE])
+int LcalComm::GetSidId(int64_t sdids[LCAL_MAX_RANK_SIZE], int sidIdSize)
 {
+    if (sidIdSize > LCAL_MAX_RANK_SIZE) {
+        ASD_LOG(ERROR) << "SidId array's max length should be " << LCAL_MAX_RANK_SIZE << ", but now is " << sidIdSize;
+        return LCAL_ERROR_PARA_CHECK_FAIL;
+    }
+
     if ((physicalInfo_.chipName >= ChipName::CHIP_910_9391) && (physicalInfo_.chipName < ChipName::RESERVED)) {
         const int rtModuleTypeSystem = 0;
         const int infoTypeSdid = 26;
@@ -488,7 +497,7 @@ int LcalComm::InitCommMem()
 
     // 获取所有进程的pid
     uint32_t pids[LCAL_MAX_RANK_SIZE];
-    ret = GetPid(pids);
+    ret = GetPid(pids, sizeof(pids) / sizeof(pids[0]));
     if (ret != LCAL_SUCCESS) {
         ASD_LOG(ERROR) << "GetPid error! ret: " << ret;
         return ret;
@@ -496,7 +505,7 @@ int LcalComm::InitCommMem()
 
     // 获取所有进程的sdid
     int64_t sdids[LCAL_MAX_RANK_SIZE];
-    ret = GetSidId(sdids);
+    ret = GetSidId(sdids, sizeof(sdids) / sizeof(sdids[0]));
     if (ret != LCAL_SUCCESS) {
         ASD_LOG(ERROR) << "GetSidId error! ret: " << ret;
         return ret;
