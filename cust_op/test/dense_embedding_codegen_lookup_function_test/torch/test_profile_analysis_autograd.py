@@ -697,7 +697,9 @@ def compare_tensors(cpu_tensor, device_tensor, name="Tensor"):
     if cpu_tensor.shape != device_tensor.shape:
         print(f"✗ {name} shape不一致: CPU={cpu_tensor.shape}, Device={device_tensor.shape}")
         return False
-    
+    else:
+        print(f"✗ {name} shape一致: CPU={cpu_tensor.shape}, Device={device_tensor.shape}")
+
     # 再对比数据
     if torch.allclose(cpu_tensor, device_tensor, rtol=1e-4, atol=1e-4):
         print(f"✓ {name}与CPU一致")
