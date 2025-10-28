@@ -100,14 +100,14 @@ class SimpleEmbeddingModel(nn.Module):
     """
     简单的嵌入模型用于测试dense_embedding_codegen_lookup_function的前向和反向传播
     """
-    def __init__(self, num_embeddings, embedding_dim, device):
+    def __init__(self, num_embeddings, embedding_dim, weights_offsets, device):
         super(SimpleEmbeddingModel, self).__init__()
         self.device = device
         # 创建可学习的嵌入权重
         self.embedding_weights = nn.Parameter(
             torch.randn(num_embeddings, embedding_dim, dtype=torch.float32, device=device)
         )
-        self.weights_offsets = torch.tensor([0], dtype=torch.int64, device=device)
+        self.weights_offsets = weights_offsets
         
     def forward(self, indices, offsets):
         """
@@ -637,7 +637,7 @@ def run_single_test_case(test_case, device_manager, device_type):
         print(f"    max_d={max_d}")
         
         # 创建模型
-        model = SimpleEmbeddingModel(num_embeddings, embedding_dim, device_manager.device)
+        model = SimpleEmbeddingModel(num_embeddings, embedding_dim, weights_offsets, device_manager.device)
         model.train()  # 设置为训练模式
         
         # 确保输入在正确的设备上
