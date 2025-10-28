@@ -487,7 +487,7 @@ int LcalComm::InitCommMem()
 
     // 获取所有进程的pid
     uint32_t pids[LCAL_MAX_RANK_SIZE];
-    ret = GetPid(pids, sizeof(pids) / sizeof(pids[0]));
+    ret = GetPid(pids);
     if (ret != LCAL_SUCCESS) {
         ASD_LOG(ERROR) << "GetPid error! ret: " << ret;
         return ret;
@@ -495,7 +495,7 @@ int LcalComm::InitCommMem()
 
     // 获取所有进程的sdid
     int64_t sdids[LCAL_MAX_RANK_SIZE];
-    ret = GetSidId(sdids, sizeof(sdids) / sizeof(sdids[0]));
+    ret = GetSidId(sdids);
     if (ret != LCAL_SUCCESS) {
         ASD_LOG(ERROR) << "GetSidId error! ret: " << ret;
         return ret;
