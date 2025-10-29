@@ -642,7 +642,7 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"    CPU输出: {cpu_output[:, :4]}")
             logger.info(f"    设备输出: {device_output[:, :4]}")
 
-            # return (test_case, False, "前向传播结果与CPU实现不一致")
+            return (test_case, False, "前向传播结果与CPU实现不一致")
         # CPU前向传播结果用于对比
         else:
             logger.info("  前向传播结果验证通过")
