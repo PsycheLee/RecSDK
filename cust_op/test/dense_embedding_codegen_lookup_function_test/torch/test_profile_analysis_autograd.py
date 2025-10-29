@@ -661,8 +661,8 @@ def run_single_test_case(test_case, device_manager, device_type):
                 precision=4,           # 浮点数精度
                 sci_mode=False         # 禁用科学计数法
             )
-            logger.info(f"    CPU输出 (前5行前5列): \n{cpu_output[:, :4]}")
-            logger.info(f"    设备输出 (前5行前5列): \n{device_output[:, :4]}")
+            logger.info(f"    CPU输出: \n{cpu_output[:, :4]}")
+            logger.info(f"    设备输出: \n{device_output[:, :4]}")
 
             return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
