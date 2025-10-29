@@ -722,7 +722,7 @@ def run_single_test_case(test_case, device_manager, device_type):
             torch.save(cpu_grad_output, f"{save_dir}/{case_id}_grad_output.pth")
             
             logger.info(f"  失败测试数据已保存到 {save_dir} 目录")
-            # return (test_case, False, "反向传播结果与CPU实现不一致")
+            return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
             logger.info("  反向传播结果验证通过")
 
