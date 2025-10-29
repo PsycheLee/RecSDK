@@ -659,10 +659,10 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"    部分梯度数据对比 (前10个元素):")
             # 按行打印梯度并显示行号，每行显示前4个元素
             logger.info(f"    CPU梯度 (按行显示，每行前4个元素):")
-            for i in range(min(5, cpu_grad.shape[0])):  # 只打印前5行
+            for i in range(cpu_grad.shape[0]):  # 只打印前5行
                 logger.info(f"      行 {i}: {cpu_grad[i, :4]}")
             logger.info(f"    设备梯度 (按行显示，每行前4个元素):")
-            for i in range(min(5, device_grad.shape[0])):  # 只打印前5行
+            for i in range(device_grad.shape[0]):  # 只打印前5行
                 logger.info(f"      行 {i}: {device_grad[i, :4]}")
 
             return (test_case, False, "反向传播结果与CPU实现不一致")
