@@ -27,7 +27,7 @@
 | torch==2.6.0 | torch_npu==2.6.0<br/>fbgemm+gpu==1.1.0+cpu<br/>torchrec==1.1.0+npu<br/>hybrid_torchrec==1.1.0 |
 
 ## 单算子使用说明
-1.算子编译
+### 算子编译
 
 进入指定算子的功能实现目录(ascendc_op/ai_core_op/目录下)，执行指令对算子进行编译和部署，默认编译安装Atlas A2训练系列产品AI Core类型。
 
@@ -52,10 +52,10 @@ bash run.sh ai_core-<soc_version>
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
 ```
 
-2.算子适配层编译
+### 算子适配层编译
 
 
-① 单算子编译
+#### 单算子编译
 
 进入算子适配层(framework/torch_plugin/torch_library/2.6.0/目录下)，并进入到指定的算子目录。执行算子适配层编译。
 
@@ -65,33 +65,32 @@ bash build_ops.sh
 
 执行完在当前build目录生成 xxx.so文件,调用算子时执行以下命令进行加载。
 
-```shell
+```python
 import torch
 torch.ops.load_library("path/to/build/xxx.so")  #.so文件的绝对路径
 ```
 
-② 多算子编译
+#### 多算子编译
 
-进入算子适配层目录`RecSDK\cust_op\framework\torch_plugin\torch_library\2.6.0\common`下，执行如下命令编译。
-```
+进入算子适配层目录`RecSDK/cust_op/framework/torch_plugin/torch_library/2.6.0/common`下，执行如下命令编译。
+```shell
 bash build_ops.sh
 ```
 
-编译完成后，会在common目录下生成`libfbgemm_npu_api.so`，并同时在python默认的site-packages路径下存放编译好的`libfbgemm_npu_api,so`。<br>
-该so包含所有`RecSDK\cust_op\framework\torch_plugin\torch_library\2.6.0`目录下的算子适配层。
+编译完成后，会在common/build目录下生成`libfbgemm_npu_api.so`，并同时在python默认的site-packages路径下存放编译好的`libfbgemm_npu_api.so`。<br>
+该so包含`RecSDK/cust_op/framework/torch_plugin/torch_library/2.6.0`目录下所有算子的适配层。
 
 > 若编译时报错：`Could NOT find Python3 (missing: Python3_INCLUDE_DIRS Python3_LIBARIES)`
 >
-> 需注释`recsdk-npu-ops/torch_plugin/torch_library/2.6.0/common/CMakeLists.txt`中5-7行内容重新编译
+> 需注释`recsdk-npu-ops/torch_plugin/torch_library/2.6.0/common/CMakeLists.txt`中如下两行内容重新编译
 >
 > ```
 > #find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
->
 > #include_directories(${Python3_INCLUDE_DIRS})
 > ```
 
 加载so：
-```
+```python
 import sysconfig
 import torch
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
