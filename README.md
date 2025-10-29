@@ -188,3 +188,10 @@ Rec SDK框架基础镜像，基于TensorFlow 1.15.0、tensorflow2.6.5制作的�
 ### 模型、工具
 
 位于develop_examples_and_tools分支，包含模型样例、工具。该分支仅供参考，不作为对外交付特性。
+
+# 如何提交贡献
+通常，RecSDK一年会有4个正式release版本。
+如果您遇到bug，请[提交issue](https://gitcode.com/Ascend/RecSDK/issues)。
+如果您计划贡献bug-fixes，请直接提交[Pull Requests]()，标题注明“FIX”字样。如果长时间未得到review、merge响应，请[联系committer]()。
+如果您计划贡献新特性、功能，请先创建issue并与我们讨论。未经讨论提交PR可能会导致请求被拒绝，因为项目演进方向可能与您的想法存在偏差。
+更详细的贡献流程，请参考[贡献指南](https://gitcode.com/Ascend/RecSDK/blob/develop/contributing.md)。
