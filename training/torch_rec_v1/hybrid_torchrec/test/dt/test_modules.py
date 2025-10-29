@@ -363,7 +363,7 @@ class TestHashEmbeddingBagCollection:
                 is_weighted=False,
                 device="cpu"
             )
-        with pytest.raises(ValueError, match="HashEmbeddingBagConfig object"):
+        with pytest.raises(ValueError, match="HashEmbeddingBagConfig"):
             tables = _create_table_configs(1)
             tables.append("str")
             _ = HashEmbeddingBagCollection(
