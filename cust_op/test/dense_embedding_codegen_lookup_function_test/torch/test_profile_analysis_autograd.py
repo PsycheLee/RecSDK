@@ -607,15 +607,18 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"    device_output.shape={device_output.shape}")
             logger.info(f"    cpu_output.dtype={cpu_output.dtype}")
             logger.info(f"    device_output.dtype={device_output.dtype}")
-            # 打印tensor的前几行和前几列，避免输出过多内容
             torch.set_printoptions(
                 threshold=torch.inf,   # 完整打印所有元素
                 linewidth=120,         # 每行最大字符数
                 precision=4,           # 浮点数精度
                 sci_mode=False         # 禁用科学计数法
-            )
-            logger.info(f"    CPU输出 (前5行前5列): \n{cpu_output[:, :4]}")
-            logger.info(f"    设备输出 (前5行前5列): \n{device_output[:, :4]}")
+            )            
+            logger.info(f"    CPU输出 (按行显示，每行前4个元素):")
+            for i in range(cpu_output.shape[0]):  # 只打印前5行
+                logger.info(f"      行 {i}: {cpu_output[i, :4]}")
+            logger.info(f"    设备输出 (按行显示，每行前4个元素):")
+            for i in range(device_output.shape[0]):  # 只打印前5行
+                logger.info(f"      行 {i}: {device_output[i, :4]}")
 
             return (test_case, False, "前向传播结果与CPU实现不一致")
         # CPU前向传播结果用于对比
@@ -653,16 +656,14 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"    device_grad.shape={device_grad.shape}")
             logger.info(f"    cpu_grad.dtype={cpu_grad.dtype}")
             logger.info(f"    device_grad.dtype={device_grad.dtype}")
-            # 打印部分数据用于对比
-                # 打印tensor的前几行和前几列，避免输出过多内容
-            torch.set_printoptions(
-                threshold=torch.inf,   # 完整打印所有元素
-                linewidth=120,         # 每行最大字符数
-                precision=4,           # 浮点数精度
-                sci_mode=False         # 禁用科学计数法
-            )
-            logger.info(f"    CPU输出: \n{cpu_output[:, :4]}")
-            logger.info(f"    设备输出: \n{device_output[:, :4]}")
+            logger.info(f"    部分梯度数据对比 (前10个元素):")
+            # 按行打印梯度并显示行号，每行显示前4个元素
+            logger.info(f"    CPU梯度 (按行显示，每行前4个元素):")
+            for i in range(min(5, cpu_grad.shape[0])):  # 只打印前5行
+                logger.info(f"      行 {i}: {cpu_grad[i, :4]}")
+            logger.info(f"    设备梯度 (按行显示，每行前4个元素):")
+            for i in range(min(5, device_grad.shape[0])):  # 只打印前5行
+                logger.info(f"      行 {i}: {device_grad[i, :4]}")
 
             return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
