@@ -31,9 +31,9 @@ using OpKernelConstructionPtr = OpKernelConstruction*;
 using OpKernelContextPtr = OpKernelContext*;
 
 namespace MxRecTfPlugin {
-    class CustOps : public OpKernel {
+    class CustOps : public tensorflow::OpKernel {
     public:
-        explicit CustOps(OpKernelConstructionPtr context) : OpKernel(context)
+        explicit CustOps(OpKernelConstructionPtr context) : tensorflow::OpKernel(context)
         {
         }
 
