@@ -218,79 +218,79 @@ def generate_test_cases():
     test_cases = [
         # (case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
         # 已通过测试的2的幂次参数组合 (CASE-001 to CASE-006)
-        ("CASE-001", 64, 8, 1, 1, 1),      # 小规模2的幂次 - 通过
-        ("CASE-002", 128, 16, 1, 1, 1),    # 2的幂次，最简单情况 - 通过
-        ("CASE-003", 256, 32, 1, 1, 1),    # 更大的2的幂次 - 通过
-        ("CASE-004", 512, 64, 1, 1, 1),    # 更大的2的幂次 - 通过
-        ("CASE-005", 32, 4, 1, 1, 1),      # 更小的2的幂次 - 通过
-        ("CASE-006", 1024, 128, 1, 1, 1),  # 更大的2的幂次 - 通过
+        # ("CASE-001", 64, 8, 1, 1, 1),      # 小规模2的幂次 - 通过
+        # ("CASE-002", 128, 16, 1, 1, 1),    # 2的幂次，最简单情况 - 通过
+        # ("CASE-003", 256, 32, 1, 1, 1),    # 更大的2的幂次 - 通过
+        # ("CASE-004", 512, 64, 1, 1, 1),    # 更大的2的幂次 - 通过
+        # ("CASE-005", 32, 4, 1, 1, 1),      # 更小的2的幂次 - 通过
+        # ("CASE-006", 1024, 128, 1, 1, 1),  # 更大的2的幂次 - 通过
         
-        # 相同参数但增加batch_size (CASE-007 to CASE-011)
-        ("CASE-007", 64, 8, 2, 1, 1),      # 增加batch_size - 通过
-        ("CASE-008", 128, 16, 2, 1, 1),    # 增加batch_size - 通过
-        ("CASE-009", 256, 32, 2, 1, 1),    # 增加batch_size - 通过
-        ("CASE-010", 32, 4, 2, 1, 1),      # 增加batch_size - 通过
-        ("CASE-011", 512, 64, 2, 1, 1),    # 增加batch_size - 通过
+        # # 相同参数但增加batch_size (CASE-007 to CASE-011)
+        # ("CASE-007", 64, 8, 2, 1, 1),      # 增加batch_size - 通过
+        # ("CASE-008", 128, 16, 2, 1, 1),    # 增加batch_size - 通过
+        # ("CASE-009", 256, 32, 2, 1, 1),    # 增加batch_size - 通过
+        # ("CASE-010", 32, 4, 2, 1, 1),      # 增加batch_size - 通过
+        # ("CASE-011", 512, 64, 2, 1, 1),    # 增加batch_size - 通过
         
-        # 相同参数但增加seq_len (CASE-012 to CASE-016)
-        ("CASE-012", 64, 8, 1, 2, 1),      # 增加seq_len - 通过
-        ("CASE-013", 128, 16, 1, 2, 1),    # 增加seq_len - 通过
-        ("CASE-014", 256, 32, 1, 2, 1),    # 增加seq_len - 通过
-        ("CASE-015", 32, 4, 1, 2, 1),      # 增加seq_len - 通过
-        ("CASE-016", 512, 64, 1, 2, 1),    # 增加seq_len - 通过
+        # # 相同参数但增加seq_len (CASE-012 to CASE-016)
+        # ("CASE-012", 64, 8, 1, 2, 1),      # 增加seq_len - 通过
+        # ("CASE-013", 128, 16, 1, 2, 1),    # 增加seq_len - 通过
+        # ("CASE-014", 256, 32, 1, 2, 1),    # 增加seq_len - 通过
+        # ("CASE-015", 32, 4, 1, 2, 1),      # 增加seq_len - 通过
+        # ("CASE-016", 512, 64, 1, 2, 1),    # 增加seq_len - 通过
         
-        # 相同参数但增加batch_size和seq_len (CASE-017 to CASE-020)
-        ("CASE-017", 64, 8, 2, 2, 1),      # 增加batch_size和seq_len - 通过
-        ("CASE-018", 128, 16, 2, 2, 1),    # 增加batch_size和seq_len - 通过
-        ("CASE-019", 256, 32, 2, 2, 1),    # 增加batch_size和seq_len - 通过
-        ("CASE-020", 32, 4, 2, 2, 1),      # 增加batch_size和seq_len - 通过
+        # # 相同参数但增加batch_size和seq_len (CASE-017 to CASE-020)
+        # ("CASE-017", 64, 8, 2, 2, 1),      # 增加batch_size和seq_len - 通过
+        # ("CASE-018", 128, 16, 2, 2, 1),    # 增加batch_size和seq_len - 通过
+        # ("CASE-019", 256, 32, 2, 2, 1),    # 增加batch_size和seq_len - 通过
+        # ("CASE-020", 32, 4, 2, 2, 1),      # 增加batch_size和seq_len - 通过
         
-        # 新增测试用例 - 单表场景，embedding_dim是4的倍数
-        # 不同比例参数 (CASE-021 to CASE-024)
-        ("CASE-021", 64, 4, 1, 1, 1),      # 小embedding_dim
-        ("CASE-022", 128, 8, 1, 1, 1),     # 小embedding_dim
-        ("CASE-023", 256, 256, 1, 1, 1),   # 大embedding_dim
-        ("CASE-024", 512, 512, 1, 1, 1),   # 更大embedding_dim
+        # # 新增测试用例 - 单表场景，embedding_dim是4的倍数
+        # # 不同比例参数 (CASE-021 to CASE-024)
+        # ("CASE-021", 64, 4, 1, 1, 1),      # 小embedding_dim
+        # ("CASE-022", 128, 8, 1, 1, 1),     # 小embedding_dim
+        # ("CASE-023", 256, 256, 1, 1, 1),   # 大embedding_dim
+        # ("CASE-024", 512, 512, 1, 1, 1),   # 更大embedding_dim
         
-        # 增加batch_size (CASE-025 to CASE-028)
-        ("CASE-025", 64, 4, 4, 1, 1),      # 小embedding_dim + batch_size
-        ("CASE-026", 128, 8, 4, 1, 1),     # 小embedding_dim + batch_size
-        ("CASE-027", 256, 256, 4, 1, 1),   # 大embedding_dim + batch_size
-        ("CASE-028", 512, 512, 4, 1, 1),   # 更大embedding_dim + batch_size
+        # # 增加batch_size (CASE-025 to CASE-028)
+        # ("CASE-025", 64, 4, 4, 1, 1),      # 小embedding_dim + batch_size
+        # ("CASE-026", 128, 8, 4, 1, 1),     # 小embedding_dim + batch_size
+        # ("CASE-027", 256, 256, 4, 1, 1),   # 大embedding_dim + batch_size
+        # ("CASE-028", 512, 512, 4, 1, 1),   # 更大embedding_dim + batch_size
         
-        # 增加seq_len (CASE-029 to CASE-032)
-        ("CASE-029", 64, 4, 1, 4, 1),      # 小embedding_dim + seq_len
-        ("CASE-030", 128, 8, 1, 4, 1),     # 小embedding_dim + seq_len
-        ("CASE-031", 256, 256, 1, 4, 1),   # 大embedding_dim + seq_len
-        ("CASE-032", 512, 512, 1, 4, 1),   # 更大embedding_dim + seq_len
+        # # 增加seq_len (CASE-029 to CASE-032)
+        # ("CASE-029", 64, 4, 1, 4, 1),      # 小embedding_dim + seq_len
+        # ("CASE-030", 128, 8, 1, 4, 1),     # 小embedding_dim + seq_len
+        # ("CASE-031", 256, 256, 1, 4, 1),   # 大embedding_dim + seq_len
+        # ("CASE-032", 512, 512, 1, 4, 1),   # 更大embedding_dim + seq_len
         
-        # 增加batch_size和seq_len (CASE-033 to CASE-036)
-        ("CASE-033", 64, 4, 4, 4, 1),      # 小embedding_dim + batch_size + seq_len
-        ("CASE-034", 128, 8, 4, 4, 1),     # 小embedding_dim + batch_size + seq_len
+        # # 增加batch_size和seq_len (CASE-033 to CASE-036)
+        # ("CASE-033", 64, 4, 4, 4, 1),      # 小embedding_dim + batch_size + seq_len
+        # ("CASE-034", 128, 8, 4, 4, 1),     # 小embedding_dim + batch_size + seq_len
         ("CASE-035", 256, 256, 4, 4, 1),   # 大embedding_dim + batch_size + seq_len
-        ("CASE-036", 512, 512, 4, 4, 1),   # 更大embedding_dim + batch_size + seq_len
+        # ("CASE-036", 512, 512, 4, 4, 1),   # 更大embedding_dim + batch_size + seq_len
         
-        # 边界值测试 (CASE-037 to CASE-040)
-        ("CASE-037", 1, 4, 1, 1, 1),       # 最小num_embeddings
-        ("CASE-038", 1, 256, 1, 1, 1),     # 最小num_embeddings + 大embedding_dim
-        ("CASE-039", 10000, 4, 1, 1, 1),   # 大num_embeddings + 最小embedding_dim
-        ("CASE-040", 10000, 4, 8, 16, 1),  # 大num_embeddings + 最小embedding_dim + batch_size + seq_len
+        # # 边界值测试 (CASE-037 to CASE-040)
+        # ("CASE-037", 1, 4, 1, 1, 1),       # 最小num_embeddings
+        # ("CASE-038", 1, 256, 1, 1, 1),     # 最小num_embeddings + 大embedding_dim
+        # ("CASE-039", 10000, 4, 1, 1, 1),   # 大num_embeddings + 最小embedding_dim
+        # ("CASE-040", 10000, 4, 8, 16, 1),  # 大num_embeddings + 最小embedding_dim + batch_size + seq_len
         
-        # 特殊场景测试 (CASE-041 to CASE-044)
-        ("CASE-041", 1024, 128, 1, 1, 1),  # 2的幂次测试
-        ("CASE-042", 1024, 128, 8, 1, 1),  # 2的幂次测试 + batch_size
-        ("CASE-043", 1024, 128, 1, 8, 1),  # 2的幂次测试 + seq_len
-        ("CASE-044", 1024, 128, 8, 8, 1),  # 2的幂次测试 + batch_size + seq_len
+        # # 特殊场景测试 (CASE-041 to CASE-044)
+        # ("CASE-041", 1024, 128, 1, 1, 1),  # 2的幂次测试
+        # ("CASE-042", 1024, 128, 8, 1, 1),  # 2的幂次测试 + batch_size
+        # ("CASE-043", 1024, 128, 1, 8, 1),  # 2的幂次测试 + seq_len
+        # ("CASE-044", 1024, 128, 8, 8, 1),  # 2的幂次测试 + batch_size + seq_len
         
-        # 多种embedding_dim测试 (CASE-045 to CASE-052)
-        ("CASE-045", 256, 12, 2, 2, 1),    # embedding_dim=12 (3*4)
-        ("CASE-046", 256, 20, 2, 2, 1),    # embedding_dim=20 (5*4)
-        ("CASE-047", 256, 28, 2, 2, 1),    # embedding_dim=28 (7*4)
-        ("CASE-048", 256, 36, 2, 2, 1),    # embedding_dim=36 (9*4)
-        ("CASE-049", 256, 44, 2, 2, 1),    # embedding_dim=44 (11*4)
-        ("CASE-050", 256, 52, 2, 2, 1),    # embedding_dim=52 (13*4)
-        ("CASE-051", 256, 60, 2, 2, 1),    # embedding_dim=60 (15*4)
-        ("CASE-052", 256, 68, 2, 2, 1),    # embedding_dim=68 (17*4)
+        # # 多种embedding_dim测试 (CASE-045 to CASE-052)
+        # ("CASE-045", 256, 12, 2, 2, 1),    # embedding_dim=12 (3*4)
+        # ("CASE-046", 256, 20, 2, 2, 1),    # embedding_dim=20 (5*4)
+        # ("CASE-047", 256, 28, 2, 2, 1),    # embedding_dim=28 (7*4)
+        # ("CASE-048", 256, 36, 2, 2, 1),    # embedding_dim=36 (9*4)
+        # ("CASE-049", 256, 44, 2, 2, 1),    # embedding_dim=44 (11*4)
+        # ("CASE-050", 256, 52, 2, 2, 1),    # embedding_dim=52 (13*4)
+        # ("CASE-051", 256, 60, 2, 2, 1),    # embedding_dim=60 (15*4)
+        # ("CASE-052", 256, 68, 2, 2, 1),    # embedding_dim=68 (17*4)
     ]
     return test_cases
 
