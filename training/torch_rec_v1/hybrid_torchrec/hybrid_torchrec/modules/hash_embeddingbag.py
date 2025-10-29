@@ -17,7 +17,8 @@ from hybrid_torchrec.modules.ids_process import IdsMapper
 from hybrid_torchrec.constants import (
     MAX_EMBEDDINGS_DIM,
     MAX_NUM_EMBEDDINGS,
-    EMBEDDINGS_DIM_ALIGNMENT, MAX_NUM_TABLES,
+    EMBEDDINGS_DIM_ALIGNMENT,
+    MAX_NUM_TABLES,
 )
 from hybrid_torchrec.utils import check
 from torchrec.modules.embedding_configs import (
@@ -100,7 +101,7 @@ def check_embedding_config_valid(config: HashEmbeddingBagConfig):
     check(config.need_pos is False, "the attribute 'need_pos' of embedding config only support False value.")
     if config.embedding_dim % EMBEDDINGS_DIM_ALIGNMENT != 0:
         raise ValueError(
-            f"The embedding dim should be a multiple of 8, but is {config.embedding_dim}"
+            f"The embedding dim should be a multiple of {EMBEDDINGS_DIM_ALIGNMENT}, but is {config.embedding_dim}"
         )
     if (
         config.embedding_dim < EMBEDDINGS_DIM_ALIGNMENT
