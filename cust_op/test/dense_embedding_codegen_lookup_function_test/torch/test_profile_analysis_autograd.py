@@ -547,68 +547,98 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     Returns:
         weights, weights_offsets, indices, offsets, max_d
     """
+    # 定义测试用例: (case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables)
+    test_cases = [
+        # 基础测试用例 - 单表，embedding_dim是4的倍数
+        ("CASE-001", 100, 4, 1, 1, 1),      # 最小参数组合
+        ("CASE-002", 100, 4, 2, 1, 1),      # 最小参数组合 + batch_size
+        ("CASE-003", 100, 4, 1, 2, 1),      # 最小参数组合 + seq_len
+        ("CASE-004", 100, 4, 2, 2, 1),      # 最小参数组合 + batch_size + seq_len
+        
+        # 中等规模测试用例 - 单表，embedding_dim是4的倍数
+        ("CASE-005", 1000, 32, 1, 1, 1),    # 中等num_embeddings + 中等embedding_dim
+        ("CASE-006", 1000, 32, 4, 1, 1),    # 中等num_embeddings + 中等embedding_dim + batch_size
+        ("CASE-007", 1000, 32, 1, 8, 1),    # 中等num_embeddings + 中等embedding_dim + seq_len
+        ("CASE-008", 1000, 32, 4, 8, 1),    # 中等num_embeddings + 中等embedding_dim + batch_size + seq_len
+        
+        # 大规模测试用例 - 单表，embedding_dim是4的倍数
+        ("CASE-009", 10000, 128, 1, 1, 1),  # 大num_embeddings + 大embedding_dim
+        ("CASE-010", 10000, 128, 8, 1, 1),  # 大num_embeddings + 大embedding_dim + batch_size
+        ("CASE-011", 10000, 128, 1, 16, 1), # 大num_embeddings + 大embedding_dim + seq_len
+        ("CASE-012", 10000, 128, 8, 16, 1), # 大num_embeddings + 大embedding_dim + batch_size + seq_len
+        
+        # 特殊维度测试用例 - 单表，embedding_dim是4的倍数
+        ("CASE-013", 1000, 8, 4, 4, 1),     # 小维度
+        ("CASE-014", 1000, 16, 4, 4, 1),    # 中等维度
+        ("CASE-015", 1000, 64, 4, 4, 1),    # 较大维度
+        ("CASE-016", 1000, 256, 4, 4, 1),   # 大维度
+        
+        # 特殊边界值测试用例 - 单表，embedding_dim是4的倍数
+        ("CASE-017", 1, 4, 1, 1, 1),        # 极小参数
+        ("CASE-018", 1, 128, 1, 1, 1),      # 极小num_embeddings + 大embedding_dim
+        ("CASE-019", 10000, 4, 1, 1, 1),    # 大num_embeddings + 极小embedding_dim
+        ("CASE-020", 10000, 4, 8, 16, 1),   # 大num_embeddings + 极小embedding_dim + batch_size + seq_len
+        
+        # 随机长度测试用例 - 单表，embedding_dim是4的倍数
+        ("CASE-021", 5000, 64, 4, 32, 1),   # 随机中等参数组合
+        ("CASE-022", 2000, 16, 16, 4, 1),   # 中等参数组合，大batch_size + 小seq_len
+        ("CASE-023", 8000, 256, 2, 8, 1),   # 大参数组合，小batch_size + 中等seq_len
+    ]
+    
     # 设置随机种子以确保可重现性
     torch.manual_seed(42)
     random.seed(42)
     
+def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables=1):
+    """
+    生成测试数据，只支持单表场景，embedding_dim必须是4的倍数
+    
+    Args:
+        num_embeddings: 总的嵌入向量数量
+        embedding_dim: 嵌入维度，必须是4的倍数
+        batch_size: 批次大小
+        max_seq_len: 最大序列长度
+        num_tables: 表数量(强制为1，只支持单表)
+    
+    Returns:
+        weights, weights_offsets, indices, offsets, max_d
+    """
+    # 强制设置为单表
+    num_tables = 1
+    
+    # 确保embedding_dim是4的倍数
+    if embedding_dim % 4 != 0:
+        raise ValueError(f"embedding_dim必须是4的倍数，当前值为{embedding_dim}")
+    
     # 创建权重矩阵
-    weights = torch.randn(num_embeddings, embedding_dim, dtype=torch.float32)
+    weights = torch.randn(num_embeddings * embedding_dim, dtype=torch.float32)
     
     # 初始化索引和偏移量
     indices_list = []
     offsets = [0]
     
-    total_tables = max(1, num_tables)
+    # 为每个批次生成数据（单表场景）
+    total_indices = 0
+    for batch_idx in range(batch_size):
+        seq_len = min(max_seq_len, max(1, random.randint(1, max_seq_len)))
+        # 生成随机索引（在num_embeddings范围内）
+        batch_indices = torch.randint(0, num_embeddings, (seq_len,), dtype=torch.int64)
+        indices_list.append(batch_indices)
+        total_indices += len(batch_indices)
     
-    # 为每个表和每个批次生成数据
-    for table_id in range(total_tables):
-        # 计算当前表的索引范围
-        table_start = (table_id * num_embeddings) // total_tables
-        table_end = ((table_id + 1) * num_embeddings) // total_tables
-        table_end = min(table_end, num_embeddings)
-        
-        # 确保索引不会超过当前表的范围
-        table_size = table_end - table_start
-        if table_size <= 0:
-            table_size = max(1, num_embeddings // total_tables)
-            
-        table_total_indices = 0
-        # 为当前表的每个批次生成索引
-        for batch_idx in range(batch_size):
-            seq_len = min(max_seq_len, max(1, random.randint(1, max_seq_len)))
-            # 在当前表的范围内生成随机索引，确保不超过表的大小
-            # indices表示的就是表内索引，不是全局索引
-            if table_size > 0:
-                batch_indices = torch.randint(0, table_size, (seq_len,), dtype=torch.int64)
-                indices_list.append(batch_indices)
-                table_total_indices += len(batch_indices)
-        
-        # 更新偏移量 - 每个表一个偏移量值
-        offsets.append(offsets[-1] + table_total_indices)
+    # 更新偏移量
+    offsets.append(total_indices)
     
-    # 合并所有表的索引
+    # 合并所有批次的索引
     indices = torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
     offsets = torch.tensor(offsets, dtype=torch.int64)
     
-    # 创建权重偏移量 - 以元素为单位而不是以嵌入向量为单位
-    weights_offsets = torch.tensor([
-        (i * num_embeddings) // num_tables * embedding_dim for i in range(num_tables)
-    ], dtype=torch.int64)
-    
-    # 如果有多个表，需要调整最终的weights大小以适应所有表
-    if num_tables > 1:
-        final_num_embeddings = max([(i + 1) * num_embeddings // num_tables for i in range(num_tables)])
-        if final_num_embeddings < num_embeddings:
-            # 扩展weights张量以包含所有可能的索引
-            padding_size = num_embeddings - final_num_embeddings
-            padding = torch.zeros(padding_size, embedding_dim, dtype=weights.dtype)
-            weights = torch.cat([weights, padding], dim=0)
+    # 创建权重偏移量（单表场景）
+    weights_offsets = torch.tensor([0], dtype=torch.int64)
     
     max_d = embedding_dim
     
     return weights, weights_offsets, indices, offsets, max_d
-
-def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
     """
     CPU实现用于对比测试 - 与NPU版本保持参数一致
     
