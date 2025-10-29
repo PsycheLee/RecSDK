@@ -658,23 +658,23 @@ def run_single_test_case(test_case, device_manager, device_type):
         # 从需要梯度的参数的.grad属性中获取计算得到的梯度
         device_grad = model.embedding_weights.grad.clone().cpu()
         
-        # # 启用性能分析模式
-        # logger.info("启用性能分析模式...")
-        # # 预热运行20次
-        # logger.info("执行预热运行...")
-        # for i in range(1):
-        #     # 前向传播
-        #     output = model(indices, offsets)
+        # 启用性能分析模式
+        logger.info("启用性能分析模式...")
+        # 预热运行20次
+        logger.info("执行预热运行...")
+        for i in range(1):
+            # 前向传播
+            output = model(indices, offsets)
             
-        #     # 计算损失（简单的均方误差损失）
-        #     target = torch.randn_like(output, device=device_manager.device)
-        #     loss_fn = nn.MSELoss()
-        #     loss = loss_fn(output, target)
-        #                 # 清空梯度
-        #     model.zero_grad()
-        #     # 反向传播
-        #     loss.backward()
-        # device_grad = model.embedding_weights.grad.clone().cpu()    
+            # 计算损失（简单的均方误差损失）
+            target = torch.randn_like(output, device=device_manager.device)
+            loss_fn = nn.MSELoss()
+            loss = loss_fn(output, target)
+                        # 清空梯度
+            model.zero_grad()
+            # 反向传播
+            loss.backward()
+        device_grad = model.embedding_weights.grad.clone().cpu().reshape(-1, embedding_dim)  
         
         # 同步设备
         if device_type == "npu" and device_manager.npu_available:
