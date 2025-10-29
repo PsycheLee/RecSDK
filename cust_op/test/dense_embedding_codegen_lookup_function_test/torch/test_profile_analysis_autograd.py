@@ -607,10 +607,15 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"    device_output.shape={device_output.shape}")
             logger.info(f"    cpu_output.dtype={cpu_output.dtype}")
             logger.info(f"    device_output.dtype={device_output.dtype}")
-            # 无限制打印tensor内容
-            torch.set_printoptions(threshold=torch.inf)
-            logger.info(f"    CPU输出: {cpu_output[:, 0]}")
-            logger.info(f"    设备输出: {device_output[:, 0]}")
+            # 打印tensor的前几行和前几列，避免输出过多内容
+            torch.set_printoptions(
+                threshold=torch.inf,   # 完整打印所有元素
+                linewidth=120,         # 每行最大字符数
+                precision=4,           # 浮点数精度
+                sci_mode=False         # 禁用科学计数法
+            )
+            logger.info(f"    CPU输出 (前5行前5列): \n{cpu_output[:, :4]}")
+            logger.info(f"    设备输出 (前5行前5列): \n{device_output[:, :4]}")
 
             return (test_case, False, "前向传播结果与CPU实现不一致")
         # CPU前向传播结果用于对比
@@ -650,10 +655,9 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"    device_grad.dtype={device_grad.dtype}")
             # 打印部分数据用于对比
             logger.info(f"  部分梯度数据对比 (前10个元素):")
-            # 无限制打印tensor内容
-            torch.set_printoptions(threshold=torch.inf)
-            logger.info(f"    CPU梯度: {cpu_grad}")
-            logger.info(f"    设备梯度: {device_grad}")
+            # 打印梯度的前几行和前几列，避免输出过多内容
+            logger.info(f"    CPU梯度 (前5行前5列): \n{cpu_grad[:5, :5]}")
+            logger.info(f"    设备梯度 (前5行前5列): \n{device_grad[:5, :5]}")
             return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
             logger.info("  反向传播结果验证通过")
