@@ -661,6 +661,9 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"    dev_weight (按行显示，每行前4个元素):")
             for i in range(weights.shape[0]):  # 只打印前5行
                 logger.info(f"      行 {i}: {weights[i, :4]}")
+            logger.info(f"    cpu_grad_output (按行显示，每行前4个元素):")
+            for i in range(cpu_grad_output.shape[0]):  # 只打印前5行
+                logger.info(f"      行 {i}: {cpu_grad_output[i, :4]}")
             logger.info(f"    CPU梯度 (按行显示，每行前4个元素):")
             for i in range(cpu_grad.shape[0]):  # 只打印前5行
                 logger.info(f"      行 {i}: {cpu_grad[i, :4]}")
