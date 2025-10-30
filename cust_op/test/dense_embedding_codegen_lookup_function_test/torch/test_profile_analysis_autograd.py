@@ -660,25 +660,9 @@ def run_single_test_case(test_case, device_manager, device_type):
         
         # 设置随机数种子，保证随机的可重复性
         set_random_seed(RANDOM_SEED)
-        
-        # # 计算损失（简单的均方误差损失）
-        # target = torch.randn_like(device_output, device=device_manager.device)
-        # loss_fn = nn.MSELoss()
-        # loss = loss_fn(device_output, target)
-        # model.zero_grad()
-        # # 反向传播
-        # loss.backward()
-            
-        # 清空梯度
-        model.zero_grad()
-        device_output.backward(device_output)
-            
-        # 同步设备
-        if device_type == "npu" and device_manager.npu_available:
-            torch.npu.synchronize()
-        elif device_type == "cuda" and device_manager.cuda_available:
-            torch.cuda.synchronize()
-
+        # 设备反向传播
+        device_grad_output = cpu_grad_output.to(device_manager.device)
+        device_output.backward(device_grad_output)
         device_grad = model.embedding_weights.grad.clone().cpu()
         # 与CPU结果对比反向传播
         if not compare_tensors(cpu_grad, device_grad, "反向传播梯度"):
