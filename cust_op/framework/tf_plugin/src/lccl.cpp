@@ -27,7 +27,7 @@ namespace tensorflow {
         .Output("rev_data: float")
         .SetIsStateful()
         .SetShapeFn([](::tensorflow::shape_inference::InferenceContext* c) {
-            ShapeHandle dataShape;
+            ::tensorflow::shape_inference::ShapeHandle dataShape;
             TF_RETURN_IF_ERROR(c->WithRankAtLeast(c->input(2), 1, &dataShape));
             tensorflow::shape_inference::DimensionHandle rows = c->Dim(dataShape, 0);
             int64_t shape1 = c->Value(rows);
@@ -52,7 +52,7 @@ namespace tensorflow {
         .SetShapeFn([](::tensorflow::shape_inference::InferenceContext* c) {
             int dim = 0;
             c->GetAttr("dim", &dim);
-            ShapeHandle dataShape;
+            ::tensorflow::shape_inference::ShapeHandle dataShape;
             TF_RETURN_IF_ERROR(c->WithRankAtLeast(c->input(3), 1, &dataShape));
             tensorflow::shape_inference::DimensionHandle rows = c->Dim(dataShape, 0);
             int64_t shape1 = c->Value(rows);
@@ -75,7 +75,7 @@ namespace tensorflow {
         .SetShapeFn([](::tensorflow::shape_inference::InferenceContext* c) {
             int dim = 0;
             c->GetAttr("dim", &dim);
-            ShapeHandle dataShape;
+            ::tensorflow::shape_inference::ShapeHandle dataShape;
             TF_RETURN_IF_ERROR(c->WithRankAtLeast(c->input(2), 1, &dataShape));
             tensorflow::shape_inference::DimensionHandle rows = c->Dim(dataShape, 0);
             int64_t shape1 = c->Value(rows);
