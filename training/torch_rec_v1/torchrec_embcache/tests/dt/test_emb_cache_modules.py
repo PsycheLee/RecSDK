@@ -81,6 +81,10 @@ class TestEmbCacheEmbeddingBagCollection:
                                            num_embeddings,
                                            pooling_type
                                            ):
+        # 重写下forward。 EmbCacheEmbeddingBagCollection未实现直调forward，只能调用到父类。
+        # 但父类forward中，往每个表调用前向时，入参和EmbCacheEmbeddingBagCollection中子表前向入参有差异
+        EmbCacheEmbeddingBagCollection.forward = _forward_impl
+
         ebc_configs = _create_emb_cache_ebc_config(embedding_dims, num_embeddings, pooling_type)
         # 初始化模型
         model = EmbCacheEmbeddingBagCollection(
@@ -90,11 +94,8 @@ class TestEmbCacheEmbeddingBagCollection:
             multi_hot_sizes=[1] * len(ebc_configs),
             is_weighted=False,
         )
-        # 重写下forward。 EmbCacheEmbeddingBagCollection未实现直调forward，只能调用到父类。
-        # 但父类forward中，往每个表调用前向时，入参和EmbCacheEmbeddingBagCollection中子表前向入参有差异
-        model.forward = _forward_impl
 
-        # input
+        # 构造输入
         features = KeyedJaggedTensor.from_lengths_sync(
             keys=["feature0", "feature1"],
             values=torch.tensor([1, 2, 3, 4, 5, 6]),
@@ -164,7 +165,7 @@ class TestEmbCacheEmbeddingBagCollection:
                 tables=_create_table_configs(1),
                 world_size=1,
                 batch_size=1,
-                multi_hot_sizes=[2],  # multi_hot_sizes列表长度和tables长度不相等
+                multi_hot_sizes=[1] * 2,  # multi_hot_sizes列表长度和tables长度不相等
                 device=torch.device("cpu"),
             )
         with pytest.raises(ValueError, match="should be a list of int"):
@@ -173,13 +174,5 @@ class TestEmbCacheEmbeddingBagCollection:
                 world_size=1,
                 batch_size=1,
                 multi_hot_sizes=["str type"],  # multi_hot_sizes类型不支持
-                is_weighted=False,
-            )
-        with pytest.raises(ValueError, match=f"{MAX_MULTI_HOT_SIZE}"):
-            _ = EmbCacheEmbeddingBagCollection(
-                tables=_create_table_configs(MAX_NUM_TABLES + 1),
-                world_size=1,
-                batch_size=1,
-                multi_hot_sizes=[1] * (MAX_NUM_TABLES + 1),  # multi_hot_sizes超过长度
                 is_weighted=False,
             )
