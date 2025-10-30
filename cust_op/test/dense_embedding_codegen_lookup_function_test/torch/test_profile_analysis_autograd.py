@@ -634,27 +634,16 @@ def run_single_test_case(test_case, device_manager, device_type):
         # device_grad_output = cpu_grad_output.to(device_manager.device)
         # device_output.backward(device_grad_output)
         # device_grad = model.embedding_weights.grad.clone().cpu()
-        
-        
 
-        # 启用性能分析模式
-        logger.info("启用性能分析模式...")
-        # 预热运行20次
-        logger.info("执行预热运行...")
-        for i in range(1):
-            # 前向传播
-            output = model(indices, offsets)
+        # 计算损失（简单的均方误差损失）
+        target = torch.randn_like(output, device=device_manager.device)
+        loss_fn = nn.MSELoss()
+        loss = loss_fn(output, target)
+        model.zero_grad()
+        # 反向传播
+        loss.backward()
             
-            # 计算损失（简单的均方误差损失）
-            target = torch.randn_like(output, device=device_manager.device)
-            loss_fn = nn.MSELoss()
-            loss = loss_fn(output, target)
-            
-            # 反向传播
-            loss.backward()
-            
-            # 清空梯度
-            model.zero_grad()
+        # 清空梯度
             
         # 同步设备
         if device_type == "npu" and device_manager.npu_available:
