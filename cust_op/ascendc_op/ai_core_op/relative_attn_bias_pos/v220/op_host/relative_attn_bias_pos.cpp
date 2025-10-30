@@ -30,7 +30,7 @@ constexpr int RAB_POS_OUT_DIM = 3;
 constexpr int DIM0 = 0;
 constexpr int DIM1 = 1;
 constexpr int DIM2 = 2;
-constexpr int64_t MAX_S = 4300;
+constexpr int64_t DOUBLE_MAX_S = 8600;
 
 namespace optiling {
 static ge::graphStatus PosTilingFunc(RelativeAttnBiasPosTilingData& tilingData, gert::TilingContext* context)
@@ -68,7 +68,7 @@ static ge::graphStatus PosTilingFunc(RelativeAttnBiasPosTilingData& tilingData, 
     OPS_CHECK(biasSeqLen != biasSeqLen2 || biasSeqLen != idSeqLen || biasSeqLen != idSeqLen2,
               OPS_LOG_E("Tiling Debug", "Mismatch sequence len of rel_pos_bias and identity."),
               return ge::GRAPH_FAILED);
-    OPS_CHECK(biasSeqLen <= 0 || biasSeqLen > MAX_S,
+    OPS_CHECK(biasSeqLen <= 0 || biasSeqLen > DOUBLE_MAX_S,
               OPS_LOG_E("Tiling Debug", "Invalid sequence len of rel_pos_bias."),
               return ge::GRAPH_FAILED);
     tilingData.set_s(biasSeqLen / SEQ_EXPAND);
