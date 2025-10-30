@@ -443,7 +443,7 @@ def lookup_cuda(weights, weights_offsets, indices, offsets, max_d, device_manage
     
     # 调用CUDA算子
     output = torch.ops.fbgemm.dense_embedding_nobag_codegen_forward_unweighted_cuda(
-        dev_weights, weights_offsets_cuda, max_d, indices_cuda, offsets_cuda, 2, False
+        dev_weights, weights_offsets_cuda, max_d, indices_cuda, offsets_cuda, 0, False
     )
     
     return output, dev_weights
