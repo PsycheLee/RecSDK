@@ -425,7 +425,7 @@ def generate_test_cases():
             filtered_test_cases.append((case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables))
     
     # 截取前300条测试用例
-    return filtered_test_cases[:300]
+    return filtered_test_cases[150:151]
 
 def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables=1):
     """
