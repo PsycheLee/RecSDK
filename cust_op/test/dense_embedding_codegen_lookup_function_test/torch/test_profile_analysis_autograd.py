@@ -52,8 +52,24 @@ logger.propagate = False
 RANDOM_SEED = 42
 
 def print_tensor(tensor, name=None):
+    if tensor.shape[0] == 0:
+        return
+    
+    # 检查是否为二维张量
+    if tensor.dim() != 2:
+        logger.info(f"{name}: 非二维张量，直接打印")
+        logger.info(f"{tensor}")
+        return
+    
     for i in range(tensor.shape[0]):
-        logger.info(f"{name}[{i}]: {tensor[i, :4]}")
+        # 检查当前行是否大多数元素为0
+        row = tensor[i]
+        total_elements = row.numel()
+        zero_elements = (row == 0).sum().item()
+        
+        # 如果当前行超过80%的元素为0，则跳过该行打印（不输出任何日志）
+        if zero_elements <= total_elements * 0.8:
+            logger.info(f"{name}[{i}]: {row[:4]}")
 
 def set_random_seed(seed):
     """
