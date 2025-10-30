@@ -499,6 +499,7 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     
     # 合并所有批次的索引
     indices = torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
+    logger.info(f"indices {indices}")
     unique_list = list(dict.fromkeys(indices.tolist()))
     indices = torch.tensor(unique_list)
     offsets = torch.tensor([0, len(indices)], dtype=torch.int64)
