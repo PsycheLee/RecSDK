@@ -49,13 +49,13 @@ enum class BeforeRemoveFuncState {
     BEFORE_FAIL,
 };
 
-extern int64_t INVALID_KEY;
+int64_t GetInvalidKey();
 constexpr uint64_t TABLE_NAME_MAX_SIZE = 1024;
 const uint32_t VOCAB_CACHE_RATIO = 15;
 constexpr float NORMAL_MEAN_MAX = 1e9;
 constexpr float NORMAL_MEAN_MIN = -1e9;
 constexpr float NORMAL_STDDEV_MAX = 100;
-constexpr float NORMAL_STDDEV_MIN = 0;
+constexpr float NORMAL_STDDEV_MIN = 0.05;
 constexpr float CONSTANT_VALUE_MAX = 1e9;
 constexpr float CONSTANT_VALUE_MIN = -1e9;
 constexpr float INIT_K_MAX = 10000;

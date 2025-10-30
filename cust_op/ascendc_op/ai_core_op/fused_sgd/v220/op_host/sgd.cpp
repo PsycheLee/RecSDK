@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -18,6 +18,14 @@ See the License for the specific language governing permissions and
 #include "sgd_tiling.h"
 #include "register/op_def_registry.h"
 #include "tiling/platform/platform_ascendc.h"
+#include "ops_log.h"
+
+namespace {
+uint64_t AlignUp(uint32_t value, uint64_t alignment)
+{
+    return (value + alignment -1) & ~(alignment - 1);
+}
+}
 
 namespace optiling {
 
@@ -110,6 +118,10 @@ static ge::graphStatus TilingCore(gert::TilingContext* context, SgdTilingData &t
 
     auto bs = tilingData.get_batchSize();
     uint32_t actualCoreNum = (bs >= aivCoreNum) ? aivCoreNum : bs;
+    if (actualCoreNum == 0) {
+        printf("actualCoreNum size is zero\n");
+        return ge::GRAPH_FAILED;
+    }
     uint32_t splitNextCoreProcBs = bs / actualCoreNum;
     uint32_t splitPrevCoreProcBs = splitNextCoreProcBs + 1;
     uint32_t splitCoreIndex = bs % actualCoreNum;
@@ -120,6 +132,32 @@ static ge::graphStatus TilingCore(gert::TilingContext* context, SgdTilingData &t
     tilingData.set_splitCoreIndex(splitCoreIndex);
 
     context->SetBlockDim(actualCoreNum);
+    return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus CheckTilingDataValid(SgdTilingData &tilingData)
+{
+    constexpr uint32_t ASCENDC_ONE_BLK_SIZE = 32;
+    constexpr uint32_t UB_BUFFER_SIZE = 2;
+    constexpr uint32_t GRADIENT_INDEX = 0;
+    constexpr uint32_t INDICES_INDEX = 1;
+    constexpr uint32_t DTYPE_GRADIENT_SIZE = 4;
+    constexpr uint32_t DTYPE_INDICES_SIZE = 4;
+    constexpr uint32_t DTYPE_GRADIENT_DATA_BLOCK = ASCENDC_ONE_BLK_SIZE / DTYPE_GRADIENT_SIZE;
+    constexpr uint32_t DTYPE_INDICES_DATA_BLOCK = ASCENDC_ONE_BLK_SIZE / DTYPE_INDICES_SIZE;
+
+    auto AlignDimSize = AlignUp(tilingData.get_dimSize(), DTYPE_GRADIENT_DATA_BLOCK);
+    auto LoopBs = AlignDimSize * (UB_BUFFER_SIZE * DTYPE_GRADIENT_SIZE) + DTYPE_INDICES_SIZE;
+    if (LoopBs == 0) {
+        printf("LoopBs is zero\n");
+        return ge::GRAPH_FAILED;
+    }
+    LoopBs = tilingData.get_ubFreeSize() / LoopBs;
+    LoopBs = LoopBs / DTYPE_INDICES_DATA_BLOCK * DTYPE_INDICES_DATA_BLOCK;
+    if (LoopBs == 0) {
+        printf("LoopBs is zero\n");
+        return ge::GRAPH_FAILED;
+    }
     return ge::GRAPH_SUCCESS;
 }
 
@@ -142,6 +180,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         return ge::GRAPH_FAILED;
     }
 
+    if (CheckTilingDataValid(tilingData) != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
+    OPS_LOG_E_IF_NULL("context->GetRawTilingData()", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
     return ge::GRAPH_SUCCESS;

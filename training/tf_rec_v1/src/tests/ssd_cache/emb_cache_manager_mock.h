@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -33,20 +33,10 @@ public:
                                                 KeyOffsetPair& swapInKoPair,
                                                 KeyOffsetPair& swapOutKoPair));
 
-    MOCK_METHOD4(EmbeddingLookup, int(const std::string& tableName,
-                                      const std::vector<uint64_t>& keys,
-                                      float* embAddr,
-                                      uint32_t threadNum));
-
     MOCK_METHOD4(EmbeddingLookupAddrs, int(const std::string& tableName,
                                            const std::vector<uint64_t>& keys,
                                            std::vector<float*>& addrs,
                                            uint32_t threadNum));
-
-    MOCK_METHOD4(EmbeddingLookupAndRemove, int(const std::string& tableName,
-                                               const std::vector<uint64_t>& keys,
-                                               float* embAddr,
-                                               uint32_t threadNum));
 
     MOCK_METHOD4(EmbeddingUpdate, int(const std::string& tableName,
                                       const std::vector<uint64_t>& keys,

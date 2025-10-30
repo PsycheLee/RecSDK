@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -51,6 +51,7 @@ MIN_HD_CHANNEL_SIZE = 2
 
 # CM_WORKER_SIZE集群节点数
 DEFAULT_CM_WORKER_SIZE = 0
+DEFAULT_CM_CHIEF_DEVICE = 0
 MAX_CM_WORKER_SIZE = 512
 MIN_CM_WORKER_SIZE = 0
 

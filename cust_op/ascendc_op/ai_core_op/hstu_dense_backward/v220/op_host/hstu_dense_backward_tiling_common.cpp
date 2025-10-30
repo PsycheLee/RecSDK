@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -56,7 +56,7 @@ ge::graphStatus GetInputLayout(const gert::RuntimeAttrs *attrs, InputLayout &lay
     } else if (inputLayoutStr == "jagged") {
         layout = InputLayout::JAGGED;
     } else {
-        OPS_LOG_E("the input layout should be normal/jagged, but get %s.\n", inputLayoutStr.c_str());
+        OPS_LOG_E("InputLayout", "the input layout should be normal/jagged.\n");
         return ge::GRAPH_FAILED;
     }
 

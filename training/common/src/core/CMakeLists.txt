@@ -1,4 +1,4 @@
-# Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,7 +15,7 @@
 
 cmake_minimum_required(VERSION 3.12)
 set(CMAKE_CXX_STANDARD 17)
-
+set(CMAKE_SKIP_RPATH TRUE)
 
 if(NOT SECUREC_PATH)
     set(SECUREC_PATH ${PROJECT_SOURCE_DIR}/../platform/securec)

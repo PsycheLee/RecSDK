@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -19,12 +19,18 @@ See the License for the specific language governing permissions and
 
 namespace optiling {
     BEGIN_TILING_DATA_DEF(AsynchronousCompleteCumsumTilingData)
-    TILING_DATA_FIELD_DEF(uint32_t, totalLength); // 处理数据的总长度
-    TILING_DATA_FIELD_DEF(uint32_t, dimNum); // 数据的维度
-    TILING_DATA_FIELD_DEF(uint32_t, inputType); // 数据的类型
+    TILING_DATA_FIELD_DEF(int32_t, totalLength); // 处理数据的总长度
+
+    // 分块策略参数
+    TILING_DATA_FIELD_DEF(int32_t, totalBlocks);           // 总块数
+    TILING_DATA_FIELD_DEF(int32_t, paddedBlocks);
+    TILING_DATA_FIELD_DEF(int32_t, blocksPerCore);         // 每核处理的块数k
+    TILING_DATA_FIELD_DEF(int32_t, remainderBlocks);       // 余数块数l
+    
+    // 并行和内存参数
+    TILING_DATA_FIELD_DEF(int32_t, coreNum);               // AI Core总数
     END_TILING_DATA_DEF;
 
     REGISTER_TILING_DATA_CLASS(AsynchronousCompleteCumsum, AsynchronousCompleteCumsumTilingData)
 }
-
 #endif // ASYNCHRONOUS_COMPLETE_CUMSUM_H

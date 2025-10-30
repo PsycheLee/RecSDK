@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,9 +20,11 @@ __all__ = [
     "LookupSubgraphSlicerHook",
     "OrphanLookupKeySlicerHook",
     "modify_graph_and_start_emb_cache",
-    "do_merge_lookup"
+    "do_merge_lookup",
+    "run"
 ]
 
 from mx_rec.graph.modifier import GraphModifierHook, modify_graph_and_start_emb_cache
 from mx_rec.graph.hooks import LookupSubgraphSlicerHook, OrphanLookupKeySlicerHook
 from mx_rec.graph.merge_lookup import do_merge_lookup
+from mx_rec.graph.patch import run

@@ -15,18 +15,21 @@
  */
 
 #include "lccl_gather_all_tiling.h"
+#include "lccl_comm_def.h"
 
 #include "register/op_def_registry.h"
-
+#include "ops_log.h"
 
 static int g_magic = 8;
 static int g_blockDim = 32;
 namespace optiling {
     static ge::graphStatus TilingFunc(gert::TilingContext* context)
     {
+        OPS_CHECK_PTR_NULL(context, return ge::GRAPH_FAILED);
         LcclGatherAllTilingData tiling;
 
         auto* attrs = context->GetAttrs();
+        OPS_CHECK_PTR_NULL(attrs, return ge::GRAPH_FAILED);
         const auto* dim_ = attrs->GetAttrPointer<int64_t>(2);
         const auto* rank_ = attrs->GetAttrPointer<int64_t>(0);
         const auto* rank_Size_ = attrs->GetAttrPointer<int64_t>(1);
@@ -39,6 +42,20 @@ namespace optiling {
 
         const gert::StorageShape* rev_shape = context->GetInputShape(4); // get emb row num
 
+        OPS_CHECK(rankSize <= 0 || rankSize > LCAL_MAX_RANK_SIZE,
+            OPS_LOG_E("[ERROR]", "Invalid rankSize: %d\n"
+            "Valid range: must be at least 1 and not exceed %d (maximum supported rank size).",
+            rankSize, LCAL_MAX_RANK_SIZE),
+            return ge::GRAPH_FAILED);
+
+        OPS_CHECK(rank < 0 || rank >= rankSize,
+            OPS_LOG_E("[ERROR]", "Invalid rank: %d\n"
+            "Valid range: must be at least 0 and not exceed rank size %d.",
+            rank, rankSize),
+            return ge::GRAPH_FAILED
+        )
+        OPS_LOG_E_IF(dim == 0, context, return ge::GRAPH_FAILED, "dim cannot be zero");
+        
         tiling.set_rank(rank);
         tiling.set_dim(dim);
         tiling.set_rankSize(rankSize);
@@ -49,8 +66,10 @@ namespace optiling {
 
         uint32_t sysWorkspaceSize = 16 * 1024 * 1024;
         size_t *currentWorkspace = context->GetWorkspaceSizes(1);
+        OPS_CHECK_PTR_NULL(currentWorkspace, return ge::GRAPH_FAILED);
         currentWorkspace[0] = sysWorkspaceSize;
 
+        OPS_CHECK_PTR_NULL(context->GetRawTilingData(), return ge::GRAPH_FAILED);
         tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
         context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
 
@@ -62,6 +81,7 @@ namespace optiling {
 namespace ge {
     static ge::graphStatus InferShape(gert::InferShapeContext* context)
     {
+        OPS_CHECK_PTR_NULL(context, return ge::GRAPH_FAILED);
         gert::Shape* y_shape = context->GetOutputShape(0);
         const gert::Shape* rev_shape = context->GetInputShape(3);
         const gert::Shape* table_shape = context->GetInputShape(0);
@@ -78,6 +98,7 @@ namespace ge {
 
     static ge::graphStatus InferDataType(gert::InferDataTypeContext* context)
     {
+        OPS_CHECK_PTR_NULL(context, return ge::GRAPH_FAILED);
         const auto inputDataType = context->GetInputDataType(0);
         context->SetOutputDataType(0, inputDataType);
         return ge::GRAPH_SUCCESS;

@@ -1,4 +1,4 @@
-/* Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -45,6 +45,11 @@ void ExternalLogger::PrintLog(LogLevel level, const std::string &message)
 
 int SetExternalLogFunc(ExternalLog logFunc)
 {
+    if (logFunc == nullptr) {
+        std::cout << "Invalid external log function pointer" << std::endl;
+        return H_POINTER_NULL;
+    }
+
     auto logger = ExternalLogger::Instance();
     if (logger == nullptr) {
         std::cout << "Failed to create logger instance" << std::endl;

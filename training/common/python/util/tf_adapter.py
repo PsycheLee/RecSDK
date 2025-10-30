@@ -1,7 +1,7 @@
 
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,10 +21,6 @@ import tensorflow as tf
 if tf.__version__.startswith("1"):
     from npu_bridge.hccl import hccl_ops
     from npu_bridge.estimator import npu_ops
-    from npu_bridge.estimator.npu.npu_hook import NPUCheckpointSaverHook
-    from npu_bridge.estimator.npu.npu_loss_scale_optimizer import NPULossScaleOptimizer
 else:
     from npu_device.compat.v1.hccl import hccl_ops
     from npu_device.compat.v1.estimator import npu_ops
-    from npu_device.compat.v1.estimator.npu.npu_hook import NPUCheckpointSaverHook
-    from npu_device.train.optimizer.npu_loss_scale_optimizer import NpuLossScaleOptimizer as NPULossScaleOptimizer

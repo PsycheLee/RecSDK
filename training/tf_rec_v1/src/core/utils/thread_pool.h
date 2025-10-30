@@ -1,4 +1,4 @@
-/* Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -26,6 +26,8 @@ See the License for the specific language governing permissions and
 #include <future>
 #include <memory>
 
+#include "common_func/common_func.h"
+#include "error/error.h"
 #include "log/logger.h"
 
 namespace MxRec {
@@ -34,6 +36,12 @@ class ThreadPool {
 public:
     explicit ThreadPool(size_t num) : stop(false)
     {
+        if (num == 0) {
+            auto error = Error(ModuleName::M_UTILS, ErrorType::INVALID_ARGUMENT,
+                               StringFormat("ThreadPool size must be greater than 0"));
+            LOG_ERROR(error.ToString());
+            throw std::invalid_argument(error.ToString());
+        }
         LOG_INFO("ThreadPool init num: {}", num);
         for (size_t i = 0; i < num; i++) {
             threads.emplace_back([this] {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -59,7 +59,7 @@ def main(unused_argv):
     for _ in range(table_num):
         tables.append(np.random.uniform(-2, 2, size=table_shape_split_params).astype(table_dtype_params))
     tables = [tf.convert_to_tensor(table, tf.float32) for table in tables]
-    with tf.device('/device:NPU:' + str(device_id)):
+    with tf.device(f'/device:NPU:{device_id}'):
         tables = [tf.Variable(table) for table in tables]
 
     logging.info("====================")

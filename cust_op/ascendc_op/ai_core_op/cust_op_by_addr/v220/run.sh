@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@ export PATH=$parent_dir:$PATH
 
 
 VALID_AI_CORES=(
+    "ai_core-Ascend910"
     "ai_core-Ascend910B1"
     "ai_core-Ascend910B2"
     "ai_core-Ascend910B3"
@@ -88,5 +89,19 @@ cd ..
 
 bash build.sh
 
+# 获取系统ID
+os_id=$(cat /etc/os-release | sed -n 's/^ID=//p' | sed 's/^"//;s/"$//')
+if [ -z "${os_id}" ]; then
+    echo "ERROR: get os_id failed"
+    exit 1
+fi
+
+# 获取架构
+arch=$(uname -m)
+if [ -z "${arch}" ]; then
+    echo "ERROR: get arch failed"
+    exit 1
+fi
+
 # 安装编译成功的算子包
-bash ./build_out/custom_opp*.run
+bash ./build_out/custom_opp_${os_id}_${arch}.run

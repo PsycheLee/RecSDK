@@ -1,4 +1,4 @@
-/* Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -349,6 +349,18 @@ void TestFloorModHelper(size_t length)
     ASSERT_EQ(ret, H_POINTER_NULL);
     ret = FloorMod(input[0], mod, static_cast<T *>(nullptr), length);
     ASSERT_EQ(ret, H_POINTER_NULL);
+
+    // 除零校验
+    mod[0] = static_cast<T>(0.0);
+
+    ret = FloorMod(input, mod, output, length);
+    ASSERT_EQ(ret, H_DIV_BY_ZERO);
+
+    ret = FloorMod(input, mod[0], output, length);
+    ASSERT_EQ(ret, H_DIV_BY_ZERO);
+
+    ret = FloorMod(input[0], mod, output, length);
+    ASSERT_EQ(ret, H_DIV_BY_ZERO);
 
     delete[] output;
     delete[] input;

@@ -1,4 +1,4 @@
-/* Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -13,9 +13,12 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
+#include <cmath>
 #include "lazy_adam_tiling.h"
 #include "register/op_def_registry.h"
 #include "tiling/platform/platform_ascendc.h"
+#include "ops_log.h"
+
 
 namespace optiling {
 constexpr int BLOCK_SIZE = 32;
@@ -71,6 +74,10 @@ static ge::graphStatus LazyAdamTilingFunc(gert::TilingContext* context)
     float beta1 = *attrs->GetAttrPointer<float>(0);
     float beta2 = *attrs->GetAttrPointer<float>(1);
     float epsilon = *attrs->GetAttrPointer<float>(2);
+    if (std::abs(epsilon) < 1e-8f) {
+        printf("epsilon is zero\n");
+        return ge::GRAPH_FAILED;
+    }
 
     auto platformInfo = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     uint32_t coreNum = platformInfo.GetCoreNum();
@@ -116,7 +123,7 @@ static ge::graphStatus LazyAdamTilingFunc(gert::TilingContext* context)
     tiling.set_loopCountTail(loopCountTail);  // 最后一个核，核内循环次数
     tiling.set_rowLeftTail(rowLeftTail);      // 最后一个核，核内循环loopCountTail次后，剩余数据量
     tiling.set_coreNum(coreNum);
-
+    OPS_LOG_E_IF_NULL("context->GetRawTilingData()", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
 

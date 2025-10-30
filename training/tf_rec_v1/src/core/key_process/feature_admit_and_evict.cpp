@@ -1,4 +1,4 @@
-/* Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -353,6 +353,7 @@ bool FeatureAdmitAndEvict::ParseThresholdCfg(const std::vector<ThresholdValue>& 
                                StringFormat("Table:%s, faae_coefficient should equal or greater than 1.",
                                             value.tableName.c_str()));
             LOG_ERROR(error.ToString());
+            return false;
         }
         if (value.countThreshold != -1 && value.timeThreshold != -1) {
             m_embStatus[value.tableName] = SingleEmbTableStatus::SETS_BOTH;
