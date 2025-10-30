@@ -445,7 +445,7 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     num_tables = 1
     
     # 确保embedding_dim是4的倍数
-    if embedding_dim % 4 != 0:
+    if embedding_dim % 8 != 0:
         raise ValueError(f"embedding_dim必须是4的倍数，当前值为{embedding_dim}")
     
     # 确保batch_size <= num_embeddings
