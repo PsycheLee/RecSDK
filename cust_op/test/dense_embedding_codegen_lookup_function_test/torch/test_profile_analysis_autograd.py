@@ -51,6 +51,10 @@ logger.propagate = False
 # 设置随机数种子，保证随机的可重复性
 RANDOM_SEED = 42
 
+def print_tensor(tensor, name=None):
+    for i in range(tensor.shape[0]):
+        logger.info(f"{name}[{i}]: {tensor[i, :4]}")
+
 def set_random_seed(seed):
     """
     设置随机数种子，保证随机的可重复性
