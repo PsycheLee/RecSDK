@@ -223,7 +223,8 @@ def _hstu_paged_kv_attention(
     num_targets: torch.Tensor,
     invalid_attn_mask: torch.Tensor,
     upcast: bool = True,
-    kv_cache: torch.Tensor = None,
+    k_cache: torch.Tensor = None,
+    v_cache: torch.Tensor = None,
     page_offsets: torch.Tensor = None,
     page_ids: torch.Tensor = None,
     last_page_lens: torch.Tensor = None,
@@ -237,16 +238,16 @@ def _hstu_paged_kv_attention(
         new_history_len = q_offsets[i + 1] - q_offsets[i] - num_targets[i]
         for j in range(page_num - 1):
             k_con = torch.cat(
-                (k_con, kv_cache[page_ids[page_offsets[i] + j], 0, :, :, :]), dim=0
+                (k_con, k_cache[page_ids[page_offsets[i] + j], :, :, :]), dim=0
             )
             v_con = torch.cat(
-                (v_con, kv_cache[page_ids[page_offsets[i] + j], 1, :, :, :]), dim=0
+                (v_con, v_cache[page_ids[page_offsets[i] + j], :, :, :]), dim=0
             )
         k_con = torch.cat(
             (
                 k_con,
-                kv_cache[
-                    page_ids[page_offsets[i + 1] - 1], 0, : last_page_len, :, :
+                k_cache[
+                    page_ids[page_offsets[i + 1] - 1], : last_page_len, :, :
                 ],
             ),
             dim=0,
@@ -257,8 +258,8 @@ def _hstu_paged_kv_attention(
         v_con = torch.cat(
             (
                 v_con,
-                kv_cache[
-                    page_ids[page_offsets[i + 1] - 1], 1, : last_page_len, :, :
+                v_cache[
+                    page_ids[page_offsets[i + 1] - 1], : last_page_len, :, :
                 ],
             ),
             dim=0,
@@ -377,10 +378,12 @@ def setup_kvcache_testcase(
         kv_page_indices.extend(page_ids)
         kv_page_indptr.append(acc_num_pages)
         kv_last_page_len.append(last_page_size if last_page_size > 0 else page_size)
+    k_cache = kvcache_table[:, 0, ...].contiguous()
+    v_cache = kvcache_table[:, 1, ...].contiguous()
 
     torch.npu.synchronize()
 
-    return kvcache_table, (kv_page_indices, kv_page_indptr, kv_last_page_len)
+    return k_cache, v_cache, (kv_page_indices, kv_page_indptr, kv_last_page_len)
 
 
 @pytest.mark.parametrize("batch_size", [1, 32])
@@ -418,7 +421,7 @@ def test_paged_hstu_attn_kernel(
     )
     # kvcache_table[total_page_num, 2, page_size, num_head, head_dims]
     # kv_raw_metadata tuple(kv_page_indices, kv_page_num, kv_last_page_len)
-    kvcache_table, kv_raw_metadata = setup_kvcache_testcase(
+    k_cache, v_cache, kv_raw_metadata = setup_kvcache_testcase(
         page_size, num_heads, head_dim, dtype, kv_data, kvdata_seqlen, None
     )
 
@@ -470,7 +473,8 @@ def test_paged_hstu_attn_kernel(
         num_targets=num_candidates.npu(),
         invalid_attn_mask=mask.npu(),
         upcast=False,
-        kv_cache=kvcache_table,
+        k_cache=k_cache.npu(),
+        v_cache=v_cache.npu(),
         page_offsets=torch.tensor(
             kv_raw_metadata[1], dtype=torch.int32, device=device
         ),
@@ -485,7 +489,8 @@ def test_paged_hstu_attn_kernel(
     attn_out_custom = torch.ops.mxrec.hstu_paged(q=query,
                                                  k=key,
                                                  v=value,
-                                                 kv_cache=kvcache_table.npu(),
+                                                 k_cache=k_cache.npu(),
+                                                 v_cache=v_cache.npu(),
                                                  mask=mask.npu(),
                                                  attn_bias=None,
                                                  mask_type=MaskType.CUSTOM,

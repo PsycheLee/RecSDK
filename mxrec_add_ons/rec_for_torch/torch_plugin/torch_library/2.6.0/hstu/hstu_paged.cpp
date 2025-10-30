@@ -20,7 +20,8 @@ at::Tensor hstu_paged_forward_impl_npu(
     const at::Tensor& q,
     const at::Tensor& k,
     const at::Tensor& v,
-    const at::Tensor& kvCache,
+    const at::Tensor& kCache,
+    const at::Tensor& vCache,
     const c10::optional<at::Tensor>& mask,
     const c10::optional<at::Tensor>& attnBias,
     const int64_t maskType,
@@ -49,7 +50,9 @@ at::Tensor hstu_paged_forward_impl_npu(
     auto denseQ = q.contiguous();
     auto denseK = k.contiguous();
     auto denseV = v.contiguous();
-    auto denseKvCache = kvCache.contiguous();
+    auto denseKCache = kCache.contiguous();
+    auto denseVCache = vCache.contiguous();
+
     auto denseBias = c10::value_or_else(attnBias, [] { return at::Tensor(); });
     auto maskNpu = c10::value_or_else(mask, [] { return at::Tensor(); });
 
@@ -76,7 +79,8 @@ at::Tensor hstu_paged_forward_impl_npu(
                  acSeqOffset,
                  acSeqOffsetK,
                  acSeqOffsetT,
-                 denseKvCache,
+                 denseKCache,
+                 denseVCache,
                  pageOffsets,
                  pageIds,
                  lastPageLen,
@@ -99,7 +103,8 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
     m.def("hstu_paged(Tensor q, "
           "           Tensor k, "
           "           Tensor v, "
-          "           Tensor kv_cache=None, "
+          "           Tensor k_cache=None, "
+          "           Tensor v_cache=None,"
           "           Tensor? mask=None, "
           "           Tensor? attn_bias=None,"
           "           int mask_type=0, "

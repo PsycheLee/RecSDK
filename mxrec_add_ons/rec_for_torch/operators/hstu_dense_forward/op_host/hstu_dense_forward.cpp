@@ -121,7 +121,11 @@ public:
             .ParamType(OPTIONAL)
             .DataType({ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
-        this->Input("kv_cache")
+        this->Input("k_cache")
+            .ParamType(OPTIONAL)
+            .Follow("q", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
+        this->Input("v_cache")
             .ParamType(OPTIONAL)
             .Follow("q", FollowType::DTYPE)
             .FormatList({ge::FORMAT_ND});

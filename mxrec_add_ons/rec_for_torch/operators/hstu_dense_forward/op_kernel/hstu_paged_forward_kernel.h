@@ -61,7 +61,8 @@ private:
                                                 uint32_t cacheLen, uint32_t candLen);
 
     // GM_ADDR
-    GM_ADDR kvCache;
+    GM_ADDR kCache;
+    GM_ADDR vCache;
     GM_ADDR pageOffset;
     GM_ADDR pageIds;
     GM_ADDR lastPageLen;
@@ -70,7 +71,8 @@ private:
     GlobalTensor<oType> pageOffsetGt;
     GlobalTensor<oType> pageIdsGt;
     GlobalTensor<oType> lastPageLenGt;
-    GlobalTensor<qType> kvCacheGt;
+    GlobalTensor<qType> kCacheGt;
+    GlobalTensor<qType> vCacheGt;
     GlobalTensor<qType> midkGt;
     GlobalTensor<qType> midvGt;
 
@@ -107,7 +109,8 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::InitPagedArgs(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr,
     TPipe* pipePtr)
 {
-    kvCache = args.kvCache;
+    kCache = args.kCache;
+    vCache = args.vCache;
     pageOffset = args.pageOffsets;
     pageIds = args.pageIds;
     lastPageLen = args.lastPageLen;
@@ -129,7 +132,9 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::InitPagedArgs(
     pageOffsetGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(pageOffset), this->xDim0 + 1);
     pageIdsGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(pageIds)); // todo 初始化大小
     lastPageLenGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(lastPageLen), this->xDim0 + 1);
-    kvCacheGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(kvCache));
+    kCacheGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(kCache));
+    vCacheGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(vCache));
+
     // 176 - 160 -> 16KB
     pipePtr->InitBuffer(queKv, USE_QUEUE_NUM, kvLtUbSize);
 
@@ -153,22 +158,17 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopyFromKvCach
 
     for (uint32_t i = 0; i < pageNum; i++) {
         int64_t pageIdx = pageIdsGt.GetValue(pageSid + i); // [page_num, 2, pageSize, num_head, head_dim]
-        // [pageIdx, 0, pageSize, headId, head_dim]
-        int64_t offsetK = pageIdx * CONST_2 * pageSize * this->xDim2 * this->xDim3 + \
-                          headId * this->xDim3;
-        
-        // [pageIdx, 1, pageSize, headId, head_dim]
-        int64_t offsetV = pageIdx * CONST_2 * pageSize * this->xDim2 * this->xDim3 + \
-                          pageSize * this->xDim2 * this->xDim3 + \
+        // [pageIdx, pageSize, headId, head_dim]
+        int64_t offsetKV = pageIdx * pageSize * this->xDim2 * this->xDim3 + \
                           headId * this->xDim3;
         int64_t dstOffset = taskOffset + pageSize * i * this->xDim3;
 
         if (lastPageLen > 0 && (i + pageSid) == lastPageIdx) {
-            CopySeqFromGT(midkGt[dstOffset], kvCacheGt[offsetK], lastPageLen);
-            CopySeqFromGT(midvGt[dstOffset], kvCacheGt[offsetV], lastPageLen);
+            CopySeqFromGT(midkGt[dstOffset], kCacheGt[offsetKV], lastPageLen);
+            CopySeqFromGT(midvGt[dstOffset], vCacheGt[offsetKV], lastPageLen);
         } else {
-            CopySeqFromGT(midkGt[dstOffset], kvCacheGt[offsetK], pageSize);
-            CopySeqFromGT(midvGt[dstOffset], kvCacheGt[offsetV], pageSize);
+            CopySeqFromGT(midkGt[dstOffset], kCacheGt[offsetKV], pageSize);
+            CopySeqFromGT(midvGt[dstOffset], vCacheGt[offsetKV], pageSize);
         }
     }
     this->computeTaskInfo[taskId].kvOffset = taskOffset;
