@@ -364,18 +364,37 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     indices_list = []
     offsets = [0]
     
-    # 为每个批次生成数据（单表场景）
-    total_indices = 0
+    # 计算总的索引数量
+    total_requested_indices = 0
+    seq_lens = []
     for batch_idx in range(batch_size):
         seq_len = min(max_seq_len, max(1, random.randint(1, max_seq_len)))
-        # 生成随机索引（在num_embeddings范围内）
-        batch_indices = torch.randint(0, num_embeddings, (seq_len,), dtype=torch.int64)
-        # 使用set过滤重复值
-        unique_indices = list(set(batch_indices.tolist()))
-        batch_indices = torch.tensor(unique_indices, dtype=torch.int64)
+        seq_lens.append(seq_len)
+        total_requested_indices += seq_len
+    
+    # 生成全局唯一的索引
+    # 如果请求的索引数量不超过嵌入数量，则可以保证全局唯一
+    if total_requested_indices <= num_embeddings:
+        # 使用torch.randperm生成全局唯一的索引
+        all_indices = torch.randperm(num_embeddings)[:total_requested_indices]
+    else:
+        # 如果请求的索引数量超过嵌入数量，则先生成所有唯一的索引，再随机补充
+        unique_indices = torch.randperm(num_embeddings)
+        additional_indices = torch.randint(0, num_embeddings, (total_requested_indices - num_embeddings,), dtype=torch.int64)
+        all_indices = torch.cat([unique_indices, additional_indices])
+    
+    # 将全局索引分配给各个批次
+    start_idx = 0
+    total_indices = 0
+    for seq_len in seq_lens:
+        batch_indices = all_indices[start_idx:start_idx + seq_len]
+        # 对每个批次内的索引再次使用set去重，确保批次内也唯一
+        unique_batch_indices = list(set(batch_indices.tolist()))
+        batch_indices = torch.tensor(unique_batch_indices, dtype=torch.int64)
         
         indices_list.append(batch_indices)
         total_indices += len(batch_indices)
+        start_idx += seq_len
     
     # 更新偏移量
     offsets.append(total_indices)
