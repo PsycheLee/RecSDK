@@ -5,13 +5,15 @@
 #
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
+from typing import List
 
 import pytest
 
 import torch
+from torchrec.modules.embedding_modules import reorder_inverse_indices, process_pooled_embeddings
 
 from hybrid_torchrec.constants import (
-    MAX_NUM_TABLES
+    MAX_NUM_TABLES, MAX_MULTI_HOT_SIZE
 )
 from torchrec_embcache.distributed.embedding_bag import (
     EmbCacheEmbeddingBagConfig,
@@ -40,6 +42,35 @@ def _create_emb_cache_ebc_config(embedding_dims, num_embeddings, pooling_type):
     return configs
 
 
+def _forward_impl(self, features: KeyedJaggedTensor) -> KeyedTensor:
+        flat_feature_names: List[str] = []
+        for names in self._feature_names:
+            flat_feature_names.extend(names)
+        inverse_indices = reorder_inverse_indices(
+            inverse_indices=features.inverse_indices_or_none(),
+            feature_names=flat_feature_names,
+        )
+        pooled_embeddings: List[torch.Tensor] = []
+        feature_dict = features.to_dict()
+        for i, embedding_bag in enumerate(self.embedding_bags.values()):
+            for feature_name in self._feature_names[i]:
+                f = feature_dict[feature_name]
+                res = embedding_bag(
+                    input_feat=f.values(),
+                    offsets=f.offsets(),
+                    per_sample_weights=f.weights() if self._is_weighted else None,
+                ).float()
+                pooled_embeddings.append(res)
+        return KeyedTensor(
+            keys=self._embedding_names,
+            values=process_pooled_embeddings(
+                pooled_embeddings=pooled_embeddings,
+                inverse_indices=inverse_indices,
+            ),
+            length_per_key=self._lengths_per_embedding,
+        )
+
+
 class TestEmbCacheEmbeddingBagCollection:
     # 测试用例
     @pytest.mark.parametrize("embedding_dims", [[32, 8], [16, 32]])
@@ -59,6 +90,9 @@ class TestEmbCacheEmbeddingBagCollection:
             multi_hot_sizes=[1] * len(ebc_configs),
             is_weighted=False,
         )
+        # 重写下forward。 EmbCacheEmbeddingBagCollection未实现直调forward，只能调用到父类。
+        # 但父类forward中，往每个表调用前向时，入参和EmbCacheEmbeddingBagCollection中子表前向入参有差异
+        model.forward = _forward_impl
 
         # input
         features = KeyedJaggedTensor.from_lengths_sync(
@@ -122,7 +156,7 @@ class TestEmbCacheEmbeddingBagCollection:
                 tables=tables,  # 列表中不支持的元素类型
                 world_size=1,
                 batch_size=1,
-                multi_hot_sizes=[1],
+                multi_hot_sizes=[1] * len(tables),
                 device=torch.device("cpu"),
             )
         with pytest.raises(ValueError, match="should be equal"):
@@ -133,7 +167,7 @@ class TestEmbCacheEmbeddingBagCollection:
                 multi_hot_sizes=[2],  # multi_hot_sizes列表长度和tables长度不相等
                 device=torch.device("cpu"),
             )
-        with pytest.raises(ValueError, match="device type or value is invalid"):
+        with pytest.raises(ValueError, match="should be a list of int"):
             _ = EmbCacheEmbeddingBagCollection(
                 tables=_create_table_configs(1),
                 world_size=1,
@@ -141,9 +175,9 @@ class TestEmbCacheEmbeddingBagCollection:
                 multi_hot_sizes=["str type"],  # multi_hot_sizes类型不支持
                 is_weighted=False,
             )
-        with pytest.raises(ValueError, match="device type or value is invalid"):
+        with pytest.raises(ValueError, match=f"{MAX_MULTI_HOT_SIZE}"):
             _ = EmbCacheEmbeddingBagCollection(
-                tables=_create_table_configs(1),
+                tables=_create_table_configs(MAX_NUM_TABLES + 1),
                 world_size=1,
                 batch_size=1,
                 multi_hot_sizes=[1] * (MAX_NUM_TABLES + 1),  # multi_hot_sizes超过长度

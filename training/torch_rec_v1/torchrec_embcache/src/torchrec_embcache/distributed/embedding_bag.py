@@ -276,12 +276,6 @@ class EmbCacheEmbeddingBagCollection(EmbeddingBagCollection):
             if embedding_config.name in table_names:
                 raise ValueError(f"Duplicate table name {embedding_config.name}")
             table_names.add(embedding_config.name)
-            dtype = (
-                torch.float32
-                if embedding_config.data_type == DataType.FP32
-                else torch.float16
-            )
-
             self.embedding_bags[embedding_config.name] = EmbCacheHashTable(
                 config=embedding_config, device=self._device
             )
