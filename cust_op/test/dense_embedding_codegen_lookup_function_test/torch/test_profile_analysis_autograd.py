@@ -638,7 +638,7 @@ def run_single_test_case(test_case, device_manager, device_type):
         # 计算损失（简单的均方误差损失）
         target = torch.randn_like(device_output, device=device_manager.device)
         loss_fn = nn.MSELoss()
-        loss = loss_fn(output, target)
+        loss = loss_fn(device_output, target)
         model.zero_grad()
         # 反向传播
         loss.backward()
