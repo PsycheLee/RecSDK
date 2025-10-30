@@ -13,7 +13,7 @@ import torch
 from torchrec.modules.embedding_modules import reorder_inverse_indices, process_pooled_embeddings
 
 from hybrid_torchrec.constants import (
-    MAX_NUM_TABLES, MAX_MULTI_HOT_SIZE
+    MAX_NUM_TABLES, MAX_MULTI_HOT_SIZE, MAX_WORLD_SIZE, MAX_BATCH_SIZE
 )
 from torchrec_embcache.distributed.embedding_bag import (
     EmbCacheEmbeddingBagConfig,
@@ -176,3 +176,28 @@ class TestEmbCacheEmbeddingBagCollection:
                 multi_hot_sizes=["str type"],  # multi_hot_sizes类型不支持
                 is_weighted=False,
             )
+        with pytest.raises(ValueError, match=f"{MAX_WORLD_SIZE}"):
+            _ = EmbCacheEmbeddingBagCollection(
+                tables=_create_table_configs(1),
+                world_size=MAX_WORLD_SIZE + 1,   # 超出阈值
+                batch_size=1,
+                multi_hot_sizes=[1],
+                is_weighted=False,
+            )
+        with pytest.raises(ValueError, match=f"{MAX_WORLD_SIZE}"):
+            _ = EmbCacheEmbeddingBagCollection(
+                tables=_create_table_configs(1),
+                world_size="sss",   # 类型错误
+                batch_size=1,
+                multi_hot_sizes=[1],
+                is_weighted=False,
+            )
+        with pytest.raises(ValueError, match=f"{MAX_BATCH_SIZE}"):
+            _ = EmbCacheEmbeddingBagCollection(
+                tables=_create_table_configs(1),
+                world_size=1,
+                batch_size=MAX_BATCH_SIZE + 1,  # 超出阈值
+                multi_hot_sizes=[1],
+                is_weighted=False,
+            )
+
