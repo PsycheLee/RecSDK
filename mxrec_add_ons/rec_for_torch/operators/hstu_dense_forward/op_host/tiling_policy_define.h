@@ -44,12 +44,13 @@ namespace INPUT_INDEX_T {
     constexpr int SEQ_OFFSET_Q_INDEX = 5;
     constexpr int SEQ_OFFSET_K_INDEX = 6;
     constexpr int SEQ_OFFSET_T_INDEX = 7;
-    constexpr int KV_CACHE_INDEX = 8;
-    constexpr int PAGE_OFFSETS_INDEX = 9;
-    constexpr int PAGE_IDS_INDEX = 10;
-    constexpr int LAST_PAGE_LEN_INDEX = 11;
-    constexpr int NUM_CONTEXT_INDEX = 12;
-    constexpr int NUM_TARGET_INDEX = 13;
+    constexpr int K_CACHE_INDEX = 8;
+    constexpr int V_CACHE_INDEX = 9;
+    constexpr int PAGE_OFFSETS_INDEX = 10;
+    constexpr int PAGE_IDS_INDEX = 11;
+    constexpr int LAST_PAGE_LEN_INDEX = 12;
+    constexpr int NUM_CONTEXT_INDEX = 13;
+    constexpr int NUM_TARGET_INDEX = 14;
 }
 
 namespace ATTR_INDEX_T {

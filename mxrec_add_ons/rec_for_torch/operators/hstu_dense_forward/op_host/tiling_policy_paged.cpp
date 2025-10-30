@@ -137,18 +137,21 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
         OPS_LOG_E("Tiling Debug", "pagedIds, pagedOffset and lastPageLen should not be nullptr."),
         return false);
     
-    auto kvCache = context->GetOptionalInputTensor(INPUT_INDEX_T::KV_CACHE_INDEX);
-    OPS_CHECK(kvCache == nullptr,
-        OPS_LOG_E("Tiling Debug", "kvCache should not be nullptr."),
+    auto kCache = context->GetOptionalInputTensor(INPUT_INDEX_T::K_CACHE_INDEX);
+    auto vCache = context->GetOptionalInputTensor(INPUT_INDEX_T::V_CACHE_INDEX);
+
+    OPS_CHECK(kCache == nullptr || vCache == nullptr,
+        OPS_LOG_E("Tiling Debug", "kCache and vCache should not be nullptr."),
         return false);
     
-    OPS_LOG_E_IF_NULL("kvCache shape", context->GetInputShape(INPUT_INDEX_T::KV_CACHE_INDEX), return false);
+    OPS_LOG_E_IF_NULL("kCache shape", context->GetInputShape(INPUT_INDEX_T::K_CACHE_INDEX), return false);
+    OPS_LOG_E_IF_NULL("vCache shape", context->GetInputShape(INPUT_INDEX_T::V_CACHE_INDEX), return false);
     OPS_LOG_E_IF_NULL("q_offsets shape", context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX), return false);
     OPS_LOG_E_IF_NULL("k_offsets shape", context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_K_INDEX), return false);
     OPS_LOG_E_IF_NULL("t_offsets shape", context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_T_INDEX), return false);
 
-    // [page_num, 2, paged_size, num_head, head_dim]
-    auto pageSize = context->GetInputShape(INPUT_INDEX_T::KV_CACHE_INDEX)->GetStorageShape().GetDim(DIM_2);
+    // [page_num, paged_size, num_head, head_dim]
+    auto pageSize = context->GetInputShape(INPUT_INDEX_T::K_CACHE_INDEX)->GetStorageShape().GetDim(1);
     auto offsetsLenQ = context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX)->GetStorageShape().GetDim(0);
     auto offsetsLenK = context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_K_INDEX)->GetStorageShape().GetDim(0);
     auto offsetsLenT = context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_T_INDEX)->GetStorageShape().GetDim(0);

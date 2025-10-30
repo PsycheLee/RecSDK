@@ -54,7 +54,8 @@ struct Args {
     GM_ADDR seqOffsetK;
     // page
     GM_ADDR seqOffsetT;
-    GM_ADDR kvCache;
+    GM_ADDR kCache;
+    GM_ADDR vCache;
     GM_ADDR pageOffsets;
     GM_ADDR pageIds;
     GM_ADDR lastPageLen;
