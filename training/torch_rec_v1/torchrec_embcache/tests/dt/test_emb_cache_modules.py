@@ -42,7 +42,7 @@ def _create_emb_cache_ebc_config(embedding_dims, num_embeddings, pooling_type):
 
 class TestEmbCacheEmbeddingBagCollection:
     # 测试用例
-    @pytest.mark.parametrize("embedding_dims", [[32, 64], [64, 32]])
+    @pytest.mark.parametrize("embedding_dims", [[32, 8], [16, 32]])
     @pytest.mark.parametrize("num_embeddings", [[1024, 512]])
     @pytest.mark.parametrize("pooling_type", [PoolingType.SUM, PoolingType.MEAN])
     def test_hash_embedding_bag_collection(self,
@@ -72,7 +72,7 @@ class TestEmbCacheEmbeddingBagCollection:
 
         # 验证输出
         assert isinstance(result, KeyedTensor)
-        assert result.keys() == ["feature1", "feature2"]
+        assert result.keys() == ["feature0", "feature1"]
         assert result.values().shape == (3, sum(embedding_dims))
 
     @staticmethod
@@ -95,24 +95,25 @@ class TestEmbCacheEmbeddingBagCollection:
                 tables=_create_table_configs(invalid_config_num),
                 world_size=1,
                 batch_size=1,
-                device="cpu",
                 multi_hot_sizes=[1] * invalid_config_num,
+                device=torch.device("cpu"),
             )
         with pytest.raises(ValueError, match="must be False"):
             _ = EmbCacheEmbeddingBagCollection(
                 tables=_create_table_configs(1),
                 world_size=1,
                 batch_size=1,
+                multi_hot_sizes=[1],
                 is_weighted=True,  # 不支持True
-                device="cpu",
+                device=torch.device("cpu"),
             )
         with pytest.raises(ValueError, match="should be a list"):
             _ = EmbCacheEmbeddingBagCollection(
                 tables="param is not list object",  # 参数类型错误
                 world_size=1,
                 batch_size=1,
-                device="cpu",
                 multi_hot_sizes=[1],
+                device=torch.device("cpu"),
             )
         with pytest.raises(ValueError, match="EmbCacheEmbeddingBagConfig"):
             tables = _create_table_configs(1)
@@ -121,30 +122,30 @@ class TestEmbCacheEmbeddingBagCollection:
                 tables=tables,  # 列表中不支持的元素类型
                 world_size=1,
                 batch_size=1,
-                device="cpu",
-                multi_hot_sizes=[2],
+                multi_hot_sizes=[1],
+                device=torch.device("cpu"),
             )
         with pytest.raises(ValueError, match="should be equal"):
             _ = EmbCacheEmbeddingBagCollection(
                 tables=_create_table_configs(1),
                 world_size=1,
                 batch_size=1,
-                device="cpu",
                 multi_hot_sizes=[2],  # multi_hot_sizes列表长度和tables长度不相等
+                device=torch.device("cpu"),
             )
         with pytest.raises(ValueError, match="device type or value is invalid"):
             _ = EmbCacheEmbeddingBagCollection(
                 tables=_create_table_configs(1),
                 world_size=1,
                 batch_size=1,
-                is_weighted=False,
                 multi_hot_sizes=["str type"],  # multi_hot_sizes类型不支持
+                is_weighted=False,
             )
         with pytest.raises(ValueError, match="device type or value is invalid"):
             _ = EmbCacheEmbeddingBagCollection(
                 tables=_create_table_configs(1),
                 world_size=1,
                 batch_size=1,
-                is_weighted=False,
                 multi_hot_sizes=[1] * (MAX_NUM_TABLES + 1),  # multi_hot_sizes超过长度
+                is_weighted=False,
             )
