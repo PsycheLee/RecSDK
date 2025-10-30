@@ -48,6 +48,25 @@ logger.addHandler(console_handler)
 # 确保日志系统正常工作
 logger.propagate = False
 
+# 设置随机数种子，保证随机的可重复性
+RANDOM_SEED = 42
+
+def set_random_seed(seed):
+    """
+    设置随机数种子，保证随机的可重复性
+    
+    Args:
+        seed (int): 随机数种子
+    """
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)  # 如果使用多个GPU
+    random.seed(seed)
+    os.environ['PYTHONHASHSEED'] = str(seed)
+    
+    # 为了确保在不同硬件和PyTorch版本上的一致性
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
 
 class DeviceManager:
     """
@@ -316,8 +335,7 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
         raise ValueError(f"embedding_dim必须是4的倍数，当前值为{embedding_dim}")
     
     # 设置随机种子以确保可重现性
-    torch.manual_seed(42)
-    random.seed(42)
+    set_random_seed(RANDOM_SEED)
     
     # 创建权重矩阵
     weights = torch.randn(num_embeddings, embedding_dim, dtype=torch.float32)
@@ -454,6 +472,9 @@ def backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output)
     Returns:
         gradient tensor with same shape as weights
     """
+    # 设置随机数种子，保证随机的可重复性
+    set_random_seed(RANDOM_SEED)
+    
     # 创建梯度张量，初始化为0，与NPU版本保持一致
     grad_weights = torch.zeros_like(weights)
     
@@ -556,6 +577,9 @@ def run_single_test_case(test_case, device_manager, device_type):
     elif device_type == "npu" and hasattr(torch, 'npu') and torch.npu.is_available():
         torch.npu.synchronize()
     
+    # 设置随机数种子，保证随机的可重复性
+    set_random_seed(RANDOM_SEED)
+    
     try:
         # 生成测试数据
         weights, weights_offsets, indices, offsets, max_d = generate_test_data(
@@ -607,18 +631,10 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"    device_output.shape={device_output.shape}")
             logger.info(f"    cpu_output.dtype={cpu_output.dtype}")
             logger.info(f"    device_output.dtype={device_output.dtype}")
-            torch.set_printoptions(
-                threshold=torch.inf,   # 完整打印所有元素
-                linewidth=120,         # 每行最大字符数
-                precision=4,           # 浮点数精度
-                sci_mode=False         # 禁用科学计数法
-            )            
-            logger.info(f"    CPU输出 (按行显示，每行前4个元素):")
-            for i in range(cpu_output.shape[0]):  # 只打印前5行
-                logger.info(f"      行 {i}: {cpu_output[i, :4]}")
-            logger.info(f"    设备输出 (按行显示，每行前4个元素):")
-            for i in range(device_output.shape[0]):  # 只打印前5行
-                logger.info(f"      行 {i}: {device_output[i, :4]}")
+            # 无限制打印tensor内容
+            torch.set_printoptions(threshold=torch.inf)
+            logger.info(f"    CPU输出: {cpu_output[:, 0]}")
+            logger.info(f"    设备输出: {device_output[:, 0]}")
 
             return (test_case, False, "前向传播结果与CPU实现不一致")
         # CPU前向传播结果用于对比
@@ -630,11 +646,9 @@ def run_single_test_case(test_case, device_manager, device_type):
         cpu_grad_output = torch.randn_like(cpu_output)
         cpu_grad = backward_cpu(weights, weights_offsets, indices, offsets, max_d, cpu_grad_output)
         
-        # # 设备反向传播
-        # device_grad_output = cpu_grad_output.to(device_manager.device)
-        # device_output.backward(device_grad_output)
-        # device_grad = model.embedding_weights.grad.clone().cpu()
-
+        # 设置随机数种子，保证随机的可重复性
+        set_random_seed(RANDOM_SEED)
+        
         # 计算损失（简单的均方误差损失）
         target = torch.randn_like(device_output, device=device_manager.device)
         loss_fn = nn.MSELoss()
@@ -673,25 +687,41 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"    device_grad.shape={device_grad.shape}")
             logger.info(f"    cpu_grad.dtype={cpu_grad.dtype}")
             logger.info(f"    device_grad.dtype={device_grad.dtype}")
-            logger.info(f"    部分梯度数据对比 (前10个元素):")
-            # 按行打印梯度并显示行号，每行显示前4个元素
-            logger.info(f"    dev_weight (按行显示，每行前4个元素):")
-            for i in range(weights.shape[0]):  # 只打印前5行
-                logger.info(f"      行 {i}: {weights[i, :4]}")
-            logger.info(f"    cpu_grad_output (按行显示，每行前4个元素):")
-            for i in range(cpu_grad_output.shape[0]):  # 只打印前5行
-                logger.info(f"      行 {i}: {cpu_grad_output[i, :4]}")
-            logger.info(f"    CPU梯度 (按行显示，每行前4个元素):")
-            for i in range(cpu_grad.shape[0]):  # 只打印前5行
-                logger.info(f"      行 {i}: {cpu_grad[i, :4]}")
-            logger.info(f"    设备梯度 (按行显示，每行前4个元素):")
-            for i in range(device_grad.shape[0]):  # 只打印前5行
-                logger.info(f"      行 {i}: {device_grad[i, :4]}")
-
+            # 打印部分数据用于对比
+            logger.info(f"  部分梯度数据对比 (前10个元素):")
+            # 无限制打印tensor内容
+            torch.set_printoptions(threshold=torch.inf)
+            logger.info(f"    CPU梯度: {cpu_grad}")
+            logger.info(f"    设备梯度: {device_grad}")
             return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
             logger.info("  反向传播结果验证通过")
 
+        # 启用性能分析模式
+        logger.info("启用性能分析模式...")
+        # 预热运行20次
+        logger.info("执行预热运行...")
+        for i in range(1):
+            # 前向传播
+            output = model(indices, offsets)
+            
+            # 计算损失（简单的均方误差损失）
+            target = torch.randn_like(output, device=device_manager.device)
+            loss_fn = nn.MSELoss()
+            loss = loss_fn(output, target)
+            
+            # 反向传播
+            loss.backward()
+            
+            # 清空梯度
+            model.zero_grad()
+            
+        # 同步设备
+        if device_type == "npu" and device_manager.npu_available:
+            torch.npu.synchronize()
+        elif device_type == "cuda" and device_manager.cuda_available:
+            torch.cuda.synchronize()
+        
         # 正式性能测试运行10次并计算平均值
         logger.info("执行正式性能测试...")
         # 使用profiler进行详细分析（运行10次并计算平均值）
@@ -701,6 +731,9 @@ def run_single_test_case(test_case, device_manager, device_type):
                      with_stack=True) as prof:
             for i in range(1):
                 with record_function("model_inference"):
+                    # 设置随机数种子，保证随机的可重复性
+                    set_random_seed(RANDOM_SEED + i)  # 每次迭代使用不同的种子
+                    
                     # 前向传播
                     output = model(indices, offsets)
                     
@@ -835,6 +868,10 @@ def main():
                         help='指定要测试的设备类型')
     
     args = parser.parse_args()
+    
+    # 设置随机数种子，保证随机的可重复性
+    set_random_seed(RANDOM_SEED)
+    logger.info(f"已设置随机数种子为: {RANDOM_SEED}")
     
     # 测试日志系统是否正常工作
     logger.info(f"测试参数: {args}")
