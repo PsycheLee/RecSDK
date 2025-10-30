@@ -1,0 +1,12 @@
+diff --git a/fuxictr/pytorch/models/rank_model.py b/fuxictr/pytorch/models/rank_model.py
+index 1ce33aa..68b02ef 100644
+--- a/fuxictr/pytorch/models/rank_model.py
++++ b/fuxictr/pytorch/models/rank_model.py
+@@ -19,6 +19,7 @@
+ import torch.nn as nn
+ import numpy as np
+ import torch
++import torch_npu
+ import os, sys
+ import logging
+ from fuxictr.pytorch.layers import FeatureEmbeddingDict
