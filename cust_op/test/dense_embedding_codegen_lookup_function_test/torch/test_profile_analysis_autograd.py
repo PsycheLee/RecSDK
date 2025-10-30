@@ -636,7 +636,7 @@ def run_single_test_case(test_case, device_manager, device_type):
         # device_grad = model.embedding_weights.grad.clone().cpu()
 
         # 计算损失（简单的均方误差损失）
-        target = torch.randn_like(output, device=device_manager.device)
+        target = torch.randn_like(device_output, device=device_manager.device)
         loss_fn = nn.MSELoss()
         loss = loss_fn(output, target)
         model.zero_grad()
