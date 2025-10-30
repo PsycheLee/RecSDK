@@ -858,13 +858,27 @@ def print_test_summary(test_results):
         test_results: 测试结果列表
     """
     logger.info("\n=== 测试总结 ===")
+    success_count = 0
+    failure_count = 0
+    
     for test_case, success, msg in test_results:
         case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables = test_case
         status = "✓ 通过" if success else "✗ 失败"
         logger.info(f"[{case_id}] 参数组合(num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}): {status}")
         if not success:
             logger.info(f"  错误信息: {msg}")
-
+        
+        if success:
+            success_count += 1
+        else:
+            failure_count += 1
+    
+    # 打印总体统计信息
+    total_count = success_count + failure_count
+    logger.info(f"\n=== 总体统计 ===")
+    logger.info(f"总测试用例数: {total_count}")
+    logger.info(f"成功: {success_count}")
+    logger.info(f"失败: {failure_count}")
 
 def test_profile_analysis(device_manager, device_type):
     """
