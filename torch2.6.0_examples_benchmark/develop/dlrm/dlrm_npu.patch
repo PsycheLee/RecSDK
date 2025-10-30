@@ -113,7 +113,7 @@ index e612629..bda0de2 100644
                          dense_inputs,
                          sparse_inputs,
 diff --git a/torchrec_dlrm/dlrm_main.py b/torchrec_dlrm/dlrm_main.py
-index a3d98b6..f8420f7 100644
+index a3d98b6..3e2c8d0 100644
 --- a/torchrec_dlrm/dlrm_main.py
 +++ b/torchrec_dlrm/dlrm_main.py
 @@ -4,20 +4,27 @@
@@ -488,7 +488,7 @@ index a3d98b6..f8420f7 100644
      dist.init_process_group(backend=backend)
  
      if args.num_embeddings_per_feature is not None:
-@@ -575,26 +677,67 @@ def main(argv: List[str]) -> None:
+@@ -575,26 +677,71 @@ def main(argv: List[str]) -> None:
      val_dataloader = get_dataloader(args, backend, "val")
      test_dataloader = get_dataloader(args, backend, "test")
  
@@ -545,8 +545,12 @@ index a3d98b6..f8420f7 100644
 +                for feature_idx, feature_name in enumerate(DEFAULT_CAT_NAMES)
 +            ]
 +    else:
++        ebc_config_class = EmbeddingBagConfig
++        if with_hybrid_torchrec:
++            from hybrid_torchrec import HashEmbeddingBagConfig
++            ebc_config_class = HashEmbeddingBagConfig
 +        eb_configs = [
-+            EmbeddingBagConfig(
++            ebc_config_class(
 +                name=f"t_{feature_name}",
 +                embedding_dim=args.embedding_dim,
 +                num_embeddings=(
@@ -570,7 +574,7 @@ index a3d98b6..f8420f7 100644
                  tables=eb_configs, device=torch.device("meta")
              ),
              dense_in_features=len(DEFAULT_INT_NAMES),
-@@ -603,20 +746,71 @@ def main(argv: List[str]) -> None:
+@@ -603,20 +750,71 @@ def main(argv: List[str]) -> None:
              dense_device=device,
          )
      elif args.interaction_type == InteractionType.DCN:
@@ -654,7 +658,7 @@ index a3d98b6..f8420f7 100644
                  tables=eb_configs, device=torch.device("meta")
              ),
              dense_in_features=len(DEFAULT_INT_NAMES),
-@@ -631,15 +825,12 @@ def main(argv: List[str]) -> None:
+@@ -631,15 +829,12 @@ def main(argv: List[str]) -> None:
              "Unknown interaction option set. Should be original, dcn, or projection."
          )
  
@@ -673,7 +677,7 @@ index a3d98b6..f8420f7 100644
      optimizer_kwargs = {"lr": args.learning_rate}
      if args.adagrad:
          optimizer_kwargs["eps"] = args.eps
-@@ -648,39 +839,81 @@ def main(argv: List[str]) -> None:
+@@ -648,39 +843,81 @@ def main(argv: List[str]) -> None:
          train_model.model.sparse_arch.parameters(),
          optimizer_kwargs,
      )
@@ -765,7 +769,7 @@ index a3d98b6..f8420f7 100644
  
      dense_optimizer = KeyedOptimizerWrapper(
          dict(in_backward_optimizer_filter(model.named_parameters())),
-@@ -705,19 +938,29 @@ def main(argv: List[str]) -> None:
+@@ -705,19 +942,29 @@ def main(argv: List[str]) -> None:
          )
          val_dataloader = RestartableMap(multihot.convert_to_multi_hot, val_dataloader)
          test_dataloader = RestartableMap(multihot.convert_to_multi_hot, test_dataloader)
