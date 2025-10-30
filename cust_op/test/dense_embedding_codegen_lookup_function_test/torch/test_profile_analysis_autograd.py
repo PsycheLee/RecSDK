@@ -876,9 +876,7 @@ def print_test_summary(test_results):
     # 打印总体统计信息
     total_count = success_count + failure_count
     logger.info(f"\n=== 总体统计 ===")
-    logger.info(f"总测试用例数: {total_count}")
-    logger.info(f"成功: {success_count}")
-    logger.info(f"失败: {failure_count}")
+    logger.info(f"总测试用例数: {total_count}, 成功: {success_count}, 失败: {failure_count}")
 
 def test_profile_analysis(device_manager, device_type):
     """
