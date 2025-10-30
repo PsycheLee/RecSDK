@@ -16,6 +16,7 @@ See the License for the specific language governing permissions and
 #define COMMON_HOST_H
 
 #include <cstdint>
+#include <cstddef>
 
 int64_t GetBatchSizeFromJaggedOffset(const int64_t *seqOffsetData, size_t seqOffsetLens)
 {
@@ -36,6 +37,10 @@ int64_t GetBatchSizeFromJaggedOffset(const int64_t *seqOffsetData, size_t seqOff
         } else if (seqOffsetData[mid] < maxValue) {
             left = mid + 1;
         }
+    }
+
+    if (firstMaxIdx >= static_cast<size_t>(std::numeric_limits<int64_t>::max())) {
+        return 0;
     }
 
     int64_t batchSize = static_cast<int64_t>(firstMaxIdx);
