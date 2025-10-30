@@ -37,7 +37,27 @@ namespace MxRec {
     int GlogConfig::gGlogLevel;
     string GlogConfig::gRankId;
 
-    ock::ctr::FactoryPtr factory {};
+    namespace FactoryAccess {
+        static FactorySupplier g_supplier;
+        static ock::ctr::FactoryPtr g_cached;
+
+        void SetFactorySupplier(FactorySupplier supplier)
+        {
+            g_supplier = std::move(supplier);
+            g_cached.reset();
+        }
+
+        ock::ctr::FactoryPtr GetFactory()
+        {
+            if (g_supplier) {
+                return g_supplier();
+            }
+            if (!g_cached) {
+                (void)ock::ctr::Factory::Create(g_cached);
+            }
+            return g_cached;
+        }
+    }
 
     RankInfo::RankInfo(int rankId, int deviceId, int localRankSize, int option, const vector<int>& ctrlSteps)
         : rankId(rankId), deviceId(deviceId), localRankSize(localRankSize), option(option), ctrlSteps(ctrlSteps)
