@@ -4,7 +4,7 @@ GitHub地址：https://github.com/reczoo/FuxiCTR/
 可能出现sklearn版本过高的情况 可通过降版本至 sklearn<1.5 解决
 详情见 https://github.com/reczoo/FuxiCTR/issue/156
 
-注意本模型库源码文件CRLF和LF格式混乱使用
+注意本模型库源码文件中同时存在Windows(CRLF)和Unix(LF)换行符格式混用，建议在应用建议在应用patch前统一文件格式。
 如果遇到patch应用失败时需注意确认涉及patch修改的对应文件的格式，否则无法正常使用
 
 可使用'cat -A your_file.py'对文件进行确认
