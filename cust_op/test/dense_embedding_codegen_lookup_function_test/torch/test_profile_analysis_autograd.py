@@ -499,7 +499,8 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     
     # 合并所有批次的索引
     indices = torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
-    offsets = torch.tensor(offsets, dtype=torch.int64)
+    indices = torch.unique(indices, return_index=True)
+    offsets = torch.tensor([0, len(indices)], dtype=torch.int64)
     
     # 创建权重偏移量（单表场景）
     weights_offsets = torch.tensor([0], dtype=torch.int64)
