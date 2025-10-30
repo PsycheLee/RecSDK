@@ -65,6 +65,7 @@ at::Tensor hstu_dense_forward_impl_npu(
                  _acSeqOffsetK,
                  _acSeqOffsetT,
                  _kvCacheNpu,
+                 _kvCacheNpu,
                  _pageOffsets,
                  _pageIds,
                  _lastPageLen,

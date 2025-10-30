@@ -84,6 +84,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
                  acSeqOffsetK,
                  _acSeqOffsetT,
                  _kvCacheNpu,
+                 _kvCacheNpu,
                  _pageOffsets,
                  _pageIds,
                  _lastPageLen,
