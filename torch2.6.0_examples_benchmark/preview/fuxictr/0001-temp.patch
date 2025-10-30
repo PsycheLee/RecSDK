@@ -1,0 +1,25 @@
+From a734183ef1b3f1c2d58783737dec0ac3a5a63266 Mon Sep 17 00:00:00 2001
+From: liangrenhao <liangrenhao1@huawei.com>
+Date: Thu, 30 Oct 2025 10:02:09 +0800
+Subject: [PATCH] temp
+
+Signed-off-by: liangrenhao <liangrenhao1@huawei.com>
+---
+ setup.py | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/setup.py b/setup.py
+index 958a5c2..6bc4052 100644
+--- a/setup.py
++++ b/setup.py
+@@ -32,6 +32,7 @@ setuptools.setup(
+         'Topic :: Software Development :: Libraries',
+         'Topic :: Software Development :: Libraries :: Python Modules',
+     ),
++    // lixiong is big pig
+     license="Apache-2.0 License",
+     keywords=['ctr prediction', 'recommender systems',
+               'ctr', 'cvr', 'pytorch'],
+-- 
+2.28.0.windows.1
+
