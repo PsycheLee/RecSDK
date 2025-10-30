@@ -23,7 +23,7 @@ namespace tensorflow {
         .Output("y: float")
         .SetIsStateful()
         .SetShapeFn([](::tensorflow::shape_inference::InferenceContext* c) {
-            ShapeHandle addrShape;
+            ::tensorflow::shape_inference::ShapeHandle addrShape;
             TF_RETURN_IF_ERROR(c->WithRank(c->input(0), 1, &addrShape));
             int embSize;
             TF_RETURN_IF_ERROR(c->GetAttr("embedding_dim", &embSize));
@@ -40,9 +40,9 @@ namespace tensorflow {
         .Output("y: float")
         .SetIsStateful()
         .SetShapeFn([](::tensorflow::shape_inference::InferenceContext* c) {
-            ShapeHandle addrShape;
+            ::tensorflow::shape_inference::ShapeHandle addrShape;
             TF_RETURN_IF_ERROR(c->WithRank(c->input(0), 1, &addrShape));
-            ShapeHandle embeddingShape;
+            ::tensorflow::shape_inference::ShapeHandle embeddingShape;
             TF_RETURN_IF_ERROR(c->WithRank(c->input(1), 2, &embeddingShape));
             tensorflow::shape_inference::DimensionHandle rows = c->Dim(addrShape, 0);
             tensorflow::shape_inference::DimensionHandle cols = c->Dim(embeddingShape, 1);
