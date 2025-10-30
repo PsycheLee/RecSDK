@@ -352,8 +352,16 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     total_indices = 0
     for batch_idx in range(batch_size):
         seq_len = min(max_seq_len, max(1, random.randint(1, max_seq_len)))
-        # 生成随机索引（在num_embeddings范围内）
-        batch_indices = torch.randint(0, num_embeddings, (seq_len,), dtype=torch.int64)
+        # 生成不重复的随机索引（在num_embeddings范围内）
+        if seq_len <= num_embeddings:
+            # 当序列长度小于等于嵌入数量时，可以保证不重复
+            batch_indices = torch.randperm(num_embeddings)[:seq_len]
+        else:
+            # 当序列长度大于嵌入数量时，先生成所有不重复索引，再随机选择
+            unique_indices = torch.randperm(num_embeddings)
+            additional_indices = torch.randint(0, num_embeddings, (seq_len - num_embeddings,), dtype=torch.int64)
+            batch_indices = torch.cat([unique_indices, additional_indices])
+        
         indices_list.append(batch_indices)
         total_indices += len(batch_indices)
     
