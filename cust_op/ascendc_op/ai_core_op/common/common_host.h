@@ -17,6 +17,7 @@ See the License for the specific language governing permissions and
 
 #include <cstdint>
 #include <cstddef>
+#include <limits>
 
 int64_t GetBatchSizeFromJaggedOffset(const int64_t *seqOffsetData, size_t seqOffsetLens)
 {
