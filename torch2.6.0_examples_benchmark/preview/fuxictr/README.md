@@ -1,9 +1,6 @@
 ## FuxiCTR模型库具有以下依赖项：
 GitHub地址：https://github.com/reczoo/FuxiCTR/
 
-请通过下面指令安装其他必需的软件包。
-pip install -r requirements.txt 
-
 可能出现sklearn版本过高的情况 可通过降版本至 sklearn<1.5 解决
 详情见 https://github.com/reczoo/FuxiCTR/issue/156
 
@@ -41,6 +38,6 @@ pip install -e .
 如果测试性能只推理不训练,则进入对应模型目录下，执行下面命令替换代码。
 ```shell
 # cd FuxiCTR/model_zoo/MODEL/
-sed -i '69s/model.fit(train_gen, validation_data=valid_gen, \*\*params)/model.predict(valid_gen)/' run_expid.py
+sed -i 's/model.fit(train_gen, validation_data=valid_gen, \*\*params)/model.predict(valid_gen)/' run_expid.py
 ```
 在 model.predict(valid_gen) 后代码可以全部注释，不影响profiling结果。
