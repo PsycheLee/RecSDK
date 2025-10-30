@@ -637,8 +637,8 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"    device_output.dtype={device_output.dtype}")
             # 无限制打印tensor内容
             torch.set_printoptions(threshold=torch.inf)
-            logger.info(f"    CPU输出: {cpu_output[:, 0]}")
-            logger.info(f"    设备输出: {device_output[:, 0]}")
+            print_tensor(cpu_output, "CPU输出")
+            print_tensor(device_output, "设备输出")
 
             return (test_case, False, "前向传播结果与CPU实现不一致")
         # CPU前向传播结果用于对比
@@ -695,8 +695,8 @@ def run_single_test_case(test_case, device_manager, device_type):
             logger.info(f"  部分梯度数据对比 (前10个元素):")
             # 无限制打印tensor内容
             torch.set_printoptions(threshold=torch.inf)
-            logger.info(f"    CPU梯度: {cpu_grad}")
-            logger.info(f"    设备梯度: {device_grad}")
+            print_tensor(cpu_grad, "CPU梯度")
+            print_tensor(device_grad, "设备梯度")
             return (test_case, False, "反向传播结果与CPU实现不一致")
         else:
             logger.info("  反向传播结果验证通过")
