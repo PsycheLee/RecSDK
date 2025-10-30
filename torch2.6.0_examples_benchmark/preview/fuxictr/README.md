@@ -5,12 +5,14 @@ GitHub地址：https://github.com/reczoo/FuxiCTR/
 详情见 https://github.com/reczoo/FuxiCTR/issue/156
 
 注意本模型库源码文件CRLF和LF格式混乱使用
-如果遇到patch应用失败时需注意确认对应格式，否则无法正常使用
-可使用'cat -A your_file.py'进行确认
+如果遇到patch应用失败时需注意确认涉及patch修改的对应文件的格式，否则无法正常使用
+
+可使用'cat -A your_file.py'对文件进行确认
+
 使用下面命令对相应的文件转换至需要的格式：
 ```shell 
-unix2dos your_file.py
-dos2unix your_file.py
+unix2dos your_file.py #将LF转换为CRLF
+dos2unix your_file.py #将CRLF转换为LF
 ```
 
 ## 运行环境准备
