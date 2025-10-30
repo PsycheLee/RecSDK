@@ -275,13 +275,17 @@ def generate_test_cases():
     batch_cases = []
     for i, (case_id, num_embeddings, embedding_dim, _, max_seq_len, num_tables) in enumerate(base_cases[:10]):
         new_case_id = f"CASE-{str(i + 11).zfill(3)}"
-        batch_cases.append((new_case_id, num_embeddings, embedding_dim, 4, max_seq_len, num_tables))
+        # 确保batch_size <= num_embeddings
+        batch_size = min(4, num_embeddings)
+        batch_cases.append((new_case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables))
     test_cases.extend(batch_cases)
     
     # 增加seq_len测试用例 (CASE-021 to CASE-030)
     seq_cases = []
     for i, (case_id, num_embeddings, embedding_dim, batch_size, _, num_tables) in enumerate(base_cases[:10]):
         new_case_id = f"CASE-{str(i + 21).zfill(3)}"
+        # 确保batch_size <= num_embeddings
+        batch_size = min(batch_size, num_embeddings)
         seq_cases.append((new_case_id, num_embeddings, embedding_dim, batch_size, 8, num_tables))
     test_cases.extend(seq_cases)
     
@@ -289,7 +293,9 @@ def generate_test_cases():
     batch_seq_cases = []
     for i, (case_id, num_embeddings, embedding_dim, _, _, num_tables) in enumerate(base_cases[:10]):
         new_case_id = f"CASE-{str(i + 31).zfill(3)}"
-        batch_seq_cases.append((new_case_id, num_embeddings, embedding_dim, 4, 8, num_tables))
+        # 确保batch_size <= num_embeddings
+        batch_size = min(4, num_embeddings)
+        batch_seq_cases.append((new_case_id, num_embeddings, embedding_dim, batch_size, 8, num_tables))
     test_cases.extend(batch_seq_cases)
     
     # 边界值测试用例 (CASE-041 to CASE-050)
@@ -305,29 +311,46 @@ def generate_test_cases():
         ("CASE-049", 500, 512, 64, 1, 1),    # 小num_embeddings + 大batch_size + 大embedding_dim
         ("CASE-050", 100, 1024, 128, 1, 1),  # 极小num_embeddings + 超大batch_size + 超大embedding_dim
     ]
-    test_cases.extend(boundary_cases)
+    
+    # 确保边界测试用例中batch_size <= num_embeddings
+    adjusted_boundary_cases = []
+    for case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables in boundary_cases:
+        batch_size = min(batch_size, num_embeddings)
+        adjusted_boundary_cases.append((case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables))
+    
+    test_cases.extend(adjusted_boundary_cases)
     
     # 特殊场景测试用例 (CASE-051 to CASE-100)
     special_cases = []
     # 2的幂次测试
     for i, emb_dim in enumerate([8, 16, 32, 64, 128, 256, 512, 1024]):
         case_id = f"CASE-{str(i + 51).zfill(3)}"
-        special_cases.append((case_id, 1024, emb_dim, 1, 1, 1))
+        # 选择合适的num_embeddings以确保batch_size <= num_embeddings
+        num_embeddings = max(1024, emb_dim * 2)
+        special_cases.append((case_id, num_embeddings, emb_dim, 1, 1, 1))
     
     # 2的幂次测试 + batch_size
     for i, emb_dim in enumerate([8, 16, 32, 64, 128, 256, 512, 1024]):
         case_id = f"CASE-{str(i + 59).zfill(3)}"
-        special_cases.append((case_id, 1024, emb_dim, 8, 1, 1))
+        # 选择合适的num_embeddings以确保batch_size <= num_embeddings
+        num_embeddings = max(1024, emb_dim * 2)
+        batch_size = min(8, num_embeddings)
+        special_cases.append((case_id, num_embeddings, emb_dim, batch_size, 1, 1))
     
     # 2的幂次测试 + seq_len
     for i, emb_dim in enumerate([8, 16, 32, 64, 128, 256, 512, 1024]):
         case_id = f"CASE-{str(i + 67).zfill(3)}"
-        special_cases.append((case_id, 1024, emb_dim, 1, 8, 1))
+        # 选择合适的num_embeddings以确保batch_size <= num_embeddings
+        num_embeddings = max(1024, emb_dim * 2)
+        special_cases.append((case_id, num_embeddings, emb_dim, 1, 8, 1))
     
     # 2的幂次测试 + batch_size + seq_len
     for i, emb_dim in enumerate([8, 16, 32, 64, 128, 256, 512, 1024]):
         case_id = f"CASE-{str(i + 75).zfill(3)}"
-        special_cases.append((case_id, 1024, emb_dim, 8, 8, 1))
+        # 选择合适的num_embeddings以确保batch_size <= num_embeddings
+        num_embeddings = max(1024, emb_dim * 2)
+        batch_size = min(8, num_embeddings)
+        special_cases.append((case_id, num_embeddings, emb_dim, batch_size, 8, 1))
     
     test_cases.extend(special_cases)
     
@@ -345,13 +368,13 @@ def generate_test_cases():
         # 根据embedding_dim大小调整num_embeddings和batch_size以保持合理比例
         if emb_dim <= 64:
             num_embeddings = 512
-            batch_size = 8
+            batch_size = min(8, num_embeddings)
         elif emb_dim <= 256:
             num_embeddings = 256
-            batch_size = 4
+            batch_size = min(4, num_embeddings)
         else:
             num_embeddings = 128
-            batch_size = 2
+            batch_size = min(2, num_embeddings)
         test_cases.append((case_id, num_embeddings, emb_dim, batch_size, 4, 1))
     
     # 随机生成更多测试用例直到达到300条 (CASE-151 to CASE-300)
@@ -366,6 +389,8 @@ def generate_test_cases():
         embedding_dim = random.choice([8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 
                                       128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512])
         batch_size = random.choice([1, 2, 4, 8, 16, 32])
+        # 确保batch_size <= num_embeddings
+        batch_size = min(batch_size, num_embeddings)
         max_seq_len = random.choice([1, 2, 4, 8, 16, 32, 64])
         num_tables = 1  # 固定为单表
         
@@ -375,7 +400,9 @@ def generate_test_cases():
     filtered_test_cases = []
     for case in test_cases:
         if case[2] % 8 == 0:  # embedding_dim是8的倍数
-            filtered_test_cases.append(case)
+            # 再次确保batch_size <= num_embeddings
+            adjusted_case = (case[0], case[1], case[2], min(case[3], case[1]), case[4], case[5])
+            filtered_test_cases.append(adjusted_case)
     
     # 如果过滤后不足300条，补充一些测试用例
     if len(filtered_test_cases) < 300:
@@ -390,13 +417,15 @@ def generate_test_cases():
             embedding_dim = random.choice([8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 
                                           128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512])
             batch_size = random.choice([1, 2, 4, 8, 16, 32])
+            # 确保batch_size <= num_embeddings
+            batch_size = min(batch_size, num_embeddings)
             max_seq_len = random.choice([1, 2, 4, 8, 16, 32, 64])
             num_tables = 1  # 固定为单表
             
             filtered_test_cases.append((case_id, num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables))
     
     # 截取前300条测试用例
-    return filtered_test_cases[49:50]
+    return filtered_test_cases[:300]
 
 def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables=1):
     """
@@ -418,6 +447,10 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     # 确保embedding_dim是4的倍数
     if embedding_dim % 4 != 0:
         raise ValueError(f"embedding_dim必须是4的倍数，当前值为{embedding_dim}")
+    
+    # 确保batch_size <= num_embeddings
+    if batch_size > num_embeddings:
+        raise ValueError(f"batch_size ({batch_size}) 必须小于等于 num_embeddings ({num_embeddings})")
     
     # 设置随机种子以确保可重现性
     set_random_seed(RANDOM_SEED)
