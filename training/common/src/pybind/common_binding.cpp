@@ -16,6 +16,7 @@
 
 #include <dsmi_common_interface.h>
 #include <driver/ascend_hal_define.h>
+#include <limits>
 
 #include "pybind11/cast.h"
 #include "pybind11/pybind11.h"
@@ -30,9 +31,12 @@ namespace {
         uint32_t logicId;
         int32_t ret = dsmi_get_logicid_from_phyid(phyid, &logicId);
         if (ret != 0) {
-            return ret;
+            return -1;
         }
-        return logicId;
+        if (logicId > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
+            return -1;
+        }
+        return static_cast<int32_t>(logicId);
     }
 
     PYBIND11_MODULE(common_binding, m)
