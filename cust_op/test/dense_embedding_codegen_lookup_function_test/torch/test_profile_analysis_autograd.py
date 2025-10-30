@@ -671,15 +671,15 @@ def run_single_test_case(test_case, device_manager, device_type):
             
         # 清空梯度
         model.zero_grad()
-        device_grad = device_output.backward(device_output)
+        device_output.backward(device_output)
             
         # 同步设备
         if device_type == "npu" and device_manager.npu_available:
             torch.npu.synchronize()
         elif device_type == "cuda" and device_manager.cuda_available:
             torch.cuda.synchronize()
-        1
-        # device_grad = model.embedding_weights.grad.clone().cpu()
+
+        device_grad = model.embedding_weights.grad.clone().cpu()
         # 与CPU结果对比反向传播
         if not compare_tensors(cpu_grad, device_grad, "反向传播梯度"):
             logger.error("  反向传播结果与CPU实现不一致!")
