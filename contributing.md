@@ -44,10 +44,10 @@ CI检查项目有：
 ## 使命和远景
 ## 工作目标和范围
 ## 例会
-周期：每x个月举行一次例会，贡献者可通过[x文件]()中的会议链接加入会议
+周期：每1个月举行一次例会，贡献者可通过[x文件]()中的会议链接加入会议
 申报议题：通过会议链接中的Etherpad链接进入共享文档，编辑申报议题。
 参会人员：maintainer、committer、contributor等核心成员，其他对本SIG感兴趣的人员。
-会议内容：讨论SIG组当前的问题、进展、需求、规划、工作事项安排、任务和优先级；新晋maintainer、committer准入评审；讨论申报的议题。
+会议内容：讨论遗留问题和进展；当期申报的议题；需求评审、任务和优先级；需求规划和进展（roadmap）；新晋maintainer、committer准入评审。
 文档归档：[归档链接](https://gitcode.com/Ascend/RecSDK/tree/branch_xxx)。
 ## 联系方式
 ### 邮箱
