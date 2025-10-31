@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -38,11 +38,15 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     OPS_LOG_E_IF_NULL("inputTensor", context->GetInputTensor(0), return ge::GRAPH_FAILED);
 
     // 获取输入信息
-    uint32_t inputLength = context->GetInputShape(0)->GetOriginShape().GetShapeSize();
+    int64_t inputLength = context->GetInputShape(0)->GetOriginShape().GetShapeSize();
+    OPS_CHECK(inputLength <= 0 || inputLength >= std::numeric_limits<int32_t>::max(),
+        OPS_LOG_E("[ERROR]", "inputLength limit (0, %d), but get %lld\n",
+            std::numeric_limits<int32_t>::max(), inputLength),
+        return ge::GRAPH_FAILED);
     auto inputTensor = context->GetInputTensor(0);
     ge::DataType inputDataType = inputTensor->GetDataType();
 
-    uint32_t dimNum = context->GetInputShape(0)->GetOriginShape().GetDimNum();
+    auto dimNum = context->GetInputShape(0)->GetOriginShape().GetDimNum();
     OPS_LOG_E_IF(dimNum != 1, context, return ge::GRAPH_FAILED,
                  "[ERROR]AsynchronousCompleteCumsum required the dim of input-0 is 1");
 
@@ -139,6 +143,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
 
 static ge::graphStatus InferDataType(gert::InferDataTypeContext* context)
 {
+    OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
     // 输出数据类型与输入相同
     auto inputDataType = context->GetInputDataType(0);
     if (ge::GRAPH_SUCCESS != context->SetOutputDataType(0, inputDataType)) {

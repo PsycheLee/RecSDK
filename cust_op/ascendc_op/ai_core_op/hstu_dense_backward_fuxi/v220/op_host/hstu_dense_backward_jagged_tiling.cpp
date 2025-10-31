@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -159,7 +159,7 @@ ge::graphStatus GetJaggedAttrsInfo(const gert::RuntimeAttrs *attrs, HstuDenseBac
     OPS_LOG_E_IF_NULL("seqOffset", seqOffset, return ge::GRAPH_FAILED);
 
     auto *seqOffsetData = const_cast<int64_t *>(reinterpret_cast<const int64_t *>(seqOffset->GetData()));
-    int seqOffsetLens = seqOffset->GetSize();
+    size_t seqOffsetLens = seqOffset->GetSize();
     if (seqOffsetLens > (MAX_BATCH_SIZE + 1)) {
         OPS_LOG_E("GetJaggedAttrsInfo", "seqOffsetLens exceed limit %d", MAX_BATCH_SIZE + 1);
         return ge::GRAPH_FAILED;
@@ -360,7 +360,7 @@ ge::graphStatus JaggedInferShape(gert::InferShapeContext *context)
     OPS_LOG_E_IF_NULL("seqOffset", seqOffset, return ge::GRAPH_FAILED);
 
     auto *seqOffsetData = const_cast<int64_t *>(reinterpret_cast<const int64_t *>(seqOffset->GetData()));
-    int seqOffsetLens = seqOffset->GetSize();
+    size_t seqOffsetLens = seqOffset->GetSize();
     if (seqOffsetLens > MAX_BATCH_SIZE + 1) {
         OPS_LOG_E("JaggedInferShape", "seqOffsetLens exceed limit %d", MAX_BATCH_SIZE + 1);
         return ge::GRAPH_FAILED;

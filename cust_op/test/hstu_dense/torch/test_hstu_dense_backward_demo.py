@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -225,7 +225,7 @@ class TestHstuJaggedDemo:
 
 
     def execute(self, batch_size, max_seq_len, head_num, head_dim, mask_type, silu_scale, enable_bias, data_type,
-                repeat_offset):
+                repeat_offset=False):
         grad, q, k, v, bias, mask, max_seq_len, seq_offset = jagged_data_gen(
             batch_size, max_seq_len, head_num, head_dim, mask_type, data_type, repeat_offset)
 

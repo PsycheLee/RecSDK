@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,9 +15,8 @@
 # limitations under the License.
 # ==============================================================================
 
-__all__ = ["get_asc_insert_func", "start_asc_pipeline", "FeatureSpec", "get_restore_vector_second", "get_unique_keys"]
+__all__ = ["get_asc_insert_func", "start_asc_pipeline", "FeatureSpec"]
 
 from mx_rec.core.asc.feature_spec import FeatureSpec
 from mx_rec.core.asc.manager import start_asc_pipeline
 from mx_rec.core.asc.helper import get_asc_insert_func
-from mx_rec.core.asc.build_graph import get_restore_vector_second, get_unique_keys
