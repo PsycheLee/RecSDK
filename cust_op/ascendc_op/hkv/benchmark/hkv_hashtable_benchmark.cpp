@@ -268,6 +268,369 @@ float test_one_api_static(const API_Select api,
   float througput = key_num_per_op / timer.getResult() / (1024 * 1024 *1024.0f);
   return througput;
 }
+
+template <class Table>
+float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
+                   const size_t dim, const size_t init_capacity,
+                   const size_t key_num_per_op, const float load_factor,
+                   const float hitrate = 0.6f) {
+  uint32_t blockDim = core_num_aiv;
+
+  K* h_keys;
+  S* h_scores;
+  V* h_vectors;
+  bool* h_found;
+
+  NPU_CHECK(aclrtMallocHost((void**)&h_keys, key_num_per_op * sizeof(K)));
+  NPU_CHECK(aclrtMallocHost((void**)&h_scores, key_num_per_op * sizeof(S)));
+  NPU_CHECK(aclrtMallocHost((void**)&h_vectors, key_num_per_op * sizeof(V) * dim));
+  NPU_CHECK(aclrtMallocHost((void**)&h_found, key_num_per_op * sizeof(bool)));
+
+  NPU_CHECK(aclrtMemset(h_vectors, key_num_per_op * sizeof(V) * dim, 0, key_num_per_op * sizeof(V) * dim));
+
+  bool need_scores = (Table::evict_strategy == EvictStrategy::kLfu ||
+                      Table::evict_strategy == EvictStrategy::kEpochLfu ||
+                      Table::evict_strategy == EvictStrategy::kCustomized);
+
+  K* d_keys;
+  S* d_scores_real;
+  S* d_scores;
+  V* d_vectors;
+  V* d_def_val;
+  V** d_vectors_ptr;
+  bool* d_found;
+  K* d_keys_out;
+
+  K* d_evict_keys;
+  S* d_evict_scores;
+
+  NPU_CHECK(aclrtMalloc((void**)&d_keys, key_num_per_op * sizeof(K), ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_scores_real, key_num_per_op * sizeof(S), ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_vectors, key_num_per_op * sizeof(V) * dim, ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_def_val, key_num_per_op * sizeof(V) * dim, ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_vectors_ptr, key_num_per_op * sizeof(V*), ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_found, key_num_per_op * sizeof(bool), ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_keys_out, key_num_per_op * sizeof(K), ACL_MEM_MALLOC_HUGE_FIRST));
+
+  NPU_CHECK(aclrtMalloc((void**)&d_evict_keys, key_num_per_op * sizeof(K), ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_evict_scores, key_num_per_op * sizeof(S), ACL_MEM_MALLOC_HUGE_FIRST));
+
+  NPU_CHECK(aclrtMemset(d_vectors, key_num_per_op * sizeof(V) * dim, 1, key_num_per_op * sizeof(V) * dim));
+  NPU_CHECK(aclrtMemset(d_def_val, key_num_per_op * sizeof(V) * dim, 2, key_num_per_op * sizeof(V) * dim));
+  NPU_CHECK(aclrtMemset(d_vectors_ptr, key_num_per_op * sizeof(V*), 0, key_num_per_op * sizeof(V*)));
+  NPU_CHECK(aclrtMemset(d_found, key_num_per_op * sizeof(bool), 0, key_num_per_op * sizeof(bool)));
+
+  d_scores = need_scores ? d_scores_real : nullptr;
+
+  aclrtStream stream;
+  NPU_CHECK(aclrtCreateStream(&stream));
+
+  // initialize insert
+  // step 1, no need to load load_factor
+  uint64_t key_num_init = static_cast<uint64_t>(init_capacity * load_factor);
+  const float target_load_factor = key_num_init * 1.0f / init_capacity;
+  uint64_t key_num_remain = key_num_init % key_num_per_op == 0
+                                ? key_num_per_op
+                                : key_num_init % key_num_per_op;
+  int32_t loop_num_init = (key_num_init + key_num_per_op - 1) / key_num_per_op;
+
+  K start = 0UL;
+
+  S threshold = 0;//benchmark::host_nano<S>(); TODO
+  int global_epoch = 0;
+  for (; global_epoch < loop_num_init; global_epoch++) {
+    table->set_global_epoch(global_epoch);
+    uint64_t key_num_cur_insert =
+        global_epoch == loop_num_init - 1 ? key_num_remain : key_num_per_op;
+    create_continuous_keys<K, S>(h_keys, h_scores, key_num_cur_insert, start);
+    NPU_CHECK(aclrtMemcpy(d_keys, key_num_cur_insert * sizeof(K), h_keys, key_num_cur_insert * sizeof(K),
+                          ACL_MEMCPY_HOST_TO_DEVICE));
+    NPU_CHECK(aclrtMemcpy(d_scores_real, key_num_cur_insert * sizeof(S), h_scores,
+                          key_num_cur_insert * sizeof(S),
+                          ACL_MEMCPY_HOST_TO_DEVICE));
+    table->find_or_insert(key_num_cur_insert, d_keys, d_vectors_ptr, d_found,
+                          d_scores, stream);
+    NPU_CHECK(aclrtSynchronizeStream(stream));
+
+    start += key_num_cur_insert;
+  }
+
+  // step 2
+  float real_load_factor = table->load_factor(stream);
+  NPU_CHECK(aclrtSynchronizeStream(stream));
+  while (target_load_factor - real_load_factor > EPSILON) {
+    auto key_num_append = static_cast<int64_t>(
+        (target_load_factor - real_load_factor) * init_capacity);
+    if (key_num_append <= 0) break;
+    key_num_append =
+        std::min(static_cast<int64_t>(key_num_per_op), key_num_append);
+    create_continuous_keys<K, S>(h_keys, h_scores, key_num_append, start);
+    NPU_CHECK(aclrtMemcpy(d_keys, key_num_append * sizeof(K), h_keys, key_num_append * sizeof(K),
+                          ACL_MEMCPY_HOST_TO_DEVICE));
+    NPU_CHECK(aclrtMemcpy(d_scores_real, key_num_append * sizeof(S), h_scores, key_num_append * sizeof(S),
+                          ACL_MEMCPY_HOST_TO_DEVICE));
+    table->insert_or_assign(key_num_append, d_keys, d_vectors, d_scores,
+                            stream);
+    NPU_CHECK(aclrtSynchronizeStream(stream));
+    start += key_num_append;
+    real_load_factor = table->load_factor(stream);
+    NPU_CHECK(aclrtSynchronizeStream(stream));
+  }
+
+  // For trigger the kernel selection in advance.
+  int key_num_per_op_warmup = 1;
+  for (int i = 0; i < 9; i++, global_epoch++) {
+    table->set_global_epoch(global_epoch);
+    switch (api) {
+      case API_Select::find: {
+        table->find(key_num_per_op_warmup, d_keys, d_vectors, d_found, d_scores,
+                    stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        break;
+      }
+      case API_Select::insert_or_assign: {
+        table->insert_or_assign(key_num_per_op_warmup, d_keys, d_vectors,
+                                d_scores, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        break;
+      }
+      case API_Select::find_or_insert: {
+        table->find_or_insert(key_num_per_op_warmup, d_keys, d_vectors,
+                              d_scores, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        break;
+      }
+      case API_Select::assign: {
+        table->assign(key_num_per_op_warmup, d_keys, d_def_val, d_scores,
+                      stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        break;
+      }
+      case API_Select::insert_and_evict: {
+        table->insert_and_evict(key_num_per_op_warmup, d_keys, d_vectors,
+                                d_scores, d_evict_keys, d_def_val,
+                                d_evict_scores, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        break;
+      }
+      case API_Select::find_ptr: {
+        V** d_vectors_ptr = nullptr;
+        NPU_CHECK(
+            aclrtMalloc((void**)&d_vectors_ptr, key_num_per_op_warmup * sizeof(V*), ACL_MEM_MALLOC_HUGE_FIRST));
+        // benchmark::array2ptr(d_vectors_ptr, d_vectors, dim,
+        //                      key_num_per_op_warmup, stream);
+
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        table->find(1, d_keys, d_vectors_ptr, d_found, d_scores, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        // benchmark::read_from_ptr(d_vectors_ptr, d_vectors, dim,
+        //                          key_num_per_op_warmup, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        NPU_CHECK(aclrtFree(d_vectors_ptr));
+        break;
+      }
+      case API_Select::find_or_insert_ptr: {
+        V** d_vectors_ptr = nullptr;
+        bool* d_found;
+        NPU_CHECK(aclrtMalloc((void**)&d_found, key_num_per_op_warmup * sizeof(bool), ACL_MEM_MALLOC_HUGE_FIRST));
+        NPU_CHECK(
+            aclrtMalloc((void**)&d_vectors_ptr, key_num_per_op_warmup * sizeof(V*), ACL_MEM_MALLOC_HUGE_FIRST));
+        // benchmark::array2ptr(d_vectors_ptr, d_vectors, dim,
+        //                      key_num_per_op_warmup, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        table->find_or_insert(key_num_per_op_warmup, d_keys, d_vectors_ptr,
+                              d_found, d_scores, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        NPU_CHECK(aclrtFree(d_vectors_ptr));
+        NPU_CHECK(aclrtFree(d_found));
+        break;
+      }
+      case API_Select::export_batch: {
+        size_t* d_dump_counter = nullptr;
+        NPU_CHECK(aclrtMalloc((void**)&d_dump_counter, sizeof(size_t), ACL_MEM_MALLOC_HUGE_FIRST));
+        NPU_CHECK(aclrtMemset(d_dump_counter, sizeof(size_t), 0, sizeof(size_t)));
+
+        table->export_batch(key_num_per_op_warmup, 0, d_dump_counter, d_keys,
+                            d_vectors, d_scores, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        NPU_CHECK(aclrtFree(d_dump_counter));
+        break;
+      }
+      case API_Select::export_batch_if: {
+        size_t* d_dump_counter = nullptr;
+        NPU_CHECK(aclrtMalloc((void**)&d_dump_counter, sizeof(size_t), ACL_MEM_MALLOC_HUGE_FIRST));
+        NPU_CHECK(aclrtMemset(d_dump_counter, sizeof(size_t), 0, sizeof(size_t)));
+        K pattern = 0;
+        // table->template export_batch_if<ExportIfPredFunctor>(
+        //     pattern, threshold, key_num_per_op_warmup, 0, d_dump_counter,
+        //     d_keys, d_vectors, d_scores, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        NPU_CHECK(aclrtFree(d_dump_counter));
+        break;
+      }
+      case API_Select::contains: {
+        table->contains(1, d_keys, d_found, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        break;
+      }
+      default: {
+        std::cout << "[Unsupport API]\n";
+      }
+    }
+  }
+  create_keys_for_hitrate<K, S>(h_keys, h_scores, key_num_per_op, hitrate,
+                                Hit_Mode::last_insert, start, true /*reset*/);
+  NPU_CHECK(aclrtMemcpy(d_keys, key_num_per_op * sizeof(K), h_keys, key_num_per_op * sizeof(K),
+                        ACL_MEMCPY_HOST_TO_DEVICE));
+  NPU_CHECK(aclrtMemcpy(d_scores_real, key_num_per_op * sizeof(K), h_scores, key_num_per_op * sizeof(K),
+                        ACL_MEMCPY_HOST_TO_DEVICE));
+  auto timer = benchmark::Timer<double>();
+  global_epoch++;
+  table->set_global_epoch(global_epoch);
+  switch (api) {
+    case API_Select::find: {
+      timer.start();
+      table->find(key_num_per_op, d_keys, d_vectors, d_found, d_scores, stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      break;
+    }
+    case API_Select::insert_or_assign: {
+      timer.start();
+      table->insert_or_assign(key_num_per_op, d_keys, d_vectors, d_scores,
+                              stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      break;
+    }
+    case API_Select::find_or_insert: {
+      timer.start();
+      table->find_or_insert(key_num_per_op, d_keys, d_vectors, d_scores,
+                            stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      break;
+    }
+    case API_Select::assign: {
+      timer.start();
+      table->assign(key_num_per_op, d_keys, d_def_val, d_scores, stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      break;
+    }
+    case API_Select::insert_and_evict: {
+      timer.start();
+      table->insert_and_evict(key_num_per_op, d_keys, d_vectors, d_scores,
+                              d_evict_keys, d_def_val, d_evict_scores, stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      break;
+    }
+    case API_Select::find_ptr: {
+      V** d_vectors_ptr = nullptr;
+      NPU_CHECK(aclrtMalloc((void**)&d_vectors_ptr, key_num_per_op * sizeof(V*), ACL_MEM_MALLOC_HUGE_FIRST));
+      // benchmark::array2ptr(d_vectors_ptr, d_vectors, dim, key_num_per_op,
+      //                      stream);
+
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.start();
+      table->find(key_num_per_op, d_keys, d_vectors_ptr, d_found, d_scores,
+                  stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      // benchmark::read_from_ptr(d_vectors_ptr, d_vectors, dim, key_num_per_op,
+      //                          stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      NPU_CHECK(aclrtFree(d_vectors_ptr));
+      break;
+    }
+    case API_Select::find_or_insert_ptr: {
+      V** d_vectors_ptr = nullptr;
+      bool* d_found;
+      NPU_CHECK(aclrtMalloc((void**)&d_found, key_num_per_op * sizeof(bool), ACL_MEM_MALLOC_HUGE_FIRST));
+      NPU_CHECK(aclrtMalloc((void**)&d_vectors_ptr, key_num_per_op * sizeof(V*), ACL_MEM_MALLOC_HUGE_FIRST));
+      // benchmark::array2ptr(d_vectors_ptr, d_vectors, dim, key_num_per_op,
+      //                      stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.start();
+      table->find_or_insert(key_num_per_op, d_keys, d_vectors_ptr, d_found,
+                            d_scores, stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      NPU_CHECK(aclrtFree(d_vectors_ptr));
+      NPU_CHECK(aclrtFree(d_found));
+      break;
+    }
+    case API_Select::export_batch: {
+      size_t* d_dump_counter;
+
+      // Try to export close to but less than `key_num_per_op` data.
+      // It's normal to happen `illegal memory access` error occasionally.
+      float safe_ratio = 0.995;
+
+      NPU_CHECK(aclrtMalloc((void**)&d_dump_counter, sizeof(size_t), ACL_MEM_MALLOC_HUGE_FIRST));
+      NPU_CHECK(aclrtMemset(d_dump_counter, sizeof(size_t), 0, sizeof(size_t)));
+      timer.start();
+      table->export_batch(key_num_per_op / target_load_factor * safe_ratio, 0,
+                          d_dump_counter, d_keys, d_vectors, d_scores, stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      NPU_CHECK(aclrtFree(d_dump_counter));
+      break;
+    }
+    case API_Select::export_batch_if: {
+      size_t* d_dump_counter;
+
+      // Try to export close to but less than `key_num_per_op` data.
+      // It's normal to happen `illegal memory access` error occasionally.
+      float safe_ratio = 0.995;
+
+      NPU_CHECK(aclrtMalloc((void**)&d_dump_counter, sizeof(size_t), ACL_MEM_MALLOC_HUGE_FIRST));
+      NPU_CHECK(aclrtMemset(d_dump_counter, sizeof(size_t), 0, sizeof(size_t)));
+      timer.start();
+      K pattern = 0;
+      // table->template export_batch_if<ExportIfPredFunctor>(
+      //     pattern, threshold, key_num_per_op / target_load_factor * safe_ratio,
+      //     0, d_dump_counter, d_keys, d_vectors, d_scores, stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      NPU_CHECK(aclrtFree(d_dump_counter));
+      break;
+    }
+    case API_Select::contains: {
+      timer.start();
+      table->contains(key_num_per_op, d_keys, d_found, stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      break;
+    }
+    default: {
+      std::cout << "[Unsupport API]\n";
+    }
+  }
+
+  NPU_CHECK(aclrtDestroyStream(stream));
+
+  NPU_CHECK(aclrtFreeHost(h_keys));
+  NPU_CHECK(aclrtFreeHost(h_scores));
+  NPU_CHECK(aclrtFreeHost(h_found));
+
+  NPU_CHECK(aclrtFree(d_keys));
+  NPU_CHECK(aclrtFree(d_scores_real));
+  NPU_CHECK(aclrtFree(d_vectors));
+  NPU_CHECK(aclrtFree(d_def_val));
+  NPU_CHECK(aclrtFree(d_vectors_ptr));
+  NPU_CHECK(aclrtFree(d_found));
+  NPU_CHECK(aclrtFree(d_evict_keys));
+  NPU_CHECK(aclrtFree(d_evict_scores));
+
+  NPU_CHECK(aclrtSynchronizeDevice());
+  NpuCheckError();
+
+  float througput =
+      key_num_per_op / timer.getResult() / (1024 * 1024 * 1024.0f);
+  return througput;
+}
 #else
 #include "tikicpulib.h"
 extern "C" __global__ __aicore__ void addn_custom(GM_ADDR srcList, GM_ADDR z);
@@ -486,13 +849,9 @@ void test_main(std::vector<API_Select>& apis, const size_t dim,
       NPU_CHECK(aclrtSynchronizeDevice());
       // There is a sampling of load_factor after several times call to target
       // API. Two consecutive calls can avoid the impact of sampling.
-    //   auto res1 = test_one_api<Table>(table, api, dim, init_capacity,
-    //                                   key_num_per_op, load_factor);
-    //   auto res2 = test_one_api<Table>(table, api, dim, init_capacity,
-    //                                   key_num_per_op, load_factor);
-      auto res1 = test_one_api_static(api, dim, init_capacity,
+      auto res1 = test_one_api<Table>(table, api, dim, init_capacity,
                                       key_num_per_op, load_factor);
-      auto res2 = test_one_api_static(api, dim, init_capacity,
+      auto res2 = test_one_api<Table>(table, api, dim, init_capacity,
                                       key_num_per_op, load_factor);
       auto res = std::max(res1, res2);
       std::cout << "|";

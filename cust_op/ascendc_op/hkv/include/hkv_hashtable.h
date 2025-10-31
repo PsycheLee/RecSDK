@@ -23,6 +23,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <ostream>
 #include <shared_mutex>
 #include <type_traits>
 #include "memory_pool.h"
@@ -2168,6 +2169,24 @@ class HashTable : public HashTableBase<K, V, S> {
           "Epoch LRU or Epoch LFU mode.");
     }
   }
+  void print_table() {
+    std::cout << "table:" << std::endl;
+    std::cout << table_->buckets << std::endl
+              << table_->buckets_size << std::endl
+              << table_->slices << std::endl
+              << table_->dim << std::endl
+              << table_->bytes_per_slice << std::endl
+              << table_->num_of_memory_slices << std::endl
+              << table_->capacity << std::endl
+              << table_->max_size << std::endl
+              << table_->buckets_num << std::endl
+              << table_->bucket_max_size << std::endl
+              << table_->max_hbm_for_vectors << std::endl
+              << table_->remaining_hbm_for_vectors << std::endl
+              << table_->num_of_buckets_per_alloc << std::endl
+              << table_->is_pure_hbm << std::endl
+              << table_->tile_size << std::endl;
+  }
 
   /**
    * @brief Synchronize the TableCore struct to replicas.
@@ -2176,6 +2195,7 @@ class HashTable : public HashTableBase<K, V, S> {
    * its replicas in constant memory and device memory when it's changed.
    */
   inline void sync_table_configuration() {
+    print_table();
     CHECK_ACL(
         aclrtMemcpy(d_table_, sizeof(TableCore), table_, sizeof(TableCore), ACL_MEMCPY_HOST_TO_DEVICE));
   }
