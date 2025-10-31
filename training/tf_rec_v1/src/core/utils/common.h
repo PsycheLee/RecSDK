@@ -48,7 +48,7 @@ using namespace tensorflow;
 namespace FactoryAccess {
 ock::ctr::FactoryPtr& GetFactory();
 }
-#define factory (::MxRec::FactoryAccess::GetFactory())
+#define factory ::MxRec::FactoryAccess::GetFactory()
 constexpr int TRAIN_CHANNEL_ID = 0;
 constexpr int EVAL_CHANNEL_ID = 1;
 
