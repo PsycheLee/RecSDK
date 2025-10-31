@@ -54,6 +54,39 @@ class TestKeyedJaggedTensorWithLookHelper:
         assert torch.equal(kjtlh.unique_inverse, unique_inverse)
         assert torch.equal(kjtlh.lengths(), lengths)
 
+    def test_keyed_jagged_tensor_with_look_helper_init_with_weights_none(self):
+        """Test KeyedJaggedTensorWithLookHelper initialization with weights=None"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
+        unique_indices = torch.tensor([1, 2, 4, 5])
+        unique_offset = torch.tensor([0, 2, 4])
+        unique_ids = torch.tensor([10, 20, 40, 50])
+        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
+        lengths = torch.tensor([2, 0, 3, 1])
+        
+        kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths,
+            weights=None
+        )
+        
+        assert kjtlh.keys() == keys
+        assert torch.equal(kjtlh.values(), values)
+        assert torch.equal(kjtlh.hash_indices, hash_indices)
+        assert torch.equal(kjtlh.unique_indices, unique_indices)
+        assert torch.equal(kjtlh.unique_offset, unique_offset)
+        assert torch.equal(kjtlh.unique_ids, unique_ids)
+        assert torch.equal(kjtlh.unique_inverse, unique_inverse)
+        assert torch.equal(kjtlh.lengths(), lengths)
+        assert kjtlh.weights_or_none() is None
+
     def test_keyed_jagged_tensor_with_look_helper_properties(self):
         """Test KeyedJaggedTensorWithLookHelper properties"""
         keys = ["feature1", "feature2"]
@@ -345,6 +378,34 @@ class TestKeyedJaggedTensorWithLookHelper:
         assert "lengths" in labels
         assert "values" in labels
         assert "weights" not in labels  # No weights provided
+
+    def test_keyed_jagged_tensor_with_look_helper_dist_labels_with_weights_none(self):
+        """Test KeyedJaggedTensorWithLookHelper dist_labels method with weights=None"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
+        unique_indices = torch.tensor([1, 2, 4, 5])
+        unique_offset = torch.tensor([0, 2, 4])
+        unique_ids = torch.tensor([10, 20, 40, 50])
+        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
+        lengths = torch.tensor([2, 0, 3, 1])
+        
+        kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths,
+            weights=None
+        )
+        
+        labels = kjtlh.dist_labels()
+        assert "lengths" in labels
+        assert "values" in labels
+        assert "weights" not in labels  # weights is None, so not included
 
     def test_keyed_jagged_tensor_with_look_helper_not_implemented(self):
         """Test KeyedJaggedTensorWithLookHelper methods that return NotImplemented"""

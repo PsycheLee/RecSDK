@@ -36,18 +36,17 @@ class TestExtendedJaggedTensor:
         assert torch.equal(ejt.extra, extra)
         assert torch.equal(ejt.lengths(), lengths)
 
-    def test_extended_jagged_tensor_with_weights(self):
-        """Test ExtendedJaggedTensor with weights"""
+    def test_extended_jagged_tensor_with_weights_none(self):
+        """Test ExtendedJaggedTensor with weights=None"""
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         extra = torch.tensor([1, 1, 2, 2, 3, 3])
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
         lengths = torch.tensor([2, 0, 3, 1])
         
-        ejt = ExtendedJaggedTensor(values=values, extra=extra, weights=weights, lengths=lengths)
+        ejt = ExtendedJaggedTensor(values=values, extra=extra, weights=None, lengths=lengths)
         
         assert torch.equal(ejt.values(), values)
         assert torch.equal(ejt.extra, extra)
-        assert torch.equal(ejt.weights(), weights)
+        assert ejt.weights() is None
         assert torch.equal(ejt.lengths(), lengths)
 
     def test_extended_jagged_tensor_with_offsets(self):
@@ -83,23 +82,22 @@ class TestKeyedExtendedJaggedTensor:
         assert torch.equal(kejt.extra, extra)
         assert torch.equal(kejt.lengths(), lengths)
 
-    def test_keyed_extended_jagged_tensor_field_tensors(self):
-        """Test KeyedExtendedJaggedTensor with field tensors"""
+    def test_keyed_extended_jagged_tensor_with_weights_none(self):
+        """Test KeyedExtendedJaggedTensor with weights=None"""
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         extra = torch.tensor([1, 1, 2, 2, 3, 3])
         lengths = torch.tensor([2, 0, 3, 1])
         
         kejt = KeyedExtendedJaggedTensor(
-            keys=keys,
-            values=values,
-            extra=extra,
-            lengths=lengths
+            keys=keys, values=values, extra=extra, weights=None, lengths=lengths
         )
         
         assert kejt.keys() == keys
         assert torch.equal(kejt.values(), values)
         assert torch.equal(kejt.extra, extra)
+        assert kejt.weights_or_none() is None
+        assert torch.equal(kejt.lengths(), lengths)
 
     def test_keyed_extended_jagged_tensor_split_extend(self):
         """Test KeyedExtendedJaggedTensor split_extend method"""

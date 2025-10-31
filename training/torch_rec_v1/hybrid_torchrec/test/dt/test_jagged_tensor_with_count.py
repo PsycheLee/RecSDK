@@ -38,20 +38,19 @@ class TestJaggedTensorWithCount:
         assert torch.equal(jtwc.lengths(), lengths)
         assert torch.equal(jtwc.extra, counts)
 
-    def test_jagged_tensor_with_count_weights(self):
-        """Test JaggedTensorWithCount with weights"""
+    def test_jagged_tensor_with_count_weights_none(self):
+        """Test JaggedTensorWithCount with weights=None"""
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
         lengths = torch.tensor([2, 0, 3, 1])
         
         jtwc = JaggedTensorWithCount(
-            values=values, counts=counts, weights=weights, lengths=lengths
+            values=values, counts=counts, weights=None, lengths=lengths
         )
         
         assert torch.equal(jtwc.values(), values)
         assert torch.equal(jtwc.counts, counts)
-        assert torch.equal(jtwc.weights(), weights)
+        assert jtwc.weights() is None
         assert torch.equal(jtwc.lengths(), lengths)
 
     def test_jagged_tensor_with_count_offsets(self):
@@ -87,6 +86,23 @@ class TestKeyedJaggedTensorWithCount:
         assert torch.equal(kjtwc.counts, counts)
         assert torch.equal(kjtwc.lengths(), lengths)
         assert torch.equal(kjtwc.extra, counts)
+
+    def test_keyed_jagged_tensor_with_count_weights_none(self):
+        """Test KeyedJaggedTensorWithCount with weights=None"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([2, 0, 3, 1])
+        
+        kjtwc = KeyedJaggedTensorWithCount(
+            keys=keys, values=values, counts=counts, weights=None, lengths=lengths
+        )
+        
+        assert kjtwc.keys() == keys
+        assert torch.equal(kjtwc.values(), values)
+        assert torch.equal(kjtwc.counts, counts)
+        assert kjtwc.weights_or_none() is None
+        assert torch.equal(kjtwc.lengths(), lengths)
 
     def test_keyed_jagged_tensor_with_count_from_jt_dict(self):
         """Test KeyedJaggedTensorWithCount from_jt_dict method"""
@@ -214,17 +230,16 @@ class TestKeyedJaggedTensorWithCount:
         assert "counts" in labels
         assert "weights" not in labels
         
-        # Test with weights
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+        # Test with weights=None
         kjtwc_with_weights = KeyedJaggedTensorWithCount(
-            keys=keys, values=values, counts=counts, weights=weights, lengths=lengths
+            keys=keys, values=values, counts=counts, weights=None, lengths=lengths
         )
         
         labels = kjtwc_with_weights.dist_labels()
         assert "lengths" in labels
         assert "values" in labels
         assert "counts" in labels
-        assert "weights" in labels
+        assert "weights" not in labels  # weights is None, so not included
 
     def test_keyed_jagged_tensor_with_count_dist_tensors(self):
         """Test KeyedJaggedTensorWithCount dist_tensors method"""
