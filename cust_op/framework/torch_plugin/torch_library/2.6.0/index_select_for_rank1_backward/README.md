@@ -30,29 +30,38 @@ Pytorch框架适配层编译请参考[RecSDK\cust_op\README.md](../../../../../R
 #### 算子调用示例,以下以pytest方式调用为例
 ```python
 import sysconfig
+
+import pytest
 import torch
 import torch_npu
-import numpy as np
 
-DEVICE = "npu:0"
+DEVICE = "npu:7"
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
-def test_index_select_for_rank1_backward():
-    # 生成随机输入数据
-    grad = np.ones([128, 211, 211]).astype(np.float32)
-    x = np.ones([129]).astype(np.float32)
-    index = np.arange(128)[:, np.newaxis, np.newaxis].repeat(211, axis=1).repeat(211, axis=2) 
-    
-    grad_torch = torch.from_numpy(grad).to(torch.float32).to(DEVICE)
-    x_torch = torch.from_numpy(x).to(torch.float32).to(DEVICE)
-    index_torch = torch.from_numpy(index).to(torch.int64).to(DEVICE)
-    
-    # 执行index_select_for_rank1_backward操作
-    grad_x, grad_index = torch.ops.mxrec.index_select_for_rank1_backward(grad_torch, x_torch, index_torch)
-    
-    # 验证结果维度
-    assert grad_x.shape == x_torch.shape
-    assert grad_index.shape == index_torch.shape
+
+def get_result_golden(grad: torch.Tensor, x: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
+    grad_x = torch.zeros_like(x, device=grad.device, dtype=grad.dtype)
+    grad_x.scatter_add_(0, index, grad)
+    return grad_x
+
+
+def get_result_op(grad: torch.Tensor, x: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
+    grad_x, _ = torch.ops.mxrec.index_select_for_rank1_backward(grad, x, index)
+    return grad_x
+
+
+@pytest.mark.parametrize("embedding_dim", [129])
+@pytest.mark.parametrize("index_shape", [2 ** i for i in range(15)])
+@pytest.mark.parametrize("dtype", [torch.int32, torch.int64])
+def test_gather_for_rank1(embedding_dim, index_shape, dtype):
+    torch_npu.npu.set_device(DEVICE)
+    grad_input = torch.randn(index_shape, dtype=torch.float32, device=DEVICE)
+    x = torch.empty(embedding_dim, device=DEVICE)
+    index = torch.randint(embedding_dim, size=(index_shape,), dtype=dtype, device=DEVICE)
+
+    grad = get_result_golden(grad_input, x, index)
+    grad_op = get_result_op(grad_input, x, index)
+    assert torch.allclose(grad, grad_op, atol=1e-5)
 ```
 
-注：上述用例为通用场景执行，更详细精度、多场景测试用例请参考相关测试文件。
+注：上述用例为通用场景执行，更详细精度、多场景测试用例请参考用例[`RecSDK/cust_op/test/gather_for_rank1_test/torch/test_index_select_for_rank1_backward.py`](../../../../../test/gather_for_rank1_test/torch/test_index_select_for_rank1_backward.py)。
