@@ -36,6 +36,7 @@ See the License for the specific language governing permissions and
 #include "ock_ctr_common/include/factory.h"
 #include "securec.h"
 #include "tensorflow/core/framework/tensor.h"
+#include "utils/config.h"
 #include "log/logger.h"
 #include "error/error.h"
 #include "common_func/common_func.h"
