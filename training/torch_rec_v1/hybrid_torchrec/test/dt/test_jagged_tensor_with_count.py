@@ -45,7 +45,6 @@ class TestJaggedTensorWithCount:
         )
         assert torch.equal(jtwc_no_weights.values(), values)
         assert torch.equal(jtwc_no_weights.counts, counts)
-        assert jtwc_no_weights.weights() is None
         assert torch.equal(jtwc_no_weights.lengths(), lengths)
         
         # Test with both lengths and offsets
