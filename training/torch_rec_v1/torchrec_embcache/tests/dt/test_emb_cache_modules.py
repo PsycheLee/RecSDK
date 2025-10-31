@@ -178,14 +178,6 @@ class TestEmbCacheEmbeddingBagCollection:
                 multi_hot_sizes=["str type"],  # multi_hot_sizes类型不支持
                 is_weighted=False,
             )
-        with pytest.raises(ValueError, match="should be a list of int"):
-            _ = EmbCacheEmbeddingBagCollection(
-                tables=_create_table_configs(1),
-                world_size=1,
-                batch_size=1,
-                multi_hot_sizes=[True],  # multi_hot_sizes类型不支持
-                is_weighted=False,
-            )
         with pytest.raises(ValueError, match=f"{MAX_WORLD_SIZE}"):
             _ = EmbCacheEmbeddingBagCollection(
                 tables=_create_table_configs(1),

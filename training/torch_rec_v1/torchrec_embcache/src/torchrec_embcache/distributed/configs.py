@@ -86,7 +86,7 @@ def check_multi_hot_sizes(multi_hot_sizes: List[int], tables: List[EmbeddingBagC
     if len(multi_hot_sizes) != len(tables):
         raise ValueError(f"The multi_hot_sizes length should be equal to the length of tables")
     for hot_size in multi_hot_sizes:
-        if not (isinstance(hot_size, int) and not isinstance(hot_size, bool)):
+        if not type(hot_size) is int:
             raise ValueError(f"The multi_hot_sizes should be a list of int")
         if not (1 <= hot_size <= MAX_MULTI_HOT_SIZE):
             raise ValueError(f"The multi_hot_sizes element value should be in [1, {MAX_MULTI_HOT_SIZE}]")
