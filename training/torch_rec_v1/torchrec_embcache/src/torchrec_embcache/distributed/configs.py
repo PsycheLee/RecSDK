@@ -127,11 +127,11 @@ def check_create_table_params(batch_size, embedding_optimizer_cls, multi_hot_siz
         check_embedding_config(config)
     check_embedding_optimizer(embedding_optimizer_cls)
     check_valid_value(
-        isinstance(world_size, int) and not isinstance(world_size, bool) and 0 < world_size <= MAX_WORLD_SIZE,
+        type(world_size) is int and 0 < world_size <= MAX_WORLD_SIZE,
         f"world_size must be greater than 0 and less than or equal to {MAX_WORLD_SIZE}",
     )
     check_valid_value(
-        isinstance(batch_size, int) and not isinstance(batch_size, bool) and 0 < batch_size <= MAX_BATCH_SIZE,
+        type(batch_size) is int and 0 < batch_size <= MAX_BATCH_SIZE,
         f"batch_size must be greater than 0 and less than or equal to {MAX_BATCH_SIZE}",
     )
     check_valid_value(multi_hot_sizes is not None, "multi_hot_sizes must be not None")
