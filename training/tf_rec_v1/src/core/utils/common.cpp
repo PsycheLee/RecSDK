@@ -38,11 +38,24 @@ namespace MxRec {
     string GlogConfig::gRankId;
 
     namespace FactoryAccess {
+        static FactorySupplier g_supplier;
         static ock::ctr::FactoryPtr g_cached;
 
-        ock::ctr::FactoryPtr& GetFactory()
+        void SetFactorySupplier(FactorySupplier supplier)
+        {
+            g_supplier = std::move(supplier);
+        }
+
+        ock::ctr::FactoryPtr& GetFactoryRef()
         {
             return g_cached;
+        }
+
+        void ApplyFactorySupplier()
+        {
+            if (g_supplier) {
+                g_cached = g_supplier();
+            }
         }
     }
 
