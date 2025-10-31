@@ -58,6 +58,7 @@ constexpr int SSD_SIZE_INDEX = 2;
 constexpr int EMBEDDING_THREAD_NUM = 2;
 constexpr int HOST_TO_PREFILL_RATIO = 10;
 constexpr int KEY_COUNT_ELEMENT_NUM = 2;
+constexpr const char* KEY_PROCESS = "\033[45m[KeyProcess]\033[0m ";
 // for GLOG
 struct GlogConfig {
     static int gGlogLevel;
@@ -540,7 +541,6 @@ bool CheckFileExist(const string& filePath);
 void RenameFilePath(const string& filePath, const string& newFilePath);
 }  // end namespace MxRec
 
-#define KEY_PROCESS "\033[45m[KeyProcess]\033[0m "
 #ifdef GTEST
 #define GTEST_PRIVATE public
 #else
