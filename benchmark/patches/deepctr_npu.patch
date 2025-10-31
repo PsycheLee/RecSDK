@@ -11,7 +11,7 @@ index 717bd7e..3e7c5c5 100644
  from .activation import activation_layer
  
 diff --git a/deepctr_torch/models/basemodel.py b/deepctr_torch/models/basemodel.py
-index cd36340..bfd572a 100644
+index cd36340..a2798b8 100644
 --- a/deepctr_torch/models/basemodel.py
 +++ b/deepctr_torch/models/basemodel.py
 @@ -15,6 +15,8 @@ import torch
@@ -69,7 +69,7 @@ index cd36340..bfd572a 100644
                  y_pred = model(x).cpu().data.numpy()  # .squeeze()
                  pred_ans.append(y_pred)
  
-+        if os.environ.get("DEEPCTR_PROFILING_FLAG", "false") == "true":
++        if os.environ.get("DEEPCTR_PROFILING_FLAG", "false").upper() == "TRUE":
 +            experimental_config = torch_npu.profiler._ExperimentalConfig(
 +                export_type=[
 +                    torch_npu.profiler.ExportType.Text,

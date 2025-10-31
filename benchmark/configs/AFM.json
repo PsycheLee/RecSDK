@@ -5,7 +5,7 @@
     "patch_path": "patches/deepctr_npu.patch",
     "mode": "infer",
     "epoch": 10,
-    "profiling_flag": false,
+    "profiling_flag": true,
     "compile_flag": false,
     "aclgraph_flag": false,
     "data_type": "float32",
