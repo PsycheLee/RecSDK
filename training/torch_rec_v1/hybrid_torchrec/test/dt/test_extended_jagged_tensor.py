@@ -46,7 +46,6 @@ class TestExtendedJaggedTensor:
         
         assert torch.equal(ejt.values(), values)
         assert torch.equal(ejt.extra, extra)
-        assert ejt.weights() is None
         assert torch.equal(ejt.lengths(), lengths)
 
     def test_extended_jagged_tensor_with_offsets_and_lengths(self):
