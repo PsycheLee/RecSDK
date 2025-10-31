@@ -86,9 +86,20 @@ static ge::graphStatus LazyAdamTilingFunc(gert::TilingContext* context)
     }
     uint64_t ub;
     platformInfo.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub);
+    // 添加下溢防护，防止ub小于RESERVE_UB_SIZE
+    if (ub < RESERVE_UB_SIZE) {
+        printf("UB size (%lu) is less than reserved size (%d)\n", ub, RESERVE_UB_SIZE);
+        return ge::GRAPH_FAILED;
+    }
     ub = ub - RESERVE_UB_SIZE;
+    // 添加分母检查
+    uint64_t denominator = dim2 * inputMDtypeSize * DATA_NUM_PER_COMPUTE + indicesDtypeSize;
+    if (denominator == 0) {
+        printf("Invalid denominator value: %lu\n", denominator);
+        return ge::GRAPH_FAILED;
+    }
     // ub大小除以每行的数据大小，得到每次处理的行数
-    uint64_t row = ub / (dim2 * inputMDtypeSize * DATA_NUM_PER_COMPUTE + 1 * indicesDtypeSize);
+    uint64_t row = ub / denominator;
     if (row > dim1) {
         row = dim1;
     }
