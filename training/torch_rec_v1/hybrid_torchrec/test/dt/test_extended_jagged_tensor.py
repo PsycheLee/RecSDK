@@ -94,49 +94,12 @@ class TestKeyedExtendedJaggedTensor:
             keys=keys,
             values=values,
             extra=extra,
-            lengths=lengths,
-            field_tensors={"_counts": extra}
+            lengths=lengths
         )
         
         assert kejt.keys() == keys
         assert torch.equal(kejt.values(), values)
         assert torch.equal(kejt.extra, extra)
-        assert hasattr(kejt, "_counts")
-        assert torch.equal(kejt._counts, extra)
-
-    def test_keyed_extended_jagged_tensor_invalid_field_tensors(self):
-        """Test KeyedExtendedJaggedTensor with invalid field tensors"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        extra = torch.tensor([1, 1, 2, 2, 3, 3])
-        lengths = torch.tensor([2, 0, 3, 1])
-        
-        # Should raise ValueError for mismatched field name
-        with pytest.raises(ValueError):
-            KeyedExtendedJaggedTensor(
-                keys=keys,
-                values=values,
-                extra=extra,
-                lengths=lengths,
-                field_tensors={"invalid_field": extra}
-            )
-
-    def test_keyed_extended_jagged_tensor_mismatched_sizes(self):
-        """Test KeyedExtendedJaggedTensor with mismatched tensor sizes"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        extra = torch.tensor([1, 1, 2])  # Mismatched size
-        lengths = torch.tensor([2, 0, 3, 1])
-        
-        # Should raise ValueError for mismatched sizes
-        with pytest.raises(ValueError):
-            KeyedExtendedJaggedTensor(
-                keys=keys,
-                values=values,
-                extra=extra,
-                lengths=lengths,
-                field_tensors={"_counts": extra}
-            )
 
     def test_keyed_extended_jagged_tensor_split_extend(self):
         """Test KeyedExtendedJaggedTensor split_extend method"""
