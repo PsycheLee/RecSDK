@@ -150,8 +150,8 @@ class TestKeyedExtendedJaggedTensor:
         assert len(split_result) == 1
         assert split_result[0].keys() == keys
         
-        # Test permute with tensor indices
-        indices_tensor = torch.tensor([1, 0])
+        # Test permute with tensor indices - ensure correct dtype
+        indices_tensor = torch.tensor([1, 0], dtype=torch.int32)
         permuted_kejt = kejt.permute_extend(
             [1, 0], indices_tensor, KeyedExtendedJaggedTensor
         )
