@@ -3,7 +3,7 @@
     "url": "https://github.com/franckLRH/DeepCTR-Torch",
     "commit_id": "f6854257b1fc29caab655ce72c6b5528b7432574",
     "patch_path": "patches/deepctr_npu.patch",
-    "type": "infer",
+    "mode": "infer",
     "epoch": 10,
     "profiling_flag": false,
     "compile_flag": false,

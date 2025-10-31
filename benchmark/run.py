@@ -118,10 +118,10 @@ def install_depend(config: dict, taget_dir: Path) -> bool:
 
 def set_env(config: dict):
     os.environ["DEEPCTR_MODE"] = config.get("mode")
-    os.environ["DEEPCTR_EPOCH"] = config.get("epoch")
-    os.environ["DEEPCTR_PROFILING_FLAG"] = config.get("profiling_flag")
-    os.environ["DEEPCTR_COMPILE_FLAG"] = config.get("compile_flag")
-    os.environ["DEEPCTR_ACLGRAPH_FLAG"] = config.get("aclgraph_flag")
+    os.environ["DEEPCTR_EPOCH"] = str(config.get("epoch"))
+    os.environ["DEEPCTR_PROFILING_FLAG"] = str(config.get("profiling_flag"))
+    os.environ["DEEPCTR_COMPILE_FLAG"] = str(config.get("compile_flag"))
+    os.environ["DEEPCTR_ACLGRAPH_FLAG"] = str(config.get("aclgraph_flag"))
     os.environ["DEEPCTR_DATA_TYPE"] = config.get("data_type")
     os.environ["DEEPCTR_NAME"] = config.get("name")
 

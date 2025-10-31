@@ -11,57 +11,100 @@ index 717bd7e..3e7c5c5 100644
  from .activation import activation_layer
  
 diff --git a/deepctr_torch/models/basemodel.py b/deepctr_torch/models/basemodel.py
-index cd36340..a77e20b 100644
+index cd36340..59ee0fd 100644
 --- a/deepctr_torch/models/basemodel.py
 +++ b/deepctr_torch/models/basemodel.py
-@@ -15,6 +15,7 @@ import torch
+@@ -15,6 +15,8 @@ import torch
  import torch.nn as nn
  import torch.nn.functional as F
  import torch.utils.data as Data
 +import torch_npu
++import os
  from sklearn.metrics import *
  from torch.utils.data import DataLoader
  from tqdm import tqdm
-@@ -349,6 +350,42 @@ class BaseModel(nn.Module):
+@@ -227,6 +229,7 @@ class BaseModel(nn.Module):
+         callbacks.model.stop_training = False
+ 
+         # Train
++        epochs = os.environ.get("DEEPCTR_EPOCH", "100")
+         print("Train on {0} samples, validate on {1} samples, {2} steps per epoch".format(
+             len(train_tensor_data), len(val_y), steps_per_epoch))
+         for epoch in range(initial_epoch, epochs):
+@@ -239,8 +242,17 @@ class BaseModel(nn.Module):
+             try:
+                 with tqdm(enumerate(train_loader), disable=verbose != 1) as t:
+                     for _, (x_train, y_train) in t:
+-                        x = x_train.to(self.device).float()
++                        x = x_train.to(self.device)
+                         y = y_train.to(self.device).float()
++                        dtype = os.environ.get("DEEPCTR_DATA_TYPE", "float32")
++                        if dtype == "float32:":
++                            x = x.float()
++                        elif dtype == "float16":
++                            x = x.half()
++                        elif dtype == "bfloat16":
++                            x = x.bfloat16()
++                        else:
++                            raise ValueError(f"Unsupported dtype:{dtype}")
+ 
+                         y_pred = model(x).squeeze()
+ 
+@@ -344,11 +356,56 @@ class BaseModel(nn.Module):
+         pred_ans = []
+         with torch.no_grad():
+             for _, x_test in enumerate(test_loader):
+-                x = x_test[0].to(self.device).float()
++                x = x_test[0].to(self.device)
++                dtype = os.environ.get("DEEPCTR_DATA_TYPE", "float32")
++                if dtype == "float32:":
++                    x = x.float()
++                elif dtype == "float16":
++                    x = x.half()
++                elif dtype == "bfloat16":
++                    x = x.bfloat16()
++                else:
++                    raise ValueError(f"Unsupported dtype:{dtype}")
+ 
                  y_pred = model(x).cpu().data.numpy()  # .squeeze()
                  pred_ans.append(y_pred)
  
-+        # perf code
-+        experimental_config = torch_npu.profiler._ExperimentalConfig(
-+            export_type=[
-+                torch_npu.profiler.ExportType.Text,
-+                torch_npu.profiler.ExportType.Db
-+                ],
-+            profiler_level=torch_npu.profiler.ProfilerLevel.Level1,
-+            msprof_tx=False,
-+            aic_metrics=torch_npu.profiler.AiCMetrics.AiCoreNone,
-+            l2_cache=False,
-+            op_attr=False,
-+            data_simplification=False,
-+            record_op_args=False,
-+            gc_detect_threshold=None
-+        )
++        if os.environ.get("DEEPCTR_PROFILING_FLAG", "false") == "true":
++            experimental_config = torch_npu.profiler._ExperimentalConfig(
++                export_type=[
++                    torch_npu.profiler.ExportType.Text,
++                    torch_npu.profiler.ExportType.Db
++                    ],
++                profiler_level=torch_npu.profiler.ProfilerLevel.Level1,
++                msprof_tx=False,
++                aic_metrics=torch_npu.profiler.AiCMetrics.AiCoreNone,
++                l2_cache=False,
++                op_attr=False,
++                data_simplification=False,
++                record_op_args=False,
++                gc_detect_threshold=None
++            )
 +
-+        steps = 10
-+        with torch_npu.profiler.profile(
-+            activities=[
-+                torch_npu.profiler.ProfilerActivity.CPU,
-+                torch_npu.profiler.ProfilerActivity.NPU
-+                ],
-+            schedule=torch_npu.profiler.schedule(wait=3, warmup=0, active=1, repeat=1, skip_first=1),
-+            on_trace_ready=torch_npu.profiler.tensorboard_trace_handler("./result"),
-+            record_shapes=False,
-+            profile_memory=False,
-+            with_stack=False,
-+            with_modules=False,
-+            with_flops=False,
-+            experimental_config=experimental_config) as prof:
-+            print("profiling start...")
-+            for step in range(steps):
-+                for _, x_test in enumerate(test_loader):
-+                    x = x_test[0].to(self.device).float()
-+                    y_pred = model(x).cpu().data.numpy()
-+                prof.step()
++            steps = 10
++            with torch_npu.profiler.profile(
++                activities=[
++                    torch_npu.profiler.ProfilerActivity.CPU,
++                    torch_npu.profiler.ProfilerActivity.NPU
++                    ],
++                schedule=torch_npu.profiler.schedule(wait=3, warmup=0, active=1, repeat=1, skip_first=1),
++                on_trace_ready=torch_npu.profiler.tensorboard_trace_handler(os.path.join("./profiling", os.environ.get("DEEPCTR_NAME", "default"))),
++                record_shapes=False,
++                profile_memory=False,
++                with_stack=False,
++                with_modules=False,
++                with_flops=False,
++                experimental_config=experimental_config) as prof:
++                for step in range(steps):
++                    for _, x_test in enumerate(test_loader):
++                        x = x_test[0].to(self.device).float()
++                        y_pred = model(x).cpu().data.numpy()
++                    prof.step()
++
          return np.concatenate(pred_ans).astype("float64")
  
      def input_from_feature_columns(self, X, feature_columns, embedding_dict, support_dense=True):
