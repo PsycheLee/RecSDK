@@ -122,6 +122,7 @@ class TestKeyedExtendedJaggedTensor:
         keys = ["feature1", "feature2", "feature3"]
         values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8, 9])
         extra = torch.tensor([1, 1, 2, 2, 3, 3, 4, 4, 4])
+        # Correct lengths: 2+2 for feature1, 3 for feature2, 1+1 for feature3
         lengths = torch.tensor([2, 2, 3, 1, 1])
         
         kejt = KeyedExtendedJaggedTensor(
@@ -135,7 +136,7 @@ class TestKeyedExtendedJaggedTensor:
         assert len(split_result) == 2
         assert split_result[0].keys() == ["feature1"]
         assert split_result[1].keys() == ["feature2", "feature3"]
-        
+
         # Test empty segment
         segments = [0, 3]
         split_result = kejt.split_extend(segments, KeyedExtendedJaggedTensor)

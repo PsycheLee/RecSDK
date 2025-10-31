@@ -228,7 +228,8 @@ class TestKeyedJaggedTensorWithLookHelper:
         unique_offset_host = [0, 2, 4, 6]
         unique_ids = torch.tensor([10, 20, 40, 50, 70, 80])
         unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3, 4, 5, 4])
-        lengths = torch.tensor([2, 2, 3, 1, 1])
+        # 为3个feature分别设置长度：feature1有2个元素，feature2有3个元素，feature3有4个元素
+        lengths = torch.tensor([2, 2, 3, 3, 4])  # 总共5个长度值，对应3个feature的length_per_key
         
         kjtlh = KeyedJaggedTensorWithLookHelper(
             keys=keys,
@@ -243,6 +244,7 @@ class TestKeyedJaggedTensorWithLookHelper:
         )
         
         # Test splitting into segments
+        # 分成两个段，第一个段包含1个feature，第二个段包含2个feature
         segments = [1, 2]
         split_result = kjtlh.split(segments)
         
