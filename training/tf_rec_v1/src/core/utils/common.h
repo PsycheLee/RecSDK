@@ -46,9 +46,12 @@ namespace MxRec {
 #define PROFILING
 using namespace tensorflow;
 namespace FactoryAccess {
-ock::ctr::FactoryPtr& GetFactory();
+using FactorySupplier = std::function<ock::ctr::FactoryPtr()>;
+void SetFactorySupplier(FactorySupplier supplier);
+ock::ctr::FactoryPtr& GetFactoryRef();
+void ApplyFactorySupplier();
 }
-#define factory ::MxRec::FactoryAccess::GetFactory()
+#define factory ::MxRec::FactoryAccess::GetFactoryRef()
 constexpr int TRAIN_CHANNEL_ID = 0;
 constexpr int EVAL_CHANNEL_ID = 1;
 
