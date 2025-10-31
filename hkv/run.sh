@@ -88,6 +88,7 @@ set -e
 rm -rf build out
 mkdir -p build
 cmake -B build \
+    -DCMAKE_EXPORT_COMPILE_COMMANDS=1 \
     -DRUN_MODE=${RUN_MODE} \
     -DSOC_VERSION=${SOC_VERSION} \
     -DCMAKE_BUILD_TYPE=${BUILD_TYPE} \

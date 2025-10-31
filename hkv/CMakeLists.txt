@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(Ascend_c)
 
+set(CMAKE_CXX_STANDARD 17)
 set(RUN_MODE "npu" CACHE STRING "cpu/sim/npu")
 set(SOC_VERSION "Ascend910_9589" CACHE STRING "system on chip type")
 set(ASCEND_CANN_PACKAGE_PATH "/usr/local/Ascend/ascend-toolkit/latest"
@@ -45,7 +46,19 @@ target_compile_options(hkv_hashtable_benchmark PRIVATE
     $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
     -O2 -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0 -Wall -Werror
     -DSOC_VERSION="${SOC_VERSION}"
+    -Wno-error=unused-variable # TODO del later
 )
+
+get_target_property(dep_options host_intf_pub INTERFACE_COMPILE_OPTIONS)
+if (dep_options)
+    # message(STATUS "host_intf_pub INTERFACE_COMPILE_OPTIONS:${dep_options}")
+    list(FILTER dep_options EXCLUDE REGEX ".*std=.*")
+    list(FILTER dep_options EXCLUDE REGEX "-fvisibility-inlines-hidden")
+    list(APPEND dep_options -std=c++17 -fvisibility-inlines-hidden)
+    set_target_properties(host_intf_pub PROPERTIES INTERFACE_COMPILE_OPTIONS "${dep_options}")
+    # message(STATUS "host_intf_pub INTERFACE_COMPILE_OPTIONS:${dep_options}")
+endif()
+
 
 target_link_libraries(ascendc_kernels_bbit PRIVATE
     $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>

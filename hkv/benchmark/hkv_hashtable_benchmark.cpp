@@ -33,6 +33,7 @@
 #include "debug.h"
 #include "tiling/platform/platform_ascendc.h"
 #include "benchmark_util.h"
+#include "hkv_hashtable.h"
 
 using std::cerr;
 using std::cout;
@@ -57,6 +58,8 @@ std::string rep(int n) { return std::string(n, ' '); }
 using K = uint64_t;
 using S = uint64_t;
 using V = float;
+using EvictStrategy = npu::hkv::EvictStrategy;
+using TableOptions = npu::hkv::HashTableOptions;
 
 static uint32_t core_num_aiv = 0;
 
@@ -382,7 +385,7 @@ void benchmark_static_hashtable(uint32_t blockDim)
 {
   size_t key_num_per_op = 1 * 1024 * 1024UL;
   cout << endl
-       << "## Benchmark" << endl
+       << "## Benchmark for static_hashtable" << endl
        << endl
        << "* blockDim: " << blockDim << endl
        << "* Key Type = uint64_t" << endl
@@ -441,11 +444,184 @@ void benchmark_static_hashtable(uint32_t blockDim)
       cout << endl;
     }
 
-    // CUDA_CHECK(cudaDeviceSynchronize());
+    NPU_CHECK(aclrtSynchronizeDevice());
   } catch (const npu::hkv::NpuException& e) {
     cerr << e.what() << endl;
   }
-//   CUDA_CHECK(cudaDeviceSynchronize());
+  NPU_CHECK(aclrtSynchronizeDevice());
+}
+
+void test_main(std::vector<API_Select>& apis, const size_t dim,
+               const size_t init_capacity = 64 * 1024 * 1024UL,
+               const size_t key_num_per_op = 1 * 1024 * 1024UL,
+               const size_t hbm4values = 16, const float load_factor = 1.0f,
+               const bool io_by_cpu = false,
+               const std::vector<float> load_factors = {0.50f, 0.75f, 1.00f}) {
+  size_t free, total;
+  CHECK_ACL(aclrtGetMemInfo(ACL_HBM_MEM, &free, &total));
+
+  if (free / (1 << 30) < hbm4values) {
+    std::cout << "free HBM is not enough, ignore current benchmark!"
+              << std::endl;
+    return;
+  }
+  TableOptions options;
+
+  options.init_capacity = init_capacity;
+  options.max_capacity = init_capacity;
+  options.dim = dim;
+  options.max_hbm_for_vectors = npu::hkv::GB(hbm4values);
+  options.io_by_cpu = io_by_cpu;
+  using Table = npu::hkv::HashTable<K, V, S, EvictStrategy::kLru>;
+
+  std::shared_ptr<Table> table = std::make_shared<Table>();
+  table->init(options);
+
+  for (float load_factor : load_factors) {
+    std::cout << "|" << rep(1) << fixed << setprecision(2) << load_factor
+              << " ";
+
+    for (auto api : apis) {
+      table->clear();
+      NPU_CHECK(aclrtSynchronizeDevice());
+      // There is a sampling of load_factor after several times call to target
+      // API. Two consecutive calls can avoid the impact of sampling.
+    //   auto res1 = test_one_api<Table>(table, api, dim, init_capacity,
+    //                                   key_num_per_op, load_factor);
+    //   auto res2 = test_one_api<Table>(table, api, dim, init_capacity,
+    //                                   key_num_per_op, load_factor);
+      auto res1 = test_one_api_static(api, dim, init_capacity,
+                                      key_num_per_op, load_factor);
+      auto res2 = test_one_api_static(api, dim, init_capacity,
+                                      key_num_per_op, load_factor);
+      auto res = std::max(res1, res2);
+      std::cout << "|";
+      switch (api) {
+        case API_Select::find: {
+          std::cout << rep(1);
+          break;
+        }
+        case API_Select::insert_or_assign: {
+          std::cout << rep(11);
+          break;
+        }
+        case API_Select::find_or_insert: {
+          std::cout << rep(9);
+          break;
+        }
+        case API_Select::assign: {
+          std::cout << rep(1);
+          break;
+        }
+        case API_Select::insert_and_evict: {
+          std::cout << rep(11);
+          break;
+        }
+        case API_Select::find_ptr: {
+          std::cout << rep(1);
+          break;
+        }
+        case API_Select::find_or_insert_ptr: {
+          std::cout << rep(10);
+          break;
+        }
+        case API_Select::export_batch: {
+          std::cout << rep(7);
+          break;
+        }
+        case API_Select::export_batch_if: {
+          std::cout << rep(10);
+          break;
+        }
+        case API_Select::contains: {
+          std::cout << rep(4);
+          break;
+        }
+        default: {
+          std::cout << "[Unsupport API]";
+        }
+      }
+      std::cout << fixed << setprecision(3) << setw(6) << setfill(' ') << res
+                << " ";
+    }
+    std::cout << "|\n";
+  }
+}
+
+void benchmark_hkv_hashtable(uint32_t blockDim)
+{
+  size_t key_num_per_op = 1 * 1024 * 1024UL;
+  cout << endl
+       << "## Benchmark for hkv_hashtable" << endl
+       << endl
+       << "* blockDim: " << blockDim << endl
+       << "* Key Type = uint64_t" << endl
+       << "* Value Type = float32 * {dim}" << endl
+       << "* Key-Values per OP = " << key_num_per_op << endl
+       << "* Evict strategy: LRU" << endl
+       << "* `\u03BB`" << ": load factor" << endl
+       << "* `find*` means the `find` API that directly returns the addresses "
+          "of values."
+       << endl
+       << "* `find_or_insert*` means the `find_or_insert` API that directly "
+          "returns the addresses of values."
+       << endl
+       << "* ***Throughput Unit: Billion-KV/second***" << endl
+       << endl;
+
+  auto print_configuration = [](const size_t dim, const size_t init_capacity,
+                                const size_t hbm4values) {
+    using V = float;
+    int32_t capacity = static_cast<int32_t>(init_capacity / (1024 * 1024));
+    size_t hmem4values = init_capacity * dim * sizeof(V) / (1024 * 1024 * 1024);
+    hmem4values = hmem4values < hbm4values ? 0 : (hmem4values - hbm4values);
+    cout << "\n* dim = " << dim << ", " << "capacity = " << capacity
+         << " Million-KV, " << "HBM = " << hbm4values << " GB, "
+         << "HMEM = " << hmem4values << " GB\n";
+  };
+  try {
+    {
+      std::vector<API_Select> apis_a{
+          API_Select::insert_or_assign, API_Select::find,
+          API_Select::find_or_insert,   API_Select::assign,
+          API_Select::find_ptr,         API_Select::find_or_insert_ptr,
+          API_Select::insert_and_evict};
+
+      std::vector<API_Select> apis_b{API_Select::export_batch,
+                                     API_Select::export_batch_if,
+                                     API_Select::contains};
+      test_mode = Test_Mode::pure_hbm;
+
+      cout << "### On pure HBM mode: " << endl;
+      print_configuration(8, 128 * 1024 * 1024UL, 4);
+      print_title_a();
+      test_main(apis_a, 8, 128 * 1024 * 1024UL, key_num_per_op, 4);
+
+      print_title_b();
+      test_main(apis_b, 8, 128 * 1024 * 1024UL, key_num_per_op, 4);
+
+      print_configuration(32, 128 * 1024 * 1024UL, 16);
+      print_title_a();
+      test_main(apis_a, 32, 128 * 1024 * 1024UL, key_num_per_op, 16);
+
+      print_title_b();
+      test_main(apis_b, 32, 128 * 1024 * 1024UL, key_num_per_op, 16);
+
+      print_configuration(64, 64 * 1024 * 1024UL, 16);
+      print_title_a();
+      test_main(apis_a, 64, 64 * 1024 * 1024UL, key_num_per_op, 16);
+
+      print_title_b();
+      test_main(apis_b, 64, 64 * 1024 * 1024UL, key_num_per_op, 16);
+
+      cout << endl;
+    }
+
+    NPU_CHECK(aclrtSynchronizeDevice());
+  } catch (const npu::hkv::NpuException& e) {
+    cerr << e.what() << endl;
+  }
+  NPU_CHECK(aclrtSynchronizeDevice());
 }
 
 void query_memory()
@@ -567,6 +743,8 @@ int32_t main(int32_t argc, char *argv[])
     query_memory();
 
     benchmark_static_hashtable(blockDim);
+    benchmark_hkv_hashtable(blockDim);
+
     CHECK_ACL(aclrtResetDevice(deviceId));
     CHECK_ACL(aclFinalize());
     return 0;
