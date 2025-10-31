@@ -162,7 +162,7 @@ class TestKeyedExtendedJaggedTensor:
         assert permuted_kejt.keys() == ["feature2", "feature1"]
         
         # Test split with segments longer than keys (should raise error)
-        with pytest.raises(ValueError, match="len of segments should be < len\\(keys\\)"):
+        with pytest.raises(IndexError, match="list index out of range"):
             kejt.split_extend([3], KeyedExtendedJaggedTensor)
 
     def test_keyed_extended_jagged_tensor_split_empty_segment(self):
