@@ -48,18 +48,19 @@ class TestExtendedJaggedTensor:
         assert torch.equal(ejt.extra, extra)
         assert torch.equal(ejt.lengths(), lengths)
 
-    def test_extended_jagged_tensor_with_offsets(self):
-        """Test ExtendedJaggedTensor with offsets"""
+    def test_extended_jagged_tensor_with_offsets_and_lengths(self):
+        """Test ExtendedJaggedTensor with offsets and lengths"""
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         extra = torch.tensor([1, 1, 2, 2, 3, 3])
+        lengths = torch.tensor([2, 0, 3, 1])
         offsets = torch.tensor([0, 2, 2, 5, 6])
         
-        ejt = ExtendedJaggedTensor(values=values, extra=extra, offsets=offsets)
+        ejt = ExtendedJaggedTensor(values=values, extra=extra, lengths=lengths, offsets=offsets)
         
         assert torch.equal(ejt.values(), values)
         assert torch.equal(ejt.extra, extra)
+        assert torch.equal(ejt.lengths(), lengths)
         assert torch.equal(ejt.offsets(), offsets)
-        assert torch.equal(ejt.lengths(), torch.tensor([2, 0, 3, 1]))
 
 
 class TestKeyedExtendedJaggedTensor:
@@ -97,6 +98,24 @@ class TestKeyedExtendedJaggedTensor:
         assert torch.equal(kejt.extra, extra)
         assert kejt.weights_or_none() is None
         assert torch.equal(kejt.lengths(), lengths)
+
+    def test_keyed_extended_jagged_tensor_with_offsets_and_lengths(self):
+        """Test KeyedExtendedJaggedTensor with offsets and lengths"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        extra = torch.tensor([1, 1, 2, 2, 3, 3])
+        lengths = torch.tensor([2, 0, 3, 1])
+        offsets = torch.tensor([0, 2, 2, 5, 6])
+        
+        kejt = KeyedExtendedJaggedTensor(
+            keys=keys, values=values, extra=extra, lengths=lengths, offsets=offsets
+        )
+        
+        assert kejt.keys() == keys
+        assert torch.equal(kejt.values(), values)
+        assert torch.equal(kejt.extra, extra)
+        assert torch.equal(kejt.lengths(), lengths)
+        assert torch.equal(kejt.offsets(), offsets)
 
     def test_keyed_extended_jagged_tensor_split_extend(self):
         """Test KeyedExtendedJaggedTensor split_extend method"""

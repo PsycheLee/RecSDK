@@ -53,18 +53,19 @@ class TestJaggedTensorWithCount:
         assert jtwc.weights() is None
         assert torch.equal(jtwc.lengths(), lengths)
 
-    def test_jagged_tensor_with_count_offsets(self):
-        """Test JaggedTensorWithCount with offsets"""
+    def test_jagged_tensor_with_count_offsets_and_lengths(self):
+        """Test JaggedTensorWithCount with offsets and lengths"""
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([2, 0, 3, 1])
         offsets = torch.tensor([0, 2, 2, 5, 6])
         
-        jtwc = JaggedTensorWithCount(values=values, counts=counts, offsets=offsets)
+        jtwc = JaggedTensorWithCount(values=values, counts=counts, lengths=lengths, offsets=offsets)
         
         assert torch.equal(jtwc.values(), values)
         assert torch.equal(jtwc.counts, counts)
+        assert torch.equal(jtwc.lengths(), lengths)
         assert torch.equal(jtwc.offsets(), offsets)
-        assert torch.equal(jtwc.lengths(), torch.tensor([2, 0, 3, 1]))
 
 
 class TestKeyedJaggedTensorWithCount:
@@ -103,6 +104,23 @@ class TestKeyedJaggedTensorWithCount:
         assert torch.equal(kjtwc.counts, counts)
         assert kjtwc.weights_or_none() is None
         assert torch.equal(kjtwc.lengths(), lengths)
+    def test_keyed_jagged_tensor_with_count_offsets_and_lengths(self):
+        """Test KeyedJaggedTensorWithCount with offsets and lengths"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([2, 0, 3, 1])
+        offsets = torch.tensor([0, 2, 2, 5, 6])
+        
+        kjtwc = KeyedJaggedTensorWithCount(
+            keys=keys, values=values, counts=counts, lengths=lengths, offsets=offsets
+        )
+        
+        assert kjtwc.keys() == keys
+        assert torch.equal(kjtwc.values(), values)
+        assert torch.equal(kjtwc.counts, counts)
+        assert torch.equal(kjtwc.lengths(), lengths)
+        assert torch.equal(kjtwc.offsets(), offsets)
 
     def test_keyed_jagged_tensor_with_count_from_jt_dict(self):
         """Test KeyedJaggedTensorWithCount from_jt_dict method"""
