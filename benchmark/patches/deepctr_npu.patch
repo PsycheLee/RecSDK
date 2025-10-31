@@ -11,7 +11,7 @@ index 717bd7e..3e7c5c5 100644
  from .activation import activation_layer
  
 diff --git a/deepctr_torch/models/basemodel.py b/deepctr_torch/models/basemodel.py
-index cd36340..59ee0fd 100644
+index cd36340..bfd572a 100644
 --- a/deepctr_torch/models/basemodel.py
 +++ b/deepctr_torch/models/basemodel.py
 @@ -15,6 +15,8 @@ import torch
@@ -27,7 +27,7 @@ index cd36340..59ee0fd 100644
          callbacks.model.stop_training = False
  
          # Train
-+        epochs = os.environ.get("DEEPCTR_EPOCH", "100")
++        epochs = int(os.environ.get("DEEPCTR_EPOCH", "100"))
          print("Train on {0} samples, validate on {1} samples, {2} steps per epoch".format(
              len(train_tensor_data), len(val_y), steps_per_epoch))
          for epoch in range(initial_epoch, epochs):
@@ -39,7 +39,7 @@ index cd36340..59ee0fd 100644
 +                        x = x_train.to(self.device)
                          y = y_train.to(self.device).float()
 +                        dtype = os.environ.get("DEEPCTR_DATA_TYPE", "float32")
-+                        if dtype == "float32:":
++                        if dtype == "float32":
 +                            x = x.float()
 +                        elif dtype == "float16":
 +                            x = x.half()
@@ -57,7 +57,7 @@ index cd36340..59ee0fd 100644
 -                x = x_test[0].to(self.device).float()
 +                x = x_test[0].to(self.device)
 +                dtype = os.environ.get("DEEPCTR_DATA_TYPE", "float32")
-+                if dtype == "float32:":
++                if dtype == "float32":
 +                    x = x.float()
 +                elif dtype == "float16":
 +                    x = x.half()

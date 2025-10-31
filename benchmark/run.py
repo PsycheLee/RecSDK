@@ -27,7 +27,7 @@ def download_and_install(config: dict, repo_url: str, target_dir: Path, commit_i
     if target_dir.exists():
         print(f"目标目录已存在：{target_dir}")
         return True
-    
+
     print(f"正在克隆仓库: {repo_url}")
     try:
         result = subprocess.run(

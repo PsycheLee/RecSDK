@@ -8,7 +8,7 @@
     "profiling_flag": false,
     "compile_flag": false,
     "aclgraph_flag": false,
-    "data_type": "fp32",
+    "data_type": "float32",
     "run_cmd": [
         "pytest",
         "tests/models/AFM_test.py"
