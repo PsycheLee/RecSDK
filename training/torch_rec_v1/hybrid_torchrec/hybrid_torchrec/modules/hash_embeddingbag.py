@@ -216,7 +216,7 @@ def _check_create_table_params(device, is_weighted, tables):
 class HashEmbeddingBagCollection(EmbeddingBagCollectionInterface):
     def __init__(
         self,
-        tables: List[HashEmbeddingBagConfig],
+        tables: List[HashEmbeddingBagConfig | EmbeddingBagConfig],
         is_weighted: bool = False,
         device: Optional[Union[str, torch.device]] = None,
     ) -> None:
