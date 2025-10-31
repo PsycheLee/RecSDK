@@ -339,7 +339,7 @@ TEST_F(CkptDataHandlerTest, SetDatasetForLoadEmb)
     try {
         ckpt.SetDatasetForLoadEmb(CkptDataType::KEY_COUNT_MAP, std::string("test"), tranData, data);
     } catch (runtime_error& e) {
-        LOG_INFO(KEY_PROCESS "success");
+        LOG_INFO(KEY_PROCESS, "success");
     }
 }
 
