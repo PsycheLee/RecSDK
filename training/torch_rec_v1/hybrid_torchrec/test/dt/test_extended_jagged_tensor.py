@@ -49,6 +49,21 @@ class TestExtendedJaggedTensor:
         assert torch.equal(ejt_with_offsets.lengths(), lengths)
         assert torch.equal(ejt_with_offsets.offsets(), offsets)
 
+    def test_extended_jagged_tensor_field_validation(self):
+        """Test ExtendedJaggedTensor field validation"""
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        extra = torch.tensor([1, 1, 2, 2, 3, 3])
+        lengths = torch.tensor([2, 0, 3, 1])
+        
+        # Test with mismatched field tensor size
+        with pytest.raises(ValueError, match="Field '_extra' size must match values size"):
+            ExtendedJaggedTensor(
+                values=values,
+                extra=extra,
+                lengths=lengths,
+                field_tensors={"_extra": torch.tensor([1, 2])}  # Wrong size
+            )
+
 
 class TestKeyedExtendedJaggedTensor:
     """Test KeyedExtendedJaggedTensor class"""
@@ -114,6 +129,34 @@ class TestKeyedExtendedJaggedTensor:
         )
         assert permuted_kejt.keys() == ["feature3", "feature1", "feature2"]
 
+    def test_keyed_extended_jagged_tensor_edge_cases(self):
+        """Test KeyedExtendedJaggedTensor edge cases"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        extra = torch.tensor([1, 1, 2, 2, 3, 3])
+        lengths = torch.tensor([2, 4])
+        
+        kejt = KeyedExtendedJaggedTensor(
+            keys=keys, values=values, extra=extra, lengths=lengths
+        )
+        
+        # Test split with zero segment
+        split_list = []
+        kejt.split_extend([0, 2], KeyedExtendedJaggedTensor)
+        # Just make sure it doesn't crash
+        
+        # Test split with segment equal to keys length
+        split_result = kejt.split_extend([2], KeyedExtendedJaggedTensor)
+        assert len(split_result) == 1
+        assert split_result[0].keys() == keys
+        
+        # Test permute with tensor indices
+        indices_tensor = torch.tensor([1, 0])
+        permuted_kejt = kejt.permute_extend(
+            [1, 0], indices_tensor, KeyedExtendedJaggedTensor
+        )
+        assert permuted_kejt.keys() == ["feature2", "feature1"]
+
     def test_keyed_extended_jagged_tensor_pin_memory_and_construct(self):
         """Test KeyedExtendedJaggedTensor pin_memory and construction from jt_dict"""
         keys = ["feature1", "feature2"]
@@ -167,3 +210,20 @@ class TestKeyedExtendedJaggedTensor:
         assert constructed_kejt.keys() == keys
         assert torch.equal(constructed_kejt.values(), torch.cat(values_list))
         assert constructed_kejt.lengths().numel() > 0
+
+    def test_keyed_extended_jagged_tensor_field_validation(self):
+        """Test KeyedExtendedJaggedTensor field validation"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        extra = torch.tensor([1, 1, 2, 2, 3, 3])
+        lengths = torch.tensor([2, 4])
+        
+        # Test with mismatched field name
+        with pytest.raises(ValueError, match="Field '_extra' not match declared field '_extra'"):
+            KeyedExtendedJaggedTensor(
+                keys=keys,
+                values=values,
+                extra=extra,
+                lengths=lengths,
+                field_tensors={"_wrong_field": extra}
+            )

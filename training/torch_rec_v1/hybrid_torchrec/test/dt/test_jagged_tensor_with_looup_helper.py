@@ -195,8 +195,8 @@ class TestKeyedJaggedTensorWithLookHelper:
             assert pinned_kjtlh.unique_offset.is_pinned()
             assert pinned_kjtlh.unique_inverse.is_pinned()
 
-    def test_keyed_jagged_tensor_with_look_helper_special_splits_and_labels(self):
-        """Test KeyedJaggedTensorWithLookHelper special split methods and label generation"""
+    def test_keyed_jagged_tensor_with_look_helper_edge_cases(self):
+        """Test KeyedJaggedTensorWithLookHelper edge cases"""
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
@@ -238,6 +238,28 @@ class TestKeyedJaggedTensorWithLookHelper:
         assert len(split_list) == 1
         assert isinstance(split_list[0], KeyedJaggedTensorWithLookHelper)
         assert split_list[0].keys() == keys
+
+    def test_keyed_jagged_tensor_with_look_helper_labels_and_not_implemented(self):
+        """Test KeyedJaggedTensorWithLookHelper label generation and NotImplemented methods"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
+        unique_indices = torch.tensor([1, 2, 4, 5])
+        unique_offset = torch.tensor([0, 2, 4])
+        unique_ids = torch.tensor([10, 20, 40, 50])
+        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
+        lengths = torch.tensor([2, 4])
+        
+        kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths
+        )
         
         # Test dist_labels method
         labels = kjtlh.dist_labels()
@@ -261,28 +283,6 @@ class TestKeyedJaggedTensorWithLookHelper:
         assert "lengths" in labels
         assert "values" in labels
         assert "weights" not in labels  # weights is None, so not included
-
-    def test_keyed_jagged_tensor_with_look_helper_not_implemented(self):
-        """Test KeyedJaggedTensorWithLookHelper methods that return NotImplemented"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-        
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
         
         # Test methods that return NotImplemented
         assert kjtlh.from_offsets_sync(

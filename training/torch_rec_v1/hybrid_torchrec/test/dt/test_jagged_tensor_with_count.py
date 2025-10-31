@@ -141,6 +141,27 @@ class TestKeyedJaggedTensorWithCount:
         assert torch.equal(constructed_kjtwc.counts, torch.cat(counts_list))
         assert constructed_kjtwc.lengths().numel() > 0
 
+    def test_keyed_jagged_tensor_with_count_edge_cases(self):
+        """Test KeyedJaggedTensorWithCount edge cases"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([2, 4])
+        
+        kjtwc = KeyedJaggedTensorWithCount(
+            keys=keys, values=values, counts=counts, lengths=lengths
+        )
+        
+        # Test split with zero segment
+        split_list = []
+        kjtwc.split([0, 2])
+        # Just make sure it doesn't crash
+        
+        # Test split with segment equal to keys length
+        split_result = kjtwc.split([2])
+        assert len(split_result) == 1
+        assert split_result[0].keys() == keys
+
     def test_keyed_jagged_tensor_with_count_device_and_labels(self):
         """Test KeyedJaggedTensorWithCount device operations and label generation"""
         keys = ["feature1", "feature2"]
