@@ -105,10 +105,10 @@ TEST_F(EmbeddingDDRTest, TestSaveShouldCreateFileWhenSaveDeltaIsFalse)
 {
     const string tableName = "test1";
     shared_ptr<EmbeddingDDR> table = std::make_shared<EmbeddingDDR>(embInfo_, rankInfo_, 0);
-    int result = ock::ctr::Factory::Create(factory);
+    int result = ock::ctr::Factory::Create(mxrec_factory);
     EXPECT_EQ(result, 0);
     auto embCache = std::shared_ptr<EmbCache::EmbCacheManager>();
-    factory->CreateEmbCacheManager(embCache);
+    mxrec_factory->CreateEmbCacheManager(embCache);
     table->SetEmbCache(embCache);
 
     stringstream savePathTwo;
@@ -130,7 +130,7 @@ TEST_F(EmbeddingDDRTest, TestSaveShouldCreateFileWhenSaveDeltaIsTrue)
 {
     const string tableName = "test1";
     shared_ptr<EmbeddingDDR> table = std::make_shared<EmbeddingDDR>(embInfo_, rankInfo_, 0);
-    factory->CreateEmbCacheManager(table->embCache);
+    mxrec_factory->CreateEmbCacheManager(table->embCache);
 
     stringstream savePathOne;
     savePathOne << "test_ddr/SaveDeltaTrue" << rankInfo_.rankId;
@@ -151,7 +151,7 @@ TEST_F(EmbeddingDDRTest, TestLoadShouldThrowOckErrorWhenEmbCacheNoData)
 {
     const string tableName = "test1";
     shared_ptr<EmbeddingDDR> table = std::make_shared<EmbeddingDDR>(embInfo_, rankInfo_, 0);
-    factory->CreateEmbCacheManager(table->embCache);
+    mxrec_factory->CreateEmbCacheManager(table->embCache);
     stringstream savePathTwo;
     savePathTwo << "test_ddr/SaveDeltaFalse" << rankInfo_.rankId;
 
@@ -389,7 +389,7 @@ TEST_F(EmbeddingDDRTest, TestCapacity)
 TEST_F(EmbeddingDDRTest, TestSyncLatestEmbeddingShouldThrowOckErrorWhenEmbCacheNoData)
 {
     shared_ptr<EmbeddingDDR> table = std::make_shared<EmbeddingDDR>(embInfo_, rankInfo_, 0);
-    factory->CreateEmbCacheManager(table->embCache);
+    mxrec_factory->CreateEmbCacheManager(table->embCache);
     shared_ptr<HDTransfer> hdTransfer = std::make_shared<HDTransfer>();
     table->SetHDTransfer(hdTransfer.get());
     EXPECT_THROW(table->SyncLatestEmbedding(1), std::invalid_argument);
@@ -399,14 +399,14 @@ TEST_F(EmbeddingDDRTest, TestSyncLatestEmbeddingShouldThrowOckErrorWhenEmbCacheN
 TEST_F(EmbeddingDDRTest, TestBackUpTrainStatusShouldThrowError)
 {
     shared_ptr<EmbeddingDDR> table = std::make_shared<EmbeddingDDR>(embInfo_, rankInfo_, 0);
-    factory->CreateEmbCacheManager(table->embCache);
+    mxrec_factory->CreateEmbCacheManager(table->embCache);
     EXPECT_THROW(table->BackUpTrainStatus(), std::runtime_error);
 }
 
 TEST_F(EmbeddingDDRTest, TestRecoverTrainStatusShouldThrowError)
 {
     shared_ptr<EmbeddingDDR> table = std::make_shared<EmbeddingDDR>(embInfo_, rankInfo_, 0);
-    factory->CreateEmbCacheManager(table->embCache);
+    mxrec_factory->CreateEmbCacheManager(table->embCache);
     EXPECT_THROW(table->RecoverTrainStatus(), std::runtime_error);
 }
 
