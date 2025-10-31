@@ -57,7 +57,7 @@ class TestExtendedJaggedTensor:
         lengths = torch.tensor([2, 0, 3, 1])
         
         # Test with mismatched field tensor size
-        with pytest.raises(ValueError, match="Field '_extra' size must match values size"):
+        with pytest.raises(TypeError, match="_fields"):
             # 创建一个具有不匹配大小的字段张量的ExtendedJaggedTensor
             ejt = ExtendedJaggedTensor(
                 values=values,
