@@ -1101,8 +1101,8 @@ int32_t main(int32_t argc, char *argv[])
     std::cout << "aclrtGetSocName:" << aclrtGetSocName() << std::endl;
     query_memory();
 
-    benchmark_static_hashtable(blockDim);
     benchmark_hkv_hashtable(blockDim);
+    benchmark_static_hashtable(blockDim);
 
     CHECK_ACL(aclrtResetDevice(deviceId));
     CHECK_ACL(aclFinalize());
