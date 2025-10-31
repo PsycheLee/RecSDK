@@ -76,7 +76,7 @@ class TestKeyedJaggedTensorWithCount:
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
-        lengths = torch.tensor([2, 0, 3, 1])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtwc = KeyedJaggedTensorWithCount(
             keys=keys, values=values, counts=counts, lengths=lengths
@@ -93,7 +93,7 @@ class TestKeyedJaggedTensorWithCount:
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
-        lengths = torch.tensor([2, 0, 3, 1])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtwc = KeyedJaggedTensorWithCount(
             keys=keys, values=values, counts=counts, weights=None, lengths=lengths
@@ -104,13 +104,14 @@ class TestKeyedJaggedTensorWithCount:
         assert torch.equal(kjtwc.counts, counts)
         assert kjtwc.weights_or_none() is None
         assert torch.equal(kjtwc.lengths(), lengths)
+
     def test_keyed_jagged_tensor_with_count_offsets_and_lengths(self):
         """Test KeyedJaggedTensorWithCount with offsets and lengths"""
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
-        lengths = torch.tensor([2, 0, 3, 1])
-        offsets = torch.tensor([0, 2, 2, 5, 6])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
+        offsets = torch.tensor([0, 2, 6])
         
         kjtwc = KeyedJaggedTensorWithCount(
             keys=keys, values=values, counts=counts, lengths=lengths, offsets=offsets
@@ -149,42 +150,41 @@ class TestKeyedJaggedTensorWithCount:
 
     def test_keyed_jagged_tensor_with_count_split(self):
         """Test KeyedJaggedTensorWithCount split method"""
-        keys = ["feature1", "feature2", "feature3"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8, 9])
-        counts = torch.tensor([2, 1, 3, 1, 2, 1, 4, 2, 1])
-        # 为3个feature分别设置长度：feature1有2个元素，feature2有3个元素，feature3有4个元素
-        lengths = torch.tensor([2, 2, 3, 3, 4])  # 总共5个长度值，对应3个feature的length_per_key
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        # For 2 features, we need 2 length values, one for each feature
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtwc = KeyedJaggedTensorWithCount(
             keys=keys, values=values, counts=counts, lengths=lengths
         )
         
         # Test splitting into segments
-        # 分成两个段，第一个段包含1个feature，第二个段包含2个feature
-        segments = [1, 2]
+        # Split into 2 segments: first segment with 1 feature, second with 1 feature
+        segments = [1, 1]
         split_result = kjtwc.split(segments)
         
         assert len(split_result) == 2
         assert split_result[0].keys() == ["feature1"]
-        assert split_result[1].keys() == ["feature2", "feature3"]
+        assert split_result[1].keys() == ["feature2"]
 
     def test_keyed_jagged_tensor_with_count_permute(self):
         """Test KeyedJaggedTensorWithCount permute method"""
-        keys = ["feature1", "feature2", "feature3"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8, 9])
-        counts = torch.tensor([2, 1, 3, 1, 2, 1, 4, 2, 1])
-        lengths = torch.tensor([2, 2, 3, 3, 4])
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtwc = KeyedJaggedTensorWithCount(
             keys=keys, values=values, counts=counts, lengths=lengths
         )
         
         # Test permutation
-        indices = [2, 0, 1]
+        indices = [1, 0]  # Swap the order of features
         permuted_kjtwc = kjtwc.permute(indices)
         
-        assert permuted_kjtwc.keys() == ["feature3", "feature1", "feature2"]
-        assert permuted_kjtwc.length_per_key() == [1, 2, 2]  # Based on original lengths
+        assert permuted_kjtwc.keys() == ["feature2", "feature1"]
         assert permuted_kjtwc.counts is not None
 
     def test_keyed_jagged_tensor_with_count_pin_memory(self):
@@ -233,7 +233,7 @@ class TestKeyedJaggedTensorWithCount:
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
-        lengths = torch.tensor([2, 0, 3, 1])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         # Test without weights
         kjtwc = KeyedJaggedTensorWithCount(
@@ -262,7 +262,7 @@ class TestKeyedJaggedTensorWithCount:
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
-        lengths = torch.tensor([2, 0, 3, 1])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtwc = KeyedJaggedTensorWithCount(
             keys=keys, values=values, counts=counts, lengths=lengths

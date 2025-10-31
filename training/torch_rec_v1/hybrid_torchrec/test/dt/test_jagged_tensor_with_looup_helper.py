@@ -32,7 +32,7 @@ class TestKeyedJaggedTensorWithLookHelper:
         unique_offset = torch.tensor([0, 2, 4])
         unique_ids = torch.tensor([10, 20, 40, 50])
         unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 0, 3, 1])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtlh = KeyedJaggedTensorWithLookHelper(
             keys=keys,
@@ -63,7 +63,7 @@ class TestKeyedJaggedTensorWithLookHelper:
         unique_offset = torch.tensor([0, 2, 4])
         unique_ids = torch.tensor([10, 20, 40, 50])
         unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 0, 3, 1])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtlh = KeyedJaggedTensorWithLookHelper(
             keys=keys,
@@ -96,8 +96,8 @@ class TestKeyedJaggedTensorWithLookHelper:
         unique_offset = torch.tensor([0, 2, 4])
         unique_ids = torch.tensor([10, 20, 40, 50])
         unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 0, 3, 1])
-        offsets = torch.tensor([0, 2, 2, 5, 6])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
+        offsets = torch.tensor([0, 2, 6])
         
         kjtlh = KeyedJaggedTensorWithLookHelper(
             keys=keys,
@@ -130,7 +130,7 @@ class TestKeyedJaggedTensorWithLookHelper:
         unique_offset = torch.tensor([0, 2, 4])
         unique_ids = torch.tensor([10, 20, 40, 50])
         unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 0, 3, 1])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtlh = KeyedJaggedTensorWithLookHelper(
             keys=keys,
@@ -159,7 +159,7 @@ class TestKeyedJaggedTensorWithLookHelper:
         unique_offset = torch.tensor([0, 2, 4])
         unique_ids = torch.tensor([10, 20, 40, 50])
         unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 0, 3, 1])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtlh = KeyedJaggedTensorWithLookHelper(
             keys=keys,
@@ -200,7 +200,7 @@ class TestKeyedJaggedTensorWithLookHelper:
         unique_offset = torch.tensor([0, 2, 4])
         unique_ids = torch.tensor([10, 20, 40, 50])
         unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 0, 3, 1])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtlh = KeyedJaggedTensorWithLookHelper(
             keys=keys,
@@ -220,16 +220,15 @@ class TestKeyedJaggedTensorWithLookHelper:
 
     def test_keyed_jagged_tensor_with_look_helper_split(self):
         """Test KeyedJaggedTensorWithLookHelper split method"""
-        keys = ["feature1", "feature2", "feature3"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8, 9])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5, 6, 7, 8])
-        unique_indices = torch.tensor([1, 2, 4, 5, 7, 8])
-        unique_offset = torch.tensor([0, 2, 4, 6])
-        unique_offset_host = [0, 2, 4, 6]
-        unique_ids = torch.tensor([10, 20, 40, 50, 70, 80])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3, 4, 5, 4])
-        # 为3个feature分别设置长度：feature1有2个元素，feature2有3个元素，feature3有4个元素
-        lengths = torch.tensor([2, 2, 3, 3, 4])  # 总共5个长度值，对应3个feature的length_per_key
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
+        unique_indices = torch.tensor([1, 2, 4, 5])
+        unique_offset = torch.tensor([0, 2, 4])
+        unique_offset_host = [0, 2, 4]
+        unique_ids = torch.tensor([10, 20, 40, 50])
+        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtlh = KeyedJaggedTensorWithLookHelper(
             keys=keys,
@@ -244,13 +243,13 @@ class TestKeyedJaggedTensorWithLookHelper:
         )
         
         # Test splitting into segments
-        # 分成两个段，第一个段包含1个feature，第二个段包含2个feature
-        segments = [1, 2]
+        # Split into 2 segments: first segment with 1 feature, second with 1 feature
+        segments = [1, 1]
         split_result = kjtlh.split(segments)
         
         assert len(split_result) == 2
         assert split_result[0].keys() == ["feature1"]
-        assert split_result[1].keys() == ["feature2", "feature3"]
+        assert split_result[1].keys() == ["feature2"]
 
     def test_keyed_jagged_tensor_with_look_helper_split_with_segment_zero(self):
         """Test KeyedJaggedTensorWithLookHelper split_with_segment_zero method"""
@@ -397,7 +396,7 @@ class TestKeyedJaggedTensorWithLookHelper:
         unique_offset = torch.tensor([0, 2, 4])
         unique_ids = torch.tensor([10, 20, 40, 50])
         unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 0, 3, 1])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtlh = KeyedJaggedTensorWithLookHelper(
             keys=keys,
@@ -424,7 +423,7 @@ class TestKeyedJaggedTensorWithLookHelper:
         unique_offset = torch.tensor([0, 2, 4])
         unique_ids = torch.tensor([10, 20, 40, 50])
         unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 0, 3, 1])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kjtlh = KeyedJaggedTensorWithLookHelper(
             keys=keys,

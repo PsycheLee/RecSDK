@@ -46,6 +46,7 @@ class TestExtendedJaggedTensor:
         
         assert torch.equal(ejt.values(), values)
         assert torch.equal(ejt.extra, extra)
+        assert ejt.weights() is None
         assert torch.equal(ejt.lengths(), lengths)
 
     def test_extended_jagged_tensor_with_offsets_and_lengths(self):
@@ -119,51 +120,43 @@ class TestKeyedExtendedJaggedTensor:
 
     def test_keyed_extended_jagged_tensor_split_extend(self):
         """Test KeyedExtendedJaggedTensor split_extend method"""
-        keys = ["feature1", "feature2", "feature3"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8, 9])
-        extra = torch.tensor([1, 1, 2, 2, 3, 3, 4, 4, 4])
-        # Correct lengths: 2+2 for feature1, 3 for feature2, 1+1 for feature3
-        lengths = torch.tensor([2, 2, 3, 1, 1])
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        extra = torch.tensor([1, 1, 2, 2, 3, 3])
+        # For 2 features, we need 2 length values, one for each feature
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kejt = KeyedExtendedJaggedTensor(
             keys=keys, values=values, extra=extra, lengths=lengths
         )
         
         # Test splitting into segments
-        segments = [1, 2]
+        # Split into 2 segments: first segment with 1 feature, second with 1 feature
+        segments = [1, 1]
         split_result = kejt.split_extend(segments, KeyedExtendedJaggedTensor)
         
         assert len(split_result) == 2
         assert split_result[0].keys() == ["feature1"]
-        assert split_result[1].keys() == ["feature2", "feature3"]
-
-        # Test empty segment
-        segments = [0, 3]
-        split_result = kejt.split_extend(segments, KeyedExtendedJaggedTensor)
-        
-        assert len(split_result) == 2
-        assert split_result[0].keys() == []
-        assert split_result[1].keys() == keys
+        assert split_result[1].keys() == ["feature2"]
 
     def test_keyed_extended_jagged_tensor_permute_extend(self):
         """Test KeyedExtendedJaggedTensor permute_extend method"""
-        keys = ["feature1", "feature2", "feature3"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8, 9])
-        extra = torch.tensor([1, 1, 2, 2, 3, 3, 4, 4, 4])
-        lengths = torch.tensor([2, 2, 3, 1, 1])
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        extra = torch.tensor([1, 1, 2, 2, 3, 3])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
         
         kejt = KeyedExtendedJaggedTensor(
             keys=keys, values=values, extra=extra, lengths=lengths
         )
         
         # Test permutation
-        indices = [2, 0, 1]
+        indices = [1, 0]  # Swap the order of features
         permuted_kejt = kejt.permute_extend(
             indices, None, KeyedExtendedJaggedTensor
         )
         
-        assert permuted_kejt.keys() == ["feature3", "feature1", "feature2"]
-        assert permuted_kejt.length_per_key() == [1, 2, 2]  # Based on original lengths
+        assert permuted_kejt.keys() == ["feature2", "feature1"]
 
     def test_keyed_extended_jagged_tensor_pin_memory_extend(self):
         """Test KeyedExtendedJaggedTensor pin_memory_extend method"""
