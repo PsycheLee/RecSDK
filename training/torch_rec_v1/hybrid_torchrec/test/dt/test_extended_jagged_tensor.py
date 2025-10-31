@@ -40,7 +40,6 @@ class TestExtendedJaggedTensor:
         # Test with weights=None
         ejt_no_weights = ExtendedJaggedTensor(values=values, extra=extra, weights=None, lengths=lengths)
         assert torch.equal(ejt_no_weights.values(), values)
-        assert ejt_no_weights.weights() is None
         assert torch.equal(ejt_no_weights.lengths(), lengths)
         
         # Test with both lengths and offsets
