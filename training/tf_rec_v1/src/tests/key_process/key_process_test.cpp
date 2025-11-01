@@ -57,7 +57,7 @@ protected:
         ASSERT_EQ(claimed, MPI_THREAD_MULTIPLE);
         MPI_Comm_rank(MPI_COMM_WORLD, &worldRank);
         MPI_Comm_size(MPI_COMM_WORLD, &worldSize);
-        LOG_INFO(KEY_PROCESS, "wordRank: {}, worldSize: {}", worldRank, worldSize);
+        LOG_INFO((std::string(KEY_PROCESS) + "wordRank: {}, worldSize: {}").c_str(), worldRank, worldSize);
         // 初始化rank信息
         rankInfo.rankId = worldRank;
         rankInfo.rankSize = worldSize;
@@ -97,7 +97,8 @@ protected:
                     batch->name = embInfos[i].name;
                     batch->batchId = batchId;
                     batch->channel = channel;
-                    LOG_DEBUG("[{}/{}]" KEY_PROCESS, "PrepareBatch: batchQueueId: {}, {}[{}]{}, sampleSize:{}",
+                    LOG_DEBUG(("[{}/{}]" + std::string(KEY_PROCESS) +
+                             "PrepareBatch: batchQueueId: {}, {}[{}]{}, sampleSize:{}").c_str(),
                               worldRank, worldSize,
                               batchQueueId, batch->name, batch->channel, batch->batchId, batch->sample.size()
                     );
@@ -204,7 +205,7 @@ protected:
         batch->name = batchName;
         batch->batchId = batchId;
         batch->channel = channelId;
-        LOG_INFO(KEY_PROCESS, "test GenExpect: rank {}, batchKeys {}",
+        LOG_INFO((std::string(KEY_PROCESS) + "test GenExpect: rank {}, batchKeys {}").c_str(),
                  worldRank, VectorToString(batch->sample));
 
         return batch;
@@ -409,7 +410,7 @@ TEST_F(KeyProcessTest, HashSplitHelperTest)
     vector<int> expectRestore = { 0, 0, 0, 0, 1, 1, 1, 1, 1, 2 };
     vector<vector<long int>> expectSplitKeys = { { 4, 16 }, { 1, 21, 29 }, { 14, 2 }, { 23, 7 } };
     batch->sample = std::move(batchKeys);
-    LOG_INFO(KEY_PROCESS, "test batch sample: {}", VectorToString(batch->sample));
+    LOG_INFO((std::string(KEY_PROCESS) + "test batch sample: {}").c_str(), VectorToString(batch->sample));
     ASSERT_EQ(process.Initialize(rankInfo, embInfos), true);
     ASSERT_EQ(process.isRunning, true);
     process.rankInfo.rankSize = rankSize;
@@ -750,7 +751,7 @@ TEST_F(KeyProcessTest, HashSplit)
     vector<int> expectRestore = { 0, 0, 0, 0, 1, 1, 1, 1, 1, 2 };
     vector<vector<int>> expectSplitKeys = { { 4, 16 }, { 1, 21, 29 }, { 14, 2 }, { 23, 7 } };
     batch->sample = std::move(batchKeys);
-    LOG_DEBUG(KEY_PROCESS, "batch sample: {}", VectorToString(batch->sample));
+    LOG_DEBUG((std::string(KEY_PROCESS) + "batch sample: {}").c_str(), VectorToString(batch->sample));
     ASSERT_EQ(process.Initialize(rankInfo, embInfos), true);
     ASSERT_EQ(process.isRunning, true);
     process.rankInfo.rankSize = rankSize;
@@ -771,13 +772,13 @@ TEST_F(KeyProcessTest, HashSplitWithFAAE)
     vector<vector<int>> expectSplitKeys = { { 4, 16 }, { 1, 21, 29 }, { 14, 2 }, { 23, 7 } };
     vector <vector<uint32_t>> expectCount = {{1, 1}, {1, 2, 1}, {1, 1}, {1, 1}};
     batch->sample = std::move(batchKeys);
-    LOG_DEBUG(KEY_PROCESS, "batch sample: {}", VectorToString(batch->sample));
+    LOG_DEBUG((std::string(KEY_PROCESS) + "batch sample: {}").c_str(), VectorToString(batch->sample));
     ASSERT_EQ(process.Initialize(rankInfo, embInfos), true);
     ASSERT_EQ(process.isRunning, true);
     process.rankInfo.rankSize = rankSize;
     auto [splitKeys, restore, keyCount] = process.HashSplitWithFAAE(batch, false);
-    LOG_INFO(KEY_PROCESS, "HashSplitWithFAAE， batch splitKeys: {}, keyCount: {}", VectorToString(splitKeys[0]),
-             VectorToString(keyCount[0]));
+    LOG_INFO((std::string(KEY_PROCESS) + "HashSplitWithFAAE， batch splitKeys: {}, keyCount: {}").c_str(),
+             VectorToString(splitKeys[0]), VectorToString(keyCount[0]));
 
     for (unsigned int i = 0; i < splitKeys.size(); ++i) {
         ASSERT_THAT(splitKeys[i], ElementsAreArray(expectSplitKeys[i]));
@@ -797,15 +798,15 @@ TEST_F(KeyProcessTest, PaddingHashSplitWithFAAE)
     vector<vector<int>> expectSplitKeys = { { 4, 16 }, { 1, 21, 29 }, { 14, 2 }, { 23, 7 } };
     vector <vector<uint32_t>> expectCount = {{1, 1}, {1, 2, 1}, {1, 1}, {1, 1}};
     batch->sample = std::move(batchKeys);
-    LOG_DEBUG(KEY_PROCESS, "batch sample: {}", VectorToString(batch->sample));
+    LOG_DEBUG((std::string(KEY_PROCESS) + "batch sample: {}").c_str(), VectorToString(batch->sample));
 
     rankInfo.useStatic = false;
     ASSERT_EQ(process.Initialize(rankInfo, embInfos), true);
     ASSERT_EQ(process.isRunning, true);
     process.rankInfo.rankSize = rankSize;
     auto [splitKeys, restore, keyCount] = process.HashSplitWithFAAE(batch, false);
-    LOG_INFO(KEY_PROCESS, "HashSplitWithFAAE Padding， batch splitKeys: {}, keyCount: {}", VectorToString(splitKeys[0]),
-             VectorToString(keyCount[0]));
+    LOG_INFO((std::string(KEY_PROCESS) + "HashSplitWithFAAE Padding, batch splitKeys: {}, keyCount: {}").c_str(),
+             VectorToString(splitKeys[0]), VectorToString(keyCount[0]));
 
     for (unsigned int i = 0; i < splitKeys.size(); ++i) {
         ASSERT_EQ(splitKeys[i].size(), ALLTOALLVC_ALIGN);
@@ -816,7 +817,7 @@ TEST_F(KeyProcessTest, PaddingHashSplitWithFAAE)
 TEST_F(KeyProcessTest, GetScAll)
 {
     vector<int> keyScLocal(worldSize, worldRank + 1); // 用worldRank+1初始化发送数据量
-    LOG_DEBUG(KEY_PROCESS, "rank {} keyScLocal: {}", worldRank, VectorToString(keyScLocal));
+    LOG_DEBUG((std::string(KEY_PROCESS) + "rank {} keyScLocal: {}").c_str(), worldRank, VectorToString(keyScLocal));
     vector<int> expectScAll(worldSize * worldSize);
     for (unsigned int i = 0; i < expectScAll.size(); ++i) {
         expectScAll[i] = floor(i / worldSize) + 1;
@@ -834,7 +835,7 @@ TEST_F(KeyProcessTest, GetScAll)
 TEST_F(KeyProcessTest, GetScAllForUnique)
 {
     vector<int> keyScLocal(worldSize, worldRank + 1); // 用worldRank+1初始化发送数据量
-    LOG_INFO(KEY_PROCESS, "rank {} keyScLocal: {}", worldRank, VectorToString(keyScLocal));
+    LOG_INFO((std::string(KEY_PROCESS) + "rank {} keyScLocal: {}").c_str(), worldRank, VectorToString(keyScLocal));
     vector<int> expectScAll(worldSize * worldSize);
     for (unsigned int i = 0; i < expectScAll.size(); ++i) {
         expectScAll[i] = floor(i / worldSize) + 1;
@@ -866,7 +867,7 @@ TEST_F(KeyProcessTest, BuildRestoreVec_4cpu)
                                              { 5, 0, 6, 2, 1, 3, 1, 7, 4, 8 },
                                              { 6, 3, 7, 4, 3, 0, 1, 2, 5, 8 } };
     batch->sample = std::move(allBatchKeys[worldRank]);
-    LOG_INFO(KEY_PROCESS, "test BuildRestoreVec: rank {}, batchKeys {}",
+    LOG_INFO((std::string(KEY_PROCESS) + "test BuildRestoreVec: rank {}, batchKeys {}").c_str(),
              worldRank, VectorToString(batch->sample));
     ASSERT_EQ(process.Initialize(rankInfo, embInfos), true);
     ASSERT_EQ(process.isRunning, true);
@@ -936,7 +937,7 @@ TEST_F(KeyProcessTest, Key2Offset)
         tmp.insert(pair<EmbNameT, string>(it->first, MapToString(it->second).c_str()));
     }
 
-    LOG_DEBUG(KEY_PROCESS, "test Key2Offset: lookupKeys: {}, keyOffsetMap: {}",
+    LOG_DEBUG((std::string(KEY_PROCESS) + "test Key2Offset: lookupKeys: {}, keyOffsetMap: {}").c_str(),
               VectorToString(lookupKeys), MapToString(tmp));
     ASSERT_THAT(lookupKeys, ElementsAreArray(expectOffset));
 
@@ -948,7 +949,7 @@ TEST_F(KeyProcessTest, Key2Offset)
     for (auto it = kom2.begin(); it != kom2.end(); ++it) {
         tmp.insert(pair<EmbNameT, string>(it->first, MapToString(it->second).c_str()));
     }
-    LOG_DEBUG(KEY_PROCESS, "test Key2Offset: lookupKeys: {}, keyOffsetMap: {}",
+    LOG_DEBUG((std::string(KEY_PROCESS) + "test Key2Offset: lookupKeys: {}, keyOffsetMap: {}").c_str(),
               VectorToString(lookupKeys2), MapToString(tmp2).c_str());
     ASSERT_THAT(lookupKeys2, ElementsAreArray(expectOffset2));
 }

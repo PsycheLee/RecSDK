@@ -247,8 +247,9 @@ namespace MxRec {
 
             TimeCost enqueueTC;
             EnqueueBatchData(std::vector<int>{batchId, batchQueueId}, timestamp, inputTensor, splits);
-            LOG_DEBUG(KEY_PROCESS, "ReadEmbKeyV2Dynamic read batch cost(ms):{}, elapsed from last(ms):{},"
-                                  " enqueueTC(ms):{}, batch[{}]:{}",
+            LOG_DEBUG((std::string(KEY_PROCESS) +
+                     "ReadEmbKeyV2Dynamic read batch cost(ms):{}, elapsed from last(ms):{}," +
+                      " enqueueTC(ms):{}, batch[{}]:{}").c_str(),
                     tc.ElapsedMS(), g_staticSw.ElapsedMS(), enqueueTC.ElapsedMS(), channelId, batchId);
             g_staticSw = TimeCost();
         }
@@ -445,8 +446,9 @@ namespace MxRec {
 
             TimeCost enqueueTC;
             EnqueueBatchData(batchId, batchQueueId, timestamp, inputTensor);
-            LOG_DEBUG(KEY_PROCESS, "ReadEmbKeyV2Static read batch cost(ms):{}, elapsed from last(ms):{},"
-                                  " enqueueTC(ms):{}, batch[{}]:{}",
+            LOG_DEBUG((std::string(KEY_PROCESS) +
+                     "ReadEmbKeyV2Static read batch cost(ms):{}, elapsed from last(ms):{}," +
+                      " enqueueTC(ms):{}, batch[{}]:{}").c_str(),
                     tc.ElapsedMS(), g_staticSw.ElapsedMS(), enqueueTC.ElapsedMS(), channelId, batchId);
             g_staticSw = TimeCost();
         }
