@@ -93,24 +93,6 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
         self._extra: Optional[torch.Tensor] = extra
         self._fields.append("_extra")
 
-        # 设置字段张量
-        field_tensors = field_tensors or {}
-
-        # 验证字段名是否匹配 _fields
-        for field in field_tensors:
-            if field != self._fields:
-                raise ValueError(f"Field '{field}' not match declared field '{self._fields}'")
-
-        # 动态设置字段属性
-        if self._fields:
-            tensor = field_tensors.get(self._fields, extra)
-            if tensor is not None and values.size() != tensor.size():
-                raise ValueError(
-                    f"Field '{self._fields}' size must match values size, "
-                    f"but got tensor size: {tensor.size()}, values size: {values.size()}"
-                )
-            setattr(self, self._fields, tensor)
-
     @property
     def extra(self) -> Optional[torch.Tensor]:
         return self._extra
