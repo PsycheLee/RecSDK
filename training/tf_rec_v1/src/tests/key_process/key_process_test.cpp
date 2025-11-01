@@ -777,7 +777,7 @@ TEST_F(KeyProcessTest, HashSplitWithFAAE)
     ASSERT_EQ(process.isRunning, true);
     process.rankInfo.rankSize = rankSize;
     auto [splitKeys, restore, keyCount] = process.HashSplitWithFAAE(batch, false);
-    LOG_INFO((std::string(KEY_PROCESS) + "HashSplitWithFAAE， batch splitKeys: {}, keyCount: {}").c_str(),
+    LOG_INFO((std::string(KEY_PROCESS) + "HashSplitWithFAAE, batch splitKeys: {}, keyCount: {}").c_str(),
              VectorToString(splitKeys[0]), VectorToString(keyCount[0]));
 
     for (unsigned int i = 0; i < splitKeys.size(); ++i) {
