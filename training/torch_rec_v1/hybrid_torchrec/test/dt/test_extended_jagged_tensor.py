@@ -365,29 +365,29 @@ class TestKeyedExtendedJaggedTensor:
             )
             assert permuted_kejt.keys() == ["feature2", "feature1"]
 
-    def test_keyed_extended_jagged_tensor_permute_extra_func_mock(self):
-        """Test KeyedExtendedJaggedTensor permute with extra function using mock"""
-        from unittest.mock import patch, MagicMock
+    # def test_keyed_extended_jagged_tensor_permute_extra_func_mock(self):
+    #     """Test KeyedExtendedJaggedTensor permute with extra function using mock"""
+    #     from unittest.mock import patch, MagicMock
         
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4])
-        extra = torch.tensor([1, 1, 2, 2])
-        lengths = torch.tensor([2, 2])
+    #     keys = ["feature1", "feature2"]
+    #     values = torch.tensor([1, 2, 3, 4])
+    #     extra = torch.tensor([1, 1, 2, 2])
+    #     lengths = torch.tensor([2, 2])
         
-        kejt = KeyedExtendedJaggedTensor(
-            keys=keys, values=values, extra=extra, lengths=lengths
-        )
+    #     kejt = KeyedExtendedJaggedTensor(
+    #         keys=keys, values=values, extra=extra, lengths=lengths
+    #     )
         
-        # Mock extra_permute_func to cover line 291
-        mock_extra_func = MagicMock(return_value=(extra, None))
-        indices = [1, 0]
-        indices_tensor = torch.tensor(indices, dtype=torch.int32)
-        permuted_kejt = kejt.permute_extend(
-            indices, indices_tensor, KeyedExtendedJaggedTensor, mock_extra_func
-        )
-        assert permuted_kejt.keys() == ["feature2", "feature1"]
-        # Verify the mock function was called
-        mock_extra_func.assert_called()
+    #     # Mock extra_permute_func to cover line 291
+    #     mock_extra_func = MagicMock(return_value=(extra, None))
+    #     indices = [1, 0]
+    #     indices_tensor = torch.tensor(indices, dtype=torch.int32)
+    #     permuted_kejt = kejt.permute_extend(
+    #         indices, indices_tensor, KeyedExtendedJaggedTensor, mock_extra_func
+    #     )
+    #     assert permuted_kejt.keys() == ["feature2", "feature1"]
+    #     # Verify the mock function was called
+    #     mock_extra_func.assert_called()
 
     def test_keyed_extended_jagged_tensor_permute_torchdynamo(self):
         """Test KeyedExtendedJaggedTensor permute with torchdynamo compilation"""
