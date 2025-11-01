@@ -29,10 +29,10 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
     def __init__(
         self,
         values: torch.Tensor,
+        counts: Optional[torch.Tensor] = None,
         weights: Optional[torch.Tensor] = None,
         lengths: Optional[torch.Tensor] = None,
         offsets: Optional[torch.Tensor] = None,
-        counts: Optional[torch.Tensor] = None,
         # 为兼容重构后的基类添加extra参数
         extra: Optional[torch.Tensor] = None,
     ) -> None:
@@ -69,7 +69,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
         self,
         keys: List[str],
         values: torch.Tensor,
-        extra: Optional[torch.Tensor] = None,
+        counts: Optional[torch.Tensor] = None,
         weights: Optional[torch.Tensor] = None,
         lengths: Optional[torch.Tensor] = None,
         offsets: Optional[torch.Tensor] = None,
@@ -83,8 +83,8 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
         index_per_key: Optional[Dict[str, int]] = None,
         jt_dict: Optional[Dict[str, JaggedTensor]] = None,
         inverse_indices: Optional[Tuple[List[str], torch.Tensor]] = None,
-        # 添加counts参数以提高语义清晰度，但保持与父类的兼容性
-        counts: Optional[torch.Tensor] = None,
+        # 为兼容重构后的基类添加extra参数
+        extra: Optional[torch.Tensor] = None,
     ) -> None:
         # 校验extra和counts不能同时传递
         if extra is not None and counts is not None:
