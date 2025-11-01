@@ -279,7 +279,7 @@ void KeyProcess::KeyProcessTaskWithFastUnique(int channel, int threadId)
         LOG_INFO((std::string(KEY_PROCESS) + "channel: {}, thread: {}, abort run: {}").c_str(),
                  channel, threadId, e.what());
     }
-    LOG_INFO((std::string(KEY_PROCESS) + 
+    LOG_INFO((std::string(KEY_PROCESS) +
             "KeyProcessTaskWithFastUnique exit. rank:{}, channelId:{}, threadId:{}").c_str(),
              rankInfo.rankId, channel, threadId);
 }
@@ -484,7 +484,7 @@ bool KeyProcess::KeyProcessTaskHelperForDp(unique_ptr<EmbBatchT>& batch, int cha
         TimeCost broadcastGlobalDpIdUniqueTC;
         globalDpIdUniqueVec = BroadcastGlobalDpIdUnique(batch, globalDpIdVec, threadId);
         LOG_DEBUG((std::string(KEY_PROCESS) +
-                 "Rank:{}, thread:{}, table name:{}, broadcastGlobalDpIdUniqueTC(ms):{}").c_str(),
+                "Rank:{}, thread:{}, table name:{}, broadcastGlobalDpIdUniqueTC(ms):{}").c_str(),
                  rankInfo.rankId, threadId, batch->name, broadcastGlobalDpIdUniqueTC.ElapsedMS());
     } else {
         // No need to lock.
