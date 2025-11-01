@@ -250,7 +250,7 @@ namespace MxRec {
             LOG_DEBUG((std::string(KEY_PROCESS) +
                     "ReadEmbKeyV2Dynamic read batch cost(ms):{}, elapsed from last(ms):{}, " +
                     "enqueueTC(ms):{}, batch[{}]:{}").c_str(),
-                    tc.ElapsedMS(), g_staticSw.ElapsedMS(), enqueueTC.ElapsedMS(), channelId, batchId);
+                     tc.ElapsedMS(), g_staticSw.ElapsedMS(), enqueueTC.ElapsedMS(), channelId, batchId);
             g_staticSw = TimeCost();
         }
 
@@ -449,7 +449,7 @@ namespace MxRec {
             LOG_DEBUG((std::string(KEY_PROCESS) +
                     "ReadEmbKeyV2Static read batch cost(ms):{}, elapsed from last(ms):{}, " +
                     "enqueueTC(ms):{}, batch[{}]:{}").c_str(),
-                    tc.ElapsedMS(), g_staticSw.ElapsedMS(), enqueueTC.ElapsedMS(), channelId, batchId);
+                     tc.ElapsedMS(), g_staticSw.ElapsedMS(), enqueueTC.ElapsedMS(), channelId, batchId);
             g_staticSw = TimeCost();
         }
 

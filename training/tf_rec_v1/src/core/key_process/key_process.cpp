@@ -485,7 +485,7 @@ bool KeyProcess::KeyProcessTaskHelperForDp(unique_ptr<EmbBatchT>& batch, int cha
         globalDpIdUniqueVec = BroadcastGlobalDpIdUnique(batch, globalDpIdVec, threadId);
         LOG_DEBUG((std::string(KEY_PROCESS) +
                 "Rank:{}, thread:{}, table name:{}, broadcastGlobalDpIdUniqueTC(ms):{}").c_str(),
-                 rankInfo.rankId, threadId, batch->name, broadcastGlobalDpIdUniqueTC.ElapsedMS());
+                rankInfo.rankId, threadId, batch->name, broadcastGlobalDpIdUniqueTC.ElapsedMS());
     } else {
         // No need to lock.
         countRecv = GetCountRecvForDp(batch, threadId, keyCount[rankInfo.rankId], scAll);
