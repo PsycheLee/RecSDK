@@ -154,7 +154,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
     def to(
         self, device: torch.device, non_blocking: bool = False
     ) -> "KeyedJaggedTensorWithCount":
-        return super().to(device, non_blocking, KeyedJaggedTensorWithCount)
+        return self.to_base(device, non_blocking, KeyedJaggedTensorWithCount)
 
     @torch.jit.unused
     def record_stream(self, stream: torch.cuda.streams.Stream) -> None:
