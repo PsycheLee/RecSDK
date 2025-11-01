@@ -249,7 +249,8 @@ class TestKeyedJaggedTensorWithCount:
                 tensors=tensors,
                 variable_stride_per_key=True,
                 num_workers=2,
-                recat=None  # 先测试没有重排的情况
+                recat=None,  # 先测试没有重排的情况
+                stride_per_rank=[2, 3]  # 添加缺失的参数
             )
             assert isinstance(result, KeyedJaggedTensorWithCount)
             assert result.keys() == keys
@@ -302,7 +303,8 @@ class TestKeyedJaggedTensorWithCount:
                 tensors=tensors,
                 variable_stride_per_key=True,
                 num_workers=2,
-                recat=recat
+                recat=recat,
+                stride_per_rank=[2, 3]  # 添加缺失的参数
             )
             assert isinstance(result, KeyedJaggedTensorWithCount)
         except (RuntimeError, NotImplementedError) as e:
@@ -328,7 +330,8 @@ class TestKeyedJaggedTensorWithCount:
                 variable_stride_per_key=True,
                 num_workers=4,  # 增加workers数量以测试stagger逻辑
                 recat=recat,
-                stagger=2
+                stagger=2,
+                stride_per_rank=[2, 3]  # 添加缺失的参数
             )
             assert isinstance(result, KeyedJaggedTensorWithCount)
         except (RuntimeError, NotImplementedError) as e:
