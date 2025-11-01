@@ -18,6 +18,9 @@ from hybrid_torchrec.sparse.extended_jagged_tensor import ExtendedJaggedTensor, 
 
 class JaggedTensorWithTimestamp(ExtendedJaggedTensor):
     """带有时间戳信息的JaggedTensor"""
+    
+    _fields = "_timestamps"
+
     def __init__(
         self,
         values: torch.Tensor,
@@ -41,6 +44,7 @@ class JaggedTensorWithTimestamp(ExtendedJaggedTensor):
             offsets=offsets
         )
         # 和values值对应的时间戳，size需和values相同, 仅在input dist前使用
+        self._timestamps = timestamps
 
     @property
     def timestamps(self) -> Optional[torch.Tensor]:
@@ -49,6 +53,8 @@ class JaggedTensorWithTimestamp(ExtendedJaggedTensor):
 
 class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithTimestamp]):
     """带有时间戳信息的KeyedJaggedTensor"""
+    
+    _fields = "_timestamps"
 
     def __init__(
         self,
@@ -94,6 +100,7 @@ class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithT
             jt_dict=jt_dict,
             inverse_indices=inverse_indices,
         )
+        self._timestamps: Optional[torch.Tensor] = timestamps
 
     @property
     def timestamps(self) -> Optional[torch.Tensor]:
