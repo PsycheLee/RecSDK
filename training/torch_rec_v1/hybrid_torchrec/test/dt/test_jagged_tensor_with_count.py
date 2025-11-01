@@ -56,7 +56,7 @@ class TestJaggedTensorWithCount:
         assert torch.equal(jtwc_with_offsets.offsets(), offsets)
         
         # Test initialization with extra parameter
-        jtwc_extra = JaggedTensorWithCount(values=values, extra=counts, lengths=lengths)
+        jtwc_extra = JaggedTensorWithCount(values=values, counts=counts, lengths=lengths)
         assert torch.equal(jtwc_extra.values(), values)
         assert torch.equal(jtwc_extra.counts, counts)
         assert torch.equal(jtwc_extra.lengths(), lengths)

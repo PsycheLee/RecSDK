@@ -74,7 +74,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
         inverse_indices: Optional[Tuple[List[str], torch.Tensor]] = None,
         extra: Optional[torch.Tensor] = None,
     ) -> None:
-        if extra is not None and timestamps is None:
+        if extra is not None and counts is None:
             counts = extra
             
         super().__init__(
