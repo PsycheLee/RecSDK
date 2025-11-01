@@ -115,7 +115,7 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
         return self._extra
 
     def to_base(
-        self, device: torch.device, non_blocking: bool = False, constructor: Callable[..., KT]
+        self, device: torch.device, constructor: Callable[..., KT], non_blocking: bool = False
     ) -> "KeyedExtendedJaggedTensor":
         weights = self._weights
         lengths = self._lengths
@@ -160,8 +160,9 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
             index_per_key=index_per_key,
             jt_dict=jt_dict,
         )
+
     def to(self, device: torch.device, non_blocking: bool = False) -> "ExtendedJaggedTensor":
-        self.to_base(device, non_blocking, ExtendedJaggedTensor)
+        return self.to_base(device, ExtendedJaggedTensor, non_blocking)
 
     def split_extend(self, segments: List[int], constructor: Callable[..., KT]) -> List[KT]:
         """通用的split方法，子类需要提供构造函数"""
