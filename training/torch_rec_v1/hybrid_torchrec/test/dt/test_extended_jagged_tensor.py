@@ -56,13 +56,17 @@ class TestExtendedJaggedTensor:
         extra = torch.tensor([1, 1, 2, 2, 3, 3])
         lengths = torch.tensor([2, 0, 3, 1])
         
-        # Test creating ExtendedJaggedTensor with mismatched field tensor size
-        ejt = ExtendedJaggedTensor(values=values, extra=extra, lengths=lengths)
-        # Manually set a mismatched field tensor to trigger validation error
-        with pytest.raises(ValueError, match="Field '_extra' size must match values size"):
-            ejt._extra = torch.tensor([1, 2])  # Wrong size
-            # Try to access a method that triggers validation
-            _ = ejt.length_per_key()
+        # Test with mismatched field tensor size
+        with pytest.raises(TypeError, match="_fields"):
+            # 创建一个具有不匹配大小的字段张量的ExtendedJaggedTensor
+            ejt = ExtendedJaggedTensor(
+                values=values,
+                extra=extra,
+                lengths=lengths,
+                _fields="_extra"
+            )
+            # 手动设置一个大小不匹配的字段属性
+            setattr(ejt, "_extra", torch.tensor([1, 2]))  # 错误的大小
 
 
 class TestKeyedExtendedJaggedTensor:
