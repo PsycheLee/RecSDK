@@ -62,7 +62,7 @@ bool KeyProcess::Initialize(const RankInfo& rInfo, const vector<EmbInfo>& eInfos
         InitHotEmbTotCount(info, rInfo);
     }
 
-    LOG_INFO(KEY_PROCESS, "hot emb count info:{}", MapToString(hotEmbTotCount));
+    LOG_INFO((std::string(KEY_PROCESS) + "hot emb count info:{}", MapToString(hotEmbTotCount))).c_str();
     MPI_Group worldGroup;
     MPI_Comm_group(MPI_COMM_WORLD, &worldGroup);
     for (auto& i : comm) {
@@ -80,10 +80,10 @@ bool KeyProcess::Initialize(const RankInfo& rInfo, const vector<EmbInfo>& eInfos
         m_featureAdmitAndEvict.Init(thresholdValues);
     } else {
         m_featureAdmitAndEvict.SetFunctionSwitch(false);
-        LOG_WARN(KEY_PROCESS, "Feature admit-and-evict function is unavailable ...");
+        LOG_WARN((std::string(KEY_PROCESS) + "Feature admit-and-evict function is unavailable ...").c_str();
     }
 
-    LOG_INFO(KEY_PROCESS, "scInfo:{}, localRankSize:{}, rankSize:{}, useStatic:{}", MapToString(scInfo),
+    LOG_INFO((std::string(KEY_PROCESS) + "scInfo:{}, localRankSize:{}, rankSize:{}, useStatic:{}").c_str(), MapToString(scInfo),
              rInfo.localRankSize, rInfo.rankSize, rInfo.useStatic);
 #ifndef GTEST
     Start();
@@ -117,7 +117,7 @@ int KeyProcess::Start()
     };  // for clean code
     int threadNum = GetThreadNumEnv();
     for (int channel = 0; channel < MAX_CHANNEL_NUM; ++channel) {
-        LOG_INFO(KEY_PROCESS, "key process thread num: {}", threadNum);
+        LOG_INFO((std::string(KEY_PROCESS) + "key process thread num: {}").c_str(), threadNum);
         for (int id = 0; id < threadNum; ++id) {
             // use lambda expression initialize thread
             procThreads.emplace_back(std::make_unique<std::thread>(fn, channel, id));
@@ -163,12 +163,12 @@ void KeyProcess::LoadKeyCountMap(KeyCountMemT& loadData)
 void KeyProcess::Destroy()
 {
     isRunning = false;
-    LOG_INFO(KEY_PROCESS, "rankId:{} KeyProcess begin destroy.", rankInfo.rankId);
+    LOG_INFO((std::string(KEY_PROCESS) + "rankId:{} KeyProcess begin destroy.").c_str(), rankInfo.rankId);
     for (auto& i : procThreads) {
         i->join();
     }
     procThreads.clear();
-    LOG_INFO(KEY_PROCESS, "rankId:{} KeyProcess destroy success.", rankInfo.rankId);
+    LOG_INFO((std::string(KEY_PROCESS) + "rankId:{} KeyProcess destroy success.").c_str(), rankInfo.rankId);
 }
 
 /// 每个数据通道的所有数据处理线程上锁
@@ -266,8 +266,8 @@ void KeyProcess::KeyProcessTaskWithFastUnique(int channel, int threadId)
             if (!KeyProcessTaskHelperWithFastUnique(batch, unique, channel, threadId)) {
                 break;
             }
-            LOG_INFO(KEY_PROCESS, "getAndProcessTC(ms):{}, key process with fast unique cost:{},"
-                                 " get data time(ms):{}, batch name:{}, channelId:{}, threadId:{}, batchId:{}",
+            LOG_INFO((std::string(KEY_PROCESS) + "getAndProcessTC(ms):{}, key process with fast unique cost:{},"
+                                 " get data time(ms):{}, batch name:{}, channelId:{}, threadId:{}, batchId:{}").c_str()
                      getAndProcessTC.ElapsedMS(), processDataTime.ElapsedMS(), getBatchTime, batch->name,
                      batch->channel, threadId, batch->batchId);
             int queueIndex = threadId + (MAX_KEY_PROCESS_THREAD * batch->channel);
@@ -276,9 +276,9 @@ void KeyProcess::KeyProcessTaskWithFastUnique(int channel, int threadId)
         }
         unique->UnInitialize();
     } catch (const EndRunExit& e) {
-        LOG_INFO(KEY_PROCESS, "channel: {}, thread: {}, abort run: {}", channel, threadId, e.what());
+        LOG_INFO((std::string(KEY_PROCESS) + "channel: {}, thread: {}, abort run: {}").c_str(), channel, threadId, e.what());
     }
-    LOG_INFO(KEY_PROCESS, "KeyProcessTaskWithFastUnique exit. rank:{} channelId:{}, threadId:{}", rankInfo.rankId,
+    LOG_INFO((std::string(KEY_PROCESS) + "KeyProcessTaskWithFastUnique exit. rank:{} channelId:{}, threadId:{}").c_str(), rankInfo.rankId,
              channel, threadId);
 }
 
@@ -318,9 +318,9 @@ void KeyProcess::KeyProcessTask(int channel, int threadId)
             batchQueue->PutDirty(move(batch));
         }
     } catch (const EndRunExit& e) {
-        LOG_INFO(KEY_PROCESS, "channel: {}, thread: {}, abort run: {}", channel, threadId, e.what());
+        LOG_INFO((std::string(KEY_PROCESS) + "channel: {}, thread: {}, abort run: {}").c_str(), channel, threadId, e.what());
     }
-    LOG_INFO(KEY_PROCESS, "KeyProcessTask exit. rank:{} channelId:{}, threadId:{}", rankInfo.rankId, channel, threadId);
+    LOG_INFO((std::string(KEY_PROCESS) + "KeyProcessTask exit. rank:{} channelId:{}, threadId:{}").c_str(), rankInfo.rankId, channel, threadId);
 }
 
 void KeyProcess::HashSplitHelper(const unique_ptr <EmbBatchT>& batch, vector <KeysT>& splitKeys,
@@ -479,7 +479,7 @@ bool KeyProcess::KeyProcessTaskHelperForDp(unique_ptr<EmbBatchT>& batch, int cha
     if (!featureAdmitAndEvictSwitch) {
         TimeCost broadcastGlobalDpIdUniqueTC;
         globalDpIdUniqueVec = BroadcastGlobalDpIdUnique(batch, globalDpIdVec, threadId);
-        LOG_DEBUG(KEY_PROCESS, "Rank:{}, thread:{}, table name:{}, broadcastGlobalDpIdUniqueTC(ms):{}", rankInfo.rankId,
+        LOG_DEBUG((std::string(KEY_PROCESS) + "Rank:{}, thread:{}, table name:{}, broadcastGlobalDpIdUniqueTC(ms):{}").c_str(), rankInfo.rankId,
                   threadId, batch->name, broadcastGlobalDpIdUniqueTC.ElapsedMS());
     } else {
         // No need to lock.
@@ -705,7 +705,7 @@ KeysT KeyProcess::FeatureAdmitForDp(KeysT& lookupKeys, KeysT& globalDpIdVec)
 void KeyProcess::PushGlobalUniqueTensors(const unique_ptr<vector<Tensor>>& tensors, KeysT& lookupKeys, int channel,
                                          const string& embName)
 {
-    LOG_INFO(KEY_PROCESS, "rank:{}, channel:{}, useSumSameIdGradients:{} ...", rankInfo.rankId, channel,
+    LOG_INFO((std::string(KEY_PROCESS) + "rank:{}, channel:{}, useSumSameIdGradients:{} ...").c_str(), rankInfo.rankId, channel,
              rankInfo.useSumSameIdGradients);
     if (rankInfo.useSumSameIdGradients && channel == TRAIN_CHANNEL_ID) {
         KeysT uniqueKeys;
@@ -726,7 +726,7 @@ void KeyProcess::PushGlobalUniqueTensors(const unique_ptr<vector<Tensor>>& tenso
 void KeyProcess::PushGlobalUniqueTensorsForDp(const unique_ptr<vector<Tensor>>& tensors, KeysT& lookupKeys, int channel,
                                               KeysT& globalDpIdUniqueVec, const string& embName)
 {
-    LOG_INFO(KEY_PROCESS, "Rank:{}, channel:{}, table name:{}, useSumSameIdGradients:{}.", rankInfo.rankId, channel,
+    LOG_INFO((std::string(KEY_PROCESS) + "Rank:{}, channel:{}, table name:{}, useSumSameIdGradients:{}.").c_str(), rankInfo.rankId, channel,
              embName, rankInfo.useSumSameIdGradients);
     // In the DP mode, the second USS is used to align the length of the grad in the allreduce.
     if (channel == TRAIN_CHANNEL_ID) {
@@ -858,8 +858,8 @@ unique_ptr<EmbBatchT> KeyProcess::GetBatchData(int channel, int commId) const
         this_thread::sleep_for(100us);
         if (tc.ElapsedSec() > GET_BATCH_TIMEOUT) {
             if (commId == 0) {
-                LOG_WARN(KEY_PROCESS, "getting batch timeout! 1. check last 'read batch cost' print. "
-                                     "channel[{}] commId[{}]",
+                LOG_WARN((std::string(KEY_PROCESS) + "getting batch timeout! 1. check last 'read batch cost' print. "
+                                     "channel[{}] commId[{}]").c_str()
                          channel, commId);
             }
             this_thread::sleep_for(seconds(1));
@@ -871,7 +871,7 @@ unique_ptr<EmbBatchT> KeyProcess::GetBatchData(int channel, int commId) const
             throw EndRunExit("GetBatchData end run.");
         }
     }
-    LOG_DEBUG(KEY_PROCESS, "channelId:{} threadId:{} batchId:{}, get batch data done, batchName:{}. bs:{} sample:[{}]",
+    LOG_DEBUG((std::string(KEY_PROCESS) + "channelId:{} threadId:{} batchId:{}, get batch data done, batchName:{}. bs:{} sample:[{}]").c_str()
               batch->channel, commId, batch->batchId, batch->name, batch->Size(), batch->UnParse());
     return batch;
 }
@@ -927,8 +927,8 @@ void KeyProcess::ProcessBatchWithFastUnique(const unique_ptr<EmbBatchT>& batch, 
 
     All2All(sc, id, batch, keySendInfo, uniqueInfoOut.all2AllInfo);
 
-    LOG_DEBUG(KEY_PROCESS, "ProcessBatchWithFastUnique get batchId:{}, batchSize:{},"
-                          " channel:{}, name:{}, restore:{}, keyCount:{}",
+    LOG_DEBUG((std::string(KEY_PROCESS) + "ProcessBatchWithFastUnique get batchId:{}, batchSize:{},"
+                          " channel:{}, name:{}, restore:{}, keyCount:{}").c_str()
               batch->batchId, batch->Size(), batch->channel, batch->name, uniqueInfoOut.restore.size(),
               keySendInfo.keyCount.size());
 }
@@ -1043,7 +1043,7 @@ auto KeyProcess::ProcessSplitKeys(const unique_ptr<EmbBatchT>& batch, int id, ve
     -> tuple<KeysT, vector<int>, vector<int>>
 {
     TimeCost processSplitKeysTC;
-    LOG_INFO(KEY_PROCESS, "channelId:{} threadId:{} batchId:{}, ProcessSplitKeys start.", batch->channel, id,
+    LOG_INFO((std::string(KEY_PROCESS) + "channelId:{} threadId:{} batchId:{}, ProcessSplitKeys start.").c_str(), batch->channel, id,
              batch->batchId);
 
     // 使用静态all2all通信：发送或接受量为预置固定值 scInfo[batch->name] = 65536 / rankSize 经验值
@@ -1054,8 +1054,8 @@ auto KeyProcess::ProcessSplitKeys(const unique_ptr<EmbBatchT>& batch, int id, ve
     // Data parallel mode requires allgather on the local key to obtain the global key.
     if (embInfos[batch->name].isDp) {
         auto [keyRecv, scAll, ss] = ProcessGlobalDpId(batch, id, splitKeys[rankInfo.rankId]);
-        LOG_DEBUG(KEY_PROCESS, "channelId:{} threadId:{} batchId:{}, batchName:{}, MPI_Allgatherv finish."
-                              " processSplitKeysTC(ms):{}",
+        LOG_DEBUG((std::string(KEY_PROCESS) + "channelId:{} threadId:{} batchId:{}, batchName:{}, MPI_Allgatherv finish."
+                              " processSplitKeysTC(ms):{}").c_str()
                   batch->channel, id, batch->batchId, batch->name, processSplitKeysTC.ElapsedMS());
         return {keyRecv, scAll, ss};
     }
@@ -1092,8 +1092,8 @@ auto KeyProcess::ProcessSplitKeys(const unique_ptr<EmbBatchT>& batch, int id, ve
     }
     LOG_DEBUG("uniqueAll2AllTC(ms):{}", uniqueAll2AllTC.ElapsedMS());
 
-    LOG_DEBUG(KEY_PROCESS, "channelId:{} threadId:{} batchId:{}, batchName:{}, MPI_Alltoallv finish."
-                          " processSplitKeysTC(ms):{}",
+    LOG_DEBUG((std::string(KEY_PROCESS) + "channelId:{} threadId:{} batchId:{}, batchName:{}, MPI_Alltoallv finish."
+                          " processSplitKeysTC(ms):{}").c_str()
               batch->channel, id, batch->batchId, batch->name, processSplitKeysTC.ElapsedMS());
     return {keyRecv, scAll, ss};
 }
@@ -1487,19 +1487,19 @@ vector<uint64_t> KeyProcess::GetUniqueKeys(const EmbBaseInfo& info, bool& isEos)
         auto endTime = std::chrono::system_clock::now();
         // 判断此时的info.batchId id是否已经过期，即通道已经刷新
         if (info.batchId != hybridMgmtBlock->hybridBatchId[info.channelId]) {
-            LOG_DEBUG(KEY_PROCESS, "Detected that the batch has expired at this time, exiting the loop! {}[{}]:{}",
+            LOG_DEBUG((std::string(KEY_PROCESS) + "Detected that the batch has expired at this time, exiting the loop! {}[{}]:{}").c_str()
                       info.name, info.channelId, info.batchId);
             break;
         }
         if (info.batchId != 0 && info.channelId != 0 && tc.ElapsedSec() > KEY_PROCESS_TIMEOUT) {
-            LOG_WARN(KEY_PROCESS, "getting lookup keys timeout! {}[{}]:{}", info.name, info.channelId, info.batchId);
+            LOG_WARN((std::string(KEY_PROCESS) + "getting lookup keys timeout! {}[{}]:{}").c_str(), info.name, info.channelId, info.batchId);
             break;
         }
         try {
             auto infoVec = GetInfo(uniqueKeysList, info);
             isEos = get<bool>(infoVec);
             if (isEos) {
-                LOG_INFO(KEY_PROCESS, "GetUniqueKeys eos! {}[{}]:{}", info.name, info.channelId, info.batchId);
+                LOG_INFO((std::string(KEY_PROCESS) + "GetUniqueKeys eos! {}[{}]:{}").c_str(), info.name, info.channelId, info.batchId);
                 break;
             }
             ret = get<std::vector<uint64_t>>(infoVec);
@@ -1528,12 +1528,12 @@ std::vector<int32_t> KeyProcess::GetRestoreVecSec(const EmbBaseInfo& info)
         // 判断此时的batch id是否已经过期，即通道已经刷新
         HybridMgmtBlock* hybridMgmtBlock = Singleton<HybridMgmtBlock>::GetInstance();
         if (info.batchId != hybridMgmtBlock->hybridBatchId[info.channelId]) {
-            LOG_DEBUG(KEY_PROCESS, "Detected that the batch has expired at this time, exiting the loop! {}[{}]:{}",
+            LOG_DEBUG((std::string(KEY_PROCESS) + "Detected that the batch has expired at this time, exiting the loop! {}[{}]:{}").c_str()
                       info.name, info.channelId, info.batchId);
             return {};
         }
         if (info.batchId != 0 && info.channelId != 0 && tc.ElapsedSec() > KEY_PROCESS_TIMEOUT) {
-            LOG_WARN(KEY_PROCESS, "getting lookup keys timeout! {}[{}]:{}", info.name, info.channelId, info.batchId);
+            LOG_WARN((std::string(KEY_PROCESS) + "getting lookup keys timeout! {}[{}]:{}").c_str(), info.name, info.channelId, info.batchId);
             return {};
         }
         try {
@@ -1629,12 +1629,12 @@ unique_ptr<vector<Tensor>> KeyProcess::GetInfoVec(const EmbBaseInfo& info, Proce
         // 判断此时的batch id是否已经过期，即通道已经刷新
         HybridMgmtBlock* hybridMgmtBlock = Singleton<HybridMgmtBlock>::GetInstance();
         if (info.batchId != hybridMgmtBlock->hybridBatchId[info.channelId]) {
-            LOG_DEBUG(KEY_PROCESS, "Detected that the batch has expired at this time, exiting the loop! {}[{}]:{}",
+            LOG_DEBUG((std::string(KEY_PROCESS) + "Detected that the batch has expired at this time, exiting the loop! {}[{}]:{}").c_str()
                       info.name, info.channelId, info.batchId);
             break;
         }
         if (info.batchId != 0 && info.channelId != 0 && tc.ElapsedSec() > KEY_PROCESS_TIMEOUT) {
-            LOG_WARN(KEY_PROCESS, "getting lookup keys timeout! {}[{}]:{}", info.name, info.channelId, info.batchId);
+            LOG_WARN((std::string(KEY_PROCESS) + "getting lookup keys timeout! {}[{}]:{}").c_str(), info.name, info.channelId, info.batchId);
             break;
         }
 
@@ -1642,7 +1642,7 @@ unique_ptr<vector<Tensor>> KeyProcess::GetInfoVec(const EmbBaseInfo& info, Proce
             auto infoVec = GetInfo(*list, info);
             isEos = get<bool>(infoVec);
             if (isEos) {
-                LOG_INFO(KEY_PROCESS, "GetInfoVec eos! {}[{}]:{}", info.name, info.channelId, info.batchId);
+                LOG_INFO((std::string(KEY_PROCESS) + "GetInfoVec eos! {}[{}]:{}").c_str(), info.name, info.channelId, info.batchId);
                 break;
             }
             auto it = get<std::list<unique_ptr<vector<Tensor>>>::iterator>(infoVec);
@@ -1717,7 +1717,7 @@ int KeyProcess::GetMaxStep(int channelId) const
 
 void KeyProcess::EvictKeys(const string& embName, const vector<emb_cache_key_t>& keys)  // hbm
 {
-    LOG_INFO(KEY_PROCESS, "hbm funEvictCall: [{}]! keySize:{}", embName, keys.size());
+    LOG_INFO((std::string(KEY_PROCESS) + "hbm funEvictCall: [{}]! keySize:{}").c_str(), embName, keys.size());
     EmbeddingMgmt::Instance()->EvictKeys(embName, keys);
 }
 
