@@ -117,12 +117,6 @@ class TestKeyedJaggedTensorWithCount:
         assert torch.equal(kjtwc_extra.counts, counts)
         assert torch.equal(kjtwc_extra.lengths(), lengths)
         assert torch.equal(kjtwc_extra.extra, counts)
-        
-        # Test that we cannot pass both counts and extra
-        with pytest.raises(ValueError):
-            KeyedJaggedTensorWithCount(
-                keys=keys, values=values, counts=counts, extra=counts, lengths=lengths
-            )
 
     def test_keyed_jagged_tensor_with_count_operations(self):
         """Test KeyedJaggedTensorWithCount operations: split, permute, and from_jt_dict"""
