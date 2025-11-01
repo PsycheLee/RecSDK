@@ -24,10 +24,6 @@ KT = TypeVar('KT', bound='KeyedExtendedJaggedTensor')
 
 class ExtendedJaggedTensor(JaggedTensor):
     """扩展的JaggedTensor基类，用于处理带有额外字段的JaggedTensor"""
-    
-    # 子类需要定义_fields属性，例如_fields = "_counts"
-    _fields: str = ""
-    
     def __init__(
         self,
         values: torch.Tensor,
@@ -38,10 +34,8 @@ class ExtendedJaggedTensor(JaggedTensor):
     ) -> None:
         super().__init__(values, weights, lengths, offsets)
         self._extra = extra
+        self._fields.append("_extra")
         
-        # 动态设置字段属性
-        if self._fields and extra is not None:
-            setattr(self, self._fields, extra)
 
     @property
     def extra(self) -> Optional[torch.Tensor]:
@@ -50,9 +44,6 @@ class ExtendedJaggedTensor(JaggedTensor):
 
 class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
     """扩展的KeyedJaggedTensor基类，用于处理带有额外字段的KeyedJaggedTensor"""
-
-    # 子类需要定义_fields属性，例如_fields = "_counts"
-    _fields: str = ""
 
     def __init__(
         self,
@@ -72,7 +63,6 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
         index_per_key: Optional[Dict[str, int]] = None,
         jt_dict: Optional[Dict[str, JaggedTensor]] = None,
         inverse_indices: Optional[Tuple[List[str], torch.Tensor]] = None,
-        field_tensors: Optional[Dict[str, torch.Tensor]] = None
     ) -> None:
         super().__init__(
             keys,

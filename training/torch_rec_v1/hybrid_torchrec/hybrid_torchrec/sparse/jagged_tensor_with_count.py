@@ -23,9 +23,6 @@ from .extended_jagged_tensor import ExtendedJaggedTensor, KeyedExtendedJaggedTen
 
 class JaggedTensorWithCount(ExtendedJaggedTensor):
     """带有计数信息的JaggedTensor"""
-    
-    _fields = "_counts"
-
     def __init__(
         self,
         values: torch.Tensor,
@@ -50,6 +47,7 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
             offsets=offsets,
         )
         # values中每个ids出现次数，分桶去重时会进行计算，input_dist all2all会做集合通信，post dist input时做count记录
+		self._fields.append("_extra")
 
     @property
     def counts(self) -> Optional[torch.Tensor]:
@@ -58,8 +56,6 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
 
 class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount]):
     """带有计数信息的KeyedJaggedTensor"""
-    
-    _fields = "_counts"
 
     def __init__(
         self,
@@ -103,7 +99,6 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
             index_per_key=index_per_key,
             jt_dict=jt_dict,
             inverse_indices=inverse_indices,
-            field_tensors={"_counts": extra} if extra is not None else {}
         )
 
     @property
