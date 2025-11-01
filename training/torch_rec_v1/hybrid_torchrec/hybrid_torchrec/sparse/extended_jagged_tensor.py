@@ -91,6 +91,7 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
             inverse_indices
         )
         self._extra: Optional[torch.Tensor] = extra
+        self._fields.append("_extra")
 
         # 设置字段张量
         field_tensors = field_tensors or {}

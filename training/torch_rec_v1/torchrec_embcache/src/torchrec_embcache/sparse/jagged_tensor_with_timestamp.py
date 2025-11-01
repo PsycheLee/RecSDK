@@ -28,17 +28,13 @@ class JaggedTensorWithTimestamp(ExtendedJaggedTensor):
         lengths: Optional[torch.Tensor] = None,
         offsets: Optional[torch.Tensor] = None,
         timestamps: Optional[torch.Tensor] = None,
-        # 为兼容重构后的基类添加extra参数
         extra: Optional[torch.Tensor] = None,
     ) -> None:
-        # 校验extra和timestamps不能同时传递
         if extra is not None and timestamps is not None:
             raise ValueError("Cannot specify both 'extra' and 'timestamps' parameters. Please use only one.")
         
-        # 处理来自基类的extra参数
         if extra is not None and timestamps is None:
             timestamps = extra
-        # 如果都没有提供，timestamps保持为None
             
         super().__init__(
             values=values,
@@ -48,7 +44,6 @@ class JaggedTensorWithTimestamp(ExtendedJaggedTensor):
             offsets=offsets
         )
         # 和values值对应的时间戳，size需和values相同, 仅在input dist前使用
-        # 为保持里氏替换原则，不创建自己的属性，直接使用父类的_extra属性
 
     @property
     def timestamps(self) -> Optional[torch.Tensor]:
@@ -81,14 +76,11 @@ class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithT
         # 为兼容重构后的基类添加extra参数
         extra: Optional[torch.Tensor] = None,
     ) -> None:
-        # 校验extra和timestamps不能同时传递
         if extra is not None and timestamps is not None:
             raise ValueError("Cannot specify both 'extra' and 'timestamps' parameters. Please use only one.")
         
-        # 处理来自基类的extra参数
         if extra is not None and timestamps is None:
             timestamps = extra
-        # 如果都没有提供，timestamps保持为None
             
         super().__init__(
             keys=keys,
@@ -106,8 +98,8 @@ class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithT
             index_per_key=index_per_key,
             jt_dict=jt_dict,
             inverse_indices=inverse_indices,
+            field_tensors={"_timestamps": timestamps} if timestamps is not None else {}
         )
-        # 为保持里氏替换原则，不创建自己的属性，直接使用父类的_extra属性
 
     @property
     def timestamps(self) -> Optional[torch.Tensor]:

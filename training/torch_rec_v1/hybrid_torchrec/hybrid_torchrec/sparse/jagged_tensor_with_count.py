@@ -33,14 +33,11 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
         lengths: Optional[torch.Tensor] = None,
         offsets: Optional[torch.Tensor] = None,
         counts: Optional[torch.Tensor] = None,
-        # 为兼容重构后的基类添加extra参数
         extra: Optional[torch.Tensor] = None,
     ) -> None:
-        # 校验extra和counts不能同时传递
         if extra is not None and counts is not None:
             raise ValueError("Cannot specify both 'extra' and 'counts' parameters. Please use only one.")
         
-        # 处理来自基类的extra参数
         if extra is not None and counts is None:
             counts = extra
 
@@ -52,7 +49,7 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
             lengths=lengths,
             offsets=offsets,
         )
-
+        # values中每个ids出现次数，分桶去重时会进行计算，input_dist all2all会做集合通信，post dist input时做count记录
 
     @property
     def counts(self) -> Optional[torch.Tensor]:
@@ -82,17 +79,13 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
         index_per_key: Optional[Dict[str, int]] = None,
         jt_dict: Optional[Dict[str, JaggedTensor]] = None,
         inverse_indices: Optional[Tuple[List[str], torch.Tensor]] = None,
-        # 为兼容重构后的基类添加extra参数
         extra: Optional[torch.Tensor] = None,
     ) -> None:
-        # 校验extra和counts不能同时传递
         if extra is not None and counts is not None:
             raise ValueError("Cannot specify both 'extra' and 'counts' parameters. Please use only one.")
         
-        # 处理counts参数，如果提供则优先使用counts，否则使用extra
         if counts is not None:
             extra = counts
-        # 如果都没有提供，extra保持为None
             
         super().__init__(
             keys=keys,
@@ -112,7 +105,6 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
             inverse_indices=inverse_indices,
             field_tensors={"_counts": extra} if extra is not None else {}
         )
-        # 为保持里氏替换原则，不创建自己的属性，直接使用父类的_extra属性
 
     @property
     def counts(self) -> Optional[torch.Tensor]:
