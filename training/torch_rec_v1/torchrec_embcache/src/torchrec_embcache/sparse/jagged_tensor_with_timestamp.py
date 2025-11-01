@@ -93,7 +93,6 @@ class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithT
             index_per_key=index_per_key,
             jt_dict=jt_dict,
             inverse_indices=inverse_indices,
-            field_tensors={"_timestamps": timestamps} if timestamps is not None else {}
         )
 
     @property
