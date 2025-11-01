@@ -72,7 +72,13 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
         index_per_key: Optional[Dict[str, int]] = None,
         jt_dict: Optional[Dict[str, JaggedTensor]] = None,
         inverse_indices: Optional[Tuple[List[str], torch.Tensor]] = None,
+        # 添加counts参数以提高语义清晰度，但保持与父类的兼容性
+        counts: Optional[torch.Tensor] = None,
     ) -> None:
+        # 处理counts参数，如果提供则优先使用counts，否则使用extra
+        if counts is not None:
+            extra = counts
+            
         super().__init__(
             keys=keys,
             values=values,
@@ -115,9 +121,6 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
             KeyedJaggedTensorWithCount,
             lambda jt: jt.counts
         )
-
-    def split(self, segments: List[int]) -> List["KeyedJaggedTensorWithCount"]:
-        return self.split_extend(segments, KeyedJaggedTensorWithCount)
 
     def permute(
         self, indices: List[int], indices_tensor: Optional[torch.Tensor] = None

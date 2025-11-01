@@ -73,6 +73,7 @@ class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithT
         # 处理来自基类的extra参数
         if extra is not None and timestamps is None:
             timestamps = extra
+        # 如果都没有提供，timestamps保持为None
             
         super().__init__(
             keys=keys,
@@ -118,9 +119,6 @@ class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithT
             KeyedJaggedTensorWithTimestamp,
             lambda jt: jt.timestamps
         )
-
-    def split(self, segments: List[int]) -> List["KeyedJaggedTensorWithTimestamp"]:
-        return self.split_extend(segments, KeyedJaggedTensorWithTimestamp)
 
     def permute(
         self, indices: List[int], indices_tensor: Optional[torch.Tensor] = None
