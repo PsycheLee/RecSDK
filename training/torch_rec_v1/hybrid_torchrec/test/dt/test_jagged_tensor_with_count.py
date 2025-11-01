@@ -33,7 +33,7 @@ class TestJaggedTensorWithCount:
         offsets = torch.tensor([0, 2, 2, 5, 6])
         
         # Test basic initialization
-        jtwc_basic = JaggedTensorWithCount(values=values, extra=counts, lengths=lengths)
+        jtwc_basic = JaggedTensorWithCount(values=values, counts=counts, lengths=lengths)
         assert torch.equal(jtwc_basic.values(), values)
         assert torch.equal(jtwc_basic.counts, counts)
         assert torch.equal(jtwc_basic.lengths(), lengths)
@@ -41,7 +41,7 @@ class TestJaggedTensorWithCount:
         
         # Test with weights=None
         jtwc_no_weights = JaggedTensorWithCount(
-            values=values, extra=counts, weights=None, lengths=lengths
+            values=values, counts=counts, weights=None, lengths=lengths
         )
         assert torch.equal(jtwc_no_weights.values(), values)
         assert torch.equal(jtwc_no_weights.counts, counts)
@@ -49,11 +49,22 @@ class TestJaggedTensorWithCount:
         # weights()方法可能不存在或行为不同，我们只验证对象能正常创建
         
         # Test with both lengths and offsets
-        jtwc_with_offsets = JaggedTensorWithCount(values=values, extra=counts, lengths=lengths, offsets=offsets)
+        jtwc_with_offsets = JaggedTensorWithCount(values=values, counts=counts, lengths=lengths, offsets=offsets)
         assert torch.equal(jtwc_with_offsets.values(), values)
         assert torch.equal(jtwc_with_offsets.counts, counts)
         assert torch.equal(jtwc_with_offsets.lengths(), lengths)
         assert torch.equal(jtwc_with_offsets.offsets(), offsets)
+        
+        # Test initialization with extra parameter
+        jtwc_extra = JaggedTensorWithCount(values=values, extra=counts, lengths=lengths)
+        assert torch.equal(jtwc_extra.values(), values)
+        assert torch.equal(jtwc_extra.counts, counts)
+        assert torch.equal(jtwc_extra.lengths(), lengths)
+        assert torch.equal(jtwc_extra.extra, counts)
+        
+        # Test that we cannot pass both counts and extra
+        with pytest.raises(ValueError):
+            JaggedTensorWithCount(values=values, counts=counts, extra=counts, lengths=lengths)
 
 
 class TestKeyedJaggedTensorWithCount:
@@ -69,7 +80,7 @@ class TestKeyedJaggedTensorWithCount:
         
         # Test basic initialization
         kjtwc_basic = KeyedJaggedTensorWithCount(
-            keys=keys, values=values, extra=counts, lengths=lengths
+            keys=keys, values=values, counts=counts, lengths=lengths
         )
         assert kjtwc_basic.keys() == keys
         assert torch.equal(kjtwc_basic.values(), values)
@@ -79,7 +90,7 @@ class TestKeyedJaggedTensorWithCount:
         
         # Test with weights=None
         kjtwc_no_weights = KeyedJaggedTensorWithCount(
-            keys=keys, values=values, extra=counts, weights=None, lengths=lengths
+            keys=keys, values=values, counts=counts, weights=None, lengths=lengths
         )
         assert kjtwc_no_weights.keys() == keys
         assert torch.equal(kjtwc_no_weights.values(), values)
@@ -89,13 +100,29 @@ class TestKeyedJaggedTensorWithCount:
         
         # Test with both lengths and offsets
         kjtwc_with_offsets = KeyedJaggedTensorWithCount(
-            keys=keys, values=values, extra=counts, lengths=lengths, offsets=offsets
+            keys=keys, values=values, counts=counts, lengths=lengths, offsets=offsets
         )
         assert kjtwc_with_offsets.keys() == keys
         assert torch.equal(kjtwc_with_offsets.values(), values)
         assert torch.equal(kjtwc_with_offsets.counts, counts)
         assert torch.equal(kjtwc_with_offsets.lengths(), lengths)
         assert torch.equal(kjtwc_with_offsets.offsets(), offsets)
+        
+        # Test initialization with extra parameter
+        kjtwc_extra = KeyedJaggedTensorWithCount(
+            keys=keys, values=values, extra=counts, lengths=lengths
+        )
+        assert kjtwc_extra.keys() == keys
+        assert torch.equal(kjtwc_extra.values(), values)
+        assert torch.equal(kjtwc_extra.counts, counts)
+        assert torch.equal(kjtwc_extra.lengths(), lengths)
+        assert torch.equal(kjtwc_extra.extra, counts)
+        
+        # Test that we cannot pass both counts and extra
+        with pytest.raises(ValueError):
+            KeyedJaggedTensorWithCount(
+                keys=keys, values=values, counts=counts, extra=counts, lengths=lengths
+            )
 
     def test_keyed_jagged_tensor_with_count_operations(self):
         """Test KeyedJaggedTensorWithCount operations: split, permute, and from_jt_dict"""
@@ -105,7 +132,7 @@ class TestKeyedJaggedTensorWithCount:
         lengths = torch.tensor([2, 3, 4])  # Each feature has different number of values
         
         kjtwc = KeyedJaggedTensorWithCount(
-            keys=keys, values=values, extra=counts, lengths=lengths
+            keys=keys, values=values, counts=counts, lengths=lengths
         )
         
         # Test split method
@@ -130,7 +157,7 @@ class TestKeyedJaggedTensorWithCount:
         for i, key in enumerate(keys[:2]):  # Only first 2 features
             jt = JaggedTensorWithCount(
                 values=values_list[i],
-                extra=counts_list[i],
+                counts=counts_list[i],
                 lengths=lengths_list[i]
             )
             jt_dict[key] = jt
@@ -149,7 +176,7 @@ class TestKeyedJaggedTensorWithCount:
         lengths = torch.tensor([2, 4])
         
         kjtwc = KeyedJaggedTensorWithCount(
-            keys=keys, values=values, extra=counts, lengths=lengths
+            keys=keys, values=values, counts=counts, lengths=lengths
         )
         
         # Test split with zero segment
@@ -170,7 +197,7 @@ class TestKeyedJaggedTensorWithCount:
         lengths = torch.tensor([2, 4])
         
         kjtwc = KeyedJaggedTensorWithCount(
-            keys=keys, values=values, extra=counts, lengths=lengths
+            keys=keys, values=values, counts=counts, lengths=lengths
         )
         
         # Test to method (device operations)
@@ -195,7 +222,7 @@ class TestKeyedJaggedTensorWithCount:
         
         # Test with weights=None
         kjtwc_with_weights = KeyedJaggedTensorWithCount(
-            keys=keys, values=values, extra=counts, weights=None, lengths=lengths
+            keys=keys, values=values, counts=counts, weights=None, lengths=lengths
         )
         labels = kjtwc_with_weights.dist_labels()
         assert "lengths" in labels
