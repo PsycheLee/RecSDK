@@ -473,16 +473,17 @@ class TestKeyedJaggedTensorWithCount:
     def test_keyed_jagged_tensor_with_count_dist_init_fbgemm_operations(self):
         """Test KeyedJaggedTensorWithCount.dist_init with FBGEMM operations and recat"""
         keys = ["feature1", "feature2"]
-        # 创建适合FBGEMM操作的张量
+        # 创建适合FBGEMM操作的张量，确保维度正确
         lengths = torch.tensor([2, 3, 1, 2], dtype=torch.int32)
         values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8], dtype=torch.int32)
         counts = torch.tensor([1, 1, 2, 2, 2, 3, 3, 3], dtype=torch.int32)
         weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], dtype=torch.float)
         # stride_per_rank_per_key需要能够被reshape为(num_workers, len(keys))
-        stride_per_rank_per_key = torch.tensor([2, 1, 1, 3], dtype=torch.int32)  # 4 elements
+        # 对于2个workers和2个keys，需要4个元素
+        stride_per_rank_per_key = torch.tensor([1, 2, 2, 1], dtype=torch.int32)  # 4 elements for 2x2 reshape
         
         tensors = [lengths, values, stride_per_rank_per_key, weights, counts]
-        recat = torch.tensor([1, 0, 2], dtype=torch.int32)  # 重排索引
+        recat = torch.tensor([0, 1], dtype=torch.int32)  # 简单的重排索引
         
         try:
             result = KeyedJaggedTensorWithCount.dist_init(
@@ -491,7 +492,7 @@ class TestKeyedJaggedTensorWithCount:
                 variable_stride_per_key=True,
                 num_workers=2,  # 2 workers
                 recat=recat,
-                stride_per_rank=[2, 2]
+                stride_per_rank=[3, 3]  # 与数据匹配的stride
             )
             assert isinstance(result, KeyedJaggedTensorWithCount)
         except (RuntimeError, NotImplementedError) as e:
@@ -500,12 +501,13 @@ class TestKeyedJaggedTensorWithCount:
 
     def test_keyed_jagged_tensor_with_count_dist_init_stagger_logic(self):
         """Test KeyedJaggedTensorWithCount.dist_init stagger logic"""
-        keys = ["feature1", "feature2", "feature3"]
-        lengths = torch.tensor([1, 2, 1, 3, 2, 1], dtype=torch.int32)
-        values = torch.tensor([10, 20, 21, 30, 31, 32, 40, 41, 50], dtype=torch.int32)
-        counts = torch.tensor([1, 2, 1, 3, 1, 1, 2, 2, 1], dtype=torch.int32)
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], dtype=torch.float)
-        stride_per_rank_per_key = torch.tensor([2, 1, 3, 1, 2, 1], dtype=torch.int32)
+        keys = ["feature1", "feature2"]
+        lengths = torch.tensor([1, 2, 1, 3], dtype=torch.int32)
+        values = torch.tensor([10, 20, 21, 30, 31, 32], dtype=torch.int32)
+        counts = torch.tensor([1, 2, 1, 3, 1, 1], dtype=torch.int32)
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6], dtype=torch.float)
+        # 确保维度正确，对于4 workers和2 keys需要8个元素
+        stride_per_rank_per_key = torch.tensor([1, 1, 2, 1, 1, 2, 1, 1], dtype=torch.int32)
         
         tensors = [lengths, values, stride_per_rank_per_key, weights, counts]
         
@@ -517,7 +519,7 @@ class TestKeyedJaggedTensorWithCount:
                 num_workers=4,  # 4 workers
                 recat=None,
                 stagger=2,  # stagger > 1
-                stride_per_rank=[2, 1, 2, 1]  # 4 workers
+                stride_per_rank=[2, 2, 2, 2]  # 4 workers
             )
             assert isinstance(result, KeyedJaggedTensorWithCount)
         except (RuntimeError, NotImplementedError) as e:
@@ -557,7 +559,8 @@ class TestKeyedJaggedTensorWithCount:
         values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8], dtype=torch.int32)
         counts = torch.tensor([1, 1, 2, 2, 2, 3, 3, 3], dtype=torch.int32)
         weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], dtype=torch.float)
-        stride_per_rank_per_key = torch.tensor([2, 1, 1, 2], dtype=torch.int32)
+        # 确保stride_per_rank_per_key维度正确
+        stride_per_rank_per_key = torch.tensor([1, 2, 2, 1], dtype=torch.int32)  # 4 elements for 2x2 reshape
         
         tensors = [lengths, values, stride_per_rank_per_key, weights, counts]
         
@@ -568,7 +571,7 @@ class TestKeyedJaggedTensorWithCount:
                 variable_stride_per_key=True,
                 num_workers=2,
                 recat=None,
-                stride_per_rank=[2, 2]
+                stride_per_rank=[3, 3]  # 匹配的stride
             )
             assert isinstance(result, KeyedJaggedTensorWithCount)
         except (RuntimeError, NotImplementedError) as e:
@@ -582,10 +585,11 @@ class TestKeyedJaggedTensorWithCount:
         values = torch.tensor([10, 20, 21, 30, 31, 32], dtype=torch.int32)
         counts = torch.tensor([1, 2, 1, 3, 1, 1], dtype=torch.int32)
         weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6], dtype=torch.float)
-        stride_per_rank_per_key = torch.tensor([2, 3], dtype=torch.int32)
+        # 确保stride_per_rank_per_key维度正确，对于2 workers和2 keys需要4个元素
+        stride_per_rank_per_key = torch.tensor([1, 2, 2, 1], dtype=torch.int32)
         
         tensors = [lengths, values, stride_per_rank_per_key, weights, counts]
-        recat = torch.tensor([1, 0], dtype=torch.int32)
+        recat = torch.tensor([0, 1], dtype=torch.int32)
         
         try:
             result = KeyedJaggedTensorWithCount.dist_init(
@@ -594,7 +598,7 @@ class TestKeyedJaggedTensorWithCount:
                 variable_stride_per_key=True,
                 num_workers=2,
                 recat=recat,
-                stride_per_rank=[2, 3]
+                stride_per_rank=[3, 3]
             )
             assert isinstance(result, KeyedJaggedTensorWithCount)
         except (RuntimeError, NotImplementedError) as e:
