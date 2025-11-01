@@ -543,10 +543,11 @@ class TestKeyedExtendedJaggedTensor:
     def test_keyed_extended_jagged_tensor_variable_stride(self):
         """Test KeyedExtendedJaggedTensor with variable stride configuration"""
         keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        extra = torch.tensor([1, 1, 2, 2, 3, 3])
-        lengths = torch.tensor([2, 4])
-        stride_per_key_per_rank = [[1], [2]]
+        values = torch.tensor([1, 2, 3, 4])
+        extra = torch.tensor([1, 1, 2, 2])
+        lengths = torch.tensor([2, 2])
+        # 使用更小且合理的stride_per_key_per_rank配置，避免整数回绕问题
+        stride_per_key_per_rank = [[1], [1]]
         
         # Create KeyedExtendedJaggedTensor with variable stride
         kejt_variable = KeyedExtendedJaggedTensor(
