@@ -105,7 +105,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
             inverse_indices=inverse_indices,
             field_tensors={"_counts": counts} if counts is not None else {}
         )
-        self._counts: Optional[torch.Tensor] = counts
+        self._counts: Optional[torch.Tensor] = extra
 
     @property
     def counts(self) -> Optional[torch.Tensor]:
@@ -132,6 +132,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
 
     def split(self, segments: List[int]) -> List["KeyedJaggedTensorWithCount"]:
         return self.split_extend(segments, KeyedJaggedTensorWithCount)
+
     def permute(
         self, indices: List[int], indices_tensor: Optional[torch.Tensor] = None
     ) -> "KeyedJaggedTensorWithCount":
@@ -153,8 +154,8 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
     @torch.jit.unused
     def record_stream(self, stream: torch.cuda.streams.Stream) -> None:
         super().record_stream(stream)
-        if self._extra is not None:
-            self._extra.record_stream(stream)
+        if self._counts is not None:
+            self._counts.record_stream(stream)
 
     def to_dict(self) -> Dict[str, JaggedTensor]:
         # invoke base class's method, and will discard timestamp data.
@@ -166,7 +167,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
             labels.append("strides")
         if self.weights_or_none() is not None:
             labels.append("weights")
-        if self._extra is not None:
+        if self._counts is not None:
             labels.append("counts")
         return labels
 
@@ -178,7 +179,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
             splits.append(key_splits)
         if self.weights_or_none() is not None:
             splits.append(length_per_split)
-        if self._extra is not None:
+        if self._counts is not None:
             splits.append(length_per_split)
         return splits
 
@@ -189,8 +190,8 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
             tensors.append(strides)
         if self.weights_or_none() is not None:
             tensors.append(self.weights())
-        if self._extra is not None:
-            tensors.append(self._extra)
+        if self._counts is not None:
+            tensors.append(self._counts)
         return tensors
 
     @staticmethod

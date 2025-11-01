@@ -28,14 +28,7 @@ class JaggedTensorWithTimestamp(ExtendedJaggedTensor):
         lengths: Optional[torch.Tensor] = None,
         offsets: Optional[torch.Tensor] = None,
         timestamps: Optional[torch.Tensor] = None,
-        extra: Optional[torch.Tensor] = None,
     ) -> None:
-        if extra is not None and timestamps is not None:
-            raise ValueError("Cannot specify both 'extra' and 'timestamps' parameters. Please use only one.")
-        
-        if extra is not None and timestamps is None:
-            timestamps = extra
-            
         super().__init__(
             values=values,
             extra=timestamps,
