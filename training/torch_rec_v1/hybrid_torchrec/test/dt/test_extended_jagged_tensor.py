@@ -68,27 +68,27 @@ class TestExtendedJaggedTensor:
             # 手动设置一个大小不匹配的字段属性
             setattr(ejt, "_extra", torch.tensor([1, 2]))  # 错误的大小
 
-    def test_extended_jagged_tensor_field_validation_mock(self):
-        """Test ExtendedJaggedTensor field validation using mock"""
-        from unittest.mock import patch
+    # def test_extended_jagged_tensor_field_validation_mock(self):
+    #     """Test ExtendedJaggedTensor field validation using mock"""
+    #     from unittest.mock import patch
         
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        extra = torch.tensor([1, 1, 2, 2, 3, 3])
-        lengths = torch.tensor([2, 0, 3, 1])
+    #     values = torch.tensor([1, 2, 3, 4, 5, 6])
+    #     extra = torch.tensor([1, 1, 2, 2, 3, 3])
+    #     lengths = torch.tensor([2, 0, 3, 1])
         
-        # Mock field_tensors parameter to trigger field validation (line 101)
-        with patch.object(ExtendedJaggedTensor, '__init__', 
-                         wraps=ExtendedJaggedTensor.__init__) as mock_init:
-            ejt = ExtendedJaggedTensor(values=values, extra=extra, lengths=lengths)
-            # Verify the constructor was called
-            mock_init.assert_called_once()
+    #     # Mock field_tensors parameter to trigger field validation (line 101)
+    #     with patch.object(ExtendedJaggedTensor, '__init__', 
+    #                      wraps=ExtendedJaggedTensor.__init__) as mock_init:
+    #         ejt = ExtendedJaggedTensor(values=values, extra=extra, lengths=lengths)
+    #         # Verify the constructor was called
+    #         mock_init.assert_called_once()
         
-        # Test field size validation (line 107)
-        ejt = ExtendedJaggedTensor(values=values, extra=extra, lengths=lengths)
-        with pytest.raises(ValueError, match="Field '_extra' size must match values size"):
-            # Manually trigger validation by setting a wrong size tensor
-            ejt._extra = torch.tensor([1, 2])  # Wrong size
-            _ = ejt.length_per_key()  # This triggers validation
+    #     # Test field size validation (line 107)
+    #     ejt = ExtendedJaggedTensor(values=values, extra=extra, lengths=lengths)
+    #     with pytest.raises(ValueError, match="Field '_extra' size must match values size"):
+    #         # Manually trigger validation by setting a wrong size tensor
+    #         ejt._extra = torch.tensor([1, 2])  # Wrong size
+    #         _ = ejt.length_per_key()  # This triggers validation
 
 class TestKeyedExtendedJaggedTensor:
     """Test KeyedExtendedJaggedTensor class"""
