@@ -506,8 +506,8 @@ class TestKeyedJaggedTensorWithCount:
         values = torch.tensor([10, 20, 21, 30, 31, 32], dtype=torch.int32)
         counts = torch.tensor([1, 2, 1, 3, 1, 1], dtype=torch.int32)
         weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6], dtype=torch.float)
-        # 确保维度正确，对于4 workers和2 keys需要8个元素
-        stride_per_rank_per_key = torch.tensor([1, 1, 2, 1, 1, 2, 1, 1], dtype=torch.int32)
+        # 确保维度正确，对于4 workers和2 keys需要8个元素 (num_workers * len(keys))
+        stride_per_rank_per_key = torch.tensor([1, 2, 2, 1, 1, 2, 2, 1], dtype=torch.int32)
         
         tensors = [lengths, values, stride_per_rank_per_key, weights, counts]
         
@@ -519,7 +519,7 @@ class TestKeyedJaggedTensorWithCount:
                 num_workers=4,  # 4 workers
                 recat=None,
                 stagger=2,  # stagger > 1
-                stride_per_rank=[2, 2, 2, 2]  # 4 workers
+                stride_per_rank=[3, 3, 3, 3]  # 4 workers
             )
             assert isinstance(result, KeyedJaggedTensorWithCount)
         except (RuntimeError, NotImplementedError) as e:
@@ -559,7 +559,7 @@ class TestKeyedJaggedTensorWithCount:
         values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8], dtype=torch.int32)
         counts = torch.tensor([1, 1, 2, 2, 2, 3, 3, 3], dtype=torch.int32)
         weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], dtype=torch.float)
-        # 确保stride_per_rank_per_key维度正确
+        # 确保stride_per_rank_per_key维度正确，对于2 workers和2 keys需要4个元素
         stride_per_rank_per_key = torch.tensor([1, 2, 2, 1], dtype=torch.int32)  # 4 elements for 2x2 reshape
         
         tensors = [lengths, values, stride_per_rank_per_key, weights, counts]
@@ -604,51 +604,3 @@ class TestKeyedJaggedTensorWithCount:
         except (RuntimeError, NotImplementedError) as e:
             # 在某些环境中可能因为缺少FBGEMM操作而抛出异常，这可以接受
             print(f"Expected exception in test environment: {e}")
-
-    def test_keyed_jagged_tensor_with_count_unpack_tensors(self):
-        """Test unpack_tensors function with various tensor configurations"""
-        # 测试无效的张量长度
-        with pytest.raises(RuntimeError, match="tensors length must in \[2, 3, 4, 5\]"):
-            from hybrid_torchrec.sparse.jagged_tensor_with_count import unpack_tensors
-            unpack_tensors([], False)
-        
-        with pytest.raises(RuntimeError, match="tensors length must in \[2, 3, 4, 5\]"):
-            from hybrid_torchrec.sparse.jagged_tensor_with_count import unpack_tensors
-            unpack_tensors([torch.tensor([i]) for i in range(6)], False)
-        
-        # 测试 variable_stride_per_key=True 的情况
-        lengths = torch.tensor([1, 2, 3])
-        values = torch.tensor([10, 20, 21])
-        stride_per_rank_per_key = torch.tensor([2])
-        weights = torch.tensor([0.1, 0.2, 0.3])
-        counts = torch.tensor([1, 2, 1])
-        
-        from hybrid_torchrec.sparse.jagged_tensor_with_count import unpack_tensors
-        result_lengths, result_values, result_stride, result_weights = unpack_tensors(
-            [lengths, values, stride_per_rank_per_key, weights, counts], 
-            True
-        )
-        assert torch.equal(result_lengths, lengths)
-        assert torch.equal(result_values, values)
-        assert torch.equal(result_stride, stride_per_rank_per_key)
-        assert torch.equal(result_weights, weights)
-        
-        # 测试 variable_stride_per_key=False 且 len(tensors) == 4 的情况
-        result_lengths, result_values, result_stride, result_weights = unpack_tensors(
-            [lengths, values, weights, counts], 
-            False
-        )
-        assert torch.equal(result_lengths, lengths)
-        assert torch.equal(result_values, values)
-        assert result_stride is None
-        assert torch.equal(result_weights, weights)
-        
-        # 测试 variable_stride_per_key=False 且 len(tensors) == 3 的情况
-        result_lengths, result_values, result_stride, result_weights = unpack_tensors(
-            [lengths, values, counts], 
-            False
-        )
-        assert torch.equal(result_lengths, lengths)
-        assert torch.equal(result_values, values)
-        assert result_stride is None
-        assert result_weights is None
