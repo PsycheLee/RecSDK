@@ -38,7 +38,6 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
         if extra is not None and counts is None:
             counts = extra
 
-            
         super().__init__(
             values=values,
             extra=counts,
@@ -47,7 +46,6 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
             offsets=offsets,
         )
         # values中每个ids出现次数，分桶去重时会进行计算，input_dist all2all会做集合通信，post dist input时做count记录
-		self._fields.append("_extra")
 
     @property
     def counts(self) -> Optional[torch.Tensor]:
