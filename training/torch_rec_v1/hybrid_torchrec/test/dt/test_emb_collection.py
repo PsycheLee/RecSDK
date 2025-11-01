@@ -8,6 +8,7 @@
 
 import logging
 import os
+import random
 import sys
 from typing import List
 from unittest.mock import MagicMock
@@ -173,7 +174,7 @@ class TestModel:
     def setup(self, rank: int, world_size: int):
         if not dist.is_initialized():
             os.environ["MASTER_ADDR"] = "127.0.0.1"
-            os.environ["MASTER_PORT"] = "6000"
+            os.environ["MASTER_PORT"] =  str(random.randint(6000, 20000))
             os.environ["GLOO_SOCKET_IFNAME"] = "lo"
             dist.init_process_group(self.pg_method, rank=rank, world_size=world_size)
             os.environ["LOCAL_RANK"] = f"{rank}"
