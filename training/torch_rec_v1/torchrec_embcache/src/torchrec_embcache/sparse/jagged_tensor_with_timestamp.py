@@ -109,6 +109,46 @@ class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithT
         )
         # 为保持里氏替换原则，不创建自己的属性，直接使用父类的_extra属性
 
+    @property
+    def timestamps(self) -> Optional[torch.Tensor]:
+        return self._extra
+    @staticmethod
+    def from_jt_dict(
+        jt_dict: Dict[str, JaggedTensorWithTimestamp],
+    ) -> "KeyedJaggedTensorWithTimestamp":
+        """
+        从JaggedTensorWithTimestamp字典构造KeyedJaggedTensorWithTimestamp
+        """
+        # 创建一个实例用于调用_construct_from_jt_dict方法
+        dummy_instance = KeyedJaggedTensorWithTimestamp(
+            keys=[],
+            values=torch.tensor([]),
+            timestamps=None
+        )
+        
+        # 使用_construct_from_jt_dict方法创建实例
+        return dummy_instance._construct_from_jt_dict(
+            jt_dict,
+            KeyedJaggedTensorWithTimestamp,
+            lambda jt: jt.timestamps
+        )
+
+    def split(self, segments: List[int]) -> List["KeyedJaggedTensorWithTimestamp"]:
+        return self.split_extend(segments, KeyedJaggedTensorWithTimestamp)
+
+    def permute(
+        self, indices: List[int], indices_tensor: Optional[torch.Tensor] = None
+    ) -> "KeyedJaggedTensorWithTimestamp":
+        return self.permute_extend(
+            indices, 
+            indices_tensor, 
+            KeyedJaggedTensorWithTimestamp,
+            _permute_tensor_by_segments  # 使用特定的permute函数
+        )
+
+    def pin_memory(self) -> "KeyedJaggedTensorWithTimestamp":
+        return self.pin_memory_extend(KeyedJaggedTensorWithTimestamp)
+
     def to(
         self, device: torch.device, non_blocking: bool = False
     ) -> "KeyedJaggedTensorWithTimestamp":

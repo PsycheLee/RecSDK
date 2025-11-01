@@ -29,10 +29,10 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
     def __init__(
         self,
         values: torch.Tensor,
-        counts: Optional[torch.Tensor] = None,
         weights: Optional[torch.Tensor] = None,
         lengths: Optional[torch.Tensor] = None,
         offsets: Optional[torch.Tensor] = None,
+        counts: Optional[torch.Tensor] = None,
         # 为兼容重构后的基类添加extra参数
         extra: Optional[torch.Tensor] = None,
     ) -> None:
@@ -43,7 +43,7 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
         # 处理来自基类的extra参数
         if extra is not None and counts is None:
             counts = extra
-        # 如果都没有提供，counts保持为None
+
             
         super().__init__(
             values=values,
@@ -52,8 +52,7 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
             lengths=lengths,
             offsets=offsets,
         )
-        # values中每个ids出现次数，分桶去重时会进行计算，input_dist all2all会做集合通信，post dist input时做count记录
-        # 为保持里氏替换原则，不创建自己的属性，直接使用父类的_extra属性
+
 
     @property
     def counts(self) -> Optional[torch.Tensor]:
@@ -138,6 +137,8 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
             lambda jt: jt.counts
         )
 
+    def split(self, segments: List[int]) -> List["KeyedJaggedTensorWithCount"]:
+        return self.split_extend(segments, KeyedJaggedTensorWithCount)
     def permute(
         self, indices: List[int], indices_tensor: Optional[torch.Tensor] = None
     ) -> "KeyedJaggedTensorWithCount":

@@ -281,11 +281,11 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
         return split_list
 
     def permute_extend(
-        self,
-        indices: List[int],
+        self, 
+        indices: List[int], 
         indices_tensor: Optional[torch.Tensor],
         constructor: Callable[..., KT],
-        extra_permute_func: Optional[Callable[..., Tuple[torch.Tensor, torch.Tensor]]] = None,
+        extra_permute_func: Optional[Callable] = None
     ) -> KT:
         """
         通用的permute方法
