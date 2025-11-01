@@ -53,7 +53,7 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
             offsets=offsets,
         )
         # values中每个ids出现次数，分桶去重时会进行计算，input_dist all2all会做集合通信，post dist input时做count记录
-        self._counts = counts
+        # 为保持里氏替换原则，不创建自己的属性，直接使用父类的_extra属性
 
     @property
     def counts(self) -> Optional[torch.Tensor]:
@@ -113,7 +113,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
             inverse_indices=inverse_indices,
             field_tensors={"_counts": extra} if extra is not None else {}
         )
-        self._counts: Optional[torch.Tensor] = extra
+        # 为保持里氏替换原则，不创建自己的属性，直接使用父类的_extra属性
 
     @property
     def counts(self) -> Optional[torch.Tensor]:

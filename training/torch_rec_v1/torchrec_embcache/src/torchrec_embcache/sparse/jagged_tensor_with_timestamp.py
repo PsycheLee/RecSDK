@@ -48,7 +48,7 @@ class JaggedTensorWithTimestamp(ExtendedJaggedTensor):
             offsets=offsets
         )
         # 和values值对应的时间戳，size需和values相同, 仅在input dist前使用
-        self._timestamps = timestamps
+        # 为保持里氏替换原则，不创建自己的属性，直接使用父类的_extra属性
 
     @property
     def timestamps(self) -> Optional[torch.Tensor]:
@@ -108,7 +108,7 @@ class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithT
             inverse_indices=inverse_indices,
             field_tensors={"_timestamps": timestamps} if timestamps is not None else {}
         )
-        self._timestamps: Optional[torch.Tensor] = timestamps
+        # 为保持里氏替换原则，不创建自己的属性，直接使用父类的_extra属性
 
     @property
     def timestamps(self) -> Optional[torch.Tensor]:
