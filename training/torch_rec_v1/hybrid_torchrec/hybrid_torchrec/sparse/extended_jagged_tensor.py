@@ -24,6 +24,10 @@ KT = TypeVar('KT', bound='KeyedExtendedJaggedTensor')
 
 class ExtendedJaggedTensor(JaggedTensor):
     """扩展的JaggedTensor基类，用于处理带有额外字段的JaggedTensor"""
+    
+    # 子类需要定义_fields属性，例如_fields = "_counts"
+    _fields: str = ""
+    
     def __init__(
         self,
         values: torch.Tensor,
@@ -34,8 +38,10 @@ class ExtendedJaggedTensor(JaggedTensor):
     ) -> None:
         super().__init__(values, weights, lengths, offsets)
         self._extra = extra
-        self._fields.append("_extra")
         
+        # 动态设置字段属性
+        if self._fields and extra is not None:
+            setattr(self, self._fields, extra)
 
     @property
     def extra(self) -> Optional[torch.Tensor]:
@@ -44,6 +50,9 @@ class ExtendedJaggedTensor(JaggedTensor):
 
 class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
     """扩展的KeyedJaggedTensor基类，用于处理带有额外字段的KeyedJaggedTensor"""
+
+    # 子类需要定义_fields属性，例如_fields = "_counts"
+    _fields: str = ""
 
     def __init__(
         self,
@@ -63,6 +72,7 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
         index_per_key: Optional[Dict[str, int]] = None,
         jt_dict: Optional[Dict[str, JaggedTensor]] = None,
         inverse_indices: Optional[Tuple[List[str], torch.Tensor]] = None,
+        field_tensors: Optional[Dict[str, torch.Tensor]] = None
     ) -> None:
         super().__init__(
             keys,
@@ -81,7 +91,24 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
             inverse_indices
         )
         self._extra: Optional[torch.Tensor] = extra
-        self._fields.append("_extra")
+
+        # 设置字段张量
+        field_tensors = field_tensors or {}
+
+        # 验证字段名是否匹配 _fields
+        for field in field_tensors:
+            if field != self._fields:
+                raise ValueError(f"Field '{field}' not match declared field '{self._fields}'")
+
+        # 动态设置字段属性
+        if self._fields:
+            tensor = field_tensors.get(self._fields, extra)
+            if tensor is not None and values.size() != tensor.size():
+                raise ValueError(
+                    f"Field '{self._fields}' size must match values size, "
+                    f"but got tensor size: {tensor.size()}, values size: {values.size()}"
+                )
+            setattr(self, self._fields, tensor)
 
     @property
     def extra(self) -> Optional[torch.Tensor]:

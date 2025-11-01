@@ -99,12 +99,14 @@ class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithT
             index_per_key=index_per_key,
             jt_dict=jt_dict,
             inverse_indices=inverse_indices,
+            field_tensors={"_timestamps": timestamps} if timestamps is not None else {}
         )
         self._timestamps: Optional[torch.Tensor] = timestamps
 
     @property
     def timestamps(self) -> Optional[torch.Tensor]:
         return self._extra
+
     @staticmethod
     def from_jt_dict(
         jt_dict: Dict[str, JaggedTensorWithTimestamp],
