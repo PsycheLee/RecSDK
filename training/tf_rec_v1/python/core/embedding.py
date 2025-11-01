@@ -186,7 +186,7 @@ def create_table(
         all2all_gradients_op=all2all_gradients_op,
         padding_keys=padding_keys,
         padding_keys_mask=padding_keys_mask,
-        padding_keys_len=padding_keys_mask,
+        padding_keys_len=padding_keys_len,
         is_dp=is_dp,
     )
 
