@@ -20,14 +20,8 @@ from fbgemm_gpu.split_table_batched_embeddings_ops_common import (
     EmbeddingLocation,
     PoolingMode,
 )
+from torchrec.types import DataType
 
-from RecSDK_POC.RecSDK.torchrec.torchrec_embcache.st_dt_test.configs.generate_config import optimizer, sharding_type
-from RecSDK_POC.RecSDK_fix.RecSDK.torchrec.torchrec_embcache.tests.generate import embed_data
-from torch_examples_benchmark.mmoe.aliccp.step6_gen_torch_dataset import result
-from torchrec.torchrec.distributed.embedding_types import EmbeddingComputeKernel
-from torchrec.torchrec.distributed.tensor_pool import update
-from torchrec.torchrec.modules.embedding_configs import PoolingType
-from torchrec.torchrec.types import DataType
 
 sys.modules['torch_npu'] = MagicMock
 
@@ -204,11 +198,16 @@ class EmbeddingTable:
         self.local_rows = local_rows
         self.compute_kernel = compute_kernel
 
-from torchrec.distributed.embedding_types import GroupedEmbeddingConfig
+
 from hybrid_torchrec.distributed.batched_embedding_kernel import (
     HybridBatchedFusedEmbeddingBag,
     HybridBatchedFusedEmbedding
 )
+from torchrec.distributed.embedding_types import (
+    EmbeddingComputeKernel,
+    GroupedEmbeddingConfig,
+)
+
 
 class TestHybridBatchedFusedEmbeddingBag(unittest.TestCase):
     def setUP(self):
