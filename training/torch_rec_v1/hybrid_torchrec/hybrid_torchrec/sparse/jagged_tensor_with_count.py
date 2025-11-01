@@ -58,7 +58,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
         self,
         keys: List[str],
         values: torch.Tensor,
-        counts: Optional[torch.Tensor] = None,
+        extra: Optional[torch.Tensor] = None,
         weights: Optional[torch.Tensor] = None,
         lengths: Optional[torch.Tensor] = None,
         offsets: Optional[torch.Tensor] = None,
@@ -76,7 +76,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
         super().__init__(
             keys=keys,
             values=values,
-            extra=counts,
+            extra=extra,
             weights=weights,
             lengths=lengths,
             offsets=offsets,
@@ -89,9 +89,9 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
             index_per_key=index_per_key,
             jt_dict=jt_dict,
             inverse_indices=inverse_indices,
-            field_tensors={"_counts": counts} if counts is not None else {}
+            field_tensors={"_counts": extra} if extra is not None else {}
         )
-        self._counts: Optional[torch.Tensor] = counts
+        self._counts: Optional[torch.Tensor] = extra
 
     @property
     def counts(self) -> Optional[torch.Tensor]:
