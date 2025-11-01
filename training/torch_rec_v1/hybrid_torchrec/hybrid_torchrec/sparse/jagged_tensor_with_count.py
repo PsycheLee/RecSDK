@@ -33,14 +33,7 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
         lengths: Optional[torch.Tensor] = None,
         offsets: Optional[torch.Tensor] = None,
         counts: Optional[torch.Tensor] = None,
-        extra: Optional[torch.Tensor] = None,
     ) -> None:
-        if extra is not None and counts is not None:
-            raise ValueError("Cannot specify both 'extra' and 'counts' parameters. Please use only one.")
-        
-        if extra is not None and counts is None:
-            counts = extra
-
         super().__init__(
             values=values,
             extra=counts,
@@ -84,13 +77,13 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
         if extra is not None and counts is not None:
             raise ValueError("Cannot specify both 'extra' and 'counts' parameters. Please use only one.")
         
-        if counts is not None:
-            extra = counts
+        if extra is not None and timestamps is None:
+            counts = extra
             
         super().__init__(
             keys=keys,
             values=values,
-            extra=extra,
+            extra=counts,
             weights=weights,
             lengths=lengths,
             offsets=offsets,
@@ -105,7 +98,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
             inverse_indices=inverse_indices,
             field_tensors={"_counts": counts} if counts is not None else {}
         )
-        self._counts: Optional[torch.Tensor] = extra
+        self._counts: Optional[torch.Tensor] = counts
 
     @property
     def counts(self) -> Optional[torch.Tensor]:
