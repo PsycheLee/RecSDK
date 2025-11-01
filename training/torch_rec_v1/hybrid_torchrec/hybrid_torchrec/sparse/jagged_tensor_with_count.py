@@ -33,7 +33,18 @@ class JaggedTensorWithCount(ExtendedJaggedTensor):
         lengths: Optional[torch.Tensor] = None,
         offsets: Optional[torch.Tensor] = None,
         counts: Optional[torch.Tensor] = None,
+        # 为兼容重构后的基类添加extra参数
+        extra: Optional[torch.Tensor] = None,
     ) -> None:
+        # 校验extra和counts不能同时传递
+        if extra is not None and counts is not None:
+            raise ValueError("Cannot specify both 'extra' and 'counts' parameters. Please use only one.")
+        
+        # 处理来自基类的extra参数
+        if extra is not None and counts is None:
+            counts = extra
+        # 如果都没有提供，counts保持为None
+            
         super().__init__(
             values=values,
             extra=counts,
@@ -75,9 +86,14 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
         # 添加counts参数以提高语义清晰度，但保持与父类的兼容性
         counts: Optional[torch.Tensor] = None,
     ) -> None:
+        # 校验extra和counts不能同时传递
+        if extra is not None and counts is not None:
+            raise ValueError("Cannot specify both 'extra' and 'counts' parameters. Please use only one.")
+        
         # 处理counts参数，如果提供则优先使用counts，否则使用extra
         if counts is not None:
             extra = counts
+        # 如果都没有提供，extra保持为None
             
         super().__init__(
             keys=keys,
