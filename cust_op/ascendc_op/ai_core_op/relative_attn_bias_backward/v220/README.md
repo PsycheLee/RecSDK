@@ -51,8 +51,8 @@ def rab_time_backward(timestamps_weights_grad: torch.Tensor,
 |-------------------------|--------|-----------|----------------------|------------------------------------------------|----|
 | rab_time_grad           | 输入     | FP16,FP32 | (n, b, 2s, 2s)       | 0 < n <= 20<br/>0 < b <= 512<br/>0 < s <= 4300 |    |
 | bucket_timestamps       | 输入     | int32     | (b, 2s, 2s)          |                                                |    |
-| num_buckets             | 输入(属性) | int       |                      |                                                |    |
-| timestamps_weights_grad | 输出     | FP16,FP32 | (n, num_buckets + 1) | 0 < num_buckets <= 128                         |    |
+| num_buckets             | 输入(属性) | int       |                      | 0 < num_buckets <= 128                         |    |
+| timestamps_weights_grad | 输出     | FP16,FP32 | (n, num_buckets + 1) |                                                |    |
 
 
 # 算子调用示例
