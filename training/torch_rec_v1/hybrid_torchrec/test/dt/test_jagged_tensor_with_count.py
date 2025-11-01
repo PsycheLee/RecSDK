@@ -55,15 +55,15 @@ class TestJaggedTensorWithCount:
         assert torch.equal(jtwc_with_offsets.lengths(), lengths)
         assert torch.equal(jtwc_with_offsets.offsets(), offsets)
         
-        # Test initialization with extra parameter
+        # Test initialization with counts parameter
         jtwc_extra = JaggedTensorWithCount(values=values, counts=counts, lengths=lengths)
         assert torch.equal(jtwc_extra.values(), values)
         assert torch.equal(jtwc_extra.counts, counts)
         assert torch.equal(jtwc_extra.lengths(), lengths)
         assert torch.equal(jtwc_extra.extra, counts)
         
-        # Test that we cannot pass both counts and extra
-        with pytest.raises(ValueError):
+        # Test that we cannot pass extra
+        with pytest.raises(TypeError):
             JaggedTensorWithCount(values=values, counts=counts, extra=counts, lengths=lengths)
 
 
