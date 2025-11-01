@@ -70,9 +70,7 @@ class KeyedJaggedTensorWithTimestamp(KeyedExtendedJaggedTensor[JaggedTensorWithT
         # 为兼容重构后的基类添加extra参数
         extra: Optional[torch.Tensor] = None,
     ) -> None:
-        if extra is not None and timestamps is not None:
-            raise ValueError("Cannot specify both 'extra' and 'timestamps' parameters. Please use only one.")
-        
+        # 处理来自基类的extra参数
         if extra is not None and timestamps is None:
             timestamps = extra
             
