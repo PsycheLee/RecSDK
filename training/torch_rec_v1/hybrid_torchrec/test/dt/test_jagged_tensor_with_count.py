@@ -513,6 +513,72 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         # We won't check the exact values of strides tensor (tensors_full[2]) and weights tensor (tensors_full[3]) 
         # as they are created/manipulated internally
 
+    def test_keyed_jagged_tensor_with_count_dist_init_with_recat(self):
+        """Test KeyedJaggedTensorWithCount dist_init method with recat"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        # 调整lengths张量使其可以reshape为(-1, stride)
+        lengths = torch.tensor([1, 2, 3, 4, 5, 6], dtype=torch.int32)
+        stride_per_rank = [2, 2]  # 调整stride以匹配lengths
+        recat = torch.tensor([1, 0], dtype=torch.int32)  # 简单的重新排列
+        
+        # Create tensors list as would be passed to dist_init
+        # For variable_stride_per_key=False case
+        tensors = [lengths, values, counts]
+        
+        # Call dist_init method
+        kjt = KeyedJaggedTensorWithCount.dist_init(
+            keys=keys,
+            tensors=tensors,
+            variable_stride_per_key=False,
+            num_workers=2,
+            recat=recat,
+            stride_per_rank=stride_per_rank
+        )
+        
+        # Check that we got a valid KeyedJaggedTensorWithCount
+        self.assertIsInstance(kjt, KeyedJaggedTensorWithCount)
+        self.assertEqual(kjt.keys(), keys)
+
+    def test_unpack_tensors_various_lengths(self):
+        """Test unpack_tensors function with various tensor list lengths"""
+        lengths = torch.tensor([1, 2, 3])
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        
+        # Test with 2 tensors (min case)
+        tensors_2 = [lengths, values]
+        result_2 = unpack_tensors(tensors_2, False)
+        self.assertEqual(len(result_2), 4)  # lengths, values, stride_per_rank_per_key, weights
+        self.assertEqual(result_2[0], lengths)
+        self.assertEqual(result_2[1], values)
+        self.assertIsNone(result_2[2])
+        self.assertIsNone(result_2[3])
+        
+        # Test with 3 tensors (variable stride case)
+        stride_per_rank = torch.tensor([1, 1, 1])
+        tensors_3 = [lengths, values, stride_per_rank]
+        result_3 = unpack_tensors(tensors_3, True)
+        self.assertEqual(len(result_3), 4)
+        self.assertEqual(result_3[0], lengths)
+        self.assertEqual(result_3[1], values)
+        self.assertEqual(result_3[2], stride_per_rank)
+        self.assertIsNone(result_3[3])
+        
+        # Test with 4 tensors (weights case)
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+        tensors_4 = [lengths, values, stride_per_rank, weights]
+        result_4 = unpack_tensors(tensors_4, True)
+        self.assertEqual(len(result_4), 4)
+        self.assertEqual(result_4[0], lengths)
+        self.assertEqual(result_4[1], values)
+        self.assertEqual(result_4[2], stride_per_rank)
+        self.assertEqual(result_4[3], weights)
+        
+        # Test invalid tensor length
+        with self.assertRaises(RuntimeError):
+            unpack_tensors([lengths], False)
+
 def test_unpack_tensors():
     """Test unpack_tensors function"""
     # 测试不带variable_stride_per_key的情况
@@ -545,3 +611,6 @@ def test_unpack_tensors_with_variable_stride_per_key():
     assert torch.equal(result_with_counts[1], values)
     assert torch.equal(result_with_counts[2], stride_per_rank_per_key)
     assert result_with_counts[3] is None
+
+if __name__ == "__main__":
+    unittest.main()
