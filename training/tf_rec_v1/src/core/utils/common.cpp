@@ -37,13 +37,11 @@ namespace MxRec {
     int GlogConfig::gGlogLevel;
     string GlogConfig::gRankId;
 
-    namespace FactoryAccess {
-        static ock::ctr::FactoryPtr g_cached;
+    static ock::ctr::FactoryPtr g_cached;
 
-        ock::ctr::FactoryPtr& GetFactory()
-        {
-            return g_cached;
-        }
+    ock::ctr::FactoryPtr& GetFactory()
+    {
+        return g_cached;
     }
 
     RankInfo::RankInfo(int rankId, int deviceId, int localRankSize, int option, const vector<int>& ctrlSteps)
