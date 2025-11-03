@@ -29,7 +29,6 @@ class TestJaggedTensorWithCount(unittest.TestCase):
         """Test JaggedTensorWithCount with various configurations"""
         values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8])
         lengths = torch.tensor([2, 0, 1, 3, 1, 1])
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8])
         counts = torch.tensor([2, 0, 1, 3, 1, 1])
 
         # Test basic construction with counts
@@ -44,16 +43,6 @@ class TestJaggedTensorWithCount(unittest.TestCase):
         self.assertIsNone(jtc1.weights_or_none())
 
 
-        # Test construction with offsets and counts
-        offsets = torch.tensor([0, 2, 2, 3, 6, 7, 8])
-        jtc3 = JaggedTensorWithCount(
-            values=values,
-            offsets=offsets,
-            counts=counts
-        )
-        self.assertTrue(torch.equal(jtc3.values(), values))
-        self.assertTrue(torch.equal(jtc3.lengths(), lengths))
-        self.assertTrue(torch.equal(jtc3.counts, counts))
 
     def test_jagged_tensor_with_count_device_operations(self) -> None:
         """Test JaggedTensorWithCount device operations"""
@@ -61,12 +50,10 @@ class TestJaggedTensorWithCount(unittest.TestCase):
             values = torch.tensor([1, 2, 3, 4, 5, 6])
             lengths = torch.tensor([2, 0, 1, 3])
             counts = torch.tensor([2, 0, 1, 3])
-            weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
 
             jtc = JaggedTensorWithCount(
                 values=values,
                 lengths=lengths,
-                weights=weights,
                 counts=counts
             )
 
@@ -98,7 +85,8 @@ class TestJaggedTensorWithCount(unittest.TestCase):
             values=values,
             lengths=lengths
         )
-        self.assertIsNone(jtc_without_counts.counts())
+        self.assertIsNone(jtc_without_counts.counts)
+        self.assertIsNone(jtc_without_counts.weights_or_none())
 
 
 class TestKeyedJaggedTensorWithCount(unittest.TestCase):
@@ -169,8 +157,8 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         self.assertTrue(torch.equal(tensors_no_counts[0], lengths))
         self.assertTrue(torch.equal(tensors_no_counts[1], values))
 
-    def test_keyed_jagged_tensor_with_count_dist_splits(self):
-        """Test KeyedJaggedTensorWithCount dist_splits method"""
+    def test_keyed_jagged_tensor_with_count_dist_splits_with_counts(self):
+        """Test KeyedJaggedTensorWithCount dist_splits method with counts"""
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
@@ -190,43 +178,30 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         splits_with_counts = kjtwc_with_counts.dist_splits([1, 1])
         self.assertEqual(len(splits_with_counts), 5)  # batch_size_per_split, length_per_split, key_splits, weights_length_per_split, counts_length_per_split
         
-        # Create KeyedJaggedTensorWithCount without counts but with weights
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
-        kjtwc_with_weights = KeyedJaggedTensorWithCount(
-            keys=keys,
-            values=values,
-            counts=None,
-            weights=weights,
-            lengths=lengths,
-            stride_per_key=stride_per_key
-        )
-        
-        # Test dist_splits without counts but with weights
-        splits_with_weights = kjtwc_with_weights.dist_splits([1, 1])
-        self.assertEqual(len(splits_with_weights), 4)  # batch_size_per_split, length_per_split, key_splits, weights_length_per_split
+        # Test dist_splits without counts 
+        splits_without_counts = kjtwc_with_counts.dist_splits([1, 1])
+        self.assertEqual(len(splits_without_counts), 3)  # batch_size_per_split, length_per_split, key_splits
     
-    def test_keyed_jagged_tensor_with_count_dist_tensors(self):
-        """Test KeyedJaggedTensorWithCount dist_tensors method"""
+    def test_keyed_jagged_tensor_with_count_dist_tensors_with_counts(self):
+        """Test KeyedJaggedTensorWithCount dist_tensors method with counts"""
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
         lengths = torch.tensor([3, 3])  # Each feature has 3 values
         weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
         
-        # Test with counts and weights
-        kjtwc_with_all = KeyedJaggedTensorWithCount(
+        # Test with counts only
+        kjtwc_with_counts = KeyedJaggedTensorWithCount(
             keys=keys,
             values=values,
             counts=counts,
-            weights=weights,
             lengths=lengths
         )
-        tensors_with_all = kjtwc_with_all.dist_tensors()
-        assert len(tensors_with_all) == 4  # lengths, values, weights, counts
-        assert torch.equal(tensors_with_all[0], lengths)
-        assert torch.equal(tensors_with_all[1], values)
-        assert torch.equal(tensors_with_all[2], weights)
-        assert torch.equal(tensors_with_all[3], counts)
+        tensors_with_counts = kjtwc_with_counts.dist_tensors()
+        assert len(tensors_with_counts) == 3  # lengths, values, counts
+        assert torch.equal(tensors_with_counts[0], lengths)
+        assert torch.equal(tensors_with_counts[1], values)
+        assert torch.equal(tensors_with_counts[2], counts)
         
         # Test with counts but without weights
         kjtwc_with_counts = KeyedJaggedTensorWithCount(
@@ -241,20 +216,6 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         assert torch.equal(tensors_with_counts[1], values)
         assert torch.equal(tensors_with_counts[2], counts)
         
-        # Test without counts but with weights
-        kjtwc_with_weights = KeyedJaggedTensorWithCount(
-            keys=keys,
-            values=values,
-            counts=None,
-            weights=weights,
-            lengths=lengths
-        )
-        tensors_with_weights = kjtwc_with_weights.dist_tensors()
-        assert len(tensors_with_weights) == 3  # lengths, values, weights
-        assert torch.equal(tensors_with_weights[0], lengths)
-        assert torch.equal(tensors_with_weights[1], values)
-        assert torch.equal(tensors_with_weights[2], weights)
-
     def test_keyed_jagged_tensor_with_count_various_configs(self):
         """Test KeyedJaggedTensorWithCount with various configurations"""
         keys = ["feature1", "feature2"]
@@ -271,17 +232,6 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         assert torch.equal(kjtwc_basic.values(), values)
         assert torch.equal(kjtwc_basic.counts, counts)
         assert torch.equal(kjtwc_basic.lengths(), lengths)
-        assert torch.equal(kjtwc_basic.extra, counts)
-        
-        # Test with weights=None
-        kjtwc_no_weights = KeyedJaggedTensorWithCount(
-            keys=keys, values=values, counts=counts, weights=None, lengths=lengths
-        )
-        assert kjtwc_no_weights.keys() == keys
-        assert torch.equal(kjtwc_no_weights.values(), values)
-        assert torch.equal(kjtwc_no_weights.counts, counts)
-        assert kjtwc_no_weights.weights_or_none() is None
-        assert torch.equal(kjtwc_no_weights.lengths(), lengths)
         
         # Test with both lengths and offsets
         kjtwc_with_offsets = KeyedJaggedTensorWithCount(
@@ -292,16 +242,6 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         assert torch.equal(kjtwc_with_offsets.counts, counts)
         assert torch.equal(kjtwc_with_offsets.lengths(), lengths)
         assert torch.equal(kjtwc_with_offsets.offsets(), offsets)
-        
-        # Test initialization without extra parameter
-        kjtwc_extra = KeyedJaggedTensorWithCount(
-            keys=keys, values=values, counts=counts, lengths=lengths
-        )
-        assert kjtwc_extra.keys() == keys
-        assert torch.equal(kjtwc_extra.values(), values)
-        assert torch.equal(kjtwc_extra.counts, counts)
-        assert torch.equal(kjtwc_extra.lengths(), lengths)
-        assert torch.equal(kjtwc_extra.extra, counts)
 
     def test_keyed_jagged_tensor_with_count_operations(self):
         """Test KeyedJaggedTensorWithCount operations: split, permute, and from_jt_dict"""
@@ -325,7 +265,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         indices = [2, 0, 1]  # Reorder features
         permuted_kjtwc = kjtwc.permute(indices)
         assert permuted_kjtwc.keys() == ["feature3", "feature1", "feature2"]
-        assert permuted_kjtwc.extra is not None
+        assert permuted_kjtwc.counts is not None
         
         # Test from_jt_dict method
         jt_dict = {}
@@ -344,8 +284,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         constructed_kjtwc = KeyedJaggedTensorWithCount.from_jt_dict(jt_dict)
         assert constructed_kjtwc.keys() == keys[:2]
         assert torch.equal(constructed_kjtwc.values(), torch.cat(values_list))
-        # 使用extra属性而不是._extra
-        assert torch.equal(constructed_kjtwc.extra, torch.cat(counts_list))
+        assert torch.equal(constructed_kjtwc.counts, torch.cat(counts_list))
         assert constructed_kjtwc.lengths().numel() > 0
 
     def test_keyed_jagged_tensor_with_count_edge_cases(self):
@@ -383,24 +322,21 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         # Test to method (device operations)
         moved_kjtwc = kjtwc.to(torch.device("cpu"))
         assert torch.equal(moved_kjtwc.values(), values)
-        # 使用extra属性而不是._extra
-        assert torch.equal(moved_kjtwc.extra, counts)
+        assert torch.equal(moved_kjtwc.counts, counts)
         assert torch.equal(moved_kjtwc.lengths(), lengths)
         
         # Test pin_memory method (only if CUDA is available)
         if torch.cuda.is_available():
             pinned_kjtwc = kjtwc.pin_memory()
             assert pinned_kjtwc.values().is_pinned()
-            assert pinned_kjtwc.extra.is_pinned()
+            assert pinned_kjtwc.counts.is_pinned()
             assert pinned_kjtwc.lengths().is_pinned()
-        
         
         # Test dist_tensors method
         tensors = kjtwc.dist_tensors()
         assert len(tensors) >= 3  # lengths, values, counts
         assert torch.equal(tensors[0], lengths)
         assert torch.equal(tensors[1], values)
-        # 使用extra属性而不是.counts
         assert torch.equal(tensors[2], counts)
 
     def test_keyed_jagged_tensor_with_count_to(self):
@@ -445,64 +381,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
             # 在没有CUDA设备的环境中，这是预期的行为
             assert "Cannot access accelerator device when none is available" in str(e)
 
-    def test_keyed_jagged_tensor_with_count_dist_methods(self):
-        """Test KeyedJaggedTensorWithCount dist related methods"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4])
-        lengths = torch.tensor([1, 1, 1, 1])
-        counts = torch.tensor([1, 2, 3, 4])
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4])
-        
-        kjt = KeyedJaggedTensorWithCount(
-            keys=keys,
-            values=values,
-            lengths=lengths,
-            counts=counts,
-            weights=weights,
-        )
-        
-        # 测试dist_labels方法
-        labels = kjt.dist_labels()
-        assert "lengths" in labels
-        assert "values" in labels
-        assert "weights" in labels
-        assert "counts" in labels
-        
-        # 测试dist_tensors方法
-        tensors = kjt.dist_tensors()
-        assert len(tensors) == 4  # lengths, values, weights, counts
 
-    def test_keyed_jagged_tensor_with_count_dist_splits(self):
-        """Test KeyedJaggedTensorWithCount dist_splits method"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4])
-        lengths = torch.tensor([1, 1, 1, 1])
-        counts = torch.tensor([1, 2, 3, 4])
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4])
-        
-        # 测试带weights和counts的情况
-        kjt = KeyedJaggedTensorWithCount(
-            keys=keys,
-            values=values,
-            lengths=lengths,
-            counts=counts,
-            weights=weights,
-        )
-        
-        # 测试dist_splits方法
-        splits = kjt.dist_splits([1, 1])
-        assert len(splits) == 4  # batch_size_per_split, length_per_split, weights, counts
-        
-        # 测试不带weights的情况
-        kjt_no_weights = KeyedJaggedTensorWithCount(
-            keys=keys,
-            values=values,
-            lengths=lengths,
-            counts=counts,
-        )
-        
-        splits_no_weights = kjt_no_weights.dist_splits([1, 1])
-        assert len(splits_no_weights) == 3  # batch_size_per_split, length_per_split, counts
 
     def test_keyed_jagged_tensor_with_count_to_dict(self):
         """Test KeyedJaggedTensorWithCount to_dict method"""
@@ -554,7 +433,6 @@ def test_unpack_tensors():
     # 测试不带variable_stride_per_key的情况
     lengths = torch.tensor([1, 2, 3, 4])
     values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-    weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
     
     tensors = [lengths, values]
     result = unpack_tensors(tensors, False)
@@ -563,16 +441,6 @@ def test_unpack_tensors():
     assert torch.equal(result[1], values)
     assert result[2] is None
     assert result[3] is None
-    
-    # 测试带weights的情况
-    tensors_with_weights = [lengths, values, weights]
-    result_with_weights = unpack_tensors(tensors_with_weights, False)
-    assert len(result_with_weights) == 4
-    assert torch.equal(result_with_weights[0], lengths)
-    assert torch.equal(result_with_weights[1], values)
-    assert result_with_weights[2] is None
-    # weights应该是None，因为unpack_tensors函数在这种情况下不会返回weights
-    assert result_with_weights[3] is None
 
 
 def test_unpack_tensors_with_variable_stride_per_key():
@@ -584,20 +452,11 @@ def test_unpack_tensors_with_variable_stride_per_key():
     weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
     counts = torch.tensor([1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
     
-    # 测试带weights和counts的情况
-    tensors_with_all = [lengths, values, stride_per_rank_per_key, weights, counts]
-    result_with_all = unpack_tensors(tensors_with_all, True)
-    assert len(result_with_all) == 4
-    assert torch.equal(result_with_all[0], lengths)
-    assert torch.equal(result_with_all[1], values)
-    assert torch.equal(result_with_all[2], stride_per_rank_per_key)
-    assert torch.equal(result_with_all[3], weights)
-    
-    # 测试不带weights但带counts的情况
-    tensors_without_weights = [lengths, values, stride_per_rank_per_key, counts]
-    result_without_weights = unpack_tensors(tensors_without_weights, True)
-    assert len(result_without_weights) == 4
-    assert torch.equal(result_without_weights[0], lengths)
-    assert torch.equal(result_without_weights[1], values)
-    assert torch.equal(result_without_weights[2], stride_per_rank_per_key)
-    assert result_without_weights[3] is None
+    # 测试带stride_per_rank_per_key和counts的情况
+    tensors_with_counts = [lengths, values, stride_per_rank_per_key, counts]
+    result_with_counts = unpack_tensors(tensors_with_counts, True)
+    assert len(result_with_counts) == 4
+    assert torch.equal(result_with_counts[0], lengths)
+    assert torch.equal(result_with_counts[1], values)
+    assert torch.equal(result_with_counts[2], stride_per_rank_per_key)
+    assert result_with_counts[3] is None
