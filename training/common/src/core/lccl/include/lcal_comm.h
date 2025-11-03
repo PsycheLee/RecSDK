@@ -28,16 +28,14 @@
 #include <string>
 #include <unordered_map>
 
-#include <hccl.h>
-
 #include "lcal_types.h"
 #include "comm_args.h"
 #include "lcal_api.h"
+#include "tools/socket/lcal_sock_exchange.h"
 
 namespace Lcal {
 constexpr int IPC_NAME_SIZE = 65;
 
-class LcalSockExchange;
 class LcalComm {
 public:
     LcalComm(int rank, int rankSize);
