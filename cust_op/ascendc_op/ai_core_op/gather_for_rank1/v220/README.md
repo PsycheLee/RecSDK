@@ -26,25 +26,7 @@
 
 # 算子实现原理
 
-```mermaid
-graph LR
-    A["输入张量 x<br>shape: [embed_dim]<br>e.g. [129]"] --> C[gather_for_rank1算子]
-    B["索引张量 index<br>shape: [index_num]<br>e.g. [128×211×211]"] --> C
-    C --> D["输出张量 y<br>shape: [index_num]<br>e.g. [128×211×211]"]
-    
-    style A fill:#cde4ff,stroke:#6495ED,stroke-width:2px
-    style B fill:#cde4ff,stroke:#6495ED,stroke-width:2px
-    style C fill:#ffd700,stroke:#daa520,stroke-width:2px
-    style D fill:#cde4ff,stroke:#6495ED,stroke-width:2px
-    
-    linkStyle 0 stroke:#6495ED,stroke-width:2px
-    linkStyle 1 stroke:#6495ED,stroke-width:2px
-    linkStyle 2 stroke:#6495ED,stroke-width:2px
-    
-    subgraph 工作原理
-        C
-    end
-```
+![alt text](gather_for_rank1.png)
 
 算子工作原理说明：
 1. 输入张量x是一个一维张量，包含embed_dim个元素

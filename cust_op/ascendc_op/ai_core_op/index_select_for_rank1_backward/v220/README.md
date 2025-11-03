@@ -24,32 +24,7 @@
 实现index_select的反向函数，聚合所有的grad，用于计算梯度。
 
 # 算子实现原理
-
-```mermaid
-graph LR
-    A["输入张量 grad_y<br>shape: [index_num, ...]<br>e.g. [128×211×211]"] --> D[index_select_for_rank1_backward算子]
-    B["输入张量 x<br>shape: [embed_dim]<br>e.g. [129]"] --> D
-    C["输入张量 index<br>shape: [index_num, ...]<br>e.g. [128×211×211]"] --> D
-    D --> E["输出张量 grad_x<br>shape: [embed_dim]<br>e.g. [129]"]
-    D --> F["输出张量 grad_index<br>shape: [index_num, ...]<br>e.g. [128×211×211]"]
-    
-    style A fill:#cde4ff,stroke:#6495ED,stroke-width:2px
-    style B fill:#cde4ff,stroke:#6495ED,stroke-width:2px
-    style C fill:#cde4ff,stroke:#6495ED,stroke-width:2px
-    style D fill:#ffd700,stroke:#daa520,stroke-width:2px
-    style E fill:#cde4ff,stroke:#6495ED,stroke-width:2px
-    style F fill:#cde4ff,stroke:#6495ED,stroke-width:2px
-    
-    linkStyle 0 stroke:#6495ED,stroke-width:2px
-    linkStyle 1 stroke:#6495ED,stroke-width:2px
-    linkStyle 2 stroke:#6495ED,stroke-width:2px
-    linkStyle 3 stroke:#6495ED,stroke-width:2px
-    linkStyle 4 stroke:#6495ED,stroke-width:2px
-    
-    subgraph 工作原理
-        D
-    end
-```
+![alt text](index_select_for_rank1_backward.png)
 
 算子工作原理说明：
 1. 输入张量grad_y是前向传播中index_select操作的梯度
