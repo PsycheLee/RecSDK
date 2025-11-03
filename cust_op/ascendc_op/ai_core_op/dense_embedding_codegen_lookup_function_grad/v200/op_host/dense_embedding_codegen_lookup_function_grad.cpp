@@ -10,6 +10,9 @@ namespace
     static const int64_t INT64_BYTES = 8;
     static const int64_t INT32_BYTES = 4;
     static const int64_t FLOAT32_BYTES = 4;
+    static const int64_t FLOAT32_DIM = 8;
+    static const int32_t DATA_COPY_PAD_MAX_LEN = 4064;
+
 }
 
 namespace optiling {
@@ -42,11 +45,13 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int32_t tailLastTileLength = 0;
 
     context->SetTilingKey(0);
-    int32_t tileLength = (ubSize - embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES - offsets_length * INT64_BYTES - 2048) / (embed_dim_length * FLOAT32_BYTES + INT64_BYTES);
+    int aligned_embed_dim_length = (embed_dim_length + FLOAT32_DIM - 1) / FLOAT32_DIM * FLOAT32_DIM;
+    int32_t tileLength = (ubSize - aligned_embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES - offsets_length * INT64_BYTES - 2048) / (aligned_embed_dim_length * FLOAT32_BYTES + INT64_BYTES);
     if (indices_dataType == ge::DT_INT32) {
-        tileLength = (ubSize - embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES - offsets_length * INT32_BYTES - 2048) / (embed_dim_length * FLOAT32_BYTES + INT32_BYTES);
+        tileLength = (ubSize - embed_dim_aligned_embed_dim_lengthlength * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES - offsets_length * INT32_BYTES - 2048) / (aligned_embed_dim_length * FLOAT32_BYTES + INT32_BYTES);
         context->SetTilingKey(1);
     }
+    tileLength = std::min(tileLength, DATA_COPY_PAD_MAX_LEN);
     if (indices_length <= aivNum) {
         context->SetBlockDim(indices_length);
         formerCoreNum = indices_length;
@@ -93,6 +98,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_batchSize(batch_size);
     tiling.set_indicesAllLength(indices_length);
     tiling.set_devWeightsLength(dev_weights_length);
+    tiling.set_alignedEmbedDimLength(aligned_embed_dim_length);
 
     uint32_t sysWorkspaceSize = ascendcPlatform.GetLibApiWorkSpaceSize();
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);

@@ -18,6 +18,7 @@ BEGIN_TILING_DATA_DEF(DenseEmbeddingCodegenLookupFunctionGradTilingData)
   TILING_DATA_FIELD_DEF(int32_t, embedDimLength);
   TILING_DATA_FIELD_DEF(int32_t, indicesAllLength);
   TILING_DATA_FIELD_DEF(int32_t, devWeightsLength);
+  TILING_DATA_FIELD_DEF(int32_t, alignedEmbedDimLength);
 END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(DenseEmbeddingCodegenLookupFunctionGrad, DenseEmbeddingCodegenLookupFunctionGradTilingData)
