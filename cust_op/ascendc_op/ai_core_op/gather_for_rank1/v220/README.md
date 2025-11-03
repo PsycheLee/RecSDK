@@ -15,6 +15,7 @@
       |-- op_host                 # 算子host侧实现
       |-- op_kernel               # 算子kernel侧实现
       |-- gather_for_rank1.json   # 算子原型配置
+      |-- gather_for_rank1.png    # 算子实现原理图
       |-- README.md               # 算子说明文档
       |-- run.sh                  # 算子编译部署脚本
 ```
@@ -24,6 +25,8 @@
 实现x的shape为1的index_select操作，用于从一维张量中根据索引选择元素。
 
 # 算子实现原理
+
+![gather_for_rank1算子原理图](gather_for_rank1.png)
 
 输入一维张量x和索引张量index，根据index中的索引值从x中选择对应元素，生成输出张量。
 
