@@ -45,10 +45,7 @@ namespace MxRec {
 #define MGMT_CPY_THREADS 4
 #define PROFILING
 using namespace tensorflow;
-namespace FactoryAccess {
 ock::ctr::FactoryPtr& GetFactory();
-}
-#define mxrec_factory ::MxRec::FactoryAccess::GetFactory()
 constexpr int TRAIN_CHANNEL_ID = 0;
 constexpr int EVAL_CHANNEL_ID = 1;
 
