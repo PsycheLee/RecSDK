@@ -40,7 +40,7 @@ class TestJaggedTensorWithCount(unittest.TestCase):
         )
         self.assertTrue(torch.equal(jtc1.values(), values))
         self.assertTrue(torch.equal(jtc1.lengths(), lengths))
-        self.assertTrue(torch.equal(jtc1.counts(), counts))
+        self.assertTrue(torch.equal(jtc1.counts, counts))
         self.assertIsNone(jtc1.weights_or_none())
 
         # Test construction with weights and counts
@@ -53,7 +53,7 @@ class TestJaggedTensorWithCount(unittest.TestCase):
         self.assertTrue(torch.equal(jtc2.values(), values))
         self.assertTrue(torch.equal(jtc2.lengths(), lengths))
         self.assertTrue(torch.equal(jtc2.weights(), weights))
-        self.assertTrue(torch.equal(jtc2.counts(), counts))
+        self.assertTrue(torch.equal(jtc2.counts, counts))
 
         # Test construction with offsets and counts
         offsets = torch.tensor([0, 2, 2, 3, 6, 7, 8])
@@ -64,7 +64,7 @@ class TestJaggedTensorWithCount(unittest.TestCase):
         )
         self.assertTrue(torch.equal(jtc3.values(), values))
         self.assertTrue(torch.equal(jtc3.lengths(), lengths))
-        self.assertTrue(torch.equal(jtc3.counts(), counts))
+        self.assertTrue(torch.equal(jtc3.counts, counts))
 
     def test_jagged_tensor_with_count_device_operations(self) -> None:
         """Test JaggedTensorWithCount device operations"""
@@ -102,7 +102,7 @@ class TestJaggedTensorWithCount(unittest.TestCase):
             lengths=lengths,
             counts=counts
         )
-        self.assertTrue(torch.equal(jtc_with_counts.counts(), counts))
+        self.assertTrue(torch.equal(jtc_with_counts.counts, counts))
 
         # Test without counts
         jtc_without_counts = JaggedTensorWithCount(
