@@ -72,31 +72,6 @@ b) 算子参数说明：
 
 备注： B表示Batch的大小 B_S表示样本的实际长度之和 H表示Head Num  S表示样本序列长度，参数范围参考前向
 
-## 算子逻辑
-```
-q_trans = q.permute(0, 2, 1, 3)
-k_trans = k.permute(0, 2, 1, 3)
-v_trans = v.permute(0, 2, 1, 3)
-g_trans = grad.permute(0, 2, 1, 3)
-qk_result = torch.matmul(q_trans, k_trans.permute(0, 1, 3, 2)) 
-gv_result = torch.matmul(g_trans, v_trans.permute(0, 1, 3, 2))
-
-qk_add_atten_bias = qk_result + attn_bias
-attn_score_forward = F.silu(qk_add_atten_bias) / max_seq_len
-attn_score_forward = attn_score_forward * invalid_attn_mask.unsqueeze(0).unsqueeze(0)
-
-score_grad = gv_result / max_seq_len * invalid_attn_mask.unsqueeze(0).unsqueeze(0)
-qk_attn_grad = (F.sigmoid(qk_add_atten_bias)*(1+qk_add_atten_bias*(1-F.sigmoid(qk_add_atten_bias)))) * score_grad
-rel_attn_bias_grad = qk_attn_grad.sum(1, keepdim=True)
-
-# # V grad
-v_grad = torch.matmul(attn_score_forward.permute(0, 1, 3, 2), g_trans)
-
-# # Q K grad
-q_grad = torch.matmul(qk_attn_grad, k_trans)
-k_grad = torch.matmul(qk_attn_grad.permute(0, 1, 3, 2), q_trans)
-```
-
 # 算子编译部署
 
 算子编译请参考[RecSDK\cust_op\README.md](../../../../README.md)中"单算子使用说明"-"1.算子编译"章节。
