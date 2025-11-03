@@ -25,11 +25,11 @@
 
 # 算子实现原理
 
-```mermaid
+``mermaid
 graph LR
-    A[输入张量 x] --> C[gather_for_rank1算子]
-    B[索引张量 index] --> C
-    C --> D[输出张量 y]
+    A[输入张量 x<br/>shape: [embed_dim]<br/>e.g. [129]] --> C[gather_for_rank1算子]
+    B[索引张量 index<br/>shape: [index_num]<br/>e.g. [128×211×211]] --> C
+    C --> D[输出张量 y<br/>shape: [index_num]<br/>e.g. [128×211×211]]
     
     style A fill:#cde4ff,stroke:#6495ED,stroke-width:2px
     style B fill:#cde4ff,stroke:#6495ED,stroke-width:2px
@@ -39,9 +39,24 @@ graph LR
     linkStyle 0 stroke:#6495ED,stroke-width:2px
     linkStyle 1 stroke:#6495ED,stroke-width:2px
     linkStyle 2 stroke:#6495ED,stroke-width:2px
+    
+    subgraph 工作原理
+        C
+    end
 ```
 
-输入一维张量x和索引张量index，根据index中的索引值从x中选择对应元素，生成输出张量。
+算子工作原理说明：
+1. 输入张量x是一个一维张量，包含embed_dim个元素
+2. 输入张量index是一个一维索引张量，包含index_num个索引值
+3. 算子根据index中的索引值，从x中选择对应的元素
+4. 输出张量y的每个元素y[i] = x[index[i]]
+
+例如：
+```
+x = [x0, x1, x2, ..., x128]  # shape: [129]
+index = [3, 1, 4, 1, 5, ...]  # shape: [128*211*211]
+y = [x[3], x[1], x[4], x[1], x[5], ...]  # shape: [128*211*211]
+```
 
 输入:
 ```python

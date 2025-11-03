@@ -24,13 +24,13 @@
 
 # 算子实现原理
 
-```mermaid
+``mermaid
 graph LR
-    A[输入张量 grad_y] --> D[index_select_for_rank1_backward算子]
-    B[输入张量 x] --> D
-    C[输入张量 index] --> D
-    D --> E[输出张量 grad_x]
-    D --> F[输出张量 grad_index]
+    A[输入张量 grad_y<br/>shape: [index_num, ...]<br/>e.g. [128×211×211]] --> D[index_select_for_rank1_backward算子]
+    B[输入张量 x<br/>shape: [embed_dim]<br/>e.g. [129]] --> D
+    C[输入张量 index<br/>shape: [index_num, ...]<br/>e.g. [128×211×211]] --> D
+    D --> E[输出张量 grad_x<br/>shape: [embed_dim]<br/>e.g. [129]]
+    D --> F[输出张量 grad_index<br/>shape: [index_num, ...]<br/>e.g. [128×211×211]]
     
     style A fill:#cde4ff,stroke:#6495ED,stroke-width:2px
     style B fill:#cde4ff,stroke:#6495ED,stroke-width:2px
@@ -44,9 +44,25 @@ graph LR
     linkStyle 2 stroke:#6495ED,stroke-width:2px
     linkStyle 3 stroke:#6495ED,stroke-width:2px
     linkStyle 4 stroke:#6495ED,stroke-width:2px
+    
+    subgraph 工作原理
+        D
+    end
 ```
 
-输入index_select的反向梯度grad_y、原始输入张量x和索引张量index，根据index中的索引值对grad_y进行聚合，生成x的梯度grad_x。
+算子工作原理说明：
+1. 输入张量grad_y是前向传播中index_select操作的梯度
+2. 输入张量x是前向传播中的原始输入张量
+3. 输入张量index是前向传播中使用的索引张量
+4. 算子根据index中的索引值，将grad_y中的梯度聚合到grad_x中
+5. 对于x中的每个元素i，grad_x[i]是所有满足index[j] == i的grad_y[j]的和
+
+例如：
+```
+grad_y = [g0, g1, g2, ..., g_{N-1}]  # shape: [N] where N = 128*211*211
+index =  [3,  1,  4,  1,  5,   ...]  # shape: [N]
+grad_x = [0,  g1+g3,  0,  g0,  g2,  ...]  # shape: [129]
+```
 
 输入:
 ```python
