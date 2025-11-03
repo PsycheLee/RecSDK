@@ -734,6 +734,23 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         self.assertIsNone(result_4[2])
         self.assertTrue(torch.equal(result_4[3], weights))
 
+    def test_unpack_tensors_invalid_length(self):
+        """Test unpack_tensors function with invalid tensor list length"""
+        lengths = torch.tensor([1, 2, 3])
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        
+        # Test with invalid tensor length (1 tensor)
+        with self.assertRaises(RuntimeError):
+            unpack_tensors([lengths], False)
+        
+        # Test with invalid tensor length (6 tensors)
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+        counts = torch.tensor([1, 1, 1, 1, 1, 1])
+        stride_per_rank = torch.tensor([1, 1, 1])
+        tensors_6 = [lengths, values, stride_per_rank, weights, counts, counts]
+        with self.assertRaises(RuntimeError):
+            unpack_tensors(tensors_6, True)
+
 def test_unpack_tensors():
     """Test unpack_tensors function"""
     # 测试不带variable_stride_per_key的情况
