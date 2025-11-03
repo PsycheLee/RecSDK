@@ -107,6 +107,64 @@ class TestJaggedTensorWithCount:
         
         assert jt_without_counts.counts is None
 
+    def test_jagged_tensor_with_count_dist_tensors(self):
+        """Test JaggedTensorWithCount dist_tensors method"""
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([2, 0, 3, 1])
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+        
+        # Test with counts and weights
+        jtwc_with_all = JaggedTensorWithCount(
+            values=values, counts=counts, weights=weights, lengths=lengths
+        )
+        tensors_with_all = jtwc_with_all.dist_tensors()
+        assert len(tensors_with_all) == 4  # lengths, values, weights, counts
+        assert torch.equal(tensors_with_all[0], lengths)
+        assert torch.equal(tensors_with_all[1], values)
+        assert torch.equal(tensors_with_all[2], weights)
+        assert torch.equal(tensors_with_all[3], counts)
+        
+        # Test with counts but without weights
+        jtwc_with_counts = JaggedTensorWithCount(
+            values=values, counts=counts, lengths=lengths
+        )
+        tensors_with_counts = jtwc_with_counts.dist_tensors()
+        assert len(tensors_with_counts) == 3  # lengths, values, counts
+        assert torch.equal(tensors_with_counts[0], lengths)
+        assert torch.equal(tensors_with_counts[1], values)
+        assert torch.equal(tensors_with_counts[2], counts)
+        
+        # Test without counts but with weights
+        jtwc_with_weights = JaggedTensorWithCount(
+            values=values, counts=None, weights=weights, lengths=lengths
+        )
+        tensors_with_weights = jtwc_with_weights.dist_tensors()
+        assert len(tensors_with_weights) == 3  # lengths, values, weights
+        assert torch.equal(tensors_with_weights[0], lengths)
+        assert torch.equal(tensors_with_weights[1], values)
+        assert torch.equal(tensors_with_weights[2], weights)
+
+    def test_jagged_tensor_with_count_dist_splits(self):
+        """Test JaggedTensorWithCount dist_splits method"""
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([2, 0, 3, 1])
+        
+        # Test with counts
+        jtwc_with_counts = JaggedTensorWithCount(values=values, counts=counts, lengths=lengths)
+        splits_with_counts = jtwc_with_counts.dist_splits([2, 2])
+        assert len(splits_with_counts) == 2
+        assert torch.equal(splits_with_counts[0], torch.tensor([2, 0]))
+        assert torch.equal(splits_with_counts[1], torch.tensor([3, 1]))
+        
+        # Test without counts
+        jtwc_without_counts = JaggedTensorWithCount(values=values, counts=None, lengths=lengths)
+        splits_without_counts = jtwc_without_counts.dist_splits([2, 2])
+        assert len(splits_without_counts) == 2
+        assert torch.equal(splits_without_counts[0], torch.tensor([2, 0]))
+        assert torch.equal(splits_without_counts[1], torch.tensor([3, 1]))
+
 
 class TestKeyedJaggedTensorWithCount:
     """Test KeyedJaggedTensorWithCount class"""

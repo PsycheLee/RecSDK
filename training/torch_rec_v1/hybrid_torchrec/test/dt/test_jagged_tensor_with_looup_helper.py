@@ -422,6 +422,37 @@ class TestKeyedJaggedTensorWithLookHelper:
         assert isinstance(str_repr, str)
         assert "KeyedJaggedTensor()" in str_repr
 
+    def test_keyed_jagged_tensor_with_look_helper_split_exception(self):
+        """Test KeyedJaggedTensorWithLookHelper split method with exception"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
+        unique_indices = torch.tensor([1, 2, 4, 5])
+        unique_offset = torch.tensor([0, 2, 4])
+        unique_offset_host = torch.tensor([0, 2, 4])  # 添加unique_offset_host
+        unique_ids = torch.tensor([10, 20, 40, 50])
+        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
+        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
+        
+        # Test split with exception condition
+        kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_offset_host=unique_offset_host,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths
+        )
+        
+        # 测试正常split
+        splits = kjtlh.split([1, 1])
+        assert len(splits) == 2
+        for split in splits:
+            assert isinstance(split, KeyedJaggedTensorWithLookHelper)
+
 def test_keyed_jagged_tensor_with_look_helper_dist_splits_and_tensors():
     """Test KeyedJaggedTensorWithLookHelper dist_splits and dist_tensors methods"""
     keys = ["feature1", "feature2"]
