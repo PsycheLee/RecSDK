@@ -338,7 +338,7 @@ void LocalFileSystem::ReadEmbedding(const string& filePath, EmbeddingSizeInfo& e
         throw std::runtime_error(error.ToString());
     }
 
-    float* floatPtr = reinterpret_cast<float*>(firstAddress);
+    float* floatPtr = reinterpret_cast<float*>(addressArr);
     auto i = 0;
     for (const auto& offset: offsetArr) {
         vector<float> row(embedSizeInfo.embeddingSize);
