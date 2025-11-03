@@ -27,9 +27,9 @@
 
 ``mermaid
 graph LR
-    A[输入张量 x<br/>shape: [embed_dim]<br/>e.g. [129]] --> C[gather_for_rank1算子]
-    B[索引张量 index<br/>shape: [index_num]<br/>e.g. [128×211×211]] --> C
-    C --> D[输出张量 y<br/>shape: [index_num]<br/>e.g. [128×211×211]]
+    A["输入张量 x\nshape: [embed_dim]\ne.g. [129]"] --> C[gather_for_rank1算子]
+    B["索引张量 index\nshape: [index_num]\ne.g. [128×211×211]"] --> C
+    C --> D["输出张量 y\nshape: [index_num]\ne.g. [128×211×211]"]
     
     style A fill:#cde4ff,stroke:#6495ED,stroke-width:2px
     style B fill:#cde4ff,stroke:#6495ED,stroke-width:2px

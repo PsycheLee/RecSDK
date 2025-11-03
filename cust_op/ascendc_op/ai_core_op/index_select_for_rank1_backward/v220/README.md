@@ -26,11 +26,11 @@
 
 ``mermaid
 graph LR
-    A[输入张量 grad_y<br/>shape: [index_num, ...]<br/>e.g. [128×211×211]] --> D[index_select_for_rank1_backward算子]
-    B[输入张量 x<br/>shape: [embed_dim]<br/>e.g. [129]] --> D
-    C[输入张量 index<br/>shape: [index_num, ...]<br/>e.g. [128×211×211]] --> D
-    D --> E[输出张量 grad_x<br/>shape: [embed_dim]<br/>e.g. [129]]
-    D --> F[输出张量 grad_index<br/>shape: [index_num, ...]<br/>e.g. [128×211×211]]
+    A["输入张量 grad_y\nshape: [index_num, ...]\ne.g. [128×211×211]"] --> D[index_select_for_rank1_backward算子]
+    B["输入张量 x\nshape: [embed_dim]\ne.g. [129]"] --> D
+    C["输入张量 index\nshape: [index_num, ...]\ne.g. [128×211×211]"] --> D
+    D --> E["输出张量 grad_x\nshape: [embed_dim]\ne.g. [129]"]
+    D --> F["输出张量 grad_index\nshape: [index_num, ...]\ne.g. [128×211×211]"]
     
     style A fill:#cde4ff,stroke:#6495ED,stroke-width:2px
     style B fill:#cde4ff,stroke:#6495ED,stroke-width:2px
@@ -85,7 +85,7 @@ grad_x, grad_index = index_select_for_rank1_backward(grad, x, index)
 ```
 
 输出：
-```python
+```
 grad_x, grad_index
 ```
 
