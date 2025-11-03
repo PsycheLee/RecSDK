@@ -28,7 +28,14 @@
 
 #include "lcal_api.h"
 #include "lcal_types.h"
-#include "lcal_comm.h"
+
+#ifdef GTEST
+#define GTEST_PRIVATE public
+#define TEST_VIRTUAL virtual
+#else
+#define GTEST_PRIVATE private
+#define TEST_VIRTUAL
+#endif
 
 namespace Lcal {
 /* Common socket address storage structure for IPv4/IPv6 */
