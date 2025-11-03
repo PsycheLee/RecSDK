@@ -44,9 +44,9 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int32_t tailLastTileLength = 0;
 
     context->SetTilingKey(0);
-    int32_t tileLength = (ubSize - alignedEmbedDimLength * embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES - offsets_length * INT64_BYTES - 2048) / (alignedEmbedDimLength * FLOAT32_BYTES + INT64_BYTES);
+    int32_t tileLength = (ubSize - alignedEmbedDimLength * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES - offsets_length * INT64_BYTES - 2048) / (alignedEmbedDimLength * FLOAT32_BYTES + INT64_BYTES);
     if (indices_dataType == ge::DT_INT32) {
-        tileLength = (ubSize - alignedEmbedDimLength * embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES - offsets_length * INT32_BYTES - 2048) / (alignedEmbedDimLength * FLOAT32_BYTES + INT32_BYTES);
+        tileLength = (ubSize - alignedEmbedDimLength * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES - offsets_length * INT32_BYTES - 2048) / (alignedEmbedDimLength * FLOAT32_BYTES + INT32_BYTES);
         context->SetTilingKey(1);
     }
     tileLength = std::min(tileLength, DATA_COPY_PAD_MAX_LEN);
