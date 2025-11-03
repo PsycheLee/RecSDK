@@ -430,6 +430,90 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
             # 某些情况下sync可能未实现，这是可以接受的
             pass
 
+    def test_keyed_jagged_tensor_with_count_dist_labels_with_weights(self):
+        """Test KeyedJaggedTensorWithCount dist_labels method with weights"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([3, 3])  # Each feature has 3 values
+        stride_per_key = [3, 3]
+
+        # Create KeyedJaggedTensorWithCount with weights and counts
+        kjtwc_with_weights = KeyedJaggedTensorWithCount(
+            keys=keys,
+            values=values,
+            weights=weights,
+            counts=counts,
+            lengths=lengths,
+            stride_per_key=stride_per_key
+        )
+
+        # Test dist_labels with weights
+        labels_with_weights = kjtwc_with_weights.dist_labels()
+        self.assertIn("lengths", labels_with_weights)
+        self.assertIn("values", labels_with_weights)
+        self.assertIn("weights", labels_with_weights)
+        self.assertIn("counts", labels_with_weights)
+
+    def test_keyed_jagged_tensor_with_count_dist_splits_variable_stride(self):
+        """Test KeyedJaggedTensorWithCount dist_splits method with variable stride"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([3, 3])  # Each feature has 3 values
+        stride_per_key = [3, 3]
+
+        # Create KeyedJaggedTensorWithCount with variable stride
+        kjtwc_variable_stride = KeyedJaggedTensorWithCount(
+            keys=keys,
+            values=values,
+            counts=counts,
+            lengths=lengths,
+            stride_per_key=stride_per_key
+        )
+
+        # Test dist_splits with variable stride
+        splits_variable_stride = kjtwc_variable_stride.dist_splits([1, 1])
+        # Should have 3 splits: batch_size_per_split, length_per_split, counts_length_per_split
+        # (key_splits is not added because variable_stride_per_key() returns False)
+        self.assertEqual(len(splits_variable_stride), 3)
+        # Check batch_size_per_split
+        self.assertEqual(len(splits_variable_stride[0]), 2)
+        # Check length_per_split
+        self.assertEqual(len(splits_variable_stride[1]), 2)
+        # Check counts_length_per_split
+        self.assertEqual(len(splits_variable_stride[2]), 2)
+
+    def test_keyed_jagged_tensor_with_count_dist_tensors_with_weights_and_strides(self):
+        """Test KeyedJaggedTensorWithCount dist_tensors method with weights and strides"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([3, 3])  # Each feature has 3 values
+        stride_per_key = [3, 3]
+
+        # Create KeyedJaggedTensorWithCount with weights and strides
+        kjtwc_full = KeyedJaggedTensorWithCount(
+            keys=keys,
+            values=values,
+            weights=weights,
+            counts=counts,
+            lengths=lengths,
+            stride_per_key=stride_per_key
+        )
+
+        # Test dist_tensors with weights and strides
+        tensors_full = kjtwc_full.dist_tensors()
+        # Should have 4 tensors: lengths, values, strides, weights, counts
+        self.assertEqual(len(tensors_full), 4)
+        self.assertTrue(torch.equal(tensors_full[0], lengths))
+        self.assertTrue(torch.equal(tensors_full[1], values))
+        # Strides tensor is created from stride_per_key in dist_tensors method
+        self.assertTrue(torch.equal(tensors_full[2], torch.tensor(stride_per_key)))
+        self.assertTrue(torch.equal(tensors_full[3], weights))
+        # counts is not included because stride_per_key is provided, which makes variable_stride_per_key() return False
 
 def test_unpack_tensors():
     """Test unpack_tensors function"""
