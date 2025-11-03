@@ -541,6 +541,60 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         self.assertIsInstance(kjt, KeyedJaggedTensorWithCount)
         self.assertEqual(kjt.keys(), keys)
 
+    def test_keyed_jagged_tensor_with_count_dist_init_variable_stride(self):
+        """Test KeyedJaggedTensorWithCount dist_init method with variable stride per key"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([3, 3])
+        stride_per_rank_per_key = torch.tensor([[2, 1], [2, 1]])  # 2 workers, 2 keys
+        
+        # Create tensors list as would be passed to dist_init
+        # For variable_stride_per_key=True case
+        tensors = [lengths, values, stride_per_rank_per_key, counts]
+        
+        # Call dist_init method with recat=None to avoid complex operations
+        kjt = KeyedJaggedTensorWithCount.dist_init(
+            keys=keys,
+            tensors=tensors,
+            variable_stride_per_key=True,
+            num_workers=2,
+            recat=None,
+            stride_per_rank=[2, 1],
+            stagger=1
+        )
+        
+        # Check that we got a valid KeyedJaggedTensorWithCount
+        self.assertIsInstance(kjt, KeyedJaggedTensorWithCount)
+        self.assertEqual(kjt.keys(), keys)
+
+    def test_keyed_jagged_tensor_with_count_dist_init_simple(self):
+        """Test KeyedJaggedTensorWithCount dist_init method with minimal parameters"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        # 调整lengths张量使其可以reshape为(len(keys), stride)
+        lengths = torch.tensor([2, 2, 2, 2])
+        stride_per_rank = [2]
+        
+        # Create tensors list as would be passed to dist_init
+        # For variable_stride_per_key=False case
+        tensors = [lengths, values, counts]
+        
+        # Call dist_init method with recat=None to avoid complex operations
+        kjt = KeyedJaggedTensorWithCount.dist_init(
+            keys=keys,
+            tensors=tensors,
+            variable_stride_per_key=False,
+            num_workers=1,
+            recat=None,
+            stride_per_rank=stride_per_rank
+        )
+        
+        # Check that we got a valid KeyedJaggedTensorWithCount
+        self.assertIsInstance(kjt, KeyedJaggedTensorWithCount)
+        self.assertEqual(kjt.keys(), keys)
+
     def test_unpack_tensors_various_lengths(self):
         """Test unpack_tensors function with various tensor list lengths"""
         lengths = torch.tensor([1, 2, 3])
@@ -578,6 +632,32 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         # Test invalid tensor length
         with self.assertRaises(RuntimeError):
             unpack_tensors([lengths], False)
+
+    def test_unpack_tensors_edge_cases(self):
+        """Test unpack_tensors function with edge cases"""
+        lengths = torch.tensor([1, 2, 3])
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        
+        # Test with 5 tensors (variable stride + weights case)
+        stride_per_rank = torch.tensor([1, 1, 1])
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+        counts = torch.tensor([1, 1, 1, 1, 1, 1])
+        tensors_5 = [lengths, values, stride_per_rank, weights, counts]
+        result_5 = unpack_tensors(tensors_5, True)
+        self.assertEqual(len(result_5), 4)
+        self.assertTrue(torch.equal(result_5[0], lengths))
+        self.assertTrue(torch.equal(result_5[1], values))
+        self.assertTrue(torch.equal(result_5[2], stride_per_rank))
+        self.assertTrue(torch.equal(result_5[3], weights))
+        
+        # Test with 4 tensors (no variable stride + weights case)
+        tensors_4 = [lengths, values, weights, counts]
+        result_4 = unpack_tensors(tensors_4, False)
+        self.assertEqual(len(result_4), 4)
+        self.assertTrue(torch.equal(result_4[0], lengths))
+        self.assertTrue(torch.equal(result_4[1], values))
+        self.assertIsNone(result_4[2])
+        self.assertTrue(torch.equal(result_4[3], weights))
 
 def test_unpack_tensors():
     """Test unpack_tensors function"""
