@@ -18,11 +18,6 @@ BEGIN_TILING_DATA_DEF(DenseEmbeddingCodegenLookupFunctionTilingData)
   TILING_DATA_FIELD_DEF(int32_t, embedDimLength);
   TILING_DATA_FIELD_DEF(int32_t, indicesAllLength);
   TILING_DATA_FIELD_DEF(int32_t, devWeightsLength);
-  TILING_DATA_FIELD_DEF(int32_t, weightsTileNum);
-  TILING_DATA_FIELD_DEF(int32_t, weightsTileLength);
-  TILING_DATA_FIELD_DEF(int32_t, weightsTileLastLength);
-  // TILING_DATA_FIELD_DEF(int32_t, devWeightsCopyInLength);
-  // TILING_DATA_FIELD_DEF(int32_t, devWeightsCopyInOffset);
 END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(DenseEmbeddingCodegenLookupFunction, DenseEmbeddingCodegenLookupFunctionTilingData)

@@ -27,10 +27,7 @@ namespace AscendC
                                         int32_t batchSize,
                                         int32_t embedDimLength,
                                         int32_t indicesAllLength,
-                                        int32_t devWeightsLength,
-                                        int32_t weightsTileNum,
-                                        int32_t weightsTileLength,
-                                        int32_t weightsTileLastLength)
+                                        int32_t devWeightsLength)
             {
                 this->blockIdx = GetBlockIdx();
 
@@ -51,9 +48,7 @@ namespace AscendC
                 this->embedDimLength = embedDimLength;
                 this->indicesAllLength = indicesAllLength;
                 this->devWeightsLength = devWeightsLength;
-                this->weightsTileNum = weightsTileNum;
-                this->weightsTileLength = weightsTileLength;
-                this->weightsTileLastLength = weightsTileLastLength;
+
                 this->intBlockDim = 32 / sizeof(T);
                 this->floatBlockDim = 32 / sizeof(float32_t);
                 this->alignedEmbedDimLength = (this->embedDimLength + this->floatBlockDim - 1) / this->floatBlockDim * this->floatBlockDim;
@@ -77,7 +72,7 @@ namespace AscendC
                     indicesGlobal.SetGlobalBuffer((__gm__ T *)indices + this->formerCoreNum * this->formerCoreLength + (this->blockIdx - this->formerCoreNum) * this->tailCoreLength, this->tailCoreLength);
                 }
 
-                pipe.InitBuffer(inQueueDevWeights, 1, this->weightsTileLength * this->alignedEmbedDimLength * sizeof(float32_t));
+                pipe.InitBuffer(inQueueDevWeights, 1, this->alignedEmbedDimLength * sizeof(float32_t));
                 pipe.InitBuffer(inQueueIndices, 1, (this->formerTileLength + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
                 pipe.InitBuffer(inQueueWeightsOffset, 1, (this->weightsOffsetsLength + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
                 pipe.InitBuffer(inQueueOffsets, 1, (this->weightsOffsetsLength * this->batchSize + 1 + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
@@ -157,43 +152,25 @@ namespace AscendC
                 int32_t processCopyNum = 0;
                 LocalTensor<T> indicesLocal = inQueueIndices.DeQue<T>();
                 LocalTensor<float32_t> outLocal = outQueue.AllocTensor<float32_t>();
-                for (int32_t weightsNum = 0; weightsNum < weightsTileNum; weightsNum++) {
-                    if (processCopyNum == length) {
-                        break;
-                    }
-                    int32_t weightsLength = this->weightsTileLength;
-                    if (weightsNum == this->weightsTileNum - 1) {
-                        weightsLength = this->weightsTileLastLength;
-                    }
-
-                    int32_t devWeightsCopyInStart = weightsNum * this->weightsTileLength;
-                    int32_t devWeightsCopyInEnd = weightsNum * this->weightsTileLength + weightsLength;
-
-                    LocalTensor<float32_t> devWeightsLocal = inQueueDevWeights.AllocTensor<float32_t>();
-                    // DataCopy(devWeightsLocal, devWeightsGlobal[devWeightsCopyInStart * this->embedDimLength], weightsLength * this->embedDimLength);
-                    gm2ub_datacopy_aligned(weightsLength, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength, devWeightsGlobal[devWeightsCopyInStart * this->embedDimLength], devWeightsLocal);
-                    inQueueDevWeights.EnQue(devWeightsLocal);
-                    LocalTensor<float32_t> devWeightsProcessLocal = inQueueDevWeights.DeQue<float32_t>();
-
-                    for (int32_t i = 0; i < this->weightsOffsetsLength; i++) {
-                        int32_t indicesStart = indices_arr[i][0];
-                        int32_t indicesEnd = indices_arr[i][1];
-                        int32_t weightsOffset = indices_arr[i][2];
-                        if (indicesEnd != 0) {
-                            for (int32_t j = indicesStart; j < indicesEnd; j++) {
-                                int32_t indicesNum = indicesLocal.GetValue(j) + weightsOffset;
-                                if (indicesNum >= devWeightsCopyInStart && indicesNum < devWeightsCopyInEnd) {
-                                    DataCopy(outLocal[j * this->alignedEmbedDimLength], devWeightsProcessLocal[(indicesNum - devWeightsCopyInStart) * this->alignedEmbedDimLength], this->alignedEmbedDimLength);
-                                    processCopyNum++;
-                                }
-                            }
+              
+                for (int32_t i = 0; i < this->weightsOffsetsLength; i++) {
+                    int32_t indicesStart = indices_arr[i][0];
+                    int32_t indicesEnd = indices_arr[i][1];
+                    int32_t weightsOffset = indices_arr[i][2];
+                    if (indicesEnd != 0) {
+                        for (int32_t j = indicesStart; j < indicesEnd; j++) {
+                            LocalTensor<float32_t> devWeightsLocal = inQueueDevWeights.AllocTensor<float32_t>();
+                            gm2ub_datacopy_aligned(1, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength, devWeightsGlobal[indicesNum * this->embedDimLength], devWeightsLocal);
+                            inQueueDevWeights.EnQue(devWeightsLocal);
+                            LocalTensor<float32_t> devWeightsProcessLocal = inQueueDevWeights.DeQue<float32_t>();
+                            DataCopy(outLocal[j * this->alignedEmbedDimLength], devWeightsProcessLocal[(indicesNum - devWeightsCopyInStart) * this->alignedEmbedDimLength], this->alignedEmbedDimLength);
+                            processCopyNum++;
                         }
                     }
-
-                    inQueueDevWeights.FreeTensor(devWeightsProcessLocal);
                 }
 
-                // PipeBarrier<PIPE_ALL>();
+                inQueueDevWeights.FreeTensor(devWeightsProcessLocal);
+        
                 outQueue.EnQue(outLocal);
                 inQueueIndices.FreeTensor(indicesLocal);
             }
@@ -201,7 +178,6 @@ namespace AscendC
             __aicore__ inline void CopyOut(int32_t progress, int32_t length)
             {
                 LocalTensor<float32_t> outLocal = outQueue.DeQue<float32_t>();
-                // DataCopy(outGlobal[(this->indicesCoreOffset + progress * this->tileLength) * this->embedDimLength], outLocal, length * this->embedDimLength);
                 ub2gm_datacopy_aligned(length, this->embedDimLength, this->alignedEmbedDimLength, this->embedDimLength, outLocal, outGlobal[(this->indicesCoreOffset + progress * this->tileLength) * this->embedDimLength]);
                 outQueue.FreeTensor(outLocal);
             }
@@ -292,9 +268,6 @@ namespace AscendC
             int32_t intBlockDim;
             int32_t floatBlockDim;
             int32_t alignedEmbedDimLength;
-            int32_t weightsTileNum;
-            int32_t weightsTileLength;
-            int32_t weightsTileLastLength;
     };
 }
 
@@ -318,10 +291,7 @@ extern "C" __global__ __aicore__ void dense_embedding_codegen_lookup_function(GM
             tiling_data.batchSize,
             tiling_data.embedDimLength,
             tiling_data.indicesAllLength,
-            tiling_data.devWeightsLength,
-            tiling_data.weightsTileNum,
-            tiling_data.weightsTileLength,
-            tiling_data.weightsTileLastLength);
+            tiling_data.devWeightsLength);
         op.Process(out);
     } else if (TILING_KEY_IS(1)){
         DenseEmbeddingCodegenLookupFunction<int32_t> op;
@@ -340,10 +310,7 @@ extern "C" __global__ __aicore__ void dense_embedding_codegen_lookup_function(GM
             tiling_data.batchSize,
             tiling_data.embedDimLength,
             tiling_data.indicesAllLength,
-            tiling_data.devWeightsLength,
-            tiling_data.weightsTileNum,
-            tiling_data.weightsTileLength,
-            tiling_data.weightsTileLastLength);
+            tiling_data.devWeightsLength);
         op.Process(out);
     }
 }

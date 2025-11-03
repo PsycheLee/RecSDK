@@ -10,8 +10,8 @@ namespace
     static const int64_t INT64_BYTES = 8;
     static const int64_t INT32_BYTES = 4;
     static const int64_t FLOAT32_BYTES = 4;
+    static const int64_t DATA_COPY_PAD_MAX_LEN = 4064;
 }
-
 
 namespace optiling {
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
@@ -43,34 +43,13 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int32_t tailTileLength = 0;
     int32_t tailLastTileLength = 0;
 
-    // 给devWeights输入分配80KB空间,32字节对齐
-    int32_t weightsTileNum = 0;
-    int32_t weightsTileLength = 81920 / (alignedEmbedDimLength * 4);
-    int32_t weightsTileLastLength = 0;
-    // int32_t dev_weights_copy_in_offset = 0;
-    // if (dev_weights_length <= dev_weights_copy_in_length) {
-    //     dev_weights_copy_in_length = dev_weights_length;
-    // } else {
-    //     dev_weights_copy_in_offset = (dev_weights_length - dev_weights_copy_in_length) / aivNum;
-    // }
-    if (dev_weights_length <= weightsTileLength) {
-        weightsTileNum = 1;
-        weightsTileLength = dev_weights_length;
-        weightsTileLastLength = dev_weights_length;
-    } else if (dev_weights_length % weightsTileLength == 0) {
-        weightsTileNum = dev_weights_length / weightsTileLength;
-        weightsTileLastLength = weightsTileLength;
-    } else {
-        weightsTileNum = dev_weights_length / weightsTileLength + 1;
-        weightsTileLastLength = dev_weights_length %  weightsTileLength;
-    }
-
     context->SetTilingKey(0);
-    int32_t tileLength = (ubSize - weightsTileLength * embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES - offsets_length * INT64_BYTES - 2048) / (alignedEmbedDimLength * FLOAT32_BYTES + INT64_BYTES);
+    int32_t tileLength = (ubSize - alignedEmbedDimLength * embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES - offsets_length * INT64_BYTES - 2048) / (alignedEmbedDimLength * FLOAT32_BYTES + INT64_BYTES);
     if (indices_dataType == ge::DT_INT32) {
-        tileLength = (ubSize - weightsTileLength * embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES - offsets_length * INT32_BYTES - 2048) / (alignedEmbedDimLength * FLOAT32_BYTES + INT32_BYTES);
+        tileLength = (ubSize - alignedEmbedDimLength * embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES - offsets_length * INT32_BYTES - 2048) / (alignedEmbedDimLength * FLOAT32_BYTES + INT32_BYTES);
         context->SetTilingKey(1);
     }
+    tileLength = std::min(tileLength, DATA_COPY_PAD_MAX_LEN);
 
     if (indices_length <= aivNum) {
         context->SetBlockDim(indices_length);
@@ -118,11 +97,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_batchSize(batch_size);
     tiling.set_indicesAllLength(indices_length);
     tiling.set_devWeightsLength(dev_weights_length);
-    tiling.set_weightsTileNum(weightsTileNum);
-    tiling.set_weightsTileLength(weightsTileLength);
-    tiling.set_weightsTileLastLength(weightsTileLastLength);
-    // tiling.set_devWeightsCopyInLength(dev_weights_copy_in_length);
-    // tiling.set_devWeightsCopyInOffset(dev_weights_copy_in_offset);
 
     uint32_t sysWorkspaceSize = ascendcPlatform.GetLibApiWorkSpaceSize();
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
@@ -230,7 +204,6 @@ public:
         this->Attr("vbe_output_size").AttrType(OPTIONAL).Int(0);
 
         this->SetInferShape(ge::InferShape);
-        this->SetInferDataType(ge::InferDataType);
 
         this->AICore()
             .SetTiling(optiling::TilingFunc);
