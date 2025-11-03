@@ -92,6 +92,35 @@ class TestJaggedTensorWithCount(unittest.TestCase):
 class TestKeyedJaggedTensorWithCount(unittest.TestCase):
     """Test cases for KeyedJaggedTensorWithCount class"""
 
+    def test_keyed_jagged_tensor_with_count_dist_methods(self):
+        """Test KeyedJaggedTensorWithCount dist_labels, dist_splits and dist_tensors methods"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([3, 3])
+        
+        kjt = KeyedJaggedTensorWithCount(
+            keys=keys,
+            values=values,
+            lengths=lengths,
+            counts=counts
+        )
+        
+        # Test dist_labels method
+        labels = kjt.dist_labels()
+        self.assertIsNotNone(labels)
+        self.assertIsInstance(labels, list)
+        
+        # Test dist_splits method
+        splits = kjt.dist_splits([1, 1])
+        self.assertIsNotNone(splits)
+        self.assertIsInstance(splits, list)
+        
+        # Test dist_tensors method - it returns a list of tensors
+        tensors = kjt.dist_tensors()
+        self.assertIsNotNone(tensors)
+        self.assertIsInstance(tensors, list)
+
     def test_jagged_tensor_with_count_dist_methods(self) -> None:
         """Test KeyedJaggedTensorWithCount dist_splits and dist_tensors methods"""
         keys = ["feature1", "feature2"]
