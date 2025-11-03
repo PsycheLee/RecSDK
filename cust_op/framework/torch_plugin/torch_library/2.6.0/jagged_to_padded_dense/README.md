@@ -49,6 +49,7 @@ import torch
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 # 设置用的卡号
 DEVICE = "npu:0"
+torch_npu.npu.set_device(DEVICE)
 
 # 假设values数据由5个tensor组成，每个tensor第一维为tensor_length[i], 第2维为40
 tensor_length = [8, 6, 4, 8, 1]
@@ -57,6 +58,9 @@ input_values = torch.tensor(np.random.randn(first_dim_sum, 40).astype(np.float32
 # offsets为每个tensor数据在values中的偏移，从0开始
 input_offsets = np.cumsum(np.array(tensor_length))
 input_offsets = torch.tensor(np.insert(input_offsets, 0, 0).astype(np.int64))  # shape[6]， 数据值为：[0, 8, 14, 18, 26, 27]
+
+input_values = input_values.to("npu")
+input_offsets = input_offsets.to("npu")
 
 # max_lengths为10，padding_value为0.0  即将前面的5个tensor每个tensor的第一维填充到10，扩充元素使用0.0填充
 result = torch.ops.fbgemm.jagged_to_padded_dense(values=input_values, offsets=[input_offsets], max_lengths=[10], padding_value=0.0)
