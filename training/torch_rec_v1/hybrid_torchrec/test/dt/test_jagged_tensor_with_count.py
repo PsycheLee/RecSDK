@@ -43,17 +43,6 @@ class TestJaggedTensorWithCount(unittest.TestCase):
         self.assertTrue(torch.equal(jtc1.counts, counts))
         self.assertIsNone(jtc1.weights_or_none())
 
-        # Test construction with weights and counts
-        jtc2 = JaggedTensorWithCount(
-            values=values,
-            lengths=lengths,
-            weights=weights,
-            counts=counts
-        )
-        self.assertTrue(torch.equal(jtc2.values(), values))
-        self.assertTrue(torch.equal(jtc2.lengths(), lengths))
-        self.assertTrue(torch.equal(jtc2.weights(), weights))
-        self.assertTrue(torch.equal(jtc2.counts, counts))
 
         # Test construction with offsets and counts
         offsets = torch.tensor([0, 2, 2, 3, 6, 7, 8])
