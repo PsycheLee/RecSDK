@@ -73,7 +73,7 @@ namespace AscendC
                     weightsGradGlobal.SetGlobalBuffer((__gm__ float32_t *)weights_grad + (this->formerCoreNum * this->formerCoreLength + (this->blockIdx - this->formerCoreNum) * this->tailCoreLength) * this->embedDimLength, this->tailCoreLength * this->embedDimLength);
                 }
 
-                pipe.InitBuffer(inQueueWeightsGrad, 1, (this->formerTileLength * this->embedDimLength + this->alignedEmbedDimLength * sizeof(float32_t));
+                pipe.InitBuffer(inQueueWeightsGrad, 1, this->formerTileLength * this->embedDimLength * sizeof(float32_t));
                 pipe.InitBuffer(inQueueIndices, 1, (this->formerTileLength + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
                 pipe.InitBuffer(inQueueWeightsOffset, 1, (this->weightsOffsetsLength + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
                 pipe.InitBuffer(inQueueOffsets, 1, (this->weightsOffsetsLength * this->batchSize + 1 + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
@@ -106,7 +106,7 @@ namespace AscendC
             __aicore__ inline void CopyIn(int32_t progress, int32_t length)
             {
                 LocalTensor<float32_t> weightsGradLocal = inQueueWeightsGrad.AllocTensor<float32_t>();
-                gm2ub_datacopy_aligned(length, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength, weightsGradGlobal[progress * this->tileLength * this->embedDimLength], weightsGradGlobal);
+                gm2ub_datacopy_aligned(length, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength, weightsGradGlobal[progress * this->tileLength * this->embedDimLength], weightsGradLocal);
                 inQueueWeightsGrad.EnQue(weightsGradLocal);
 
                 LocalTensor<T> indicesLocal = inQueueIndices.AllocTensor<T>();
