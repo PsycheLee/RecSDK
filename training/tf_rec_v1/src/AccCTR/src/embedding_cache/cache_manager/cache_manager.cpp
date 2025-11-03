@@ -24,9 +24,7 @@ using namespace EmbCache;
 using namespace ock;
 using namespace ock::ctr;
 
-namespace {
-    int64_t EmbCache::INVALID_KEY = -1;
-}
+int64_t EmbCache::INVALID_KEY = -1;
 
 int EmbCacheManagerImpl::CreateCacheForTable(const EmbCacheInfo& embCacheInfo,
                                              const std::vector<InitializerInfo>& initializerInfos, int64_t invalidKey,
