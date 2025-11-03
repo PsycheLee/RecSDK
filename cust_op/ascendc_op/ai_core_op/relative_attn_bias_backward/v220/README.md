@@ -4,9 +4,8 @@
 # 产品支持情况
 | 硬件型号           | 是否支持 |
 |----------------|------|
-| Atlas A2训练系列产品 | √    |
-| Atlas A3训练系列产品 | √    |
-| Atlas 推理系列产品   | x    |
+| Atlas A2训练系列产品 | ✓    |
+| Atlas A3训练系列产品 | ✓    |
 
 # relative_attn_bias_backward算子目录层级
 ```shell
@@ -53,28 +52,6 @@ def rab_time_backward(timestamps_weights_grad: torch.Tensor,
 | bucket_timestamps       | 输入     | int32     | (b, 2s, 2s)          |                                                |    |
 | num_buckets             | 输入(属性) | int       |                      | 0 < num_buckets <= 128                         |    |
 | timestamps_weights_grad | 输出     | FP16,FP32 | (n, num_buckets + 1) |                                                |    |
-
-
-# 算子调用示例
-
-```python
-import torch
-NUM_BUCKETS = 128 + 1
-
-def rab_time_backward_golden(rab_time_grad: torch.Tensor, bucket_timestamps: torch.Tensor):
-    num_layers, b, s, _ = rab_time_grad.shape
-    tsw_grad = torch.zeros(num_layers, NUM_BUCKETS, dtype=torch.float32).to(rab_time_grad.device)
-
-    bucket_timestamps_expand = (bucket_timestamps.reshape(b, s // 2, 1, s // 2, 1)
-                                .repeat(1, 1, 2, 1, 2)
-                                .reshape(b, s, s)
-                                .to(torch.int64))
-    for n, grad in enumerate(rab_time_grad.to(torch.float32)):
-        tsw_grad[n], _ = torch.ops.mxrec.index_select_for_rank1_backward(grad.view(-1),
-                                                                         tsw_grad[n],
-                                                                         bucket_timestamps_expand.view(-1))
-    return tsw_grad
-```
 
 # 算子编译部署
 
