@@ -149,28 +149,27 @@ namespace AscendC
                 }
 
                 PipeBarrier<PIPE_ALL>();
-                int32_t processCopyNum = 0;
+                
                 LocalTensor<T> indicesLocal = inQueueIndices.DeQue<T>();
                 LocalTensor<float32_t> outLocal = outQueue.AllocTensor<float32_t>();
-              
+
+                int32_t processCopyNum = 0;
                 for (int32_t i = 0; i < this->weightsOffsetsLength; i++) {
                     int32_t indicesStart = indices_arr[i][0];
                     int32_t indicesEnd = indices_arr[i][1];
                     int32_t weightsOffset = indices_arr[i][2];
                     if (indicesEnd != 0) {
                         for (int32_t j = indicesStart; j < indicesEnd; j++) {
+                            int indicesNum = indicesLocal.GetValue(j) + weightsOffset;
                             LocalTensor<float32_t> devWeightsLocal = inQueueDevWeights.AllocTensor<float32_t>();
                             gm2ub_datacopy_aligned(1, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength, devWeightsGlobal[indicesNum * this->embedDimLength], devWeightsLocal);
                             inQueueDevWeights.EnQue(devWeightsLocal);
                             LocalTensor<float32_t> devWeightsProcessLocal = inQueueDevWeights.DeQue<float32_t>();
-                            DataCopy(outLocal[j * this->alignedEmbedDimLength], devWeightsProcessLocal[(indicesNum - devWeightsCopyInStart) * this->alignedEmbedDimLength], this->alignedEmbedDimLength);
+                            DataCopy(outLocal[processCopyNum * this->alignedEmbedDimLength], devWeightsProcessLocal, this->alignedEmbedDimLength);
                             processCopyNum++;
                         }
                     }
                 }
-
-                inQueueDevWeights.FreeTensor(devWeightsProcessLocal);
-        
                 outQueue.EnQue(outLocal);
                 inQueueIndices.FreeTensor(indicesLocal);
             }
