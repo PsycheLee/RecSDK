@@ -164,7 +164,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
         lengths = torch.tensor([3, 3])  # Each feature has 3 values
         stride_per_key = [3, 3]
-        
+
         # Create KeyedJaggedTensorWithCount with counts
         kjtwc_with_counts = KeyedJaggedTensorWithCount(
             keys=keys,
@@ -173,15 +173,18 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
             lengths=lengths,
             stride_per_key=stride_per_key
         )
-        
+
         # Test dist_splits with counts
         splits_with_counts = kjtwc_with_counts.dist_splits([1, 1])
-        self.assertEqual(len(splits_with_counts), 5)  # batch_size_per_split, length_per_split, key_splits, weights_length_per_split, counts_length_per_split
-        
-        # Test dist_splits without counts 
-        splits_without_counts = kjtwc_with_counts.dist_splits([1, 1])
-        self.assertEqual(len(splits_without_counts), 3)  # batch_size_per_split, length_per_split, key_splits
-    
+        # Should have 3 splits: batch_size_per_split, length_per_split, counts_length_per_split
+        self.assertEqual(len(splits_with_counts), 3)
+        # Check batch_size_per_split
+        self.assertEqual(len(splits_with_counts[0]), 2)
+        # Check length_per_split
+        self.assertEqual(len(splits_with_counts[1]), 2)
+        # Check counts_length_per_split
+        self.assertEqual(len(splits_with_counts[2]), 2)
+
     def test_keyed_jagged_tensor_with_count_dist_tensors_with_counts(self):
         """Test KeyedJaggedTensorWithCount dist_tensors method with counts"""
         keys = ["feature1", "feature2"]
