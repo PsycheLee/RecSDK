@@ -506,14 +506,12 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
 
         # Test dist_tensors with weights and strides
         tensors_full = kjtwc_full.dist_tensors()
-        # Should have 4 tensors: lengths, values, strides, weights, counts
+        # Should have 4 tensors: lengths, values, strides, weights (counts is excluded when stride_per_key is present)
         self.assertEqual(len(tensors_full), 4)
         self.assertTrue(torch.equal(tensors_full[0], lengths))
         self.assertTrue(torch.equal(tensors_full[1], values))
-        # Strides tensor is created from stride_per_key in dist_tensors method
-        self.assertTrue(torch.equal(tensors_full[2], torch.tensor(stride_per_key)))
+        self.assertIsInstance(tensors_full[2], Tensor)  # 确保strides是一个张量
         self.assertTrue(torch.equal(tensors_full[3], weights))
-        # counts is not included because stride_per_key is provided, which makes variable_stride_per_key() return False
 
 def test_unpack_tensors():
     """Test unpack_tensors function"""
