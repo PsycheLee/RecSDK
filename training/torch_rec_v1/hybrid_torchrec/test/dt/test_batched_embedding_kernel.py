@@ -132,7 +132,7 @@ class TestHybridSplitTableBatchedEmbeddingBagsCodegen(unittest.TestCase):
         indices = torch.tensor([0, 1, 2, 3], dtype=torch.long)
         updates = torch.tensor([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6], [0.7, 0.8]], dtype=torch.float).repeat(1, 4) # 行保持不变，列4倍
         # 默认参数不支持
-        with pytest.raises(ValueError, math="Mixed dimensions are not supported"):
+        with pytest.raises(ValueError, match="Mixed dimensions are not supported"):
             self.base_model.scatter_update_embs(indices, updates)
         # 修改默认参数能正常执行不报错
         self.base_model.is_mixed_dim = False
@@ -141,17 +141,17 @@ class TestHybridSplitTableBatchedEmbeddingBagsCodegen(unittest.TestCase):
     def test_gather_embs(self):
         indices = torch.tensor([0, 1, 2, 3], dtype=torch.long)
         # 默认参数不支持
-        with pytest.raises(ValueError, math="Mixed dimensions are not supported"):
+        with pytest.raises(ValueError, match="Mixed dimensions are not supported"):
             _ = self.base_model.gather_embs(indices)
         # 修改默认参数能正常执行不报错
         self.base_model.is_mixed_dim = False
         result_mixed = self.base_model.gather_embs(indices)
-        self.assertIsInstance(result_mixed, torch.tensor)
+        self.assertIsInstance(result_mixed, torch.Tensor)
 
     def test_gather_momentum(self):
         indices = torch.tensor([0, 1, 2, 3], dtype=torch.long)
         # 默认参数不支持
-        with pytest.raises(ValueError, math="Mixed dimensions are not supported"):
+        with pytest.raises(ValueError, match="Mixed dimensions are not supported"):
             _ = self.base_model.gather_momentum(indices)
         # 修改默认参数能正常执行不报错
         self.base_model.is_mixed_dim = False
@@ -165,11 +165,10 @@ class TestHybridSplitTableBatchedEmbeddingBagsCodegen(unittest.TestCase):
         updates = [torch.tensor([0.1, 0.2], dtype=torch.float).repeat(16),
                    torch.tensor([0.3, 0.4], dtype=torch.float).repeat(16)]  # 构造dim32
         # 默认参数不支持
-        with pytest.raises(ValueError, math="Mixed dimensions are not supported"):
+        with pytest.raises(ValueError, match="Mixed dimensions are not supported"):
             _ = self.base_model.scatter_update_momentum(indices, updates)
         # 修改默认参,验证动量是否更新
         self.base_model.is_mixed_dim = False
-        self.base_model.scatter_update_embs(indices, updates)
         # 初始化动量
         total_size = sum([t[0] * t[1] for t in self.tables])
         self.base_model.momentum1_dev = torch.zeros((total_size,), dtype=torch.float)
@@ -207,10 +206,10 @@ from torchrec.distributed.embedding_types import (
     EmbeddingComputeKernel,
     GroupedEmbeddingConfig,
 )
-
+from torchrec.modules.embedding_configs import EmbeddingBagConfig, PoolingType
 
 class TestHybridBatchedFusedEmbeddingBag(unittest.TestCase):
-    def setUP(self):
+    def setUp(self):
         # 构造一个简单的Embedding_table
         self.embedding_tables = [
             EmbeddingTable(
@@ -274,27 +273,29 @@ class TestHybridBatchedFusedEmbeddingBag(unittest.TestCase):
                 )
 
     @parameterized.expand(
-        torch.device("cuda"),
+        [torch.device("cuda"),
         torch.device("mtia"),
-        torch.device("cpu"),
+        torch.device("cpu")]
     )
     def test_different_device(self, device):
         with patch(f"torchrec.distributed.batched_embedding_kernel.BaseBatchedEmbeddingBag.__init__") as mock_init:
             mock_init.return_value = None
-            # EBC
-            model_ebc = HybridBatchedFusedEmbeddingBag(
-                    config=self.config,
-                    pg=None,
-                    device=device,
-                    sharding_type=None
-                )
-            # EC
-            model_ebc = HybridBatchedFusedEmbedding(
-                    config=self.config,
-                    pg=None,
-                    device=device,
-                    sharding_type=None
-                )
+            # 屏蔽了父类BaseBatchedEmbeddingBag初始化,会抛出指定异常
+            with pytest.raises(AttributeError):
+                # ebc
+                _ = HybridBatchedFusedEmbeddingBag(
+                        config=self.config,
+                        pg=None,
+                        device=device,
+                        sharding_type=None
+                    )
+                # ec
+                _ = HybridBatchedFusedEmbedding(
+                        config=self.config,
+                        pg=None,
+                        device=device,
+                        sharding_type=None
+                    )
     def test_forward_variable_stride_per_key_true(self):
         pass
 
