@@ -14,7 +14,6 @@
       |-- op_host                           # 算子host侧实现
       |-- op_kernel                         # 算子kernel侧实现
       |-- index_select_for_rank1_backward.json   # 算子原型配置
-      |-- index_select_for_rank1_backward.png    # 算子实现原理图
       |-- README.md                         # 算子说明文档
       |-- run.sh                            # 算子编译部署脚本
 ```
@@ -25,7 +24,27 @@
 
 # 算子实现原理
 
-![index_select_for_rank1_backward算子工作原理](index_select_for_rank1_backward.png)
+```mermaid
+graph LR
+    A[输入张量 grad_y] --> D[index_select_for_rank1_backward算子]
+    B[输入张量 x] --> D
+    C[输入张量 index] --> D
+    D --> E[输出张量 grad_x]
+    D --> F[输出张量 grad_index]
+    
+    style A fill:#cde4ff,stroke:#6495ED,stroke-width:2px
+    style B fill:#cde4ff,stroke:#6495ED,stroke-width:2px
+    style C fill:#cde4ff,stroke:#6495ED,stroke-width:2px
+    style D fill:#ffd700,stroke:#daa520,stroke-width:2px
+    style E fill:#cde4ff,stroke:#6495ED,stroke-width:2px
+    style F fill:#cde4ff,stroke:#6495ED,stroke-width:2px
+    
+    linkStyle 0 stroke:#6495ED,stroke-width:2px
+    linkStyle 1 stroke:#6495ED,stroke-width:2px
+    linkStyle 2 stroke:#6495ED,stroke-width:2px
+    linkStyle 3 stroke:#6495ED,stroke-width:2px
+    linkStyle 4 stroke:#6495ED,stroke-width:2px
+```
 
 输入index_select的反向梯度grad_y、原始输入张量x和索引张量index，根据index中的索引值对grad_y进行聚合，生成x的梯度grad_x。
 

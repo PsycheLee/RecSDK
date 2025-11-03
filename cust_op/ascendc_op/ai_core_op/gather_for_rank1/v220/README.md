@@ -15,7 +15,6 @@
       |-- op_host                 # 算子host侧实现
       |-- op_kernel               # 算子kernel侧实现
       |-- gather_for_rank1.json   # 算子原型配置
-      |-- gather_for_rank1.png    # 算子实现原理图
       |-- README.md               # 算子说明文档
       |-- run.sh                  # 算子编译部署脚本
 ```
@@ -26,7 +25,21 @@
 
 # 算子实现原理
 
-![gather_for_rank1算子工作原理](gather_for_rank1.png)
+```mermaid
+graph LR
+    A[输入张量 x] --> C[gather_for_rank1算子]
+    B[索引张量 index] --> C
+    C --> D[输出张量 y]
+    
+    style A fill:#cde4ff,stroke:#6495ED,stroke-width:2px
+    style B fill:#cde4ff,stroke:#6495ED,stroke-width:2px
+    style C fill:#ffd700,stroke:#daa520,stroke-width:2px
+    style D fill:#cde4ff,stroke:#6495ED,stroke-width:2px
+    
+    linkStyle 0 stroke:#6495ED,stroke-width:2px
+    linkStyle 1 stroke:#6495ED,stroke-width:2px
+    linkStyle 2 stroke:#6495ED,stroke-width:2px
+```
 
 输入一维张量x和索引张量index，根据index中的索引值从x中选择对应元素，生成输出张量。
 
