@@ -14,10 +14,10 @@
 
 import pytest
 import torch
-
-from hybrid_torchrec.sparse.jagged_tensor_with_looup_helper import (
-    KeyedJaggedTensorWithLookHelper,
-)
+from typing import Dict, List, Tuple, Optional
+from torch import Tensor
+from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
+from hybrid_torchrec.sparse.jagged_tensor_with_looup_helper import KeyedJaggedTensorWithLookHelper
 
 
 class TestKeyedJaggedTensorWithLookHelper:
@@ -321,3 +321,158 @@ class TestKeyedJaggedTensorWithLookHelper:
         assert kjtlh.dist_splits([1, 2]) == NotImplemented
         
         assert kjtlh.dist_tensors() == NotImplemented
+
+    def test_keyed_jagged_tensor_with_look_helper_record_stream(self):
+        """Test KeyedJaggedTensorWithLookHelper record_stream method"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4])
+        hash_indices = torch.tensor([0, 1, 2, 3])
+        unique_indices = torch.tensor([1, 2, 4, 5])
+        unique_offset = torch.tensor([0, 2, 4])
+        unique_ids = torch.tensor([10, 20, 40, 50])
+        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
+        lengths = torch.tensor([2, 4])
+        
+        kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths
+        )
+        
+        # Test record_stream method (only if CUDA is available)
+        if torch.cuda.is_available():
+            stream = torch.cuda.Stream()
+            # This should not raise any exceptions
+            kjtlh.record_stream(stream)
+
+    def test_keyed_jagged_tensor_with_look_helper_to_device_non_blocking(self):
+        """Test KeyedJaggedTensorWithLookHelper to_device_non_blocking static method"""
+        tensor = torch.tensor([1, 2, 3])
+        device = torch.device("cpu")
+        
+        # Test with valid tensor
+        result = KeyedJaggedTensorWithLookHelper.to_device_non_blocking(tensor, device, True)
+        assert torch.equal(result, tensor)
+        
+        # Test with None tensor
+        result = KeyedJaggedTensorWithLookHelper.to_device_non_blocking(None, device, True)
+        assert result is None
+
+    def test_keyed_jagged_tensor_with_look_helper_str(self):
+        """Test KeyedJaggedTensorWithLookHelper __str__ method"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
+        unique_indices = torch.tensor([1, 2, 4, 5])
+        unique_offset = torch.tensor([0, 2, 4])
+        unique_ids = torch.tensor([10, 20, 40, 50])
+        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
+        lengths = torch.tensor([2, 4])
+        
+        # Test with lengths
+        kjtlh_with_lengths = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths
+        )
+        
+        str_repr = str(kjtlh_with_lengths)
+        assert isinstance(str_repr, str)
+        assert "KeyedJaggedTensor" in str_repr
+        
+        # Test with offsets
+        offsets = torch.tensor([0, 2, 6])
+        kjtlh_with_offsets = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            offsets=offsets
+        )
+        
+        str_repr = str(kjtlh_with_offsets)
+        assert isinstance(str_repr, str)
+        assert "KeyedJaggedTensor" in str_repr
+        
+        # Test empty tensor
+        empty_kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=[],
+            values=torch.tensor([]),
+            hash_indices=None,
+            unique_indices=None,
+            unique_offset=None,
+            unique_ids=None,
+            unique_inverse=None
+        )
+        
+        str_repr = str(empty_kjtlh)
+        assert isinstance(str_repr, str)
+        assert "KeyedJaggedTensor()" in str_repr
+
+def test_keyed_jagged_tensor_with_look_helper_dist_splits_and_tensors():
+    """Test KeyedJaggedTensorWithLookHelper dist_splits and dist_tensors methods"""
+    keys = ["feature1", "feature2"]
+    values = torch.tensor([1, 2, 3, 4])
+    lengths = torch.tensor([1, 1, 1, 1])
+    
+    kjt = KeyedJaggedTensorWithLookHelper(
+        keys=keys,
+        values=values,
+        lengths=lengths,
+    )
+    
+    # 测试dist_splits方法
+    splits = kjt.dist_splits([1, 1])
+    assert splits is NotImplemented
+    
+    # 测试dist_tensors方法
+    tensors = kjt.dist_tensors()
+    assert len(tensors) == 2
+    assert torch.equal(tensors[0], lengths)
+    assert torch.equal(tensors[1], values)
+    
+    # 测试带weights的情况
+    weights = torch.tensor([0.1, 0.2, 0.3, 0.4])
+    kjt_with_weights = KeyedJaggedTensorWithLookHelper(
+        keys=keys,
+        values=values,
+        lengths=lengths,
+        weights=weights,
+    )
+    
+    tensors_with_weights = kjt_with_weights.dist_tensors()
+    assert len(tensors_with_weights) == 3
+    assert torch.equal(tensors_with_weights[0], lengths)
+    assert torch.equal(tensors_with_weights[1], values)
+    assert torch.equal(tensors_with_weights[2], weights)
+
+
+def test_keyed_jagged_tensor_with_look_helper_pin_memory():
+    """Test KeyedJaggedTensorWithLookHelper pin_memory method"""
+    keys = ["feature1", "feature2"]
+    values = torch.tensor([1, 2, 3, 4])
+    lengths = torch.tensor([1, 1, 1, 1])
+    
+    kjt = KeyedJaggedTensorWithLookHelper(
+        keys=keys,
+        values=values,
+        lengths=lengths,
+    )
+    
+    # 测试pin_memory方法
+    kjt_pinned = kjt.pin_memory()
+    assert kjt_pinned is not None
+    assert isinstance(kjt_pinned, KeyedJaggedTensorWithLookHelper)
