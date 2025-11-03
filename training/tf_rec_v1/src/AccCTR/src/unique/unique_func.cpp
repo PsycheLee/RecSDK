@@ -187,7 +187,7 @@ int ShardedDedup::HandleIdCountFill(std::vector<std::atomic<int32_t>> &idCount, 
 {
     if (conf.usePadding) {
         uint32_t memSize = idCount.size() * sizeof(int32_t);
-        auto rc = memcpy_s(uniqueOut.idCntFill, memSize, static_cast<std::atomic<int32_t>*>(idCount.data()), memSize);
+        auto rc = memcpy_s(uniqueOut.idCntFill, memSize, idCount.data(), memSize);
         if (rc != 0) {
             return rc;
         }
@@ -197,7 +197,7 @@ int ShardedDedup::HandleIdCountFill(std::vector<std::atomic<int32_t>> &idCount, 
         }
     } else {
         uint32_t memSize = idCount.size() * sizeof(int32_t);
-        auto rc = memcpy_s(uniqueOut.idCnt, memSize, static_cast<std::atomic<int32_t>*>(idCount.data()), memSize);
+        auto rc = memcpy_s(uniqueOut.idCnt, memSize, idCount.data(), memSize);
         if (rc != 0) {
             return rc;
         }
