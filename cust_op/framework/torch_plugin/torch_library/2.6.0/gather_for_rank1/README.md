@@ -4,7 +4,7 @@
 
 ## PyTorch框架对外接口原型
 
-```python
+```
 torch.ops.mxrec.gather_for_rank1(Tensor x, Tensor index) -> Tensor
 ```
 
@@ -30,7 +30,7 @@ PyTorch 框架适配层编译请参考 [RecSDK\cust_op\README.md](../../../../..
 
 以下以 `pytest` 测试方式调用为例，展示如何在训练流程中验证算子功能与梯度计算：
 
-```python
+```
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
@@ -115,6 +115,11 @@ def test_gather_for_rank1(embedding_dim, index_shape, device):
 >>> output = torch.ops.mxrec.gather_for_rank1(weight_tensor, index_tensor)
 >>> print(output.shape)  # torch.Size([5690624])
 """
+```
+
+> **提示**  
+> 以上测试用例覆盖了常见维度组合与设备场景。如需更全面的精度测试与边界用例，请参考完整测试文件：  
+> [`RecSDK/cust_op/test/gather_for_rank1_test/torch/test_gather_for_rank1.py`](../../../../../test/gather_for_rank1_test/torch/test_gather_for_rank1.py)
 ```
 
 > **提示**  

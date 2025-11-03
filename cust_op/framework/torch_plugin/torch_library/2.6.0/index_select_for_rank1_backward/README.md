@@ -65,13 +65,6 @@ def test_gather_for_rank1(embedding_dim, index_shape, dtype):
     grad = get_result_golden(grad_input, x, index)
     grad_op = get_result_op(grad_input, x, index)
     assert torch.allclose(grad, grad_op, atol=1e-5)
-    
-    # 示例调用方式
-    # grad = torch.randn(128*211*211, dtype=torch.float32, device="npu:7")
-    # x = torch.empty(129, device="npu:7")
-    # index = torch.randint(129, size=(128*211*211,), dtype=torch.int64, device="npu:7")
-    # 
-    # grad_x, _ = torch.ops.mxrec.index_select_for_rank1_backward(grad, x, index)
 ```
 
 注：上述用例为通用场景执行，更详细精度、多场景测试用例请参考用例[`RecSDK/cust_op/test/gather_for_rank1_test/torch/test_index_select_for_rank1_backward.py`](../../../../../test/gather_for_rank1_test/torch/test_index_select_for_rank1_backward.py)。
