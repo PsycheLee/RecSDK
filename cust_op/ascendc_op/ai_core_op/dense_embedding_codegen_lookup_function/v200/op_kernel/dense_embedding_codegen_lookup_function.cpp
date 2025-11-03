@@ -160,12 +160,13 @@ namespace AscendC
                     int32_t weightsOffset = indices_arr[i][2];
                     if (indicesEnd != 0) {
                         for (int32_t j = indicesStart; j < indicesEnd; j++) {
-                            int indicesNum = indicesLocal.GetValue(j) + weightsOffset;
+                            int32_t indicesNum = indicesLocal.GetValue(j) + weightsOffset;
                             LocalTensor<float32_t> devWeightsLocal = inQueueDevWeights.AllocTensor<float32_t>();
                             gm2ub_datacopy_aligned(1, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength, devWeightsGlobal[indicesNum * this->embedDimLength], devWeightsLocal);
                             inQueueDevWeights.EnQue(devWeightsLocal);
                             LocalTensor<float32_t> devWeightsProcessLocal = inQueueDevWeights.DeQue<float32_t>();
                             DataCopy(outLocal[processCopyNum * this->alignedEmbedDimLength], devWeightsProcessLocal, this->alignedEmbedDimLength);
+                            inQueueDevWeights.FreeTensor(devWeightsProcessLocal);
                             processCopyNum++;
                         }
                     }
