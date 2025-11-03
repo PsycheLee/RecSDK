@@ -25,7 +25,7 @@
 
 # 算子实现原理
 
-![index_select_for_rank1_backward算子原理图](index_select_for_rank1_backward.png)
+![index_select_for_rank1_backward算子工作原理](index_select_for_rank1_backward.png)
 
 输入index_select的反向梯度grad_y、原始输入张量x和索引张量index，根据index中的索引值对grad_y进行聚合，生成x的梯度grad_x。
 

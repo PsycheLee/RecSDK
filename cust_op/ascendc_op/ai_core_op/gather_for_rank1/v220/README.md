@@ -26,7 +26,7 @@
 
 # 算子实现原理
 
-![gather_for_rank1算子原理图](gather_for_rank1.png)
+![gather_for_rank1算子工作原理](gather_for_rank1.png)
 
 输入一维张量x和索引张量index，根据index中的索引值从x中选择对应元素，生成输出张量。
 
