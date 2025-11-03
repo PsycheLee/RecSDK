@@ -349,4 +349,48 @@ class TestKeyedJaggedTensorWithLookHelper:
         # Test dist_tensors method
         tensors = kjtlh.dist_tensors()
         assert tensors is NotImplemented
+        
+    def test_keyed_jagged_tensor_with_look_helper_pin_memory(self):
+        """Test KeyedJaggedTensorWithLookHelper pin_memory method"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
+        unique_indices = torch.tensor([1, 2, 4, 5])
+        unique_offset = torch.tensor([0, 2, 4])
+        unique_offset_host = torch.tensor([0, 2, 4])
+        unique_ids = torch.tensor([10, 20, 40, 50])
+        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
+        lengths = torch.tensor([2, 4])
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
 
+        kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_offset_host=unique_offset_host,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths,
+            weights=weights
+        )
+
+        # Test pin_memory method - only test when CUDA is available
+        # When CUDA is not available, this should just return the same object
+        if torch.cuda.is_available():
+            kjtlh_pinned = kjtlh.pin_memory()
+            assert kjtlh_pinned is not None
+            assert isinstance(kjtlh_pinned, KeyedJaggedTensorWithLookHelper)
+        else:
+            # When CUDA is not available, pin_memory should still work without errors
+            # It may return the same object or a new one, but should not raise an exception
+            try:
+                kjtlh_pinned = kjtlh.pin_memory()
+                # If it succeeds, it should return the correct type
+                assert isinstance(kjtlh_pinned, KeyedJaggedTensorWithLookHelper)
+            except RuntimeError as e:
+                # If it fails, it should be due to CUDA not being available
+                # In this case, we expect the error message to indicate that
+                # But we won't fail the test since this is expected behavior
+                assert "Cannot access accelerator device when none is available" in str(e)
