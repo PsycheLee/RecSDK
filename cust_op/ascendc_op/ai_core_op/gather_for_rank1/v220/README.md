@@ -16,6 +16,7 @@
       |-- op_host                 # 算子host侧实现
       |-- op_kernel               # 算子kernel侧实现
       |-- gather_for_rank1.json   # 算子原型配置
+      |-- gather_for_rank1.png    # 算子实现原理图
       |-- README.md               # 算子说明文档
       |-- run.sh                  # 算子编译部署脚本
 ```
