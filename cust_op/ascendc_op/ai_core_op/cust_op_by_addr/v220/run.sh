@@ -15,7 +15,7 @@
 # ==============================================================================
 
 set -e
-source /etc/profile || true
+source /etc/profile
 
 # 查找msopgen的路径，加入到环境变量PATH中
 msopgen_path=$(find /usr/local/Ascend/ -name msopgen | grep bin)
