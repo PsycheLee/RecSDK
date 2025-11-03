@@ -215,7 +215,7 @@ class EmbeddingTable:
         self.local_rows = local_rows
         self.compute_kernel = compute_kernel
 
-    def num_features(self)-> int:
+    def num_features(self) -> int:
         return len(self.feature_names)
 
 
@@ -316,7 +316,7 @@ class TestHybridBatchedFusedEmbedding(unittest.TestCase):
                     )
 
     @parameterized.expand([(True, False), (True, True), (False, False), (False, True)])
-    def test_forward_variable_stride_per_key_true(self,variable_stride_per_key, weights_or_none):
+    def test_forward_variable_stride_per_key_true(self, variable_stride_per_key, weights_or_none):
         # 模拟KeyedJaggedTensorWithLookHelper
         features = MagicMock(spec=KeyedJaggedTensorWithLookHelper)
         features.values.return_value = torch.tensor([0, 1, 2])
