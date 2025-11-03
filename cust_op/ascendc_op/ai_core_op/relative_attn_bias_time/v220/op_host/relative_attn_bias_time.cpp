@@ -38,7 +38,6 @@ constexpr int DIM5 = 5;
 // constrain of params
 constexpr int MAX_NUM_LAYER = 20;
 constexpr int MAX_NUM_BUCKET = 128;
-constexpr int MAX_BATCH_SIZE = 512;
 constexpr int MAX_SEQ_LEN = 4300;
 
 namespace optiling {
