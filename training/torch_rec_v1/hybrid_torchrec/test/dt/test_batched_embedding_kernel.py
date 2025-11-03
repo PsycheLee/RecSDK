@@ -23,8 +23,6 @@ from fbgemm_gpu.split_table_batched_embeddings_ops_common import (
 )
 
 
-from torchrec.torchrec.distributed.types import ShardingType
-
 sys.modules['torch_npu'] = MagicMock
 
 from hybrid_torchrec.distributed.batched_embedding_kernel import ( 
@@ -47,6 +45,7 @@ from torchrec.types import DataType
 from torchrec.distributed.embedding_types import (
     EmbeddingComputeKernel,
     GroupedEmbeddingConfig,
+    ShardingType,
 )
 
 TORCH_OPTIMIZER_TO_FBGEMM = {
@@ -147,7 +146,8 @@ class TestHybridSplitTableBatchedEmbeddingBagsCodegen(unittest.TestCase):
 
     def test_scatter_update_embs(self):
         indices = torch.tensor([0, 1, 2, 3], dtype=torch.long)
-        updates = torch.tensor([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6], [0.7, 0.8]], dtype=torch.float).repeat(1, 4) # 行保持不变，列4倍
+        # 行保持不变，列4倍
+        updates = torch.tensor([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6], [0.7, 0.8]], dtype=torch.float).repeat(1, 4)
         # 默认参数不支持
         with pytest.raises(ValueError, match="Mixed dimensions are not supported"):
             self.base_model.scatter_update_embs(indices, updates)
@@ -249,7 +249,9 @@ class TestHybridBatchedFusedEmbedding(unittest.TestCase):
         )
         # EBC
         with patch(f"torchrec.distributed.batched_embedding_kernel.BaseBatchedEmbeddingBag.__init__") as mock_init:
-            with patch(f"hybrid_torchrec.distributed.batched_embedding_kernel.HybridBatchedFusedEmbeddingBag.__init__") as mock_lookup:
+            with patch(
+                    f"hybrid_torchrec.distributed.batched_embedding_kernel.HybridBatchedFusedEmbeddingBag.__init__"
+            ) as mock_lookup:
                 mock_init.return_value = None
                 mock_lookup.return_value = None
                 self.model_ebc = HybridBatchedFusedEmbeddingBag(
@@ -261,7 +263,9 @@ class TestHybridBatchedFusedEmbedding(unittest.TestCase):
 
         # EC
         with patch(f"torchrec.distributed.batched_embedding_kernel.BaseBatchedEmbedding.__init__") as mock_init:
-            with patch(f"hybrid_torchrec.distributed.batched_embedding_kernel.HybridBatchedFusedEmbedding.__init__") as mock_lookup:
+            with patch(
+                    f"hybrid_torchrec.distributed.batched_embedding_kernel.HybridBatchedFusedEmbedding.__init__"
+            ) as mock_lookup:
                 mock_init.return_value = None
                 mock_lookup.return_value = None
                 self.model_ec = HybridBatchedFusedEmbedding(
@@ -311,9 +315,7 @@ class TestHybridBatchedFusedEmbedding(unittest.TestCase):
                         device=device
                     )
 
-    @parameterized.expand(
-        # 测试条件（variable_stride_per_key,weights_or_none）
-        [(True, False), (True, True), (False, False), (False, True)])
+    @parameterized.expand([(True, False), (True, True), (False, False), (False, True)])
     def test_forward_variable_stride_per_key_true(self,variable_stride_per_key, weights_or_none):
         # 模拟KeyedJaggedTensorWithLookHelper
         features = MagicMock(spec=KeyedJaggedTensorWithLookHelper)
@@ -333,7 +335,7 @@ class TestHybridBatchedFusedEmbedding(unittest.TestCase):
 
         # 调用 forword 方法
         return_ebc = self.model_ebc.forward(features)
-        return_ec = self.model_ebc.forward(features)
+        return_ec = self.model_ec.forward(features)
         # weight不是None,也不是float时，会被赋值为None
         if weights_or_none:
             _, kwargs_ebc = self.model_ebc._emb_module.call_args
@@ -369,7 +371,9 @@ class TestHybridGroupedEmbeddingsLookup(unittest.TestCase):
             compute_kernel=EmbeddingComputeKernel.FUSED,
             embedding_tables=self.embedding_tables,
         )]
-        with patch(f"hybrid_torchrec.distributed.batched_embedding_kernel.HybridBatchedFusedEmbeddingBag.__init__") as mock_lookup:
+        with patch(
+                f"hybrid_torchrec.distributed.batched_embedding_kernel.HybridBatchedFusedEmbeddingBag.__init__"
+        ) as mock_lookup:
             mock_lookup.return_value = None
             # 创建测试对象
             self.lookup_ebc = HybridGroupedPooledEmbeddingsLookup(
@@ -378,7 +382,9 @@ class TestHybridGroupedEmbeddingsLookup(unittest.TestCase):
                 pg=MagicMock(),
                 sharding_type=ShardingType.ROW_WISE,
             )
-        with patch(f"hybrid_torchrec.distributed.batched_embedding_kernel.HybridBatchedFusedEmbedding.__init__") as mock_lookup_ec:
+        with patch(
+                f"hybrid_torchrec.distributed.batched_embedding_kernel.HybridBatchedFusedEmbedding.__init__"
+        ) as mock_lookup_ec:
             mock_lookup_ec.return_value = None
             # 创建测试对象
             self.lookup_ec = HybridGroupedEmbeddingsLookup(
@@ -423,7 +429,7 @@ class TestHybridGroupedEmbeddingsLookup(unittest.TestCase):
                     pg=MagicMock(),
                     sharding_type=ShardingType.ROW_WISE,
                 )
-                self.assertEqual(len(lookup_ebc._emb_moudules), 1)
+                self.assertEqual(len(lookup_ebc._emb_modules), 1)
             with patch(f"torchrec.distributed.batched_embedding_kernel.KeyValueEmbedding.__init__") as mock_lookup_ec:
                 mock_lookup_ec.return_value = None
                 # 创建测试对象
@@ -432,4 +438,4 @@ class TestHybridGroupedEmbeddingsLookup(unittest.TestCase):
                     device=torch.device("cpu"),
                     pg=MagicMock()
                 )
-                self.assertEqual(len(lookup_ec._emb_moudules), 1)
+                self.assertEqual(len(lookup_ec._emb_modules), 1)
