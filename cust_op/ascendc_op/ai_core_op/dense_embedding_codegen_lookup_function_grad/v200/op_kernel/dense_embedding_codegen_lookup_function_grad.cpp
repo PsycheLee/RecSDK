@@ -28,7 +28,8 @@ namespace AscendC
                                         int32_t batchSize,
                                         int32_t embedDimLength,
                                         int32_t indicesAllLength,
-                                        int32_t devWeightsLength)
+                                        int32_t devWeightsLength,
+                                        int32_t alignedEmbedDimLength)
             {
                 this->blockIdx = GetBlockIdx();
 
@@ -50,8 +51,7 @@ namespace AscendC
                 this->indicesAllLength = indicesAllLength;
                 this->devWeightsLength = devWeightsLength;
                 this->intBlockDim = 32 / sizeof(T);
-                this->floatBlockDim = 32 / sizeof(float32_t);
-                this->alignedEmbedDimLength = (this->embedDimLength + this->floatBlockDim - 1) / this->floatBlockDim * this->floatBlockDim;
+                this->alignedEmbedDimLength = alignedEmbedDimLength;
 
                 weightsOffsetsGlobal.SetGlobalBuffer((__gm__ T *)weights_offsets, this->weightsOffsetsLength);
                 offsetsGlobal.SetGlobalBuffer((__gm__ T *)offsets, this->weightsOffsetsLength * this->batchSize + 1);
@@ -73,7 +73,7 @@ namespace AscendC
                     weightsGradGlobal.SetGlobalBuffer((__gm__ float32_t *)weights_grad + (this->formerCoreNum * this->formerCoreLength + (this->blockIdx - this->formerCoreNum) * this->tailCoreLength) * this->embedDimLength, this->tailCoreLength * this->embedDimLength);
                 }
 
-                pipe.InitBuffer(inQueueWeightsGrad, 1, (this->formerTileLength * this->embedDimLength + this->floatBlockDim - 1) / this->floatBlockDim * this->floatBlockDim * sizeof(float32_t));
+                pipe.InitBuffer(inQueueWeightsGrad, 1, (this->formerTileLength * this->embedDimLength + this->alignedEmbedDimLength * sizeof(float32_t));
                 pipe.InitBuffer(inQueueIndices, 1, (this->formerTileLength + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
                 pipe.InitBuffer(inQueueWeightsOffset, 1, (this->weightsOffsetsLength + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
                 pipe.InitBuffer(inQueueOffsets, 1, (this->weightsOffsetsLength * this->batchSize + 1 + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
@@ -106,7 +106,7 @@ namespace AscendC
             __aicore__ inline void CopyIn(int32_t progress, int32_t length)
             {
                 LocalTensor<float32_t> weightsGradLocal = inQueueWeightsGrad.AllocTensor<float32_t>();
-                DataCopy(weightsGradLocal, weightsGradGlobal[progress * this->tileLength * this->embedDimLength], (length * this->embedDimLength + this->floatBlockDim - 1) / this->floatBlockDim * this->floatBlockDim);
+                gm2ub_datacopy_aligned(length, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength, weightsGradGlobal[progress * this->tileLength * this->embedDimLength], weightsGradGlobal);
                 inQueueWeightsGrad.EnQue(weightsGradLocal);
 
                 LocalTensor<T> indicesLocal = inQueueIndices.AllocTensor<T>();
@@ -161,7 +161,7 @@ namespace AscendC
                         for (int32_t j = indicesStart; j < indicesEnd; j++) {
                             int32_t indicesNum = indicesLocal.GetValue(j);
                             LocalTensor<float32_t> outLocal = outQueue.AllocTensor<float32_t>();
-                            DataCopy(outLocal, weightsGradLocal[j * this->embedDimLength], this->alignedEmbedDimLength);
+                            DataCopy(outLocal, weightsGradLocal[j * this->alignedEmbedDimLength], this->alignedEmbedDimLength);
                             outQueue.EnQue(outLocal);
                             CopyOut(weightsOffset + indicesNum);
                         }
@@ -176,10 +176,38 @@ namespace AscendC
                 LocalTensor<float32_t> outLocal = outQueue.DeQue<float32_t>();
 
                 AscendC::SetAtomicAdd<float32_t>();
-                // DataCopy(outGlobal[copyOffset * this->embedDimLength], outLocal, this->embedDimLength);
                 ub2gm_datacopy_aligned(1, this->embedDimLength, this->alignedEmbedDimLength, this->embedDimLength, outLocal, outGlobal[copyOffset * this->embedDimLength]);
                 AscendC::SetAtomicNone();
                 outQueue.FreeTensor(outLocal);
+            }
+
+            __aicore__ inline void gm2ub_datacopy_aligned(const uint32_t &rows, const uint32_t &cols, const uint32_t &src_offset,
+                                              const uint32_t &dst_offset, const AscendC::GlobalTensor<float32_t> &src_tensor,
+                                              AscendC::LocalTensor<float32_t> &dst_tensor, float32_t pad_val = 0) {
+                constexpr uint32_t elems_per_block = 32 / sizeof(float32_t);
+
+                if ((cols % elems_per_block == 0) && (src_offset % elems_per_block == 0) && (dst_offset % elems_per_block == 0)) {
+                    AscendC::DataCopyParams gm2ub_datacopy_params;
+                    gm2ub_datacopy_params.blockCount = rows;
+                    gm2ub_datacopy_params.blockLen = cols / elems_per_block;
+                    gm2ub_datacopy_params.srcStride = (src_offset - cols) / elems_per_block;
+                    gm2ub_datacopy_params.dstStride = (dst_offset - cols) / elems_per_block;
+                    DataCopy(dst_tensor, src_tensor, gm2ub_datacopy_params);
+                } else {
+                    AscendC::DataCopyExtParams gm2ub_datacopy_params;
+                    gm2ub_datacopy_params.blockCount = rows;
+                    gm2ub_datacopy_params.blockLen = cols * sizeof(float32_t);
+                    gm2ub_datacopy_params.srcStride = (src_offset - cols) * sizeof(float32_t);
+                    gm2ub_datacopy_params.dstStride = (dst_offset - cols) / elems_per_block;
+
+                    AscendC::DataCopyPadExtParams<float32_t> pad_params;
+                    uint32_t padding_size = (cols + elems_per_block - 1) /elems_per_block * elems_per_block - cols;
+                    pad_params.isPad = padding_size != 0;
+                    pad_params.paddingValue = pad_val;
+                    pad_params.leftPadding = 0;
+                    pad_params.rightPadding = padding_size;
+                    DataCopyPad(dst_tensor, src_tensor, gm2ub_datacopy_params, pad_params);
+                }
             }
 
             __aicore__ inline void ub2gm_datacopy_aligned(const uint32_t &rows, const uint32_t &cols, const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::LocalTensor<float32_t> &src_tensor, const AscendC::GlobalTensor<float32_t> &dst_tensor) 
@@ -237,7 +265,6 @@ namespace AscendC
             int32_t lastTileLength;
             int32_t indicesCoreOffset;
             int32_t intBlockDim;
-            int32_t floatBlockDim;
             int32_t alignedEmbedDimLength;
     };
 }
@@ -262,7 +289,8 @@ extern "C" __global__ __aicore__ void dense_embedding_codegen_lookup_function_gr
             tiling_data.batchSize,
             tiling_data.embedDimLength,
             tiling_data.indicesAllLength,
-            tiling_data.devWeightsLength);
+            tiling_data.devWeightsLength,
+            tiling_data.alignedEmbedDimLength);
         op.Process(out);
     } else if (TILING_KEY_IS(1)){
         DenseEmbeddingCodegenLookupFunctionGrad<int32_t> op;
@@ -281,7 +309,8 @@ extern "C" __global__ __aicore__ void dense_embedding_codegen_lookup_function_gr
             tiling_data.batchSize,
             tiling_data.embedDimLength,
             tiling_data.indicesAllLength,
-            tiling_data.devWeightsLength);
+            tiling_data.devWeightsLength,
+            tiling_data.alignedEmbedDimLength);
         op.Process(out);
     }
 }
