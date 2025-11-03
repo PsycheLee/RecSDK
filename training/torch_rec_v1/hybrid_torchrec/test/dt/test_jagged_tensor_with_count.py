@@ -88,6 +88,28 @@ class TestJaggedTensorWithCount(unittest.TestCase):
         self.assertIsNone(jtc_without_counts.counts)
         self.assertIsNone(jtc_without_counts.weights_or_none())
 
+    def test_jagged_tensor_with_count_permute(self):
+        """Test JaggedTensorWithCount permute method"""
+        values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8])
+        lengths = torch.tensor([2, 0, 1, 3, 1, 1])
+        counts = torch.tensor([2, 0, 1, 3, 1, 1])
+        
+        # Create JaggedTensorWithCount
+        jtc = JaggedTensorWithCount(
+            values=values,
+            lengths=lengths,
+            counts=counts
+        )
+        
+        # Test permute method
+        recat = torch.tensor([1, 0, 2, 3, 4, 5])
+        permuted_jtc = jtc.permute(recat)
+        self.assertIsInstance(permuted_jtc, JaggedTensorWithCount)
+        
+        # Test permute with None recat (should return self)
+        none_permuted_jtc = jtc.permute(None)
+        self.assertEqual(none_permuted_jtc, jtc)
+
 
 class TestKeyedJaggedTensorWithCount(unittest.TestCase):
     """Test cases for KeyedJaggedTensorWithCount class"""
@@ -623,6 +645,30 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         # Check that we got a valid KeyedJaggedTensorWithCount
         self.assertIsInstance(kjt, KeyedJaggedTensorWithCount)
         self.assertEqual(kjt.keys(), keys)
+
+    def test_keyed_jagged_tensor_with_count_permute(self):
+        """Test KeyedJaggedTensorWithCount permute method"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([3, 3])
+        
+        # Create KeyedJaggedTensorWithCount
+        kjt = KeyedJaggedTensorWithCount(
+            keys=keys,
+            values=values,
+            lengths=lengths,
+            counts=counts
+        )
+        
+        # Test permute method
+        indices = [1, 0]
+        permuted_kjt = kjt.permute(indices)
+        self.assertIsInstance(permuted_kjt, KeyedJaggedTensorWithCount)
+        
+        # Test permute with None indices (should return self)
+        none_permuted_kjt = kjt.permute(None)
+        self.assertEqual(none_permuted_kjt, kjt)
 
     def test_unpack_tensors_various_lengths(self):
         """Test unpack_tensors function with various tensor list lengths"""
