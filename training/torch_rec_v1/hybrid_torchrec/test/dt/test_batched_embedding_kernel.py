@@ -7,6 +7,7 @@
 # LICENSE file in the root directory of this source tree.
 
 import sys
+from typing import List
 import unittest
 from unittest.mock import patch, MagicMock
 import pytest
@@ -20,17 +21,33 @@ from fbgemm_gpu.split_table_batched_embeddings_ops_common import (
     EmbeddingLocation,
     PoolingMode,
 )
-from torchrec.types import DataType
 
+
+from torchrec.torchrec.distributed.types import ShardingType
 
 sys.modules['torch_npu'] = MagicMock
 
 from hybrid_torchrec.distributed.batched_embedding_kernel import ( 
     HybridSplitTableBatchedEmbeddingBagsCodegen,
+    HybridBatchedFusedEmbeddingBag,
+    HybridBatchedFusedEmbedding,
+)
+from hybrid_torchrec.distributed.embedding_lookup import (
+    HybridGroupedEmbeddingsLookup,
+    HybridGroupedPooledEmbeddingsLookup
+)
+from hybrid_torchrec.sparse.jagged_tensor_with_looup_helper import (
+    KeyedJaggedTensorWithLookHelper,
 )
 
 from torchrec import ComputeDevice
 from torchrec.distributed.types import ShardingEnv
+from torchrec.modules.embedding_configs import EmbeddingBagConfig, PoolingType
+from torchrec.types import DataType
+from torchrec.distributed.embedding_types import (
+    EmbeddingComputeKernel,
+    GroupedEmbeddingConfig,
+)
 
 TORCH_OPTIMIZER_TO_FBGEMM = {
     Adam: EmbOptimType.ADAM,
@@ -188,38 +205,34 @@ class TestHybridSplitTableBatchedEmbeddingBagsCodegen(unittest.TestCase):
 class EmbeddingTable:
     def __init__(self,
                  name: str,
+                 feature_names: List[str],
                  local_cols: int,
                  local_rows: int,
-                 compute_kernel: str,
-    ):
+                 compute_kernel: str):
         self.name = name
+        self.feature_names = feature_names
         self.local_cols = local_cols
         self.local_rows = local_rows
         self.compute_kernel = compute_kernel
 
+    def num_features(self)-> int:
+        return len(self.feature_names)
 
-from hybrid_torchrec.distributed.batched_embedding_kernel import (
-    HybridBatchedFusedEmbeddingBag,
-    HybridBatchedFusedEmbedding
-)
-from torchrec.distributed.embedding_types import (
-    EmbeddingComputeKernel,
-    GroupedEmbeddingConfig,
-)
-from torchrec.modules.embedding_configs import EmbeddingBagConfig, PoolingType
 
-class TestHybridBatchedFusedEmbeddingBag(unittest.TestCase):
+class TestHybridBatchedFusedEmbedding(unittest.TestCase):
     def setUp(self):
         # 构造一个简单的Embedding_table
         self.embedding_tables = [
             EmbeddingTable(
                 name="table1",
+                feature_names=["feature1"],
                 local_cols=16,
                 local_rows=200,
                 compute_kernel=EmbeddingComputeKernel.DENSE
             ),
             EmbeddingTable(
                 name="table2",
+                feature_names=["feature2"],
                 local_cols=16,
                 local_rows=200,
                 compute_kernel=EmbeddingComputeKernel.DENSE
@@ -254,8 +267,7 @@ class TestHybridBatchedFusedEmbeddingBag(unittest.TestCase):
                 self.model_ec = HybridBatchedFusedEmbedding(
                     config=self.config,
                     pg=None,
-                    device=None,
-                    sharding_type=None
+                    device=None
                 )
 
     def test_init_local_cols_error(self):
@@ -289,19 +301,135 @@ class TestHybridBatchedFusedEmbeddingBag(unittest.TestCase):
                         device=device,
                         sharding_type=None
                     )
+        with patch(f"torchrec.distributed.batched_embedding_kernel.BaseBatchedEmbedding.__init__") as mock_init_ec:
+            mock_init_ec.return_value = None
+            with pytest.raises(AttributeError):
                 # ec
                 _ = HybridBatchedFusedEmbedding(
                         config=self.config,
                         pg=None,
-                        device=device,
-                        sharding_type=None
+                        device=device
                     )
-    def test_forward_variable_stride_per_key_true(self):
-        pass
+
+    @parameterized.expand(
+        # 测试条件（variable_stride_per_key,weights_or_none）
+        [(True, False), (True, True), (False, False), (False, True)])
+    def test_forward_variable_stride_per_key_true(self,variable_stride_per_key, weights_or_none):
+        # 模拟KeyedJaggedTensorWithLookHelper
+        features = MagicMock(spec=KeyedJaggedTensorWithLookHelper)
+        features.values.return_value = torch.tensor([0, 1, 2])
+        features.offsets.return_value = torch.tensor([0, 1, 2, 3])
+        if weights_or_none:
+            features.weights_or_none.return_value = torch.tensor([1, 2, 3], dtype=torch.int32)
+        else:
+            features.weights_or_none.return_value = None
+        features.variable_stride_per_key.return_value = variable_stride_per_key
+        # 设置self._emb_module 为 SplitTableBatchedEmbeddingBagsCodegen
+        self.model_ebc._emb_module = MagicMock(spec=object)
+        self.model_ec._emb_module = MagicMock(spec=object)
+        # 设置返回值为torch.tensor
+        self.model_ebc._emb_module.return_value = torch.tensor([1, 2, 3])
+        self.model_ec._emb_module.return_value = torch.tensor([1, 2, 3])
+
+        # 调用 forword 方法
+        return_ebc = self.model_ebc.forward(features)
+        return_ec = self.model_ebc.forward(features)
+        # weight不是None,也不是float时，会被赋值为None
+        if weights_or_none:
+            _, kwargs_ebc = self.model_ebc._emb_module.call_args
+            _, kwargs_ec = self.model_ec._emb_module.call_args
+            self.assertIs(kwargs_ebc.get("per_sample_weights"), None)
+            self.assertIs(kwargs_ec.get("per_sample_weights"), None)
+        else:
+            # 验证是否正确调用了 emb_module 方法
+            self.model_ebc._emb_module.assert_called_once()
+            self.model_ec._emb_module.assert_called_once()
+            # 验证返回值 Tensor
+            self.assertIsInstance(return_ebc, torch.Tensor)
+            self.assertIsInstance(return_ec, torch.Tensor)
 
 
+class TestHybridGroupedEmbeddingsLookup(unittest.TestCase):
+    def setUp(self):
+        # 构造一个简单的Embedding_table
+        self.embedding_tables = [
+            EmbeddingTable(
+                name="table1",
+                feature_names=["feature1"],
+                local_cols=16,
+                local_rows=200,
+                compute_kernel=EmbeddingComputeKernel.FUSED
+            )]
+        # 构造GroupedEmbeddingConfig
+        self.group_config = [GroupedEmbeddingConfig(
+            data_type=DataType.FP32,
+            pooling=PoolingType.SUM,
+            is_weighted=True,
+            has_feature_processor=False,
+            compute_kernel=EmbeddingComputeKernel.FUSED,
+            embedding_tables=self.embedding_tables,
+        )]
+        with patch(f"hybrid_torchrec.distributed.batched_embedding_kernel.HybridBatchedFusedEmbeddingBag.__init__") as mock_lookup:
+            mock_lookup.return_value = None
+            # 创建测试对象
+            self.lookup_ebc = HybridGroupedPooledEmbeddingsLookup(
+                grouped_configs=self.group_config,
+                device=torch.device("cpu"),
+                pg=MagicMock(),
+                sharding_type=ShardingType.ROW_WISE,
+            )
+        with patch(f"hybrid_torchrec.distributed.batched_embedding_kernel.HybridBatchedFusedEmbedding.__init__") as mock_lookup_ec:
+            mock_lookup_ec.return_value = None
+            # 创建测试对象
+            self.lookup_ec = HybridGroupedEmbeddingsLookup(
+                grouped_configs=self.group_config,
+                device=torch.device("cpu"),
+                pg=MagicMock()
+            )
 
+    def test_creat_lookup_success(self):
+        self.assertEqual(len(self.lookup_ebc._emb_modules), 1)
+        self.assertEqual(len(self.lookup_ec._emb_modules), 1)
 
-
-
-
+    @parameterized.expand([EmbeddingComputeKernel.DENSE, EmbeddingComputeKernel.KEY_VALUE])
+    def test_different_compute_kernel(self, kernel_type):
+        # 更改参数
+        self.group_config[0].compute_kernel = kernel_type
+        if kernel_type == EmbeddingComputeKernel.DENSE:
+            # EBC
+            with pytest.raises(TypeError, match="NotImplementedType is not a Module subclass"):
+                # 创建测试对象,抛出TypeError
+                _ = HybridGroupedPooledEmbeddingsLookup(
+                    grouped_configs=self.group_config,
+                    device=torch.device("cpu"),
+                    pg=MagicMock(),
+                    sharding_type=ShardingType.ROW_WISE,
+                )
+            # EC
+            with pytest.raises(TypeError, match="NotImplementedType is not a Module subclass"):
+                # 创建测试对象,抛出TypeError
+                _ = HybridGroupedEmbeddingsLookup(
+                    grouped_configs=self.group_config,
+                    device=torch.device("cpu"),
+                    pg=MagicMock(),
+                )
+        if kernel_type == EmbeddingComputeKernel.KEY_VALUE:
+            with patch(f"torchrec.distributed.batched_embedding_kernel.KeyValueEmbeddingBag.__init__") as mock_lookup:
+                mock_lookup.return_value = None
+                # 创建测试对象
+                lookup_ebc = HybridGroupedPooledEmbeddingsLookup(
+                    grouped_configs=self.group_config,
+                    device=torch.device("cpu"),
+                    pg=MagicMock(),
+                    sharding_type=ShardingType.ROW_WISE,
+                )
+                self.assertEqual(len(lookup_ebc._emb_moudules), 1)
+            with patch(f"torchrec.distributed.batched_embedding_kernel.KeyValueEmbedding.__init__") as mock_lookup_ec:
+                mock_lookup_ec.return_value = None
+                # 创建测试对象
+                lookup_ec = HybridGroupedEmbeddingsLookup(
+                    grouped_configs=self.group_config,
+                    device=torch.device("cpu"),
+                    pg=MagicMock()
+                )
+                self.assertEqual(len(lookup_ec._emb_moudules), 1)
