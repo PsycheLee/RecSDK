@@ -14,6 +14,7 @@ See the License for the specific language governing permissions and
 ==============================================================================*/
 
 #include "common.h"
+#include "utils/config.h"
 
 #include <memory>
 #include <string>
