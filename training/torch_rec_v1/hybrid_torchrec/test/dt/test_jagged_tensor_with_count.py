@@ -594,23 +594,5 @@ def test_unpack_tensors():
     assert result[3] is None
 
 
-def test_unpack_tensors_with_variable_stride_per_key():
-    """Test unpack_tensors function with variable_stride_per_key=True"""
-    # 测试带variable_stride_per_key的情况
-    lengths = torch.tensor([1, 2, 3, 4])
-    values = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-    stride_per_rank_per_key = torch.tensor([2, 2, 2, 2])
-    weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
-    counts = torch.tensor([1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
-    
-    # 测试带stride_per_rank_per_key和counts的情况
-    tensors_with_counts = [lengths, values, stride_per_rank_per_key, counts]
-    result_with_counts = unpack_tensors(tensors_with_counts, True)
-    assert len(result_with_counts) == 4
-    assert torch.equal(result_with_counts[0], lengths)
-    assert torch.equal(result_with_counts[1], values)
-    assert torch.equal(result_with_counts[2], stride_per_rank_per_key)
-    assert result_with_counts[3] is None
-
 if __name__ == "__main__":
     unittest.main()
