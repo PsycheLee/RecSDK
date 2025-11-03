@@ -3,15 +3,21 @@
 # Pytorch框架对外接口原型
 
 ```python
-torch.ops.fbgemm.jagged_to_padded_dense(Tensor values, Tensor[] offsets, int max_lengths, float padding_value) -> Tensor
 torch.ops.mxrec.jagged_to_padded_dense(Tensor values, Tensor[] offsets, int max_lengths, float padding_value) -> Tensor
 
 torch.ops.fbgemm.jagged_to_padded_dense(Tensor values, Tensor[] offsets, int[] max_lengths, float padding_value) -> Tensor
 torch.ops.mxrec.jagged_to_padded_dense(Tensor values, Tensor[] offsets, int[] max_lengths, float padding_value) -> Tensor
+
+torch.ops.mxrec.jagged_to_padded_dense_forward(Tensor values, Tensor[] offsets, int max_lengths, float padding_value) -> Tensor
+torch.ops.mxrec.jagged_to_padded_dense_forward(Tensor values, Tensor[] offsets, int[] max_lengths, float padding_value) -> Tensor
+torch.ops.mxrec.jagged_to_padded_dense_backward(Tensor grad, Tensor[] offsets, int total_L) -> Tensor
+
+torch.ops.fbgemm.jagged_to_padded_dense_forward(Tensor values, Tensor[] offsets, int max_lengths, float padding_value) -> Tensor
 ```
 
-注：jagged_to_padded_dense_backward，jagged_to_padded_dense_backward为早期版本，未注册自动求导，不建议直接调用。<br>
-jagged_to_padded_dens和dense_to_jagged互为前反向算子，dense_to_jagged具体调用请参考`dense_to_jagged`算子介绍。
+> 注：<br>
+> jagged_to_padded_dense_forward, jagged_to_padded_dense_backward为早期版本，未注册自动求导，不建议使用。<br>
+> jagged_to_padded_dens和dense_to_jagged互为前反向算子，dense_to_jagged具体调用请参考`dense_to_jagged`算子介绍。
 
 # 参数说明
 
