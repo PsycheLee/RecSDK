@@ -1,6 +1,6 @@
 **使用pytorch框架调用方式调用jagged_to_padded_dense算子**
 
-### Pytorch框架对外接口原型
+# Pytorch框架对外接口原型
 
 ```python
 torch.ops.fbgemm.jagged_to_padded_dense(Tensor values, Tensor[] offsets, int max_lengths, float padding_value) -> Tensor
@@ -13,7 +13,7 @@ torch.ops.mxrec.jagged_to_padded_dense(Tensor values, Tensor[] offsets, int[] ma
 注：jagged_to_padded_dense_backward，jagged_to_padded_dense_backward为早期版本，未注册自动求导，不建议直接调用。<br>
 jagged_to_padded_dens和dense_to_jagged互为前反向算子，dense_to_jagged具体调用请参考`dense_to_jagged`算子介绍。
 
-#### 参数说明
+# 参数说明
 
 | 名称            | 输入/输出   | 参数类型      | 数据类型          | 数据格式                                 | 范围           | 说明                                                                     |
 |---------------|---------|-----------|---------------|--------------------------------------|--------------|------------------------------------------------------------------------|
@@ -23,17 +23,17 @@ jagged_to_padded_dens和dense_to_jagged互为前反向算子，dense_to_jagged�
 | padding_value | 输入(属性)  | float     | float         |                                      |              |
 | jagged_dense  | 输出(返回值) | Tensor    | float32/int64 | [len(offsets) - 1, max_length, dim1] |              |                                                                        |
 
-### 运行算子样例
+# 运行算子样例
 
-#### 算子编译与部署
+## 算子编译与部署
 
 算子编译部署请参考[RecSDK\cust_op\README.md](../../../../../README.md)中"单算子使用说明" - "算子编译"章节。
 
-#### Pytorch编译
+## Pytorch编译
 
 Pytorch框架适配层编译请参考[RecSDK\cust_op\README.md](../../../../../README.md)中"单算子使用说明" - "算子适配层编译"章节。
 
-#### 算子调用示例
+## 算子调用示例
 
 以下示例为通过python3方式调用NPU侧算子：
 
