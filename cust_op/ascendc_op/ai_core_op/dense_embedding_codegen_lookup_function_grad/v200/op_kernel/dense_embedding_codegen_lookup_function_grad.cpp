@@ -73,7 +73,7 @@ namespace AscendC
                     weightsGradGlobal.SetGlobalBuffer((__gm__ float32_t *)weights_grad + (this->formerCoreNum * this->formerCoreLength + (this->blockIdx - this->formerCoreNum) * this->tailCoreLength) * this->embedDimLength, this->tailCoreLength * this->embedDimLength);
                 }
 
-                pipe.InitBuffer(inQueueWeightsGrad, 1, this->formerTileLength * this->embedDimLength * sizeof(float32_t));
+                pipe.InitBuffer(inQueueWeightsGrad, 1, this->formerTileLength * this->alignedEmbedDimLength * sizeof(float32_t));
                 pipe.InitBuffer(inQueueIndices, 1, (this->formerTileLength + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
                 pipe.InitBuffer(inQueueWeightsOffset, 1, (this->weightsOffsetsLength + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
                 pipe.InitBuffer(inQueueOffsets, 1, (this->weightsOffsetsLength * this->batchSize + 1 + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
