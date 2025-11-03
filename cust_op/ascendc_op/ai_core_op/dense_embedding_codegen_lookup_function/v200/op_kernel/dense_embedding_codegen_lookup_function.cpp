@@ -110,6 +110,7 @@ namespace AscendC
                 DataCopy(indicesLocal, indicesGlobal[progress * this->tileLength], (length + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim);
                 inQueueIndices.EnQue(indicesLocal);
             }
+
             __aicore__ inline void Compute(int32_t progress, int32_t length, LocalTensor<T> weightsOffsetsLocal, LocalTensor<T> offsetsLocal)
             {
                 int indices_arr[TABLE_MAX_NUM][MES_LENGTH] = {0};
@@ -149,7 +150,6 @@ namespace AscendC
                 }
 
                 PipeBarrier<PIPE_ALL>();
-                
                 LocalTensor<T> indicesLocal = inQueueIndices.DeQue<T>();
                 LocalTensor<float32_t> outLocal = outQueue.AllocTensor<float32_t>();
 
