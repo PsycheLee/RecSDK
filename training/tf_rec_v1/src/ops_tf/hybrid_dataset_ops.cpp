@@ -249,7 +249,7 @@ namespace MxRec {
             EnqueueBatchData(std::vector<int>{batchId, batchQueueId}, timestamp, inputTensor, splits);
             LOG_DEBUG("ReadEmbKeyV2Dynamic read batch cost(ms):{}, elapsed from last(ms):{},"
                                   " enqueueTC(ms):{}, batch[{}]:{}",
-                    tc.ElapsedMS(), g_staticSw.ElapsedMS(), enqueueTC.ElapsedMS(), channelId, batchId);
+                        tc.ElapsedMS(), g_staticSw.ElapsedMS(), enqueueTC.ElapsedMS(), channelId, batchId);
             g_staticSw = TimeCost();
         }
 
@@ -447,7 +447,7 @@ namespace MxRec {
             EnqueueBatchData(batchId, batchQueueId, timestamp, inputTensor);
             LOG_DEBUG("ReadEmbKeyV2Static read batch cost(ms):{}, elapsed from last(ms):{},"
                                   " enqueueTC(ms):{}, batch[{}]:{}",
-                    tc.ElapsedMS(), g_staticSw.ElapsedMS(), enqueueTC.ElapsedMS(), channelId, batchId);
+                        tc.ElapsedMS(), g_staticSw.ElapsedMS(), enqueueTC.ElapsedMS(), channelId, batchId);
             g_staticSw = TimeCost();
         }
 
