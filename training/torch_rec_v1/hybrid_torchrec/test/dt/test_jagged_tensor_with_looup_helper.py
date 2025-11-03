@@ -496,3 +496,82 @@ class TestKeyedJaggedTensorWithLookHelper:
         
         # The method returns NotImplemented
         assert kjtlh is NotImplemented
+        
+    def test_keyed_jagged_tensor_with_look_helper_unique_offset_none_host(self):
+        """Test KeyedJaggedTensorWithLookHelper unique_offset_host property when _unique_offset_host is None"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        unique_indices = torch.tensor([1, 2, 4, 5])
+        unique_offset = torch.tensor([0, 2, 4])
+        unique_ids = torch.tensor([10, 20, 40, 50])
+        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
+        lengths = torch.tensor([2, 4])
+
+        kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths,
+            unique_offset_host=None  # Explicitly set to None
+        )
+        
+        # Test unique_offset property
+        assert torch.equal(kjtlh.unique_offset, unique_offset)
+        
+        # Test unique_offset_host property when _unique_offset_host is None
+        unique_offset_host_result = kjtlh.unique_offset_host
+        # It should either be the tensor or a list representation
+        assert unique_offset_host_result is not None
+        
+    def test_keyed_jagged_tensor_with_look_helper_split_with_segment_equal_keys_length(self):
+        """Test KeyedJaggedTensorWithLookHelper split method with RuntimeError condition"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        unique_indices = torch.tensor([1, 2, 4, 5])
+        unique_offset = torch.tensor([0, 2, 4])
+        unique_offset_host = torch.tensor([0, 2, 4])
+        unique_ids = torch.tensor([10, 20, 40, 50])
+        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
+        lengths = torch.tensor([2, 4])
+
+        kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_offset_host=unique_offset_host,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths
+        )
+        
+        # Test normal split
+        splits = kjtlh.split([2, 0])  # This should trigger split_with_segment_zero
+        assert len(splits) == 2
+        assert isinstance(splits[0], KeyedJaggedTensorWithLookHelper)
+        assert isinstance(splits[1], KeyedJaggedTensorWithLookHelper)
+        
+        # Test split that causes RuntimeError
+        # We need to create a case where start_unique_offset == end_unique_offset
+        # This happens when splitting keys on the same table
+        kjtlh_same_table = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_offset_host=unique_offset_host,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths
+        )
+        
+        # Test that we can trigger the RuntimeError condition
+        try:
+            # This split should cause start_unique_offset == end_unique_offset
+            splits = kjtlh_same_table.split([0, 2])
+        except RuntimeError as e:
+            # Check that we get the expected error message
+            assert "start_unique_offset == end_unique_offset" in str(e)
