@@ -7,6 +7,7 @@
 ### PyTorch框架对外接口原型
 
 ```python
+torch.ops.fbgemm.gather_for_rank1(Tensor x, Tensor index) -> Tensor
 torch.ops.mxrec.gather_for_rank1(Tensor x, Tensor index) -> Tensor
 ```
 
@@ -46,6 +47,7 @@ print(output.shape)  # torch.Size([5690624])
 ### PyTorch框架对外接口原型
 
 ```python
+torch.ops.fbgemm.index_select_for_rank1_backward(Tensor grad_y, Tensor x, Tensor index) -> (Tensor, Tensor)
 torch.ops.mxrec.index_select_for_rank1_backward(Tensor grad_y, Tensor x, Tensor index) -> (Tensor, Tensor)
 ```
 

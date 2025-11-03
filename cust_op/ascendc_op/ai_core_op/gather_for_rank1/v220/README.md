@@ -6,6 +6,7 @@
 | 硬件型号              | 是否支持                  |
 | -------------------- | ------------------------ |
 | Atlas A2训练系列产品  | √  |
+| Atlas A3训练系列产品  | √  |
 | Atlas 推理系列产品    | √  |
 
 # gather_for_rank1算子目录层级
@@ -25,7 +26,7 @@
 
 # 算子实现原理
 
-``mermaid
+```mermaid
 graph LR
     A["输入张量 x\nshape: [embed_dim]\ne.g. [129]"] --> C[gather_for_rank1算子]
     B["索引张量 index\nshape: [index_num]\ne.g. [128×211×211]"] --> C
@@ -52,7 +53,7 @@ graph LR
 4. 输出张量y的每个元素y[i] = x[index[i]]
 
 例如：
-```
+```python
 x = [x0, x1, x2, ..., x128]  # shape: [129]
 index = [3, 1, 4, 1, 5, ...]  # shape: [128*211*211]
 y = [x[3], x[1], x[4], x[1], x[5], ...]  # shape: [128*211*211]

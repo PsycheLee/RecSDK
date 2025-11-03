@@ -6,6 +6,7 @@
 | 硬件型号              | 是否支持                  |
 | -------------------- | ------------------------ |
 | Atlas A2训练系列产品  | √  |
+| Atlas 推理系列产品    | √  |
 
 # index_select_for_rank1_backward算子目录层级
 ```shell
@@ -24,7 +25,7 @@
 
 # 算子实现原理
 
-``mermaid
+```mermaid
 graph LR
     A["输入张量 grad_y\nshape: [index_num, ...]\ne.g. [128×211×211]"] --> D[index_select_for_rank1_backward算子]
     B["输入张量 x\nshape: [embed_dim]\ne.g. [129]"] --> D
@@ -58,7 +59,7 @@ graph LR
 5. 对于x中的每个元素i，grad_x[i]是所有满足index[j] == i的grad_y[j]的和
 
 例如：
-```
+```python
 grad_y = [g0, g1, g2, ..., g_{N-1}]  # shape: [N] where N = 128*211*211
 index =  [3,  1,  4,  1,  5,   ...]  # shape: [N]
 grad_x = [0,  g1+g3,  0,  g0,  g2,  ...]  # shape: [129]
@@ -85,7 +86,7 @@ grad_x, grad_index = index_select_for_rank1_backward(grad, x, index)
 ```
 
 输出：
-```
+```python
 grad_x, grad_index
 ```
 
