@@ -452,6 +452,62 @@ class TestKeyedJaggedTensorWithLookHelper:
         assert len(splits) == 2
         for split in splits:
             assert isinstance(split, KeyedJaggedTensorWithLookHelper)
+            
+    def test_keyed_jagged_tensor_with_look_helper_dist_splits(self):
+        """Test KeyedJaggedTensorWithLookHelper dist_splits method"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
+        unique_indices = torch.tensor([1, 2, 4, 5])
+        unique_offset = torch.tensor([0, 2, 4])
+        unique_offset_host = torch.tensor([0, 2, 4])
+        unique_ids = torch.tensor([10, 20, 40, 50])
+        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
+        lengths = torch.tensor([2, 4])
+        
+        kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_offset_host=unique_offset_host,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths
+        )
+        
+        # Test dist_splits method
+        splits = kjtlh.dist_splits([1, 1])
+        assert splits is NotImplemented
+        
+    def test_keyed_jagged_tensor_with_look_helper_dist_tensors(self):
+        """Test KeyedJaggedTensorWithLookHelper dist_tensors method"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
+        unique_indices = torch.tensor([1, 2, 4, 5])
+        unique_offset = torch.tensor([0, 2, 4])
+        unique_offset_host = torch.tensor([0, 2, 4])
+        unique_ids = torch.tensor([10, 20, 40, 50])
+        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
+        lengths = torch.tensor([2, 4])
+        
+        kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_offset_host=unique_offset_host,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths
+        )
+        
+        # Test dist_tensors method
+        tensors = kjtlh.dist_tensors()
+        assert tensors is NotImplemented
 
 def test_keyed_jagged_tensor_with_look_helper_dist_splits_and_tensors():
     """Test KeyedJaggedTensorWithLookHelper dist_splits and dist_tensors methods"""
