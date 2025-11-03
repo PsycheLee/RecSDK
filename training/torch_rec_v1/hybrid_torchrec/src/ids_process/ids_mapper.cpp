@@ -225,6 +225,31 @@ size_t IdsMapper::ProcessIds2Indices(IdsMapper& mapper, std::vector<int64_t>& un
     return uniqVec.size();
 }
 
+std::tuple<torch::Tensor, torch::Tensor> IdsMapper::ExportIdsAndIndices()
+{
+    torch::Tensor originalIds = at::empty({static_cast<int64_t>(ids2indicesMap.size())});
+    torch::Tensor hashIndices = at::empty({static_cast<int64_t>(ids2indicesMap.size())});
+    auto* originalIdsPtr = originalIds.data_ptr<int64_t>();
+    auto* hashIndicesPtr = hashIndices.data_ptr<int64_t>();
+    int64_t index = 0;
+    for (auto pair : ids2indicesMap) {
+        originalIdsPtr[index] = pair.first;
+        hashIndicesPtr[index] = pair.second;
+    }
+    return {originalIds, hashIndices};
+}
+
+void IdsMapper::LoadOriginalIds(torch::Tensor originalIds, int64_t startIndex = 0)
+{
+    TORCH_CHECK(originalIds.dim() == 1, "originalIds dimension must be 1D.")
+    auto dataSize = originalIds.numel();
+    const auto* dataPtr = originalIds.data_ptr<int64_t>();
+    TORCH_CHECK(dataPtr != nullptr, "originalIds data ptr is nullptr.")
+    for (int64_t i = 0; i < dataSize; ++i) {
+        ids2indicesMap.emplace(dataPtr[i], startIndex++);
+    }
+}
+
 void IdsMapper::ParallelUniqueHashOut(
     const c10::List<c10::intrusive_ptr<IdsMapper>>& mappers,
     const torch::Tensor& globalIds,

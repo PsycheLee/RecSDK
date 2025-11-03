@@ -21,6 +21,7 @@
 #include <queue>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace hybrid {
@@ -68,6 +69,10 @@ public:
         std::lock_guard<std::mutex> lock(allocMute);
         fullHashMapQue.push(std::move(oneMap));
     }
+
+    std::tuple<torch::Tensor, torch::Tensor> ExportIdsAndIndices();
+
+    void LoadOriginalIds(torch::Tensor originalIds, int64_t startIndex);
 
     static size_t ProcessIds2Indices(IdsMapper& mapper, std::vector<int64_t>& uniqVec,
                                                 const int64_t start, const int64_t end, const int64_t* gIdsPtr,
