@@ -24,6 +24,7 @@ using namespace EmbCache;
 using namespace ock;
 using namespace ock::ctr;
 
+// Calling a global function to obtain a global variable can lead to performance issues.
 int64_t EmbCache::INVALID_KEY = -1;
 
 int EmbCacheManagerImpl::CreateCacheForTable(const EmbCacheInfo& embCacheInfo,
