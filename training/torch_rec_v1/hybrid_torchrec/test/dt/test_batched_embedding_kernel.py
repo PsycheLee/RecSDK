@@ -10,11 +10,9 @@ import sys
 from typing import List
 import unittest
 from unittest.mock import patch, MagicMock
-import pytest
 from parameterized import parameterized
 import torch
 from torch.optim import Adam, Adagrad, SGD
-import torch.distributed as dist
 
 from fbgemm_gpu.split_embedding_configs import EmbOptimType
 from fbgemm_gpu.split_table_batched_embeddings_ops_common import (
@@ -39,7 +37,6 @@ from hybrid_torchrec.sparse.jagged_tensor_with_looup_helper import (
 )
 
 from torchrec import ComputeDevice
-from torchrec.distributed.types import ShardingEnv
 from torchrec.modules.embedding_configs import EmbeddingBagConfig, PoolingType
 from torchrec.types import DataType
 from torchrec.distributed.embedding_types import (
