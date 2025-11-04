@@ -247,7 +247,7 @@ class Saver:
 
             # 加载 original_ids 到IdsMapper
             ids_mapper: IdsMapper = mod.table2hashmap[table_name]
-            original_ids = torch.Tensor(original_ids)
+            original_ids = torch.tensor(original_ids, dtype=torch.int64).reshape(-1)
             ids_mapper.load_original_ids(original_ids, start_index=_HASH_START_INDEX)
 
             # 加载 embedding
