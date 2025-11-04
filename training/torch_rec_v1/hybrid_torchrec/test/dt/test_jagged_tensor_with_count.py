@@ -792,6 +792,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
 
 def test_unpack_tensors_function():
     """Test unpack_tensors function with various tensor configurations"""
+    from hybrid_torchrec.sparse.jagged_tensor_with_count import unpack_tensors
     
     # Test with 2 tensors (lengths, values)
     tensors_2 = [torch.tensor([1, 2]), torch.tensor([1, 2, 3])]
@@ -807,6 +808,7 @@ def test_unpack_tensors_function():
     assert torch.equal(lengths, tensors_3[0])
     assert torch.equal(values, tensors_3[1])
     assert stride_per_rank_per_key is None
+    assert weights is not None
     assert torch.equal(weights, tensors_3[2])
     
     # Test with 4 tensors (lengths, values, stride_per_rank_per_key, weights)
@@ -814,7 +816,9 @@ def test_unpack_tensors_function():
     lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors_4, True)
     assert torch.equal(lengths, tensors_4[0])
     assert torch.equal(values, tensors_4[1])
+    assert stride_per_rank_per_key is not None
     assert torch.equal(stride_per_rank_per_key, tensors_4[2])
+    assert weights is not None
     assert torch.equal(weights, tensors_4[3])
     
     # Test with 5 tensors (lengths, values, stride_per_rank_per_key, weights, counts)
@@ -822,7 +826,9 @@ def test_unpack_tensors_function():
     lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors_5, True)
     assert torch.equal(lengths, tensors_5[0])
     assert torch.equal(values, tensors_5[1])
+    assert stride_per_rank_per_key is not None
     assert torch.equal(stride_per_rank_per_key, tensors_5[2])
+    assert weights is not None
     assert torch.equal(weights, tensors_5[3])
     
     # Test with invalid number of tensors
