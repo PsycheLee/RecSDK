@@ -388,6 +388,7 @@ def setup_kvcache_testcase(
 @pytest.mark.parametrize(
     "max_new_history_seqlen,max_num_candidates",
     [
+        (100, 25),
         (200, 25),
         (750, 80),
         (2048, 300),
