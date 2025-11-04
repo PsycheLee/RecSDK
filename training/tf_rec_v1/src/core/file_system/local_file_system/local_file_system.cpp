@@ -287,7 +287,7 @@ ssize_t LocalFileSystem::Read(const string& filePath, vector<vector<float>>& fil
         }
         size_t elementsRead =
             fread(fileContent[embeddingCount].data() + contentOffset * embeddingSize, sizeof(float), embeddingSize, fp);
-        if (elementsRead < embeddingSize && ferror(fp) != 0) {
+        if ((elementsRead < embeddingSize) || (ferror(fp) != 0)) {
             fclose(fp);
             auto error = Error(ModuleName::M_FILE_SYSTEM, ErrorType::IO_ERROR,
                                StringFormat("Failed to read file path: %s.", filePath.c_str()));
@@ -350,7 +350,7 @@ void LocalFileSystem::ReadEmbedding(const string& filePath, EmbeddingSizeInfo& e
             throw std::runtime_error(error.ToString());
         }
         size_t elementsRead = fread(row.data(), sizeof(float), embedSizeInfo.embeddingSize, fp);
-        if (elementsRead < embedSizeInfo.embeddingSize && ferror(fp) != 0) {
+        if ((elementsRead < embedSizeInfo.embeddingSize) || (ferror(fp) != 0)) {
             fclose(fp);
             auto error = Error(ModuleName::M_FILE_SYSTEM, ErrorType::IO_ERROR,
                                StringFormat("Failed to read file path: %s.", filePath.c_str()));
