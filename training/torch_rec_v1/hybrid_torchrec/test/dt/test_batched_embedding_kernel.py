@@ -184,13 +184,13 @@ class TestHybridSplitTableBatchedEmbeddingBagsCodegen(unittest.TestCase):
         # 默认参数不支持
         with pytest.raises(ValueError, match="Mixed dimensions are not supported"):
             _ = self.base_model.scatter_update_momentum(indices, updates)
-        # 修改默认参,验证动量是否更新
+        # 修改默认参数,验证动量是否更新
         self.base_model.is_mixed_dim = False
         # 初始化动量
         total_size = sum([t[0] * t[1] for t in self.tables])
         self.base_model.momentum1_dev = torch.zeros((total_size,), dtype=torch.float)
         self.base_model.momentum2_dev = torch.zeros((total_size,), dtype=torch.float)
-        #更新
+        # 更新,不等于0
         self.base_model.scatter_update_momentum(indices, updates)
         self.assertNotEqual(torch.sum(self.base_model.momentum1_dev), 0)
         self.assertNotEqual(torch.sum(self.base_model.momentum2_dev), 0)
