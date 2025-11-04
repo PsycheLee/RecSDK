@@ -713,7 +713,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         self.assertTrue(torch.equal(result_3[0], lengths))
         self.assertTrue(torch.equal(result_3[1], values))
         self.assertIsNone(result_3[2])
-        self.assertIsNotNone(result_3[3])
+        # When variable_stride_per_key=False, weights should be the third tensor
         self.assertTrue(torch.equal(result_3[3], weights))
 
     def test_unpack_tensors_edge_cases(self):
