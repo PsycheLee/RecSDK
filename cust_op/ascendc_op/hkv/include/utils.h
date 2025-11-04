@@ -24,7 +24,8 @@
 #include <exception>
 #include <string>
 // #include "cuda_fp16.h"
-#include "debug.h"
+// #include "debug.h"
+#include "cuda2npu.h"
 
 // using namespace cooperative_groups;
 // namespace cg = cooperative_groups;
@@ -135,15 +136,15 @@ static inline int SAFE_GET_BLOCK_SIZE(int block_size, int device = -1) {
 //   return k;
 // }
 
-// __inline__ __device__ uint64_t Murmur3HashDevice(uint64_t const& key) {
-//   uint64_t k = key;
-//   k ^= k >> 33;
-//   k *= UINT64_C(0xff51afd7ed558ccd);
-//   k ^= k >> 33;
-//   k *= UINT64_C(0xc4ceb9fe1a85ec53);
-//   k ^= k >> 33;
-//   return k;
-// }
+__inline__ __device__ uint64_t Murmur3HashDevice(uint64_t const& key) {
+  uint64_t k = key;
+  k ^= k >> 33;
+  k *= UINT64_C(0xff51afd7ed558ccd);
+  k ^= k >> 33;
+  k *= UINT64_C(0xc4ceb9fe1a85ec53);
+  k ^= k >> 33;
+  return k;
+}
 
 // __inline__ __device__ int64_t Murmur3HashDevice(int64_t const& key) {
 //   uint64_t k = uint64_t(key);

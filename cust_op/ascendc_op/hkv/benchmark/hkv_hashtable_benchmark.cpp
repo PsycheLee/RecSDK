@@ -175,7 +175,9 @@ float test_one_api_static(const API_Select api,
   p_tableHandle->size_filter_noexport = 0;
   CHECK_ACL(aclrtMemcpy(d_tableHandle, tableHandleSize, h_tableHandle, tableHandleSize, ACL_MEMCPY_HOST_TO_DEVICE));
 
-  ACLRT_LAUNCH_KERNEL(init_embedding_hash_table)(blockDim, stream, d_tableHandle, sampledValues, workspace, &init_tiling);
+  //ACLRT_LAUNCH_KERNEL(init_embedding_hash_table)(blockDim, stream, d_tableHandle, sampledValues, workspace, &init_tiling);
+  extern void init_embedding_hash_table_do(uint32_t blockDim, void *stream, uint8_t *d_tableHandle,void *sampledValues,void* workspace, InitEmbeddingHashTableTilingData *init_tiling);
+  init_embedding_hash_table_do(blockDim, stream, d_tableHandle, sampledValues, workspace, &init_tiling);
   CHECK_ACL(aclrtSynchronizeStream(stream));
 
   // initialize insert
@@ -356,26 +358,26 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
   }
 
   // step 2
-  float real_load_factor = table->load_factor(stream);
-  NPU_CHECK(aclrtSynchronizeStream(stream));
-  while (target_load_factor - real_load_factor > EPSILON) {
-    auto key_num_append = static_cast<int64_t>(
-        (target_load_factor - real_load_factor) * init_capacity);
-    if (key_num_append <= 0) break;
-    key_num_append =
-        std::min(static_cast<int64_t>(key_num_per_op), key_num_append);
-    create_continuous_keys<K, S>(h_keys, h_scores, key_num_append, start);
-    NPU_CHECK(aclrtMemcpy(d_keys, key_num_append * sizeof(K), h_keys, key_num_append * sizeof(K),
-                          ACL_MEMCPY_HOST_TO_DEVICE));
-    NPU_CHECK(aclrtMemcpy(d_scores_real, key_num_append * sizeof(S), h_scores, key_num_append * sizeof(S),
-                          ACL_MEMCPY_HOST_TO_DEVICE));
-    table->insert_or_assign(key_num_append, d_keys, d_vectors, d_scores,
-                            stream);
-    NPU_CHECK(aclrtSynchronizeStream(stream));
-    start += key_num_append;
-    real_load_factor = table->load_factor(stream);
-    NPU_CHECK(aclrtSynchronizeStream(stream));
-  }
+  // float real_load_factor = table->load_factor(stream);
+  // NPU_CHECK(aclrtSynchronizeStream(stream));
+  // while (target_load_factor - real_load_factor > EPSILON) {
+  //   auto key_num_append = static_cast<int64_t>(
+  //       (target_load_factor - real_load_factor) * init_capacity);
+  //   if (key_num_append <= 0) break;
+  //   key_num_append =
+  //       std::min(static_cast<int64_t>(key_num_per_op), key_num_append);
+  //   create_continuous_keys<K, S>(h_keys, h_scores, key_num_append, start);
+  //   NPU_CHECK(aclrtMemcpy(d_keys, key_num_append * sizeof(K), h_keys, key_num_append * sizeof(K),
+  //                         ACL_MEMCPY_HOST_TO_DEVICE));
+  //   NPU_CHECK(aclrtMemcpy(d_scores_real, key_num_append * sizeof(S), h_scores, key_num_append * sizeof(S),
+  //                         ACL_MEMCPY_HOST_TO_DEVICE));
+  //   table->insert_or_assign(key_num_append, d_keys, d_vectors, d_scores,
+  //                           stream);
+  //   NPU_CHECK(aclrtSynchronizeStream(stream));
+  //   start += key_num_append;
+  //   real_load_factor = table->load_factor(stream);
+  //   NPU_CHECK(aclrtSynchronizeStream(stream));
+  // }
 
   // For trigger the kernel selection in advance.
   int key_num_per_op_warmup = 1;
@@ -826,7 +828,7 @@ void test_main(std::vector<API_Select>& apis, const size_t dim,
   if (free / (1 << 30) < hbm4values) {
     std::cout << "free HBM is not enough, ignore current benchmark!"
               << std::endl;
-    return;
+    // return;
   }
   TableOptions options;
 
@@ -941,14 +943,9 @@ void benchmark_hkv_hashtable(uint32_t blockDim)
   try {
     {
       std::vector<API_Select> apis_a{
-          API_Select::insert_or_assign, API_Select::find,
-          API_Select::find_or_insert,   API_Select::assign,
-          API_Select::find_ptr,         API_Select::find_or_insert_ptr,
-          API_Select::insert_and_evict};
+          API_Select::find_or_insert};
 
-      std::vector<API_Select> apis_b{API_Select::export_batch,
-                                     API_Select::export_batch_if,
-                                     API_Select::contains};
+      std::vector<API_Select> apis_b{API_Select::export_batch};
       test_mode = Test_Mode::pure_hbm;
 
       cout << "### On pure HBM mode: " << endl;
@@ -956,22 +953,22 @@ void benchmark_hkv_hashtable(uint32_t blockDim)
       print_title_a();
       test_main(apis_a, 8, 128 * 1024 * 1024UL, key_num_per_op, 4);
 
-      print_title_b();
-      test_main(apis_b, 8, 128 * 1024 * 1024UL, key_num_per_op, 4);
+      // print_title_b();
+      // test_main(apis_b, 8, 128 * 1024 * 1024UL, key_num_per_op, 4);
 
-      print_configuration(32, 128 * 1024 * 1024UL, 16);
-      print_title_a();
-      test_main(apis_a, 32, 128 * 1024 * 1024UL, key_num_per_op, 16);
+      // print_configuration(32, 128 * 1024 * 1024UL, 16);
+      // print_title_a();
+      // test_main(apis_a, 32, 128 * 1024 * 1024UL, key_num_per_op, 16);
 
-      print_title_b();
-      test_main(apis_b, 32, 128 * 1024 * 1024UL, key_num_per_op, 16);
+      // print_title_b();
+      // test_main(apis_b, 32, 128 * 1024 * 1024UL, key_num_per_op, 16);
 
-      print_configuration(64, 64 * 1024 * 1024UL, 16);
-      print_title_a();
-      test_main(apis_a, 64, 64 * 1024 * 1024UL, key_num_per_op, 16);
+      // print_configuration(64, 64 * 1024 * 1024UL, 16);
+      // print_title_a();
+      // test_main(apis_a, 64, 64 * 1024 * 1024UL, key_num_per_op, 16);
 
-      print_title_b();
-      test_main(apis_b, 64, 64 * 1024 * 1024UL, key_num_per_op, 16);
+      // print_title_b();
+      // test_main(apis_b, 64, 64 * 1024 * 1024UL, key_num_per_op, 16);
 
       cout << endl;
     }
@@ -1102,7 +1099,7 @@ int32_t main(int32_t argc, char *argv[])
     query_memory();
 
     benchmark_hkv_hashtable(blockDim);
-    benchmark_static_hashtable(blockDim);
+    // benchmark_static_hashtable(blockDim);
 
     CHECK_ACL(aclrtResetDevice(deviceId));
     CHECK_ACL(aclFinalize());

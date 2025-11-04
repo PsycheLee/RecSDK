@@ -18,6 +18,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -30,6 +31,8 @@
 #include "types.h"
 #include "utils.h"
 #include "table.h"
+
+#include "aclrtlaunch_find_or_insert_ptr_kernel.h"
 
 namespace npu {
 namespace hkv {
@@ -912,6 +915,9 @@ class HashTable : public HashTableBase<K, V, S> {
 
     static_assert(std::is_same<score_type, uint64_t>::value,
                   "The key_type must be uint64_t.");
+
+    static_assert(std::is_same<value_type, float>::value,
+                  "The value_type must be float.");
   };
 
   /**
@@ -1087,7 +1093,7 @@ class HashTable : public HashTableBase<K, V, S> {
       check_evict_strategy(scores);
     }
 
-    std::cout << "[Unsupport find yet]\n";
+    std::cout << "[Unsupport insert_or_assign_impl yet]\n";
 
     NpuCheckError();
   }
@@ -1344,7 +1350,13 @@ class HashTable : public HashTableBase<K, V, S> {
       return;
     }
 
-    std::cout << "[Unsupport find_or_insert yet]\n";
+    //std::cout << "[Unsupport find_or_insert* yet]\n";
+    ACLRT_LAUNCH_KERNEL(find_or_insert_ptr_kernel)(blockDim_, stream,
+                      table_->buckets, table_->buckets_size, table_->buckets_num, options_.max_bucket_size,
+                      options_.dim, (void*)keys, values, scores, locked_key_ptrs, n, founds, global_epoch_);
+    // find_or_insert_ptr_kernel<<<blockDim_, nullptr, stream>>>(
+    //                   table_->buckets, table_->buckets_size, table_->buckets_num, options_.max_bucket_size,
+    //                   options_.dim, (void*)keys, values, scores, locked_key_ptrs, n, founds, global_epoch_);
 
     NpuCheckError();
   }
@@ -2205,6 +2217,7 @@ class HashTable : public HashTableBase<K, V, S> {
   TableCore* table_ = nullptr;
   TableCore* d_table_ = nullptr;
   size_t shared_mem_size_ = 0;
+  uint32_t blockDim_ = 64;
   int sm_cnt_ = 0;
   int max_threads_per_block_ = 0;
   std::atomic_bool reach_max_capacity_{false};
