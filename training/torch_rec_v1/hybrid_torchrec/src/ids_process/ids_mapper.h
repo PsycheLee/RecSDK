@@ -70,7 +70,7 @@ public:
         fullHashMapQue.push(std::move(oneMap));
     }
 
-    std::tuple<torch::Tensor, torch::Tensor> ExportIdsAndIndices();
+    std::tuple<torch::Tensor, torch::Tensor> ExportIdsAndIndices() const;
 
     void LoadOriginalIds(torch::Tensor originalIds, int64_t startIndex);
 

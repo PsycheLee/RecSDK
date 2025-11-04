@@ -225,12 +225,15 @@ size_t IdsMapper::ProcessIds2Indices(IdsMapper& mapper, std::vector<int64_t>& un
     return uniqVec.size();
 }
 
-std::tuple<torch::Tensor, torch::Tensor> IdsMapper::ExportIdsAndIndices()
+std::tuple<torch::Tensor, torch::Tensor> IdsMapper::ExportIdsAndIndices() const
 {
-    torch::Tensor originalIds = at::empty({static_cast<int64_t>(ids2indicesMap.size())});
-    torch::Tensor hashIndices = at::empty({static_cast<int64_t>(ids2indicesMap.size())});
+    at::TensorOptions options = at::TensorOptions().dtype(at::kLong).device(at::kCPU);
+    torch::Tensor originalIds = at::empty({static_cast<int64_t>(ids2indicesMap.size())}, options);
+    torch::Tensor hashIndices = at::empty({static_cast<int64_t>(ids2indicesMap.size())}, options);
     auto* originalIdsPtr = originalIds.data_ptr<int64_t>();
     auto* hashIndicesPtr = hashIndices.data_ptr<int64_t>();
+    TORCH_CHECK(originalIdsPtr != nullptr, "originalIdsPtr data ptr is nullptr.")
+    TORCH_CHECK(hashIndicesPtr != nullptr, "hashIndicesPtr data ptr is nullptr.")
     int64_t index = 0;
     for (auto pair : ids2indicesMap) {
         originalIdsPtr[index] = pair.first;

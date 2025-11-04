@@ -5,12 +5,12 @@
 #
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
+import copy
 import itertools
 import os
 import shutil
 import time
 from dataclasses import dataclass
-from datetime import datetime
 from typing import List
 import logging
 
@@ -49,15 +49,17 @@ from model import Model
 from util import setup_logging
 
 OPTIMIZER_PARAM = {
-    Adam: dict(lr=0.02),  # 注: Rec SDK Torch中Adam优化器融合算子使用的更新算法和SparseAdam算法对应，和torch原生Adam更新算法有差异
+    # 注: Rec SDK Torch中Adam优化器融合算子使用的更新算法为sparse 更新，和SparseAdam算法对应
+    #   和torch原生Adam优化器更新算法有差异
+    Adam: dict(lr=0.02),
     Adagrad: dict(lr=0.02, eps=1.0e-8),
     SGD: dict(lr=0.02),
     SparseAdam: dict(lr=0.02),
 }
 
 WORLD_SIZE = 2  # 参与训练卡数
-BATCH_NUM = 200  # 生成的Dataset中的Batch数
-LOOP_TIMES = BATCH_NUM  # 执行lookup次数，不能大于Batch数
+LOOP_TIMES = 200  # 执行lookup次数，不能大于Batch数
+BATCH_NUM = LOOP_TIMES * 2  # 生成的Dataset中的Batch数. 保存加载时需执行2次，生成2倍的数据
 
 _BIG_TABLE_BS = 128
 _BIG_TABLE_NUM_EMBEDDINGS = 5000_0000
@@ -159,12 +161,14 @@ def execute_save_load(
     logging.info("this test %s", os.path.basename(__file__))
     # generate dateset
     dataset = RandomRecDatasetV2(BATCH_NUM, lookup_lens, num_embeddings, table_num, rank, id_repeat_rate=0.2,)
-    data_loader, dataset_loader_golden, embedding_config = get_dataset_and_table_configs(dataset, embedding_dims,
+    data_loader, _, embedding_config = get_dataset_and_table_configs(dataset, embedding_dims,
                                                                                          num_embeddings, pool_type,
                                                                                          table_num)
+    data_loader_4_load = _get_npu_data_loader(dataset)
     test_model = TestModel(rank, world_size, device)
     golden_results = test_model.test_npu_save_load(embedding_config, data_loader, sharding_type, optim, training=True)
-    test_results = test_model.test_npu_save_load(embedding_config, data_loader, sharding_type, optim, training=False)
+    test_results = test_model.test_npu_save_load(embedding_config, data_loader_4_load, sharding_type, optim,
+                                                 training=False)
     data_compare(golden_results, rank, test_results)
 
 
@@ -188,14 +192,7 @@ def get_dataset_and_table_configs(dataset, embedding_dims, num_embeddings, pool_
         batch_sampler=None,
         pin_memory=True,
     )
-    data_loader = DataLoader(
-        dataset,
-        batch_size=None,
-        batch_sampler=None,
-        pin_memory=True,
-        pin_memory_device="npu",
-        num_workers=1,
-    )
+    data_loader = _get_npu_data_loader(dataset)
     embedding_config = []
     for i in range(table_num):
         ebc_config = HashEmbeddingBagConfig(
@@ -208,6 +205,18 @@ def get_dataset_and_table_configs(dataset, embedding_dims, num_embeddings, pool_
         )
         embedding_config.append(ebc_config)
     return data_loader, dataset_loader_golden, embedding_config
+
+
+def _get_npu_data_loader(dataset):
+    data_loader = DataLoader(
+        dataset,
+        batch_size=None,
+        batch_sampler=None,
+        pin_memory=True,
+        pin_memory_device="npu",
+        num_workers=1,
+    )
+    return data_loader
 
 
 def weight_init(param: torch.nn.Parameter):
@@ -388,13 +397,6 @@ class TestModel:
                 results.append(loss.detach().cpu())
                 results.append(out.detach().cpu())
 
-        # for step in range(LOOP_TIMES):
-        #     start_time = time.time()
-        #     out, loss = pipe.progress(iter_)
-        #     results.append(loss.detach().cpu())
-        #     results.append(out.detach().cpu())
-        #     end_time = time.time()
-
         return results
 
     def get_dmp_model(self, embedding_config, optim, sharding_type):
@@ -405,10 +407,12 @@ class TestModel:
         ebc = HashEmbeddingBagCollection(device=self.device, tables=embedding_config)
         num_features = sum([c.num_features() for c in embedding_config])
         ebc = Model(ebc, num_features)
+        # 该dict会在调用中修改，必须深拷贝。否则第二次有unexpected keyed param
+        optimizer_args = copy.deepcopy(OPTIMIZER_PARAM[optim])
         apply_optimizer_in_backward(
             optimizer_class=optim,
             params=ebc.parameters(),
-            optimizer_kwargs=OPTIMIZER_PARAM[optim],
+            optimizer_kwargs=optimizer_args,
         )
         # shard constraints
         constrains = {
@@ -435,9 +439,6 @@ class TestModel:
         return ddp_model
 
 
-
-
-
 params = {
     "world_size": [WORLD_SIZE],
     "table_num": [3],
@@ -449,6 +450,7 @@ params = {
     "device": ["npu"],
     "optim": [Adam, Adagrad, SGD],
 }
+
 
 @pytest.mark.parametrize("config", [
     ExecuteConfig(*v) for v in itertools.product(*params.values())
@@ -463,6 +465,7 @@ def test_hybrid_save_and_load(config: ExecuteConfig):
         join=True,
     )
 
+
 @pytest.mark.parametrize("config", [
     ExecuteConfig(*v) for v in itertools.product(*params.values())
 ])
@@ -470,7 +473,7 @@ def test_hybrid_pipeline_lookup(config: ExecuteConfig):
     mp.spawn(
         execute_lookup,
         args=(
-            config
+            config,
         ),
         nprocs=WORLD_SIZE,
         join=True,
