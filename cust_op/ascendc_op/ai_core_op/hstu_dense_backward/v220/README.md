@@ -58,8 +58,8 @@ b) 算子参数说明：
 | q       | 输入      | Tensor  | float32/bf16/fp16   | [B_S, head, dim] 或者 [B, S, head, dim]                                      | 参数范围参考前向hstu_dense_forward算子 | Q，Jagged模式下传入第一种shape，Normal模式先传入第二种 |
 | k       | 输入      | Tensor  | float32/bf16/fp16   | [B_S, head, dim]   或者 [B, S, head, dim]                                    | 参数范围参考前向hstu_dense_forward算子 | K，Shape和类型与Q一致 |
 | v       | 输入      | Tensor  | float32/bf16/fp16   | [B_S, head, dim]  或者 [B, S, head, dim]                                     | 参数范围参考前向hstu_dense_forward算子 | V，Shape和类型与Q一致 |
-| mask       | 输入      | Tensor  | float32/bf16/fp16   | [B, H , S, S]                                      | 参数范围参考前向hstu_dense_forward算子 | mask 使用内置mask或者不需要mask则为None，类型与Q一致 |
-| attn_bias       | 输入      | Tensor  | float32/bf16/fp16   | [B, H , S, S]   | 参数范围参考前向hstu_dense_forward算子 | attn_bias，类型与Q一致 |
+| mask       | 输入      | Tensor  | float32/bf16/fp16   | [B, head , S, S]                                      | 参数范围参考前向hstu_dense_forward算子 | mask 使用内置mask或者不需要mask则为None，类型与Q一致 |
+| attn_bias       | 输入      | Tensor  | float32/bf16/fp16   | [B, head , S, S]   | 参数范围参考前向hstu_dense_forward算子 | attn_bias，类型与Q一致 |
 | layout       | 输入      | str  | str   | -                                      | ["jagged", "normal"] | QKV内存布局即HSTU的两种模式 |
 | mask_type       | 输入      | int  | int   | -                                      | [0, 2, 3] | 使用的mask方式，0表示上三角 2表示不用mask 3表示使用传入的自定义mask |
 | max_seq_len       | 输入      | int  | int   | -                                      | 参数范围参考前向hstu_dense_forward算子 | 最大长度 |
