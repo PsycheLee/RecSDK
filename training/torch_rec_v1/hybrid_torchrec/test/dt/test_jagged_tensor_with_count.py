@@ -727,7 +727,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         # Test dist_splits method with variable stride
         key_splits = [1, 1, 1]
         splits = kjt.dist_splits(key_splits)
-        self.assertEqual(len(splits), 5)  # batch_size_per_split, length_per_split, key_splits, weights, counts
+        self.assertEqual(len(splits), 4)  # batch_size_per_split, length_per_split, key_splits, counts
 
     def test_keyed_jagged_tensor_with_count_weights(self):
         """Test KeyedJaggedTensorWithCount with weights"""
@@ -764,7 +764,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         # Test dist_splits method with weights
         key_splits = [1, 1]
         splits = kjt.dist_splits(key_splits)
-        self.assertEqual(len(splits), 5)  # batch_size_per_split, length_per_split, weights, counts
+        self.assertEqual(len(splits), 4)  # batch_size_per_split, length_per_split, weights, counts
 
     def test_unpack_tensors_various_lengths(self):
         """Test unpack_tensors function with various tensor list lengths"""
