@@ -664,6 +664,32 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         
         # Skip test with None indices as it's not supported
 
+    def test_keyed_jagged_tensor_with_count_from_jt_dict(self):
+        """Test KeyedJaggedTensorWithCount from_jt_dict method"""
+        # Create JaggedTensorWithCount instances
+        values1 = torch.tensor([1, 2, 3])
+        counts1 = torch.tensor([1, 1, 2])
+        lengths1 = torch.tensor([2, 1])
+        jt1 = JaggedTensorWithCount(values=values1, counts=counts1, lengths=lengths1)
+        
+        values2 = torch.tensor([4, 5, 6, 7])
+        counts2 = torch.tensor([2, 1, 1, 3])
+        lengths2 = torch.tensor([1, 3])
+        jt2 = JaggedTensorWithCount(values=values2, counts=counts2, lengths=lengths2)
+        
+        # Create dictionary
+        jt_dict = {
+            "feature1": jt1,
+            "feature2": jt2
+        }
+        
+        # Test from_jt_dict method
+        kjt = KeyedJaggedTensorWithCount.from_jt_dict(jt_dict)
+        self.assertIsInstance(kjt, KeyedJaggedTensorWithCount)
+        self.assertEqual(kjt.keys(), ["feature1", "feature2"])
+        self.assertTrue(torch.equal(kjt.values(), torch.cat([values1, values2])))
+        self.assertTrue(torch.equal(kjt.counts, torch.cat([counts1, counts2])))
+
     def test_unpack_tensors_various_lengths(self):
         """Test unpack_tensors function with various tensor list lengths"""
         lengths = torch.tensor([1, 2, 3])
