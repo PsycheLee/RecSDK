@@ -112,29 +112,31 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
-        lengths = torch.tensor([3, 3])
+        lengths = torch.tensor([2, 4])
         
-        kjt = KeyedJaggedTensorWithCount(
-            keys=keys,
-            values=values,
-            lengths=lengths,
-            counts=counts
+        # Test basic initialization
+        kjtwc_basic = KeyedJaggedTensorWithCount(
+            keys=keys, values=values, counts=counts, lengths=lengths
         )
         
         # Test dist_labels method
-        labels = kjt.dist_labels()
-        self.assertIsNotNone(labels)
-        self.assertIsInstance(labels, list)
+        labels = kjtwc_basic.dist_labels()
+        self.assertIn("lengths", labels)
+        self.assertIn("values", labels)
+        self.assertIn("counts", labels)
+        
+        # Test dist_tensors method
+        tensors = kjtwc_basic.dist_tensors()
+        self.assertEqual(len(tensors), 3)  # lengths, values, counts
+        self.assertTrue(torch.equal(tensors[0], lengths))
+        self.assertTrue(torch.equal(tensors[1], values))
+        self.assertTrue(torch.equal(tensors[2], counts))
         
         # Test dist_splits method
-        splits = kjt.dist_splits([1, 1])
-        self.assertIsNotNone(splits)
-        self.assertIsInstance(splits, list)
-        
-        # Test dist_tensors method - it returns a list of tensors
-        tensors = kjt.dist_tensors()
-        self.assertIsNotNone(tensors)
-        self.assertIsInstance(tensors, list)
+        key_splits = [1, 1]
+        splits = kjtwc_basic.dist_splits(key_splits)
+        self.assertEqual(len(splits), 3)  # batch_size_per_split, length_per_split, counts
+        # Note: The exact values might vary based on implementation details
 
     def test_jagged_tensor_with_count_dist_methods(self) -> None:
         """Test KeyedJaggedTensorWithCount dist_splits and dist_tensors methods"""
