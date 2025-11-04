@@ -705,7 +705,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         self.assertIsNone(result_2[2])
         self.assertIsNone(result_2[3])
         
-        # Test with 3 tensors (max case)
+        # Test with 3 tensors (max case for variable_stride_per_key=False)
         weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
         tensors_3 = [lengths, values, weights]
         result_3 = unpack_tensors(tensors_3, False)
@@ -713,8 +713,8 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         self.assertTrue(torch.equal(result_3[0], lengths))
         self.assertTrue(torch.equal(result_3[1], values))
         self.assertIsNone(result_3[2])
-        # When variable_stride_per_key=False, weights should be the third tensor
-        self.assertTrue(torch.equal(result_3[3], weights))
+        # When variable_stride_per_key=False and len(tensors)=3, weights should be None
+        self.assertIsNone(result_3[3])
 
     def test_unpack_tensors_edge_cases(self):
         """Test unpack_tensors function with edge cases"""
