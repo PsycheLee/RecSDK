@@ -14,6 +14,8 @@
 
 import pytest
 import torch
+from unittest.mock import patch
+
 from typing import Dict, List, Tuple, Optional
 from torch import Tensor
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
