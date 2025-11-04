@@ -602,6 +602,108 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         self.assertEqual(kjt.keys(), ["feature1", "feature2"])
         self.assertTrue(torch.equal(kjt.counts, torch.tensor([1, 1, 1, 2, 1, 3])))
 
+    def test_keyed_jagged_tensor_with_count_without_weights(self):
+        """Test KeyedJaggedTensorWithCount without weights"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([3, 3])
+        
+        # Create KeyedJaggedTensorWithCount without weights
+        kjt = KeyedJaggedTensorWithCount(
+            keys=keys,
+            values=values,
+            counts=counts,
+            lengths=lengths
+        )
+        
+        # Test dist_labels method without weights
+        labels = kjt.dist_labels()
+        self.assertIn("lengths", labels)
+        self.assertIn("values", labels)
+        self.assertIn("counts", labels)
+        self.assertNotIn("weights", labels)
+        self.assertEqual(len(labels), 3)
+        
+        # Test dist_tensors method without weights
+        tensors = kjt.dist_tensors()
+        self.assertEqual(len(tensors), 3)
+        self.assertTrue(torch.equal(tensors[0], lengths))
+        self.assertTrue(torch.equal(tensors[1], values))
+        self.assertTrue(torch.equal(tensors[2], counts))
+        
+        # Test dist_splits method without weights
+        key_splits = [1, 1]
+        splits = kjt.dist_splits(key_splits)
+        self.assertEqual(len(splits), 3)
+
+    def test_keyed_jagged_tensor_with_count_without_counts(self):
+        """Test KeyedJaggedTensorWithCount without counts"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        lengths = torch.tensor([3, 3])
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+        
+        # Create KeyedJaggedTensorWithCount without counts
+        kjt = KeyedJaggedTensorWithCount(
+            keys=keys,
+            values=values,
+            weights=weights,
+            lengths=lengths
+        )
+        
+        # Test dist_labels method without counts
+        labels = kjt.dist_labels()
+        self.assertIn("lengths", labels)
+        self.assertIn("values", labels)
+        self.assertIn("weights", labels)
+        self.assertNotIn("counts", labels)
+        self.assertEqual(len(labels), 3)
+        
+        # Test dist_tensors method without counts
+        tensors = kjt.dist_tensors()
+        self.assertEqual(len(tensors), 3)
+        self.assertTrue(torch.equal(tensors[0], lengths))
+        self.assertTrue(torch.equal(tensors[1], values))
+        self.assertTrue(torch.equal(tensors[2], weights))
+        
+        # Test dist_splits method without counts
+        key_splits = [1, 1]
+        splits = kjt.dist_splits(key_splits)
+        self.assertEqual(len(splits), 3)
+
+    def test_keyed_jagged_tensor_with_count_without_weights_and_counts(self):
+        """Test KeyedJaggedTensorWithCount without weights and counts"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        lengths = torch.tensor([3, 3])
+        
+        # Create KeyedJaggedTensorWithCount without weights and counts
+        kjt = KeyedJaggedTensorWithCount(
+            keys=keys,
+            values=values,
+            lengths=lengths
+        )
+        
+        # Test dist_labels method without weights and counts
+        labels = kjt.dist_labels()
+        self.assertIn("lengths", labels)
+        self.assertIn("values", labels)
+        self.assertNotIn("weights", labels)
+        self.assertNotIn("counts", labels)
+        self.assertEqual(len(labels), 2)
+        
+        # Test dist_tensors method without weights and counts
+        tensors = kjt.dist_tensors()
+        self.assertEqual(len(tensors), 2)
+        self.assertTrue(torch.equal(tensors[0], lengths))
+        self.assertTrue(torch.equal(tensors[1], values))
+        
+        # Test dist_splits method without weights and counts
+        key_splits = [1, 1]
+        splits = kjt.dist_splits(key_splits)
+        self.assertEqual(len(splits), 2)
+
     def test_unpack_tensors_various_lengths(self):
         """Test unpack_tensors function with various tensor list lengths"""
         lengths = torch.tensor([1, 2, 3])
