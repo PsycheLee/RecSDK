@@ -115,7 +115,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         lengths = torch.tensor([3, 3])
         weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
         
-        # Create KeyedJaggedTensorWithCount
+        # Create KeyedJaggedTensorWithCount with weights and counts
         kjt = KeyedJaggedTensorWithCount(
             keys=keys,
             values=values,
@@ -124,7 +124,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
             lengths=lengths
         )
         
-        # Test dist_labels method
+        # Test dist_labels method with weights and counts
         labels = kjt.dist_labels()
         self.assertIn("lengths", labels)
         self.assertIn("values", labels)
@@ -132,7 +132,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         self.assertIn("counts", labels)
         self.assertEqual(len(labels), 4)
         
-        # Test dist_tensors method
+        # Test dist_tensors method with weights and counts
         tensors = kjt.dist_tensors()
         self.assertEqual(len(tensors), 4)
         self.assertTrue(torch.equal(tensors[0], lengths))
@@ -140,10 +140,42 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         self.assertTrue(torch.equal(tensors[2], weights))
         self.assertTrue(torch.equal(tensors[3], counts))
         
-        # Test dist_splits method
+        # Test dist_splits method with weights and counts
         key_splits = [1, 1]
         splits = kjt.dist_splits(key_splits)
         self.assertEqual(len(splits), 4)
+        
+        # Create KeyedJaggedTensorWithCount with variable stride
+        stride_per_key_per_rank = [[2, 1], [1, 2]]
+        kjt_var_stride = KeyedJaggedTensorWithCount(
+            keys=keys,
+            values=values,
+            counts=counts,
+            weights=weights,
+            lengths=lengths,
+            stride_per_key_per_rank=stride_per_key_per_rank
+        )
+        
+        # Test dist_labels method with variable stride
+        labels_var = kjt_var_stride.dist_labels()
+        self.assertIn("lengths", labels_var)
+        self.assertIn("values", labels_var)
+        self.assertIn("strides", labels_var)
+        self.assertIn("weights", labels_var)
+        self.assertIn("counts", labels_var)
+        self.assertEqual(len(labels_var), 5)
+        
+        # Test dist_tensors method with variable stride
+        tensors_var = kjt_var_stride.dist_tensors()
+        self.assertEqual(len(tensors_var), 5)
+        self.assertTrue(torch.equal(tensors_var[0], lengths))
+        self.assertTrue(torch.equal(tensors_var[1], values))
+        self.assertTrue(torch.equal(tensors_var[3], weights))
+        self.assertTrue(torch.equal(tensors_var[4], counts))
+        
+        # Test dist_splits method with variable stride
+        splits_var = kjt_var_stride.dist_splits(key_splits)
+        self.assertEqual(len(splits_var), 5)
 
     def test_keyed_jagged_tensor_with_count_dist_methods(self) -> None:
         """Test KeyedJaggedTensorWithCount dist_splits and dist_tensors methods"""
