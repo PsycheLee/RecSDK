@@ -130,34 +130,40 @@ __aicore__ inline uint32_t KernelFindOrInsertPtr<K,V,S,BLOCK_SIZE,Strategy>::ROU
     return x;
 }
 
-template <typename K, typename V, typename S,
-          uint32_t BLOCK_SIZE, int Strategy>
-__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void GetInsertCompute(
-    uint32_t tableSize, int32_t embeddingDim, uint32_t bucketSize, int64_t filterFreq, int64_t defaultKey,
-    float defaultValue, uint32_t defaultKeyOrValue, uint32_t filterKeyFlag, int64_t filterKey, uint32_t blockId,
-    uint32_t blockNums, uint32_t keyNum, __gm__ int64_t* tableHandleAddr, __gm__ int64_t* keys, __gm__ float* values,
-    __gm__ int8_t* table,
-    const uint32_t dim,
+// template <typename K, typename V, typename S,
+//           uint32_t BLOCK_SIZE, int Strategy>
+// __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void GetInsertCompute(
+//     uint32_t tableSize, int32_t embeddingDim, uint32_t bucketSize, int64_t filterFreq, int64_t defaultKey,
+//     float defaultValue, uint32_t defaultKeyOrValue, uint32_t filterKeyFlag, int64_t filterKey, uint32_t blockId,
+//     uint32_t blockNums, uint32_t keyNum, __gm__ int64_t* tableHandleAddr, __gm__ int64_t* keys, __gm__ float* values,
+//     __gm__ int8_t* table,
+//     const uint32_t dim,
+//     __gm__ Bucket<K, V, S>* __restrict__ buckets,
+//     __gm__ int32_t* /*__restrict__*/ buckets_size,// not support restrict
+//     const uint64_t buckets_num,
+//     uint32_t bucket_capacity,
+//     __gm__ V* __restrict__ value_ptrs,//not support **
+//     __gm__ K* key_ptrs, //not support **
+//     __gm__ bool* __restrict__ founds,
+//     uint64_t n)
+// {
+template <typename K = uint64_t, typename V = float, typename S = uint64_t>
+__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void find_or_insert_ptr_kernel_vf(
     __gm__ Bucket<K, V, S>* __restrict__ buckets,
-    __gm__ int32_t* /*__restrict__*/ buckets_size,// not support restrict
+    __gm__ int32_t* __restrict__ buckets_size,
     const uint64_t buckets_num,
     uint32_t bucket_capacity,
-    __gm__ V* __restrict__ value_ptrs,//not support **
-    __gm__ K* key_ptrs, //not support **
+    const uint32_t dim,
+    __gm__ const K* __restrict__ keys,
+    __gm__ V** __restrict__ value_ptrs,
+    __gm__ S* __restrict__ scores,
+    __gm__ K** __restrict__ key_ptrs,
+    uint64_t n,
     __gm__ bool* __restrict__ founds,
-    uint64_t n)
-{
+    const S global_epoch) {
   using BUCKET = Bucket<K, V, S>;
-// template <typename K = uint64_t, typename V = byte4, typename S = uint64_t>
-// __global__ void find_or_insert_ptr_kernel_lock_key(
-//     Bucket<K, V, S>* __restrict__ buckets, int32_t* __restrict__ buckets_size,
-//     const uint64_t buckets_num, uint32_t bucket_capacity, const uint32_t dim,
-//     const K* __restrict__ keys, V** __restrict__ value_ptrs,
-//     S* __restrict__ scores, K** __restrict__ key_ptrs, uint64_t n,
-//     bool* __restrict__ founds, const S global_epoch) {
-    
   uint32_t tx = threadIdx.x;
-  uint32_t kv_idx = blockId * blockDim.x + tx;
+  uint32_t kv_idx = GetBlockIdx() * blockDim.x + tx;
   
   if (kv_idx >= n) return;
   
@@ -219,8 +225,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void GetInse
   // 设置输出
   if (found) {
     //__gm__ V** value_ptrs2 = reinterpret_cast<__gm__ V**>(value_ptrs);
-    __gm__ V** value_ptrs2 = (__gm__ V**)(void*)(value_ptrs);
-    value_ptrs2[kv_idx] = bucket_values_ptr + target_pos * dim;
+    //__gm__ V** value_ptrs2 = (__gm__ V**)(void*)(value_ptrs);
+    value_ptrs[kv_idx] = bucket_values_ptr + target_pos * dim;
     key_ptrs[kv_idx] = reinterpret_cast<K*>(Bucket<K, V, S>::keys(bucket_keys_ptr, target_pos));
   } else {
     value_ptrs[kv_idx] = nullptr;
@@ -315,7 +321,7 @@ template <typename K, typename V, typename S,
           uint32_t BLOCK_SIZE, int Strategy>
 __aicore__ inline void KernelFindOrInsertPtr<K,V,S,BLOCK_SIZE,Strategy>::Process()
 {
-    Simt::VF_CALL<GetInsertCompute<K,V,S,BLOCK_SIZE,Strategy>>(
+    Simt::VF_CALL<find_or_insert_ptr_kernel_vf<K,V,S,BLOCK_SIZE,Strategy>>(
         Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, tableSize_, embeddingDim_, bucketSize_, filterFreq_, defaultKey_,
         defaultValue_, defaultKeyOrValue_, filterKeyFlag_, filterKey_, blockId_, blockNums_, keyNum_, tableHandleAddr_,
         keys_.GetPhyAddr(0), values_.GetPhyAddr(0), table_.GetPhyAddr(0));
