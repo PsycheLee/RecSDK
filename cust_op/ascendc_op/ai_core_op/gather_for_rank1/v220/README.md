@@ -58,8 +58,8 @@ y = torch.index_select(x, dim=0, index=index)
 # 算子输入与输出
 |  名称  |  输入/输出  |  数据类型  |  数据格式  |  范围  |  说明  |
 |  ---- |  ---- |  ----  |  ----  |  ----  |  ----  |
-|  x | 输入 | float16/float32 | [embed_dim] | [1,20480] | 仅支持一维 |
-|  index | 输入 | int32/int64 | [index_num] | [1,] | 仅支持一维<br>index内元素值不得超过x的长度，否则可能导致算子执行失败 |
+|  x | 输入 | float16/float32 | [embed_dim] | 0 < embed_dim <= 20480 | 仅支持一维 |
+|  index | 输入 | int32/int64 | [index_num] | 0 < index_num | 仅支持一维<br>index内元素值不得超过x的长度，否则可能导致算子执行失败 |
 |  y | 输出 | float16/float32 | [index_num] | NA | NA |
 
 # 算子编译部署

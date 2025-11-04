@@ -7,7 +7,6 @@
 | -------------------- | ------------------------ |
 | Atlas A2训练系列产品  | 是  |
 | Atlas A3训练系列产品  | 是  |
-| Atlas 推理系列产品    | 是  |
 
 # index_select_for_rank1_backward算子目录层级
 ```shell
