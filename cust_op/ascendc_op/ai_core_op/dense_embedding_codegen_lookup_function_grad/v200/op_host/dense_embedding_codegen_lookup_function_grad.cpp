@@ -1,22 +1,19 @@
-
 #include "dense_embedding_codegen_lookup_function_grad_tiling.h"
 #include "register/op_def_registry.h"
 #include "tiling/platform/platform_ascendc.h"
 
-namespace
-{
-    static const int64_t BLOCK_SIZE = 32;
-    static const int64_t TILING_CONSTANT_0 = 0;
-    static const int64_t INT64_BYTES = 8;
-    static const int64_t INT32_BYTES = 4;
-    static const int64_t FLOAT32_BYTES = 4;
-    static const int64_t FLOAT32_DIM = 8;
-    static const int32_t DATA_COPY_PAD_MAX_LEN = 4064;
-
+namespace {
+static const int64_t BLOCK_SIZE = 32;
+static const int64_t TILING_CONSTANT_0 = 0;
+static const int64_t INT64_BYTES = 8;
+static const int64_t INT32_BYTES = 4;
+static const int64_t FLOAT32_BYTES = 4;
+static const int64_t FLOAT32_DIM = 8;
+static const int32_t DATA_COPY_PAD_MAX_LEN = 4064;
 }
 
 namespace optiling {
-static ge::graphStatus TilingFunc(gert::TilingContext* context)
+static ge::graphStatus TilingFunc(gert::TilingContext *context)
 {
     DenseEmbeddingCodegenLookupFunctionGradTilingData tiling;
     const auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
@@ -46,9 +43,13 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     context->SetTilingKey(0);
     int32_t aligned_embed_dim_length = (embed_dim_length + FLOAT32_DIM - 1) / FLOAT32_DIM * FLOAT32_DIM;
-    int32_t tileLength = (ubSize - aligned_embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES - offsets_length * INT64_BYTES - 2048) / (aligned_embed_dim_length * FLOAT32_BYTES + INT64_BYTES);
+    int32_t tileLength = (ubSize - aligned_embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES -
+        offsets_length * INT64_BYTES - 2048) /
+        (aligned_embed_dim_length * FLOAT32_BYTES + INT64_BYTES);
     if (indices_dataType == ge::DT_INT32) {
-        tileLength = (ubSize - aligned_embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES - offsets_length * INT32_BYTES - 2048) / (aligned_embed_dim_length * FLOAT32_BYTES + INT32_BYTES);
+        tileLength = (ubSize - aligned_embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES -
+            offsets_length * INT32_BYTES - 2048) /
+            (aligned_embed_dim_length * FLOAT32_BYTES + INT32_BYTES);
         context->SetTilingKey(1);
     }
     tileLength = std::min(tileLength, DATA_COPY_PAD_MAX_LEN);
@@ -115,88 +116,88 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
 
 namespace ge {
-    static ge::graphStatus InferShape(gert::InferShapeContext* context)
-    {
-        const gert::Shape* x1_shape = context->GetInputShape(0);
-        gert::Shape* y_shape = context->GetOutputShape(0);
-        *y_shape = *x1_shape;
-        return GRAPH_SUCCESS;
-    }
+static ge::graphStatus InferShape(gert::InferShapeContext *context)
+{
+    const gert::Shape *x1_shape = context->GetInputShape(0);
+    gert::Shape *y_shape = context->GetOutputShape(0);
+    *y_shape = *x1_shape;
+    return GRAPH_SUCCESS;
+}
 
-    static ge::graphStatus InferDataType(gert::InferDataTypeContext *context)
-    {
-        auto data_type = context->GetInputDataType(0);
-        context->SetOutputDataType(0, data_type);
-        return GRAPH_SUCCESS;
-    }
+static ge::graphStatus InferDataType(gert::InferDataTypeContext *context)
+{
+    auto data_type = context->GetInputDataType(0);
+    context->SetOutputDataType(0, data_type);
+    return GRAPH_SUCCESS;
+}
 }
 
 
 namespace ops {
 class DenseEmbeddingCodegenLookupFunctionGrad : public OpDef {
 public:
-    explicit DenseEmbeddingCodegenLookupFunctionGrad(const char* name) : OpDef(name)
+    explicit DenseEmbeddingCodegenLookupFunctionGrad(const char *name) : OpDef(name)
     {
         this->Input("dev_weights")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ ge::DT_FLOAT, ge::DT_FLOAT })
+            .Format({ ge::FORMAT_ND, ge::FORMAT_ND })
+            .UnknownShapeFormat({ ge::FORMAT_ND, ge::FORMAT_ND });
         this->Input("weights_grad")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ ge::DT_FLOAT, ge::DT_FLOAT })
+            .Format({ ge::FORMAT_ND, ge::FORMAT_ND })
+            .UnknownShapeFormat({ ge::FORMAT_ND, ge::FORMAT_ND });
         this->Input("weights_offsets")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_INT32, ge::DT_INT64})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ ge::DT_INT32, ge::DT_INT64 })
+            .Format({ ge::FORMAT_ND, ge::FORMAT_ND })
+            .UnknownShapeFormat({ ge::FORMAT_ND, ge::FORMAT_ND });
         this->Input("D_offsets")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_INT32, ge::DT_INT64})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ ge::DT_INT32, ge::DT_INT64 })
+            .Format({ ge::FORMAT_ND, ge::FORMAT_ND })
+            .UnknownShapeFormat({ ge::FORMAT_ND, ge::FORMAT_ND });
         this->Input("hash_size_cumsum")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_INT32, ge::DT_INT64})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ ge::DT_INT32, ge::DT_INT64 })
+            .Format({ ge::FORMAT_ND, ge::FORMAT_ND })
+            .UnknownShapeFormat({ ge::FORMAT_ND, ge::FORMAT_ND });
         this->Input("indices")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_INT32, ge::DT_INT64})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ ge::DT_INT32, ge::DT_INT64 })
+            .Format({ ge::FORMAT_ND, ge::FORMAT_ND })
+            .UnknownShapeFormat({ ge::FORMAT_ND, ge::FORMAT_ND });
         this->Input("offsets")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_INT32, ge::DT_INT64})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ ge::DT_INT32, ge::DT_INT64 })
+            .Format({ ge::FORMAT_ND, ge::FORMAT_ND })
+            .UnknownShapeFormat({ ge::FORMAT_ND, ge::FORMAT_ND });
         this->Input("indice_weights")
             .ParamType(OPTIONAL)
-            .DataType({ge::DT_INT32, ge::DT_INT64})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ ge::DT_INT32, ge::DT_INT64 })
+            .Format({ ge::FORMAT_ND, ge::FORMAT_ND })
+            .UnknownShapeFormat({ ge::FORMAT_ND, ge::FORMAT_ND });
         this->Input("B_offset")
             .ParamType(OPTIONAL)
-            .DataType({ge::DT_INT32, ge::DT_INT64})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ ge::DT_INT32, ge::DT_INT64 })
+            .Format({ ge::FORMAT_ND, ge::FORMAT_ND })
+            .UnknownShapeFormat({ ge::FORMAT_ND, ge::FORMAT_ND });
         this->Input("vbe_output_offsets_feature_rank")
             .ParamType(OPTIONAL)
-            .DataType({ge::DT_INT32, ge::DT_INT64})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ ge::DT_INT32, ge::DT_INT64 })
+            .Format({ ge::FORMAT_ND, ge::FORMAT_ND })
+            .UnknownShapeFormat({ ge::FORMAT_ND, ge::FORMAT_ND });
         this->Input("vbe_B_offsets_rank_per_feature")
             .ParamType(OPTIONAL)
-            .DataType({ge::DT_INT32, ge::DT_INT64})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ ge::DT_INT32, ge::DT_INT64 })
+            .Format({ ge::FORMAT_ND, ge::FORMAT_ND })
+            .UnknownShapeFormat({ ge::FORMAT_ND, ge::FORMAT_ND });
         this->Output("out")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ ge::DT_FLOAT, ge::DT_FLOAT })
+            .Format({ ge::FORMAT_ND, ge::FORMAT_ND })
+            .UnknownShapeFormat({ ge::FORMAT_ND, ge::FORMAT_ND });
         this->Attr("total_D").Int();
         this->Attr("max_D").Int();
         this->Attr("total_hash_size_bits").Int();
@@ -210,10 +211,8 @@ public:
         this->SetInferShape(ge::InferShape);
         this->SetInferDataType(ge::InferDataType);
 
-        this->AICore()
-            .SetTiling(optiling::TilingFunc);
+        this->AICore().SetTiling(optiling::TilingFunc);
         this->AICore().AddConfig("ascend910b");
-
     }
 };
 
