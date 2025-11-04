@@ -32,7 +32,6 @@ namespace optiling {
     constexpr int LENGTH_INDEX = 1;
     constexpr int VALUES_INDEX = 2;
     constexpr int WEIGHTS_INDEX = 3;
-    constexpr int REDUCESUM_INDEX = 4;
 
     static ge::graphStatus TilingFunc(gert::TilingContext* context)
     {
@@ -42,17 +41,12 @@ namespace optiling {
 
         bool enableWeights = (context->GetOptionalInputTensor(WEIGHTS_INDEX) != nullptr);
         tiling.set_enableWeights(enableWeights);
-        bool enableReducesum = (context->GetOptionalInputTensor(REDUCESUM_INDEX) != nullptr);
-        tiling.set_enableReducesum(enableReducesum);
 
         OPS_LOG_E_IF_NULL("permuteShape", context->GetInputShape(PERMUTE_INDEX), return ge::GRAPH_FAILED);
         OPS_LOG_E_IF_NULL("lengthsShape", context->GetInputShape(LENGTH_INDEX), return ge::GRAPH_FAILED);
         OPS_LOG_E_IF_NULL("valuesShape", context->GetInputShape(VALUES_INDEX), return ge::GRAPH_FAILED);
         if (enableWeights) {
             OPS_LOG_E_IF_NULL("weightsShape", context->GetInputShape(WEIGHTS_INDEX), return ge::GRAPH_FAILED);
-        }
-        if (enableReducesum) {
-            OPS_LOG_E_IF_NULL("reducesumShape", context->GetInputShape(REDUCESUM_INDEX), return ge::GRAPH_FAILED);
         }
 
         auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
@@ -61,10 +55,6 @@ namespace optiling {
         gert::Shape lengthsShape = context->GetInputShape(LENGTH_INDEX)->GetStorageShape();
         gert::Shape valuesShape = context->GetInputShape(VALUES_INDEX)->GetStorageShape();
         gert::Shape weightsShape;
-        gert::Shape reducesumShape;
-        if (enableReducesum) {
-            reducesumShape = context->GetInputShape(REDUCESUM_INDEX)->GetStorageShape();
-        }
         if (enableWeights) {
             weightsShape = context->GetInputShape(WEIGHTS_INDEX)->GetStorageShape();
         }
@@ -77,11 +67,6 @@ namespace optiling {
         if (enableWeights && (valuesShape != weightsShape || valuesShape.GetDimNum() != 1)) {
             OPS_LOG_E("", "[ERROR]values shape or weights shape is error. values.size() = %d, weights.size() = %d\n",
                       valuesShape.GetDim(0), weightsShape.GetDim(0));
-            return ge::GRAPH_FAILED;
-        }
-        if (enableReducesum && (reducesumShape.GetDim(0) != lengthsShape.GetDim(0) || reducesumShape.GetDimNum() != 1)) {
-            OPS_LOG_E("", "[ERROR]reducesumShape length (%d) must match lengthsShape dim0(%d).\n",
-                      reducesumShape.GetDim(0), lengthsShape.GetDim(0));
             return ge::GRAPH_FAILED;
         }
 
@@ -188,10 +173,6 @@ public:
         this->Input("weights")
             .ParamType(OPTIONAL)
             .DataTypeList({ge::DT_FLOAT})
-            .FormatList({ge::FORMAT_ND});
-        this->Input("reduce_sum_lengths")
-            .ParamType(OPTIONAL)
-            .DataTypeList({ge::DT_INT64, ge::DT_INT32})
             .FormatList({ge::FORMAT_ND});
         this->Output("permuted_lengths")
             .ParamType(REQUIRED)

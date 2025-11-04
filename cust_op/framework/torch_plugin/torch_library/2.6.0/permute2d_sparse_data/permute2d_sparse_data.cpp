@@ -18,7 +18,6 @@ using tensor_list = std::vector<at::Tensor>;
 using namespace at;
 using namespace std;
 constexpr int EXPECTED_DIM_2D = 2;
-constexpr int THRESHOLD = 128;
 /**
  * 验证permute2d_sparse_data的输入参数
  * @param permute 排列索引张量
@@ -72,21 +71,11 @@ tuple<Tensor, Tensor, c10::optional<Tensor>> permute2d_sparse_data_impl_npu(
         outValuesLen = static_cast<int>(sum_value);
     }
 
-    at::Tensor reduce_sum_lengths;
-    if (B > THRESHOLD) {
-        int cols = lengthsConti.size(1);
-        auto ones_matrix = at::ones({cols, 1}, lengthsConti.options().dtype(at::kFloat));
-        reduce_sum_lengths = at::matmul(lengthsConti.to(at::kFloat), ones_matrix).squeeze(1).to(at::kFloat);
-    } else {
-        reduce_sum_lengths = at::Tensor();
-    }
-
-
     at::Tensor outLengths = at::empty({T, B}, lengthsConti.options());
-    at::Tensor outValues = at::empty({outValuesLen}, valuesConti.options());
-    at::Tensor outWeights = weights.has_value() ? at::empty({outValuesLen}, weightsConti.options()) : at::Tensor();
-    EXEC_NPU_CMD(aclnnPermute2dSparseData, permuteConti, lengthsConti, valuesConti, weightsConti,
-                 reduce_sum_lengths, outValuesLen, outLengths, outValues, outWeights);
+    at::Tensor outValues = at::zeros({outValuesLen}, valuesConti.options());
+    at::Tensor outWeights = weights.has_value() ? at::zeros({outValuesLen}, weightsConti.options()) : at::Tensor();
+    EXEC_NPU_CMD(aclnnPermute2dSparseData, permuteConti, lengthsConti, valuesConti, weightsConti, outValuesLen,
+                 outLengths, outValues, outWeights);
 
     return make_tuple(outLengths, outValues, outWeights);
 }

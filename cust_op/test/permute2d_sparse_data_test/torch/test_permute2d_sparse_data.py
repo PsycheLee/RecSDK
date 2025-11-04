@@ -33,15 +33,6 @@ VTYPE = [np.int64, np.int32, np.float32]
 WTYPE = [None, np.float32]
 TYPE_LIST = list(itertools.product(PTYPE, LTYPE, VTYPE, WTYPE))
 
-def set_seed(seed):
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)  # 如果使用多GPU
-    torch.backends.cudnn.deterministic = True   # 确保CuDNN使用确定性算法
-    torch.backends.cudnn.benchmark = False      # 关闭CuDNN自动优化
-
-set_seed(10000)
 # lengths shape为[1 ~ (2T - 1), B]
 # extra_t用于测试permute和lengths不等长的情况，lengths[T + extra_T, B]
 T = np.random.randint(2, 30, 4)
