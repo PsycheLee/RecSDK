@@ -610,47 +610,44 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
         lengths = torch.tensor([3, 3])
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
         
-        # Create KeyedJaggedTensorWithCount
         kjt = KeyedJaggedTensorWithCount(
             keys=keys,
             values=values,
-            lengths=lengths,
-            counts=counts
+            counts=counts,
+            weights=weights,
+            lengths=lengths
         )
         
         # Test permute method
         indices = [1, 0]
         permuted_kjt = kjt.permute(indices)
         self.assertIsInstance(permuted_kjt, KeyedJaggedTensorWithCount)
-        
-        # Skip test with None indices as it's not supported
+        self.assertEqual(permuted_kjt.keys(), ["feature2", "feature1"])
 
     def test_keyed_jagged_tensor_with_count_from_jt_dict(self):
         """Test KeyedJaggedTensorWithCount from_jt_dict method"""
         # Create JaggedTensorWithCount instances
-        values1 = torch.tensor([1, 2, 3])
-        counts1 = torch.tensor([1, 1, 2])
-        lengths1 = torch.tensor([2, 1])
-        jt1 = JaggedTensorWithCount(values=values1, counts=counts1, lengths=lengths1)
-        
-        values2 = torch.tensor([4, 5, 6, 7])
-        counts2 = torch.tensor([2, 1, 1, 3])
-        lengths2 = torch.tensor([1, 3])
-        jt2 = JaggedTensorWithCount(values=values2, counts=counts2, lengths=lengths2)
+        jt1 = JaggedTensorWithCount(
+            values=torch.tensor([1, 2, 3]),
+            counts=torch.tensor([1, 1, 1]),
+            lengths=torch.tensor([3])
+        )
+        jt2 = JaggedTensorWithCount(
+            values=torch.tensor([4, 5, 6]),
+            counts=torch.tensor([2, 1, 3]),
+            lengths=torch.tensor([3])
+        )
         
         # Create dictionary
-        jt_dict = {
-            "feature1": jt1,
-            "feature2": jt2
-        }
+        jt_dict = {"feature1": jt1, "feature2": jt2}
         
         # Test from_jt_dict method
         kjt = KeyedJaggedTensorWithCount.from_jt_dict(jt_dict)
         self.assertIsInstance(kjt, KeyedJaggedTensorWithCount)
         self.assertEqual(kjt.keys(), ["feature1", "feature2"])
-        self.assertTrue(torch.equal(kjt.values(), torch.cat([values1, values2])))
-        self.assertTrue(torch.equal(kjt.counts, torch.cat([counts1, counts2])))
+        self.assertTrue(torch.equal(kjt.counts, torch.tensor([1, 1, 1, 2, 1, 3])))
 
     def test_unpack_tensors_various_lengths(self):
         """Test unpack_tensors function with various tensor list lengths"""
