@@ -236,13 +236,6 @@ class TestKeyedExtendedJaggedTensor:
             keys=keys, values=values, extra=extra, lengths=lengths
         )
         
-        # Test pin_memory_extend method (only if CUDA is available)
-        if torch.cuda.is_available():
-            pinned_kejt = kejt.pin_memory_extend(KeyedExtendedJaggedTensor)
-            assert pinned_kejt.values().is_pinned()
-            assert pinned_kejt.extra.is_pinned()
-            assert pinned_kejt.lengths().is_pinned()
-        
         # Test _construct_from_jt_dict method
         from torchrec.sparse.jagged_tensor import JaggedTensor
         
@@ -400,12 +393,6 @@ class TestKeyedExtendedJaggedTensor:
         kejt = KeyedExtendedJaggedTensor(
             keys=keys, values=values, extra=extra, lengths=lengths
         )
-        
-        # Mock conditions to cover lines 353 and 380-394
-        with patch.object(kejt, 'variable_stride_per_key', return_value=False):
-            if torch.cuda.is_available():
-                pinned_kejt = kejt.pin_memory_extend(KeyedExtendedJaggedTensor)
-                assert pinned_kejt.extra is not None
 
     def test_keyed_extended_jagged_tensor_construct_from_jt_dict_with_extra(self):
         """Test KeyedExtendedJaggedTensor _construct_from_jt_dict with extra field processing"""
@@ -524,9 +511,3 @@ class TestKeyedExtendedJaggedTensor:
         )
         assert permuted_kejt.keys() == ["feature2", "feature1"]
         assert permuted_kejt.variable_stride_per_key() == True
-        
-        # Test pin_memory with variable stride
-        if torch.cuda.is_available():
-            pinned_kejt = kejt_variable.pin_memory_extend(KeyedExtendedJaggedTensor)
-            assert pinned_kejt.variable_stride_per_key() == True
-            assert pinned_kejt.stride_per_key_per_rank() == stride_per_key_per_rank

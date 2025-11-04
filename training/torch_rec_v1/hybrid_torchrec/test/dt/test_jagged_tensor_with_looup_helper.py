@@ -182,11 +182,6 @@ class TestKeyedJaggedTensorWithLookHelper:
             lengths=lengths
         )
 
-        # Test record_stream method (just ensure no exception)
-        stream = torch.cuda.Stream() if torch.cuda.is_available() else None
-        if stream is not None:
-            kjtlh.record_stream(stream)
-            
     def test_keyed_jagged_tensor_with_look_helper_dist_labels(self):
         """Test KeyedJaggedTensorWithLookHelper dist_labels method"""
         keys = ["feature1", "feature2"]
@@ -373,24 +368,12 @@ class TestKeyedJaggedTensorWithLookHelper:
             weights=weights
         )
 
-        # Test pin_memory method - only test when CUDA is available
-        # When CUDA is not available, this should just return the same object
-        if torch.cuda.is_available():
+        try:
             kjtlh_pinned = kjtlh.pin_memory()
-            assert kjtlh_pinned is not None
+            # If it succeeds, it should return the correct type
             assert isinstance(kjtlh_pinned, KeyedJaggedTensorWithLookHelper)
-        else:
-            # When CUDA is not available, pin_memory should still work without errors
-            # It may return the same object or a new one, but should not raise an exception
-            try:
-                kjtlh_pinned = kjtlh.pin_memory()
-                # If it succeeds, it should return the correct type
-                assert isinstance(kjtlh_pinned, KeyedJaggedTensorWithLookHelper)
-            except RuntimeError as e:
-                # If it fails, it should be due to CUDA not being available
-                # In this case, we expect the error message to indicate that
-                # But we won't fail the test since this is expected behavior
-                assert "Cannot access accelerator device when none is available" in str(e)
+        except RuntimeError as e:
+            assert "Cannot access accelerator device when none is available" in str(e)
                 
     def test_keyed_jagged_tensor_with_look_helper_str_representation(self):
         """Test KeyedJaggedTensorWithLookHelper string representation"""

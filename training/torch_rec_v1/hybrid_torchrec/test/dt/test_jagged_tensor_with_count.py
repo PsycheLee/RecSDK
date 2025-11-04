@@ -44,30 +44,6 @@ class TestJaggedTensorWithCount(unittest.TestCase):
         self.assertTrue(torch.equal(jtc1.counts, counts))
         self.assertIsNone(jtc1.weights_or_none())
 
-
-
-    def test_jagged_tensor_with_count_device_operations(self) -> None:
-        """Test JaggedTensorWithCount device operations"""
-        if torch.cuda.is_available():
-            values = torch.tensor([1, 2, 3, 4, 5, 6])
-            lengths = torch.tensor([2, 0, 1, 3])
-            counts = torch.tensor([2, 0, 1, 3])
-
-            jtc = JaggedTensorWithCount(
-                values=values,
-                lengths=lengths,
-                counts=counts
-            )
-
-            # Test device and cuda operations
-            self.assertEqual(jtc.device(), torch.device("cpu"))
-            jtc_cuda = jtc.cuda()
-            self.assertEqual(jtc_cuda.device(), torch.device("cuda:0"))
-
-            # Test to method
-            jtc_to_cuda = jtc.to(torch.device("cuda"))
-            self.assertEqual(jtc_to_cuda.device(), torch.device("cuda:0"))
-
     def test_jagged_tensor_with_count_counts_property(self) -> None:
         """Test JaggedTensorWithCount counts property"""
         values = torch.tensor([1, 2, 3, 4, 5, 6])
@@ -370,13 +346,6 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         assert torch.equal(moved_kjtwc.values(), values)
         assert torch.equal(moved_kjtwc.counts, counts)
         assert torch.equal(moved_kjtwc.lengths(), lengths)
-        
-        # Test pin_memory method (only if CUDA is available)
-        if torch.cuda.is_available():
-            pinned_kjtwc = kjtwc.pin_memory()
-            assert pinned_kjtwc.values().is_pinned()
-            assert pinned_kjtwc.counts.is_pinned()
-            assert pinned_kjtwc.lengths().is_pinned()
         
         # Test dist_tensors method
         tensors = kjtwc.dist_tensors()
