@@ -772,6 +772,46 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             unpack_tensors(tensors_6, True)
 
+    def test_unpack_tensors_function(self):
+        """Test unpack_tensors function with various tensor configurations"""
+        from hybrid_torchrec.sparse.jagged_tensor_with_count import unpack_tensors
+        
+        # Test with 2 tensors (lengths, values)
+        tensors_2 = [torch.tensor([1, 2]), torch.tensor([1, 2, 3])]
+        lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors_2, False)
+        self.assertTrue(torch.equal(lengths, tensors_2[0]))
+        self.assertTrue(torch.equal(values, tensors_2[1]))
+        self.assertIsNone(stride_per_rank_per_key)
+        self.assertIsNone(weights)
+        
+        # Test with 3 tensors (lengths, values, weights)
+        tensors_3 = [torch.tensor([1, 2]), torch.tensor([1, 2, 3]), torch.tensor([0.1, 0.2, 0.3])]
+        lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors_3, False)
+        self.assertTrue(torch.equal(lengths, tensors_3[0]))
+        self.assertTrue(torch.equal(values, tensors_3[1]))
+        self.assertIsNone(stride_per_rank_per_key)
+        self.assertTrue(torch.equal(weights, tensors_3[2]))
+        
+        # Test with 4 tensors (lengths, values, stride_per_rank_per_key, weights)
+        tensors_4 = [torch.tensor([1, 2]), torch.tensor([1, 2, 3]), torch.tensor([2, 4]), torch.tensor([0.1, 0.2, 0.3])]
+        lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors_4, True)
+        self.assertTrue(torch.equal(lengths, tensors_4[0]))
+        self.assertTrue(torch.equal(values, tensors_4[1]))
+        self.assertTrue(torch.equal(stride_per_rank_per_key, tensors_4[2]))
+        self.assertTrue(torch.equal(weights, tensors_4[3]))
+        
+        # Test with 5 tensors (lengths, values, stride_per_rank_per_key, weights, counts)
+        tensors_5 = [torch.tensor([1, 2]), torch.tensor([1, 2, 3]), torch.tensor([2, 4]), torch.tensor([0.1, 0.2, 0.3]), torch.tensor([1, 1, 2])]
+        lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors_5, True)
+        self.assertTrue(torch.equal(lengths, tensors_5[0]))
+        self.assertTrue(torch.equal(values, tensors_5[1]))
+        self.assertTrue(torch.equal(stride_per_rank_per_key, tensors_5[2]))
+        self.assertTrue(torch.equal(weights, tensors_5[3]))
+        
+        # Test with invalid number of tensors
+        with self.assertRaises(RuntimeError):
+            unpack_tensors([torch.tensor([1])], False)
+
 def test_unpack_tensors():
     """Test unpack_tensors function"""
     # 测试不带variable_stride_per_key的情况
