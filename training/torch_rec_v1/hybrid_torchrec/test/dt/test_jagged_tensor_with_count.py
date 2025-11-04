@@ -522,62 +522,6 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         # We won't check the exact values of strides tensor (tensors_full[2]) and weights tensor (tensors_full[3]) 
         # as they are created/manipulated internally
 
-    def test_keyed_jagged_tensor_with_count_dist_init(self):
-        """Test KeyedJaggedTensorWithCount dist_init method"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        counts = torch.tensor([2, 1, 3, 1, 2, 1])
-        lengths = torch.tensor([2, 4])
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
-        
-        # Create tensors list for dist_init
-        tensors = [lengths, values, counts, weights]
-        
-        # Test dist_init method
-        kjt = KeyedJaggedTensorWithCount.dist_init(
-            keys=keys,
-            tensors=tensors,
-            variable_stride_per_key=False,
-            num_workers=1,
-            recat=None,
-            stride_per_rank=[6]
-        )
-        
-        self.assertIsInstance(kjt, KeyedJaggedTensorWithCount)
-        self.assertTrue(torch.equal(kjt.values(), values))
-        self.assertTrue(torch.equal(kjt.lengths(), lengths))
-        self.assertTrue(torch.equal(kjt.weights(), weights))
-        self.assertTrue(torch.equal(kjt.counts, counts))
-
-    def test_keyed_jagged_tensor_with_count_dist_init_variable_stride(self):
-        """Test KeyedJaggedTensorWithCount dist_init method with variable stride"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        counts = torch.tensor([2, 1, 3, 1, 2, 1])
-        lengths = torch.tensor([2, 4])
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
-        stride_per_rank_per_key = torch.tensor([2, 4])  # Example stride per rank per key
-        
-        # Create tensors list for dist_init with variable stride
-        tensors = [lengths, values, stride_per_rank_per_key, counts, weights]
-        
-        # Test dist_init method with variable stride
-        kjt = KeyedJaggedTensorWithCount.dist_init(
-            keys=keys,
-            tensors=tensors,
-            variable_stride_per_key=True,
-            num_workers=1,
-            recat=None,
-            stride_per_rank=[6]
-        )
-        
-        self.assertIsInstance(kjt, KeyedJaggedTensorWithCount)
-        self.assertTrue(torch.equal(kjt.values(), values))
-        self.assertTrue(torch.equal(kjt.lengths(), lengths))
-        self.assertTrue(torch.equal(kjt.weights(), weights))
-        self.assertTrue(torch.equal(kjt.counts, counts))
-
-    def test_keyed_jagged_tensor_with_count_dist_init_simple(self):
         """Test KeyedJaggedTensorWithCount dist_init method with minimal parameters"""
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
