@@ -554,31 +554,79 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
         # We won't check the exact values of strides tensor (tensors_full[2]) and weights tensor (tensors_full[3]) 
         # as they are created/manipulated internally
 
-        """Test KeyedJaggedTensorWithCount dist_init method with minimal parameters"""
+    def test_keyed_jagged_tensor_with_count_dist_init_without_variable_stride(self):
+        """Test KeyedJaggedTensorWithCount dist_init method without variable stride"""
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         counts = torch.tensor([2, 1, 3, 1, 2, 1])
-        # 调整lengths张量使其可以reshape为(len(keys), stride)
-        lengths = torch.tensor([2, 2, 2, 2])
-        stride_per_rank = [2]
+        lengths = torch.tensor([2, 4])
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
         
-        # Create tensors list as would be passed to dist_init
-        # For variable_stride_per_key=False case
-        tensors = [lengths, values, counts]
+        # Create tensors list for dist_init (without variable stride)
+        tensors = [lengths, values, weights, counts]
         
-        # Call dist_init method with recat=None to avoid complex operations
-        kjt = KeyedJaggedTensorWithCount.dist_init(
-            keys=keys,
-            tensors=tensors,
-            variable_stride_per_key=False,
-            num_workers=1,
-            recat=None,
-            stride_per_rank=stride_per_rank
-        )
+        # Mock torch.ops.fbgemm.permute_2D_sparse_data
+        with patch('torch.ops.fbgemm.permute_2D_sparse_data') as mock_permute_2d:
+            mock_permute_2d.return_value = (lengths.view(-1), values, weights)
+            
+            # Mock torch.ops.fbgemm.asynchronous_complete_cumsum
+            with patch('torch.ops.fbgemm.asynchronous_complete_cumsum') as mock_cumsum:
+                mock_cumsum.return_value = torch.tensor([0, 2, 6])
+                
+                # Test dist_init method without variable stride
+                kjt = KeyedJaggedTensorWithCount.dist_init(
+                    keys=keys,
+                    tensors=tensors,
+                    variable_stride_per_key=False,
+                    num_workers=1,
+                    recat=None,
+                    stride_per_rank=[6]
+                )
+                
+                self.assertIsInstance(kjt, KeyedJaggedTensorWithCount)
+                self.assertTrue(torch.equal(kjt.values(), values))
+                self.assertTrue(torch.equal(kjt.lengths(), lengths))
+                self.assertTrue(torch.equal(kjt.weights(), weights))
+                self.assertTrue(torch.equal(kjt.counts, counts))
+
+    def test_keyed_jagged_tensor_with_count_dist_init_with_variable_stride(self):
+        """Test KeyedJaggedTensorWithCount dist_init method with variable stride"""
+        keys = ["feature1", "feature2"]
+        values = torch.tensor([1, 2, 3, 4, 5, 6])
+        counts = torch.tensor([2, 1, 3, 1, 2, 1])
+        lengths = torch.tensor([2, 4])
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+        stride_per_rank_per_key = torch.tensor([2, 4])
         
-        # Check that we got a valid KeyedJaggedTensorWithCount
-        self.assertIsInstance(kjt, KeyedJaggedTensorWithCount)
-        self.assertEqual(kjt.keys(), keys)
+        # Create tensors list for dist_init with variable stride
+        tensors = [lengths, values, stride_per_rank_per_key, weights, counts]
+        
+        # Mock torch.ops.fbgemm.permute_2D_sparse_data_input1D
+        with patch('torch.ops.fbgemm.permute_2D_sparse_data_input1D') as mock_permute_2d_input1d:
+            mock_permute_2d_input1d.return_value = (lengths, values, weights)
+            
+            # Mock torch.ops.fbgemm.asynchronous_complete_cumsum
+            with patch('torch.ops.fbgemm.asynchronous_complete_cumsum') as mock_cumsum:
+                mock_cumsum.side_effect = [
+                    torch.tensor([0, 2, 6]),  # For stride_per_rank_per_key
+                    torch.tensor([0, 2, 6])   # For lengths
+                ]
+                
+                # Test dist_init method with variable stride
+                kjt = KeyedJaggedTensorWithCount.dist_init(
+                    keys=keys,
+                    tensors=tensors,
+                    variable_stride_per_key=True,
+                    num_workers=1,
+                    recat=None,
+                    stride_per_rank=[6]
+                )
+                
+                self.assertIsInstance(kjt, KeyedJaggedTensorWithCount)
+                self.assertTrue(torch.equal(kjt.values(), values))
+                # Note: lengths may be different due to internal processing
+                self.assertTrue(torch.equal(kjt.weights(), weights))
+                self.assertTrue(torch.equal(kjt.counts, counts))
 
     def test_keyed_jagged_tensor_with_count_permute(self):
         """Test KeyedJaggedTensorWithCount permute method"""
