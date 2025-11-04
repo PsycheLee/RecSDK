@@ -482,9 +482,5 @@ def test_hybrid_pipeline_lookup(config: ExecuteConfig):
 
 if __name__ == '__main__':
     # 注: Rec SDK Torch中Adam优化器融合算子使用的更新算法和SparseAdam算法对应，和torch原生Adam更新算法有差异
-    optimizer_class = Adam
-    test_hybrid_pipeline_lookup(
-        3, [32, 64, 128], [40000, 20000, _BIG_TABLE_NUM_EMBEDDINGS//WORLD_SIZE],
-        torchrec.PoolingType.MEAN,
-        "row_wise", _LOOKUP_LEN, "npu", optimizer_class
-    )
+    config_list = [ExecuteConfig(*v) for v in itertools.product(*params.values())]
+    test_hybrid_pipeline_lookup(config_list[0])
