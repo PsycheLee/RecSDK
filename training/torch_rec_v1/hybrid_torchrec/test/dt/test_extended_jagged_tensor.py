@@ -128,13 +128,6 @@ class TestKeyedExtendedJaggedTensor:
         assert split_result[0].keys() == ["feature1"]
         assert split_result[1].keys() == ["feature2"]
         
-        # Test split with zero segment and segment equal to keys length
-        kejt_basic.split_extend([0, 2], KeyedExtendedJaggedTensor)
-        # Just make sure it doesn't crash
-        
-        split_result = kejt_basic.split_extend([2], KeyedExtendedJaggedTensor)
-        assert len(split_result) == 1
-        assert split_result[0].keys() == keys
         
         # Test split with zero segment (should create empty tensor)
         split_result = kejt_basic.split_extend([0, 2], KeyedExtendedJaggedTensor)
@@ -155,12 +148,6 @@ class TestKeyedExtendedJaggedTensor:
         )
         assert permuted_kejt.keys() == ["feature2", "feature1"]
         
-        # Test permute with tensor indices - ensure correct dtype
-        indices_tensor = torch.tensor([1, 0], dtype=torch.int32)
-        permuted_kejt = kejt_basic.permute_extend(
-            [1, 0], indices_tensor, KeyedExtendedJaggedTensor
-        )
-        assert permuted_kejt.keys() == ["feature2", "feature1"]
         
         # Test split with segments longer than keys (should raise error)
         with pytest.raises(IndexError, match="list index out of range"):

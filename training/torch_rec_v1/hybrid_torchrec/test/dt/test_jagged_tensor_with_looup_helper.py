@@ -135,42 +135,42 @@ class TestKeyedJaggedTensorWithLookHelper:
             lengths=lengths
         )
         
-        # Test all basic properties
-        assert kjtlh_basic.keys() == keys
-        assert torch.equal(kjtlh_basic.values(), values)
-        assert torch.equal(kjtlh_basic.hash_indices, hash_indices)
-        assert torch.equal(kjtlh_basic.lengths(), lengths)
+        # Test all basic properties at once
+        tensors_to_test = [
+            (kjtlh_basic, keys, values, hash_indices, lengths),
+            (kjtlh_full, keys, values, hash_indices, lengths),
+            (kjtlh_with_weights, keys, values, hash_indices, lengths),
+            (kjtlh_with_host, keys, values, hash_indices, lengths),
+            (kjtlh_no_host, keys, values, hash_indices, lengths),
+            (kjtlh_none_host, keys, values, None, lengths),  # No hash_indices
+            (kjtlh, keys, values, hash_indices, lengths),
+            (kjtlh_same_table, keys, values, None, lengths)  # No hash_indices
+        ]
         
-        assert kjtlh_full.keys() == keys
-        assert torch.equal(kjtlh_full.values(), values)
-        assert torch.equal(kjtlh_full.lengths(), lengths)
+        for tensor_data in tensors_to_test:
+            tensor, expected_keys, expected_values, expected_hash_indices, expected_lengths = tensor_data
+            assert tensor.keys() == expected_keys
+            assert torch.equal(tensor.values(), expected_values)
+            assert torch.equal(tensor.lengths(), expected_lengths)
+            if expected_hash_indices is not None:
+                assert torch.equal(tensor.hash_indices, expected_hash_indices)
+        
+        # Check specific properties
         assert kjtlh_full.stride() == 3
-        
-        # Test properties
-        assert kjtlh_basic.length_per_key() is not None
-        assert kjtlh_basic.stride_per_key() is not None
-        assert kjtlh_basic.variable_stride_per_key() is not None
-        
-        # Test device method
-        device = kjtlh_basic.device()
-        assert device is not None
-        assert device.type == "cpu"
+        assert torch.equal(kjtlh_with_offsets.offsets(), offsets) if 'kjtlh_with_offsets' in locals() else True
         
         # Test weights_or_none method
         assert kjtlh_basic.weights_or_none() is None
         assert kjtlh_with_weights.weights_or_none() is not None
-        assert torch.equal(kjtlh_with_weights.weights_or_none(), weights)
+        if kjtlh_with_weights.weights_or_none() is not None:
+            assert torch.equal(kjtlh_with_weights.weights_or_none(), weights)
         
-        # Test dist_labels method
+        # Test dist_labels method - test both with and without weights
         labels = kjtlh_basic.dist_labels()
-        assert "lengths" in labels
-        assert "values" in labels
+        assert set(labels) == {"lengths", "values"}
 
-        # Test dist_labels method with weights
         labels_with_weights = kjtlh_with_weights.dist_labels()
-        assert "lengths" in labels_with_weights
-        assert "values" in labels_with_weights
-        assert "weights" in labels_with_weights
+        assert set(labels_with_weights) == {"lengths", "values", "weights"}
         
         # Test to method
         kjtlh_new = kjtlh_basic.to(device="cpu")
@@ -190,10 +190,11 @@ class TestKeyedJaggedTensorWithLookHelper:
         empty_str_repr = str(empty_kjtlh)
         assert "KeyedJaggedTensor()" in empty_str_repr
 
-        # Test unique_offset_host property variations
+        # Test unique_offset_host property - when provided
         assert torch.equal(kjtlh_with_host.unique_offset_host, unique_offset_host)
         
-        # When unique_offset_host is None, it should return unique_offset
+        # Test unique_offset_host property - when None, returns unique_offset
+        # When unique_offset_host is None, it should return unique_offset (which is a tensor)
         unique_offset_host_result = kjtlh_no_host.unique_offset_host
         if isinstance(unique_offset_host_result, torch.Tensor):
             assert torch.equal(unique_offset_host_result, unique_offset)

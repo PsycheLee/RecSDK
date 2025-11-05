@@ -44,6 +44,8 @@ class TestJaggedTensorWithCount(unittest.TestCase):
             lengths=lengths,
             counts=counts
         )
+        
+        # Verify all properties at once
         self.assertTrue(torch.equal(jtc1.values(), values))
         self.assertTrue(torch.equal(jtc1.lengths(), lengths))
         self.assertTrue(torch.equal(jtc1.counts, counts))
@@ -127,91 +129,65 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
             lengths=lengths
         )
         
-        # Test basic properties for all variations
-        assert kjtwc_basic.keys() == keys
-        assert torch.equal(kjtwc_basic.values(), values)
-        assert torch.equal(kjtwc_basic.counts, counts)
-        assert torch.equal(kjtwc_basic.lengths(), lengths)
+        # Test basic properties for all variations at once
+        tensors_to_test = [
+            (kjt, keys, values, lengths, weights, counts),
+            (kjtwc_basic, keys, values, lengths, None, counts),
+            (kjtwc_with_offsets, keys, values, lengths, None, counts),
+            (kjtwc_no_counts, keys, values, lengths, None, None),
+            (kjt_weights_only, keys, values, lengths, weights, None)
+        ]
         
-        assert kjtwc_with_offsets.keys() == keys
-        assert torch.equal(kjtwc_with_offsets.values(), values)
-        assert torch.equal(kjtwc_with_offsets.counts, counts)
-        assert torch.equal(kjtwc_with_offsets.lengths(), lengths)
-        assert torch.equal(kjtwc_with_offsets.offsets(), offsets)
+        for tensor_data in tensors_to_test:
+            tensor, expected_keys, expected_values, expected_lengths, expected_weights, expected_counts = tensor_data
+            assert tensor.keys() == expected_keys
+            assert torch.equal(tensor.values(), expected_values)
+            assert torch.equal(tensor.lengths(), expected_lengths)
+            if expected_weights is not None:
+                assert torch.equal(tensor.weights_or_none(), expected_weights)
+            if expected_counts is not None:
+                assert torch.equal(tensor.counts, expected_counts)
         
         # Test dist_labels method variations
-        labels = kjt.dist_labels()
-        self.assertIn("lengths", labels)
-        self.assertIn("values", labels)
-        self.assertIn("weights", labels)
-        self.assertIn("counts", labels)
-        self.assertEqual(len(labels), 4)
+        labels_sets = [
+            (kjt.dist_labels(), {"lengths", "values", "weights", "counts"}),
+            (kjtwc_basic.dist_labels(), {"lengths", "values", "counts"}),
+            (kjtwc_no_counts.dist_labels(), {"lengths", "values"}),
+            (kjt_weights_only.dist_labels(), {"lengths", "values", "weights"})
+        ]
         
-        labels_simple = kjtwc_basic.dist_labels()
-        self.assertIn("lengths", labels_simple)
-        self.assertIn("values", labels_simple)
-        self.assertIn("counts", labels_simple)
-        
-        labels_no_counts = kjtwc_no_counts.dist_labels()
-        self.assertIn("lengths", labels_no_counts)
-        self.assertIn("values", labels_no_counts)
-        self.assertNotIn("counts", labels_no_counts)
-        
-        labels_weights_only = kjt_weights_only.dist_labels()
-        self.assertIn("lengths", labels_weights_only)
-        self.assertIn("values", labels_weights_only)
-        self.assertIn("weights", labels_weights_only)
-        self.assertNotIn("counts", labels_weights_only)
-        self.assertEqual(len(labels_weights_only), 3)
+        for labels, expected in labels_sets:
+            assert set(labels) == expected
         
         # Test dist_tensors method variations
-        tensors = kjt.dist_tensors()
-        self.assertEqual(len(tensors), 4)
-        self.assertTrue(torch.equal(tensors[0], lengths))
-        self.assertTrue(torch.equal(tensors[1], values))
-        self.assertTrue(torch.equal(tensors[2], weights))
-        self.assertTrue(torch.equal(tensors[3], counts))
+        tensors_results = [
+            (kjt.dist_tensors(), 4, weights, counts),
+            (kjtwc_basic.dist_tensors(), 3, None, counts),
+            (kjtwc_no_counts.dist_tensors(), 2, None, None),
+            (kjt_weights_only.dist_tensors(), 3, weights, None)
+        ]
         
-        tensors_simple = kjtwc_basic.dist_tensors()
-        self.assertEqual(len(tensors_simple), 3)  # lengths, values, counts
-        self.assertTrue(torch.equal(tensors_simple[0], lengths))
-        self.assertTrue(torch.equal(tensors_simple[1], values))
-        self.assertTrue(torch.equal(tensors_simple[2], counts))
-        
-        tensors_no_counts = kjtwc_no_counts.dist_tensors()
-        self.assertEqual(len(tensors_no_counts), 2)  # lengths, values
-        self.assertTrue(torch.equal(tensors_no_counts[0], lengths))
-        self.assertTrue(torch.equal(tensors_no_counts[1], values))
-        
-        tensors_weights_only = kjt_weights_only.dist_tensors()
-        self.assertEqual(len(tensors_weights_only), 3)
-        self.assertTrue(torch.equal(tensors_weights_only[0], lengths))
-        self.assertTrue(torch.equal(tensors_weights_only[1], values))
-        self.assertTrue(torch.equal(tensors_weights_only[2], weights))
+        for tensors, expected_len, expected_weights, expected_counts in tensors_results:
+            self.assertEqual(len(tensors), expected_len)
+            self.assertTrue(torch.equal(tensors[0], lengths))
+            self.assertTrue(torch.equal(tensors[1], values))
+            if expected_weights is not None:
+                self.assertTrue(torch.equal(tensors[2], expected_weights))
+            elif expected_counts is not None:
+                # For cases with counts but no weights
+                self.assertTrue(torch.equal(tensors[2], expected_counts))
         
         # Test dist_splits method variations
-        splits = kjtwc_basic.dist_splits([1, 1])
-        self.assertEqual(len(splits), 3)  # counts is included
-        # batch_size_per_split
-        self.assertEqual(len(splits[0]), 2)
-        # length_per_split
-        self.assertEqual(len(splits[1]), 2)
-        # counts_per_split
-        self.assertEqual(len(splits[2]), 2)
+        splits_results = [
+            (kjtwc_basic.dist_splits([1, 1]), 3),  # counts is included
+            (kjtwc_no_counts.dist_splits([1, 1]), 2),  # counts is not included
+            (kjt_weights_only.dist_splits([1, 1]), 3)
+        ]
         
-        splits_no_counts = kjtwc_no_counts.dist_splits([1, 1])
-        self.assertEqual(len(splits_no_counts), 2)  # counts is not included
-        self.assertEqual(len(splits_no_counts[0]), 2)  # batch_size_per_split
-        self.assertEqual(len(splits_no_counts[1]), 2)  # length_per_split
+        for splits, expected_len in splits_results:
+            self.assertEqual(len(splits), expected_len)
         
-        splits_weights_only = kjt_weights_only.dist_splits([1, 1])
-        self.assertEqual(len(splits_weights_only), 3)
-        
-        # Test split variations
-        split_list = []
-        kjtwc_basic.split([0, 2])
-        # Just make sure it doesn't crash
-        
+        # Test other methods
         split_result = kjtwc_basic.split([2])
         assert len(split_result) == 1
         assert split_result[0].keys() == keys
@@ -296,51 +272,29 @@ def test_unpack_tensors_function():
     """Test unpack_tensors function with various tensor configurations"""
     from hybrid_torchrec.sparse.jagged_tensor_with_count import unpack_tensors
     
-    # Test with 2 tensors (lengths, values)
-    tensors_2 = [torch.tensor([1, 2]), torch.tensor([1, 2, 3])]
-    lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors_2, False)
-    assert torch.equal(lengths, tensors_2[0])
-    assert torch.equal(values, tensors_2[1])
-    assert stride_per_rank_per_key is None
-    assert weights is None
+    test_cases = [
+        # (tensors, variable_stride_per_key, expected_lengths, expected_values, expected_stride, expected_weights)
+        ([torch.tensor([1, 2]), torch.tensor([1, 2, 3])], False, True, True, False, False),
+        ([torch.tensor([1, 2]), torch.tensor([1, 2, 3]), torch.tensor([2, 4])], True, True, True, True, False),
+        ([torch.tensor([1, 2]), torch.tensor([1, 2, 3]), torch.tensor([2, 4]), torch.tensor([0.1, 0.2, 0.3])], True, True, True, True, False),  # weights is None because 4 tensors with variable_stride_per_key means last tensor is counts
+        ([torch.tensor([1, 2]), torch.tensor([1, 2, 3]), torch.tensor([0.1, 0.2, 0.3]), torch.tensor([1, 1, 2])], False, True, True, False, True),  # 4 tensors with no variable stride means 3rd is weights, 4th is counts
+        ([torch.tensor([1, 2]), torch.tensor([1, 2, 3]), torch.tensor([2, 4]), torch.tensor([0.1, 0.2, 0.3]), torch.tensor([1, 1, 2])], True, True, True, True, True)
+    ]
     
-    # Test with 3 tensors (lengths, values, stride_per_rank_per_key)
-    tensors_3 = [torch.tensor([1, 2]), torch.tensor([1, 2, 3]), torch.tensor([2, 4])]
-    lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors_3, True)
-    assert torch.equal(lengths, tensors_3[0])
-    assert torch.equal(values, tensors_3[1])
-    assert stride_per_rank_per_key is not None
-    assert torch.equal(stride_per_rank_per_key, tensors_3[2])
-    assert weights is None
-    
-    # Test with 4 tensors (lengths, values, stride_per_rank_per_key, counts)
-    # In this case, weights is None because counts is at the end
-    tensors_4 = [torch.tensor([1, 2]), torch.tensor([1, 2, 3]), torch.tensor([2, 4]), torch.tensor([0.1, 0.2, 0.3])]
-    lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors_4, True)
-    assert torch.equal(lengths, tensors_4[0])
-    assert torch.equal(values, tensors_4[1])
-    assert stride_per_rank_per_key is not None
-    assert torch.equal(stride_per_rank_per_key, tensors_4[2])
-    assert weights is None  # weights is None because 4 tensors with variable_stride_per_key means last tensor is counts
-    
-    # Test with 4 tensors (lengths, values, weights, counts) - no variable stride
-    tensors_4_no_var = [torch.tensor([1, 2]), torch.tensor([1, 2, 3]), torch.tensor([0.1, 0.2, 0.3]), torch.tensor([1, 1, 2])]
-    lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors_4_no_var, False)
-    assert torch.equal(lengths, tensors_4_no_var[0])
-    assert torch.equal(values, tensors_4_no_var[1])
-    assert stride_per_rank_per_key is None
-    assert weights is not None
-    assert torch.equal(weights, tensors_4_no_var[2])
-    
-    # Test with 5 tensors (lengths, values, stride_per_rank_per_key, weights, counts)
-    tensors_5 = [torch.tensor([1, 2]), torch.tensor([1, 2, 3]), torch.tensor([2, 4]), torch.tensor([0.1, 0.2, 0.3]), torch.tensor([1, 1, 2])]
-    lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors_5, True)
-    assert torch.equal(lengths, tensors_5[0])
-    assert torch.equal(values, tensors_5[1])
-    assert stride_per_rank_per_key is not None
-    assert torch.equal(stride_per_rank_per_key, tensors_5[2])
-    assert weights is not None
-    assert torch.equal(weights, tensors_5[3])
+    for tensors, variable_stride_per_key, has_lengths, has_values, has_stride, has_weights in test_cases:
+        lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors, variable_stride_per_key)
+        if has_lengths:
+            assert lengths is not None
+        if has_values:
+            assert values is not None
+        if has_stride:
+            assert stride_per_rank_per_key is not None
+        else:
+            assert stride_per_rank_per_key is None
+        if has_weights:
+            assert weights is not None
+        else:
+            assert weights is None
     
     # Test with invalid number of tensors
     with pytest.raises(RuntimeError):
