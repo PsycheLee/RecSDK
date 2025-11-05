@@ -16,8 +16,6 @@ import pytest
 import torch
 from unittest.mock import patch
 
-from typing import Dict, List, Tuple, Optional
-from torch import Tensor
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 from hybrid_torchrec.sparse.jagged_tensor_with_count import KeyedJaggedTensorWithCount, unpack_tensors, JaggedTensorWithCount
 
