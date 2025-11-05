@@ -5,8 +5,8 @@
 # 产品支持情况
 | 硬件型号              | 是否支持                  |
 | -------------------- | ------------------------ |
-| Atlas A2训练系列产品  | √  |
-| Atlas A3训练系列产品  | √  |
+| Atlas A2训练系列产品  | 是  |
+| Atlas A3训练系列产品  | 是  |
 
 # backward_codegen_adagrad_unweighted_exact算子目录层级
 ```shell
