@@ -11,10 +11,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+  
+from unittest.mock import patch
 
 import torch
 import pytest
-from unittest.mock import patch
 
 from hybrid_torchrec.sparse.extended_jagged_tensor import (
     ExtendedJaggedTensor,

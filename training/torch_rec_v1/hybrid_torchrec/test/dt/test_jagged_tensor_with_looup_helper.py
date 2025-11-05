@@ -11,13 +11,20 @@
 
 import pytest
 import torch
+from collections import namedtuple
 from hybrid_torchrec.sparse.jagged_tensor_with_looup_helper import KeyedJaggedTensorWithLookHelper
+
+TestData = namedtuple('TestData', [
+    'keys', 'values', 'hash_indices', 'unique_indices', 'unique_offset', 
+    'unique_ids', 'unique_inverse', 'lengths'
+])
 
 
 class TestKeyedJaggedTensorWithLookHelper:
     """Test KeyedJaggedTensorWithLookHelper class"""
     
-    def _create_test_data(self):
+    @staticmethod
+    def _create_test_data():
         """Helper method to create common test data"""
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
@@ -27,11 +34,21 @@ class TestKeyedJaggedTensorWithLookHelper:
         unique_ids = torch.tensor([10, 20, 40, 50])
         unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
         lengths = torch.tensor([2, 4])
-        return keys, values, hash_indices, unique_indices, unique_offset, unique_ids, unique_inverse, lengths
+        return TestData(keys, values, hash_indices, unique_indices, unique_offset, 
+                       unique_ids, unique_inverse, lengths)
 
     def test_keyed_jagged_tensor_with_look_helper_comprehensive(self):
         """Comprehensive test for KeyedJaggedTensorWithLookHelper including all functionality"""
-        keys, values, hash_indices, unique_indices, unique_offset, unique_ids, unique_inverse, lengths = self._create_test_data()
+        test_data = self._create_test_data()
+        keys = test_data.keys
+        values = test_data.values
+        hash_indices = test_data.hash_indices
+        unique_indices = test_data.unique_indices
+        unique_offset = test_data.unique_offset
+        unique_ids = test_data.unique_ids
+        unique_inverse = test_data.unique_inverse
+        lengths = test_data.lengths
+        
         offsets = torch.tensor([0, 2, 6])
         weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
         unique_offset_host = torch.tensor([0, 2, 4])
