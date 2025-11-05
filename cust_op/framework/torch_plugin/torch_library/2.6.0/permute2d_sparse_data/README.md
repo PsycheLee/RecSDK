@@ -29,6 +29,8 @@ torch.ops.mxrec.permute_2D_sparse_data(Tensor permute,
 |  permuted_lengths | 输出     | Tensor  | int32/int64   | 2维tensor |                     |
 |  permuted_values | 输出     | Tensor  | int32/int64/fp32   | 1维tensor |                     |
 |  permuted_weights | 输出     | Tensor  |  fp32  | 1维tensor |       |
+
+
 说明：指定permuted_lengths_sum时，permuted_values/permuted_weights长度为permuted_lengths_sum，请用户自行保证数值正确;
 未指定permuted_lengths_sum时，算子将计算得到permuted_lengths_sum
 
