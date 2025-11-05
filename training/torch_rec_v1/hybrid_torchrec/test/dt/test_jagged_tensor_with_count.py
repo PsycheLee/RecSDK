@@ -261,7 +261,7 @@ class TestKeyedJaggedTensorWithCount(unittest.TestCase):
 
 def test_unpack_tensors_function():
     """Test unpack_tensors function with various tensor configurations"""
-    from hybrid_torchrec.sparse.jagged_tensor_with_count import unpack_tensors
+    from hybrid_torchrec.sparse.jagged_tensor_with_count import unpack_tensors as unpack_tensors_func
 
     test_cases = [
         # (tensors, variable_stride_per_key, expected_lengths, expected_values, expected_stride, expected_weights)
@@ -331,7 +331,7 @@ def test_unpack_tensors_function():
         has_stride,
         has_weights,
     ) in test_cases:
-        lengths, values, stride_per_rank_per_key, weights = unpack_tensors(
+        lengths, values, stride_per_rank_per_key, weights = unpack_tensors_func(
             tensors, variable_stride_per_key
         )
         if has_lengths:
@@ -349,7 +349,7 @@ def test_unpack_tensors_function():
 
     # Test with invalid number of tensors
     with pytest.raises(RuntimeError):
-        unpack_tensors([torch.tensor([1])], False)
+        unpack_tensors_func([torch.tensor([1])], False)
 
 
 if __name__ == "__main__":
