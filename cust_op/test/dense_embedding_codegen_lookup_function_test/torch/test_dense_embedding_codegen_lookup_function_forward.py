@@ -87,15 +87,6 @@ def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
         # 获取当前表的权重偏移量，需要除以嵌入维度得到实际的索引偏移
         weight_offset = int(weights_offsets[i].item()) // embedding_dim if weights_offsets is not None else 0
         
-        # 计算当前表的大小（以嵌入向量为单位）
-        if weights_offsets is not None:
-            if i < num_tables - 1:
-                table_size = (int(weights_offsets[i + 1].item()) - int(weights_offsets[i].item())) // embedding_dim
-            else:
-                table_size = (weights.size(0) * embedding_dim - int(weights_offsets[i].item())) // embedding_dim
-        else:
-            table_size = weights.size(0)
-        
         # 处理当前表的所有索引
         for j in range(indices_start, indices_end):
             if j < len(indices):
@@ -115,7 +106,7 @@ def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
                     else:
                         result.append(embedding)
                 else:
-                    logging.warning(f"索引{idx}超出权重范围，将使用0填充")
+                    logging.warning(f"索引{idx}超出权重范围")
     
     return torch.stack(result, dim=0) if result else torch.empty(0, max_d, dtype=weights.dtype)
 
