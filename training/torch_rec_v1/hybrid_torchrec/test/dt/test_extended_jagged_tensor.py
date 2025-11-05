@@ -25,7 +25,8 @@ from hybrid_torchrec.sparse.extended_jagged_tensor import (
 class TestExtendedJaggedTensor:
     """Test ExtendedJaggedTensor class"""
     
-    def _create_test_data(self):
+    @staticmethod
+    def _create_test_data():
         """Helper method to create common test data"""
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         extra = torch.tensor([1, 1, 2, 2, 3, 3])
@@ -78,7 +79,8 @@ class TestExtendedJaggedTensor:
 class TestKeyedExtendedJaggedTensor:
     """Test KeyedExtendedJaggedTensor class"""
     
-    def _create_test_data(self):
+    @staticmethod
+    def _create_test_data():
         """Helper method to create common test data"""
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
