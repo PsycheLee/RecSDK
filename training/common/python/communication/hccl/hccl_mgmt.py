@@ -29,7 +29,7 @@ def _get_chip_name():
     return chipName
 
 
-def _determine_ranktable_format(ranktable_info: dict) -> bool:
+def _determine_ranktable_format() -> bool:
     chip_name = _get_chip_name()
 
     is_new_chip = chip_name in ["910_9589", "910_9579", "910_950z", "910_9581",
@@ -99,7 +99,7 @@ def _get_rank_info_with_ranktable() -> Dict[int, int]:
         raise ValueError("ranktable file is unable to parse as json") from e
     class_safe_check("ranktable_info", ranktable_info, (dict,))
 
-    use_new_format = _determine_ranktable_format(ranktable_info)
+    use_new_format = _determine_ranktable_format()
 
     if use_new_format:
         if RankTableInfo.RANK_LIST.value not in ranktable_info:
