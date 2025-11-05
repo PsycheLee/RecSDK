@@ -19,9 +19,9 @@ from hybrid_torchrec.sparse.jagged_tensor_with_looup_helper import KeyedJaggedTe
 
 class TestKeyedJaggedTensorWithLookHelper:
     """Test KeyedJaggedTensorWithLookHelper class"""
-
-    def test_keyed_jagged_tensor_with_look_helper_various_configs(self):
-        """Test KeyedJaggedTensorWithLookHelper with various configurations"""
+    
+    def _create_test_data(self):
+        """Helper method to create common test data"""
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
@@ -29,9 +29,16 @@ class TestKeyedJaggedTensorWithLookHelper:
         unique_offset = torch.tensor([0, 2, 4])
         unique_ids = torch.tensor([10, 20, 40, 50])
         unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
+        lengths = torch.tensor([2, 4])
+        return keys, values, hash_indices, unique_indices, unique_offset, unique_ids, unique_inverse, lengths
+
+    def test_keyed_jagged_tensor_with_look_helper_comprehensive(self):
+        """Comprehensive test for KeyedJaggedTensorWithLookHelper including all functionality"""
+        keys, values, hash_indices, unique_indices, unique_offset, unique_ids, unique_inverse, lengths = self._create_test_data()
         offsets = torch.tensor([0, 2, 6])
-        
+        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+        unique_offset_host = torch.tensor([0, 2, 4])
+
         # Test basic initialization
         kjtlh_basic = KeyedJaggedTensorWithLookHelper(
             keys=keys,
@@ -66,30 +73,18 @@ class TestKeyedJaggedTensorWithLookHelper:
         assert torch.equal(kjtlh_full.lengths(), lengths)
         assert kjtlh_full.stride() == 3
         
-    def test_keyed_jagged_tensor_with_look_helper_weights_or_none(self):
-        """Test KeyedJaggedTensorWithLookHelper weights_or_none method"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
-
-        # Test without weights
-        kjtlh_no_weights = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-        assert kjtlh_no_weights.weights_or_none() is None
+        # Test properties
+        assert kjtlh_basic.length_per_key() is not None
+        assert kjtlh_basic.stride_per_key() is not None
+        assert kjtlh_basic.variable_stride_per_key() is not None
+        
+        # Test device method
+        device = kjtlh_basic.device()
+        assert device is not None
+        assert device.type == "cpu"
+        
+        # Test weights_or_none method
+        assert kjtlh_basic.weights_or_none() is None
 
         # Test with weights
         kjtlh_with_weights = KeyedJaggedTensorWithLookHelper(
@@ -106,140 +101,37 @@ class TestKeyedJaggedTensorWithLookHelper:
         assert kjtlh_with_weights.weights_or_none() is not None
         assert torch.equal(kjtlh_with_weights.weights_or_none(), weights)
         
-    def test_keyed_jagged_tensor_with_look_helper_properties(self):
-        """Test KeyedJaggedTensorWithLookHelper properties"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-
-        # Test properties
-        assert kjtlh.length_per_key() is not None
-        assert kjtlh.stride_per_key() is not None
-        assert kjtlh.variable_stride_per_key() is not None
-        
-    def test_keyed_jagged_tensor_with_look_helper_device(self):
-        """Test KeyedJaggedTensorWithLookHelper device methods"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-
-        # Test device method
-        device = kjtlh.device()
-        assert device is not None
-        assert device.type == "cpu"
-        
-    def test_keyed_jagged_tensor_with_look_helper_record_stream(self):
-        """Test KeyedJaggedTensorWithLookHelper record_stream method"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-
-    def test_keyed_jagged_tensor_with_look_helper_dist_labels(self):
-        """Test KeyedJaggedTensorWithLookHelper dist_labels method"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
-
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-
         # Test dist_labels method
-        labels = kjtlh.dist_labels()
+        labels = kjtlh_basic.dist_labels()
         assert "lengths" in labels
         assert "values" in labels
 
-        # Test with weights
-        kjtlh_with_weights = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            weights=weights,
-            lengths=lengths
-        )
-
+        # Test dist_labels method with weights
         labels_with_weights = kjtlh_with_weights.dist_labels()
         assert "lengths" in labels_with_weights
         assert "values" in labels_with_weights
         assert "weights" in labels_with_weights
         
-    def test_keyed_jagged_tensor_with_look_helper_to_device(self):
-        """Test KeyedJaggedTensorWithLookHelper to method with device"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
+        # Test to method
+        kjtlh_new = kjtlh_basic.to(device="cpu")
+        assert kjtlh_new is not None
+        assert isinstance(kjtlh_new, KeyedJaggedTensorWithLookHelper)
+        
+        # Test string representation
+        str_repr = str(kjtlh_basic)
+        assert "KeyedJaggedTensor" in str_repr
+        
+        # Test empty tensor string representation
+        empty_kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=[],
+            values=torch.tensor([]),
+            lengths=torch.tensor([])
+        )
+        empty_str_repr = str(empty_kjtlh)
+        assert "KeyedJaggedTensor()" in empty_str_repr
 
-        kjtlh = KeyedJaggedTensorWithLookHelper(
+        # Test unique_offset_host property with value
+        kjtlh_with_host = KeyedJaggedTensorWithLookHelper(
             keys=keys,
             values=values,
             hash_indices=hash_indices,
@@ -247,26 +139,53 @@ class TestKeyedJaggedTensorWithLookHelper:
             unique_offset=unique_offset,
             unique_ids=unique_ids,
             unique_inverse=unique_inverse,
-            lengths=lengths
+            lengths=lengths,
+            unique_offset_host=unique_offset_host
         )
-
-        # Test to method
-        kjtlh_new = kjtlh.to(device="cpu")
-        assert kjtlh_new is not None
-        assert isinstance(kjtlh_new, KeyedJaggedTensorWithLookHelper)
+        assert torch.equal(kjtlh_with_host.unique_offset_host, unique_offset_host)
         
-    def test_keyed_jagged_tensor_with_look_helper_split(self):
-        """Test KeyedJaggedTensorWithLookHelper split method"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_offset_host = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
+        # Test case where unique_offset_host is None
+        kjtlh_no_host = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths,
+            unique_offset_host=None
+        )
+        
+        # When unique_offset_host is None, it should return unique_offset
+        # But we need to handle the case where it might return a list instead of tensor
+        unique_offset_host_result = kjtlh_no_host.unique_offset_host
+        if isinstance(unique_offset_host_result, torch.Tensor):
+            assert torch.equal(unique_offset_host_result, unique_offset)
+        else:
+            # If it's a list, we just check it's not None
+            assert unique_offset_host_result is not None
 
+        # Test unique_offset_host property when _unique_offset_host is None
+        kjtlh_none_host = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths,
+            unique_offset_host=None  # Explicitly set to None
+        )
+        
+        # Test unique_offset property
+        assert torch.equal(kjtlh_none_host.unique_offset, unique_offset)
+        
+        # Test unique_offset_host property when _unique_offset_host is None
+        unique_offset_host_result = kjtlh_none_host.unique_offset_host
+        # It should either be the tensor or a list representation
+        assert unique_offset_host_result is not None
+        
         # Test split with exception condition
         kjtlh = KeyedJaggedTensorWithLookHelper(
             keys=keys,
@@ -286,250 +205,8 @@ class TestKeyedJaggedTensorWithLookHelper:
         for split in splits:
             assert isinstance(split, KeyedJaggedTensorWithLookHelper)
             
-    def test_keyed_jagged_tensor_with_look_helper_dist_splits(self):
-        """Test KeyedJaggedTensorWithLookHelper dist_splits method"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_offset_host = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-        
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_offset_host=unique_offset_host,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-        
-        # Test dist_splits method
-        splits = kjtlh.dist_splits([1, 1])
-        assert splits is NotImplemented
-        
-    def test_keyed_jagged_tensor_with_look_helper_dist_tensors(self):
-        """Test KeyedJaggedTensorWithLookHelper dist_tensors method"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_offset_host = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-        
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_offset_host=unique_offset_host,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-        
-        # Test dist_tensors method
-        tensors = kjtlh.dist_tensors()
-        assert tensors is NotImplemented
-        
-    def test_keyed_jagged_tensor_with_look_helper_pin_memory(self):
-        """Test KeyedJaggedTensorWithLookHelper pin_memory method"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_offset_host = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-        weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
-
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_offset_host=unique_offset_host,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths,
-            weights=weights
-        )
-
-        try:
-            kjtlh_pinned = kjtlh.pin_memory()
-            # If it succeeds, it should return the correct type
-            assert isinstance(kjtlh_pinned, KeyedJaggedTensorWithLookHelper)
-        except RuntimeError as e:
-            assert "Cannot access accelerator device when none is available" in str(e)
-                
-    def test_keyed_jagged_tensor_with_look_helper_str_representation(self):
-        """Test KeyedJaggedTensorWithLookHelper string representation"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_offset_host = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_offset_host=unique_offset_host,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-        
-        # Test string representation
-        str_repr = str(kjtlh)
-        assert "KeyedJaggedTensor" in str_repr
-        
-        # Test empty tensor string representation
-        empty_kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=[],
-            values=torch.tensor([]),
-            lengths=torch.tensor([])
-        )
-        empty_str_repr = str(empty_kjtlh)
-        assert "KeyedJaggedTensor()" in empty_str_repr
-
-    def test_keyed_jagged_tensor_with_look_helper_unique_offset_host(self):
-        """Test KeyedJaggedTensorWithLookHelper unique_offset_host property"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        hash_indices = torch.tensor([0, 1, 2, 3, 4, 5])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_offset_host = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_offset_host=unique_offset_host,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-        
-        # Test unique_offset_host property
-        assert torch.equal(kjtlh.unique_offset_host, unique_offset_host)
-        
-        # Test case where unique_offset_host is None
-        kjtlh_no_host = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_offset_host=None,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-        
-        # When unique_offset_host is None, it should return unique_offset
-        # But we need to handle the case where it might return a list instead of tensor
-        unique_offset_host_result = kjtlh_no_host.unique_offset_host
-        if isinstance(unique_offset_host_result, torch.Tensor):
-            assert torch.equal(unique_offset_host_result, unique_offset)
-        else:
-            # If it's a list, we just check it's not None
-            assert unique_offset_host_result is not None
-
-    def test_keyed_jagged_tensor_with_look_helper_from_offsets_sync(self):
-        """Test KeyedJaggedTensorWithLookHelper from_offsets_sync method"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        offsets = torch.tensor([0, 2, 6])
-
-        # Test from_offsets_sync method
-        kjtlh = KeyedJaggedTensorWithLookHelper.from_offsets_sync(
-            keys=keys,
-            values=values,
-            offsets=offsets
-        )
-        
-        # The method returns NotImplemented
-        assert kjtlh is NotImplemented
-        
-    def test_keyed_jagged_tensor_with_look_helper_unique_offset_none_host(self):
-        """Test KeyedJaggedTensorWithLookHelper unique_offset_host property when _unique_offset_host is None"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths,
-            unique_offset_host=None  # Explicitly set to None
-        )
-        
-        # Test unique_offset property
-        assert torch.equal(kjtlh.unique_offset, unique_offset)
-        
-        # Test unique_offset_host property when _unique_offset_host is None
-        unique_offset_host_result = kjtlh.unique_offset_host
-        # It should either be the tensor or a list representation
-        assert unique_offset_host_result is not None
-        
-    def test_keyed_jagged_tensor_with_look_helper_split_with_segment_equal_keys_length(self):
-        """Test KeyedJaggedTensorWithLookHelper split method with RuntimeError condition"""
-        keys = ["feature1", "feature2"]
-        values = torch.tensor([1, 2, 3, 4, 5, 6])
-        unique_indices = torch.tensor([1, 2, 4, 5])
-        unique_offset = torch.tensor([0, 2, 4])
-        unique_offset_host = torch.tensor([0, 2, 4])
-        unique_ids = torch.tensor([10, 20, 40, 50])
-        unique_inverse = torch.tensor([0, 1, 0, 1, 2, 3])
-        lengths = torch.tensor([2, 4])
-
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_offset_host=unique_offset_host,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-        
-        # Test normal split
-        splits = kjtlh.split([2, 0])  # This should trigger split_with_segment_zero
+        # Test split with zero segment (should trigger split_with_segment_zero)
+        splits = kjtlh.split([2, 0])
         assert len(splits) == 2
         assert isinstance(splits[0], KeyedJaggedTensorWithLookHelper)
         assert isinstance(splits[1], KeyedJaggedTensorWithLookHelper)
@@ -555,3 +232,34 @@ class TestKeyedJaggedTensorWithLookHelper:
         except RuntimeError as e:
             # Check that we get the expected error message
             assert "start_unique_offset == end_unique_offset" in str(e)
+
+        # Test dist_splits method
+        splits = kjtlh.dist_splits([1, 1])
+        assert splits is NotImplemented
+        
+        # Test dist_tensors method
+        tensors = kjtlh.dist_tensors()
+        assert tensors is NotImplemented
+
+        # Test pin_memory method
+        try:
+            kjtlh_pinned = kjtlh.pin_memory()
+            # If it succeeds, it should return the correct type
+            assert isinstance(kjtlh_pinned, KeyedJaggedTensorWithLookHelper)
+        except RuntimeError as e:
+            assert "Cannot access accelerator device when none is available" in str(e)
+
+        # Test from_offsets_sync method
+        keys_sync = ["feature1", "feature2"]
+        values_sync = torch.tensor([1, 2, 3, 4, 5, 6])
+        offsets_sync = torch.tensor([0, 2, 6])
+
+        # Test from_offsets_sync method
+        kjtlh_sync = KeyedJaggedTensorWithLookHelper.from_offsets_sync(
+            keys=keys_sync,
+            values=values_sync,
+            offsets=offsets_sync
+        )
+        
+        # The method returns NotImplemented
+        assert kjtlh_sync is NotImplemented
