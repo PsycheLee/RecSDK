@@ -77,9 +77,9 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void find_or
     uint32_t bucket_capacity,
     const uint32_t dim,
     __gm__ const K* __restrict__ keys,
-    __gm__ V** __restrict__ value_ptrs,
+    __gm__ V* __gm__ * __restrict__ value_ptrs,
     __gm__ S* __restrict__ scores,
-    __gm__ K** __restrict__ key_ptrs,
+    __gm__ K* __gm__ * __restrict__ key_ptrs,
     uint64_t n,
     __gm__ bool* __restrict__ founds,
     const S global_epoch) {
@@ -250,8 +250,8 @@ public:
     __aicore__ inline KernelFindOrInsertPtr(){};
     __aicore__ inline void Init(__gm__ Bucket<K, V, S>* __restrict__ buckets, __gm__ int32_t* __restrict__ buckets_size,
                                 const uint64_t buckets_num, uint32_t bucket_capacity, const uint32_t dim,
-                                __gm__ const K* __restrict__ keys, __gm__ V** __restrict__ value_ptrs,
-                                __gm__ S* __restrict__ scores, __gm__ K** __restrict__ key_ptrs, uint64_t n,
+                                __gm__ const K* __restrict__ keys, __gm__ V*__gm__* __restrict__ value_ptrs,
+                                __gm__ S* __restrict__ scores, __gm__ K*__gm__* __restrict__ key_ptrs, uint64_t n,
                                 __gm__ bool* __restrict__ founds, const S global_epoch);
     __aicore__ inline void Process();
     __aicore__ inline uint32_t ROUND_UP8(const uint32_t x) const;
@@ -282,8 +282,8 @@ private:
 template <typename K, typename V, typename S, uint32_t BLOCK_SIZE, int Strategy>
 __aicore__ inline void KernelFindOrInsertPtr<K, V, S, BLOCK_SIZE, Strategy>::Init(
     __gm__ Bucket<K, V, S>* __restrict__ buckets, __gm__ int32_t* __restrict__ buckets_size, const uint64_t buckets_num,
-    uint32_t bucket_capacity, const uint32_t dim, __gm__ const K* __restrict__ keys, __gm__ V** __restrict__ value_ptrs,
-    __gm__ S* __restrict__ scores, __gm__ K** __restrict__ key_ptrs, uint64_t n, __gm__ bool* __restrict__ founds,
+    uint32_t bucket_capacity, const uint32_t dim, __gm__ const K* __restrict__ keys, __gm__ V*__gm__* __restrict__ value_ptrs,
+    __gm__ S* __restrict__ scores, __gm__ K*__gm__* __restrict__ key_ptrs, uint64_t n, __gm__ bool* __restrict__ founds,
     const S global_epoch)
 {
     // tableHandle_.SetGlobalBuffer((__gm__ int64_t*)(tableHandle));

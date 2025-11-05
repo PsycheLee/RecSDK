@@ -35,8 +35,8 @@ using namespace npu::hkv;
 //     const S global_epoch)
 extern "C" __global__ __aicore__ void find_or_insert_ptr_kernel(
     __gm__ Bucket<uint64_t, float, uint64_t>* __restrict__ buckets, __gm__ int32_t* __restrict__ buckets_size, const uint64_t buckets_num,
-    uint32_t bucket_capacity, const uint32_t dim, __gm__ const uint64_t* __restrict__ keys, __gm__ float** __restrict__ value_ptrs,
-    __gm__ uint64_t* __restrict__ scores, __gm__ uint64_t** __restrict__ key_ptrs, uint64_t n, __gm__ bool* __restrict__ founds,
+    uint32_t bucket_capacity, const uint32_t dim, __gm__ const uint64_t* __restrict__ keys, __gm__ float*__gm__* __restrict__ value_ptrs,
+    __gm__ uint64_t* __restrict__ scores, __gm__ uint64_t*__gm__* __restrict__ key_ptrs, uint64_t n, __gm__ bool* __restrict__ founds,
     const uint64_t global_epoch)
 {
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
