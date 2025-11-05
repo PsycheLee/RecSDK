@@ -10,11 +10,9 @@ import sys
 from typing import List
 import unittest
 from unittest.mock import patch, MagicMock
-import pytest
 from parameterized import parameterized
 import torch
 from torch.optim import Adam, Adagrad, SGD
-import torch.distributed as dist
 
 from fbgemm_gpu.split_embedding_configs import EmbOptimType
 from fbgemm_gpu.split_table_batched_embeddings_ops_common import (
@@ -39,7 +37,6 @@ from hybrid_torchrec.sparse.jagged_tensor_with_looup_helper import (
 )
 
 from torchrec import ComputeDevice
-from torchrec.distributed.types import ShardingEnv
 from torchrec.modules.embedding_configs import EmbeddingBagConfig, PoolingType
 from torchrec.types import DataType
 from torchrec.distributed.embedding_types import (
@@ -149,8 +146,9 @@ class TestHybridSplitTableBatchedEmbeddingBagsCodegen(unittest.TestCase):
         # 行保持不变，列4倍
         updates = torch.tensor([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6], [0.7, 0.8]], dtype=torch.float).repeat(1, 4)
         # 默认参数不支持
-        with pytest.raises(ValueError, match="Mixed dimensions are not supported"):
+        with self.assertRaises(ValueError) as cm:
             self.base_model.scatter_update_embs(indices, updates)
+        self.assertIn("Mixed dimensions are not supported", str(cm.exception))
         # 修改默认参数能正常执行不报错
         self.base_model.is_mixed_dim = False
         self.base_model.scatter_update_embs(indices, updates)
@@ -158,8 +156,9 @@ class TestHybridSplitTableBatchedEmbeddingBagsCodegen(unittest.TestCase):
     def test_gather_embs(self):
         indices = torch.tensor([0, 1, 2, 3], dtype=torch.long)
         # 默认参数不支持
-        with pytest.raises(ValueError, match="Mixed dimensions are not supported"):
+        with self.assertRaises(ValueError) as cm:
             _ = self.base_model.gather_embs(indices)
+        self.assertIn("Mixed dimensions are not supported", str(cm.exception))
         # 修改默认参数能正常执行不报错
         self.base_model.is_mixed_dim = False
         result_mixed = self.base_model.gather_embs(indices)
@@ -168,8 +167,9 @@ class TestHybridSplitTableBatchedEmbeddingBagsCodegen(unittest.TestCase):
     def test_gather_momentum(self):
         indices = torch.tensor([0, 1, 2, 3], dtype=torch.long)
         # 默认参数不支持
-        with pytest.raises(ValueError, match="Mixed dimensions are not supported"):
+        with self.assertRaises(ValueError) as cm:
             _ = self.base_model.gather_momentum(indices)
+        self.assertIn("Mixed dimensions are not supported", str(cm.exception))
         # 修改默认参数能正常执行不报错
         self.base_model.is_mixed_dim = False
         result = self.base_model.gather_momentum(indices)
@@ -182,8 +182,9 @@ class TestHybridSplitTableBatchedEmbeddingBagsCodegen(unittest.TestCase):
         updates = [torch.tensor([0.1, 0.2], dtype=torch.float).repeat(16),
                    torch.tensor([0.3, 0.4], dtype=torch.float).repeat(16)]  # 构造dim32
         # 默认参数不支持
-        with pytest.raises(ValueError, match="Mixed dimensions are not supported"):
+        with self.assertRaises(ValueError) as cm:
             _ = self.base_model.scatter_update_momentum(indices, updates)
+        self.assertIn("Mixed dimensions are not supported", str(cm.exception))
         # 修改默认参数,验证动量是否更新
         self.base_model.is_mixed_dim = False
         # 初始化动量
@@ -280,13 +281,14 @@ class TestHybridBatchedFusedEmbedding(unittest.TestCase):
             # 修改cols使其不满足校验
             self.embedding_tables[0].local_cols = 15
             # 初始化异常
-            with pytest.raises(ValueError, match="not divisible by 4"):
+            with self.assertRaises(ValueError) as cm:
                 _ = HybridBatchedFusedEmbeddingBag(
                     config=self.config,
                     pg=None,
                     device=None,
                     sharding_type=None
                 )
+            self.assertIn("not divisible by 4", str(cm.exception))
 
     @parameterized.expand(
         [torch.device("cuda"),
@@ -297,7 +299,7 @@ class TestHybridBatchedFusedEmbedding(unittest.TestCase):
         with patch(f"torchrec.distributed.batched_embedding_kernel.BaseBatchedEmbeddingBag.__init__") as mock_init:
             mock_init.return_value = None
             # 屏蔽了父类BaseBatchedEmbeddingBag初始化,会抛出指定异常
-            with pytest.raises(AttributeError):
+            with self.assertRaises(AttributeError):
                 # ebc
                 _ = HybridBatchedFusedEmbeddingBag(
                         config=self.config,
@@ -307,7 +309,7 @@ class TestHybridBatchedFusedEmbedding(unittest.TestCase):
                     )
         with patch(f"torchrec.distributed.batched_embedding_kernel.BaseBatchedEmbedding.__init__") as mock_init_ec:
             mock_init_ec.return_value = None
-            with pytest.raises(AttributeError):
+            with self.assertRaises(AttributeError):
                 # ec
                 _ = HybridBatchedFusedEmbedding(
                         config=self.config,
@@ -403,7 +405,7 @@ class TestHybridGroupedEmbeddingsLookup(unittest.TestCase):
         self.group_config[0].compute_kernel = kernel_type
         if kernel_type == EmbeddingComputeKernel.DENSE:
             # EBC
-            with pytest.raises(TypeError, match="NotImplementedType is not a Module subclass"):
+            with self.assertRaises(TypeError) as cm:
                 # 创建测试对象,抛出TypeError
                 _ = HybridGroupedPooledEmbeddingsLookup(
                     grouped_configs=self.group_config,
@@ -411,14 +413,16 @@ class TestHybridGroupedEmbeddingsLookup(unittest.TestCase):
                     pg=MagicMock(),
                     sharding_type=ShardingType.ROW_WISE,
                 )
+            self.assertIn("NotImplementedType is not a Module subclass", str(cm.exception))
             # EC
-            with pytest.raises(TypeError, match="NotImplementedType is not a Module subclass"):
+            with self.assertRaises(TypeError) as cm:
                 # 创建测试对象,抛出TypeError
                 _ = HybridGroupedEmbeddingsLookup(
                     grouped_configs=self.group_config,
                     device=torch.device("cpu"),
                     pg=MagicMock(),
                 )
+            self.assertIn("NotImplementedType is not a Module subclass", str(cm.exception))
         if kernel_type == EmbeddingComputeKernel.KEY_VALUE:
             with patch(f"torchrec.distributed.batched_embedding_kernel.KeyValueEmbeddingBag.__init__") as mock_lookup:
                 mock_lookup.return_value = None
