@@ -97,7 +97,7 @@ def execute_lookup(
     lookup_lens = config.lookup_len
     device = config.device
     optim = config.optim
-    setup_logging(rank)
+    setup_logging(rank, level=logging.INFO)
     logging.info("this test %s", os.path.basename(__file__))
     # generate dateset
     dataset = RandomRecDatasetV2(BATCH_NUM, lookup_lens, num_embeddings, table_num, rank,
