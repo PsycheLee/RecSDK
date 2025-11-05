@@ -109,17 +109,17 @@ def get_args():
 
 def install_depend(config: dict, taget_dir: Path) -> bool:
     try:
-        if config.get("pip_install_self"):
-            logger.info("Installing current directory dependencies...")
-            subprocess.run(
-                ["pip", "install", "-e", "."], cwd=str(taget_dir), check=True
-            )
         if config.get("pip_install_requirements"):
             logger.info("Installing requirements.txt dependencies...")
             subprocess.run(
                 ["pip", "install", "-r", "requirements.txt"],
                 cwd=str(taget_dir),
                 check=True,
+            )
+        if config.get("pip_install_self"):
+            logger.info("Installing current directory dependencies...")
+            subprocess.run(
+                ["pip", "install", "-e", "."], cwd=str(taget_dir), check=True
             )
         if config.get("extra_cmd"):
             cmd = config.get("extra_cmd")
