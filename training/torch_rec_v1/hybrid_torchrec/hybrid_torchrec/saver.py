@@ -39,6 +39,7 @@ _UNSUPPORTED_FILE_MODE_MASK = 0o022
 _READ_FILE_FLAG = os.O_RDONLY
 _HASH_START_INDEX = 0
 _ATTRIBUTE_EMB_DIM_INDEX = 2
+_ATTRIBUTE_MIN_LEN = 2  # key attribute长度为2, emb/momentum attribute长度为3
 
 
 def write_binary_data(writing_path: Union[str, LiteralString, bytes], file_name: str, data: np.ndarray):
@@ -57,13 +58,12 @@ def read_binary_data(reading_path: str) -> tuple[list[Any], list[Any]]:
 
     attributes = read_attribute_file(attribute_file)
     attributes = list(attributes)
-    if sum(attributes[1:]) <= 0:
+    if len(attributes) < _ATTRIBUTE_MIN_LEN or attributes[1] <= 0:
         return attributes, []
 
     if not os.path.exists(data_file):
         raise FileExistsError(f"data file {data_file} does not exist when reading.")
     data_to_restore = read_data_file(data_file)
-    logging.debug("Reading data shape: %s, file name:%s", data_to_restore.shape, data_file)
     return attributes, data_to_restore
 
 
@@ -75,14 +75,24 @@ def read_attribute_file(target_file: str):
             attributes = np.frombuffer(attributes, dtype=np.int64)
         except ValueError as err:
             raise RuntimeError(f"get attributes from file {target_file} failed.") from err
+    logging.debug("read attribute file data: %s, file: %s", attributes, target_file)
     return attributes
 
 
 def read_data_file(target_file: str):
+    data_type = np.int64 if "/key/" in target_file else np.float32
     with os.fdopen(os.open(target_file, _READ_FILE_FLAG), "rb") as file:
         check_path(target_file)
-        data_to_restore = np.fromfile(target_file, dtype=np.float32)
+        data_to_restore = np.fromfile(target_file, dtype=data_type)
+    logging.debug("read detail data file shape: %s, file: %s", data_to_restore.shape, target_file)
     return data_to_restore
+
+
+def _get_data_dim(attribute_data: Union[np.array, List[int]], file_path: str):
+    if len(attribute_data) < _ATTRIBUTE_MIN_LEN:
+        raise ValueError(f"attribute data must have at least 2 elements, maybe file has been tampered,"
+                         f" file:{file_path}")
+    return attribute_data[-1]
 
 
 class Saver:
@@ -210,6 +220,8 @@ class Saver:
             original_ids, _ = zip(*sorted_pair)
             original_ids_num = len(original_ids) + _HASH_START_INDEX
             original_ids_nums.append(original_ids_num)
+            logging.debug("In save, rank:%d, table name:%s, original ids data shape:%s",
+                          self.rank, table_name, len(original_ids))
             write_binary_data(key_path, _SLICE_DATA, np.array(original_ids).astype(np.int64))
 
             # 2 保存emb attribute 和 data
@@ -220,6 +232,8 @@ class Saver:
             if len(weights) > len(original_ids):
                 weights = weights[_HASH_START_INDEX:original_ids_num, :]
             emb_attribute_data.extend(weights.shape)
+            logging.debug("In save, rank:%d, table name:%s, embedding data shape:%s",
+                          self.rank, table_name, weights.shape)
             write_binary_data(emb_path, _SLICE_ATTRIBUTE, np.array(emb_attribute_data).astype(np.int64))
             write_binary_data(emb_path, _SLICE_DATA, weights.numpy())
 
@@ -251,9 +265,12 @@ class Saver:
                 if (table_name + ".") not in momentum_key:
                     raise ValueError(f"Momentum key {momentum_key} is not match for table name {table_name}")
                 momentum_path = self._get_momentum_data_dir(momentum_index, path, table_name)
-                momentum_data = momentum_dict[momentum_key].local_shards()[_HASH_START_INDEX:original_ids_num, :]
+                momentum_data = momentum_dict[momentum_key].local_shards()[0].tensor
+                momentum_data = momentum_data[_HASH_START_INDEX: original_ids_num, :]
                 momentum_attribute_data = [_FLOAT32_BYTES]
                 momentum_attribute_data.extend(momentum_data.shape)
+                logging.debug("In save, rank:%d, table name:%s, momentum data key:%s, momentum data shape: %s",
+                              self.rank, table_name, momentum_key, momentum_data.shape)
                 write_binary_data(momentum_path, _SLICE_ATTRIBUTE, np.array(momentum_attribute_data).astype(np.int64))
                 write_binary_data(momentum_path, _SLICE_DATA, momentum_data.cpu().numpy())
 
@@ -273,7 +290,7 @@ class Saver:
             ids_mapper: IdsMapper = mod.table2hashmap[table_name]
             original_ids = torch.tensor(original_ids, dtype=torch.int64).reshape(-1)
             ids_mapper.load_original_ids(original_ids, start_index=_HASH_START_INDEX)
-            logging.debug("rank:%d, table name:%s, load ids mapper end.", self.rank, table_name)
+            logging.debug("In load, rank:%d, table name:%s, load ids mapper end.", self.rank, table_name)
 
             # 加载 embedding
             codegen: HybridSplitTableBatchedEmbeddingBagsCodegen = mod.get_batched_embedding_kernels()[0][0]
@@ -285,11 +302,11 @@ class Saver:
                                  f"saved embedding dim:{embedding_dim}")
             original_ids_num = len(original_ids) + _HASH_START_INDEX
             original_ids_nums.append(original_ids_num)
-            hash_indices = torch.range(_HASH_START_INDEX, original_ids_num, device=device, dtype=torch.long)
-            emb_data = torch.tensor(emb_data, dtype=torch.float32, device=mod.get_device()).reshape(-1, embedding_dim)
+            hash_indices = torch.arange(_HASH_START_INDEX, original_ids_num, dtype=torch.long, device=device)
+            emb_data = torch.tensor(emb_data, dtype=torch.float32, device=device).reshape(-1, embedding_dim)
             weights: torch.Tensor = mod.embedding_bags[table_name].weight.data.reshape(-1, embedding_dim)
             weights.index_put_([hash_indices], emb_data)
-            logging.debug("rank:%d, table name:%s, load embedding data end.", self.rank, table_name)
+            logging.debug("In load, rank:%d, table name:%s, load embedding data end.", self.rank, table_name)
 
             # # 加载 optimizer
             # if codegen.get_optimizer_num() <= 0:
@@ -297,12 +314,12 @@ class Saver:
             # momentum_list = []
             # for i in range(codegen.get_optimizer_num()):
             #     momentum_path = self._get_momentum_data_dir(i, path, table_name)
-            #     momentum_attribute, momentum_data = read_binary_data(momentum_path)
+            #     momentum_attribute, momentum_data_opt = read_binary_data(momentum_path)
             #     momentum_dim = momentum_attribute[_ATTRIBUTE_EMB_DIM_INDEX]
             #     if table_config.embedding_dim != momentum_dim:
             #         raise ValueError(f"table:{table_name} dim:{table_config.embedding_dim} is not equal to "
             #                          f"saved momentum dim:{momentum_dim}")
-            #     momentum_list.append(torch.tensor(momentum_data, dtype=torch.float32).to(device))
+            #     momentum_list.append(torch.tensor(momentum_data_opt, dtype=torch.float32).to(device))
             # codegen.scatter_update_momentum(hash_indices, momentum_list)
             # logging.debug("rank:%d, table name:%s, load momentum data end.", self.rank, table_name)
 
@@ -320,14 +337,21 @@ class Saver:
             momentum_dict = fused_opt.state[meta_data]
             for momentum_index, momentum_key in enumerate(momentum_dict.keys()):
                 if (table_name + ".") not in momentum_key:
-                    raise ValueError(f"Momentum key {momentum_key} is not match for table name {table_name}")
+                    raise ValueError(f"Momentum key:{momentum_key} is not match for table name {table_name}")
                 momentum_path = self._get_momentum_data_dir(momentum_index, path, table_name)
-                momentum_attribute, load_momentum_data = read_binary_data(momentum_path)
-                load_momentum_data = torch.tensor(load_momentum_data, dtype=torch.float32, device=device)
-                momentum_data = momentum_dict[momentum_key].local_shards()
-                hash_indices = torch.range(_HASH_START_INDEX, original_ids_num, device=device, dtype=torch.long)
-                momentum_data.index_put_([hash_indices], load_momentum_data)
-            logging.debug("rank:%d, table name:%s, load momentum data end.", self.rank, table_name)
+                momentum_attribute, momentum_data = read_binary_data(momentum_path)
+                load_data_dim = _get_data_dim(momentum_attribute, momentum_path)
+                if load_data_dim != config.embedding_dim:
+                    raise ValueError(f"Momentum key: {momentum_key} loaded data dim:{load_data_dim} "
+                                     f"is not equal to table config dim:{config.embedding_dim}")
+                momentum_data = torch.tensor(momentum_data, dtype=torch.float32, device=device)
+                momentum_data = momentum_data.reshape(-1, load_data_dim)
+                momentum_data_opt = momentum_dict[momentum_key].local_shards()[0].tensor
+                hash_indices = torch.arange(_HASH_START_INDEX, original_ids_num, dtype=torch.long, device=device)
+                momentum_data_opt.index_put_([hash_indices], momentum_data)
+                logging.debug("In load, rank:%d, table name:%s, momentum_key:%s, load data end.",
+                              self.rank, table_name, momentum_key)
+        logging.debug("In load, rank:%d, load all ids, embedding and optimizer data end!", self.rank)
 
     def _get_key_data_dir(self, path, table_name):
         return os.path.join(path, table_name, f"rank{self.rank}", "key")
