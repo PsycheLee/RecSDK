@@ -1,0 +1,769 @@
+diff --git a/tzrec/main.py b/tzrec/main.py
+index 9a3b7ad..3b8b000 100644
+--- a/tzrec/main.py
++++ b/tzrec/main.py
+@@ -12,9 +12,11 @@
+ import copy
+ import itertools
+ import json
++import logging
+ import os
+ import shutil
+ from collections import OrderedDict
++from datetime import timedelta
+ from queue import Queue
+ from threading import Thread
+ from typing import Any, Dict, List, Optional, Tuple, Union
+@@ -23,33 +25,25 @@ import pyarrow as pa
+ import torch
+ from torch import distributed as dist
+ from torch import nn, optim
++from torch.amp import GradScaler
+ from torch.distributed._shard.sharded_tensor import ShardedTensor
+ from torch.utils.data import DataLoader
+ from torch.utils.tensorboard import SummaryWriter
+-
+-# NOQA
+-from torchrec.distributed.train_pipeline import TrainPipelineSparseDist
+ from torchrec.inference.modules import quantize_embeddings
++from torchrec.modules.embedding_modules import EmbeddingCollection
+ from torchrec.optim.apply_optimizer_in_backward import (
+     apply_optimizer_in_backward,  # NOQA
+ )
+ from torchrec.optim.keyed import CombinedOptimizer, KeyedOptimizerWrapper
+-from torchrec.optim.optimizers import in_backward_optimizer_filter
++from torchrec.optim.optimizers import SGD, in_backward_optimizer_filter
++from torchrec.quant.embedding_modules import (
++    EmbeddingCollection as QuantEmbeddingCollection,
++)
+ 
++from tzrec.acc import utils as acc_utils
+ from tzrec.acc.aot_utils import export_model_aot
+-from tzrec.acc.trt_utils import export_model_trt, get_trt_max_batch_size
+-from tzrec.acc.utils import (
+-    allow_tf32,
+-    export_acc_config,
+-    is_aot,
+-    is_cuda_export,
+-    is_input_tile_emb,
+-    is_quant,
+-    is_trt,
+-    is_trt_predict,
+-    quant_dtype,
+-    write_mapping_file_for_input_tile,
+-)
++from tzrec.acc.export_utils import get_max_export_batch_size
++from tzrec.acc.trt_utils import export_model_trt
+ from tzrec.constant import PREDICT_QUEUE_TIMEOUT, TENSORBOARD_SUMMARIES, Mode
+ from tzrec.datasets.dataset import BaseDataset, BaseWriter, create_writer
+ from tzrec.datasets.utils import Batch, RecordBatchTensor
+@@ -73,6 +67,7 @@ from tzrec.modules.utils import BaseModule
+ from tzrec.ops import Kernel
+ from tzrec.optim import optimizer_builder
+ from tzrec.optim.lr_scheduler import BaseLR
++from tzrec.optim.optimizer import TZRecOptimizer
+ from tzrec.protos.data_pb2 import DataConfig, DatasetType
+ from tzrec.protos.eval_pb2 import EvalConfig
+ from tzrec.protos.feature_pb2 import FeatureConfig
+@@ -81,7 +76,10 @@ from tzrec.protos.model_pb2 import ModelConfig
+ from tzrec.protos.pipeline_pb2 import EasyRecConfig
+ from tzrec.protos.train_pb2 import TrainConfig
+ from tzrec.utils import checkpoint_util, config_util
+-from tzrec.utils.dist_util import DistributedModelParallel
++from tzrec.utils.dist_util import (
++    DistributedModelParallel,
++    create_train_pipeline,
++)
+ from tzrec.utils.fx_util import symbolic_trace
+ from tzrec.utils.logging_util import ProgressLogger, logger
+ from tzrec.utils.plan_util import create_planner, get_default_sharders
+@@ -89,6 +87,18 @@ from tzrec.utils.state_dict_util import fix_mch_state, init_parameters
+ from tzrec.version import __version__ as tzrec_version
+ 
+ 
++import torch_npu
++
++
++lib_fbgemm_npu_api_so_path = os.getenv("LIB_FBGEMM_NPU_API_SO_PATH")
++
++try:
++    torch.ops.load_library(lib_fbgemm_npu_api_so_path)
++except FileNotFoundError as e:
++    logging.error(f"libfbgemm_npu_api.so is not exist")
++except Exception as e:
++    logging.error(f"libfbgemm_npu_api.so failed to load: {e}")
++
+ def init_process_group() -> Tuple[torch.device, str]:
+     """Init process_group, device, rank, backend."""
+     rank = int(os.environ.get("LOCAL_RANK", 0))
+@@ -96,10 +106,21 @@ def init_process_group() -> Tuple[torch.device, str]:
+         device: torch.device = torch.device(f"cuda:{rank}")
+         backend = "nccl"
+         torch.cuda.set_device(device)
++    elif torch_npu.npu.is_available():
++        device: torch.device = torch.device(f"npu")
++        backend = "hccl"
++        torch_npu.npu.set_device(device)
+     else:
+         device: torch.device = torch.device("cpu")
+         backend = "gloo"
+-    dist.init_process_group(backend=backend)
++
++    pg_timeout = None
++    if "PROCESS_GROUP_TIMEOUT_SECONDS" in os.environ:
++        pg_timeout = timedelta(
++            seconds=(int(os.environ["PROCESS_GROUP_TIMEOUT_SECONDS"]))
++        )
++    dist.init_process_group(backend=backend, timeout=pg_timeout)
++
+     return device, backend
+ 
+ 
+@@ -166,8 +187,8 @@ def _get_dataloader(
+     else:
+         num_workers = data_config.num_workers
+         # check number of files is valid or not for file based dataset.
+-        if hasattr(dataset._reader, "num_files"):
+-            num_files = dataset._reader.num_files()
++        num_files = dataset._reader.num_files()
++        if num_files is not None:
+             world_size = int(os.environ.get("WORLD_SIZE", 1))
+             if num_files >= world_size:
+                 num_files_per_worker = num_files // world_size
+@@ -184,7 +205,6 @@ def _get_dataloader(
+ 
+         kwargs["num_workers"] = num_workers
+         kwargs["persistent_workers"] = True
+-
+     if mode == Mode.TRAIN:
+         # When in train_and_eval mode, use 2x worker in gl cluster
+         # for train_dataloader and eval_dataloader
+@@ -214,11 +234,24 @@ def _get_dataloader(
+     return dataloader
+ 
+ 
++def _get_sampler_type(data_config: DataConfig) -> Optional[str]:
++    try:
++        sampler_type = (
++            data_config.WhichOneof("sampler")
++            if data_config.HasField("sampler")
++            else None
++        )
++    except Exception:
++        sampler_type = None
++    return sampler_type
++
++
+ def _create_model(
+     model_config: ModelConfig,
+     features: List[BaseFeature],
+     labels: List[str],
+     sample_weights: Optional[List[str]] = None,
++    sampler_type: Optional[str] = None,
+ ) -> BaseModel:
+     """Build model.
+ 
+@@ -227,7 +260,7 @@ def _create_model(
+         features (list): list of features.
+         labels (list): list of label names.
+         sample_weights (list): list of sample weight names.
+-
++        sampler_type (str): negative sampler type
+     Return:
+         model: a EasyRec Model.
+     """
+@@ -236,7 +269,11 @@ def _create_model(
+     model_cls = BaseModel.create_class(model_cls_name)
+ 
+     model: BaseModel = model_cls(
+-        model_config, features, labels, sample_weights=sample_weights
++        model_config,
++        features,
++        labels,
++        sample_weights=sample_weights,
++        sampler_type=sampler_type,
+     )
+ 
+     kernel = Kernel[KernelProto.Name(model_config.kernel)]
+@@ -257,35 +294,66 @@ def _evaluate(
+     is_rank_zero = int(os.environ.get("RANK", 0)) == 0
+     is_local_rank_zero = int(os.environ.get("LOCAL_RANK", 0)) == 0
+     model.eval()
+-    pipeline = TrainPipelineSparseDist(
+-        model,
+-        # pyre-fixme [6]
+-        None,
+-        model.device,
+-        execute_all_batches=True,
+-    )
++    pipeline = create_train_pipeline(model)
+ 
+     use_step = eval_config.num_steps and eval_config.num_steps > 0
+     iterator = iter(eval_dataloader)
+     step_iter = range(eval_config.num_steps) if use_step else itertools.count(0)
+ 
++    print(f"lrh_debug step_iter:{step_iter}; os.path.dirname(eval_result_filename):{os.path.dirname(eval_result_filename)}")  
++    print(f"lrh_debug step_iter:{step_iter}; os.path.dirname(eval_result_filename):{eval_result_filename}")  
++    model_name = os.path.basename(os.path.dirname(eval_result_filename))
++    ###############################################
++    experimental_config = torch_npu.profiler._ExperimentalConfig(
++            export_type=[
++                torch_npu.profiler.ExportType.Text,
++                torch_npu.profiler.ExportType.Db
++                ],
++            profiler_level=torch_npu.profiler.ProfilerLevel.Level1,
++            msprof_tx=False,
++            aic_metrics=torch_npu.profiler.AiCMetrics.AiCoreNone,
++            l2_cache=False,
++            op_attr=False,
++            data_simplification=False,
++            record_op_args=False,
++            gc_detect_threshold=None
++        )
++    prof = torch_npu.profiler.profile(
++            activities=[
++                torch_npu.profiler.ProfilerActivity.CPU,
++                torch_npu.profiler.ProfilerActivity.NPU
++                ],
++            schedule=torch_npu.profiler.schedule(wait=1, warmup=1, active=1, repeat=1),
++            on_trace_ready=torch_npu.profiler.tensorboard_trace_handler(os.path.dirname(eval_result_filename)),
++            record_shapes=False,
++            profile_memory=False,
++            with_stack=False,
++            with_modules=False,
++            with_flops=False,
++            experimental_config=experimental_config)
++
++    prof.start()
++    #####################################################
++    
++    
+     desc_suffix = ""
+-    if global_epoch:
++    if global_epoch is not None:
+         desc_suffix += f" Epoch-{global_epoch}"
+-    if global_step:
++    if global_step is not None:
+         desc_suffix += f" model-{global_step}"
+     _model = model.module.model
+ 
+     plogger = None
+     if is_local_rank_zero:
+         plogger = ProgressLogger(desc=f"Evaluating{desc_suffix}")
+-
++    
++    inductor_flag = 'inductor' if os.environ.get('INDUCTOR_FLAG') == '1' else 'eager'
+     with torch.no_grad():
+         i_step = 0
+         for i_step in step_iter:
+             try:
+                 losses, predictions, batch = pipeline.progress(iterator)
+-                _model.update_metric(predictions, batch, losses)
++                torch.save(predictions["logits"], f"./save_results/{model_name}/predictions_{model_name}_{inductor_flag}_{i_step}.pt")  
+                 if (
+                     plogger is not None
+                     and i_step % eval_config.log_step_count_steps == 0
+@@ -293,22 +361,12 @@ def _evaluate(
+                     plogger.log(i_step)
+             except StopIteration:
+                 break
++            prof.step()
+         if plogger is not None:
+             plogger.log(i_step)
+ 
+-    metric_result = _model.compute_metric()
+-
+-    if is_rank_zero:
+-        metric_str = " ".join([f"{k}:{v:0.6f}" for k, v in metric_result.items()])
+-        logger.info(f"Eval Result{desc_suffix}: {metric_str}")
+-        metric_result = {k: v.item() for k, v in metric_result.items()}
+-        if eval_result_filename:
+-            with open(eval_result_filename, "w") as f:
+-                json.dump(metric_result, f, indent=4)
+-        if eval_summary_writer:
+-            for k, v in metric_result.items():
+-                eval_summary_writer.add_scalar(f"metric/{k}", v, global_step or 0)
+-    return metric_result
++    prof.stop()
++    return None
+ 
+ 
+ def _log_train(
+@@ -461,9 +519,7 @@ def _train_and_evaluate(
+     i_epoch = 0
+     losses = {}
+     for i_epoch in epoch_iter:
+-        pipeline = TrainPipelineSparseDist(
+-            model, optimizer, model.device, execute_all_batches=True
+-        )
++        pipeline = create_train_pipeline(model, optimizer)
+         if plogger is not None:
+             plogger.set_description(f"Training Epoch {i_epoch}")
+ 
+@@ -527,7 +583,7 @@ def _train_and_evaluate(
+                 prof.step()
+ 
+         if save_checkpoints_epochs > 0 and i_step > 0:
+-            if i_epoch % save_checkpoints_epochs == 0:
++            if (i_epoch + 1) % save_checkpoints_epochs == 0:
+                 last_ckpt_step = i_step
+                 checkpoint_util.save_model(
+                     os.path.join(model_dir, f"model.ckpt-{i_step}"),
+@@ -608,8 +664,9 @@ def train_and_evaluate(
+         edit_config_json (str, optional): edit pipeline config json str.
+     """
+     pipeline_config = config_util.load_pipeline_config(pipeline_config_path)
++    train_config = pipeline_config.train_config
+     if fine_tune_checkpoint:
+-        pipeline_config.train_config.fine_tune_checkpoint = fine_tune_checkpoint
++        train_config.fine_tune_checkpoint = fine_tune_checkpoint
+     if train_input_path:
+         pipeline_config.train_input_path = train_input_path
+     if eval_input_path:
+@@ -623,7 +680,7 @@ def train_and_evaluate(
+     device, backend = init_process_group()
+     is_rank_zero = int(os.environ.get("RANK", 0)) == 0
+     is_local_rank_zero = int(os.environ.get("LOCAL_RANK", 0)) == 0
+-    allow_tf32(pipeline_config.train_config, backend)
++    acc_utils.allow_tf32(train_config, backend)
+ 
+     data_config = pipeline_config.data_config
+     # Build feature
+@@ -673,55 +730,75 @@ def train_and_evaluate(
+                     "--continue_train)"
+                 )
+ 
++    sampler_type = _get_sampler_type(data_config)
++
+     # Build model
+     model = _create_model(
+         pipeline_config.model_config,
+         features,
+         list(data_config.label_fields),
+         sample_weights=list(data_config.sample_weight_fields),
++        sampler_type=sampler_type,
++    )
++    model = TrainWrapper(
++        model, device=device, mixed_precision=train_config.mixed_precision
+     )
+-    model = TrainWrapper(model)
+ 
+     sparse_optim_cls, sparse_optim_kwargs = optimizer_builder.create_sparse_optimizer(
+-        pipeline_config.train_config.sparse_optimizer
+-    )
+-    apply_optimizer_in_backward(
+-        sparse_optim_cls, model.model.sparse_parameters(), sparse_optim_kwargs
++        train_config.sparse_optimizer
+     )
++    trainable_params, frozen_params = model.model.sparse_parameters()
++    apply_optimizer_in_backward(sparse_optim_cls, trainable_params, sparse_optim_kwargs)
++    if len(frozen_params) > 0:
++        # SGD and lr=0 for using fused kernel and freezing params
++        apply_optimizer_in_backward(SGD, frozen_params, {"lr": 0.0})
+ 
+     planner = create_planner(
+         device=device,
+         # pyre-ignore [16]
+         batch_size=train_dataloader.dataset.sampled_batch_size,
+         ckpt_plan_path=os.path.join(ckpt_path, "plan") if ckpt_path else None,
+-        global_constraints_cfg=pipeline_config.train_config.global_embedding_constraints,
++        global_constraints_cfg=train_config.global_embedding_constraints
++        if train_config.HasField("global_embedding_constraints")
++        else None,
++        model=model,
+     )
+ 
+-    plan = planner.collective_plan(
+-        model, get_default_sharders(), dist.GroupMember.WORLD
+-    )
++    sharders = get_default_sharders()
++    plan = planner.collective_plan(model, sharders, dist.GroupMember.WORLD)
+     if is_rank_zero:
+         logger.info(str(plan))
+ 
+     model = DistributedModelParallel(
+         module=model,
+         device=device,
++        sharders=sharders,
+         plan=plan,
+     )
+ 
+     dense_optim_cls, dense_optim_kwargs = optimizer_builder.create_dense_optimizer(
+-        pipeline_config.train_config.dense_optimizer
++        train_config.dense_optimizer
+     )
+     dense_optimizer = KeyedOptimizerWrapper(
+         dict(in_backward_optimizer_filter(model.named_parameters())),
+         lambda params: dense_optim_cls(params, **dense_optim_kwargs),
+     )
+-    optimizer = CombinedOptimizer([model.fused_optimizer, dense_optimizer])
++    grad_scaler = None
++    if train_config.HasField("grad_scaler"):
++        grad_scaler = GradScaler(
++            device=device.type,
++            **config_util.config_to_kwargs(train_config.grad_scaler),
++        )
++    optimizer = TZRecOptimizer(
++        CombinedOptimizer([model.fused_optimizer, dense_optimizer]),
++        grad_scaler=grad_scaler,
++        gradient_accumulation_steps=train_config.gradient_accumulation_steps,
++    )
+     sparse_lr = optimizer_builder.create_scheduler(
+-        model.fused_optimizer, pipeline_config.train_config.sparse_optimizer
++        model.fused_optimizer, train_config.sparse_optimizer
+     )
+     dense_lr = optimizer_builder.create_scheduler(
+-        dense_optimizer, pipeline_config.train_config.dense_optimizer
++        dense_optimizer, train_config.dense_optimizer
+     )
+ 
+     # use barrier to sync all workers, prevent rank zero save_message and create
+@@ -743,7 +820,7 @@ def train_and_evaluate(
+         eval_dataloader,
+         [sparse_lr, dense_lr],
+         pipeline_config.model_dir,
+-        train_config=pipeline_config.train_config,
++        train_config=train_config,
+         eval_config=pipeline_config.eval_config,
+         skip_steps=skip_steps,
+         ckpt_path=ckpt_path,
+@@ -758,6 +835,9 @@ def evaluate(
+     eval_input_path: Optional[str] = None,
+     eval_result_filename: str = "eval_result.txt",
+ ) -> None:
++    os.environ["WORLD_SIZE"] = "1"
++    os.environ["RANK"] = "0"
++    os.environ["LOCAL_RANK"] = "0"
+     """Evaluate a EasyRec model.
+ 
+     Args:
+@@ -773,7 +853,8 @@ def evaluate(
+     device, backend = init_process_group()
+     is_rank_zero = int(os.environ.get("RANK", 0)) == 0
+     is_local_rank_zero = int(os.environ.get("LOCAL_RANK", 0)) == 0
+-    allow_tf32(pipeline_config.train_config, backend)
++    train_config = pipeline_config.train_config
++    acc_utils.allow_tf32(train_config, backend)
+ 
+     data_config = pipeline_config.data_config
+     # Build feature
+@@ -786,38 +867,89 @@ def evaluate(
+         mode=Mode.EVAL,
+     )
+ 
++    sampler_type = _get_sampler_type(data_config)
++
+     # Build model
+     model = _create_model(
+         pipeline_config.model_config,
+         features,
+         list(data_config.label_fields),
+         sample_weights=list(data_config.sample_weight_fields),
++        sampler_type=sampler_type,
++    )
++    model = TrainWrapper(
++        model, device=device, mixed_precision=train_config.mixed_precision
+     )
+-    model = TrainWrapper(model)
+ 
+     planner = create_planner(
+         device=device,
+         # pyre-ignore [16]
+         batch_size=eval_dataloader.dataset.sampled_batch_size,
+-        global_constraints_cfg=pipeline_config.train_config.global_embedding_constraints,
+-    )
+-    plan = planner.collective_plan(
+-        model, get_default_sharders(), dist.GroupMember.WORLD
++        global_constraints_cfg=train_config.global_embedding_constraints
++        if train_config.HasField("global_embedding_constraints")
++        else None,
++        model=model,
+     )
++    
++    
++    sharders = get_default_sharders()
++    plan = planner.collective_plan(model, sharders, dist.GroupMember.WORLD)
+     if is_rank_zero:
+         logger.info(str(plan))
+ 
+-    model = DistributedModelParallel(module=model, device=device, plan=plan)
++    model = DistributedModelParallel(
++        module=model, sharders=sharders, device=device, plan=plan
++    )
++    
++    INDUCTOR_FLAG = os.getenv("INDUCTOR_FLAG", "0")
++
++    if INDUCTOR_FLAG == "0":
++        print("go to eager!!")
++        print("debug save weights start...")
++        state_dict = model.state_dict()
++        # 将 ShardedTensor 转为普通 Tensor（自动合并）
++        # 注意：这会把所有分片合并到当前设备（NPU）
++        for key in state_dict:
++            try:
++                from torch.distributed._shard.sharded_tensor import ShardedTensor
++            except Exception:
++                ShardedTensor = ()
++
++            if hasattr(state_dict[key], 'shard') or isinstance(state_dict[key], ShardedTensor):
++                print(f"Converting ShardedTensor for key: {key}")
++                # 使用 .local_tensor() 或 .to_local() 获取本地张量
++                # 注意：ShardedTensor 有 .local_tensor() 方法，但可能需要先同步
++                try:
++                    state_dict[key] = state_dict[key].local_tensor()  # 常用方式
++                except:
++                    # 兼容旧版
++                    state_dict[key] = state_dict[key].to_local()
++
++        # 现在可以安全保存
++        import torch
++        torch.save(state_dict, "./save_weights/random_init_weights.pth")
++        print("debug save weights end...")
++
++    model.to(device)
++
++    if INDUCTOR_FLAG == "1":
++        print("go to inductor!!")
++        # 加载权重
++        import torch
++        state_dict = torch.load("./save_weights/random_init_weights.pth", map_location=device)
++        model.load_state_dict(state_dict)
++    
++        print("--------------inductor-----------------------")
++        import torch._dynamo
++        torch._dynamo.disallow_in_graph(torch.ops.fbgemm.split_embedding_codegen_lookup_sgd_function_pt2)
++        torch._dynamo.disallow_in_graph(torch.ops.fbgemm.permute_2D_sparse_data_input1D)
++        torch._dynamo.disallow_in_graph(torch.ops.fbgemm.block_bucketize_sparse_features)
++        torch._dynamo.disallow_in_graph(torch.ops.fbgemm.get_infos_metadata)
++        # torch._dynamo.disallow_in_graph(torch.ops.fbgemm.jagged_to_padded_dense)
++        model = torch.compile(model, backend="inductor")
++    
+ 
+     global_step = None
+-    if not checkpoint_path:
+-        checkpoint_path, global_step = checkpoint_util.latest_checkpoint(
+-            pipeline_config.model_dir
+-        )
+-    if checkpoint_path:
+-        checkpoint_util.restore_model(checkpoint_path, model)
+-    else:
+-        raise ValueError("Eval checkpoint path should be specified.")
+ 
+     summary_writer = None
+     if is_rank_zero:
+@@ -844,7 +976,6 @@ def _script_model(
+     save_dir: str,
+ ) -> None:
+     is_rank_zero = int(os.environ.get("RANK", 0)) == 0
+-    is_trt_convert = is_trt()
+     if is_rank_zero:
+         if not os.path.exists(save_dir):
+             os.makedirs(save_dir)
+@@ -858,29 +989,41 @@ def _script_model(
+ 
+         batch = next(iter(dataloader))
+ 
+-        if is_cuda_export():
++        if acc_utils.is_cuda_export():
+             model = model.cuda()
+ 
+-        if is_quant():
++        if acc_utils.is_quant() or acc_utils.is_ec_quant():
+             logger.info("quantize embeddings...")
+-            quantize_embeddings(model, dtype=quant_dtype(), inplace=True)
++            additional_qconfig_spec_keys = []
++            additional_mapping = {}
++            if acc_utils.is_ec_quant():
++                additional_qconfig_spec_keys.append(EmbeddingCollection)
++                additional_mapping[EmbeddingCollection] = QuantEmbeddingCollection
++            quantize_embeddings(
++                model,
++                dtype=acc_utils.quant_dtype(),
++                inplace=True,
++                additional_qconfig_spec_keys=additional_qconfig_spec_keys,
++                additional_mapping=additional_mapping,
++            )
+             logger.info("finish quantize embeddings...")
+ 
+         model.eval()
+ 
+-        if is_trt_convert:
+-            data_cuda = batch.to_dict(sparse_dtype=torch.int64)
+-            result = model(data_cuda, "cuda:0")
++        data = batch.to_dict(sparse_dtype=torch.int64)
++        if acc_utils.is_trt():
++            data = OrderedDict(sorted(data.items()))
++            result = model(data, "cuda:0")
+             result_info = {k: (v.size(), v.dtype) for k, v in result.items()}
+             logger.info(f"Model Outputs: {result_info}")
+-            export_model_trt(model, data_cuda, save_dir)
+-
+-        elif is_aot():
+-            data_cuda = batch.to_dict(sparse_dtype=torch.int64)
+-            result = model(data_cuda)
+-            export_model_aot(model, data_cuda, save_dir)
++            export_model_trt(model, data, save_dir)
++        elif acc_utils.is_aot():
++            data = OrderedDict(sorted(data.items()))
++            result = model(data)
++            result_info = {k: (v.size(), v.dtype) for k, v in result.items()}
++            logger.info(f"Model Outputs: {result_info}")
++            export_model_aot(model, data, save_dir)
+         else:
+-            data = batch.to_dict(sparse_dtype=torch.int64)
+             result = model(data)
+             result_info = {k: (v.size(), v.dtype) for k, v in result.items()}
+             logger.info(f"Model Outputs: {result_info}")
+@@ -905,7 +1048,7 @@ def _script_model(
+         with open(os.path.join(save_dir, "fg.json"), "w") as f:
+             json.dump(fg_json, f, indent=4)
+         with open(os.path.join(save_dir, "model_acc.json"), "w") as f:
+-            json.dump(export_acc_config(), f, indent=4)
++            json.dump(acc_utils.export_acc_config(), f, indent=4)
+ 
+ 
+ def export(
+@@ -947,12 +1090,11 @@ def export(
+         assets = asset_files.split(",")
+ 
+     data_config = pipeline_config.data_config
+-    is_trt_convert = is_trt()
+-    if is_trt_convert:
+-        # export batch_size too large may OOM in trt convert phase
+-        max_batch_size = get_trt_max_batch_size()
++    if acc_utils.is_cuda_export():
++        # export batch_size too large may OOM in compile phase
++        max_batch_size = get_max_export_batch_size()
+         data_config.batch_size = min(data_config.batch_size, max_batch_size)
+-        logger.info("using new batch_size: %s in trt export", data_config.batch_size)
++        logger.info("using new batch_size: %s in export", data_config.batch_size)
+ 
+     # Build feature
+     features = _create_features(list(pipeline_config.feature_configs), data_config)
+@@ -968,8 +1110,9 @@ def export(
+         pipeline_config.model_config,
+         features,
+         list(data_config.label_fields),
++        sampler_type=None,
+     )
+-    InferWrapper = CudaExportWrapper if is_aot() else ScriptWrapper
++    InferWrapper = CudaExportWrapper if acc_utils.is_aot() else ScriptWrapper
+     model = InferWrapper(model)
+     init_parameters(model, torch.device("cpu"))
+ 
+@@ -978,12 +1121,14 @@ def export(
+             pipeline_config.model_dir
+         )
+     if checkpoint_path:
+-        if is_input_tile_emb():
++        if acc_utils.is_input_tile_emb():
+             remap_file_path = os.path.join(export_dir, "emb_ckpt_mapping.txt")
+             if is_rank_zero:
+                 if not os.path.exists(export_dir):
+                     os.makedirs(export_dir)
+-                write_mapping_file_for_input_tile(model.state_dict(), remap_file_path)
++                acc_utils.write_mapping_file_for_input_tile(
++                    model.state_dict(), remap_file_path
++                )
+ 
+             dist.barrier()
+             checkpoint_util.restore_model(
+@@ -1057,6 +1202,7 @@ def predict(
+     predict_threads: Optional[int] = None,
+     writer_type: Optional[str] = None,
+     edit_config_json: Optional[str] = None,
++    predict_steps: Optional[int] = None,
+ ) -> None:
+     """Evaluate a EasyRec model.
+ 
+@@ -1075,6 +1221,7 @@ def predict(
+         writer_type (int, optional): data writer type, default will be same as
+             dataset_type in data_config.
+         edit_config_json (str, optional): edit pipeline config json str.
++        predict_steps (int, optional): total predict steps limit.
+     """
+     reserved_cols: Optional[List[str]] = None
+     output_cols: Optional[List[str]] = None
+@@ -1089,10 +1236,13 @@ def predict(
+     if batch_size:
+         pipeline_config.data_config.batch_size = batch_size
+ 
+-    is_trt_convert: bool = is_trt_predict(scripted_model_path)
+-    if is_trt_convert:
++    is_trt: bool = acc_utils.is_trt_predict(scripted_model_path)
++    is_aot: bool = acc_utils.is_aot_predict(scripted_model_path)
++    is_input_tile: bool = acc_utils.is_input_tile_predict(scripted_model_path)
++
++    if is_trt:
+         # predict batch_size too large may out of range
+-        max_batch_size = get_trt_max_batch_size()
++        max_batch_size = get_max_export_batch_size()
+         pipeline_config.data_config.batch_size = min(
+             pipeline_config.data_config.batch_size, max_batch_size
+         )
+@@ -1100,6 +1250,10 @@ def predict(
+             "using new batch_size: %s in trt predict",
+             pipeline_config.data_config.batch_size,
+         )
++    elif is_aot:
++        # AOTInductor may hang when predict_threads > 1
++        predict_threads = 1
++        logger.info("using new predict_threads: 1 when use aot")
+ 
+     if dataset_type:
+         pipeline_config.data_config.dataset_type = getattr(DatasetType, dataset_type)
+@@ -1138,14 +1292,21 @@ def predict(
+         quota_name=data_config.odps_data_quota_name,
+     )
+ 
+-    # disable jit compile， as it compile too slow now.
+-    if "PYTORCH_TENSOREXPR_FALLBACK" not in os.environ:
+-        os.environ["PYTORCH_TENSOREXPR_FALLBACK"] = "2"
+-
+-    model: torch.jit.ScriptModule = torch.jit.load(
+-        os.path.join(scripted_model_path, "scripted_model.pt"), map_location=device
+-    )
+-    model.eval()
++    if is_aot:
++        model: torch.export.pt2_archive._package.AOTICompiledModel = (
++            torch._inductor.aoti_load_package(
++                os.path.join(scripted_model_path, "aoti_model.pt2"),
++                device_index=device.index,
++            )
++        )
++    else:
++        # disable jit compile， as it compile too slow now.
++        if "PYTORCH_TENSOREXPR_FALLBACK" not in os.environ:
++            os.environ["PYTORCH_TENSOREXPR_FALLBACK"] = "2"
++        model: torch.jit.ScriptModule = torch.jit.load(
++            os.path.join(scripted_model_path, "scripted_model.pt"), map_location=device
++        )
++        model.eval()
+ 
+     if is_local_rank_zero:
+         plogger = ProgressLogger(desc="Predicting", miniters=10)
+@@ -1174,10 +1335,12 @@ def predict(
+     def _forward(batch: Batch) -> Tuple[Dict[str, torch.Tensor], RecordBatchTensor]:
+         with torch.no_grad():
+             parsed_inputs = batch.to_dict(sparse_dtype=torch.int64)
+-            # when predicting with a model exported using INPUT_TILE,
+-            #  we set the batch size tensor to 1 to disable tiling.
+-            parsed_inputs["batch_size"] = torch.tensor(1, dtype=torch.int64)
+-            if is_trt_convert:
++            if is_input_tile:
++                # when predicting with a model exported using INPUT_TILE,
++                #  we set the batch size tensor to 1 to disable tiling.
++                parsed_inputs["batch_size"] = torch.tensor(1, dtype=torch.int64)
++            if is_trt or is_aot:
++                parsed_inputs = OrderedDict(sorted(parsed_inputs.items()))
+                 predictions = model(parsed_inputs)
+             else:
+                 predictions = model(parsed_inputs, device)
+@@ -1246,6 +1409,8 @@ def predict(
+             if is_profiling:
+                 prof.step()
+             i_step += 1
++            if predict_steps is not None and i_step >= predict_steps:
++                break
+         except StopIteration:
+             break
