@@ -37,20 +37,20 @@ class TestExtendedJaggedTensor:
         values, extra, lengths = self._create_test_data()
         offsets = torch.tensor([0, 2, 2, 5, 6])
         
-        # Test basic initialization
+        # Test all initialization variations
         ejt_basic = ExtendedJaggedTensor(values=values, extra=extra, lengths=lengths)
+        ejt_no_weights = ExtendedJaggedTensor(values=values, extra=extra, weights=None, lengths=lengths)
+        ejt_with_offsets = ExtendedJaggedTensor(values=values, extra=extra, lengths=lengths, offsets=offsets)
+        
+        # Verify basic properties for all variations
         assert torch.equal(ejt_basic.values(), values)
         assert torch.equal(ejt_basic.extra, extra)
         assert torch.equal(ejt_basic.lengths(), lengths)
         
-        # Test with weights=None
-        ejt_no_weights = ExtendedJaggedTensor(values=values, extra=extra, weights=None, lengths=lengths)
         assert torch.equal(ejt_no_weights.values(), values)
         assert torch.equal(ejt_no_weights.lengths(), lengths)
-        # weights()方法可能不存在或行为不同，我们只验证对象能正常创建
+        # weights() method may not exist or behave differently, we only verify the object can be created normally
         
-        # Test with both lengths and offsets
-        ejt_with_offsets = ExtendedJaggedTensor(values=values, extra=extra, lengths=lengths, offsets=offsets)
         assert torch.equal(ejt_with_offsets.values(), values)
         assert torch.equal(ejt_with_offsets.extra, extra)
         assert torch.equal(ejt_with_offsets.lengths(), lengths)
@@ -59,20 +59,21 @@ class TestExtendedJaggedTensor:
         # Test field validation
         # Test with mismatched field tensor size
         try:
-            # 创建一个具有不匹配大小的字段张量的ExtendedJaggedTensor
+            # Create an ExtendedJaggedTensor with a mismatched field tensor size
             ejt = ExtendedJaggedTensor(
                 values=values,
                 extra=extra,
                 lengths=lengths,
                 _fields="_extra"
             )
-            # 手动设置一个大小不匹配的字段属性
-            setattr(ejt, "_extra", torch.tensor([1, 2]))  # 错误的大小
+            # Manually set a field attribute with wrong size
+            setattr(ejt, "_extra", torch.tensor([1, 2]))  # Wrong size
             # If we get here, the exception was not raised as expected
             assert False, "Expected TypeError was not raised"
         except TypeError:
             # This is expected
             pass
+
 
 class TestKeyedExtendedJaggedTensor:
     """Test KeyedExtendedJaggedTensor class"""
@@ -82,7 +83,7 @@ class TestKeyedExtendedJaggedTensor:
         keys = ["feature1", "feature2"]
         values = torch.tensor([1, 2, 3, 4, 5, 6])
         extra = torch.tensor([1, 1, 2, 2, 3, 3])
-        lengths = torch.tensor([2, 4])  # feature1 has 2 values, feature2 has 4 values
+        lengths = torch.tensor([2, 4])
         return keys, values, extra, lengths
 
     def test_keyed_extended_jagged_tensor_comprehensive(self):
@@ -90,68 +91,50 @@ class TestKeyedExtendedJaggedTensor:
         keys, values, extra, lengths = self._create_test_data()
         offsets = torch.tensor([0, 2, 6])
         
-        # Test basic initialization
+        # Test all initialization variations
         kejt_basic = KeyedExtendedJaggedTensor(
             keys=keys, values=values, extra=extra, lengths=lengths
         )
-        assert kejt_basic.keys() == keys
-        assert torch.equal(kejt_basic.values(), values)
-        assert torch.equal(kejt_basic.extra, extra)
-        assert torch.equal(kejt_basic.lengths(), lengths)
-        
-        # Test with weights=None
         kejt_no_weights = KeyedExtendedJaggedTensor(
             keys=keys, values=values, extra=extra, weights=None, lengths=lengths
         )
-        assert kejt_no_weights.keys() == keys
-        assert torch.equal(kejt_no_weights.values(), values)
-        assert kejt_no_weights.weights_or_none() is None
-        assert torch.equal(kejt_no_weights.lengths(), lengths)
-        
-        # Test with both lengths and offsets
         kejt_with_offsets = KeyedExtendedJaggedTensor(
             keys=keys, values=values, extra=extra, lengths=lengths, offsets=offsets
         )
-        assert kejt_with_offsets.keys() == keys
-        assert torch.equal(kejt_with_offsets.values(), values)
-        assert torch.equal(kejt_with_offsets.extra, extra)
-        assert torch.equal(kejt_with_offsets.lengths(), lengths)
-        assert torch.equal(kejt_with_offsets.offsets(), offsets)
         
-        # Test split_extend method
+        # Test all basic properties at once
+        basic_props = [
+            (kejt_basic, keys, values, extra, lengths),
+            (kejt_no_weights, keys, values, extra, lengths),
+            (kejt_with_offsets, keys, values, extra, lengths, offsets)
+        ]
+        
+        for props in basic_props:
+            obj = props[0]
+            assert obj.keys() == props[1]
+            assert torch.equal(obj.values(), props[2])
+            assert torch.equal(obj.extra, props[3])
+            assert torch.equal(obj.lengths(), props[4])
+            if len(props) > 5:  # Has offsets
+                assert torch.equal(obj.offsets(), props[5])
+        
+        # Test weights_or_none method
+        assert kejt_no_weights.weights_or_none() is None
+        
+        # Test split_extend method variations in one place
         segments = [1, 1]  # Split into 2 segments
         split_result = kejt_basic.split_extend(segments, KeyedExtendedJaggedTensor)
         assert len(split_result) == 2
         assert split_result[0].keys() == ["feature1"]
         assert split_result[1].keys() == ["feature2"]
         
-        # Test permute_extend method
-        indices = [1, 0]  # Reorder features
-        permuted_kejt = kejt_basic.permute_extend(
-            indices, None, KeyedExtendedJaggedTensor
-        )
-        assert permuted_kejt.keys() == ["feature2", "feature1"]
-        
-        # Test split with zero segment
-        split_list = []
+        # Test split with zero segment and segment equal to keys length
         kejt_basic.split_extend([0, 2], KeyedExtendedJaggedTensor)
         # Just make sure it doesn't crash
         
-        # Test split with segment equal to keys length
         split_result = kejt_basic.split_extend([2], KeyedExtendedJaggedTensor)
         assert len(split_result) == 1
         assert split_result[0].keys() == keys
-        
-        # Test permute with tensor indices - ensure correct dtype
-        indices_tensor = torch.tensor([1, 0], dtype=torch.int32)
-        permuted_kejt = kejt_basic.permute_extend(
-            [1, 0], indices_tensor, KeyedExtendedJaggedTensor
-        )
-        assert permuted_kejt.keys() == ["feature2", "feature1"]
-        
-        # Test split with segments longer than keys (should raise error)
-        with pytest.raises(IndexError, match="list index out of range"):
-            kejt_basic.split_extend([3], KeyedExtendedJaggedTensor)
         
         # Test split with zero segment (should create empty tensor)
         split_result = kejt_basic.split_extend([0, 2], KeyedExtendedJaggedTensor)
@@ -165,7 +148,25 @@ class TestKeyedExtendedJaggedTensor:
         if empty_segment.extra is not None:
             assert empty_segment.extra.numel() == 0
 
-        # Test with another set of data
+        # Test permute_extend method variations
+        indices = [1, 0]  # Reorder features
+        permuted_kejt = kejt_basic.permute_extend(
+            indices, None, KeyedExtendedJaggedTensor
+        )
+        assert permuted_kejt.keys() == ["feature2", "feature1"]
+        
+        # Test permute with tensor indices - ensure correct dtype
+        indices_tensor = torch.tensor([1, 0], dtype=torch.int32)
+        permuted_kejt = kejt_basic.permute_extend(
+            [1, 0], indices_tensor, KeyedExtendedJaggedTensor
+        )
+        assert permuted_kejt.keys() == ["feature2", "feature1"]
+        
+        # Test split with segments longer than keys (should raise error)
+        with pytest.raises(IndexError, match="list index out of range"):
+            kejt_basic.split_extend([3], KeyedExtendedJaggedTensor)
+        
+        # Test with another set of data for additional scenarios
         keys_3 = ["feature1", "feature2", "feature3"]
         values_3 = torch.tensor([1, 2, 3, 4, 5, 6])
         extra_3 = torch.tensor([1, 1, 2, 2, 3, 3])
@@ -175,7 +176,7 @@ class TestKeyedExtendedJaggedTensor:
             keys=keys_3, values=values_3, extra=extra_3, lengths=lengths_3
         )
         
-        # Test split with normal segment (lines 202-205)
+        # Test split with normal segment
         split_result = kejt.split_extend([1, 2], KeyedExtendedJaggedTensor)
         assert len(split_result) == 2
         assert split_result[0].keys() == ["feature1"]
@@ -273,7 +274,7 @@ class TestKeyedExtendedJaggedTensor:
             assert permuted_kejt.keys() == ["feature2", "feature1"]
             
         # Test KeyedExtendedJaggedTensor with variable stride configuration
-        # 使用更小且合理的stride_per_key_per_rank配置，避免整数回绕问题
+        # Using smaller and more reasonable stride_per_key_per_rank configuration to avoid integer wraparound issues
         stride_per_key_per_rank = [[1], [1]]
         
         # Create KeyedExtendedJaggedTensor with variable stride

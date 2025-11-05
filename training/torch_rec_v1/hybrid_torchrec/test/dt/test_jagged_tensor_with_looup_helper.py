@@ -39,7 +39,7 @@ class TestKeyedJaggedTensorWithLookHelper:
         weights = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
         unique_offset_host = torch.tensor([0, 2, 4])
 
-        # Test basic initialization
+        # Create all variations of KeyedJaggedTensorWithLookHelper at once
         kjtlh_basic = KeyedJaggedTensorWithLookHelper(
             keys=keys,
             values=values,
@@ -50,11 +50,7 @@ class TestKeyedJaggedTensorWithLookHelper:
             unique_inverse=unique_inverse,
             lengths=lengths
         )
-        assert kjtlh_basic.keys() == keys
-        assert torch.equal(kjtlh_basic.values(), values)
-        assert torch.equal(kjtlh_basic.hash_indices, hash_indices)
         
-        # Test with all parameters
         kjtlh_full = KeyedJaggedTensorWithLookHelper(
             keys=keys,
             values=values,
@@ -68,6 +64,83 @@ class TestKeyedJaggedTensorWithLookHelper:
             offsets=offsets,
             stride=3
         )
+        
+        kjtlh_with_weights = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            weights=weights,
+            lengths=lengths
+        )
+        
+        kjtlh_with_host = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths,
+            unique_offset_host=unique_offset_host
+        )
+        
+        kjtlh_no_host = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths,
+            unique_offset_host=None
+        )
+        
+        kjtlh_none_host = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths,
+            unique_offset_host=None
+        )
+        
+        kjtlh = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            hash_indices=hash_indices,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_offset_host=unique_offset_host,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths
+        )
+        
+        kjtlh_same_table = KeyedJaggedTensorWithLookHelper(
+            keys=keys,
+            values=values,
+            unique_indices=unique_indices,
+            unique_offset=unique_offset,
+            unique_offset_host=unique_offset_host,
+            unique_ids=unique_ids,
+            unique_inverse=unique_inverse,
+            lengths=lengths
+        )
+        
+        # Test all basic properties
+        assert kjtlh_basic.keys() == keys
+        assert torch.equal(kjtlh_basic.values(), values)
+        assert torch.equal(kjtlh_basic.hash_indices, hash_indices)
+        assert torch.equal(kjtlh_basic.lengths(), lengths)
+        
         assert kjtlh_full.keys() == keys
         assert torch.equal(kjtlh_full.values(), values)
         assert torch.equal(kjtlh_full.lengths(), lengths)
@@ -85,19 +158,6 @@ class TestKeyedJaggedTensorWithLookHelper:
         
         # Test weights_or_none method
         assert kjtlh_basic.weights_or_none() is None
-
-        # Test with weights
-        kjtlh_with_weights = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            weights=weights,
-            lengths=lengths
-        )
         assert kjtlh_with_weights.weights_or_none() is not None
         assert torch.equal(kjtlh_with_weights.weights_or_none(), weights)
         
@@ -130,35 +190,10 @@ class TestKeyedJaggedTensorWithLookHelper:
         empty_str_repr = str(empty_kjtlh)
         assert "KeyedJaggedTensor()" in empty_str_repr
 
-        # Test unique_offset_host property with value
-        kjtlh_with_host = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths,
-            unique_offset_host=unique_offset_host
-        )
+        # Test unique_offset_host property variations
         assert torch.equal(kjtlh_with_host.unique_offset_host, unique_offset_host)
         
-        # Test case where unique_offset_host is None
-        kjtlh_no_host = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths,
-            unique_offset_host=None
-        )
-        
         # When unique_offset_host is None, it should return unique_offset
-        # But we need to handle the case where it might return a list instead of tensor
         unique_offset_host_result = kjtlh_no_host.unique_offset_host
         if isinstance(unique_offset_host_result, torch.Tensor):
             assert torch.equal(unique_offset_host_result, unique_offset)
@@ -166,18 +201,6 @@ class TestKeyedJaggedTensorWithLookHelper:
             # If it's a list, we just check it's not None
             assert unique_offset_host_result is not None
 
-        # Test unique_offset_host property when _unique_offset_host is None
-        kjtlh_none_host = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths,
-            unique_offset_host=None  # Explicitly set to None
-        )
-        
         # Test unique_offset property
         assert torch.equal(kjtlh_none_host.unique_offset, unique_offset)
         
@@ -186,20 +209,8 @@ class TestKeyedJaggedTensorWithLookHelper:
         # It should either be the tensor or a list representation
         assert unique_offset_host_result is not None
         
-        # Test split with exception condition
-        kjtlh = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            hash_indices=hash_indices,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_offset_host=unique_offset_host,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-        
-        # Test normal split
+        # Test split functionality
+        # Test normal split and zero segment split
         splits = kjtlh.split([1, 1])
         assert len(splits) == 2
         for split in splits:
@@ -214,18 +225,6 @@ class TestKeyedJaggedTensorWithLookHelper:
         # Test split that causes RuntimeError
         # We need to create a case where start_unique_offset == end_unique_offset
         # This happens when splitting keys on the same table
-        kjtlh_same_table = KeyedJaggedTensorWithLookHelper(
-            keys=keys,
-            values=values,
-            unique_indices=unique_indices,
-            unique_offset=unique_offset,
-            unique_offset_host=unique_offset_host,
-            unique_ids=unique_ids,
-            unique_inverse=unique_inverse,
-            lengths=lengths
-        )
-        
-        # Test that we can trigger the RuntimeError condition
         try:
             # This split should cause start_unique_offset == end_unique_offset
             splits = kjtlh_same_table.split([0, 2])
