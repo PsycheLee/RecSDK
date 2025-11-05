@@ -63,10 +63,11 @@ BATCH_NUM = LOOP_TIMES * 2  # 生成的Dataset中的Batch数. 保存加载时需
 
 _BIG_TABLE_BS = 128
 _BIG_TABLE_NUM_EMBEDDINGS = 5000_0000
+_BIG_TABLE_NUM_EMBEDDINGS = 500_0000
 _ID_NUM_PER_SAMPLE = 20
 _LOOKUP_LEN = _BIG_TABLE_BS * _ID_NUM_PER_SAMPLE  # 一次lookup中，KJT内每个表key(表)对应的id个数。多个表的id数需要相同
 
-_ONLY_EXEC_NPU_LOOKUP = True  # True:仅执行npu查表，统计耗时. False:执行npu查表，并和cpu查表对比精度
+_ONLY_EXEC_NPU_LOOKUP = False  # True:仅执行npu查表，统计耗时. False:执行npu查表，并和cpu查表对比精度
 _COLLECT_NPU_PROF = False  # 采集npu profiling性能数据
 
 
@@ -99,7 +100,8 @@ def execute_lookup(
     setup_logging(rank)
     logging.info("this test %s", os.path.basename(__file__))
     # generate dateset
-    dataset = RandomRecDatasetV2(BATCH_NUM, lookup_lens, num_embeddings, table_num, rank, id_repeat_rate=0.2,)
+    dataset = RandomRecDatasetV2(BATCH_NUM, lookup_lens, num_embeddings, table_num, rank,
+                                 id_repeat_rate=0.2, save_dataset=True)
     dataset_loader_golden = DataLoader(
         dataset,
         batch_size=None,
@@ -160,7 +162,8 @@ def execute_save_load(
     setup_logging(rank)
     logging.info("this test %s", os.path.basename(__file__))
     # generate dateset
-    dataset = RandomRecDatasetV2(BATCH_NUM, lookup_lens, num_embeddings, table_num, rank, id_repeat_rate=0.2,)
+    dataset = RandomRecDatasetV2(BATCH_NUM, lookup_lens, num_embeddings, table_num, rank, id_repeat_rate=0.2,
+                                 save_dataset=True)
     data_loader, _, embedding_config = get_dataset_and_table_configs(dataset, embedding_dims,
                                                                                          num_embeddings, pool_type,
                                                                                          table_num)
