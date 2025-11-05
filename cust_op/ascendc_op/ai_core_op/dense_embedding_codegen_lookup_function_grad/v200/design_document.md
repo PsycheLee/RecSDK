@@ -100,7 +100,7 @@ DenseEmbeddingCodegenLookupFunctionGrad 是 DenseEmbeddingCodegenLookupFunction 
 ## 5. 数据排布图例
 
 ### 5.1 整体数据流图
-```mermaid
+``mermaid
 flowchart LR
     A[输入参数] --> B{DenseEmbeddingCodegenLookupFunctionGrad算子}
     B --> C[输出结果]
@@ -126,7 +126,7 @@ flowchart LR
 ```
 
 ### 5.2 梯度累积过程图
-```mermaid
+``mermaid
 flowchart LR
     A[weights_grad] --> B[梯度累积]
     C[indices] --> B
@@ -140,7 +140,7 @@ flowchart LR
 
 DenseEmbeddingCodegenLookupFunctionGrad算子采用典型的三段式设计：
 
-```mermaid
+``mermaid
 graph LR
     A[算子整体架构] --> B[Host端]
     A --> C[Kernel端]
@@ -194,7 +194,7 @@ __aicore__ inline void CopyIn(int32_t progress, int32_t length)
 2. 分块加载dev_weights数据
 3. 根据indices将weights_grad累积到对应位置的dev_weights上
 
-```cpp
+``cpp
 __aicore__ inline void Compute(int32_t progress, int32_t length, 
                                LocalTensor<T> weightsOffsetsLocal, 
                                LocalTensor<T> offsetsLocal)
@@ -241,7 +241,7 @@ __aicore__ inline void CopyOut(int32_t progress, int32_t length)
 ### 8.1 双缓冲流水线
 算子采用双缓冲设计来隐藏内存访问延迟：
 
-```mermaid
+``mermaid
 gantt
     title 双缓冲流水线执行时序图
     dateFormat  X
@@ -272,7 +272,7 @@ Kernel中使用多个队列来管理数据流：
 - `inQueueOffsets`: 存储偏移数据
 - `outQueue`: 存储输出数据
 
-```mermaid
+``mermaid
 graph LR
     A[Global Memory] --> B[inQueueDevWeights]
     C[Global Memory] --> D[inQueueIndices]
@@ -301,7 +301,7 @@ graph LR
 - 将dev_weights按行分块
 - 逐块加载和处理，避免超出Unified Buffer容量限制
 
-```mermaid
+``mermaid
 flowchart TD
     A[TilingFunc分块策略] --> B[权重数据分块]
     A --> C[索引数据分块]
@@ -325,7 +325,7 @@ flowchart TD
 
 Host端通过TilingFunc计算分块策略：
 
-```mermaid
+``mermaid
 flowchart LR
     A[TilingFunc开始] --> B[获取平台信息]
     B --> C[计算输入参数]
@@ -448,3 +448,231 @@ NPU实现遵循相同的逻辑，但进行了以下优化：
 3. **流水线优化**: 通过CopyIn-Compute-CopyOut流水线提高效率
 4. **数据对齐**: 使用专门的数据拷贝函数优化内存访问
 5. **原子操作**: 在梯度累积时可能需要使用原子加操作确保数据一致性
+
+## 15. 反向传播过程示意图
+
+为了更直观地理解DenseEmbeddingCodegenLookupFunctionGrad算子的反向传播过程，以下是一个简单的示意图：
+
+``mermaid
+graph TD
+    A[前向传播输入] --> B[DenseEmbeddingCodegenLookupFunction]
+    B --> C[前向传播输出]
+    
+    subgraph 前向传播过程
+        A -->|indices, weights| B
+        B -->|lookup results| C
+    end
+    
+    subgraph 反向传播过程
+        D[Loss梯度] --> E[DenseEmbeddingCodegenLookupFunctionGrad]
+        A --> E
+        E --> F[权重梯度]
+    end
+    
+    C -->|计算Loss| D
+    D -->|反向传播| E
+    F -->|更新权重| A
+    
+    style A fill:#ffe4c4,stroke:#333
+    style B fill:#87ceeb,stroke:#333
+    style C fill:#98fb98,stroke:#333
+    style D fill:#ffa07a,stroke:#333
+    style E fill:#dda0dd,stroke:#333
+    style F fill:#ffe4b5,stroke:#333
+```
+
+该示意图展示了推荐系统训练中嵌入层的完整前向和反向传播流程：
+1. **前向传播**: 使用索引从嵌入表中查找对应的嵌入向量
+2. **损失计算**: 基于前向传播结果计算损失值
+3. **反向传播**: 将损失梯度通过DenseEmbeddingCodegenLookupFunctionGrad算子累积到嵌入表权重上
+4. **权重更新**: 使用累积的梯度更新嵌入表权重
+
+这种设计使得推荐系统能够高效地训练包含大规模稀疏特征的深度学习模型。
+
+## 16. 简单调试用例
+
+为了方便调试和验证算子功能，以下是一个最简单的用例：
+
+``mermaid
+flowchart TD
+    subgraph 简单调试用例输入
+        SA["weights_grad [[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]] [3, 2]"]
+        SB["weights_offsets [0] [1]"]
+        SC["indices [1, 2, 0] [3]"]
+        SD["offsets [0, 3] [2]"]
+    end
+    
+    subgraph 简单调试用例处理过程
+        SF1["1.处理索引1: weights_grad[0] = [0.1, 0.2] 累积到 out[1]"]
+        SF2["2.处理索引2: weights_grad[1] = [0.3, 0.4] 累积到 out[2]"]
+        SF3["3.处理索引0: weights_grad[2] = [0.5, 0.6] 累积到 out[0]"]
+    end
+    
+    subgraph 简单调试用例输出
+        SE["out [[0.5, 0.6], [0.1, 0.2], [0.3, 0.4]] [3, 2]"]
+    end
+    
+    SA --> SF1
+    SB --> SF1
+    SC --> SF1
+    SD --> SF1
+    SF1 --> SF2
+    SF2 --> SF3
+    SF3 --> SE
+```
+
+在这个简单示例中（单表情况）：
+1. `weights_grad`包含了前一层传递过来的梯度数据，形状为[3, 2]
+2. `weights_offsets`指定了一个嵌入表的起始位置，从位置0开始
+3. `indices`指定了需要更新的嵌入表索引位置，共3个索引
+4. `offsets`定义了表处理的索引范围：处理indices[0:3]，即所有索引
+5. 算子将`weights_grad`中的梯度值根据`indices`和`weights_offsets`累积到输出`out`的对应位置
+6. 最终输出的`out`形状为[3, 2]，包含了累积后的梯度结果，可以用于更新原始的嵌入表权重
+
+```
+flowchart TD
+    subgraph 简单调试用例输入
+        SA["weights_grad [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6], [0.7, 0.8, 0.9]] [3, 3]"]
+        SB["weights_offsets [0, 2] [2]"]
+        SC["indices [1, 3, 0] [3]"]
+        SD["offsets [0, 2, 3] [3]"]
+    end
+    
+    subgraph 简单调试用例处理过程
+        SF1["1.处理表0: indices[0]=1, weights_grad[0]累加到out[1]"]
+        SF2["2.处理表0: indices[1]=3, weights_grad[1]累加到out[3]"]
+        SF3["3.处理表1: indices[2]=0, weights_grad[2]累加到out[2+0]=out[2]"]
+    end
+    
+    subgraph 简单调试用例输出
+        SE["out [[0.0, 0.0, 0.0], [0.1, 0.2, 0.3], [0.7, 0.8, 0.9], [0.4, 0.5, 0.6]] [4, 3]"]
+    end
+    
+    SA --> SF1
+    SB --> SF1
+    SC --> SF1
+    SD --> SF1
+    SF1 --> SF2
+    SF2 --> SF3
+    SF3 --> SE
+```
+
+在这个简单示例中：
+1. `weights_grad`包含了前一层传递过来的梯度数据，形状为[3, 3]
+2. `weights_offsets`指定了两个嵌入表的起始位置，表0从位置0开始，表1从位置2开始
+3. `indices`指定了需要更新的嵌入表索引位置
+4. `offsets`定义了每个表处理的索引范围：表0处理indices[0:2]，表1处理indices[2:3]
+5. 算子将`weights_grad`中的梯度值根据`indices`和`weights_offsets`累积到输出`out`的对应位置
+6. 最终输出的`out`形状为[4, 3]，包含了累积后的梯度结果，可以用于更新原始的嵌入表权重
+
+```
+flowchart TD
+    subgraph 简单调试用例输入
+        SA["weights_grad [[0.5, 1.2, -0.3], [2.1, -1.0, 0.7]] [2, 3]"]
+        SB["weights_offsets [0] [1]"]
+        SC["indices [2, 0] [2]"]
+        SD["offsets [0, 2] [2]"]
+    end
+    
+    subgraph 简单调试用例处理过程
+        SF1["1.处理索引2: weights_grad[0] = [0.5, 1.2, -0.3] 累积到 out[2]"]
+        SF2["2.处理索引0: weights_grad[1] = [2.1, -1.0, 0.7] 累积到 out[0]"]
+    end
+    
+    subgraph 简单调试用例输出
+        SE["out [[2.1, -1.0, 0.7], [0.0, 0.0, 0.0], [0.5, 1.2, -0.3]] [3, 3]"]
+    end
+    
+    SA --> SF1
+    SB --> SF1
+    SC --> SF1
+    SD --> SF1
+    SF1 --> SF2
+    SF2 --> SE
+```
+
+在这个简单示例中（单表情况）：
+1. `weights_grad`包含了前一层传递过来的梯度数据，形状为[2, 3]，包含正数、负数和小数
+2. `weights_offsets`指定了一个嵌入表的起始位置，从位置0开始
+3. `indices`指定了需要更新的嵌入表索引位置，共2个索引（索引2和0）
+4. `offsets`定义了表处理的索引范围：处理indices[0:2]，即所有索引
+5. 算子将`weights_grad`中的梯度值根据`indices`和`weights_offsets`累积到输出`out`的对应位置
+6. 最终输出的`out`形状为[3, 3]，包含了累积后的梯度结果，其中未被更新的位置保持为0，可以用于更新原始的嵌入表权重
+
+```
+flowchart TD
+    subgraph 简单调试用例输入
+        SA["dev_weights [[0.1, 0.2, 0.3], [0.5, 0.6, 0.7], [0.8, 0.9, 1.0], [1.1, 1.2, 1.3]] [4, 3]"]
+        SB["weights_grad [[0.5, 1.2, -0.3], [2.1, -1.0, 0.7]] [2, 3]"]
+        SC["weights_offsets [0] [1]"]
+        SD["indices [2, 0] [2]"]
+        SE["offsets [0, 2] [2]"]
+        SF["out [[2.1, -1.0, 0.7], [0.0, 0.0, 0.0], [0.5, 1.2, -0.3], [0.0, 0.0, 0.0]] [4, 3]"]
+    end
+    
+    subgraph 简单调试用例处理过程
+        SF1["1.处理索引2: weights_grad[0] = [0.5, 1.2, -0.3] 累积到 out[2]"]
+        SF2["2.处理索引0: weights_grad[1] = [2.1, -1.0, 0.7] 累积到 out[0]"]
+    end
+    
+    subgraph 简单调试用例输出
+        SG["out [[2.1, -1.0, 0.7], [0.0, 0.0, 0.0], [0.5, 1.2, -0.3], [0.0, 0.0, 0.0]] [4, 3]"]
+    end
+    
+    SA --> SF1
+    SB --> SF1
+    SC --> SF1
+    SD --> SF1
+    SE --> SF1
+    SF1 --> SF2
+    SF2 --> SG
+```
+
+在这个简单示例中（单表情况）：
+1. `dev_weights`是原始的嵌入表权重，形状为[4, 3]，决定了输出`out`的形状
+2. `weights_grad`包含了前一层传递过来的梯度数据，形状为[2, 3]，包含正数、负数和小数
+3. `weights_offsets`指定了一个嵌入表的起始位置，从位置0开始
+4. `indices`指定了需要更新的嵌入表索引位置，共2个索引（索引2和0）
+5. `offsets`定义了表处理的索引范围：处理indices[0:2]，即所有索引
+6. 算子将`weights_grad`中的梯度值根据`indices`和`weights_offsets`累积到输出`out`的对应位置
+7. 最终输出的`out`形状与`dev_weights`相同，为[4, 3]，包含了累积后的梯度结果，其中未被更新的位置保持为0，可以用于更新原始的嵌入表权重
+
+```mermaid
+flowchart TD
+    subgraph 简单调试用例输入
+        SA["dev_weights [[1.0, 2.0, 3.0], [0.5, 1.5, 2.5], [0.1, 0.2, 0.3], [-1.0, -2.0, -3.0]] [4, 3]"]
+        SB["weights_grad [[0.5, 1.2, -0.3], [2.1, -1.0, 0.7]] [2, 3]"]
+        SC["weights_offsets [0] [1]"]
+        SD["indices [2, 0] [2]"]
+        SE["offsets [0, 2] [2]"]
+        SF["out (输入时全为0) [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]] [4, 3]"]
+    end
+    
+    subgraph 简单调试用例处理过程
+        SG1["1.处理索引2: weights_grad[0] = [0.5, 1.2, -0.3] 累积到 out[2]"]
+        SG2["2.处理索引0: weights_grad[1] = [2.1, -1.0, 0.7] 累积到 out[0]"]
+    end
+    
+    subgraph 简单调试用例输出
+        SH["out (输出时) [[2.1, -1.0, 0.7], [0.0, 0.0, 0.0], [0.5, 1.2, -0.3], [0.0, 0.0, 0.0]] [4, 3]"]
+    end
+    
+    SA --> SG1
+    SB --> SG1
+    SC --> SG1
+    SD --> SG1
+    SE --> SG1
+    SF --> SG1
+    SG1 --> SG2
+    SG2 --> SH
+```
+
+在这个简单示例中（单表情况）：
+1. `dev_weights`是原始的嵌入表权重，形状为[4, 3]，包含各种不同的初始值
+2. `weights_grad`包含了前一层传递过来的梯度数据，形状为[2, 3]，包含正数、负数和小数
+3. `weights_offsets`指定了一个嵌入表的起始位置，从位置0开始
+4. `indices`指定了需要更新的嵌入表索引位置，共2个索引（索引2和0）
+5. `offsets`定义了表处理的索引范围：处理indices[0:2]，即所有索引
+6. `out`参数在输入时是一个全零张量，形状与`dev_weights`相同为[4, 3]，作为梯度累积的输出结果
+7. 算子将`weights_grad`中的梯度值根据`indices`和`weights_offsets`累积到输出`out`的对应位置
+8. 最终输出的`out`形状为[4, 3]，包含了累积后的梯度结果，其中未被更新的位置保持为0，可以用于更新原始的嵌入表权重

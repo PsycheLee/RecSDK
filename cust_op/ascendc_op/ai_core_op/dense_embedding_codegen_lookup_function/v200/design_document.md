@@ -182,7 +182,6 @@ flowchart TD
     A2 --> F4
     F4 --> E1
     E1 --> E2
-
 ```
 
 ### 5.2 offsets与indices的详细配合机制
@@ -233,7 +232,7 @@ indices[start_index:end_index]
 
 为了方便调试和验证算子功能，以下是一个最简单的用例：
 
-```
+```mermaid
 flowchart TD
     subgraph 简单调试用例输入
         SA["dev_weights [[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]] [2, 4]"]
