@@ -235,9 +235,14 @@ std::tuple<torch::Tensor, torch::Tensor> IdsMapper::ExportIdsAndIndices() const
     TORCH_CHECK(originalIdsPtr != nullptr, "originalIdsPtr data ptr is nullptr.")
     TORCH_CHECK(hashIndicesPtr != nullptr, "hashIndicesPtr data ptr is nullptr.")
     int64_t index = 0;
-    for (auto pair : ids2indicesMap) {
-        originalIdsPtr[index] = pair.first;
-        hashIndicesPtr[index] = pair.second;
+//    for (auto pair : ids2indicesMap) {
+//        originalIdsPtr[index] = pair.first;
+//        hashIndicesPtr[index] = pair.second;
+//        index++;
+//    }
+    for (auto& originalId : indice2id) {
+        originalIdsPtr[index] = originalId;
+        index++;
     }
     return {originalIds, hashIndices};
 }
@@ -248,8 +253,12 @@ void IdsMapper::LoadOriginalIds(torch::Tensor originalIds, int64_t startIndex = 
     auto dataSize = originalIds.numel();
     const auto* dataPtr = originalIds.data_ptr<int64_t>();
     TORCH_CHECK(dataPtr != nullptr, "originalIds data ptr is nullptr.")
+    for (auto i = 0; i < startIndex; ++i) {
+        indice2id.emplace_back(0);
+    }
     for (int64_t i = 0; i < dataSize; ++i) {
         ids2indicesMap.emplace(dataPtr[i], startIndex++);
+        indice2id.emplace_back(dataPtr[i]);
     }
 }
 
