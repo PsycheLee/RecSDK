@@ -8,7 +8,7 @@ static const int64_t TILING_CONSTANT_0 = 0;
 static const int64_t INT64_BYTES = 8;
 static const int64_t INT32_BYTES = 4;
 static const int64_t FLOAT32_BYTES = 4;
-static const int64_t DATA_COPY_PAD_MAX_LEN = 4064;
+static const int32_t DATA_COPY_PAD_MAX_LEN = 4064;
 }
 
 namespace optiling {
@@ -43,7 +43,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     int32_t tailLastTileLength = 0;
 
     context->SetTilingKey(0);
-    int64_t tileLength = (ubSize - alignedEmbedDimLength * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES -
+    int32_t tileLength = (ubSize - alignedEmbedDimLength * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES -
         offsets_length * INT64_BYTES - 2048) /
         (alignedEmbedDimLength * FLOAT32_BYTES + INT64_BYTES);
     if (indices_dataType == ge::DT_INT32) {
