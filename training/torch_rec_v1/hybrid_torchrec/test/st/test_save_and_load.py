@@ -102,20 +102,29 @@ def execute_lookup(
     # generate dateset
     dataset = RandomRecDatasetV2(BATCH_NUM, lookup_lens, num_embeddings, table_num, rank,
                                  id_repeat_rate=0.2, save_dataset=True)
-    dataset_loader_golden = DataLoader(
-        dataset,
-        batch_size=None,
-        batch_sampler=None,
-        pin_memory=True,
+    data_loader, dataset_loader_golden, embedding_configs = get_dataset_and_table_configs(
+        dataset, embedding_dims, num_embeddings, pool_type, table_num
     )
-    data_loader = DataLoader(
-        dataset,
-        batch_size=None,
-        batch_sampler=None,
-        pin_memory=True,
-        pin_memory_device="npu",
-        num_workers=1,
-    )
+
+    test_model = TestModel(rank, world_size, device)
+    if _ONLY_EXEC_NPU_LOOKUP:
+        _ = test_model.test_npu_loss(embedding_configs, data_loader, sharding_type, optim, return_data=False)
+    else:
+        golden_results = test_model.cpu_golden_loss(embedding_configs, dataset_loader_golden, optim)
+        test_results = test_model.test_npu_loss(embedding_configs, data_loader, sharding_type, optim, return_data=True)
+        count = 0
+        for golden, result in zip(golden_results, test_results):
+            batch_id = count // 2
+            count += 1
+            logging.info(f"============rank:{rank}, batch_id:{batch_id}===============")
+            logging.info(f"rank:{rank}, batch_id:{batch_id}, result test %s", golden)
+            logging.info(f"rank:{rank}, batch_id:{batch_id}, golden test %s", result)
+            assert torch.allclose(
+                golden, result, rtol=1e-04, atol=1e-04
+            ), f"rank:{rank}, batch_id:{batch_id}, golden and result is not closed"
+
+
+def _get_embedding_config_list(embedding_dims, num_embeddings, pool_type, table_num):
     embedding_config = []
     for i in range(table_num):
         ebc_config = HashEmbeddingBagConfig(
@@ -127,23 +136,7 @@ def execute_lookup(
             init_fn=weight_init,
         )
         embedding_config.append(ebc_config)
-
-    test_model = TestModel(rank, world_size, device)
-    if _ONLY_EXEC_NPU_LOOKUP:
-        _ = test_model.test_npu_loss(embedding_config, data_loader, sharding_type, optim, return_data=False)
-    else:
-        golden_results = test_model.cpu_golden_loss(embedding_config, dataset_loader_golden, optim)
-        test_results = test_model.test_npu_loss(embedding_config, data_loader, sharding_type, optim, return_data=True)
-        count = 0
-        for golden, result in zip(golden_results, test_results):
-            batch_id = count // 2
-            count += 1
-            logging.info(f"============rank:{rank}, batch_id:{batch_id}===============")
-            logging.info(f"rank:{rank}, batch_id:{batch_id}, result test %s", golden)
-            logging.info(f"rank:{rank}, batch_id:{batch_id}, golden test %s", result)
-            assert torch.allclose(
-                golden, result, rtol=1e-04, atol=1e-04
-            ), f"rank:{rank}, batch_id:{batch_id}, golden and result is not closed"
+    return embedding_config
 
 
 def execute_save_load(
@@ -164,13 +157,13 @@ def execute_save_load(
     # generate dateset
     dataset = RandomRecDatasetV2(BATCH_NUM, lookup_lens, num_embeddings, table_num, rank, id_repeat_rate=0.2,
                                  save_dataset=True)
-    data_loader, _, embedding_config = get_dataset_and_table_configs(dataset, embedding_dims,
-                                                                                         num_embeddings, pool_type,
-                                                                                         table_num)
+    data_loader_4_save, _, embedding_configs = get_dataset_and_table_configs(
+        dataset, embedding_dims, num_embeddings, pool_type, table_num
+    )
     data_loader_4_load = _get_npu_data_loader(dataset)
     test_model = TestModel(rank, world_size, device)
-    golden_results = test_model.test_npu_save_load(embedding_config, data_loader, sharding_type, optim, training=True)
-    test_results = test_model.test_npu_save_load(embedding_config, data_loader_4_load, sharding_type, optim,
+    golden_results = test_model.test_npu_save_load(embedding_configs, data_loader_4_save, sharding_type, optim, training=True)
+    test_results = test_model.test_npu_save_load(embedding_configs, data_loader_4_load, sharding_type, optim,
                                                  training=False)
     data_compare(golden_results, rank, test_results)
 
@@ -189,25 +182,19 @@ def data_compare(golden_results, rank, test_results):
 
 
 def get_dataset_and_table_configs(dataset, embedding_dims, num_embeddings, pool_type, table_num):
-    dataset_loader_golden = DataLoader(
+    dataset_loader_golden = _get_cpu_data_loader(dataset)
+    data_loader = _get_npu_data_loader(dataset)
+    embedding_config = _get_embedding_config_list(embedding_dims, num_embeddings, pool_type, table_num)
+    return data_loader, dataset_loader_golden, embedding_config
+
+
+def _get_cpu_data_loader(dataset):
+    return DataLoader(
         dataset,
         batch_size=None,
         batch_sampler=None,
         pin_memory=True,
     )
-    data_loader = _get_npu_data_loader(dataset)
-    embedding_config = []
-    for i in range(table_num):
-        ebc_config = HashEmbeddingBagConfig(
-            name=f"table{i}",
-            embedding_dim=embedding_dims[i],
-            num_embeddings=num_embeddings[i],
-            feature_names=[f"feat{i}"],
-            pooling=pool_type,
-            init_fn=weight_init,
-        )
-        embedding_config.append(ebc_config)
-    return data_loader, dataset_loader_golden, embedding_config
 
 
 def _get_npu_data_loader(dataset):
@@ -280,14 +267,14 @@ class TestModel:
 
     def test_npu_loss(
         self,
-        embedding_config: List[EmbeddingBagConfig],
+        embedding_configs: List[EmbeddingBagConfig],
         dataloader: DataLoader[Batch],
         sharding_type: str,
         optim,
         return_data: bool = False
     ):
         rank = self.rank
-        ddp_model = self.get_dmp_model(embedding_config, optim, sharding_type)
+        ddp_model = self.get_dmp_model(embedding_configs, optim, sharding_type)
         logging.debug(ddp_model)
         # Optimizer
         optimizer = CombinedOptimizer([ddp_model.fused_optimizer])
@@ -378,7 +365,6 @@ class TestModel:
             torch.save(ddp_model.state_dict(), f"save_dir/model_{rank}.pt")
             torch.save(optimizer.state_dict(), f"save_dir/optimizer_{rank}.pt")
             # sparse-保存
-            end_time = time.time()
             saver.save(ddp_model, "save_dir/sparse")
         else:
             # 加载数据
@@ -402,13 +388,13 @@ class TestModel:
 
         return results
 
-    def get_dmp_model(self, embedding_config, optim, sharding_type):
+    def get_dmp_model(self, embedding_configs, optim, sharding_type):
         rank, world_size = self.rank, self.world_size
         host_gp = dist.new_group(backend="gloo")
         host_env = ShardingEnv(world_size=world_size, rank=rank, pg=host_gp)
-        table_num = len(embedding_config)
-        ebc = HashEmbeddingBagCollection(device=self.device, tables=embedding_config)
-        num_features = sum([c.num_features() for c in embedding_config])
+        table_num = len(embedding_configs)
+        ebc = HashEmbeddingBagCollection(device=self.device, tables=embedding_configs)
+        num_features = sum([c.num_features() for c in embedding_configs])
         ebc = Model(ebc, num_features)
         # 该dict会在调用中修改，必须深拷贝。否则第二次有unexpected keyed param
         optimizer_args = copy.deepcopy(OPTIMIZER_PARAM[optim])
@@ -433,13 +419,13 @@ class TestModel:
         )
         if self.rank == 0:
             logging.debug(plan)
-        ddp_model = torchrec.distributed.DistributedModelParallel(
+        dmp_model = torchrec.distributed.DistributedModelParallel(
             ebc,
             sharders=get_default_hybrid_sharders(host_env),
             device=torch.device(self.device),
             plan=plan,
         )
-        return ddp_model
+        return dmp_model
 
 
 params = {
@@ -484,6 +470,5 @@ def test_hybrid_pipeline_lookup(config: ExecuteConfig):
 
 
 if __name__ == '__main__':
-    # 注: Rec SDK Torch中Adam优化器融合算子使用的更新算法和SparseAdam算法对应，和torch原生Adam更新算法有差异
     config_list = [ExecuteConfig(*v) for v in itertools.product(*params.values())]
     test_hybrid_pipeline_lookup(config_list[0])

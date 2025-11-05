@@ -225,39 +225,33 @@ size_t IdsMapper::ProcessIds2Indices(IdsMapper& mapper, std::vector<int64_t>& un
     return uniqVec.size();
 }
 
-std::tuple<torch::Tensor, torch::Tensor> IdsMapper::ExportIdsAndIndices() const
+torch::Tensor IdsMapper::ExportIdsAndIndices() const
 {
     at::TensorOptions options = at::TensorOptions().dtype(at::kLong).device(at::kCPU);
-    torch::Tensor originalIds = at::empty({static_cast<int64_t>(ids2indicesMap.size())}, options);
-    torch::Tensor hashIndices = at::empty({static_cast<int64_t>(ids2indicesMap.size())}, options);
+    torch::Tensor originalIds = at::empty({static_cast<int64_t>(indice2id.size())}, options);
     auto* originalIdsPtr = originalIds.data_ptr<int64_t>();
-    auto* hashIndicesPtr = hashIndices.data_ptr<int64_t>();
     TORCH_CHECK(originalIdsPtr != nullptr, "originalIdsPtr data ptr is nullptr.")
-    TORCH_CHECK(hashIndicesPtr != nullptr, "hashIndicesPtr data ptr is nullptr.")
     int64_t index = 0;
-//    for (auto pair : ids2indicesMap) {
-//        originalIdsPtr[index] = pair.first;
-//        hashIndicesPtr[index] = pair.second;
-//        index++;
-//    }
     for (auto& originalId : indice2id) {
         originalIdsPtr[index] = originalId;
         index++;
     }
-    return {originalIds, hashIndices};
+    return originalIds;
 }
 
-void IdsMapper::LoadOriginalIds(torch::Tensor originalIds, int64_t startIndex = 0)
+void IdsMapper::LoadOriginalIds(const torch::Tensor originalIds)
 {
     TORCH_CHECK(originalIds.dim() == 1, "originalIds dimension must be 1D.")
     auto dataSize = originalIds.numel();
     const auto* dataPtr = originalIds.data_ptr<int64_t>();
     TORCH_CHECK(dataPtr != nullptr, "originalIds data ptr is nullptr.")
-    for (auto i = 0; i < startIndex; ++i) {
-        indice2id.emplace_back(0);
+    if (memStartIndex > 0) {
+        for (auto i = 0; i < memStartIndex; ++i) {
+            indice2id.emplace_back(0);
+        }
     }
     for (int64_t i = 0; i < dataSize; ++i) {
-        ids2indicesMap.emplace(dataPtr[i], startIndex++);
+        ids2indicesMap.emplace(dataPtr[i], maxIndex++);
         indice2id.emplace_back(dataPtr[i]);
     }
 }

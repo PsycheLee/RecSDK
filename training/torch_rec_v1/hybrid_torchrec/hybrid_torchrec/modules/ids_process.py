@@ -93,8 +93,8 @@ class IdsMapper(HashMapBase):
     def export_ids_and_indices(self) -> Tuple[torch.Tensor, torch.Tensor]:
         return self.ids_mapper.export_ids_and_indices()
 
-    def load_original_ids(self, original_ids: torch.Tensor, start_index: int = 0) -> None:
-        self.ids_mapper.load_original_ids(original_ids, start_index)
+    def load_original_ids(self, original_ids: torch.Tensor) -> None:
+        self.ids_mapper.load_original_ids(original_ids)
 
 
 def block_bucketize_sparse_features_cpu(bucket_params: BucketParams):

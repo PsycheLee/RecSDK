@@ -6,25 +6,20 @@
 # LICENSE file in the root directory of this source tree.
 import logging
 import os
-import stat
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Tuple, List, Any, Union, LiteralString
+from typing import List, Any, Union, LiteralString
 
 import numpy as np
 import torch.distributed as dist
 import torch.nn
-from hybrid_torchrec.modules.ids_process import IdsMapper
 
 from hybrid_torchrec.distributed.batched_embedding_kernel import (
     HybridSplitTableBatchedEmbeddingBagsCodegen,
 )
 from hybrid_torchrec.distributed.hash_embeddingbag import HybridShardedHashEmbeddingBagCollection
 from hybrid_torchrec.utils import check_path, safe_makedirs
-
-_SLICE_ATTRIBUTE = "slice.attribute"
-_SLICE_DATA = "slice.data"
 
 SAVE_PATH_MAX_LEN = 1024
 TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"
@@ -39,7 +34,10 @@ _UNSUPPORTED_FILE_MODE_MASK = 0o022
 _READ_FILE_FLAG = os.O_RDONLY
 _HASH_START_INDEX = 0
 _ATTRIBUTE_EMB_DIM_INDEX = 2
-_ATTRIBUTE_MIN_LEN = 2  # key attribute长度为2, emb/momentum attribute长度为3
+_SLICE_ATTRIBUTE = "slice.attribute"
+_SLICE_DATA = "slice.data"
+# key的slice.attribute中数据长度为2, emb/momentum slice.attribute中数据长度为3
+_ATTRIBUTE_MIN_LEN = 2
 
 
 def write_binary_data(writing_path: Union[str, LiteralString, bytes], file_name: str, data: np.ndarray):
@@ -137,13 +135,37 @@ class Saver:
         return datetime.now(tz=timezone.utc).strftime(TIMESTAMP_FORMAT)
 
     def save(self, module: torch.nn.Module, path: str) -> None:
+        """
+        保存纯显存模式稀疏表数据接口
+        保存数据格式为：
+            {path}/timestamp/{table_name}/rank{rank_id}/
+                |--key
+                    |--slice.attribute  # 详细数据为：[data_type_bytes, key_shape], 如：[8, 20000]
+                    |--slice.data  # id list
+                |--embedding
+                    |--slice.attribute  # 详细数据为：[data_type_bytes, flat_embedding_shape], 如：[4, 20000, 16]
+                    |--slice.data  # flat embedding数据
+                |--momentum1
+                    |--slice.attribute  # 同embedding slice.attribute
+                    |--slice.data  # flat momentum 数据
+                |--momentum2
+                    |--slice.attribute  # 同slice.attribute
+                    |--slice.data  # flat momentum 数据
+
+        Args:
+            module (torch.nn.Module): 实际传入HybridShardedHashEmbeddingBagCollection对象，
+                或经过torchrec.distributed.DistributedModelParallel分表后的dmp_model
+            path (str): 稀疏表保存路径
+
+        Note: ids长度为空时，不会保存slice.data文件
+        """
+        start_time = time.time()
         check_path(path)
         if not isinstance(module, torch.nn.Module):
             raise ValueError(f"param `module` must an instance of torch.nn.Module, but got:{type(module)}")
 
         if not dist.is_initialized():
             raise ValueError("when save, the status of torch.distributed.is_initialized() must be True, but got False.")
-        start_time = time.time()
         path = os.path.realpath(path)
         dist.barrier()
         timestamp_data = int(Saver._get_format_path()) if self.rank == 0 else 0
@@ -163,10 +185,18 @@ class Saver:
             logging.info("In save scene, module info:%s", mod)
             self._save_emb_and_optimizer(path, mod)
         end_time = time.time()
-        logging.info("=== rank:%d, save sparse data cost time: %.8f(s).",
+        logging.info("In save, rank:%d, save sparse data cost time: %.8f(s).",
                      self.rank, end_time - start_time)
 
     def load(self, module: torch.nn.Module, path: str) -> None:
+        """
+        加载纯显存模式稀疏表数据接口
+
+        Args:
+            module (torch.nn.Module): 实际传入HybridShardedHashEmbeddingBagCollection对象，
+                或经过torchrec.distributed.DistributedModelParallel分表后的dmp_model
+            path (str): 已保存稀疏表的路径。参数和`save`接口的path参数相同即可
+        """
         start_time = time.time()
         check_path(path, need_exist=True, is_dir=True)
         self.modules.clear()
@@ -177,9 +207,8 @@ class Saver:
         check_path(path)
         for mod in self.modules:
             self._load_emb_and_optimizer(path, mod)
-        end_time = time.time()
-        logging.info("=== rank:%d, load sparse data cost time: %.8f(s).",
-                     self.rank, end_time - start_time)
+        logging.info("In load, rank:%d, load sparse data cost time: %.8f(s).",
+                     self.rank, time.time() - start_time)
 
     def _find_all_sharded_module_instance(self, module: HybridShardedHashEmbeddingBagCollection, this_recur_step: int = 0):
         if this_recur_step >= _MAX_RECURSIVE_TIMES:
@@ -197,14 +226,14 @@ class Saver:
                              "type is HybridShardedHashEmbeddingBagCollection.")
 
     def _save_emb_and_optimizer(self, path, mod: HybridShardedHashEmbeddingBagCollection):
+        # 优化器参数个数
         optimizer_num = 0
         original_ids_nums = []
         for table_config in mod.get_embedding_bag_configs():
             table_name = table_config.name
             ids_mapper = mod.table2hashmap[table_name]
-            original_ids, hash_indices = ids_mapper.export_ids_and_indices()
+            original_ids = ids_mapper.export_ids_and_indices()
             original_ids = original_ids.numpy()
-            hash_indices = hash_indices.numpy()
             codegen: HybridSplitTableBatchedEmbeddingBagsCodegen = mod.get_batched_embedding_kernels()[0][0]
             optimizer_num = codegen.get_optimizer_num()
             # 1 保存key attribute 和 data
@@ -216,8 +245,6 @@ class Saver:
                 self._write_empty_attribute_file(path, table_name, table_config.embedding_dim, optimizer_num)
                 logging.info("table name:%s, current table does not have any ids when save.", table_name)
                 return
-            sorted_pair = sorted(zip(list(original_ids), list(hash_indices)), key=lambda pair: pair[1])
-            original_ids, _ = zip(*sorted_pair)
             original_ids_num = len(original_ids) + _HASH_START_INDEX
             original_ids_nums.append(original_ids_num)
             logging.debug("In save, rank:%d, table name:%s, original ids data shape:%s",
@@ -225,36 +252,15 @@ class Saver:
             write_binary_data(key_path, _SLICE_DATA, np.array(original_ids).astype(np.int64))
 
             # 2 保存emb attribute 和 data
-            weights = mod.embedding_bags[table_name].weight.data.to("cpu")
-            weights = weights.reshape(-1, table_config.embedding_dim)
-            emb_path = self._get_emb_data_dir(path, table_name)
-            emb_attribute_data = [_FLOAT32_BYTES]
-            if len(weights) > len(original_ids):
-                weights = weights[_HASH_START_INDEX:original_ids_num, :]
-            emb_attribute_data.extend(weights.shape)
-            logging.debug("In save, rank:%d, table name:%s, embedding data shape:%s",
-                          self.rank, table_name, weights.shape)
-            write_binary_data(emb_path, _SLICE_ATTRIBUTE, np.array(emb_attribute_data).astype(np.int64))
-            write_binary_data(emb_path, _SLICE_DATA, weights.numpy())
-
-            # # 3 保存优化器 attribute 和 data
-            # momentum_list = [momentum.detach().to("cpu") for momentum in codegen.get_momentum()]
-            # if len(momentum_list) <= 0:
-            #     logging.info("table name:%s, there is not have momentum info.", table_name)
-            #     return
-            # for i, momentum in enumerate(momentum_list):
-            #     momentum_path = self._get_momentum_data_dir(i, path, table_name)
-            #     momentum_attribute_data = [_FLOAT32_BYTES]
-            #     if len(weights) > len(original_ids):
-            #         momentum = momentum[_HASH_START_INDEX:original_ids_num, :]
-            #     momentum_attribute_data.extend(weights.shape)
-            #     write_binary_data(momentum_path, _SLICE_ATTRIBUTE, np.array(momentum_attribute_data).astype(np.int64))
-            #     write_binary_data(momentum_path, _SLICE_DATA, momentum.numpy())
+            self._save_embedding_data(mod, original_ids_num, path, table_config)
 
         # 3 保存优化器 attribute 和 data
         if optimizer_num == 0:
             logging.info("The optimizer does not have momentum info, skip.")
             return
+        self._save_optimizer_data(mod, original_ids_nums, path)
+
+    def _save_optimizer_data(self, mod, original_ids_nums, path):
         fused_opt = mod.fused_optimizer
         for i, config in enumerate(mod.get_embedding_bag_configs()):
             table_name = config.name
@@ -274,67 +280,75 @@ class Saver:
                 write_binary_data(momentum_path, _SLICE_ATTRIBUTE, np.array(momentum_attribute_data).astype(np.int64))
                 write_binary_data(momentum_path, _SLICE_DATA, momentum_data.cpu().numpy())
 
+    def _save_embedding_data(self, mod, original_ids_num, path, table_config):
+        weights = mod.embedding_bags[table_config.name].weight.data.to("cpu")
+        weights = weights.reshape(-1, table_config.embedding_dim)
+        emb_path = self._get_emb_data_dir(path, table_config.name)
+        emb_attribute_data = [_FLOAT32_BYTES]
+        if len(weights) > (original_ids_num - _HASH_START_INDEX):
+            weights = weights[_HASH_START_INDEX:original_ids_num, :]
+        emb_attribute_data.extend(weights.shape)
+        logging.debug("In save, rank:%d, table name:%s, embedding data shape:%s",
+                      self.rank, table_config.name, weights.shape)
+        write_binary_data(emb_path, _SLICE_ATTRIBUTE, np.array(emb_attribute_data).astype(np.int64))
+        write_binary_data(emb_path, _SLICE_DATA, weights.numpy())
+
     def _load_emb_and_optimizer(self, path: str, mod: HybridShardedHashEmbeddingBagCollection):
         original_ids_nums = []
         device = mod.get_device()
         for table_config in mod.get_embedding_bag_configs():
             table_name = table_config.name
-
             key_path = self._get_key_data_dir(path, table_name)
             key_attribute, original_ids = read_binary_data(key_path)
             if len(original_ids) == 0:
                 logging.info("table name:%s, current table does not have any ids when load.", table_name)
                 return
 
-            # 加载 original_ids 到IdsMapper
-            ids_mapper: IdsMapper = mod.table2hashmap[table_name]
+            # 1 加载 original_ids 到IdsMapper
+            ids_mapper = mod.table2hashmap[table_name]
             original_ids = torch.tensor(original_ids, dtype=torch.int64).reshape(-1)
-            ids_mapper.load_original_ids(original_ids, start_index=_HASH_START_INDEX)
+            ids_mapper.load_original_ids(original_ids)
             logging.debug("In load, rank:%d, table name:%s, load ids mapper end.", self.rank, table_name)
 
-            # 加载 embedding
-            codegen: HybridSplitTableBatchedEmbeddingBagsCodegen = mod.get_batched_embedding_kernels()[0][0]
-            emb_path = self._get_emb_data_dir(path, table_name)
-            emb_attribute, emb_data = read_binary_data(emb_path)
-            embedding_dim = emb_attribute[_ATTRIBUTE_EMB_DIM_INDEX]
-            if table_config.embedding_dim != embedding_dim:
-                raise ValueError(f"table:{table_name} dim:{table_config.embedding_dim} is not equal to "
-                                 f"saved embedding dim:{embedding_dim}")
+            # 2 加载 embedding
             original_ids_num = len(original_ids) + _HASH_START_INDEX
             original_ids_nums.append(original_ids_num)
-            hash_indices = torch.arange(_HASH_START_INDEX, original_ids_num, dtype=torch.long, device=device)
-            emb_data = torch.tensor(emb_data, dtype=torch.float32, device=device).reshape(-1, embedding_dim)
-            weights: torch.Tensor = mod.embedding_bags[table_name].weight.data.reshape(-1, embedding_dim)
-            weights.index_put_([hash_indices], emb_data)
-            logging.debug("In load, rank:%d, table name:%s, load embedding data end.", self.rank, table_name)
+            self._load_embedding_data(device, mod, original_ids_num, path, table_config)
 
-            # # 加载 optimizer
-            # if codegen.get_optimizer_num() <= 0:
-            #     return
-            # momentum_list = []
-            # for i in range(codegen.get_optimizer_num()):
-            #     momentum_path = self._get_momentum_data_dir(i, path, table_name)
-            #     momentum_attribute, momentum_data_opt = read_binary_data(momentum_path)
-            #     momentum_dim = momentum_attribute[_ATTRIBUTE_EMB_DIM_INDEX]
-            #     if table_config.embedding_dim != momentum_dim:
-            #         raise ValueError(f"table:{table_name} dim:{table_config.embedding_dim} is not equal to "
-            #                          f"saved momentum dim:{momentum_dim}")
-            #     momentum_list.append(torch.tensor(momentum_data_opt, dtype=torch.float32).to(device))
-            # codegen.scatter_update_momentum(hash_indices, momentum_list)
-            # logging.debug("rank:%d, table name:%s, load momentum data end.", self.rank, table_name)
-
-        # 3 加载optimizer
+        # 3 加载 optimizer momentum
         codegen: HybridSplitTableBatchedEmbeddingBagsCodegen = mod.get_batched_embedding_kernels()[0][0]
         optimizer_num = codegen.get_optimizer_num()
         if not optimizer_num:
             logging.info("The optimizer does not have momentum info, skip.")
             return
+        self._load_optimizer_data(device, mod, original_ids_nums, path)
+
+        logging.debug("In load, rank:%d, load all ids, embedding and optimizer data end!", self.rank)
+
+    def _load_embedding_data(self, device, mod, original_ids_num, path, table_config):
+        emb_path = self._get_emb_data_dir(path, table_config.name)
+        emb_attribute, emb_data = read_binary_data(emb_path)
+        embedding_dim = emb_attribute[_ATTRIBUTE_EMB_DIM_INDEX]
+        if table_config.embedding_dim != embedding_dim:
+            raise ValueError(f"table:{table_config.name} dim:{table_config.embedding_dim} is not equal to "
+                             f"saved embedding dim:{embedding_dim}")
+
+        hash_indices = torch.arange(_HASH_START_INDEX, original_ids_num, dtype=torch.long, device=device)
+        emb_data = torch.tensor(emb_data, dtype=torch.float32, device=device).reshape(-1, embedding_dim)
+        weights: torch.Tensor = mod.embedding_bags[table_config.name].weight.data.reshape(-1, embedding_dim)
+        weights.index_put_([hash_indices], emb_data)
+        logging.debug("In load, rank:%d, table name:%s, load embedding data end.",
+                      self.rank, table_config.name)
+
+    def _load_optimizer_data(self, device, mod, original_ids_nums, path):
         fused_opt = mod.fused_optimizer
+        # 遍历每个表
         for i, config in enumerate(mod.get_embedding_bag_configs()):
             table_name = config.name
             original_ids_num = original_ids_nums[i]
             meta_data = fused_opt.param_groups[0]["params"][i]
             momentum_dict = fused_opt.state[meta_data]
+            # 遍历每个momentum
             for momentum_index, momentum_key in enumerate(momentum_dict.keys()):
                 if (table_name + ".") not in momentum_key:
                     raise ValueError(f"Momentum key:{momentum_key} is not match for table name {table_name}")
@@ -351,7 +365,6 @@ class Saver:
                 momentum_data_opt.index_put_([hash_indices], momentum_data)
                 logging.debug("In load, rank:%d, table name:%s, momentum_key:%s, load data end.",
                               self.rank, table_name, momentum_key)
-        logging.debug("In load, rank:%d, load all ids, embedding and optimizer data end!", self.rank)
 
     def _get_key_data_dir(self, path, table_name):
         return os.path.join(path, table_name, f"rank{self.rank}", "key")
