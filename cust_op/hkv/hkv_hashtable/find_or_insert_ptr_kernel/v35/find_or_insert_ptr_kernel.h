@@ -51,85 +51,6 @@ constexpr uint32_t THREAD_NUM = 512;
 constexpr uint32_t THREAD_NUM_LAUNCH_BOUND = 512;
 constexpr int64_t VALUE_OFFSET = sizeof(int64_t) * 3; // key + counter + flags
 
-/* *
- * current Bucket contains: int64_t key, int64_t count, int64_t flags, float value[]; // value 8Byte align
- */
-template <typename K = uint64_t, typename V = float, typename S = uint64_t,
-          uint32_t BLOCK_SIZE = 128, int Strategy = -1>
-class KernelFindOrInsertPtr
-{
-public:
-    __aicore__ inline KernelFindOrInsertPtr(){};
-    __aicore__ inline void Init(GM_ADDR buckets, GM_ADDR buckets_size, const uint64_t buckets_num,
-                                                   uint32_t bucket_capacity, const uint32_t dim, GM_ADDR keys,
-                                                   GM_ADDR value_ptrs, GM_ADDR scores, GM_ADDR key_ptrs, uint64_t n,
-                                                   GM_ADDR founds, const uint64_t global_epoch);
-    __aicore__ inline void Process();
-    __aicore__ inline uint32_t ROUND_UP8(const uint32_t x) const;
-
-private:
-    AscendC::GlobalTensor<int64_t> tableHandle_;
-    AscendC::GlobalTensor<int64_t> keys_;
-    AscendC::GlobalTensor<float> values_;
-    AscendC::GlobalTensor<int8_t> table_;
-    __gm__ int64_t* tableHandleAddr_;
-    uint32_t tableSize_{1};
-    uint32_t embeddingDim_{1};
-    uint32_t filterFreq_{0};
-    uint32_t keyNum_{1};
-    int64_t unusedKey{-1};
-    uint32_t filterMode_{0};
-    uint32_t bucketSize_{0};
-    int64_t defaultKey_{0};
-    float defaultValue_{0};
-    uint32_t defaultKeyOrValue_{0};
-    uint32_t filterKeyFlag_{0};
-    int64_t filterKey_{-1};
-
-    uint32_t blockId_;
-    uint32_t blockNums_;
-};
-
-template <typename K, typename V, typename S,
-          uint32_t BLOCK_SIZE, int Strategy>
-__aicore__ inline void KernelFindOrInsertPtr<K,V,S,BLOCK_SIZE,Strategy>::Init(GM_ADDR buckets, GM_ADDR buckets_size, const uint64_t buckets_num,
-                                                   uint32_t bucket_capacity, const uint32_t dim, GM_ADDR keys,
-                                                   GM_ADDR value_ptrs, GM_ADDR scores, GM_ADDR key_ptrs, uint64_t n,
-                                                   GM_ADDR founds, const uint64_t global_epoch)
-{
-    // tableHandle_.SetGlobalBuffer((__gm__ int64_t*)(tableHandle));
-    // keys_.SetGlobalBuffer((__gm__ int64_t*)(keys));
-    // values_.SetGlobalBuffer((__gm__ float*)(values));
-    // tableHandleAddr_ = reinterpret_cast<__gm__ int64_t*>(reinterpret_cast<__gm__ uint8_t*>(tableHandle_(0)));
-    // table_.SetGlobalBuffer(reinterpret_cast<__gm__ int8_t*>(*tableHandleAddr_));
-
-    // tableSize_ = tilingData.size;
-    // embeddingDim_ = tilingData.embeddingDim;
-    // filterFreq_ = tilingData.filterFreq;
-    // keyNum_ = tilingData.keyNum;
-    // filterMode_ = tilingData.filterMode;
-    // defaultKey_ = tilingData.defaultKey;
-    // defaultValue_ = tilingData.defaultValue;
-    // defaultKeyOrValue_ = tilingData.defaultKeyOrValue;
-    // filterKeyFlag_ = tilingData.filterKeyFlag;
-    // filterKey_ = tilingData.filterKey;
-    // bucketSize_ = ROUND_UP8(VALUE_OFFSET + embeddingDim_ * FLOAT_TYPR_BYTES);
-
-    // this->blockId_ = GetBlockIdx();
-    // this->blockNums_ = GetBlockNum();
-}
-
-template <typename K, typename V, typename S,
-          uint32_t BLOCK_SIZE, int Strategy>
-__aicore__ inline uint32_t KernelFindOrInsertPtr<K,V,S,BLOCK_SIZE,Strategy>::ROUND_UP8(const uint32_t x) const
-{
-    constexpr uint32_t ROUND_SIZE = 8;
-    if (x % ROUND_SIZE != 0) {
-        return (x / ROUND_SIZE + 1) * ROUND_SIZE;
-    }
-    return x;
-}
-
 // template <typename K, typename V, typename S,
 //           uint32_t BLOCK_SIZE, int Strategy>
 // __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void GetInsertCompute(
@@ -147,7 +68,8 @@ __aicore__ inline uint32_t KernelFindOrInsertPtr<K,V,S,BLOCK_SIZE,Strategy>::ROU
 //     __gm__ bool* __restrict__ founds,
 //     uint64_t n)
 // {
-template <typename K = uint64_t, typename V = float, typename S = uint64_t>
+template <typename K = uint64_t, typename V = float, typename S = uint64_t,
+          uint32_t BLOCK_SIZE = 128, int Strategy = -1>
 __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void find_or_insert_ptr_kernel_vf(
     __gm__ Bucket<K, V, S>* __restrict__ buckets,
     __gm__ int32_t* __restrict__ buckets_size,
@@ -186,7 +108,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void find_or
   //K* bucket_keys_ptr = reinterpret_cast<K*>(bucket->keys(0));
   //error: no matching member function for call to 'keys'
   __gm__ K* bucket_keys_ptr = (bucket->keys_ + 0);
-  V* bucket_values_ptr = reinterpret_cast<V*>(bucket->vectors);
+  __gm__ V* bucket_values_ptr = bucket->vectors;//reinterpret_cast<V*>(bucket->vectors);
 
   // 查找或插入逻辑（简化版）
   bool found = false;
@@ -227,7 +149,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void find_or
     //__gm__ V** value_ptrs2 = reinterpret_cast<__gm__ V**>(value_ptrs);
     //__gm__ V** value_ptrs2 = (__gm__ V**)(void*)(value_ptrs);
     value_ptrs[kv_idx] = bucket_values_ptr + target_pos * dim;
-    key_ptrs[kv_idx] = reinterpret_cast<K*>(Bucket<K, V, S>::keys(bucket_keys_ptr, target_pos));
+    key_ptrs[kv_idx] = bucket_keys_ptr + target_pos;//reinterpret_cast<K*>(Bucket<K, V, S>::keys(bucket_keys_ptr, target_pos));
   } else {
     value_ptrs[kv_idx] = nullptr;
     key_ptrs[kv_idx] = nullptr;
@@ -317,14 +239,99 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void find_or
     // }
 }
 
+/* *
+ * current Bucket contains: int64_t key, int64_t count, int64_t flags, float value[]; // value 8Byte align
+ */
+template <typename K = uint64_t, typename V = float, typename S = uint64_t,
+          uint32_t BLOCK_SIZE = 128, int Strategy = -1>
+class KernelFindOrInsertPtr
+{
+public:
+    __aicore__ inline KernelFindOrInsertPtr(){};
+    __aicore__ inline void Init(__gm__ Bucket<K, V, S>* __restrict__ buckets, __gm__ int32_t* __restrict__ buckets_size,
+                                const uint64_t buckets_num, uint32_t bucket_capacity, const uint32_t dim,
+                                __gm__ const K* __restrict__ keys, __gm__ V** __restrict__ value_ptrs,
+                                __gm__ S* __restrict__ scores, __gm__ K** __restrict__ key_ptrs, uint64_t n,
+                                __gm__ bool* __restrict__ founds, const S global_epoch);
+    __aicore__ inline void Process();
+    __aicore__ inline uint32_t ROUND_UP8(const uint32_t x) const;
+
+private:
+    AscendC::GlobalTensor<int64_t> tableHandle_;
+    AscendC::GlobalTensor<int64_t> keys_;
+    AscendC::GlobalTensor<float> values_;
+    AscendC::GlobalTensor<int8_t> table_;
+    __gm__ int64_t* tableHandleAddr_;
+    uint32_t tableSize_{1};
+    uint32_t embeddingDim_{1};
+    uint32_t filterFreq_{0};
+    uint32_t keyNum_{1};
+    int64_t unusedKey{-1};
+    uint32_t filterMode_{0};
+    uint32_t bucketSize_{0};
+    int64_t defaultKey_{0};
+    float defaultValue_{0};
+    uint32_t defaultKeyOrValue_{0};
+    uint32_t filterKeyFlag_{0};
+    int64_t filterKey_{-1};
+
+    uint32_t blockId_;
+    uint32_t blockNums_;
+};
+
+template <typename K, typename V, typename S, uint32_t BLOCK_SIZE, int Strategy>
+__aicore__ inline void KernelFindOrInsertPtr<K, V, S, BLOCK_SIZE, Strategy>::Init(
+    __gm__ Bucket<K, V, S>* __restrict__ buckets, __gm__ int32_t* __restrict__ buckets_size, const uint64_t buckets_num,
+    uint32_t bucket_capacity, const uint32_t dim, __gm__ const K* __restrict__ keys, __gm__ V** __restrict__ value_ptrs,
+    __gm__ S* __restrict__ scores, __gm__ K** __restrict__ key_ptrs, uint64_t n, __gm__ bool* __restrict__ founds,
+    const S global_epoch)
+{
+    // tableHandle_.SetGlobalBuffer((__gm__ int64_t*)(tableHandle));
+    // keys_.SetGlobalBuffer((__gm__ int64_t*)(keys));
+    // values_.SetGlobalBuffer((__gm__ float*)(values));
+    // tableHandleAddr_ = reinterpret_cast<__gm__ int64_t*>(reinterpret_cast<__gm__ uint8_t*>(tableHandle_(0)));
+    // table_.SetGlobalBuffer(reinterpret_cast<__gm__ int8_t*>(*tableHandleAddr_));
+
+    // tableSize_ = tilingData.size;
+    // embeddingDim_ = tilingData.embeddingDim;
+    // filterFreq_ = tilingData.filterFreq;
+    // keyNum_ = tilingData.keyNum;
+    // filterMode_ = tilingData.filterMode;
+    // defaultKey_ = tilingData.defaultKey;
+    // defaultValue_ = tilingData.defaultValue;
+    // defaultKeyOrValue_ = tilingData.defaultKeyOrValue;
+    // filterKeyFlag_ = tilingData.filterKeyFlag;
+    // filterKey_ = tilingData.filterKey;
+    // bucketSize_ = ROUND_UP8(VALUE_OFFSET + embeddingDim_ * FLOAT_TYPR_BYTES);
+
+    // this->blockId_ = GetBlockIdx();
+    // this->blockNums_ = GetBlockNum();
+  
+    Simt::VF_CALL<find_or_insert_ptr_kernel_vf<K,V,S,BLOCK_SIZE,Strategy>>(
+        Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, buckets, buckets_size, buckets_num,
+              bucket_capacity, dim, keys, value_ptrs, scores,
+              key_ptrs, n, founds, global_epoch);
+}
+
+template <typename K, typename V, typename S,
+          uint32_t BLOCK_SIZE, int Strategy>
+__aicore__ inline uint32_t KernelFindOrInsertPtr<K,V,S,BLOCK_SIZE,Strategy>::ROUND_UP8(const uint32_t x) const
+{
+    constexpr uint32_t ROUND_SIZE = 8;
+    if (x % ROUND_SIZE != 0) {
+        return (x / ROUND_SIZE + 1) * ROUND_SIZE;
+    }
+    return x;
+}
+
 template <typename K, typename V, typename S,
           uint32_t BLOCK_SIZE, int Strategy>
 __aicore__ inline void KernelFindOrInsertPtr<K,V,S,BLOCK_SIZE,Strategy>::Process()
 {
-    Simt::VF_CALL<find_or_insert_ptr_kernel_vf<K,V,S,BLOCK_SIZE,Strategy>>(
-        Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, tableSize_, embeddingDim_, bucketSize_, filterFreq_, defaultKey_,
-        defaultValue_, defaultKeyOrValue_, filterKeyFlag_, filterKey_, blockId_, blockNums_, keyNum_, tableHandleAddr_,
-        keys_.GetPhyAddr(0), values_.GetPhyAddr(0), table_.GetPhyAddr(0));
+    // Simt::VF_CALL<find_or_insert_ptr_kernel_vf<K,V,S,BLOCK_SIZE,Strategy>>(
+    //     Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, tableSize_, embeddingDim_, bucketSize_, filterFreq_, defaultKey_,
+    //     defaultValue_, defaultKeyOrValue_, filterKeyFlag_, filterKey_, blockId_, blockNums_, keyNum_, tableHandleAddr_,
+    //     keys_.GetPhyAddr(0), values_.GetPhyAddr(0), table_.GetPhyAddr(0));
 }
 }  // namespace hkv
 }  // namespace npu

@@ -97,7 +97,7 @@ struct Bucket {
   AtomicScore<S>* scores_;
   /// @brief not visible to users
   D* digests_;
-  V* vectors;  // Pinned memory or HBM
+  __gm__ V* vectors;  // Pinned memory or HBM
 
   D* digests(int index) const {
     return digests_ + index;
