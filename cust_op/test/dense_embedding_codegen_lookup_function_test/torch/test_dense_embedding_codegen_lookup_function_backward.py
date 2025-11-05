@@ -259,7 +259,8 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
 @pytest.mark.parametrize("batch_size", [1, 4, 8])
 @pytest.mark.parametrize("max_seq_len", [3, 5, 10, 20])
 @pytest.mark.parametrize("num_tables", [1, 2, 3, 5])
-def test_dense_embedding_codegen_lookup_function_backward(num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables):
+def test_dense_embedding_codegen_lookup_function_backward(num_embeddings, embedding_dim, \
+                                                          batch_size, max_seq_len, num_tables):
     """
     参数化测试反向传播函数
     """
