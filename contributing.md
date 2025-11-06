@@ -2,33 +2,125 @@
 [TOC]
 
 # 开发RecSDK
-## 环境配置
-参考[版本配套](https://gitcode.com/Ascend/RecSDK#%E7%89%88%E6%9C%AC%E9%85%8D%E5%A5%97)章节。
-## 如何Debug
-# 代码架构
-可参考[deepwiki](https://deepwiki.com/SimmerChan/RecSDK)（解析结果未必准确，时效性无法保证，仅供参考）
-TODO：详细的代码目录说明
-# 单元测试
-## Tensorflow
-参考[测试用例](https://gitcode.com/Ascend/RecSDK#%E6%B5%8B%E8%AF%95%E7%94%A8%E4%BE%8B)章节。
-## TorchRec
-# 设计文档
-## 详细设计文档
-TODO：贴链接
-## 如何编写文档
-参照详细设计文档
-# Profiling
-# 开发指南
-## 构建
-参考[源码编译安装](https://gitcode.com/Ascend/RecSDK#%E6%BA%90%E7%A0%81%E7%BC%96%E8%AF%91%E5%AE%89%E8%A3%85)章节。
-## 代码补全、IDE
+请先按深度学习框架分类阅读文档：
+* [TensorFlow](https://gitcode.com/Ascend/RecSDK/blob/develop/README.md)
+* [TorchRec](https://gitcode.com/Ascend/RecSDK/blob/develop/README_TORCH.md)
+
+# 代码提交规范
+## Commit 消息格式
+所有提交必须遵循以下格式：
+```
+<type>(<scope>): <subject>
+
+<body>
+```
+## Type（类型）
+feat: 新功能
+fix: Bug修复
+docs: 文档更新
+style: 代码格式（不影响功能，如空格、格式化等）
+refactor: 重构（既不是 Bug 修复也不是新功能）
+perf: 性能优化
+test: 测试相关
+chore: 构建/工具变更（如依赖更新、构建配置等）
+ci: CI/CD 相关变更
+## Scope（范围，可选）
+指定提交影响的范围，例如：
+- `op`: 算子
+- `emb_table`: 稀疏表相关
+- `docs`: 文档
+- `build`: 构建
+## Subject（主题）
+- 使用祈使句，首字母小写
+- 不超过50个字符
+- 不以句号结尾
+- 描述"做了什么"而不是"做了什么改动"
+## Body（正文，可选）
+- 详细描述变更的原因和方式
+- 说明与之前行为的对比
+- 可以多行，每行不超过 72 个字符
+
+# PullRequest
+## PR 创建流程
+1. **创建特性分支**
+   ```bash
+   git checkout -b feature/your-feature-name
+   # 或
+   git checkout -b fix/issue-number
+   ```
+2. **进行开发**
+   - 编写代码
+   - 添加测试
+   - 更新文档
+   - 确保代码通过本地测试
+3. **提交代码**
+   ```bash
+   git add .
+   git commit -m "[feat] add new feature"
+   ```
+4. **推送到 Fork 仓库**
+   ```bash
+   git push origin feature/your-feature-name
+   ```
+5. **创建 Pull Request**
+   - 访问gitcode仓库页面
+   - 点击"Pull Request"或"合并请求"
+   - 填写PR描述（见PR创建页面模板）
+
+## PR最佳实践
+1. **保持PR小规模**
+   - 一次PR只解决一个问题
+   - 便于评审和理解
+   - 提高合并效率
+   - 建议：单个PR不超过1000行（含测试）代码变更
+2. **及时更新**
+   - 定期同步上游主分支
+   - 及时响应评审意见
+   - 保持 PR 活跃
+3. **清晰描述**
+   - 详细描述变更原因和方式
+   - 提供测试方法
+   - 添加截图或示例（如适用）
+
+## PR评审与合入规则
+### 评审要求
+1. **评审人员要求**
+   - 评审人员必须熟悉相关代码领域
+   - 评审人员不能是PR作者本人
+2. **评审检查项**
+   - ✅ 代码质量和风格
+   - ✅ 功能正确性
+   - ✅ 测试覆盖率（分支60%，行80%）
+   - ✅ 文档完整性
+   - ✅ 性能影响
+   - ✅ 安全性
+   - ✅ 向后兼容性
+3. **CI 检查要求**
+   - ✅ 所有 CI 检查必须通过
+4. **无 Block 评论**
+   - PR不能有任何未解决问题
+### 合入规则
+1. **Squash and Merge**
+   - 将 PR 的所有提交合并为一个提交
+   - 保持主分支历史清晰
+   - 提交消息使用PR标题
+2. **必须满足的条件**
+   - ✅ 至少2位Maintainer或Committer的/lgtm，和1个/approve
+3. **禁止的操作**
+   - ❌ 禁止 Force Push 到主分支
+   - ❌ 禁止合并自己的 PR（必须有他人评审）
+### 合并权限
+- **Maintainer**：可以合并任何PR
+- **Committer**：可以合并任何PR
+- **Contributor**：无合并权限，需要等待Maintainer或Committer合并
+
 # CI说明
 CI检查项目有：
 * 执行Shell：CI内部调用。
 * 执行Shell：CI内部调用。
-* code_check：编码规范、安全编码检查。
+* code_check：编码风格、规范、安全检查。
 * sca：开源合规检查。
-* anti_poison
+* anti_poison：病毒扫描。
 * pr编译构建：构建RecSDK TF v1 wheel包。
 * build_DT_python_common
 * build_DT_python_tf1
@@ -37,18 +129,18 @@ CI检查项目有：
 * add_ons构建：构建算子及插件。
 * torchrec_DT
 * AccCTR_UT
-任意一项失败可以通过详情链接查看具体问题。如果是CI自身故障，请[联系committer](https://gitcode.com/Ascend/community/blob/master/MindSDK/sigs/RecSDK/sig-info.yaml)。
-
+任意一项失败可以通过详情链接查看具体问题。如果是CI自身故障，请[联系committer](https://gitcode.com/Ascend/community/blob/master/MindSDK/sigs/RecSDK/sig-info.yaml)，或通过评论“rebuild”尝试重新构建。
 
 # Special Interest Group
 ## 使命和远景
+
 ## 工作目标和范围
+
 ## 例会
-周期：每1个月举行一次例会，贡献者可通过[x文件]()中的会议链接加入会议
-申报议题：通过会议链接中的Etherpad链接进入共享文档，编辑申报议题。
+周期：每1个月举行一次例会，贡献者可通过[Etherpad链接](https://etherpad-ascend.meeting.osinfra.cn/p/RecSDK)中的会议链接加入会议。
+申报议题：通过[Etherpad链接](https://etherpad-ascend.meeting.osinfra.cn/p/RecSDK)进入共享文档，编辑申报议题。
 参会人员：maintainer、committer、contributor等核心成员，其他对本SIG感兴趣的人员。
 会议内容：讨论遗留问题和进展；当期申报的议题；需求评审、任务和优先级；需求规划和进展（roadmap）；新晋maintainer、committer准入评审。
 文档归档：[归档链接](https://gitcode.com/Ascend/RecSDK/tree/branch_xxx)。
 ## 联系方式
-### 邮箱
-### 微信群
+邮箱：xxx@xxx.com
