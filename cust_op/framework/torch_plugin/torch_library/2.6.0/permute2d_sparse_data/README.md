@@ -27,8 +27,8 @@ torch.ops.mxrec.permute_2D_sparse_data(Tensor permute,
 |  weights | 输入(可选) | Tensor  | fp32       | [weights]                                       | weight的长度等于`lengths.sum()` |
 |  permuted_lengths_sum | 输入(可选) | SymInt  | int        | NA                                              |        (0, std::numeric_limits<int>::max()]      |
 |  permuted_lengths | 输出     | Tensor  | int32/int64   | [ [permuted_lengths], [permuted_lengths], ... ] |                     |
-|  permuted_values | 输出     | Tensor  | int32/int64/fp32   | [permuted_value]                                |                     |
-|  permuted_weights | 输出     | Tensor  |  fp32  | [permuted_weight]                               |       |
+|  permuted_values | 输出     | Tensor  | int32/int64/fp32   | [permuted_values]                               |                     |
+|  permuted_weights | 输出     | Tensor  |  fp32  | [permuted_weights]                              |       |
 
 
 说明：指定permuted_lengths_sum时，permuted_values/permuted_weights长度为permuted_lengths_sum，请用户自行保证数值正确;
