@@ -328,6 +328,31 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
         "int vbeOutputSize) -> Tensor[]");
 }
 
+TORCH_LIBRARY_FRAGMENT(fbgemm, m)
+{
+    m.def("dense_embedding_codegen_lookup_function("
+        "Tensor devWeights, Tensor weightsOffsets, Tensor dOffsets, int totalD, int maxD, "
+        "Tensor hashSizeCumsum, int totalHashSizeBits, Tensor indices,"
+        "Tensor offsets, int poolingMode, Tensor? indiceWeightsOptional,"
+        "Tensor? featureRequiresGrad, int outputDtypeOptional,"
+        "Tensor? bOffsetOptional,"
+        "Tensor? vbeOutputOffsetsFeatureRankOptional, "
+        "Tensor? vbeBOffsetsRankPerFeatureOptional, "
+        "int maxB, int maxBFeatureRank, "
+        "int vbeOutputSize) -> Tensor");
+
+    m.def("dense_embedding_codegen_lookup_function_grad("
+        "Tensor devWeights, Tensor grad, Tensor weightsOffsets, "
+        "Tensor dOffsets, int totalD, int maxD, Tensor hashSizeCumsum,int totalHashSizeBits,"
+        "Tensor indices, Tensor offsets, int poolingMode, Tensor? indiceWeightsOptional, "
+        "Tensor? featureRequiresGrad, int outputDtypeOptional, "
+        "Tensor? bOffsetOptional,"
+        "Tensor? vbeOutputOffsetsFeatureRankOptional, "
+        "Tensor? vbeBOffsetsRankPerFeatureOptional, "
+        "int maxB, int maxBFeatureRank, "
+        "int vbeOutputSize) -> Tensor[]");
+}
+
 // 为NPU设备注册前反向实现，适用于require_grad = false的情况，前反向单独调用
 // NPU设备在pytorch 2.1及以上版本使用的设备名称是PrivateUse1，在2.1以下版本用的是XLA，如果是2.1以下版本PrivateUse1需要改成XLA
 TORCH_LIBRARY_IMPL(fbgemm, PrivateUse1, m)
@@ -344,6 +369,11 @@ TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
 // 给op绑定NPU的自动求导实现，适用于require_grad = true的情况，自动调用反向
 // 如果是pytorch 2.1以下的版本，AutogradPrivateUse1需要改成AutogradXLA
 TORCH_LIBRARY_IMPL(fbgemm, AutogradPrivateUse1, m)
+{
+    m.impl("dense_embedding_codegen_lookup_function", &dense_embedding_codegen_lookup_function_impl_autograd);
+}
+
+TORCH_LIBRARY_IMPL(mxrec, AutogradPrivateUse1, m)
 {
     m.impl("dense_embedding_codegen_lookup_function", &dense_embedding_codegen_lookup_function_impl_autograd);
 }
