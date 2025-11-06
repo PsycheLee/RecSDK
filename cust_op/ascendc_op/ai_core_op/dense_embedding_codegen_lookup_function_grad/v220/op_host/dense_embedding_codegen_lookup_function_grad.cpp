@@ -32,12 +32,12 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
 
     // 获取属性值前进行空指针检查
-    const int32_t* max_D_ptr = attrs->GetInt(1);
+    const int64_t* max_D_ptr = attrs->GetInt(1);
     if (max_D_ptr == nullptr) {
         return ge::GRAPH_FAILED;
     }
     
-    int32_t embed_dim_length = *max_D_ptr;
+    int32_t embed_dim_length = static_cast<int32_t>(*max_D_ptr);
     // 检查除零风险
     if (embed_dim_length == 0) {
         return ge::GRAPH_FAILED;
@@ -173,6 +173,16 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
 static ge::graphStatus InferDataType(gert::InferDataTypeContext *context)
 {
     if (context == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    
+    const gert::RuntimeAttrs* attrs = context->GetAttrs();
+    if (attrs == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    
+    const int64_t* max_D_ptr = attrs->GetInt(1);
+    if (max_D_ptr == nullptr) {
         return ge::GRAPH_FAILED;
     }
     
