@@ -45,7 +45,7 @@ def test_standard_grad_inputs():
     dev_weights, weights_grad, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
     
     # 调用反向算子
-    result = torch.ops.fbgemm.dense_embedding_codegen_lookup_function_grad(
+    result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
         dev_weights=dev_weights,
         grad=weights_grad,
         weights_offsets=weights_offsets,
@@ -81,7 +81,7 @@ def test_empty_tensor_grad_validation():
     # 测试空的weights_grad
     empty_weights_grad = torch.tensor([], dtype=torch.float32, device="cpu")
     with pytest.raises(RuntimeError, match="weightsGrad tensor must be non-empty"):
-        torch.ops.fbgemm.dense_embedding_codegen_lookup_function_grad(
+        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
             dev_weights=dev_weights,
             grad=empty_weights_grad,
             weights_offsets=weights_offsets,
@@ -107,7 +107,7 @@ def test_empty_tensor_grad_validation():
     # 测试空的dev_weights
     empty_dev_weights = torch.tensor([], dtype=torch.float32, device="cpu")
     with pytest.raises(RuntimeError, match="devWeights tensor must be non-empty"):
-        torch.ops.fbgemm.dense_embedding_codegen_lookup_function_grad(
+        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
             dev_weights=empty_dev_weights,
             grad=weights_grad,
             weights_offsets=weights_offsets,
@@ -139,7 +139,7 @@ def test_wrong_dimension_grad_validation():
     # 测试错误的weights_grad维度 (应该是1D，但提供2D)
     wrong_dim_weights_grad = weights_grad.reshape(2, 3)
     with pytest.raises(RuntimeError, match="weightsGrad must be 1D"):
-        torch.ops.fbgemm.dense_embedding_codegen_lookup_function_grad(
+        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
             dev_weights=dev_weights,
             grad=wrong_dim_weights_grad,
             weights_offsets=weights_offsets,
@@ -165,7 +165,7 @@ def test_wrong_dimension_grad_validation():
     # 测试错误的dev_weights维度 (应该是1D，但提供2D)
     wrong_dim_dev_weights = dev_weights.reshape(2, 3)
     with pytest.raises(RuntimeError, match="devWeights must be 1D"):
-        torch.ops.fbgemm.dense_embedding_codegen_lookup_function_grad(
+        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
             dev_weights=wrong_dim_dev_weights,
             grad=weights_grad,
             weights_offsets=weights_offsets,
@@ -197,7 +197,7 @@ def test_wrong_dtype_grad_validation():
     # 测试错误的weights_grad数据类型 (应该是float32，但提供int64)
     wrong_dtype_weights_grad = weights_grad.to(torch.int64)
     with pytest.raises(RuntimeError, match="weightsGrad must be float type"):
-        torch.ops.fbgemm.dense_embedding_codegen_lookup_function_grad(
+        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
             dev_weights=dev_weights,
             grad=wrong_dtype_weights_grad,
             weights_offsets=weights_offsets,
@@ -223,7 +223,7 @@ def test_wrong_dtype_grad_validation():
     # 测试错误的dev_weights数据类型 (应该是float32，但提供int64)
     wrong_dtype_dev_weights = dev_weights.to(torch.int64)
     with pytest.raises(RuntimeError, match="devWeights must be float type"):
-        torch.ops.fbgemm.dense_embedding_codegen_lookup_function_grad(
+        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
             dev_weights=wrong_dtype_dev_weights,
             grad=weights_grad,
             weights_offsets=weights_offsets,
