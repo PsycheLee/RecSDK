@@ -15,7 +15,7 @@ index 1ce33aa..519d9da 100644
              if feature_source and not_in_whitelist(spec["source"], feature_source):
                  continue
 -            X_dict[feature] = inputs[feature].to(self.device)
-+            X_dict[feature] = inputs[feature].to(dtype=torch.float).to(self.device)
++            X_dict[feature] = inputs[feature].to(dtype=torch.float).to(self.device)  # Using fp64 will cause errors in inductor mode.
          return X_dict
  
      def get_labels(self, inputs):
