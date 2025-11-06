@@ -133,7 +133,7 @@ class ModelConverter:
             self,
             model: torch.nn.Module,
             path: str,
-            optimizer_type: Type[Adam, Adagrad, SGD]
+            optimizer_type: Union[Type[Adam], Type[Adagrad], Type[SGD]]
     ):
         """
         读取NPU已保存的模型数据，直接更新到传入的分片后的模型中

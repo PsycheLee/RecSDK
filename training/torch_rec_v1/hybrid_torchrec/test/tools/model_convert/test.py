@@ -258,15 +258,15 @@ class TestModel:
         self.pg_method = "hccl" if device == "npu" else "gloo"
         self.setup(rank=rank, world_size=world_size)
 
-    @staticmethod
     def cpu_golden_loss(
-        embedding_config: List[EmbeddingBagConfig], dataloader: DataLoader[Batch], optim
+            self, embedding_config: List[EmbeddingBagConfig], dataloader: DataLoader[Batch], optim,
+            training: bool = True
     ):
         ebc = EmbeddingBagCollection(device="cpu", tables=embedding_config)
         num_features = sum([c.num_features() for c in embedding_config])
         ebc = Model(ebc, num_features)
         pg = dist.new_group(backend="gloo")
-        model = DDP(ebc, device_ids=None, process_group=pg)
+        model = torchrec.distributed.DistributedModelParallel(ebc, device_ids=None, process_group=pg)
         opt = optim(ebc.parameters(), **OPTIMIZER_PARAM[optim])
         results = []
         batch: Batch
@@ -338,7 +338,6 @@ class TestModel:
     def get_dmp_model(self, embedding_configs, optim, sharding_type):
         rank, world_size = self.rank, self.world_size
         host_gp = dist.new_group(backend="gloo")
-        host_env = ShardingEnv(world_size=world_size, rank=rank, pg=host_gp)
         table_num = len(embedding_configs)
         ebc = EmbeddingBagCollection(device=self.device, tables=embedding_configs)
         num_features = sum([c.num_features() for c in embedding_configs])
@@ -362,13 +361,13 @@ class TestModel:
             constraints=constrains,
         )
         plan = planner.collective_plan(
-            ebc, get_default_sharders(host_env), dist.GroupMember.WORLD
+            ebc, get_default_sharders(), dist.GroupMember.WORLD
         )
         if self.rank == 0:
             logging.debug(plan)
         dmp_model = torchrec.distributed.DistributedModelParallel(
             ebc,
-            sharders=get_default_sharders(host_env),
+            sharders=get_default_sharders(),
             device=torch.device(self.device),
             plan=plan,
         )
@@ -378,13 +377,13 @@ class TestModel:
 params = {
     "world_size": [WORLD_SIZE],
     "table_num": [3],
-    "embedding_dims": [[32, 64, 128]],
+    "embedding_dims": [[32, 64, 16]],
     "num_embeddings": [[40000, 20000, 50000]],
     "pool_type": [torchrec.PoolingType.MEAN],
     "sharding_type": ["row_wise"],
     "lookup_len": [200],
     "device": ["cpu"],
-    "optim": [Adam],
+    "optim": [Adagrad],
 }
 
 

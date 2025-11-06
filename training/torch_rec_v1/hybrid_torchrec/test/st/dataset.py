@@ -87,8 +87,9 @@ class RandomRecDatasetV2(IterableDataset[Batch]):
         self.batch_num = batch_num
         self.rank = rank
         self.save_dataset = save_dataset
-        if not (isinstance(id_repeat_rate, float) and 0.0 <= id_repeat_rate <= 1.0):
-            raise ValueError("param id_repeat_rate is invalid, is must be in range:[0.0, 1.0]")
+        if id_repeat_rate is not None and isinstance(id_repeat_rate, float):
+            if not 0.0 <= id_repeat_rate <= 1.0:
+                raise ValueError("param id_repeat_rate is invalid, is must be in range:[0.0, 1.0]")
         self.id_repeat_rate = id_repeat_rate
         torch.manual_seed(1)
         np.random.seed(42)
