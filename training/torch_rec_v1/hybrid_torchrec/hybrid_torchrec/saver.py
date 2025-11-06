@@ -27,9 +27,8 @@ _MAX_RECURSIVE_TIMES = 500
 _MAX_LOOP_TIMES = 500
 _FLOAT32_BYTES = 4
 _INT64_BYTES = 8
-_SAVE_DIR_MODE = 0o750
-_SAVE_FILE_FLAG = os.O_WRONLY | os.O_CREAT
-_SAVE_FILE_MODE = 0o640
+_OPEN_FILE_FLAG = os.O_WRONLY | os.O_CREAT
+_OPEN_FILE_MODE = 0o640
 _UNSUPPORTED_FILE_MODE_MASK = 0o022
 _READ_FILE_FLAG = os.O_RDONLY
 _HASH_START_INDEX = 0
@@ -43,7 +42,7 @@ _ATTRIBUTE_MIN_LEN = 2
 def write_binary_data(writing_path: Union[str, LiteralString, bytes], file_name: str, data: np.ndarray):
     safe_makedirs(writing_path)
     target_file = os.path.join(writing_path, file_name)
-    with os.fdopen(os.open(target_file, _SAVE_FILE_FLAG, _SAVE_FILE_MODE), "wb") as file:
+    with os.fdopen(os.open(target_file, _OPEN_FILE_FLAG, _OPEN_FILE_MODE), "wb") as file:
         file.write(data.tobytes())
 
 
@@ -66,7 +65,7 @@ def read_binary_data(reading_path: str) -> tuple[list[Any], list[Any]]:
 
 
 def read_attribute_file(target_file: str):
-    with os.fdopen(os.open(target_file, _READ_FILE_FLAG, _SAVE_FILE_MODE), "rb") as fin:
+    with os.fdopen(os.open(target_file, _READ_FILE_FLAG, _OPEN_FILE_MODE), "rb") as fin:
         check_path(target_file)
         attributes = fin.read()
         try:
@@ -79,7 +78,7 @@ def read_attribute_file(target_file: str):
 
 def read_data_file(target_file: str):
     data_type = np.int64 if "/key/" in target_file else np.float32
-    with os.fdopen(os.open(target_file, _READ_FILE_FLAG, _SAVE_FILE_MODE), "rb") as file:
+    with os.fdopen(os.open(target_file, _READ_FILE_FLAG, _OPEN_FILE_MODE), "rb") as file:
         check_path(target_file)
         data_to_restore = np.fromfile(target_file, dtype=data_type)
     logging.debug("read detail data file shape: %s, file: %s", data_to_restore.shape, target_file)
