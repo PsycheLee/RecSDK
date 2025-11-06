@@ -56,7 +56,7 @@ extern "C" __global__ __aicore__ void find_or_insert_ptr_kernel(
 {
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
-    AscendC::printf("buckets %d global_epoch %d", buckets, global_epoch);
+    // AscendC::printf("buckets %d global_epoch %d", buckets, global_epoch); run aicore failed.
 
 
 //     __gm__ Bucket<uint64_t, float, uint64_t>* __restrict__ buckets,
