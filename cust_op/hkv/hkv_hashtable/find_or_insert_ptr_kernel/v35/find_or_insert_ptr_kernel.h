@@ -72,6 +72,12 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void find_or
   uint32_t kv_idx = blockIdx * blockDim.x + tx;
   
   if (kv_idx >= n) return;
+  if (!buckets_gm) return;
+  if (!buckets_size_gm) return;
+  if (!keys_gm) return;
+  if (!value_ptrs_gm) return;
+  if (!key_ptrs_gm) return;
+  if (!founds_gm) return;
 
   __gm__ Bucket<K, V, S>* __restrict__ buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
   __gm__ int32_t* __restrict__ buckets_size = (__gm__ int32_t*)buckets_size_gm;

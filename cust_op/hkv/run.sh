@@ -113,8 +113,8 @@ python3 scripts/gen_data.py
             ./ascendc_kernels_bbit
         fi
     else
-        ./hkv_hashtable_benchmark
-        ./ascendc_kernels_bbit
+        ./hkv_hashtable_benchmark > hkv_run.log
+        ./ascendc_kernels_bbit > addn_run.log
     fi
 )
 # tidy folder by delete log files

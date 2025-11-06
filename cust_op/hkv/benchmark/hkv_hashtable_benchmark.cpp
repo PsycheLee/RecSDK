@@ -95,12 +95,12 @@ float test_one_api_static(const API_Select api,
   V* h_vectors;
   bool* h_found;
 
-  CHECK_ACL(aclrtMallocHost((void**)(&h_keys), key_num_per_op * sizeof(K)));
-  CHECK_ACL(aclrtMallocHost((void**)(&h_scores), key_num_per_op * sizeof(S)));
-  CHECK_ACL(aclrtMallocHost((void**)(&h_vectors), key_num_per_op * sizeof(V) * dim));
-  CHECK_ACL(aclrtMallocHost((void**)(&h_found), key_num_per_op * sizeof(bool)));
+  NPU_CHECK(aclrtMallocHost((void**)(&h_keys), key_num_per_op * sizeof(K)));
+  NPU_CHECK(aclrtMallocHost((void**)(&h_scores), key_num_per_op * sizeof(S)));
+  NPU_CHECK(aclrtMallocHost((void**)(&h_vectors), key_num_per_op * sizeof(V) * dim));
+  NPU_CHECK(aclrtMallocHost((void**)(&h_found), key_num_per_op * sizeof(bool)));
 
-  CHECK_ACL(aclrtMemset(h_vectors, key_num_per_op * sizeof(V) * dim, 0, key_num_per_op * sizeof(V) * dim));
+  NPU_CHECK(aclrtMemset(h_vectors, key_num_per_op * sizeof(V) * dim, 0, key_num_per_op * sizeof(V) * dim));
 
   K* d_keys;
   S* d_scores_real;
@@ -114,28 +114,28 @@ float test_one_api_static(const API_Select api,
   K* d_evict_keys;
   S* d_evict_scores;
 
-  CHECK_ACL(aclrtMalloc((void**)&d_keys, key_num_per_op * sizeof(K), ACL_MEM_MALLOC_HUGE_FIRST));
-  CHECK_ACL(aclrtMalloc((void**)&d_scores_real, key_num_per_op * sizeof(S), ACL_MEM_MALLOC_HUGE_FIRST));
-  CHECK_ACL(aclrtMalloc((void**)&d_vectors, key_num_per_op * sizeof(V) * dim, ACL_MEM_MALLOC_HUGE_FIRST));
-  CHECK_ACL(aclrtMalloc((void**)&d_def_val, key_num_per_op * sizeof(V) * dim, ACL_MEM_MALLOC_HUGE_FIRST));
-  CHECK_ACL(aclrtMalloc((void**)&d_vectors_ptr, key_num_per_op * sizeof(V*), ACL_MEM_MALLOC_HUGE_FIRST));
-  CHECK_ACL(aclrtMalloc((void**)&d_found, key_num_per_op * sizeof(bool), ACL_MEM_MALLOC_HUGE_FIRST));
-  CHECK_ACL(aclrtMalloc((void**)&d_keys_out, key_num_per_op * sizeof(K), ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_keys, key_num_per_op * sizeof(K), ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_scores_real, key_num_per_op * sizeof(S), ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_vectors, key_num_per_op * sizeof(V) * dim, ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_def_val, key_num_per_op * sizeof(V) * dim, ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_vectors_ptr, key_num_per_op * sizeof(V*), ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_found, key_num_per_op * sizeof(bool), ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_keys_out, key_num_per_op * sizeof(K), ACL_MEM_MALLOC_HUGE_FIRST));
 
-  CHECK_ACL(aclrtMalloc((void**)&d_evict_keys, key_num_per_op * sizeof(K), ACL_MEM_MALLOC_HUGE_FIRST));
-  CHECK_ACL(aclrtMalloc((void**)&d_evict_scores, key_num_per_op * sizeof(S), ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_evict_keys, key_num_per_op * sizeof(K), ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_evict_scores, key_num_per_op * sizeof(S), ACL_MEM_MALLOC_HUGE_FIRST));
 
-  CHECK_ACL(aclrtMemset(d_vectors, key_num_per_op * sizeof(V) * dim, 1, key_num_per_op * sizeof(V) * dim));
-  CHECK_ACL(aclrtMemset(d_def_val, key_num_per_op * sizeof(V) * dim, 2, key_num_per_op * sizeof(V) * dim));
-  CHECK_ACL(aclrtMemset(d_vectors_ptr, key_num_per_op * sizeof(V*), 0, key_num_per_op * sizeof(V*)));
-  CHECK_ACL(aclrtMemset(d_found, key_num_per_op * sizeof(bool), 0, key_num_per_op * sizeof(bool)));
+  NPU_CHECK(aclrtMemset(d_vectors, key_num_per_op * sizeof(V) * dim, 1, key_num_per_op * sizeof(V) * dim));
+  NPU_CHECK(aclrtMemset(d_def_val, key_num_per_op * sizeof(V) * dim, 2, key_num_per_op * sizeof(V) * dim));
+  NPU_CHECK(aclrtMemset(d_vectors_ptr, key_num_per_op * sizeof(V*), 0, key_num_per_op * sizeof(V*)));
+  NPU_CHECK(aclrtMemset(d_found, key_num_per_op * sizeof(bool), 0, key_num_per_op * sizeof(bool)));
 
   aclrtStream stream = nullptr;
-  CHECK_ACL(aclrtCreateStream(&stream));
+  NPU_CHECK(aclrtCreateStream(&stream));
 
   constexpr size_t ASCENDC_RESERVED_WORKSPACE = 16 * 1024 * 1024; // 16M预留给AscendC框架
   void* workspace = nullptr;
-  CHECK_ACL(aclrtMalloc((void**)&workspace, ASCENDC_RESERVED_WORKSPACE, ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&workspace, ASCENDC_RESERVED_WORKSPACE, ACL_MEM_MALLOC_HUGE_FIRST));
 
   // Init static table
   void *sampledValues = nullptr;
@@ -151,21 +151,21 @@ float test_one_api_static(const API_Select api,
   uint8_t *h_tableHandle;
   uint8_t *d_tableHandle;
   size_t tableHandleSize = sizeof(HashTableHandle);
-  CHECK_ACL(aclrtMallocHost((void**)&h_tableHandle, tableHandleSize));
-  CHECK_ACL(aclrtMalloc((void**)&d_tableHandle, tableHandleSize, ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMallocHost((void**)&h_tableHandle, tableHandleSize));
+  NPU_CHECK(aclrtMalloc((void**)&d_tableHandle, tableHandleSize, ACL_MEM_MALLOC_HUGE_FIRST));
 
   uint8_t *d_table;
   size_t tableSize = init_tiling.bucketLength * init_tiling.bucketSize * 8;
-  CHECK_ACL(aclrtMalloc((void**)&d_table, tableSize, ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_table, tableSize, ACL_MEM_MALLOC_HUGE_FIRST));
 
   uint8_t *h_tableAddr;
   uint8_t *d_tableAddr;
   size_t tableAddrSize = sizeof(int64_t);
-  CHECK_ACL(aclrtMallocHost((void**)&h_tableAddr, tableAddrSize));
-  CHECK_ACL(aclrtMalloc((void**)&d_tableAddr, tableAddrSize, ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMallocHost((void**)&h_tableAddr, tableAddrSize));
+  NPU_CHECK(aclrtMalloc((void**)&d_tableAddr, tableAddrSize, ACL_MEM_MALLOC_HUGE_FIRST));
 
   *(int64_t*)h_tableAddr = reinterpret_cast<int64_t>(d_table);
-  CHECK_ACL(aclrtMemcpy(d_tableAddr, tableAddrSize, h_tableAddr, tableAddrSize, ACL_MEMCPY_HOST_TO_DEVICE));
+  NPU_CHECK(aclrtMemcpy(d_tableAddr, tableAddrSize, h_tableAddr, tableAddrSize, ACL_MEMCPY_HOST_TO_DEVICE));
 
   HashTableHandle *p_tableHandle = (HashTableHandle*)h_tableHandle;
   p_tableHandle->table_addr = reinterpret_cast<int64_t>(d_tableAddr);
@@ -173,12 +173,12 @@ float test_one_api_static(const API_Select api,
   p_tableHandle->size_all_noexport = 0;
   p_tableHandle->size_filter = 0;
   p_tableHandle->size_filter_noexport = 0;
-  CHECK_ACL(aclrtMemcpy(d_tableHandle, tableHandleSize, h_tableHandle, tableHandleSize, ACL_MEMCPY_HOST_TO_DEVICE));
+  NPU_CHECK(aclrtMemcpy(d_tableHandle, tableHandleSize, h_tableHandle, tableHandleSize, ACL_MEMCPY_HOST_TO_DEVICE));
 
   //ACLRT_LAUNCH_KERNEL(init_embedding_hash_table)(blockDim, stream, d_tableHandle, sampledValues, workspace, &init_tiling);
   extern void init_embedding_hash_table_do(uint32_t blockDim, void *stream, uint8_t *d_tableHandle,void *sampledValues,void* workspace, InitEmbeddingHashTableTilingData *init_tiling);
   init_embedding_hash_table_do(blockDim, stream, d_tableHandle, sampledValues, workspace, &init_tiling);
-  CHECK_ACL(aclrtSynchronizeStream(stream));
+  NPU_CHECK(aclrtSynchronizeStream(stream));
 
   // initialize insert
   uint64_t key_num_init = static_cast<uint64_t>(init_capacity * load_factor);
@@ -194,8 +194,8 @@ float test_one_api_static(const API_Select api,
       global_epoch == loop_num_init - 1 ? key_num_remain : key_num_per_op;
     create_continuous_keys<K, S>(h_keys, h_scores, key_num_cur_insert, start);
     init_value_using_key<K, V>(h_keys, h_vectors, key_num_cur_insert, dim);
-    CHECK_ACL(aclrtMemcpy(d_keys, key_num_cur_insert * sizeof(K), h_keys, key_num_cur_insert * sizeof(K), ACL_MEMCPY_HOST_TO_DEVICE));
-    CHECK_ACL(aclrtMemcpy(d_vectors, key_num_cur_insert * sizeof(V) * dim, h_vectors, key_num_cur_insert * sizeof(V) * dim, ACL_MEMCPY_HOST_TO_DEVICE));
+    NPU_CHECK(aclrtMemcpy(d_keys, key_num_cur_insert * sizeof(K), h_keys, key_num_cur_insert * sizeof(K), ACL_MEMCPY_HOST_TO_DEVICE));
+    NPU_CHECK(aclrtMemcpy(d_vectors, key_num_cur_insert * sizeof(V) * dim, h_vectors, key_num_cur_insert * sizeof(V) * dim, ACL_MEMCPY_HOST_TO_DEVICE));
 
     lookup_or_insert_tiling.size = init_capacity;
     lookup_or_insert_tiling.embeddingDim = dim;
@@ -208,7 +208,7 @@ float test_one_api_static(const API_Select api,
     lookup_or_insert_tiling.filterKey = 0;
     lookup_or_insert_tiling.usedThread = 512;
     ACLRT_LAUNCH_KERNEL(embedding_hash_table_lookup_or_insert)(blockDim, stream, d_tableHandle, d_keys, d_vectors, workspace, &lookup_or_insert_tiling);
-    CHECK_ACL(aclrtSynchronizeStream(stream));
+    NPU_CHECK(aclrtSynchronizeStream(stream));
   
     start += key_num_cur_insert;
   }
@@ -220,7 +220,7 @@ float test_one_api_static(const API_Select api,
     switch (api) {
       case API_Select::find_or_insert: {
         ACLRT_LAUNCH_KERNEL(embedding_hash_table_lookup_or_insert)(blockDim, stream, d_tableHandle, d_keys, d_vectors, workspace, &lookup_or_insert_tiling);
-        CHECK_ACL(aclrtSynchronizeStream(stream));
+        NPU_CHECK(aclrtSynchronizeStream(stream));
         break;
       }
       default: {
@@ -231,7 +231,7 @@ float test_one_api_static(const API_Select api,
   // find key-value
   size_t find_num = key_num_per_op;
   create_keys_for_hitrate<K, S>(h_keys, nullptr, find_num, hitrate, Hit_Mode::last_insert, start, true/*reset*/);
-  CHECK_ACL(aclrtMemcpy(d_keys, find_num * sizeof(K), h_keys, find_num * sizeof(K), ACL_MEMCPY_HOST_TO_DEVICE));
+  NPU_CHECK(aclrtMemcpy(d_keys, find_num * sizeof(K), h_keys, find_num * sizeof(K), ACL_MEMCPY_HOST_TO_DEVICE));
 
   auto timer = benchmark::Timer<double>();
   global_epoch++;
@@ -240,7 +240,7 @@ float test_one_api_static(const API_Select api,
     case API_Select::find_or_insert: {
       timer.start();
       ACLRT_LAUNCH_KERNEL(embedding_hash_table_lookup_or_insert)(blockDim, stream, d_tableHandle, d_keys, d_vectors, workspace, &lookup_or_insert_tiling);
-      CHECK_ACL(aclrtSynchronizeStream(stream));
+      NPU_CHECK(aclrtSynchronizeStream(stream));
       timer.end();
       break;
     }
@@ -249,23 +249,23 @@ float test_one_api_static(const API_Select api,
     }
   }
 
-  CHECK_ACL(aclrtDestroyStream(stream));
+  NPU_CHECK(aclrtDestroyStream(stream));
 
-  CHECK_ACL(aclrtFree(d_keys));
-  CHECK_ACL(aclrtFree(d_scores_real));
-  CHECK_ACL(aclrtFree(d_vectors));
-  CHECK_ACL(aclrtFree(d_def_val));
-  CHECK_ACL(aclrtFree(d_vectors_ptr));
-  CHECK_ACL(aclrtFree(d_found));
-  CHECK_ACL(aclrtFree(d_evict_keys));
-  CHECK_ACL(aclrtFree(d_evict_scores));
+  NPU_CHECK(aclrtFree(d_keys));
+  NPU_CHECK(aclrtFree(d_scores_real));
+  NPU_CHECK(aclrtFree(d_vectors));
+  NPU_CHECK(aclrtFree(d_def_val));
+  NPU_CHECK(aclrtFree(d_vectors_ptr));
+  NPU_CHECK(aclrtFree(d_found));
+  NPU_CHECK(aclrtFree(d_evict_keys));
+  NPU_CHECK(aclrtFree(d_evict_scores));
 
-  CHECK_ACL(aclrtFreeHost(h_keys));
-  CHECK_ACL(aclrtFreeHost(h_scores));
-  CHECK_ACL(aclrtFreeHost(h_vectors))
-  CHECK_ACL(aclrtFreeHost(h_found))
+  NPU_CHECK(aclrtFreeHost(h_keys));
+  NPU_CHECK(aclrtFreeHost(h_scores));
+  NPU_CHECK(aclrtFreeHost(h_vectors));
+  NPU_CHECK(aclrtFreeHost(h_found));
 
-  CHECK_ACL(aclrtSynchronizeDevice());
+  NPU_CHECK(aclrtSynchronizeDevice());
 
   float througput = key_num_per_op / timer.getResult() / (1024 * 1024 *1024.0f);
   return througput;
@@ -708,7 +708,7 @@ void test_main_static_hashtable(std::vector<API_Select>& apis, const size_t dim,
                const bool io_by_cpu = false,
                const std::vector<float> load_factors = {0.50f, 0.75f, 0.99f}) {
   size_t free, total;
-  CHECK_ACL(aclrtGetMemInfo(ACL_HBM_MEM, &free, &total));
+  NPU_CHECK(aclrtGetMemInfo(ACL_HBM_MEM, &free, &total));
 
   if (free / (1 << 30) < hbm4values) {
     std::cout << "free HBM is not enough, ignore current benchmark!"
@@ -721,7 +721,7 @@ void test_main_static_hashtable(std::vector<API_Select>& apis, const size_t dim,
               << " ";
 
     for (auto api : apis) {
-      CHECK_ACL(aclrtSynchronizeDevice());
+      NPU_CHECK(aclrtSynchronizeDevice());
       // There is a sampling of load_factor after several times call to target
       // API. Two consecutive calls can avoid the impact of sampling.
       auto res1 = test_one_api_static(api, dim, init_capacity,
@@ -823,7 +823,7 @@ void test_main(std::vector<API_Select>& apis, const size_t dim,
                const bool io_by_cpu = false,
                const std::vector<float> load_factors = {0.50f, 0.75f, 1.00f}) {
   size_t free, total;
-  CHECK_ACL(aclrtGetMemInfo(ACL_HBM_MEM, &free, &total));
+  NPU_CHECK(aclrtGetMemInfo(ACL_HBM_MEM, &free, &total));
 
   if (free / (1 << 30) < hbm4values) {
     std::cout << "free HBM is not enough, ignore current benchmark!"
@@ -984,107 +984,16 @@ void query_memory()
 {
     size_t free = 0;
     size_t total = 0;
-    CHECK_ACL(aclrtGetMemInfo(ACL_DDR_MEM, &free, &total));
+    NPU_CHECK(aclrtGetMemInfo(ACL_DDR_MEM, &free, &total));
     std::cout << "DDR free memory:" << free / (1 << 30) << " GB, DDR total memory:" << total / (1 << 30) << " GB" << std::endl;
 
-    CHECK_ACL(aclrtGetMemInfo(ACL_HBM_MEM, &free, &total));
+    NPU_CHECK(aclrtGetMemInfo(ACL_HBM_MEM, &free, &total));
     std::cout << "HBM free memory:" << free / (1 << 30) << " GB, HBM total memory:" << total / (1 << 30) << " GB" << std::endl;
 
 }
 
 int32_t main(int32_t argc, char *argv[])
 {
-//     uint32_t blockDim = 8;
-//     size_t inputByteSize = 8 * 2048 * sizeof(uint16_t);
-//     size_t outputByteSize = 8 * 2048 * sizeof(uint16_t);
-
-//     constexpr uint32_t SHAPE_DIM = 2;
-//     struct TensorDesc {
-//         uint32_t dim{SHAPE_DIM};
-//         uint32_t index;
-//         uint64_t shape[SHAPE_DIM] = {8, 2048};
-//     };
-
-//     TensorDesc xDesc;
-//     xDesc.index = 0;
-//     TensorDesc yDesc;
-//     yDesc.index = 1;
-
-//     constexpr uint32_t TENSOR_DESC_NUM = 2;
-//     struct ListTensorDesc {
-//         uint64_t ptrOffset;
-//         TensorDesc tensorDesc[TENSOR_DESC_NUM];
-//         uintptr_t dataPtr[TENSOR_DESC_NUM];
-//     } inputDesc;
-
-// #ifdef ASCENDC_CPU_DEBUG
-//     uint8_t *x = (uint8_t *)AscendC::GmAlloc(inputByteSize);
-//     uint8_t *y = (uint8_t *)AscendC::GmAlloc(inputByteSize);
-//     uint8_t *z = (uint8_t *)AscendC::GmAlloc(outputByteSize);
-
-//     ReadFile("./input/input_x.bin", inputByteSize, x, inputByteSize);
-//     ReadFile("./input/input_y.bin", inputByteSize, y, inputByteSize);
-
-//     inputDesc = {
-//         (1 + (1 + SHAPE_DIM) * TENSOR_DESC_NUM) * sizeof(uint64_t), {xDesc, yDesc}, {(uintptr_t)x, (uintptr_t)y}};
-
-//     AscendC::SetKernelMode(KernelMode::AIV_MODE);
-//     ICPU_RUN_KF(addn_custom, blockDim, (uint8_t *)&inputDesc, z); // use this macro for cpu debug
-
-//     WriteFile("./output/output_z.bin", z, outputByteSize);
-
-//     AscendC::GmFree((void *)x);
-//     AscendC::GmFree((void *)y);
-//     AscendC::GmFree((void *)z);
-// #else
-//     CHECK_ACL(aclInit(nullptr));
-//     int32_t deviceId = 0;
-//     CHECK_ACL(aclrtSetDevice(deviceId));
-//     aclrtStream stream = nullptr;
-//     CHECK_ACL(aclrtCreateStream(&stream));
-
-//     uint8_t *xHost, *yHost, *zHost;
-//     uint8_t *xDevice, *yDevice, *zDevice;
-
-//     CHECK_ACL(aclrtMallocHost((void **)(&xHost), inputByteSize));
-//     CHECK_ACL(aclrtMallocHost((void **)(&yHost), inputByteSize));
-//     CHECK_ACL(aclrtMallocHost((void **)(&zHost), outputByteSize));
-//     CHECK_ACL(aclrtMalloc((void **)&xDevice, inputByteSize, ACL_MEM_MALLOC_HUGE_FIRST));
-//     CHECK_ACL(aclrtMalloc((void **)&yDevice, inputByteSize, ACL_MEM_MALLOC_HUGE_FIRST));
-//     CHECK_ACL(aclrtMalloc((void **)&zDevice, outputByteSize, ACL_MEM_MALLOC_HUGE_FIRST));
-
-//     ReadFile("./input/input_x.bin", inputByteSize, xHost, inputByteSize);
-//     ReadFile("./input/input_y.bin", inputByteSize, yHost, inputByteSize);
-
-//     CHECK_ACL(aclrtMemcpy(xDevice, inputByteSize, xHost, inputByteSize, ACL_MEMCPY_HOST_TO_DEVICE));
-//     CHECK_ACL(aclrtMemcpy(yDevice, inputByteSize, yHost, inputByteSize, ACL_MEMCPY_HOST_TO_DEVICE));
-
-//     inputDesc = {(1 + (1 + SHAPE_DIM) * TENSOR_DESC_NUM) * sizeof(uint64_t),
-//                  {xDesc, yDesc},
-//                  {(uintptr_t)xDevice, (uintptr_t)yDevice}};
-
-//     void *inputDescInDevice = nullptr;
-//     CHECK_ACL(aclrtMalloc((void **)&inputDescInDevice, sizeof(ListTensorDesc), ACL_MEM_MALLOC_HUGE_FIRST));
-//     CHECK_ACL(aclrtMemcpy(inputDescInDevice, sizeof(ListTensorDesc), &inputDesc, sizeof(ListTensorDesc),
-//                           ACL_MEMCPY_HOST_TO_DEVICE));
-
-//     ACLRT_LAUNCH_KERNEL(addn_custom)(blockDim, stream, inputDescInDevice, zDevice);
-//     CHECK_ACL(aclrtSynchronizeStream(stream));
-
-//     CHECK_ACL(aclrtMemcpy(zHost, outputByteSize, zDevice, outputByteSize, ACL_MEMCPY_DEVICE_TO_HOST));
-//     WriteFile("./output/output_z.bin", zHost, outputByteSize);
-
-//     CHECK_ACL(aclrtFree(xDevice));
-//     CHECK_ACL(aclrtFree(yDevice));
-//     CHECK_ACL(aclrtFree(zDevice));
-//     CHECK_ACL(aclrtFreeHost(xHost));
-//     CHECK_ACL(aclrtFreeHost(yHost));
-//     CHECK_ACL(aclrtFreeHost(zHost));
-
-//     CHECK_ACL(aclrtDestroyStream(stream));
-//     CHECK_ACL(aclrtResetDevice(deviceId));
-//     CHECK_ACL(aclFinalize());
-// #endif
     uint32_t blockDim = 8;
     const char* socVersion = SOC_VERSION;
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance(socVersion);
@@ -1092,16 +1001,16 @@ int32_t main(int32_t argc, char *argv[])
     core_num_aiv = blockDim;
     std::cout << "Soc version: " << socVersion << " blockDim(aiv_num): " << blockDim << std::endl;
 
-    CHECK_ACL(aclInit(nullptr));
+    NPU_CHECK(aclInit(nullptr));
     int32_t deviceId = 0;
-    CHECK_ACL(aclrtSetDevice(deviceId));
+    NPU_CHECK(aclrtSetDevice(deviceId));
     std::cout << "aclrtGetSocName:" << aclrtGetSocName() << std::endl;
     query_memory();
 
     benchmark_hkv_hashtable(blockDim);
     // benchmark_static_hashtable(blockDim);
 
-    CHECK_ACL(aclrtResetDevice(deviceId));
-    CHECK_ACL(aclFinalize());
+    NPU_CHECK(aclrtResetDevice(deviceId));
+    NPU_CHECK(aclFinalize());
     return 0;
 }

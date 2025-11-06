@@ -33,21 +33,3 @@ extern "C" __global__ __aicore__ void allocate_bucket_vectors_kernel(GM_ADDR buc
     Simt::VF_CALL<allocate_bucket_vectors_vf<uint64_t, float, uint64_t>>(
         Simt::Dim3{static_cast<uint32_t>(1)}, buckets_gm, index, address_gm);
 }
-
-extern "C" __global__ __aicore__ void allocate_bucket_others_kernel(GM_ADDR buckets_gm,
-                                       size_t total_size_per_bucket,
-                                       size_t num_of_buckets,
-                                       const int start_index, GM_ADDR address,
-                                       const uint32_t reserve_size,
-                                       const size_t bucket_max_size)
-{
-    KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
-
-    Simt::VF_CALL<allocate_bucket_others_vf<uint64_t, float, uint64_t>>(
-        Simt::Dim3{static_cast<uint32_t>(1)}, buckets_gm,
-                                       total_size_per_bucket,
-                                       num_of_buckets,
-                                       start_index, address,
-                                       reserve_size,
-                                       bucket_max_size);
-}
