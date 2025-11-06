@@ -180,7 +180,6 @@ class TestKeyedExtendedJaggedTensor:
         # Create mock JT dict
         jt_dict = {}
         values_list = [torch.tensor([1, 2, 3]), torch.tensor([4, 5, 6, 7])]
-        extra_list = [torch.tensor([1, 1, 2]), torch.tensor([2, 3, 3, 4])]
         lengths_list = [torch.tensor([2, 1]), torch.tensor([2, 2])]
 
         for i, key in enumerate(["feature1", "feature2"]):
