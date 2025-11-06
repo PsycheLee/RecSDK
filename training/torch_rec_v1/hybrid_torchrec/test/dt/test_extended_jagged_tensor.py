@@ -235,33 +235,16 @@ class TestKeyedExtendedJaggedTensor:
         # Mock is_non_strict_exporting to cover lines 265-267
         with patch('hybrid_torchrec.sparse.extended_jagged_tensor.is_non_strict_exporting', 
                    return_value=True):
-            indices = [1, 0]
-            indices_tensor = torch.tensor(indices, dtype=torch.int32)
-            permuted_kejt = kejt_2.permute_extend(
-                indices, indices_tensor, KeyedExtendedJaggedTensor
-            )
-            assert permuted_kejt.keys() == ["feature2", "feature1"]
+            self.permute_extend(kejt_2)
 
-        # # Test permute with torchdynamo compilation path
-        # indices = [1, 0]
-        # indices_tensor = torch.tensor(indices, dtype=torch.int32)
-        
-        # # This should trigger the torchdynamo compilation path
-        # permuted_kejt = kejt_2.permute_extend(
-        #     indices, indices_tensor, KeyedExtendedJaggedTensor
-        # )
-        # assert permuted_kejt.keys() == ["feature2", "feature1"]
+        # Test permute with torchdynamo compilation path
+        self.permute_extend(kejt_2)
 
         # Mock conditions to cover lines 306-329
         with patch('hybrid_torchrec.sparse.extended_jagged_tensor.is_torchdynamo_compiling', 
                    return_value=True), \
              patch('torch.jit.is_scripting', return_value=False):
-            indices = [1, 0]
-            indices_tensor = torch.tensor(indices, dtype=torch.int32)
-            permuted_kejt = kejt_2.permute_extend(
-                indices, indices_tensor, KeyedExtendedJaggedTensor
-            )
-            assert permuted_kejt.keys() == ["feature2", "feature1"]
+            self.permute_extend(kejt_2)
             
         # Test KeyedExtendedJaggedTensor with variable stride configuration
         # Using smaller and more reasonable stride_per_key_per_rank configuration to avoid integer wraparound issues
@@ -288,3 +271,13 @@ class TestKeyedExtendedJaggedTensor:
         )
         assert permuted_kejt.keys() == ["feature2", "feature1"]
         assert permuted_kejt.variable_stride_per_key() == True
+
+    def permute_extend(self, kejt_2):
+        indices = [1, 0]
+        indices_tensor = torch.tensor(indices, dtype=torch.int32)
+        
+        # This should trigger the torchdynamo compilation path
+        permuted_kejt = kejt_2.permute_extend(
+            indices, indices_tensor, KeyedExtendedJaggedTensor
+        )
+        assert permuted_kejt.keys() == ["feature2", "feature1"]
