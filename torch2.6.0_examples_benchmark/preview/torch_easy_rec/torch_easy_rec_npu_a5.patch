@@ -1,5 +1,5 @@
 diff --git a/tzrec/main.py b/tzrec/main.py
-index 9a3b7ad..3b8b000 100644
+index 9a3b7ad..42ad177 100644
 --- a/tzrec/main.py
 +++ b/tzrec/main.py
 @@ -12,9 +12,11 @@
@@ -185,7 +185,7 @@ index 9a3b7ad..3b8b000 100644
      )
  
      kernel = Kernel[KernelProto.Name(model_config.kernel)]
-@@ -257,35 +294,66 @@ def _evaluate(
+@@ -257,35 +294,63 @@ def _evaluate(
      is_rank_zero = int(os.environ.get("RANK", 0)) == 0
      is_local_rank_zero = int(os.environ.get("LOCAL_RANK", 0)) == 0
      model.eval()
@@ -202,8 +202,6 @@ index 9a3b7ad..3b8b000 100644
      iterator = iter(eval_dataloader)
      step_iter = range(eval_config.num_steps) if use_step else itertools.count(0)
  
-+    print(f"lrh_debug step_iter:{step_iter}; os.path.dirname(eval_result_filename):{os.path.dirname(eval_result_filename)}")  
-+    print(f"lrh_debug step_iter:{step_iter}; os.path.dirname(eval_result_filename):{eval_result_filename}")  
 +    model_name = os.path.basename(os.path.dirname(eval_result_filename))
 +    ###############################################
 +    experimental_config = torch_npu.profiler._ExperimentalConfig(
@@ -236,8 +234,8 @@ index 9a3b7ad..3b8b000 100644
 +
 +    prof.start()
 +    #####################################################
-+    
-+    
++
++
      desc_suffix = ""
 -    if global_epoch:
 +    if global_epoch is not None:
@@ -251,7 +249,6 @@ index 9a3b7ad..3b8b000 100644
      if is_local_rank_zero:
          plogger = ProgressLogger(desc=f"Evaluating{desc_suffix}")
 -
-+    
 +    inductor_flag = 'inductor' if os.environ.get('INDUCTOR_FLAG') == '1' else 'eager'
      with torch.no_grad():
          i_step = 0
@@ -259,11 +256,11 @@ index 9a3b7ad..3b8b000 100644
              try:
                  losses, predictions, batch = pipeline.progress(iterator)
 -                _model.update_metric(predictions, batch, losses)
-+                torch.save(predictions["logits"], f"./save_results/{model_name}/predictions_{model_name}_{inductor_flag}_{i_step}.pt")  
++                torch.save(predictions["logits"], f"./save_results/{model_name}/predictions_{model_name}_{inductor_flag}_{i_step}.pt")
                  if (
                      plogger is not None
                      and i_step % eval_config.log_step_count_steps == 0
-@@ -293,22 +361,12 @@ def _evaluate(
+@@ -293,22 +358,12 @@ def _evaluate(
                      plogger.log(i_step)
              except StopIteration:
                  break
@@ -289,7 +286,7 @@ index 9a3b7ad..3b8b000 100644
  
  
  def _log_train(
-@@ -461,9 +519,7 @@ def _train_and_evaluate(
+@@ -461,9 +516,7 @@ def _train_and_evaluate(
      i_epoch = 0
      losses = {}
      for i_epoch in epoch_iter:
@@ -300,7 +297,7 @@ index 9a3b7ad..3b8b000 100644
          if plogger is not None:
              plogger.set_description(f"Training Epoch {i_epoch}")
  
-@@ -527,7 +583,7 @@ def _train_and_evaluate(
+@@ -527,7 +580,7 @@ def _train_and_evaluate(
                  prof.step()
  
          if save_checkpoints_epochs > 0 and i_step > 0:
@@ -309,7 +306,7 @@ index 9a3b7ad..3b8b000 100644
                  last_ckpt_step = i_step
                  checkpoint_util.save_model(
                      os.path.join(model_dir, f"model.ckpt-{i_step}"),
-@@ -608,8 +664,9 @@ def train_and_evaluate(
+@@ -608,8 +661,9 @@ def train_and_evaluate(
          edit_config_json (str, optional): edit pipeline config json str.
      """
      pipeline_config = config_util.load_pipeline_config(pipeline_config_path)
@@ -320,7 +317,7 @@ index 9a3b7ad..3b8b000 100644
      if train_input_path:
          pipeline_config.train_input_path = train_input_path
      if eval_input_path:
-@@ -623,7 +680,7 @@ def train_and_evaluate(
+@@ -623,7 +677,7 @@ def train_and_evaluate(
      device, backend = init_process_group()
      is_rank_zero = int(os.environ.get("RANK", 0)) == 0
      is_local_rank_zero = int(os.environ.get("LOCAL_RANK", 0)) == 0
@@ -329,7 +326,7 @@ index 9a3b7ad..3b8b000 100644
  
      data_config = pipeline_config.data_config
      # Build feature
-@@ -673,55 +730,75 @@ def train_and_evaluate(
+@@ -673,55 +727,75 @@ def train_and_evaluate(
                      "--continue_train)"
                  )
  
@@ -418,7 +415,7 @@ index 9a3b7ad..3b8b000 100644
      )
  
      # use barrier to sync all workers, prevent rank zero save_message and create
-@@ -743,7 +820,7 @@ def train_and_evaluate(
+@@ -743,7 +817,7 @@ def train_and_evaluate(
          eval_dataloader,
          [sparse_lr, dense_lr],
          pipeline_config.model_dir,
@@ -427,7 +424,7 @@ index 9a3b7ad..3b8b000 100644
          eval_config=pipeline_config.eval_config,
          skip_steps=skip_steps,
          ckpt_path=ckpt_path,
-@@ -758,6 +835,9 @@ def evaluate(
+@@ -758,6 +832,9 @@ def evaluate(
      eval_input_path: Optional[str] = None,
      eval_result_filename: str = "eval_result.txt",
  ) -> None:
@@ -437,7 +434,7 @@ index 9a3b7ad..3b8b000 100644
      """Evaluate a EasyRec model.
  
      Args:
-@@ -773,7 +853,8 @@ def evaluate(
+@@ -773,7 +850,8 @@ def evaluate(
      device, backend = init_process_group()
      is_rank_zero = int(os.environ.get("RANK", 0)) == 0
      is_local_rank_zero = int(os.environ.get("LOCAL_RANK", 0)) == 0
@@ -447,7 +444,7 @@ index 9a3b7ad..3b8b000 100644
  
      data_config = pipeline_config.data_config
      # Build feature
-@@ -786,38 +867,89 @@ def evaluate(
+@@ -786,38 +864,80 @@ def evaluate(
          mode=Mode.EVAL,
      )
  
@@ -479,23 +476,21 @@ index 9a3b7ad..3b8b000 100644
 +        else None,
 +        model=model,
      )
-+    
-+    
++
++
 +    sharders = get_default_sharders()
 +    plan = planner.collective_plan(model, sharders, dist.GroupMember.WORLD)
      if is_rank_zero:
          logger.info(str(plan))
  
 -    model = DistributedModelParallel(module=model, device=device, plan=plan)
+-
 +    model = DistributedModelParallel(
 +        module=model, sharders=sharders, device=device, plan=plan
 +    )
-+    
 +    INDUCTOR_FLAG = os.getenv("INDUCTOR_FLAG", "0")
-+
 +    if INDUCTOR_FLAG == "0":
-+        print("go to eager!!")
-+        print("debug save weights start...")
++        print("start eager!!")
 +        state_dict = model.state_dict()
 +        # 将 ShardedTensor 转为普通 Tensor（自动合并）
 +        # 注意：这会把所有分片合并到当前设备（NPU）
@@ -514,31 +509,25 @@ index 9a3b7ad..3b8b000 100644
 +                except:
 +                    # 兼容旧版
 +                    state_dict[key] = state_dict[key].to_local()
-+
 +        # 现在可以安全保存
 +        import torch
 +        torch.save(state_dict, "./save_weights/random_init_weights.pth")
-+        print("debug save weights end...")
-+
 +    model.to(device)
-+
 +    if INDUCTOR_FLAG == "1":
-+        print("go to inductor!!")
++        print("start inductor!!")
 +        # 加载权重
 +        import torch
 +        state_dict = torch.load("./save_weights/random_init_weights.pth", map_location=device)
 +        model.load_state_dict(state_dict)
-+    
++
 +        print("--------------inductor-----------------------")
 +        import torch._dynamo
 +        torch._dynamo.disallow_in_graph(torch.ops.fbgemm.split_embedding_codegen_lookup_sgd_function_pt2)
 +        torch._dynamo.disallow_in_graph(torch.ops.fbgemm.permute_2D_sparse_data_input1D)
 +        torch._dynamo.disallow_in_graph(torch.ops.fbgemm.block_bucketize_sparse_features)
 +        torch._dynamo.disallow_in_graph(torch.ops.fbgemm.get_infos_metadata)
-+        # torch._dynamo.disallow_in_graph(torch.ops.fbgemm.jagged_to_padded_dense)
++        torch._dynamo.disallow_in_graph(torch.ops.fbgemm.jagged_to_padded_dense)
 +        model = torch.compile(model, backend="inductor")
-+    
- 
      global_step = None
 -    if not checkpoint_path:
 -        checkpoint_path, global_step = checkpoint_util.latest_checkpoint(
@@ -551,7 +540,7 @@ index 9a3b7ad..3b8b000 100644
  
      summary_writer = None
      if is_rank_zero:
-@@ -844,7 +976,6 @@ def _script_model(
+@@ -844,7 +964,6 @@ def _script_model(
      save_dir: str,
  ) -> None:
      is_rank_zero = int(os.environ.get("RANK", 0)) == 0
@@ -559,7 +548,7 @@ index 9a3b7ad..3b8b000 100644
      if is_rank_zero:
          if not os.path.exists(save_dir):
              os.makedirs(save_dir)
-@@ -858,29 +989,41 @@ def _script_model(
+@@ -858,29 +977,41 @@ def _script_model(
  
          batch = next(iter(dataloader))
  
@@ -614,7 +603,7 @@ index 9a3b7ad..3b8b000 100644
              result = model(data)
              result_info = {k: (v.size(), v.dtype) for k, v in result.items()}
              logger.info(f"Model Outputs: {result_info}")
-@@ -905,7 +1048,7 @@ def _script_model(
+@@ -905,7 +1036,7 @@ def _script_model(
          with open(os.path.join(save_dir, "fg.json"), "w") as f:
              json.dump(fg_json, f, indent=4)
          with open(os.path.join(save_dir, "model_acc.json"), "w") as f:
@@ -623,7 +612,7 @@ index 9a3b7ad..3b8b000 100644
  
  
  def export(
-@@ -947,12 +1090,11 @@ def export(
+@@ -947,12 +1078,11 @@ def export(
          assets = asset_files.split(",")
  
      data_config = pipeline_config.data_config
@@ -640,7 +629,7 @@ index 9a3b7ad..3b8b000 100644
  
      # Build feature
      features = _create_features(list(pipeline_config.feature_configs), data_config)
-@@ -968,8 +1110,9 @@ def export(
+@@ -968,8 +1098,9 @@ def export(
          pipeline_config.model_config,
          features,
          list(data_config.label_fields),
@@ -651,7 +640,7 @@ index 9a3b7ad..3b8b000 100644
      model = InferWrapper(model)
      init_parameters(model, torch.device("cpu"))
  
-@@ -978,12 +1121,14 @@ def export(
+@@ -978,12 +1109,14 @@ def export(
              pipeline_config.model_dir
          )
      if checkpoint_path:
@@ -668,7 +657,7 @@ index 9a3b7ad..3b8b000 100644
  
              dist.barrier()
              checkpoint_util.restore_model(
-@@ -1057,6 +1202,7 @@ def predict(
+@@ -1057,6 +1190,7 @@ def predict(
      predict_threads: Optional[int] = None,
      writer_type: Optional[str] = None,
      edit_config_json: Optional[str] = None,
@@ -676,7 +665,7 @@ index 9a3b7ad..3b8b000 100644
  ) -> None:
      """Evaluate a EasyRec model.
  
-@@ -1075,6 +1221,7 @@ def predict(
+@@ -1075,6 +1209,7 @@ def predict(
          writer_type (int, optional): data writer type, default will be same as
              dataset_type in data_config.
          edit_config_json (str, optional): edit pipeline config json str.
@@ -684,7 +673,7 @@ index 9a3b7ad..3b8b000 100644
      """
      reserved_cols: Optional[List[str]] = None
      output_cols: Optional[List[str]] = None
-@@ -1089,10 +1236,13 @@ def predict(
+@@ -1089,10 +1224,13 @@ def predict(
      if batch_size:
          pipeline_config.data_config.batch_size = batch_size
  
@@ -701,7 +690,7 @@ index 9a3b7ad..3b8b000 100644
          pipeline_config.data_config.batch_size = min(
              pipeline_config.data_config.batch_size, max_batch_size
          )
-@@ -1100,6 +1250,10 @@ def predict(
+@@ -1100,6 +1238,10 @@ def predict(
              "using new batch_size: %s in trt predict",
              pipeline_config.data_config.batch_size,
          )
@@ -712,7 +701,7 @@ index 9a3b7ad..3b8b000 100644
  
      if dataset_type:
          pipeline_config.data_config.dataset_type = getattr(DatasetType, dataset_type)
-@@ -1138,14 +1292,21 @@ def predict(
+@@ -1138,14 +1280,21 @@ def predict(
          quota_name=data_config.odps_data_quota_name,
      )
  
@@ -742,7 +731,7 @@ index 9a3b7ad..3b8b000 100644
  
      if is_local_rank_zero:
          plogger = ProgressLogger(desc="Predicting", miniters=10)
-@@ -1174,10 +1335,12 @@ def predict(
+@@ -1174,10 +1323,12 @@ def predict(
      def _forward(batch: Batch) -> Tuple[Dict[str, torch.Tensor], RecordBatchTensor]:
          with torch.no_grad():
              parsed_inputs = batch.to_dict(sparse_dtype=torch.int64)
@@ -759,7 +748,7 @@ index 9a3b7ad..3b8b000 100644
                  predictions = model(parsed_inputs)
              else:
                  predictions = model(parsed_inputs, device)
-@@ -1246,6 +1409,8 @@ def predict(
+@@ -1246,6 +1397,8 @@ def predict(
              if is_profiling:
                  prof.step()
              i_step += 1
