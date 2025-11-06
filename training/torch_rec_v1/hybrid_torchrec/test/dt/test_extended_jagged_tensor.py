@@ -17,6 +17,7 @@ from unittest.mock import patch
 import torch
 import pytest
 
+from torchrec.sparse.jagged_tensor import JaggedTensor
 from hybrid_torchrec.sparse.extended_jagged_tensor import (
     ExtendedJaggedTensor,
     KeyedExtendedJaggedTensor,
@@ -176,9 +177,6 @@ class TestKeyedExtendedJaggedTensor:
         assert split_result[0].extra is not None
         assert split_result[1].extra is not None
         
-        # Test _construct_from_jt_dict method
-        from torchrec.sparse.jagged_tensor import JaggedTensor
-
         # Create mock JT dict
         jt_dict = {}
         values_list = [torch.tensor([1, 2, 3]), torch.tensor([4, 5, 6, 7])]
@@ -193,24 +191,15 @@ class TestKeyedExtendedJaggedTensor:
             jt_dict[key] = jt
 
         # Test _construct_from_jt_dict with proper arguments and correct parameter order
-        constructed_kejt = KeyedExtendedJaggedTensor._construct_from_jt_dict(
-            kejt_basic, jt_dict, KeyedExtendedJaggedTensor, lambda x: x.values()
-        )
-        assert constructed_kejt.keys() == ["feature1", "feature2"]
+        self.construct_from_jt_dict(kejt_basic, jt_dict)
         
         # Mock conditions to cover lines 271-273
         with patch('hybrid_torchrec.sparse.extended_jagged_tensor.is_non_strict_exporting',
                    return_value=True):
-            constructed_kejt = KeyedExtendedJaggedTensor._construct_from_jt_dict(
-                kejt, jt_dict, KeyedExtendedJaggedTensor, lambda x: x.values()
-            )
-            assert constructed_kejt.keys() == ["feature1", "feature2"]
+            self.construct_from_jt_dict(kejt, jt_dict)
 
         # Test regular path (lines 274-290)
-        constructed_kejt = KeyedExtendedJaggedTensor._construct_from_jt_dict(
-            kejt, jt_dict, KeyedExtendedJaggedTensor, lambda x: x.values()
-        )
-        assert constructed_kejt.keys() == ["feature1", "feature2"]
+        self.construct_from_jt_dict(kejt, jt_dict)
         
         # Test permute with indices tensor for extra field processing
         indices = [2, 0, 1]  # Reorder features
@@ -271,6 +260,12 @@ class TestKeyedExtendedJaggedTensor:
         )
         assert permuted_kejt.keys() == ["feature2", "feature1"]
         assert permuted_kejt.variable_stride_per_key() == True
+
+    def construct_from_jt_dict(self, kejt_basic, jt_dict):
+        constructed_kejt = KeyedExtendedJaggedTensor._construct_from_jt_dict(
+            kejt_basic, jt_dict, KeyedExtendedJaggedTensor, lambda x: x.values()
+        )
+        assert constructed_kejt.keys() == ["feature1", "feature2"]
 
     def permute_extend(self, kejt_2):
         indices = [1, 0]
