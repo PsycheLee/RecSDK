@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -33,15 +33,7 @@ from mxrec.python.config.config import (
 )
 
 
-_MAX_TOML_PATH_LEN = 1024
-
-
 def init(toml_path: str):
-    if len(toml_path) < 1 or len(toml_path) > _MAX_TOML_PATH_LEN:
-        raise ValueError(
-            f"the length of toml path must be between [1, {_MAX_TOML_PATH_LEN}]"
-        )
-
     # Toml parser init.
     _parser_init(toml_path)
 

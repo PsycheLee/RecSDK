@@ -99,6 +99,6 @@ def file_safe_check(
     max_size: int = ValidatorParams.FILE_MAX_SIZE.value,
 ):
     validator = FileValidator(name, path)
-    validator.check_not_soft_link().check_file_size(min_size, max_size).check_file_mode(
+    validator.check_string_length().check_not_soft_link().check_file_size(min_size, max_size).check_file_mode(
         unsupported_mode
     ).check_user_group().check()

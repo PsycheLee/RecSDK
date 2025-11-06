@@ -28,6 +28,9 @@ from rec_sdk_common.constants.constants import EnvOptionCommon, LogLevel, FilePa
 from rec_sdk_common.log.log import LoggingProxy
 
 
+_MAX_FILE_PATH_LEN = 4096
+
+
 class Validator:
     """
     A validator to check the input parameters
@@ -719,8 +722,8 @@ class DirectoryValidator(StringValidator):
 class FileValidator(StringValidator):
     """Check if file is valid."""
 
-    def __init__(self, name: str, value: str):
-        super(FileValidator, self).__init__(name, value)
+    def __init__(self, name: str, value: str, max_len: int = _MAX_FILE_PATH_LEN, min_len: int = 1):
+        super(FileValidator, self).__init__(name, value, max_len=max_len, min_len=min_len)
         self.register_checker(
             lambda: isinstance(self.value, str), "parameter value type is not str"
         )
