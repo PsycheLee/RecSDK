@@ -45,7 +45,7 @@ class HCCLMGMTTest(unittest.TestCase):
         "rec_sdk_common.communication.hccl.hccl_mgmt._determine_ranktable_format",
         return_value=False
     )
-    def test_get_rank_info_with_ranktable_when_attribute_error(self):
+    def test_get_rank_info_with_ranktable_when_attribute_error(self, mock_determine):
         with patch(
             "builtins.open",
             mock_open(
@@ -81,7 +81,7 @@ class HCCLMGMTTest(unittest.TestCase):
         "rec_sdk_common.communication.hccl.hccl_mgmt._determine_ranktable_format",
         return_value=False
     )
-    def test_get_rank_info_with_ranktable_when_value_error(self):
+    def test_get_rank_info_with_ranktable_when_value_error(self, mock_determine):
         with patch(
             "builtins.open",
             mock_open(
