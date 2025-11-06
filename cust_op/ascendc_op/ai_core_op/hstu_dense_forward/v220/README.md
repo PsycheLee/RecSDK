@@ -33,7 +33,7 @@
 1. 计算公式
 
 $$
-output = Matmul(Mask(Silu(Matmul(q, k_{}^{T}) + bias) * siluScale), v)
+HSTU(q, k, v, mask, bias, siluScale) = (Silu(qk_{}^{T} + bias) \times siluScale \times mask)v
 $$
 
 2. 数据格式

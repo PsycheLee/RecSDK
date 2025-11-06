@@ -30,11 +30,12 @@
 ## 算子实现原理
 
 1. 计算公式:
-    $$score = Mask(Silu(matmul(Q, K)) * siluScale)$$
-    $$outputScore = matmul(score, V)$$
-    $$outputTs = matmul(Mask(timestampBias), V)$$
-    $$outputPos = matmul(Mask(positionBias), V)$$
-    $$output = cat([outputScore, outputTs, outputPos], -1)$$
+    $$
+    HSTU\_FUXI(q, k, v, timestampBias, positionBias, mask, siluScale) =
+    $$
+    $$
+        cat([(Silu(qk_{}^{T} + bias) \times siluScale \times mask)v, (timestampBias \times mask)v, (positionBias \times mask)v], -1)
+    $$
 
 2. 数据格式
 
@@ -54,7 +55,7 @@
 4. 计算逻辑
 
 ```python
-def gloden_op_exec(q, k, v, ts_bias, pos_bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type):
+def hstu_fuxi(q, k, v, ts_bias, pos_bias, mask, mask_type, max_seq_len, silu_scale, enable_bias, data_type):
     batch, seq_len, num_head, dim = q.shape
 
     q = q.permute(0, 2, 1, 3)
