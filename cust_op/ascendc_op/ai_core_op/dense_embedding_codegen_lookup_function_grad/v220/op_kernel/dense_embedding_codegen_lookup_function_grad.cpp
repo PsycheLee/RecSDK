@@ -262,30 +262,25 @@ public:
             AscendC::DataCopyExtParams ub2gm_datacopy_params;
             ub2gm_datacopy_params.blockCount = rows;
             ub2gm_datacopy_params.blockLen = cols * sizeof(float32_t);
-            ub2gm_datacopy_params.srcStride = (src_offset - cols) * sizeof(float32_t);
+            ub2gm_datacopy_params.srcStride = (src_offset - cols) / aligned_block;
             ub2gm_datacopy_params.dstStride = (dst_offset - cols) * sizeof(float32_t);
-            DataCopyExt(dst_tensor, src_tensor, ub2gm_datacopy_params);
+            ub2gm_datacopy_params.rsv = 0;
+            DataCopyPad(dst_tensor, src_tensor, ub2gm_datacopy_params);
         }
     }
 
-    // 定义输入输出全局张量
+private:
+    TPipe pipe;
+    TQue<QuePosition::VECIN, 1> inQueueWeightsGrad, inQueueIndices, inQueueWeightsOffset, inQueueOffsets;
+    TQue<QuePosition::VECOUT, 1> outQueue;
+
+    GlobalTensor<T> indicesGlobal;
     GlobalTensor<T> weightsOffsetsGlobal;
     GlobalTensor<T> offsetsGlobal;
-    GlobalTensor<T> indicesGlobal;
     GlobalTensor<float32_t> weightsGradGlobal;
     GlobalTensor<float32_t> outGlobal;
 
-    // 定义队列
-    TPipe pipe;
-    TQue<QuePosition::VECIN, 1> inQueueWeightsGrad;
-    TQue<QuePosition::VECIN, 1> inQueueIndices;
-    TQue<QuePosition::VECIN, 1> inQueueWeightsOffset;
-    TQue<QuePosition::VECIN, 1> inQueueOffsets;
-    TQue<QuePosition::VECOUT, 1> outQueue;
-
-    // 定义变量
-    int32_t blockIdx;
-
+    int32_t blockIdx = 0;
     int32_t formerCoreNum;
     int32_t formerCoreLength;
     int32_t formerTileNum;
@@ -298,10 +293,15 @@ public:
     int32_t tailLastTileLength;
 
     int32_t weightsOffsetsLength;
-    int32_t batchSize;
     int32_t embedDimLength;
+    int32_t batchSize;
     int32_t indicesAllLength;
     int32_t devWeightsLength;
+
+    int32_t tileNum;
+    int32_t tileLength;
+    int32_t lastTileLength;
+    int32_t indicesCoreOffset;
     int32_t intBlockDim;
     int32_t alignedEmbedDimLength;
 };

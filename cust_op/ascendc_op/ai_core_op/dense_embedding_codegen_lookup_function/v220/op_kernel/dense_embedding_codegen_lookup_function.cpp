@@ -183,8 +183,7 @@ private:
             }
         }
 
-        // 减少同步范围，提高性能
-        // PipeBarrier<PIPE_ALL>();
+        PipeBarrier<PIPE_ALL>();
         LocalTensor<T> indicesLocal = inQueueIndices.DeQue<T>();
         LocalTensor<float32_t> outLocal = outQueue.AllocTensor<float32_t>();
 
@@ -272,30 +271,25 @@ private:
             AscendC::DataCopyExtParams ub2gm_datacopy_params;
             ub2gm_datacopy_params.blockCount = rows;
             ub2gm_datacopy_params.blockLen = cols * sizeof(float32_t);
-            ub2gm_datacopy_params.srcStride = (src_offset - cols) * sizeof(float32_t);
+            ub2gm_datacopy_params.srcStride = (src_offset - cols) / aligned_block;
             ub2gm_datacopy_params.dstStride = (dst_offset - cols) * sizeof(float32_t);
-            DataCopyExt(dst_tensor, src_tensor, ub2gm_datacopy_params);
+            ub2gm_datacopy_params.rsv = 0;
+            DataCopyPad(dst_tensor, src_tensor, ub2gm_datacopy_params);
         }
     }
 
-    // 定义输入输出全局张量
-    GlobalTensor<float32_t> devWeightsGlobal;
-    GlobalTensor<T> weightsOffsetsGlobal;
-    GlobalTensor<T> offsetsGlobal;
-    GlobalTensor<T> indicesGlobal;
-    GlobalTensor<float32_t> outGlobal;
-
-    // 定义队列
+private:
     TPipe pipe;
-    TQue<QuePosition::VECIN, 1> inQueueDevWeights;
-    TQue<QuePosition::VECIN, 1> inQueueIndices;
-    TQue<QuePosition::VECIN, 1> inQueueWeightsOffset;
-    TQue<QuePosition::VECIN, 1> inQueueOffsets;
+    TQue<QuePosition::VECIN, 1> inQueueDevWeights, inQueueIndices, inQueueWeightsOffset, inQueueOffsets;
     TQue<QuePosition::VECOUT, 1> outQueue;
 
-    // 定义变量
-    int32_t blockIdx;
+    GlobalTensor<T> indicesGlobal;
+    GlobalTensor<T> weightsOffsetsGlobal;
+    GlobalTensor<T> offsetsGlobal;
+    GlobalTensor<float32_t> devWeightsGlobal;
+    GlobalTensor<float32_t> outGlobal;
 
+    int32_t blockIdx = 0;
     int32_t formerCoreNum;
     int32_t formerCoreLength;
     int32_t formerTileNum;
