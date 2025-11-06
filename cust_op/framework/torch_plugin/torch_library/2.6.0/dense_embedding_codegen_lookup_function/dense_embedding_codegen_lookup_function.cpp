@@ -35,7 +35,7 @@ void validate_dense_embedding_codegen_lookup_function_inputs(
     check_tensor_non_empty(offsets, "offsets");
 
     // 检查张量维度
-    check_tensor_dim(devWeights, 2, "devWeights");
+    check_tensor_dim(devWeights, 1, "devWeights");
     check_tensor_dim(weightsOffsets, 1, "weightsOffsets");
     check_tensor_dim(dOffsets, 1, "dOffsets");
     check_tensor_dim(hashSizeCumsum, 1, "hashSizeCumsum");
@@ -56,8 +56,8 @@ void validate_dense_embedding_codegen_lookup_function_inputs(
                "offsets must be int or long type");
 
     // 检查维度大小
-    TORCH_CHECK(devWeights.size(0) > 0 && devWeights.size(1) > 0, 
-               "devWeights dimensions must be greater than 0");
+    TORCH_CHECK(devWeights.size(0) > 0, 
+               "devWeights size must be greater than 0");
     TORCH_CHECK(weightsOffsets.size(0) > 0, "weightsOffsets size must be greater than 0");
     TORCH_CHECK(dOffsets.size(0) > 0, "dOffsets size must be greater than 0");
     TORCH_CHECK(hashSizeCumsum.size(0) > 0, "hashSizeCumsum size must be greater than 0");
@@ -98,8 +98,8 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
     check_tensor_non_empty(offsets, "offsets");
 
     // 检查张量维度
-    check_tensor_dim(devWeights, 2, "devWeights");
-    check_tensor_dim(weightsGrad, 2, "weightsGrad");
+    check_tensor_dim(devWeights, 1, "devWeights");
+    check_tensor_dim(weightsGrad, 1, "weightsGrad");
     check_tensor_dim(weightsOffsets, 1, "weightsOffsets");
     check_tensor_dim(dOffsets, 1, "dOffsets");
     check_tensor_dim(hashSizeCumsum, 1, "hashSizeCumsum");
@@ -121,10 +121,10 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
                "offsets must be int or long type");
 
     // 检查维度大小
-    TORCH_CHECK(devWeights.size(0) > 0 && devWeights.size(1) > 0, 
-               "devWeights dimensions must be greater than 0");
-    TORCH_CHECK(weightsGrad.size(0) > 0 && weightsGrad.size(1) > 0, 
-               "weightsGrad dimensions must be greater than 0");
+    TORCH_CHECK(devWeights.size(0) > 0, 
+               "devWeights size must be greater than 0");
+    TORCH_CHECK(weightsGrad.size(0) > 0, 
+               "weightsGrad size must be greater than 0");
     TORCH_CHECK(weightsOffsets.size(0) > 0, "weightsOffsets size must be greater than 0");
     TORCH_CHECK(dOffsets.size(0) > 0, "dOffsets size must be greater than 0");
     TORCH_CHECK(hashSizeCumsum.size(0) > 0, "hashSizeCumsum size must be greater than 0");
