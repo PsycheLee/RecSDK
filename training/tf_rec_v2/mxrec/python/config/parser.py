@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -33,10 +33,6 @@ class TomlParser:
         self._comm_node_info = None
         self._log_level = None
         self._use_ranktable = None
-        self._use_fusion_op = None
-        self._use_lccl_all2all_op = None
-        self._fusion_op_type = None
-        self._all2all_op_type = None
 
         self._parse_config()
 
@@ -56,22 +52,6 @@ class TomlParser:
     def use_ranktable(self) -> Optional[bool]:
         return self._use_ranktable
 
-    @property
-    def use_fusion_op(self) -> Optional[bool]:
-        return self._use_fusion_op
-
-    @property
-    def use_lccl_all2all_op(self) -> Optional[bool]:
-        return self._use_lccl_all2all_op
-
-    @property
-    def fusion_op_type(self) -> Optional[str]:
-        return self._fusion_op_type
-
-    @property
-    def all2all_op_type(self) -> Optional[str]:
-        return self._all2all_op_type
-
     @config.setter
     def config(self, config: Optional[dict]):
         self._config = config
@@ -87,22 +67,6 @@ class TomlParser:
     @use_ranktable.setter
     def use_ranktable(self, use_ranktable: bool):
         self._use_ranktable = use_ranktable
-
-    @use_fusion_op.setter
-    def use_fusion_op(self, use_fusion_op: bool):
-        self._use_fusion_op = use_fusion_op
-
-    @use_lccl_all2all_op.setter
-    def use_lccl_all2all_op(self, use_lccl_all2all_op: bool):
-        self._use_lccl_all2all_op = use_lccl_all2all_op
-
-    @fusion_op_type.setter
-    def fusion_op_type(self, fusion_op_type: str):
-        self._fusion_op_type = fusion_op_type
-
-    @all2all_op_type.setter
-    def all2all_op_type(self, all2all_op_type: str):
-        self._all2all_op_type = all2all_op_type
 
     @classmethod
     def get_instance(cls) -> "TomlParser":
