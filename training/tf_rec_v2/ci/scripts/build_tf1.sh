@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -50,6 +50,7 @@ function collect_files() {
   chmod u+x librec
 
   touch "${code_path}"/librec/__init__.py
+  chmod 640 "${code_path}"/librec/__init__.py
   cp "${PROJECT_ROOT_DIR}"/build/mxrec/core/host/*.so "${code_path}"/librec || echo "Warning: No files in mxrec directory"
   cp "${PROJECT_ROOT_DIR}"/build/mxrec/core/device/framework/*.so "${code_path}"/librec || echo "Warning: No files in dir"
 }
