@@ -130,7 +130,7 @@ def gloden_op_exec(q, k, v, ts_bias, pos_bias, mask, mask_type, max_seq_len, sil
 | v | 输入| float16 | [B, S, N, D] | 同q | 同q |
 | timestamp_bias | 输入(可选) | float16 | B,S,S | 同q | S为模型最大的序列长度max_seq_len，不使用时传入None |
 | position_bias | 可选输入 | float16 | B,S,S | 同q | S为模型最大的序列长度max_seq_len，不使用时传入None |
-| mask | 输入 | float16 | B,1,S,S | 同q | 掩码，当前仅支持normal格式，S为模型最大的序列长度max_seq_len |
+| mask | 输入 | float16 | B,1,S,S | 同q | 掩码，当前仅支持normal格式，S为模型最大的序列长度max_seq_len，mask为基于下三角的自定义，需要用户基于下三角自定义传入 |
 | maskType | 输入(属性) | int | N/A | 3:使用用户自定义mask，此时mask输入需要用户定义并传入 |  |
 | max_seq_len | 输入(属性) | int | N/A | 表示模型最大序列长度 |
 | siluScale | 输入(属性) | float | N/A | 支持用户传入自定义siluScale，不传入时默认值为1/S， S为等长的序列长度|

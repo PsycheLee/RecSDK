@@ -107,7 +107,7 @@ def hstu_dense_forward(q_np, k_np, v_np, rel_attn_bias_np, invalid_attn_mask_np)
 |  q | 输入 | float16 | [B, S, N, D] | B∈[1, 2048]<br>S∈[128, 4096]且是128的倍数<br>N∈[1, 8]<br>D∈[16, 128]且是16的倍数 | B:batch_size,表征批处理大小<br>S:seq_len,表征序列长度<br>N:head_num,表征头个数<br>D:head_dim,表征维度 |
 |  k | 输入 | float16 | [B, S, N, D] | 同q | 同q |
 |  v | 输入 | float16 | [B, S, N, D] | 同q | 同q |
-|  mask | 输入 | float16 | [B, 1, S, S] | NA | S为模型最大序列长度max_seq_len |
+|  mask | 输入 | float16 | [B, 1, S, S] | NA | S为模型最大序列长度max_seq_len，mask为基于下三角的自定义，需要用户基于下三角自定义传入 |
 |  attn_bias | 输入(可选) | float16 | [B, N, S, S] | NA | S为模型最大序列长度max_seq_len<br>不使用attn_bias时传入None |
 |  maskType | 输入(属性) | int | NA | 3：使用自定义mask，此时mask需要用户定义并传入 | NA |
 |  max_seq_len | 输入(属性) | int | NA | [128, 4096]且为128的倍数 | 表示模型最大序列长度 |
