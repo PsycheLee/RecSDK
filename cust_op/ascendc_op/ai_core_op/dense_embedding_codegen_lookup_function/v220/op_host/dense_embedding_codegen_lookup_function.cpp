@@ -9,26 +9,63 @@ static const int64_t INT64_BYTES = 8;
 static const int64_t INT32_BYTES = 4;
 static const int64_t FLOAT32_BYTES = 4;
 static const int32_t DATA_COPY_PAD_MAX_LEN = 4064;
+// 魔鬼数字2048表示预留的UB空间大小，用于存储临时变量和对齐空间
+static const int32_t RESERVED_UB_SIZE = 2048;
+// 32字节是Ascend AI Core的基本处理单元大小
+static const int32_t BASIC_PROCESS_UNIT_SIZE = 32;
 }
 
 namespace optiling {
 static ge::graphStatus TilingFunc(gert::TilingContext *context)
 {
+    // 添加空指针检查
+    const gert::RuntimeAttrs* attrs = context->GetAttrs();
+    if (attrs == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    
     DenseEmbeddingCodegenLookupFunctionTilingData tiling;
     const auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     int32_t aivNum = ascendcPlatform.GetCoreNumAiv();
     uint64_t ubSize = 0;
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
 
-    int32_t embed_dim_length = *context->GetAttrs()->GetInt(1);
+    // 获取属性值前进行空指针检查
+    const int32_t* max_D_ptr = attrs->GetInt(1);
+    if (max_D_ptr == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    
+    int32_t embed_dim_length = *max_D_ptr;
+    // 检查除零风险
+    if (embed_dim_length == 0) {
+        return ge::GRAPH_FAILED;
+    }
+    
+    // 检查维度数量是否符合预期
+    if (context->GetInputShape(0)->GetStorageShape().GetDimNum() <= 0) {
+        return ge::GRAPH_FAILED;
+    }
+    
     int32_t dev_weights_length = context->GetInputShape(0)->GetStorageShape().GetDim(0) / embed_dim_length;
     int32_t weights_offsets_length = context->GetInputShape(1)->GetStorageShape().GetDim(0);
     int32_t indices_length = context->GetInputShape(4)->GetStorageShape().GetDim(0);
     int32_t offsets_length = context->GetInputShape(5)->GetStorageShape().GetDim(0);
+    
+    // 检查除零风险
+    if (weights_offsets_length == 0) {
+        return ge::GRAPH_FAILED;
+    }
+    
     int32_t batch_size = (offsets_length - 1) / weights_offsets_length;
     auto indices_dataType = context->GetInputDesc(4)->GetDataType();
     int32_t alignedEmbedDimLength = (embed_dim_length + BLOCK_SIZE / FLOAT32_BYTES - 1) / (BLOCK_SIZE / FLOAT32_BYTES) *
         (BLOCK_SIZE / FLOAT32_BYTES);
+    
+    // 检查除零风险
+    if (alignedEmbedDimLength == 0) {
+        return ge::GRAPH_FAILED;
+    }
 
     int32_t formerCoreNum = 0;
     int32_t formerCoreLength = 0;
@@ -43,12 +80,13 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     int32_t tailLastTileLength = 0;
 
     context->SetTilingKey(0);
+    // 使用具名常量替换魔鬼数字
     int32_t tileLength = (ubSize - alignedEmbedDimLength * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES -
-        offsets_length * INT64_BYTES - 2048) /
+        offsets_length * INT64_BYTES - RESERVED_UB_SIZE) /
         (alignedEmbedDimLength * FLOAT32_BYTES + INT64_BYTES);
     if (indices_dataType == ge::DT_INT32) {
         tileLength = (ubSize - alignedEmbedDimLength * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES -
-            offsets_length * INT32_BYTES - 2048) /
+            offsets_length * INT32_BYTES - RESERVED_UB_SIZE) /
             (alignedEmbedDimLength * FLOAT32_BYTES + INT32_BYTES);
         context->SetTilingKey(1);
     }
@@ -118,9 +156,33 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
 namespace ge {
 static ge::graphStatus InferShape(gert::InferShapeContext *context)
 {
+    // 添加空指针检查
+    if (context == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    
     const gert::Shape *input_shape_indices = context->GetInputShape(4);
-    int32_t max_D = *context->GetAttrs()->GetInt(1);
+    if (input_shape_indices == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    
+    // 添加空指针检查
+    const gert::RuntimeAttrs* attrs = context->GetAttrs();
+    if (attrs == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    
+    const int32_t* max_D_ptr = attrs->GetInt(1);
+    if (max_D_ptr == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    
+    int32_t max_D = *max_D_ptr;
     gert::Shape *output_shape = context->GetOutputShape(0);
+    if (output_shape == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    
     output_shape->SetDimNum(2);
     output_shape->SetDim(0, input_shape_indices->GetDim(0));
     output_shape->SetDim(1, max_D);
@@ -129,6 +191,10 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
 
 static ge::graphStatus InferDataType(gert::InferDataTypeContext *context)
 {
+    if (context == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    
     auto data_type = context->GetInputDataType(0);
     context->SetOutputDataType(0, data_type);
     return GRAPH_SUCCESS;
@@ -210,6 +276,8 @@ public:
 
         this->AICore().SetTiling(optiling::TilingFunc);
         this->AICore().AddConfig("ascend910b");
+        // 添加对ascend910_93的支持
+        this->AICore().AddConfig("ascend910_93");
     }
 };
 

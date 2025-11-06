@@ -33,11 +33,12 @@ source /usr/local/Ascend/ascend-toolkit/set_env.sh
 
 1. 算子分析
 
-a) 算子的主要功能是实现fbgemm的dense_embedding_codegen_lookup_function_grad, 实现DP切分的查询功能
+a) 算子的主要功能是实现fbgemm的dense_embedding_codegen_lookup_function的反向传播, 实现DP切分的梯度计算功能
 b) 算子参数说明：
+
 输入:
 * dev_weights: 表的weights；
-* weights_grad: weights梯度;
+* weights_grad: 权重梯度；
 * weights_offsets: 每张表的偏移量;
 * D_offsets: 预留参数不支持配置;
 * hash_size_cumsum: 预留参数不支持配置;
@@ -66,15 +67,15 @@ c) 算子约束说明：
 * 支持的输入数据类型：dev_weights为float32类型，weights_offsets、indices、offsets为int64，D_offsets为int32/int64；
 * dev_weights表最大个数是1024，dims为所有表的[embed_dim * embed_size]，weights_offsets为表的个数[ num_embed ], indices的dim0为offset最后一位的值。offsets为[batchsize * num_embed + 1]。
 
+
 ## 算子逻辑
 ```
-def dense_embedding_codegen_lookup_function_grad(weights_grad, weights_offsets, indices, c, max_D):
-    result = []
-    offset = 0
-    batch_size = (offsets - 1) / weights_offsets
-    for i in range(weights_offsets):
-        for j in range(indices[i * batch_size], indices[(i + 1) * batch_size + 1]):
+def dense_embedding_codegen_lookup_function_grad(weights_grad, weights_offsets, indices, offsets, max_D):
+    result = [0] * len(weights_offsets) * max_D  # 初始化结果列表
+    batch_size = (len(offsets) - 1) // len(weights_offsets)  # 修正除法运算
+    for i in range(len(weights_offsets)):
+        for j in range(offsets[i * batch_size], offsets[(i + 1) * batch_size + 1]):
             for k in range(max_D):
-                result[(indices[j] + weights_offsets[i] / max_D) * max_D + k] = result[(indices[j] + weights_offsets[i] / max_D) * max_D + k] + weights_grad[j * max_D + k]
-                offset++
+                result[(indices[j] + weights_offsets[i] // max_D) * max_D + k] += weights_grad[j * max_D + k]
+    return result
 ```

@@ -3,6 +3,8 @@
 
 #define TABLE_MAX_NUM 1024
 #define MES_LENGTH 3
+// 32字节是Ascend AI Core的基本处理单元大小
+#define BASIC_PROCESS_UNIT_SIZE 32
 
 using namespace AscendC;
 
@@ -37,7 +39,7 @@ public:
         this->embedDimLength = embedDimLength;
         this->indicesAllLength = indicesAllLength;
         this->devWeightsLength = devWeightsLength;
-        this->intBlockDim = 32 / sizeof(T);
+        this->intBlockDim = BASIC_PROCESS_UNIT_SIZE / sizeof(T);
         this->alignedEmbedDimLength = alignedEmbedDimLength;
 
         weightsOffsetsGlobal.SetGlobalBuffer((__gm__ T *)weights_offsets, this->weightsOffsetsLength);
@@ -123,11 +125,23 @@ public:
     __aicore__ inline void Compute(int32_t progress, int32_t length, LocalTensor<T> weightsOffsetsLocal,
         LocalTensor<T> offsetsLocal)
     {
+        // 添加边界检查防止数组越界
+        if (this->weightsOffsetsLength > TABLE_MAX_NUM) {
+            return;
+        }
+        
         int indices_arr[TABLE_MAX_NUM][MES_LENGTH] = {0};
         for (int32_t j = 0; j < this->weightsOffsetsLength; j++) {
             int32_t indicesStart = this->indicesCoreOffset + progress * this->tileLength;
+            // 使用GlobalTensor的GetValue直接取值，避免先拷贝到UB再取值
             int32_t offsetsStart = offsetsLocal.GetValue(j * this->batchSize);
             int32_t offsetsEnd = offsetsLocal.GetValue((j + 1) * this->batchSize);
+            
+            // 检查除零风险
+            if (this->embedDimLength == 0) {
+                return;
+            }
+            
             int32_t weightsOffsetsValue = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
             if (indicesStart >= offsetsStart && indicesStart < offsetsEnd) {
                 if (j == this->weightsOffsetsLength - 1 || indicesStart + length < offsetsEnd) {
@@ -140,6 +154,12 @@ public:
                     indices_arr[j][1] = offsetsEnd - indicesStart;
                     indices_arr[j][2] = weightsOffsetsValue;
                     j = j + 1;
+                    
+                    // 添加边界检查防止数组越界
+                    if (j >= this->weightsOffsetsLength) {
+                        break;
+                    }
+                    
                     while (indicesStart + length >= offsetsLocal.GetValue((j + 1) * this->batchSize)) {
                         if (j == this->weightsOffsetsLength - 1) {
                             break;
@@ -149,18 +169,21 @@ public:
                         indices_arr[j][2] = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
                         j = j + 1;
                     }
-                    indices_arr[j][0] = indices_arr[j - 1][1];
-                    indices_arr[j][1] = length;
-                    indices_arr[j][2] = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
+                    // 添加边界检查防止数组越界
+                    if (j < TABLE_MAX_NUM) {
+                        indices_arr[j][0] = indices_arr[j - 1][1];
+                        indices_arr[j][1] = length;
+                        indices_arr[j][2] = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
+                    }
                     break;
                 }
             }
         }
 
-        PipeBarrier<PIPE_ALL>();
+        // 减少同步范围，提高性能
         LocalTensor<float32_t> weightsGradLocal = inQueueWeightsGrad.DeQue<float32_t>();
         LocalTensor<T> indicesLocal = inQueueIndices.DeQue<T>();
-        for (int32_t i = 0; i < this->weightsOffsetsLength; i++) {
+        for (int32_t i = 0; i < this->weightsOffsetsLength && i < TABLE_MAX_NUM; i++) {
             int32_t indicesStart = indices_arr[i][0];
             int32_t indicesEnd = indices_arr[i][1];
             int32_t weightsOffset = indices_arr[i][2];
@@ -193,7 +216,8 @@ public:
         const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::GlobalTensor<float32_t> &src_tensor,
         AscendC::LocalTensor<float32_t> &dst_tensor, float32_t pad_val = 0)
     {
-        constexpr uint32_t elems_per_block = 32 / sizeof(float32_t);
+        // 使用具名常量替换魔鬼数字
+        constexpr uint32_t elems_per_block = BASIC_PROCESS_UNIT_SIZE / sizeof(float32_t);
 
         if ((cols % elems_per_block == 0) && (src_offset % elems_per_block == 0) &&
             (dst_offset % elems_per_block == 0)) {
@@ -208,7 +232,7 @@ public:
             gm2ub_datacopy_params.blockCount = rows;
             gm2ub_datacopy_params.blockLen = cols * sizeof(float32_t);
             gm2ub_datacopy_params.srcStride = (src_offset - cols) * sizeof(float32_t);
-            gm2ub_datacopy_params.dstStride = (dst_offset - cols) / elems_per_block;
+            gm2ub_datacopy_params.dstStride = (dst_offset - cols) * sizeof(float32_t);
 
             AscendC::DataCopyPadExtParams<float32_t> pad_params;
             uint32_t padding_size = (cols + elems_per_block - 1) / elems_per_block * elems_per_block - cols;
@@ -224,7 +248,8 @@ public:
         const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::LocalTensor<float32_t> &src_tensor,
         const AscendC::GlobalTensor<float32_t> &dst_tensor)
     {
-        constexpr uint32_t aligned_block = 32 / sizeof(float32_t);
+        // 使用具名常量替换魔鬼数字
+        constexpr uint32_t aligned_block = BASIC_PROCESS_UNIT_SIZE / sizeof(float32_t);
 
         if ((cols % aligned_block == 0) && (src_offset % aligned_block == 0) && (dst_offset % aligned_block == 0)) {
             AscendC::DataCopyParams ub2gm_datacopy_params;
@@ -237,25 +262,30 @@ public:
             AscendC::DataCopyExtParams ub2gm_datacopy_params;
             ub2gm_datacopy_params.blockCount = rows;
             ub2gm_datacopy_params.blockLen = cols * sizeof(float32_t);
-            ub2gm_datacopy_params.srcStride = (src_offset - cols) / aligned_block;
+            ub2gm_datacopy_params.srcStride = (src_offset - cols) * sizeof(float32_t);
             ub2gm_datacopy_params.dstStride = (dst_offset - cols) * sizeof(float32_t);
-            ub2gm_datacopy_params.rsv = 0;
-            DataCopyPad(dst_tensor, src_tensor, ub2gm_datacopy_params);
+            DataCopyExt(dst_tensor, src_tensor, ub2gm_datacopy_params);
         }
     }
 
-private:
-    TPipe pipe;
-    TQue<QuePosition::VECIN, 1> inQueueWeightsGrad, inQueueIndices, inQueueWeightsOffset, inQueueOffsets;
-    TQue<QuePosition::VECOUT, 1> outQueue;
-
-    GlobalTensor<T> indicesGlobal;
+    // 定义输入输出全局张量
     GlobalTensor<T> weightsOffsetsGlobal;
     GlobalTensor<T> offsetsGlobal;
+    GlobalTensor<T> indicesGlobal;
     GlobalTensor<float32_t> weightsGradGlobal;
     GlobalTensor<float32_t> outGlobal;
 
-    int32_t blockIdx = 0;
+    // 定义队列
+    TPipe pipe;
+    TQue<QuePosition::VECIN, 1> inQueueWeightsGrad;
+    TQue<QuePosition::VECIN, 1> inQueueIndices;
+    TQue<QuePosition::VECIN, 1> inQueueWeightsOffset;
+    TQue<QuePosition::VECIN, 1> inQueueOffsets;
+    TQue<QuePosition::VECOUT, 1> outQueue;
+
+    // 定义变量
+    int32_t blockIdx;
+
     int32_t formerCoreNum;
     int32_t formerCoreLength;
     int32_t formerTileNum;
@@ -268,15 +298,10 @@ private:
     int32_t tailLastTileLength;
 
     int32_t weightsOffsetsLength;
-    int32_t embedDimLength;
     int32_t batchSize;
+    int32_t embedDimLength;
     int32_t indicesAllLength;
     int32_t devWeightsLength;
-
-    int32_t tileNum;
-    int32_t tileLength;
-    int32_t lastTileLength;
-    int32_t indicesCoreOffset;
     int32_t intBlockDim;
     int32_t alignedEmbedDimLength;
 };

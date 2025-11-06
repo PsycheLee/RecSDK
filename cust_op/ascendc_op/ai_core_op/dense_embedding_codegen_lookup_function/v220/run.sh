@@ -22,17 +22,26 @@ parent_dir=$(dirname "$msopgen_path")
 export PATH=$parent_dir:$PATH
 
 ai_core="ai_core-Ascend910B1"
+# 添加参数白名单校验，防止命令注入
 if [ "$#" -eq 1 ]; then
-    ai_core=$1
+    case "$1" in
+        "ai_core-Ascend910B1"|"ai_core-Ascend910ProA"|"ai_core-Ascend910ProB"|"ai_core-Ascend910A"|"ai_core-Ascend910B"|"ai_core-Ascend910_93")
+            ai_core="$1"
+            ;;
+        *)
+            echo "Unsupported ai_core type: $1"
+            exit 1
+            ;;
+    esac
 fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./dense_embedding_codegen_lookup_function
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i dense_embedding_codegen_lookup_function.json -f tf -c ${ai_core} -lan cpp -out ./dense_embedding_codegen_lookup_function -m 0 -op DenseEmbeddingCodegenLookupFunction
+python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i dense_embedding_codegen_lookup_function.json -f tf -c "${ai_core}" -lan cpp -out ./dense_embedding_codegen_lookup_function -m 0 -op DenseEmbeddingCodegenLookupFunction
 rm -rf dense_embedding_codegen_lookup_function/op_kernel/*.h
 rm -rf dense_embedding_codegen_lookup_function/op_kernel/*.cpp
-rm -rf dense_embedding_codegen_lookup_function/host/*.h
-rm -rf dense_embedding_codegen_lookup_function/host/*.cpp
+rm -rf dense_embedding_codegen_lookup_function/op_host/*.h
+rm -rf dense_embedding_codegen_lookup_function/op_host/*.cpp
 cp -rf op_kernel dense_embedding_codegen_lookup_function/
 cp -rf op_host dense_embedding_codegen_lookup_function/
 
@@ -69,5 +78,11 @@ sed -i "${line2}s/OP_PROTO_LIB/OP_PROTO_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
 
 bash build.sh
 
-# # 安装编译成功的算子包
-bash ./build_out/custom_opp*.run
+# # 安装编译成功的算子包，使用具体文件名而非通配符
+custom_opp_file=$(ls ./build_out/custom_opp*.run 2>/dev/null | head -n 1)
+if [ -n "$custom_opp_file" ]; then
+    bash "$custom_opp_file"
+else
+    echo "No custom_opp*.run file found in build_out directory"
+    exit 1
+fi
