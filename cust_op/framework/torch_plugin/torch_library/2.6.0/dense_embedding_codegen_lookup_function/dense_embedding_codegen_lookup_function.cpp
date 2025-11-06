@@ -11,10 +11,140 @@
 #include <torch/library.h>
 
 #include "../common/pytorch_npu_helper.hpp"
+#include "../common/common_utils.h"
 using torch::autograd::AutogradContext;
 using torch::autograd::Function;
 using tensor_list = std::vector<at::Tensor>;
 using namespace at;
+
+// 校验dense_embedding_codegen_lookup_function算子的输入参数
+void validate_dense_embedding_codegen_lookup_function_inputs(
+    const at::Tensor &devWeights,
+    const at::Tensor &weightsOffsets, 
+    const at::Tensor &dOffsets, 
+    const at::Tensor &hashSizeCumsum, 
+    const at::Tensor &indices,
+    const at::Tensor &offsets)
+{
+    // 检查张量是否非空
+    check_tensor_non_empty(devWeights, "devWeights");
+    check_tensor_non_empty(weightsOffsets, "weightsOffsets");
+    check_tensor_non_empty(dOffsets, "dOffsets");
+    check_tensor_non_empty(hashSizeCumsum, "hashSizeCumsum");
+    check_tensor_non_empty(indices, "indices");
+    check_tensor_non_empty(offsets, "offsets");
+
+    // 检查张量维度
+    check_tensor_dim(devWeights, 2, "devWeights");
+    check_tensor_dim(weightsOffsets, 1, "weightsOffsets");
+    check_tensor_dim(dOffsets, 1, "dOffsets");
+    check_tensor_dim(hashSizeCumsum, 1, "hashSizeCumsum");
+    check_tensor_dim(indices, 1, "indices");
+    check_tensor_dim(offsets, 1, "offsets");
+
+    // 检查数据类型
+    TORCH_CHECK(devWeights.dtype() == at::kFloat, "devWeights must be float type");
+    TORCH_CHECK(weightsOffsets.dtype() == at::kLong || weightsOffsets.dtype() == at::kInt, 
+               "weightsOffsets must be int or long type");
+    TORCH_CHECK(dOffsets.dtype() == at::kLong || dOffsets.dtype() == at::kInt, 
+               "dOffsets must be int or long type");
+    TORCH_CHECK(hashSizeCumsum.dtype() == at::kLong || hashSizeCumsum.dtype() == at::kInt, 
+               "hashSizeCumsum must be int or long type");
+    TORCH_CHECK(indices.dtype() == at::kLong || indices.dtype() == at::kInt, 
+               "indices must be int or long type");
+    TORCH_CHECK(offsets.dtype() == at::kLong || offsets.dtype() == at::kInt, 
+               "offsets must be int or long type");
+
+    // 检查维度大小
+    TORCH_CHECK(devWeights.size(0) > 0 && devWeights.size(1) > 0, 
+               "devWeights dimensions must be greater than 0");
+    TORCH_CHECK(weightsOffsets.size(0) > 0, "weightsOffsets size must be greater than 0");
+    TORCH_CHECK(dOffsets.size(0) > 0, "dOffsets size must be greater than 0");
+    TORCH_CHECK(hashSizeCumsum.size(0) > 0, "hashSizeCumsum size must be greater than 0");
+    TORCH_CHECK(indices.size(0) > 0, "indices size must be greater than 0");
+    TORCH_CHECK(offsets.size(0) > 0, "offsets size must be greater than 0");
+
+    // 检查offsets的最后一个元素是否与indices的大小匹配
+    auto offsets_last = offsets[-1].item<int64_t>();
+    TORCH_CHECK(offsets_last == indices.size(0), 
+               "offsets last element must match indices size, but got ", offsets_last, " vs ", indices.size(0));
+
+    // 检查设备一致性
+    auto base_device = devWeights.device();
+    TORCH_CHECK(weightsOffsets.device() == base_device, "weightsOffsets device mismatch");
+    TORCH_CHECK(dOffsets.device() == base_device, "dOffsets device mismatch");
+    TORCH_CHECK(hashSizeCumsum.device() == base_device, "hashSizeCumsum device mismatch");
+    TORCH_CHECK(indices.device() == base_device, "indices device mismatch");
+    TORCH_CHECK(offsets.device() == base_device, "offsets device mismatch");
+}
+
+// 校验dense_embedding_codegen_lookup_function_grad算子的输入参数
+void validate_dense_embedding_codegen_lookup_function_grad_inputs(
+    const at::Tensor &devWeights,
+    const at::Tensor &weightsGrad,
+    const at::Tensor &weightsOffsets, 
+    const at::Tensor &dOffsets, 
+    const at::Tensor &hashSizeCumsum, 
+    const at::Tensor &indices,
+    const at::Tensor &offsets)
+{
+    // 检查张量是否非空
+    check_tensor_non_empty(devWeights, "devWeights");
+    check_tensor_non_empty(weightsGrad, "weightsGrad");
+    check_tensor_non_empty(weightsOffsets, "weightsOffsets");
+    check_tensor_non_empty(dOffsets, "dOffsets");
+    check_tensor_non_empty(hashSizeCumsum, "hashSizeCumsum");
+    check_tensor_non_empty(indices, "indices");
+    check_tensor_non_empty(offsets, "offsets");
+
+    // 检查张量维度
+    check_tensor_dim(devWeights, 2, "devWeights");
+    check_tensor_dim(weightsGrad, 2, "weightsGrad");
+    check_tensor_dim(weightsOffsets, 1, "weightsOffsets");
+    check_tensor_dim(dOffsets, 1, "dOffsets");
+    check_tensor_dim(hashSizeCumsum, 1, "hashSizeCumsum");
+    check_tensor_dim(indices, 1, "indices");
+    check_tensor_dim(offsets, 1, "offsets");
+
+    // 检查数据类型
+    TORCH_CHECK(devWeights.dtype() == at::kFloat, "devWeights must be float type");
+    TORCH_CHECK(weightsGrad.dtype() == at::kFloat, "weightsGrad must be float type");
+    TORCH_CHECK(weightsOffsets.dtype() == at::kLong || weightsOffsets.dtype() == at::kInt, 
+               "weightsOffsets must be int or long type");
+    TORCH_CHECK(dOffsets.dtype() == at::kLong || dOffsets.dtype() == at::kInt, 
+               "dOffsets must be int or long type");
+    TORCH_CHECK(hashSizeCumsum.dtype() == at::kLong || hashSizeCumsum.dtype() == at::kInt, 
+               "hashSizeCumsum must be int or long type");
+    TORCH_CHECK(indices.dtype() == at::kLong || indices.dtype() == at::kInt, 
+               "indices must be int or long type");
+    TORCH_CHECK(offsets.dtype() == at::kLong || offsets.dtype() == at::kInt, 
+               "offsets must be int or long type");
+
+    // 检查维度大小
+    TORCH_CHECK(devWeights.size(0) > 0 && devWeights.size(1) > 0, 
+               "devWeights dimensions must be greater than 0");
+    TORCH_CHECK(weightsGrad.size(0) > 0 && weightsGrad.size(1) > 0, 
+               "weightsGrad dimensions must be greater than 0");
+    TORCH_CHECK(weightsOffsets.size(0) > 0, "weightsOffsets size must be greater than 0");
+    TORCH_CHECK(dOffsets.size(0) > 0, "dOffsets size must be greater than 0");
+    TORCH_CHECK(hashSizeCumsum.size(0) > 0, "hashSizeCumsum size must be greater than 0");
+    TORCH_CHECK(indices.size(0) > 0, "indices size must be greater than 0");
+    TORCH_CHECK(offsets.size(0) > 0, "offsets size must be greater than 0");
+
+    // 检查offsets的最后一个元素是否与indices的大小匹配
+    auto offsets_last = offsets[-1].item<int64_t>();
+    TORCH_CHECK(offsets_last == indices.size(0), 
+               "offsets last element must match indices size, but got ", offsets_last, " vs ", indices.size(0));
+
+    // 检查设备一致性
+    auto base_device = devWeights.device();
+    TORCH_CHECK(weightsGrad.device() == base_device, "weightsGrad device mismatch");
+    TORCH_CHECK(weightsOffsets.device() == base_device, "weightsOffsets device mismatch");
+    TORCH_CHECK(dOffsets.device() == base_device, "dOffsets device mismatch");
+    TORCH_CHECK(hashSizeCumsum.device() == base_device, "hashSizeCumsum device mismatch");
+    TORCH_CHECK(indices.device() == base_device, "indices device mismatch");
+    TORCH_CHECK(offsets.device() == base_device, "offsets device mismatch");
+}
 
 // 为NPU设备注册前向实现
 at::Tensor dense_embedding_codegen_lookup_function_impl_npu(const at::Tensor &devWeights,
@@ -27,6 +157,10 @@ at::Tensor dense_embedding_codegen_lookup_function_impl_npu(const at::Tensor &de
     const std::optional<at::Tensor> &vbeBOffsetsRankPerFeatureOptional, const int64_t maxB,
     const int64_t maxBFeatureRank, const int64_t vbeOutputSize)
 {
+    // 输入参数校验
+    validate_dense_embedding_codegen_lookup_function_inputs(devWeights, weightsOffsets, dOffsets, 
+                                                          hashSizeCumsum, indices, offsets);
+
     auto devWeightsCon = devWeights.contiguous();
     auto weightsOffsetsCon = weightsOffsets.contiguous();
     auto dOffsetsCon = dOffsets.contiguous().to(at::kLong);
@@ -59,6 +193,10 @@ tensor_list dense_embedding_codegen_lookup_function_grad_impl_npu(const at::Tens
     const std::optional<at::Tensor> &vbeBOffsetsRankPerFeatureOptional, const int64_t maxB,
     const int64_t maxBFeatureRank, const int64_t vbeOutputSize)
 {
+    // 输入参数校验
+    validate_dense_embedding_codegen_lookup_function_grad_inputs(devWeights, weightsGrad, weightsOffsets, 
+                                                               dOffsets, hashSizeCumsum, indices, offsets);
+
     auto devWeightsCon = devWeights.contiguous();
     auto weightsGradCon = weightsGrad.contiguous();
     auto weightsOffsetsCon = weightsOffsets.contiguous();
