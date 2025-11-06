@@ -18,8 +18,11 @@
 import pytest
 
 import mxrec
-from rec_sdk_common.log.log import LoggingProxy as logger
 from mxrec.python.config.parser import TomlParser
+
+
+def _mock_get_device_id():
+    return 0
 
 
 class TestInit:
@@ -28,17 +31,22 @@ class TestInit:
     @staticmethod
     def teardown_method():
         TomlParser._instance = None
-        logger._instance = None
 
     @staticmethod
-    def test_ok():
+    def test_ok(monkeypatch):
+        monkeypatch.setattr(
+            "mxrec.python.initializer.initializer.get_device_id", _mock_get_device_id
+        )
         try:
             mxrec.init("./ut_test.toml")
         except Exception as e:
             pytest.fail(f"unexpected exception raised: {e}")
 
     @staticmethod
-    def test_init_twice_err():
+    def test_init_twice_err(monkeypatch):
+        monkeypatch.setattr(
+            "mxrec.python.initializer.initializer.get_device_id", _mock_get_device_id
+        )
         with pytest.raises(RuntimeError) as excinfo:
             mxrec.init("./ut_test.toml")
             mxrec.init("./ut_test.toml")
