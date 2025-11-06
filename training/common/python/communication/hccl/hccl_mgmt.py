@@ -25,34 +25,30 @@ from rec_sdk_common.validator.safe_checker import class_safe_check, int_safe_che
 
 def _get_chip_name():
     import common_binding
-    chipName = common_binding.get_chip_name(0)
-    return chipName
+    chip_name = common_binding.get_chip_name(0)
+    return chip_name
 
 
 def _determine_ranktable_format() -> bool:
     chip_name = _get_chip_name()
-
-    is_new_chip = chip_name in ["910_9589", "910_9579", "910_950z", "910_9581",
-                                "910_957b", "910_957d", "910_958a", "910_958b",
-                                "910_9599"]
-
+    is_new_chip = chip_name.startswith("910_95")
     return is_new_chip
 
 
 def _parse_new_ranktable_format(rank_list: list) -> Dict[int, int]:
     rank_to_device_dict = {}
     for infos in rank_list:
-        if RankTableInfo.LOCAL_ID.value not in infos:
-            raise AttributeError("lack of attribute local_id")
-        local_id = infos.get(RankTableInfo.LOCAL_ID.value)
-        int_safe_check("local_id", local_id, min_value=0, max_value=CommParams.MAX_LOCAL_ID.value)
+        if RankTableInfo.DEVICE_ID.value not in infos:
+            raise AttributeError("lack of attribute device_id")
+        device_id = infos.get(RankTableInfo.DEVICE_ID.value)
+        int_safe_check("device_id", device_id, min_value=0, max_value=CommParams.MAX_DEVICE_ID.value)
 
         if RankTableInfo.RANK_ID.value not in infos:
             raise AttributeError("lack of attribute rank_id")
         rank_id = infos.get(RankTableInfo.RANK_ID.value)
         int_safe_check("rank_id", rank_id, min_value=0, max_value=CommParams.MAX_RANK_ID.value)
 
-        rank_to_device_dict[rank_id] = local_id
+        rank_to_device_dict[rank_id] = device_id
 
     return rank_to_device_dict
 

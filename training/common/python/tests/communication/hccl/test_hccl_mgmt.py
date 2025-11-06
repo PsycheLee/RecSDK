@@ -43,7 +43,7 @@ class HCCLMGMTTest(unittest.TestCase):
 
     @mock.patch(
         "rec_sdk_common.communication.hccl.hccl_mgmt._determine_ranktable_format",
-        return_value=False,
+        return_value=False
     )
     def test_get_rank_info_with_ranktable_when_attribute_error(self, mock_determine):
         with patch(
@@ -79,7 +79,7 @@ class HCCLMGMTTest(unittest.TestCase):
 
     @mock.patch(
         "rec_sdk_common.communication.hccl.hccl_mgmt._determine_ranktable_format",
-        return_value=False,
+        return_value=False
     )
     def test_get_rank_info_with_ranktable_when_value_error(self, mock_determine):
         with patch(
