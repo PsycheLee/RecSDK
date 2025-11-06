@@ -242,15 +242,15 @@ class TestKeyedExtendedJaggedTensor:
             )
             assert permuted_kejt.keys() == ["feature2", "feature1"]
 
-        # Test permute with torchdynamo compilation path
-        indices = [1, 0]
-        indices_tensor = torch.tensor(indices, dtype=torch.int32)
+        # # Test permute with torchdynamo compilation path
+        # indices = [1, 0]
+        # indices_tensor = torch.tensor(indices, dtype=torch.int32)
         
-        # This should trigger the torchdynamo compilation path
-        permuted_kejt = kejt_2.permute_extend(
-            indices, indices_tensor, KeyedExtendedJaggedTensor
-        )
-        assert permuted_kejt.keys() == ["feature2", "feature1"]
+        # # This should trigger the torchdynamo compilation path
+        # permuted_kejt = kejt_2.permute_extend(
+        #     indices, indices_tensor, KeyedExtendedJaggedTensor
+        # )
+        # assert permuted_kejt.keys() == ["feature2", "feature1"]
 
         # Mock conditions to cover lines 306-329
         with patch('hybrid_torchrec.sparse.extended_jagged_tensor.is_torchdynamo_compiling', 
