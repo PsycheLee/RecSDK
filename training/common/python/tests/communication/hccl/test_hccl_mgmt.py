@@ -41,6 +41,10 @@ class HCCLMGMTTest(unittest.TestCase):
         """
         os.environ[RankTableInfo.RANK_TABLE_FILE.value] = self.rank_table_file
 
+    @mock.patch(
+        "rec_sdk_common.communication.hccl.hccl_mgmt._determine_ranktable_format",
+        return_value=False
+    )
     def test_get_rank_info_with_ranktable_when_attribute_error(self):
         with patch(
             "builtins.open",
@@ -72,7 +76,11 @@ class HCCLMGMTTest(unittest.TestCase):
         ) as mock_file:
             with self.assertRaises(AttributeError):
                 rank_to_device_dict, local_rank_size = _get_rank_info_with_ranktable()
-
+                
+    @mock.patch(
+        "rec_sdk_common.communication.hccl.hccl_mgmt._determine_ranktable_format",
+        return_value=False
+    )
     def test_get_rank_info_with_ranktable_when_value_error(self):
         with patch(
             "builtins.open",
@@ -134,7 +142,6 @@ class TestSetHcclInfoWithoutRanktable(unittest.TestCase):
     @mock.patch.multiple(
         "rec_sdk_common.communication.hccl.hccl_mgmt",
         get_device_list=mock.MagicMock(return_value=[1]),
-        _determine_ranktable_format=mock.MagicMock(return_value=False),
     )
     def test_value_err(self):
         with self.assertRaises(ValueError):
@@ -144,7 +151,6 @@ class TestSetHcclInfoWithoutRanktable(unittest.TestCase):
     @mock.patch.multiple(
         "rec_sdk_common.communication.hccl.hccl_mgmt",
         get_device_list=mock.MagicMock(return_value=[0]),
-        _determine_ranktable_format=mock.MagicMock(return_value=False),
     )
     def test_ok(self):
         self.assertIsNotNone(_get_rank_info_without_ranktable())
