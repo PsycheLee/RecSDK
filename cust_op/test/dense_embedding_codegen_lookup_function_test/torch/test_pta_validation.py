@@ -26,6 +26,8 @@ torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+DEVICE_ID = "npu:0"
+
 def create_test_data():
     """创建标准测试数据"""
     # 检查NPU是否可用
@@ -33,12 +35,12 @@ def create_test_data():
         pytest.skip("NPU is not available, skipping NPU-only tests")
     
     # 标准输入数据
-    dev_weights = torch.tensor([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], dtype=torch.float32).npu()
-    weights_offsets = torch.tensor([0, 3, 6], dtype=torch.int64).npu()
-    d_offsets = torch.tensor([0, 2, 4], dtype=torch.int32).npu()
-    hash_size_cumsum = torch.tensor([0, 2, 4], dtype=torch.int64).npu()
-    indices = torch.tensor([0, 1, 1, 0], dtype=torch.int64).npu()
-    offsets = torch.tensor([0, 2, 4], dtype=torch.int64).npu()
+    dev_weights = torch.tensor([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], dtype=torch.float32).to(DEVICE_ID)
+    weights_offsets = torch.tensor([0, 3, 6], dtype=torch.int64).to(DEVICE_ID)
+    d_offsets = torch.tensor([0, 2, 4], dtype=torch.int32).to(DEVICE_ID)
+    hash_size_cumsum = torch.tensor([0, 2, 4], dtype=torch.int64).to(DEVICE_ID)
+    indices = torch.tensor([0, 1, 1, 0], dtype=torch.int64).to(DEVICE_ID)
+    offsets = torch.tensor([0, 2, 4], dtype=torch.int64).to(DEVICE_ID)
     
     return dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets
 
@@ -79,7 +81,7 @@ def test_empty_tensor_validation():
     dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
     
     # 测试空的dev_weights
-    empty_dev_weights = torch.tensor([], dtype=torch.float32).npu()
+    empty_dev_weights = torch.tensor([], dtype=torch.float32).to(DEVICE_ID)
         
     with pytest.raises(RuntimeError, match="devWeights tensor must be non-empty"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function(
@@ -105,7 +107,7 @@ def test_empty_tensor_validation():
         )
     
     # 测试空的indices
-    empty_indices = torch.tensor([], dtype=torch.int64).npu()
+    empty_indices = torch.tensor([], dtype=torch.int64).to(DEVICE_ID)
         
     with pytest.raises(RuntimeError, match="indices tensor must be non-empty"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function(
@@ -257,7 +259,7 @@ def test_offset_indices_mismatch_validation():
     dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
     
     # 修改offsets，使其最后一个元素与indices大小不匹配
-    wrong_offsets = torch.tensor([0, 1, 3], dtype=torch.int64).npu()
+    wrong_offsets = torch.tensor([0, 1, 3], dtype=torch.int64).to(DEVICE_ID)
         
     with pytest.raises(RuntimeError, match="offsets last element must match indices size"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function(
