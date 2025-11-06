@@ -134,6 +134,7 @@ class TestSetHcclInfoWithoutRanktable(unittest.TestCase):
     @mock.patch.multiple(
         "rec_sdk_common.communication.hccl.hccl_mgmt",
         get_device_list=mock.MagicMock(return_value=[1]),
+        _determine_ranktable_format=mock.MagicMock(return_value=False),
     )
     def test_value_err(self):
         with self.assertRaises(ValueError):
@@ -143,6 +144,7 @@ class TestSetHcclInfoWithoutRanktable(unittest.TestCase):
     @mock.patch.multiple(
         "rec_sdk_common.communication.hccl.hccl_mgmt",
         get_device_list=mock.MagicMock(return_value=[0]),
+        _determine_ranktable_format=mock.MagicMock(return_value=False),
     )
     def test_ok(self):
         self.assertIsNotNone(_get_rank_info_without_ranktable())
