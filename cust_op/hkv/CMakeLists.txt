@@ -16,6 +16,7 @@ endif()
 
 file(GLOB KERNEL_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/addn_custom.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/init_table_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_or_insert_ptr_kernel/find_or_insert_ptr_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/init_embedding_hash_table/init_embedding_hash_table.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/embedding_hash_table_lookup_or_insert/embedding_hash_table_lookup_or_insert.cpp

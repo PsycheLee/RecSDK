@@ -150,6 +150,7 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
             (*table)->slices[i] + j * (*table)->bucket_max_size * (*table)->dim;
         // allocate_bucket_vectors<K, V, S>
         //     <<<1, 1>>>((*table)->buckets, index, address);
+        ACLRT_LAUNCH_KERNEL(allocate_bucket_vectors_kernel)(1, 0, (*table)->buckets, index, address);
         CHECK_ACL(aclrtSynchronizeDevice());
       } else {
         V* h_ptr =
@@ -160,6 +161,7 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
         size_t index = start + num_of_allocated_buckets + j;
         // allocate_bucket_vectors<K, V, S>
         //     <<<1, 1>>>((*table)->buckets, index, address);
+        ACLRT_LAUNCH_KERNEL(allocate_bucket_vectors_kernel)(1, 0, (*table)->buckets, index, address);
       }
     }
     CHECK_ACL(aclrtSynchronizeDevice());
@@ -192,6 +194,8 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
     // allocate_bucket_others<K, V, S>
     //     <<<1, 1>>>((*table)->buckets, bucket_memory_size, num_of_buckets, i,
     //                address, reserve_size, bucket_max_size);
+    ACLRT_LAUNCH_KERNEL(allocate_bucket_others_kernel)(1, 0, (*table)->buckets, bucket_memory_size, num_of_buckets, i,
+                        address, reserve_size, bucket_max_size);
   }
   CHECK_ACL(aclrtSynchronizeDevice());
 

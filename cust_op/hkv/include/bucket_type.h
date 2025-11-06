@@ -65,10 +65,12 @@ constexpr uint64_t VACANT_KEY_MASK_2 = DEFAULT_VACANT_KEY_MASK;
 
 constexpr int MAX_RESERVED_KEY_BIT = 62;
 
+#if defined(__CCE__)
 template <class K>
 __aicore__ inline bool IS_RESERVED_KEY(K key) {
   return (RESERVED_KEY_MASK_1 & key) == RESERVED_KEY_MASK_2;
 }
+#endif
 
 // template <typename K>
 // __aicore__ bool IS_RESERVED_KEY(K key) {
@@ -79,6 +81,39 @@ template <class K>
 bool IS_VACANT_KEY(K key) {
   return (VACANT_KEY_MASK_1 & key) == VACANT_KEY_MASK_2;
 }
+
+#if !defined(__CCE__)
+static aclError init_reserved_keys(int index) {
+  if (index < 1 || index > MAX_RESERVED_KEY_BIT) {
+    // index = 0 is the default,
+    // index = 62 is the maximum index can be set for reserved keys.
+    return ACL_SUCCESS;
+  }
+  uint64_t reservedKeyMask1 = ~(UINT64_C(3) << index);
+  uint64_t reservedKeyMask2 = reservedKeyMask1 & ~UINT64_C(1);
+  // uint64_t vacantKeyMask1 = ~(UINT64_C(1) << index);
+  // uint64_t vacantKeyMask2 = vacantKeyMask1 & ~UINT64_C(1);
+
+  uint64_t emptyKey = reservedKeyMask2 | (UINT64_C(3) << index);
+  // uint64_t reclaimKey = vacantKeyMask2;
+  // uint64_t lockedKey = emptyKey & ~(UINT64_C(2) << index);
+  EMPTY_KEY_CPU = emptyKey;
+
+  // CUDA_CHECK(cudaMemcpyToSymbol(EMPTY_KEY, &emptyKey, sizeof(uint64_t)));
+  // CUDA_CHECK(cudaMemcpyToSymbol(RECLAIM_KEY, &reclaimKey, sizeof(uint64_t)));
+  // CUDA_CHECK(cudaMemcpyToSymbol(LOCKED_KEY, &lockedKey, sizeof(uint64_t)));
+
+  // CUDA_CHECK(cudaMemcpyToSymbol(RESERVED_KEY_MASK_1, &reservedKeyMask1,
+  //                               sizeof(uint64_t)));
+  // CUDA_CHECK(cudaMemcpyToSymbol(RESERVED_KEY_MASK_2, &reservedKeyMask2,
+  //                               sizeof(uint64_t)));
+  // CUDA_CHECK(
+  //     cudaMemcpyToSymbol(VACANT_KEY_MASK_1, &vacantKeyMask1, sizeof(uint64_t)));
+  // CUDA_CHECK(
+  //     cudaMemcpyToSymbol(VACANT_KEY_MASK_2, &vacantKeyMask2, sizeof(uint64_t)));
+  return ACL_SUCCESS;
+}
+#endif
 
 template <class K>
 using AtomicKey = K; //cuda::atomic<K, cuda::thread_scope_device>;
@@ -94,7 +129,8 @@ struct Bucket {
   //AtomicKey<K>* keys_;
   __gm__ K* keys_;
   /// TODO: compute the pointer of scores and digests using bucket_max_size
-  AtomicScore<S>* scores_;
+  // AtomicScore<S>* scores_;
+  __gm__ S* scores_;
   /// @brief not visible to users
   D* digests_;
   __gm__ V* vectors;  // Pinned memory or HBM

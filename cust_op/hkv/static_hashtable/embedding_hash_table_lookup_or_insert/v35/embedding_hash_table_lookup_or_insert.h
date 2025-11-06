@@ -45,6 +45,12 @@ constexpr uint32_t THREAD_NUM = 512;
 constexpr uint32_t THREAD_NUM_LAUNCH_BOUND = 512;
 constexpr int64_t VALUE_OFFSET = sizeof(int64_t) * 3; // key + counter + flags
 
+__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void GetInsertCompute(
+    uint32_t tableSize, int32_t embeddingDim, uint32_t bucketSize, int64_t filterFreq, int64_t defaultKey,
+    float defaultValue, uint32_t defaultKeyOrValue, uint32_t filterKeyFlag, int64_t filterKey, uint32_t blockId,
+    uint32_t blockNums, uint32_t keyNum, __gm__ int64_t* tableHandleAddr, __gm__ int64_t* keys, __gm__ float* values,
+    __gm__ int8_t* table);
+
 /* *
  * current Bucket contains: int64_t key, int64_t count, int64_t flags, float value[]; // value 8Byte align
  */
@@ -104,6 +110,11 @@ __aicore__ inline void KernelLookupOrInsert::Init(
 
     this->blockId_ = GetBlockIdx();
     this->blockNums_ = GetBlockNum();
+
+        Simt::VF_CALL<GetInsertCompute>(
+        Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, tableSize_, embeddingDim_, bucketSize_, filterFreq_, defaultKey_,
+        defaultValue_, defaultKeyOrValue_, filterKeyFlag_, filterKey_, blockId_, blockNums_, keyNum_, tableHandleAddr_,
+        keys_.GetPhyAddr(0), values_.GetPhyAddr(0), table_.GetPhyAddr(0));
 }
 
 __aicore__ inline uint32_t KernelLookupOrInsert::ROUND_UP8(const uint32_t x) const
@@ -204,10 +215,10 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void GetInse
 
 __aicore__ inline void KernelLookupOrInsert::Process()
 {
-    Simt::VF_CALL<GetInsertCompute>(
-        Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, tableSize_, embeddingDim_, bucketSize_, filterFreq_, defaultKey_,
-        defaultValue_, defaultKeyOrValue_, filterKeyFlag_, filterKey_, blockId_, blockNums_, keyNum_, tableHandleAddr_,
-        keys_.GetPhyAddr(0), values_.GetPhyAddr(0), table_.GetPhyAddr(0));
+    // Simt::VF_CALL<GetInsertCompute>(
+    //     Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, tableSize_, embeddingDim_, bucketSize_, filterFreq_, defaultKey_,
+    //     defaultValue_, defaultKeyOrValue_, filterKeyFlag_, filterKey_, blockId_, blockNums_, keyNum_, tableHandleAddr_,
+    //     keys_.GetPhyAddr(0), values_.GetPhyAddr(0), table_.GetPhyAddr(0));
 }
 } // namespace Hashtbl
 

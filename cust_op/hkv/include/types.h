@@ -108,20 +108,23 @@ static aclError init_reserved_keys(int index) {
   return ACL_SUCCESS;
 }
 
+#if 0
 template <class K>
 using AtomicKey = K; //cuda::atomic<K, cuda::thread_scope_device>;
 
-template <class S>
-using AtomicScore = S; //cuda::atomic<S, cuda::thread_scope_device>;
+// template <class S>
+// using AtomicScore = S; //cuda::atomic<S, cuda::thread_scope_device>;
 
 template <class T>
 using AtomicPos = T; //cuda::atomic<T, cuda::thread_scope_device>;
 
 template <class K, class V, class S>
 struct Bucket {
-  AtomicKey<K>* keys_;
+  //AtomicKey<K>* keys_;
+  __gm__ K* keys_;
   /// TODO: compute the pointer of scores and digests using bucket_max_size
-  AtomicScore<S>* scores_;
+  //AtomicScore<S>* scores_;
+  __gm__ S* scores_;
   /// @brief not visible to users
   D* digests_;
   V* vectors;  // Pinned memory or HBM
@@ -159,6 +162,7 @@ struct Bucket {
     return reinterpret_cast<S*>(keys + bucket_capacity) + offset;
   }
 };
+
 
 // template <cuda::thread_scope Scope, class T = int>
 // class Lock {
@@ -217,6 +221,7 @@ struct Table {
   int device_id = 0;                     // Device id
   int tile_size;
 };
+#endif
 
 template <class K, class S>
 using EraseIfPredictInternal =

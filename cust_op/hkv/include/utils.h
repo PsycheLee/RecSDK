@@ -103,11 +103,13 @@ inline void __npuCheckError(const char* file, const int line) {
 }
 #define NpuCheckError() npu::hkv::__npuCheckError(__FILE__, __LINE__)
 
+#if (!defined(__CCE__)) //&& (!defined (__DAV_VEC__))
 static inline size_t SAFE_GET_GRID_SIZE(size_t N, int block_size) {
   return ((N) > std::numeric_limits<int>::max())
              ? (((1 << 30) - 1) / block_size + 1)
              : (((N)-1) / block_size + 1);
 }
+#endif
 
 static inline int SAFE_GET_BLOCK_SIZE(int block_size, int device = -1) {
 //   cudaDeviceProp prop;
@@ -123,7 +125,7 @@ static inline int SAFE_GET_BLOCK_SIZE(int block_size, int device = -1) {
 //             block_size, prop.maxThreadsPerBlock);
 //   }
 //   return std::min(prop.maxThreadsPerBlock, block_size);
-  return 0;
+  return std::min(2048, block_size);
 }
 
 // inline uint64_t Murmur3HashHost(const uint64_t& key) {
@@ -136,6 +138,7 @@ static inline int SAFE_GET_BLOCK_SIZE(int block_size, int device = -1) {
 //   return k;
 // }
 
+#if defined(__CCE__)
 __inline__ __device__ uint64_t Murmur3HashDevice(uint64_t const& key) {
   uint64_t k = key;
   k ^= k >> 33;
@@ -145,6 +148,7 @@ __inline__ __device__ uint64_t Murmur3HashDevice(uint64_t const& key) {
   k ^= k >> 33;
   return k;
 }
+#endif
 
 // __inline__ __device__ int64_t Murmur3HashDevice(int64_t const& key) {
 //   uint64_t k = uint64_t(key);

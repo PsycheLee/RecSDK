@@ -28,8 +28,12 @@
 #include <shared_mutex>
 #include <type_traits>
 #include "memory_pool.h"
-#include "types.h"
+//#include "types.h"
 #include "utils.h"
+#include "bucket_type.h"
+
+#include "aclrtlaunch_allocate_bucket_vectors_kernel.h"
+#include "aclrtlaunch_allocate_bucket_others_kernel.h"
 #include "table.h"
 
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
@@ -1015,9 +1019,9 @@ class HashTable : public HashTableBase<K, V, S> {
 
     // Create memory pools.
     dev_mem_pool_ = std::make_unique<MemoryPool<DeviceAllocator<char>>>(
-        options_.device_memory_pool, allocator_); // c++11
+        options_.device_memory_pool, allocator_);
     host_mem_pool_ = std::make_unique<MemoryPool<HostAllocator<char>>>(
-        options_.host_memory_pool, allocator_); // c++11
+        options_.host_memory_pool, allocator_);
 
     CHECK_ACL(aclrtSynchronizeDevice());
 
@@ -2182,22 +2186,22 @@ class HashTable : public HashTableBase<K, V, S> {
     }
   }
   void print_table() {
-    std::cout << "table:" << std::endl;
-    std::cout << table_->buckets << std::endl
-              << table_->buckets_size << std::endl
-              << table_->slices << std::endl
-              << table_->dim << std::endl
-              << table_->bytes_per_slice << std::endl
-              << table_->num_of_memory_slices << std::endl
-              << table_->capacity << std::endl
-              << table_->max_size << std::endl
-              << table_->buckets_num << std::endl
-              << table_->bucket_max_size << std::endl
-              << table_->max_hbm_for_vectors << std::endl
-              << table_->remaining_hbm_for_vectors << std::endl
-              << table_->num_of_buckets_per_alloc << std::endl
-              << table_->is_pure_hbm << std::endl
-              << table_->tile_size << std::endl;
+    std::cout << "table config:" << std::endl;
+    std::cout << "buckets:" << table_->buckets << std::endl
+              << "buckets_size:" << table_->buckets_size << std::endl
+              << "slices:" << table_->slices << std::endl
+              << "dim:" << table_->dim << std::endl
+              << "bytes_per_slice:" << table_->bytes_per_slice << std::endl
+              << "num_of_memory_slices:" << table_->num_of_memory_slices << std::endl
+              << "capacity:" << table_->capacity << std::endl
+              << "max_size:" << table_->max_size << std::endl
+              << "buckets_num:" << table_->buckets_num << std::endl
+              << "bucket_max_size:" << table_->bucket_max_size << std::endl
+              << "max_hbm_for_vectors:" << table_->max_hbm_for_vectors << std::endl
+              << "remaining_hbm_for_vectors:" << table_->remaining_hbm_for_vectors << std::endl
+              << "num_of_buckets_per_alloc:" << table_->num_of_buckets_per_alloc << std::endl
+              << "is_pure_hbm:" << table_->is_pure_hbm << std::endl
+              << "tile_size:" << table_->tile_size << std::endl;
   }
 
   /**
