@@ -66,7 +66,7 @@ def read_binary_data(reading_path: str) -> tuple[list[Any], list[Any]]:
 
 
 def read_attribute_file(target_file: str):
-    with os.fdopen(os.open(target_file, _READ_FILE_FLAG), "rb") as fin:
+    with os.fdopen(os.open(target_file, _READ_FILE_FLAG, _SAVE_FILE_MODE), "rb") as fin:
         check_path(target_file)
         attributes = fin.read()
         try:
@@ -79,7 +79,7 @@ def read_attribute_file(target_file: str):
 
 def read_data_file(target_file: str):
     data_type = np.int64 if "/key/" in target_file else np.float32
-    with os.fdopen(os.open(target_file, _READ_FILE_FLAG), "rb") as file:
+    with os.fdopen(os.open(target_file, _READ_FILE_FLAG, _SAVE_FILE_MODE), "rb") as file:
         check_path(target_file)
         data_to_restore = np.fromfile(target_file, dtype=data_type)
     logging.debug("read detail data file shape: %s, file: %s", data_to_restore.shape, target_file)
@@ -210,7 +210,8 @@ class Saver:
         logging.info("In load, rank:%d, load sparse data cost time: %.8f(s).",
                      self.rank, time.time() - start_time)
 
-    def _find_all_sharded_module_instance(self, module: HybridShardedHashEmbeddingBagCollection, this_recur_step: int = 0):
+    def _find_all_sharded_module_instance(self, module: HybridShardedHashEmbeddingBagCollection,
+                                          this_recur_step: int = 0):
         if this_recur_step >= _MAX_RECURSIVE_TIMES:
             raise RuntimeError(f"Recursion depth not greater than {_MAX_RECURSIVE_TIMES}")
         for ind, (_, child) in enumerate(module.named_children()):

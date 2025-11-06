@@ -355,6 +355,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
     def get_optimizer_num(self):
         return self._optim_num
 
+
 class HybridBatchedFusedEmbeddingBag(
     BaseBatchedEmbeddingBag[torch.Tensor], FusedOptimizerModule
 ):

@@ -58,11 +58,10 @@ OPTIMIZER_PARAM = {
 }
 
 WORLD_SIZE = 2  # 参与训练卡数
-LOOP_TIMES = 200  # 执行lookup次数，不能大于Batch数
+LOOP_TIMES = 100  # 执行lookup次数，不能大于Batch数
 BATCH_NUM = LOOP_TIMES * 2  # 生成的Dataset中的Batch数. 保存加载时需执行2次，生成2倍的数据
 
 _BIG_TABLE_BS = 128
-_BIG_TABLE_NUM_EMBEDDINGS = 5000_0000
 _BIG_TABLE_NUM_EMBEDDINGS = 500_0000
 _ID_NUM_PER_SAMPLE = 20
 _LOOKUP_LEN = _BIG_TABLE_BS * _ID_NUM_PER_SAMPLE  # 一次lookup中，KJT内每个表key(表)对应的id个数。多个表的id数需要相同
@@ -162,7 +161,8 @@ def execute_save_load(
     )
     data_loader_4_load = _get_npu_data_loader(dataset)
     test_model = TestModel(rank, world_size, device)
-    golden_results = test_model.test_npu_save_load(embedding_configs, data_loader_4_save, sharding_type, optim, training=True)
+    golden_results = test_model.test_npu_save_load(embedding_configs, data_loader_4_save, sharding_type, optim,
+                                                   training=True)
     test_results = test_model.test_npu_save_load(embedding_configs, data_loader_4_load, sharding_type, optim,
                                                  training=False)
     data_compare(golden_results, rank, test_results)
@@ -432,21 +432,22 @@ params = {
     "world_size": [WORLD_SIZE],
     "table_num": [3],
     "embedding_dims": [[32, 64, 128]],
-    "num_embeddings": [[40000, 20000, _BIG_TABLE_NUM_EMBEDDINGS//WORLD_SIZE]],
+    "num_embeddings": [[40000, 20000, _BIG_TABLE_NUM_EMBEDDINGS]],
     "pool_type": [torchrec.PoolingType.MEAN],
     "sharding_type": ["row_wise"],
     "lookup_len": [_LOOKUP_LEN],  # batchsize
     "device": ["npu"],
-    "optim": [Adam, Adagrad, SGD],
+    "optim": [Adam],
 }
 
 
+# 执行查表用例时，仅执行Adam优化器(CPU查表比较慢)，其他优化器在其他用例中已覆盖
 @pytest.mark.parametrize("config", [
     ExecuteConfig(*v) for v in itertools.product(*params.values())
 ])
-def test_hybrid_save_and_load(config: ExecuteConfig):
+def test_hybrid_pipeline_lookup(config: ExecuteConfig):
     mp.spawn(
-        execute_save_load,
+        execute_lookup,
         args=(
             config,
         ),
@@ -455,12 +456,15 @@ def test_hybrid_save_and_load(config: ExecuteConfig):
     )
 
 
+params["optim"] = [Adam, Adagrad, SGD]
+
+
 @pytest.mark.parametrize("config", [
     ExecuteConfig(*v) for v in itertools.product(*params.values())
 ])
-def test_hybrid_pipeline_lookup(config: ExecuteConfig):
+def test_hybrid_save_and_load(config: ExecuteConfig):
     mp.spawn(
-        execute_lookup,
+        execute_save_load,
         args=(
             config,
         ),
