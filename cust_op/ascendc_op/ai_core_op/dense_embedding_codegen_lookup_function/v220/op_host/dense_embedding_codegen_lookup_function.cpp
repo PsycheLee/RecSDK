@@ -1,6 +1,7 @@
 #include "dense_embedding_codegen_lookup_function_tiling.h"
 #include "register/op_def_registry.h"
 #include "tiling/platform/platform_ascendc.h"
+#include "ops_log.h"
 
 namespace {
 static const int64_t BLOCK_SIZE = 32;
@@ -13,17 +14,29 @@ static const int32_t DATA_COPY_PAD_MAX_LEN = 4064;
 static const int32_t RESERVED_UB_SIZE = 2048;
 // 32字节是Ascend AI Core的基本处理单元大小
 static const int32_t BASIC_PROCESS_UNIT_SIZE = 32;
+
+// 输入参数索引定义
+static const int32_t DEV_WEIGHTS_INDEX = 0;
+static const int32_t WEIGHTS_OFFSETS_INDEX = 1;
+static const int32_t D_OFFSETS_INDEX = 2;
+static const int32_t HASH_SIZE_CUMSUM_INDEX = 3;
+static const int32_t INDICES_INDEX = 4;
+static const int32_t OFFSETS_INDEX = 5;
+
+// 属性索引定义
+static const int32_t MAX_D_ATTR_INDEX = 1;
 }
 
 namespace optiling {
 static ge::graphStatus TilingFunc(gert::TilingContext *context)
 {
-    // 添加空指针检查
-    const gert::RuntimeAttrs* attrs = context->GetAttrs();
-    if (attrs == nullptr) {
-        return ge::GRAPH_FAILED;
-    }
-    
+    // 参数验证
+    OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("devWeights shape", context->GetInputShape(DEV_WEIGHTS_INDEX), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("weightsOffsets shape", context->GetInputShape(WEIGHTS_OFFSETS_INDEX), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("indices shape", context->GetInputShape(INDICES_INDEX), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("offsets shape", context->GetInputShape(OFFSETS_INDEX), return ge::GRAPH_FAILED);
+
     DenseEmbeddingCodegenLookupFunctionTilingData tiling;
     const auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     int32_t aivNum = ascendcPlatform.GetCoreNumAiv();
@@ -31,39 +44,44 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
 
     // 获取属性值前进行空指针检查
-    const int64_t* max_D_ptr = attrs->GetInt(1);
-    if (max_D_ptr == nullptr) {
-        return ge::GRAPH_FAILED;
-    }
+    const gert::RuntimeAttrs* attrs = context->GetAttrs();
+    OPS_LOG_E_IF_NULL("attrs", attrs, return ge::GRAPH_FAILED);
+    
+    const int64_t* max_D_ptr = attrs->GetInt(MAX_D_ATTR_INDEX);
+    OPS_LOG_E_IF_NULL("max_D_ptr", max_D_ptr, return ge::GRAPH_FAILED);
     
     int32_t embed_dim_length = static_cast<int32_t>(*max_D_ptr);
     // 检查除零风险
     if (embed_dim_length == 0) {
+        OPS_LOG_E(context, "[ERROR] embed_dim_length must be greater than 0");
         return ge::GRAPH_FAILED;
     }
     
     // 检查维度数量是否符合预期
-    if (context->GetInputShape(0)->GetStorageShape().GetDimNum() <= 0) {
+    if (context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDimNum() <= 0) {
+        OPS_LOG_E(context, "[ERROR] dev_weights dimension number must be greater than 0");
         return ge::GRAPH_FAILED;
     }
     
-    int32_t dev_weights_length = context->GetInputShape(0)->GetStorageShape().GetDim(0) / embed_dim_length;
-    int32_t weights_offsets_length = context->GetInputShape(1)->GetStorageShape().GetDim(0);
-    int32_t indices_length = context->GetInputShape(4)->GetStorageShape().GetDim(0);
-    int32_t offsets_length = context->GetInputShape(5)->GetStorageShape().GetDim(0);
+    int32_t dev_weights_length = context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDim(0) / embed_dim_length;
+    int32_t weights_offsets_length = context->GetInputShape(WEIGHTS_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
+    int32_t indices_length = context->GetInputShape(INDICES_INDEX)->GetStorageShape().GetDim(0);
+    int32_t offsets_length = context->GetInputShape(OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     
     // 检查除零风险
     if (weights_offsets_length == 0) {
+        OPS_LOG_E(context, "[ERROR] weights_offsets_length must be greater than 0");
         return ge::GRAPH_FAILED;
     }
     
     int32_t batch_size = (offsets_length - 1) / weights_offsets_length;
-    auto indices_dataType = context->GetInputDesc(4)->GetDataType();
+    auto indices_dataType = context->GetInputDesc(INDICES_INDEX)->GetDataType();
     int32_t alignedEmbedDimLength = (embed_dim_length + BLOCK_SIZE / FLOAT32_BYTES - 1) / (BLOCK_SIZE / FLOAT32_BYTES) *
         (BLOCK_SIZE / FLOAT32_BYTES);
     
     // 检查除零风险
     if (alignedEmbedDimLength == 0) {
+        OPS_LOG_E(context, "[ERROR] alignedEmbedDimLength must be greater than 0");
         return ge::GRAPH_FAILED;
     }
 
@@ -141,12 +159,15 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
 
     uint32_t sysWorkspaceSize = ascendcPlatform.GetLibApiWorkSpaceSize();
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
+    OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
 
     size_t usrSize = 0;
     currentWorkspace[0] = usrSize + sysWorkspaceSize;
 
-    tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
-    context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
+    auto tilingData = context->GetRawTilingData();
+    OPS_LOG_E_IF_NULL("tilingData", tilingData, return ge::GRAPH_FAILED);
+    tiling.SaveToBuffer(tilingData->GetData(), tilingData->GetCapacity());
+    tilingData->SetDataSize(tiling.GetDataSize());
 
     return ge::GRAPH_SUCCESS;
 }
@@ -157,31 +178,21 @@ namespace ge {
 static ge::graphStatus InferShape(gert::InferShapeContext *context)
 {
     // 添加空指针检查
-    if (context == nullptr) {
-        return ge::GRAPH_FAILED;
-    }
+    OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
     
-    const gert::Shape *input_shape_indices = context->GetInputShape(4);
-    if (input_shape_indices == nullptr) {
-        return ge::GRAPH_FAILED;
-    }
+    const gert::Shape *input_shape_indices = context->GetInputShape(INDICES_INDEX);
+    OPS_LOG_E_IF_NULL("input_shape_indices", input_shape_indices, return ge::GRAPH_FAILED);
     
     // 添加空指针检查
     const gert::RuntimeAttrs* attrs = context->GetAttrs();
-    if (attrs == nullptr) {
-        return ge::GRAPH_FAILED;
-    }
+    OPS_LOG_E_IF_NULL("attrs", attrs, return ge::GRAPH_FAILED);
     
-    const int64_t* max_D_ptr = attrs->GetInt(1);
-    if (max_D_ptr == nullptr) {
-        return ge::GRAPH_FAILED;
-    }
+    const int64_t* max_D_ptr = attrs->GetInt(MAX_D_ATTR_INDEX);
+    OPS_LOG_E_IF_NULL("max_D_ptr", max_D_ptr, return ge::GRAPH_FAILED);
     
     int32_t max_D = static_cast<int32_t>(*max_D_ptr);
     gert::Shape *output_shape = context->GetOutputShape(0);
-    if (output_shape == nullptr) {
-        return ge::GRAPH_FAILED;
-    }
+    OPS_LOG_E_IF_NULL("output_shape", output_shape, return ge::GRAPH_FAILED);
     
     output_shape->SetDimNum(2);
     output_shape->SetDim(0, input_shape_indices->GetDim(0));
@@ -191,12 +202,12 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
 
 static ge::graphStatus InferDataType(gert::InferDataTypeContext *context)
 {
-    if (context == nullptr) {
-        return ge::GRAPH_FAILED;
-    }
+    OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
     
     auto data_type = context->GetInputDataType(0);
-    context->SetOutputDataType(0, data_type);
+    if (context->SetOutputDataType(0, data_type) != ge::GRAPH_SUCCESS) {
+        return ge::GRAPH_FAILED;
+    }
     return GRAPH_SUCCESS;
 }
 }
@@ -273,6 +284,7 @@ public:
         this->Attr("vbe_output_size").AttrType(OPTIONAL).Int(0);
 
         this->SetInferShape(ge::InferShape);
+        this->SetInferDataType(ge::InferDataType);
 
         this->AICore().SetTiling(optiling::TilingFunc);
         this->AICore().AddConfig("ascend910b");
