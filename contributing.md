@@ -132,9 +132,15 @@ CI检查项目有：
 任意一项失败可以通过详情链接查看具体问题。如果是CI自身故障，请[联系committer](https://gitcode.com/Ascend/community/blob/master/MindSDK/sigs/RecSDK/sig-info.yaml)，或通过评论“rebuild”尝试重新构建。
 
 # Special Interest Group
-## 使命和远景
-
 ## 工作目标和范围
+1. 技术聚焦
+围绕基于NPU的推荐系统SDK和算子进行深入研究，推动技术发展，解决实际问题。
+2. 促进协作
+通过组织会议、技术分享等方式，促进成员之间的写作和知识共享，提升技术水平。
+3. 最佳实践
+在技术实现、接口设计、开发流程等方面推动最佳实践，降低协作成本，提升系统兼容性和可维护性。
+4. 社区建设
+通过代码贡献、技术分享等方式，培养技术人才，推动社区生态建设。
 
 ## 例会
 周期：每1个月举行一次例会，贡献者可通过[Etherpad链接](https://etherpad-ascend.meeting.osinfra.cn/p/RecSDK)中的会议链接加入会议。
