@@ -260,13 +260,15 @@ class TestKeyedExtendedJaggedTensor:
         assert permuted_kejt.keys() == ["feature2", "feature1"]
         assert permuted_kejt.variable_stride_per_key() == True
 
-    def construct_from_jt_dict(self, kejt_basic, jt_dict):
+    @staticmethod
+    def construct_from_jt_dict(kejt_basic, jt_dict):
         constructed_kejt = KeyedExtendedJaggedTensor._construct_from_jt_dict(
             kejt_basic, jt_dict, KeyedExtendedJaggedTensor, lambda x: x.values()
         )
         assert constructed_kejt.keys() == ["feature1", "feature2"]
 
-    def permute_extend(self, kejt_2):
+    @staticmethod
+    def permute_extend(kejt_2):
         indices = [1, 0]
         indices_tensor = torch.tensor(indices, dtype=torch.int32)
         
