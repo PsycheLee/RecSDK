@@ -38,9 +38,9 @@ model_converter.load(dmp_model, path, optimizer_class)
 ## 使用方式说明
 1. 先修改NPU纯显存模式的测试脚本[test_save_load.py](../../st/test_save_and_load.py)并执行（当前其main方法中已将参数改为和test.py脚本参数一致，可手动确认）：
    1. 将WORLD_SIZE改成1；
-   2. 将params字典中num_embeddings、embedding_dims、lookup_len参数值改成和当前脚本一样；
+   2. 将params字典中num_embeddings、embedding_dims、lookup_len参数值改成和test.py脚本一样；
    3. 将`params["optim"] = [xx]`的值改为`[Adagrad]`；
-   4. 将`_ids_repeat_rate = 0.2`修改为：`_ids_repeat_rate = None`；
+   4. 将`params[ids_repeat_rate]`的值修改为：`None`；(保证两边生成数据一致)
    5. 进入对应测试脚本目录，执行一次保存加载测试： `python3 test_save_load.py`；
 2. 再将执行后生成的save_dir整个目录数据拷贝到当前目录；
 3. 再运行test.py脚本： `python3 test.py`。运行后会输出对比结果，当结果不一致时会抛出异常。
