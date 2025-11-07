@@ -55,10 +55,6 @@ def call_dense_embedding_lookup(devWeights, weightsOffsets, dOffsets, hashSizeCu
 
 def create_test_data():
     """创建标准测试数据"""
-    # 检查NPU是否可用
-    if not torch.npu.is_available():
-        pytest.skip("NPU is not available, skipping NPU-only tests")
-    
     # 标准输入数据
     dev_weights = torch.tensor([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], dtype=torch.float32).to(DEVICE_ID)
     weights_offsets = torch.tensor([0, 3, 6], dtype=torch.int64).to(DEVICE_ID)
@@ -203,17 +199,3 @@ def test_offset_indices_mismatch_validation():
         )
     
     logger.info("Offset-indices mismatch validation test passed")
-
-if __name__ == "__main__":
-    # 检查NPU是否可用
-    if not torch.npu.is_available():
-        print("NPU is not available, skipping NPU-only tests")
-        exit(0)
-        
-    test_standard_inputs()
-    test_empty_tensor_validation()
-    test_wrong_dimension_validation()
-    test_wrong_dtype_validation()
-    test_device_mismatch_validation()
-    test_offset_indices_mismatch_validation()
-    logger.info("All PTA validation tests passed!")
