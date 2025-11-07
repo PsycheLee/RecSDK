@@ -83,7 +83,7 @@ def test_empty_tensor_validation():
     # 测试空的dev_weights
     empty_dev_weights = torch.tensor([], dtype=torch.float32).to(DEVICE_ID)
         
-    with pytest.raises(RuntimeError, match="devWeights tensor must be non-empty"):
+    with pytest.raises(RuntimeError, match=r".*devWeights tensor must be non-empty.*"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function(
             devWeights=empty_dev_weights,
             weightsOffsets=weights_offsets,
@@ -109,7 +109,7 @@ def test_empty_tensor_validation():
     # 测试空的indices
     empty_indices = torch.tensor([], dtype=torch.int64).to(DEVICE_ID)
         
-    with pytest.raises(RuntimeError, match="indices tensor must be non-empty"):
+    with pytest.raises(RuntimeError, match=r".*indices tensor must be non-empty.*"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function(
             devWeights=dev_weights,
             weightsOffsets=weights_offsets,
@@ -140,7 +140,7 @@ def test_wrong_dimension_validation():
     
     # 测试错误的dev_weights维度 (应该是1D，但提供2D)
     wrong_dim_dev_weights = dev_weights.reshape(2, 3)
-    with pytest.raises(RuntimeError, match="devWeights must be 1D"):
+    with pytest.raises(RuntimeError, match=r".*devWeights must be 1D.*"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function(
             devWeights=wrong_dim_dev_weights,
             weightsOffsets=weights_offsets,
@@ -165,7 +165,7 @@ def test_wrong_dimension_validation():
     
     # 测试错误的indices维度 (应该是1D，但提供2D)
     wrong_dim_indices = indices.reshape(2, 2)
-    with pytest.raises(RuntimeError, match="indices must be 1D"):
+    with pytest.raises(RuntimeError, match=r".*indices must be 1D.*"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function(
             devWeights=dev_weights,
             weightsOffsets=weights_offsets,
@@ -196,7 +196,7 @@ def test_wrong_dtype_validation():
     
     # 测试错误的dev_weights数据类型 (应该是float32，但提供int64)
     wrong_dtype_dev_weights = dev_weights.to(torch.int64)
-    with pytest.raises(RuntimeError, match="devWeights must be float type"):
+    with pytest.raises(RuntimeError, match=r".*devWeights must be float type.*"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function(
             devWeights=wrong_dtype_dev_weights,
             weightsOffsets=weights_offsets,
@@ -229,7 +229,7 @@ def test_device_mismatch_validation():
     cpu_dev_weights = dev_weights.cpu()
     cpu_weights_offsets = weights_offsets.cpu()
         
-    with pytest.raises(RuntimeError, match="weightsOffsets device mismatch"):
+    with pytest.raises(RuntimeError, match=r".*weightsOffsets device mismatch.*"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function(
             devWeights=cpu_dev_weights,
             weightsOffsets=cpu_weights_offsets,
@@ -261,7 +261,7 @@ def test_offset_indices_mismatch_validation():
     # 修改offsets，使其最后一个元素与indices大小不匹配
     wrong_offsets = torch.tensor([0, 1, 3], dtype=torch.int64).to(DEVICE_ID)
         
-    with pytest.raises(RuntimeError, match="offsets last element must match indices size"):
+    with pytest.raises(RuntimeError, match=r".*offsets last element must match indices size.*"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function(
             devWeights=dev_weights,
             weightsOffsets=weights_offsets,
