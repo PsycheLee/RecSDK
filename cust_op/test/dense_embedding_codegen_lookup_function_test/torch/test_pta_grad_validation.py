@@ -261,14 +261,11 @@ def test_device_mismatch_grad_validation():
     """测试反向算子设备不匹配校验"""
     dev_weights, weights_grad, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
     
-    # 测试设备不匹配 (CPU tensors with NPU tensors)
-    cpu_dev_weights = dev_weights.cpu()
-    cpu_weights_grad = weights_grad.cpu()
-        
+    # 测试设备不匹配 (CPU tensors with NPU tensors)   
     with pytest.raises(RuntimeError, match="weightsOffsets device mismatch"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
-            devWeights=cpu_dev_weights,
-            grad=cpu_weights_grad,
+            devWeights=dev_weights,
+            grad=weights_grad.cpu(),
             weightsOffsets=weights_offsets.cpu(),
             dOffsets=d_offsets.cpu(),
             totalD=4,
