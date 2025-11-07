@@ -43,7 +43,7 @@ def create_test_data():
     hash_size_cumsum = torch.tensor([0, 2, 4], dtype=torch.int64).to(DEVICE_ID)
     indices = torch.tensor([0, 1, 1, 0], dtype=torch.int64).to(DEVICE_ID)
     offsets = torch.tensor([0, 2, 4], dtype=torch.int64).to(DEVICE_ID)
-    weights_grad = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6], dtype=torch.float32).to(DEVICE_ID)
+    weights_grad = torch.tensor([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=torch.float32).to(DEVICE_ID)
     
     return dev_weights, weights_grad, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets
 
