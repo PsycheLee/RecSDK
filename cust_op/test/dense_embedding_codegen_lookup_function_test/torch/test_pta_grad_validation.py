@@ -196,13 +196,10 @@ def test_device_mismatch_grad_validation():
     dev_weights, weights_grad, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
     
     # 测试设备不匹配 (CPU tensors with NPU tensors)
-    cpu_dev_weights = dev_weights.cpu()
-    cpu_weights_grad = weights_grad.cpu()
-        
     with pytest.raises(RuntimeError, match="weightsOffsets device mismatch"):
         call_dense_embedding_lookup_grad(
-            devWeights=cpu_dev_weights,
-            grad=cpu_weights_grad,
+            devWeights=dev_weights,
+            grad=weights_grad,
             weightsOffsets=weights_offsets.cpu(),
             dOffsets=d_offsets.cpu(),
             hashSizeCumsum=hash_size_cumsum.cpu(),
