@@ -9,7 +9,7 @@ import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Any, Union, LiteralString
+from typing import List, Any, Union
 
 import numpy as np
 import torch.distributed as dist
@@ -227,9 +227,7 @@ class Saver:
 
     def _save_emb_and_optimizer(self, path, mod: HybridShardedHashEmbeddingBagCollection):
         # 优化器参数个数
-        optimizer_num = 0
-        original_ids_nums = []
-        for table_config in mod.get_embedding_bag_configs():
+        for table_index, table_config in enumerate(mod.get_embedding_bag_configs()):
             table_name = table_config.name
             ids_mapper = mod.table2hashmap[table_name]
             original_ids = ids_mapper.export_ids_and_indices()
@@ -246,7 +244,6 @@ class Saver:
                 logging.info("The table name:%s, current table does not have any ids when save.", table_name)
                 continue
             original_ids_num = len(original_ids) + _HASH_START_INDEX
-            original_ids_nums.append(original_ids_num)
             logging.info("In save, rank:%d, table name:%s, original ids data shape:%s",
                          self.rank, table_name, len(original_ids))
             write_binary_data(key_path, _SLICE_DATA, np.array(original_ids).astype(np.int64))
@@ -254,31 +251,29 @@ class Saver:
             # 2 保存emb attribute 和 data
             self._save_embedding_data(mod, original_ids_num, path, table_config)
 
-        # 3 保存优化器 attribute 和 data
-        if optimizer_num == 0:
-            logging.info("The optimizer does not have momentum info, skip.")
-            return
-        self._save_optimizer_data(mod, original_ids_nums, path)
+            # 3 保存优化器 attribute 和 data
+            if optimizer_num == 0:
+                logging.info("The optimizer does not have momentum info, skip.")
+                continue
+            fused_opt = mod.fused_optimizer
+            self._save_optimizer_data(table_index, table_config, fused_opt, original_ids_num, path)
 
-    def _save_optimizer_data(self, mod, original_ids_nums, path):
-        fused_opt = mod.fused_optimizer
-        for i, config in enumerate(mod.get_embedding_bag_configs()):
-            table_name = config.name
-            original_ids_num = original_ids_nums[i]
-            meta_data = fused_opt.param_groups[0]["params"][i]
-            momentum_dict = fused_opt.state[meta_data]
-            for momentum_index, momentum_key in enumerate(momentum_dict.keys()):
-                if (table_name + ".") not in momentum_key:
-                    raise ValueError(f"Momentum key {momentum_key} is not match for table name {table_name}")
-                momentum_path = self._get_momentum_data_dir(momentum_index, path, table_name)
-                momentum_data = momentum_dict[momentum_key].local_shards()[0].tensor
-                momentum_data = momentum_data[_HASH_START_INDEX: original_ids_num, :]
-                momentum_attribute_data = [_FLOAT32_BYTES]
-                momentum_attribute_data.extend(momentum_data.shape)
-                logging.info("In save, rank:%d, table name:%s, momentum data key:%s, momentum data shape: %s",
-                             self.rank, table_name, momentum_key, momentum_data.shape)
-                write_binary_data(momentum_path, _SLICE_ATTRIBUTE, np.array(momentum_attribute_data).astype(np.int64))
-                write_binary_data(momentum_path, _SLICE_DATA, momentum_data.cpu().numpy())
+    def _save_optimizer_data(self, table_index, table_config, fused_opt, original_ids_num, path):
+        table_name = table_config.name
+        meta_data = fused_opt.param_groups[0]["params"][table_index]
+        momentum_dict = fused_opt.state[meta_data]
+        for momentum_index, momentum_key in enumerate(momentum_dict.keys()):
+            if (table_name + ".") not in momentum_key:
+                raise ValueError(f"Momentum key {momentum_key} is not match for table name {table_name}")
+            momentum_path = self._get_momentum_data_dir(momentum_index, path, table_name)
+            momentum_data = momentum_dict[momentum_key].local_shards()[0].tensor
+            momentum_data = momentum_data[_HASH_START_INDEX: original_ids_num, :]
+            momentum_attribute_data = [_FLOAT32_BYTES]
+            momentum_attribute_data.extend(momentum_data.shape)
+            logging.info("In save, rank:%d, table name:%s, momentum data key:%s, momentum data shape: %s",
+                         self.rank, table_name, momentum_key, momentum_data.shape)
+            write_binary_data(momentum_path, _SLICE_ATTRIBUTE, np.array(momentum_attribute_data).astype(np.int64))
+            write_binary_data(momentum_path, _SLICE_DATA, momentum_data.cpu().numpy())
 
     def _save_embedding_data(self, mod, original_ids_num, path, table_config):
         weights = mod.embedding_bags[table_config.name].weight.data.to("cpu")
@@ -340,8 +335,8 @@ class Saver:
         logging.info("In load, rank:%d, table name:%s, load embedding data end.",
                      self.rank, table_config.name)
 
-    def _load_optimizer_data(self, table_index, config, fused_opt, original_ids_num, path):
-        table_name = config.name
+    def _load_optimizer_data(self, table_index, table_config, fused_opt, original_ids_num, path):
+        table_name = table_config.name
         meta_data = fused_opt.param_groups[0]["params"][table_index]
         momentum_dict = fused_opt.state[meta_data]
         # 遍历每个momentum
@@ -351,9 +346,9 @@ class Saver:
             momentum_path = self._get_momentum_data_dir(momentum_index, path, table_name)
             momentum_attribute, momentum_data = read_binary_data(momentum_path)
             load_data_dim = _get_data_dim(momentum_attribute, momentum_path)
-            if load_data_dim != config.embedding_dim:
+            if load_data_dim != table_config.embedding_dim:
                 raise ValueError(f"Momentum key: {momentum_key} loaded data dim:{load_data_dim} "
-                                 f"is not equal to table config dim:{config.embedding_dim}")
+                                 f"is not equal to table config dim:{table_config.embedding_dim}")
             momentum_data_opt = momentum_dict[momentum_key].local_shards()[0].tensor
             device = momentum_data_opt.device
             momentum_data = torch.tensor(momentum_data, dtype=torch.float32, device=device)

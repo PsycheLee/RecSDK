@@ -429,10 +429,10 @@ params = {
     "num_embeddings": [[40000, 20000, _BIG_TABLE_NUM_EMBEDDINGS]],
     "pool_type": [torchrec.PoolingType.MEAN],
     "sharding_type": ["row_wise"],
-    "lookup_len": [_LOOKUP_LEN],  # batchsize
+    "lookup_len": [_LOOKUP_LEN],
     "device": ["npu"],
     "optim": [Adam],
-    "ids_repeat_rate": 0.2
+    "ids_repeat_rate": [0.2],
 }
 
 
@@ -469,7 +469,7 @@ def test_hybrid_save_and_load(config: ExecuteConfig):
 
 
 if __name__ == '__main__':
-    # 修改参数值，使其适配 model_convert_2_gpu.py 的测试脚本参数
+    # 修改参数值，使其和 model_convert_2_gpu.py 的测试脚本test.py参数一致
     config_list = [ExecuteConfig(*v) for v in itertools.product(*params.values())]
     config = config_list[0]
     config.world_size = 1
