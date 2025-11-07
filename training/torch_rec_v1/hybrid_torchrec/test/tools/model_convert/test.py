@@ -196,13 +196,13 @@ def execute_lookup(
     test_results = test_model.test_npu_save_load(embedding_configs, data_loader, sharding_type, optim, training=False)
     batch_id = 0
     for golden, result in zip(golden_results, test_results):
-        batch_id += 1
         logging.info(f"============rank:{rank}, batch_id:{batch_id}===============")
         logging.info(f"rank:{rank}, batch_id:{batch_id}, golden test %s", golden)
         logging.info(f"rank:{rank}, batch_id:{batch_id}, result test %s", result)
         assert torch.allclose(
             golden, result, rtol=1e-04, atol=1e-04
         ), f"rank:{rank}, batch_id:{batch_id}, golden and result is not closed"
+        batch_id += 1
 
 
 def _get_embedding_config_list(embedding_dims, num_embeddings, pool_type, table_num):

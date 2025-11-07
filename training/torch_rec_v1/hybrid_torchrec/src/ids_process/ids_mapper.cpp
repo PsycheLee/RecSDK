@@ -229,8 +229,7 @@ torch::Tensor IdsMapper::ExportIdsAndIndices() const
 {
     at::TensorOptions options = at::TensorOptions().dtype(at::kLong).device(at::kCPU);
     torch::Tensor originalIds = at::empty({static_cast<int64_t>(indice2id.size())}, options);
-    auto* originalIdsPtr = originalIds.data_ptr<int64_t>();
-    TORCH_CHECK(originalIdsPtr != nullptr, "originalIdsPtr data ptr is nullptr.")
+    auto* originalIdsPtr = GetSafeDataPtr<int64_t>(originalIds, "originalIdsPtr");
     int64_t index = 0;
     for (auto& originalId : indice2id) {
         originalIdsPtr[index] = originalId;
