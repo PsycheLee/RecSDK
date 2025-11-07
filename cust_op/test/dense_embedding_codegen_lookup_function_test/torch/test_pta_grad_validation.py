@@ -265,7 +265,7 @@ def test_device_mismatch_grad_validation():
     with pytest.raises(RuntimeError, match="weightsOffsets device mismatch"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
             devWeights=dev_weights,
-            grad=weights_grad.cpu(),
+            grad=weights_grad,
             weightsOffsets=weights_offsets.cpu(),
             dOffsets=d_offsets.cpu(),
             totalD=4,
