@@ -1,10 +1,11 @@
 #include "kernel_operator.h"
 #include "kernel_tiling/kernel_tiling.h"
 
-#define TABLE_MAX_NUM 1024
-#define MES_LENGTH 3
+// 使用具名常量替换魔鬼数字
+const uint32_t TABLE_MAX_NUM = 1024;
+const uint32_t MES_LENGTH = 3;
 // 32字节是Ascend AI Core的基本处理单元大小
-#define BASIC_PROCESS_UNIT_SIZE 32
+const uint32_t BASIC_PROCESS_UNIT_SIZE = 32;
 
 using namespace AscendC;
 

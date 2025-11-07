@@ -1,3 +1,6 @@
+#ifndef DENSE_EMBEDDING_CODEGEN_LOOKUP_FUNCTION_GRAD_TILING_H
+#define DENSE_EMBEDDING_CODEGEN_LOOKUP_FUNCTION_GRAD_TILING_H
+
 #include "register/tilingdata_base.h"
 
 namespace optiling {
@@ -21,4 +24,6 @@ TILING_DATA_FIELD_DEF(int32_t, alignedEmbedDimLength);
 END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(DenseEmbeddingCodegenLookupFunctionGrad, DenseEmbeddingCodegenLookupFunctionGradTilingData)
-}
+} // namespace optiling
+
+#endif // DENSE_EMBEDDING_CODEGEN_LOOKUP_FUNCTION_GRAD_TILING_H
