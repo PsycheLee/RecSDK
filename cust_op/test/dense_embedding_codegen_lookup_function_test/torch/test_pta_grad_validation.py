@@ -86,6 +86,7 @@ def test_empty_tensor_grad_validation():
     
     # 测试空的weights_grad
     empty_weights_grad = torch.tensor([], dtype=torch.float32).to(DEVICE_ID)
+        
     with pytest.raises(RuntimeError, match="weightsGrad tensor must be non-empty"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
             devWeights=dev_weights,
@@ -112,6 +113,7 @@ def test_empty_tensor_grad_validation():
     
     # 测试空的dev_weights
     empty_dev_weights = torch.tensor([], dtype=torch.float32).to(DEVICE_ID)
+        
     with pytest.raises(RuntimeError, match="devWeights tensor must be non-empty"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
             devWeights=empty_dev_weights,
