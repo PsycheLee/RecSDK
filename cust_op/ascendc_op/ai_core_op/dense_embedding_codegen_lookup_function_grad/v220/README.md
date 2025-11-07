@@ -1,75 +1,30 @@
-# dense_embedding_codegen_lookup_function_grad算子及样例说明
+**说明**
 
-## dense_embedding_codegen_lookup_function_grad算子文件结构
+本算子仅支持NPU调用。
 
+# 产品支持情况
+| 硬件型号              | 是否支持                  |
+| -------------------- | ------------------------ |
+| Atlas A2训练系列产品  | 是  |
+| Atlas A3训练系列产品  | 是  |
+
+# dense_embedding_codegen_lookup_function_grad算子目录层级
 ```shell
-├── dense_embedding_codegen_lookup_function_grad.json    # 算子原型配置
-├── op_host    # dense_embedding_codegen_lookup_function_grad算子Host侧实现
-├── op_kernel  # dense_embedding_codegen_lookup_function_grad算子Kernel侧实现
-├── README.md  # dense_embedding_codegen_lookup_function_grad算子说明文档
-└── run.sh     # dense_embedding_codegen_lookup_function_grad算子安装脚本
+-- dense_embedding_codegen_lookup_function_grad
+   |-- v220
+      |-- op_host                                            # 算子host侧实现
+      |-- op_kernel                                          # 算子kernel侧实现
+      |-- dense_embedding_codegen_lookup_function_grad.json   # 算子原型配置
+      |-- README.md                                          # 算子说明文档
+      |-- run.sh                                             # 算子编译部署脚本
 ```
 
-## Ascend C参考设计
+# 功能
+算子的主要功能是实现dense_embedding_codegen_lookup_function的反向传播，计算梯度。
 
-更多详情可以参考CANN官方的Ascend
-C算子开发手册[Ascend C算子开发](https://www.hiascend.com/document/detail/zh/canncommercial/80RC2/developmentguide/opdevg/Ascendcopdevg/atlas_ascendc_10_0001.html)。
+# 算子实现原理
 
-## dense_embedding_codegen_lookup_function_grad算子使用
-
-1. 上传dense_embedding_codegen_lookup_function_grad文件夹到目标环境，并进入当前目录，执行指令对dense_embedding_codegen_lookup_function_grad算子进行编译和部署
-
-```shell
-bash run.sh
-```
-
-注：需先在环境中设置CANN相关环境变量，再执行算子编译和安装指令。使用默认路径安装CANN时设置环境变量指令如下：
-
-```shell
-source /usr/local/Ascend/ascend-toolkit/set_env.sh
-```
-
-## dense_embedding_codegen_lookup_function_grad算子介绍
-
-1. 算子分析
-
-a) 算子的主要功能是实现fbgemm的dense_embedding_codegen_lookup_function的反向传播, 实现DP切分的梯度计算功能
-b) 算子参数说明：
-
-输入:
-* dev_weights: 表的weights；
-* weights_grad: 权重梯度；
-* weights_offsets: 每张表的偏移量;
-* D_offsets: 预留参数不支持配置;
-* hash_size_cumsum: 预留参数不支持配置;
-* indices: 查询表的indics;
-* offsets: indices对应的偏移;
-* indice_weights: 预留参数不支持配置;
-* B_offset: 预留参数不支持配置;
-* vbe_output_offsets_feature_rank: 预留参数不支持配置;
-* vbe_B_offsets_rank_per_feature: 预留参数不支持配置;
-输出:
-* out: 输出抽取结果
-* total_D: 输出的dim之和;
-* max_D: 表中最大的Embedding Dim;;
-* pooling_mode: 预留参数不支持配置;
-* total_hash_size_bits: 预留参数不支持配置;
-* feature_requires_grad: 预留参数不支持配置;
-* output_dtype: 预留参数不支持配置;
-* max_B: 预留参数不支持配置;
-* max_B_feature_rank: 预留参数不支持配置;
-* vbe_output_size: 预留参数不支持配置;
-
-c) 算子约束说明：
-
-* 支持的型号：Atlas A2系列产品;
-* 支持的CANN版本：8.0.RC2及之后版本；
-* 支持的输入数据类型：dev_weights为float32类型，weights_offsets、indices、offsets为int64，D_offsets为int32/int64；
-* dev_weights表最大个数是1024，dims为所有表的[embed_dim * embed_size]，weights_offsets为表的个数[ num_embed ], indices的dim0为offset最后一位的值。offsets为[batchsize * num_embed + 1]。
-
-
-## 算子逻辑
-```
+```python
 def dense_embedding_codegen_lookup_function_grad(weights_grad, weights_offsets, indices, offsets, max_D):
     result = [0] * len(weights_offsets) * max_D  # 初始化结果列表
     batch_size = (len(offsets) - 1) // len(weights_offsets)  # 修正除法运算
@@ -79,3 +34,34 @@ def dense_embedding_codegen_lookup_function_grad(weights_grad, weights_offsets, 
                 result[(indices[j] + weights_offsets[i] // max_D) * max_D + k] += weights_grad[j * max_D + k]
     return result
 ```
+
+# 算子输入与输出
+|  名称  |  输入/输出  |  数据类型  |  数据格式  |  范围  |  说明  |
+|  ---- |  ---- |  ----  |  ----  |  ----  |  ----  |
+|  dev_weights | 输入 | float32 | [total_table_size] | NA | 一维数组,所有表的权重，表的embedding_dim必须为8的整数倍 |
+|  weights_grad | 输入 | float32 | [len(indices), max_D] | NA | 权重梯度 |
+|  weights_offsets | 输入 | int64 | [feat_cnt] | feat_cnt >= table_num, | 一维数组 |
+|  D_offsets | 输入 | int32/int64 | [feat_cnt + 1] | 数值必须从0开始依次递增 | 每个特征的embedding_dim的累加和 |
+|  hash_size_cumsum | 输入 | int64 | [feat_cnt + 1] | 数值必须从0开始依次递增 | 每个特征的num_embedding累加和 |
+|  indices | 输入 | int64 | NA | len(indices) = offset[-1], 每张表的索引的大小[0, num_embedding] | 查表索引，需用户自行保证合法性，否则可能导致算子执行失败 |
+|  offsets | 输入 | int64 | [feat_cnt * batch_size + 1] | 数值必须从0开始依次递增 | 查表索引对应的偏移 |
+|  indice_weights | 可选输入 | float32 | NA | NA | 保留参数 |
+|  B_offset | 可选输入 | int64 | NA | NA | 保留参数 |
+|  vbe_output_offsets_feature_rank | 可选输入 | int64 | NA | NA | 保留参数 |
+|  vbe_B_offsets_rank_per_feature | 可选输入 | int64 | NA | NA | 保留参数 |
+|  total_D | 属性 | int64 |  NA | NA | 所有特征的embedding_dim之和 |
+|  max_D | 属性 | int64 | NA | NA | 最大的embedding_dim |
+|  total_hash_size_bits | 属性 | int64 | NA | NA | hash表size和的int值用多少位bit表示 |
+|  pooling_mode | 属性 | int64 | NA  | NA | poolingSum:0, poolingMean:1, poolingNone:2 |
+|  feature_requires_grad | 属性 | int64 | NA | NA | 保留参数 |
+|  output_dtype | 属性 | int64 | NA | NA | 保留参数 |
+|  max_B | 属性 | int64 | NA | NA | 保留参数 |
+|  max_B_feature_rank | 属性 | int64 | NA | NA | 保留参数 |
+|  vbe_output_size | 属性 | int64 | NA | NA | 保留参数 |
+|  out | 输出 | float32 | [total_table_size] | NA | 梯度累计结果 |
+
+# 算子编译部署
+
+算子编译请参考[RecSDK\cust_op\README.md](../../../../README.md)中"单算子使用说明"-"1.算子编译"章节。
+
+注：详细算子调用示例参考Pytorch框架下[README.md](../../../../framework/torch_plugin/torch_library/2.6.0/dense_embedding_codegen_lookup_function/README.md)
