@@ -244,7 +244,7 @@ class Saver:
             if len(original_ids) == 0:
                 self._write_empty_attribute_file(path, table_name, table_config.embedding_dim, optimizer_num)
                 logging.info("The table name:%s, current table does not have any ids when save.", table_name)
-                return
+                continue
             original_ids_num = len(original_ids) + _HASH_START_INDEX
             original_ids_nums.append(original_ids_num)
             logging.info("In save, rank:%d, table name:%s, original ids data shape:%s",

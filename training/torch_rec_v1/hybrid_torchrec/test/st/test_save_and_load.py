@@ -11,6 +11,7 @@ import os
 import shutil
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import List
 import logging
 
@@ -53,6 +54,7 @@ OPTIMIZER_PARAM = {
     #   和torch原生Adam优化器更新算法有差异
     Adam: dict(lr=0.02),
     Adagrad: dict(lr=0.02, eps=1.0e-8),
+    Adagrad: dict(lr=0.02, eps=1.0e-8),
     SGD: dict(lr=0.02),
     SparseAdam: dict(lr=0.02),
 }
@@ -69,6 +71,7 @@ _LOOKUP_LEN = _BIG_TABLE_BS * _ID_NUM_PER_SAMPLE  # 一次lookup中，KJT内每�
 _ONLY_EXEC_NPU_LOOKUP = False  # True:仅执行npu查表，统计耗时. False:执行npu查表，并和cpu查表对比精度
 _COLLECT_NPU_PROF = False  # 采集npu profiling性能数据
 
+_ids_repeat_rate = 0.2
 
 @dataclass
 class ExecuteConfig:
@@ -145,8 +148,8 @@ def execute_save_load(
     setup_logging(rank)
     logging.info("this test %s", os.path.basename(__file__))
     # generate dateset
-    dataset = RandomRecDatasetV2(BATCH_NUM, lookup_lens, num_embeddings, table_num, rank, id_repeat_rate=0.2,
-                                 save_dataset=True)
+    dataset = RandomRecDatasetV2(BATCH_NUM, lookup_lens, num_embeddings, table_num, rank,
+                                 id_repeat_rate=_ids_repeat_rate, save_dataset=True)
     data_loader_4_save, _, embedding_configs = get_dataset_and_table_configs(
         dataset, embedding_dims, num_embeddings, pool_type, table_num
     )
@@ -465,7 +468,15 @@ def test_hybrid_save_and_load(config: ExecuteConfig):
 
 
 if __name__ == '__main__':
+    # 修改参数值，使其适配 model_convert_2_gpu.py 的测试脚本参数
+    _ids_repeat_rate = None
+
     config_list = [ExecuteConfig(*v) for v in itertools.product(*params.values())]
     config = config_list[0]
+    config.world_size = 1
+    config.embedding_dims = [16, 16, 16]
+    config.num_embeddings = [40000, 20000, 50000]
+    config.lookup_len = 200
     config.optim = Adagrad
+    Path("dataset.pt").unlink(missing_ok=True)
     test_hybrid_save_and_load(config)
