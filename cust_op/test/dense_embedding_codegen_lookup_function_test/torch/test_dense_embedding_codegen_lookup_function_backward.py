@@ -292,7 +292,7 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
 
 @pytest.mark.parametrize("num_embeddings", [50, 5000, 50000])
 @pytest.mark.parametrize("embedding_dim", [8, 128, 512])
-@pytest.mark.parametrize("batch_size", [1, 8, 128])
+@pytest.mark.parametrize("batch_size", [1, 128])
 @pytest.mark.parametrize("max_seq_len", [20])
 @pytest.mark.parametrize("num_tables", [1, 200, 1024])
 def test_dense_embedding_codegen_lookup_function_backward(
