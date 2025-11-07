@@ -182,10 +182,8 @@ at::Tensor dense_embedding_codegen_lookup_function_impl_npu(
     auto offsetsCon = offsets.contiguous();
     auto indiceWeightsOptionalCon = indiceWeightsOptional.value_or(Tensor()).contiguous();
     auto bOffsetOptionalCon = bOffsetOptional.value_or(Tensor()).contiguous();
-    auto vbeOutputOffsetsFeatureRankOptionalCon = 
-        vbeOutputOffsetsFeatureRankOptional.value_or(Tensor()).contiguous();
-    auto vbeBOffsetsRankPerFeatureOptionalCon = 
-        vbeBOffsetsRankPerFeatureOptional.value_or(Tensor()).contiguous();
+    auto vbeOutputOffsetsFeatureRankOptionalCon = vbeOutputOffsetsFeatureRankOptional.value_or(Tensor()).contiguous();
+    auto vbeBOffsetsRankPerFeatureOptionalCon = vbeBOffsetsRankPerFeatureOptional.value_or(Tensor()).contiguous();
     at::Tensor out = at::empty({ indicesCon.size(0), maxD }, devWeightsCon.options());
     bool tmp = true;
     EXEC_NPU_CMD(aclnnDenseEmbeddingCodegenLookupFunction,

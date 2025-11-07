@@ -57,6 +57,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     DenseEmbeddingCodegenLookupFunctionGradTilingData tiling;
     const auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     int32_t aivNum = ascendcPlatform.GetCoreNumAiv();
+    OPS_CHECK(aivNum == 0, OPS_LOG_E("", "aivNum is zero."), return ge::GRAPH_FAILED);
     uint64_t ubSize = 0;
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
 
@@ -69,18 +70,15 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     
     int32_t embed_dim_length = static_cast<int32_t>(*max_D_ptr);
     // 检查除零风险
-    if (embed_dim_length == 0) {
-        OPS_LOG_E(context, "[ERROR] embed_dim_length must be greater than 0");
-        return ge::GRAPH_FAILED;
-    }
+    OPS_CHECK(embed_dim_length == 0, OPS_LOG_E("", "embed_dim_length must be greater than 0"), 
+              return ge::GRAPH_FAILED);
     
     // 检查维度数量是否符合预期
-    if (context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDimNum() <= 0) {
-        OPS_LOG_E(context, "[ERROR] dev_weights dimension number must be greater than 0");
-        return ge::GRAPH_FAILED;
-    }
+    OPS_CHECK(context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDimNum() <= 0, 
+              OPS_LOG_E("", "dev_weights dimension number must be greater than 0"), 
+              return ge::GRAPH_FAILED);
     
-    int32_t dev_weights_length = context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDim(0) / 
+    int32_t dev_weights_length = context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDim(0) /
         embed_dim_length;
     int32_t weights_offsets_length = context->GetInputShape(WEIGHTS_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     int32_t indices_length = context->GetInputShape(INDICES_INDEX)->GetStorageShape().GetDim(0);
@@ -88,10 +86,8 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     int32_t offsets_length = context->GetInputShape(OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     
     // 检查除零风险
-    if (weights_offsets_length == 0) {
-        OPS_LOG_E(context, "[ERROR] weights_offsets_length must be greater than 0");
-        return ge::GRAPH_FAILED;
-    }
+    OPS_CHECK(weights_offsets_length == 0, OPS_LOG_E("", "weights_offsets_length must be greater than 0"), 
+              return ge::GRAPH_FAILED);
     
     int32_t batch_size = (offsets_length - 1) / weights_offsets_length;
 
@@ -120,6 +116,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
         context->SetTilingKey(1);
     }
     tileLength = std::min(tileLength, DATA_COPY_PAD_MAX_LEN);
+    
+    // 检查除零风险
+    OPS_CHECK(tileLength == 0, OPS_LOG_E("", "tileLength is zero."), return ge::GRAPH_FAILED);
+    
     if (indices_length <= aivNum) {
         context->SetBlockDim(indices_length);
         formerCoreNum = indices_length;
