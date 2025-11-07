@@ -145,9 +145,9 @@ def test_wrong_dimension_grad_validation():
     """测试反向算子错误维度输入校验"""
     dev_weights, weights_grad, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
     
-    # 测试错误的weights_grad维度 (应该是1D，但提供2D)
-    wrong_dim_weights_grad = weights_grad.reshape(2, 3)
-    with pytest.raises(RuntimeError, match="weightsGrad must be 1D"):
+    # 测试错误的weights_grad维度 (应该是2D，但提供1D)
+    wrong_dim_weights_grad = weights_grad.reshape(-1)
+    with pytest.raises(RuntimeError, match="weightsGrad must be 2D"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
             devWeights=dev_weights,
             grad=wrong_dim_weights_grad,

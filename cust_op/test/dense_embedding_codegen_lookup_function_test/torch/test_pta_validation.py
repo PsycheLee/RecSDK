@@ -21,6 +21,7 @@ import sysconfig
 import torch
 import pytest
 import fbgemm_gpu
+
 # 加载NPU库
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
@@ -29,7 +30,17 @@ logger = logging.getLogger(__name__)
 
 DEVICE_ID = "npu:0"
 
-def call_dense_embedding_lookup(devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets, totalD=4, maxD=2):
+
+def call_dense_embedding_lookup(
+    devWeights,
+    weightsOffsets,
+    dOffsets,
+    hashSizeCumsum,
+    indices,
+    offsets,
+    totalD=4,
+    maxD=2,
+):
     """封装调用dense_embedding_codegen_lookup_function的函数"""
     return torch.ops.mxrec.dense_embedding_codegen_lookup_function(
         devWeights=devWeights,
@@ -50,25 +61,31 @@ def call_dense_embedding_lookup(devWeights, weightsOffsets, dOffsets, hashSizeCu
         vbeBOffsetsRankPerFeatureOptional=None,
         maxB=0,
         maxBFeatureRank=0,
-        vbeOutputSize=0
+        vbeOutputSize=0,
     )
+
 
 def create_test_data():
     """创建标准测试数据"""
     # 标准输入数据
-    dev_weights = torch.tensor([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], dtype=torch.float32).to(DEVICE_ID)
+    dev_weights = torch.tensor([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], dtype=torch.float32).to(
+        DEVICE_ID
+    )
     weights_offsets = torch.tensor([0, 3, 6], dtype=torch.int64).to(DEVICE_ID)
     d_offsets = torch.tensor([0, 2, 4], dtype=torch.int32).to(DEVICE_ID)
     hash_size_cumsum = torch.tensor([0, 2, 4], dtype=torch.int64).to(DEVICE_ID)
     indices = torch.tensor([0, 1, 1, 0], dtype=torch.int64).to(DEVICE_ID)
     offsets = torch.tensor([0, 2, 4], dtype=torch.int64).to(DEVICE_ID)
-    
+
     return dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets
+
 
 def test_standard_inputs():
     """测试标准输入 - 应该正常运行"""
-    dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
-    
+    dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = (
+        create_test_data()
+    )
+
     # 调用算子
     result = call_dense_embedding_lookup(
         devWeights=dev_weights,
@@ -76,21 +93,24 @@ def test_standard_inputs():
         dOffsets=d_offsets,
         hashSizeCumsum=hash_size_cumsum,
         indices=indices,
-        offsets=offsets
+        offsets=offsets,
     )
-    
+
     # 验证输出形状
     assert result is not None
     assert result.shape == (4, 2)  # indices长度为4，max_D为2
     logger.info("Standard inputs test passed")
 
+
 def test_empty_tensor_validation():
     """测试空张量输入校验"""
-    dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
-    
+    dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = (
+        create_test_data()
+    )
+
     # 测试空的dev_weights
     empty_dev_weights = torch.tensor([], dtype=torch.float32).to(DEVICE_ID)
-        
+
     with pytest.raises(RuntimeError, match=r".*devWeights tensor must be non-empty.*"):
         call_dense_embedding_lookup(
             devWeights=empty_dev_weights,
@@ -98,12 +118,12 @@ def test_empty_tensor_validation():
             dOffsets=d_offsets,
             hashSizeCumsum=hash_size_cumsum,
             indices=indices,
-            offsets=offsets
+            offsets=offsets,
         )
-    
+
     # 测试空的indices
     empty_indices = torch.tensor([], dtype=torch.int64).to(DEVICE_ID)
-        
+
     with pytest.raises(RuntimeError, match=r".*indices tensor must be non-empty.*"):
         call_dense_embedding_lookup(
             devWeights=dev_weights,
@@ -111,15 +131,18 @@ def test_empty_tensor_validation():
             dOffsets=d_offsets,
             hashSizeCumsum=hash_size_cumsum,
             indices=empty_indices,
-            offsets=offsets
+            offsets=offsets,
         )
-    
+
     logger.info("Empty tensor validation test passed")
+
 
 def test_wrong_dimension_validation():
     """测试错误维度输入校验"""
-    dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
-    
+    dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = (
+        create_test_data()
+    )
+
     # 测试错误的dev_weights维度 (应该是1D，但提供2D)
     wrong_dim_dev_weights = dev_weights.reshape(2, 3)
     with pytest.raises(RuntimeError, match=r".*devWeights must be 1D.*"):
@@ -129,9 +152,9 @@ def test_wrong_dimension_validation():
             dOffsets=d_offsets,
             hashSizeCumsum=hash_size_cumsum,
             indices=indices,
-            offsets=offsets
+            offsets=offsets,
         )
-    
+
     # 测试错误的indices维度 (应该是1D，但提供2D)
     wrong_dim_indices = indices.reshape(2, 2)
     with pytest.raises(RuntimeError, match=r".*indices must be 1D.*"):
@@ -141,15 +164,18 @@ def test_wrong_dimension_validation():
             dOffsets=d_offsets,
             hashSizeCumsum=hash_size_cumsum,
             indices=wrong_dim_indices,
-            offsets=offsets
+            offsets=offsets,
         )
-    
+
     logger.info("Wrong dimension validation test passed")
+
 
 def test_wrong_dtype_validation():
     """测试错误数据类型输入校验"""
-    dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
-    
+    dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = (
+        create_test_data()
+    )
+
     # 测试错误的dev_weights数据类型 (应该是float32，但提供int64)
     wrong_dtype_dev_weights = dev_weights.to(torch.int64)
     with pytest.raises(RuntimeError, match=r".*devWeights must be float type.*"):
@@ -159,14 +185,17 @@ def test_wrong_dtype_validation():
             dOffsets=d_offsets,
             hashSizeCumsum=hash_size_cumsum,
             indices=indices,
-            offsets=offsets
+            offsets=offsets,
         )
-    
+
     logger.info("Wrong dtype validation test passed")
+
 
 def test_device_mismatch_validation():
     """测试设备不匹配校验"""
-    dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
+    dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = (
+        create_test_data()
+    )
 
     # 测试设备不匹配 (CPU tensors with NPU tensors)
     with pytest.raises(RuntimeError, match=r".*weightsOffsets device mismatch.*"):
@@ -176,26 +205,31 @@ def test_device_mismatch_validation():
             dOffsets=d_offsets.cpu(),
             hashSizeCumsum=hash_size_cumsum.cpu(),
             indices=indices.cpu(),
-            offsets=offsets.cpu()
+            offsets=offsets.cpu(),
         )
-    
+
     logger.info("Device mismatch validation test passed")
+
 
 def test_offset_indices_mismatch_validation():
     """测试offsets和indices大小不匹配校验"""
-    dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
-    
+    dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = (
+        create_test_data()
+    )
+
     # 修改offsets，使其最后一个元素与indices大小不匹配
     wrong_offsets = torch.tensor([0, 1, 3], dtype=torch.int64).to(DEVICE_ID)
-        
-    with pytest.raises(RuntimeError, match=r".*offsets last element must match indices size.*"):
+
+    with pytest.raises(
+        RuntimeError, match=r".*offsets last element must match indices size.*"
+    ):
         call_dense_embedding_lookup(
             devWeights=dev_weights,
             weightsOffsets=weights_offsets,
             dOffsets=d_offsets,
             hashSizeCumsum=hash_size_cumsum,
             indices=indices,
-            offsets=wrong_offsets
+            offsets=wrong_offsets,
         )
-    
+
     logger.info("Offset-indices mismatch validation test passed")

@@ -269,7 +269,7 @@ def test_dense_embedding_codegen_lookup_function_backward(num_embeddings, embedd
         num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
     )
     
-    # 生成grad_output
+    # 生成grad_output，确保它是2D张量
     total_indices = indices.size(0)
     grad_output = torch.randn(total_indices, max_d, dtype=torch.float32)
     
