@@ -122,9 +122,10 @@ def install_depend(config: dict, taget_dir: Path) -> bool:
                 ["pip", "install", "-e", "."], cwd=str(taget_dir), check=True
             )
         if config.get("extra_cmd"):
-            cmd = config.get("extra_cmd")
-            logger.info(f"Executing extra command: {cmd}")
-            subprocess.run(cmd.split(" "), cwd=str(taget_dir), check=True)
+            cmds = config.get("extra_cmd")
+            for cmd in cmds:      
+                logger.info(f"Executing extra command: {cmd}")
+                subprocess.run(cmd.split(" "), cwd=str(taget_dir), check=True)
     except subprocess.CalledProcessError as e:
         logger.error(f"pip failed, error message:\n{e.stderr}")
         return False

@@ -2,7 +2,7 @@
     "name": "DMR",
     "url": "https://github.com/reczoo/FuxiCTR",
     "commit_id": "b7dff736885fdb8f59387d82d08219ad2e4cae50",
-    "patch_path": "patches/fuxictr_npu_DMR.patch",
+    "patch_path": "patches/fuxictr_npu.patch",
     "mode": "infer",
     "epoch": 10,
     "profiling_flag": true,
@@ -19,5 +19,5 @@
     ],
     "pip_install_self": true,
     "pip_install_requirements": true,
-    "extra_cmd": "pip install Scikit-learn<1.5"
+    "extra_cmd": ["pip install Scikit-learn<1.5"]
 }
