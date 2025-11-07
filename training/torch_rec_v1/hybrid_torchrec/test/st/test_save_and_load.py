@@ -111,16 +111,7 @@ def execute_lookup(
     else:
         golden_results = test_model.cpu_golden_loss(embedding_configs, dataset_loader_golden, optim)
         test_results = test_model.test_npu_loss(embedding_configs, data_loader, sharding_type, optim, return_data=True)
-        count = 0
-        for golden, result in zip(golden_results, test_results):
-            batch_id = count // 2
-            count += 1
-            logging.info(f"============rank:{rank}, batch_id:{batch_id}===============")
-            logging.info(f"rank:{rank}, batch_id:{batch_id}, result test %s", golden)
-            logging.info(f"rank:{rank}, batch_id:{batch_id}, golden test %s", result)
-            assert torch.allclose(
-                golden, result, rtol=1e-04, atol=1e-04
-            ), f"rank:{rank}, batch_id:{batch_id}, golden and result is not closed"
+        data_compare(golden_results, rank, test_results)
 
 
 def _get_embedding_config_list(embedding_dims, num_embeddings, pool_type, table_num):
@@ -475,4 +466,6 @@ def test_hybrid_save_and_load(config: ExecuteConfig):
 
 if __name__ == '__main__':
     config_list = [ExecuteConfig(*v) for v in itertools.product(*params.values())]
-    test_hybrid_pipeline_lookup(config_list[0])
+    config = config_list[0]
+    config.optim = Adagrad
+    test_hybrid_save_and_load(config)

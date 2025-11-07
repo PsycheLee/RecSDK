@@ -86,7 +86,7 @@ def read_attribute_file(target_file: str):
             attributes = np.frombuffer(attributes, dtype=np.int64)
         except ValueError as err:
             raise RuntimeError(f"get attributes from file {target_file} failed.") from err
-    logging.debug("read attribute file data: %s, file: %s", attributes, target_file)
+    logging.info("read attribute file data: %s, file: %s", attributes, target_file)
     return attributes
 
 
@@ -95,7 +95,7 @@ def read_data_file(target_file: str):
     with os.fdopen(os.open(target_file, _READ_FILE_FLAG, _OPEN_FILE_MODE), "rb") as file:
         check_path(target_file)
         data_to_restore = np.fromfile(target_file, dtype=data_type)
-    logging.debug("read detail data file shape: %s, file: %s", data_to_restore.shape, target_file)
+    logging.info("read detail data file shape: %s, file: %s", data_to_restore.shape, target_file)
     return data_to_restore
 
 
@@ -159,24 +159,25 @@ class ModelConverter:
             self._load_emb_and_optimizer(mod, path)
 
     def _load_emb_and_optimizer(self, mod: ShardedEmbeddingBagCollection, path: str):
-        original_ids = None
-        for table_config in mod._embedding_bag_configs:
+        for table_index, table_config in enumerate(mod._embedding_bag_configs):
             table_name = table_config.name
             key_path = self._get_key_data_dir(path, table_name)
             # 1 加载 original_ids
             key_attribute, original_ids = read_binary_data(key_path)
             if len(original_ids) == 0:
                 logging.info("table name:%s, current table does not have any ids when load.", table_name)
-                return
+                continue
 
             # 2 加载 embedding
             original_ids = self._load_embedding_data(mod, original_ids, path, table_config)
 
-        # 3 加载 optimizer momentum
-        if not self.optimizer_num:
-            logging.info("The optimizer does not have momentum info, skip.")
-            return
-        self._load_optimizer_data(mod, original_ids, path)
+            # 3 加载 optimizer momentum
+            if not self.optimizer_num:
+                if table_index == 0:
+                    logging.info("The optimizer does not have momentum info, skip.")
+                continue
+            fused_opt = mod.fused_optimizer
+            self._load_optimizer_data(table_index, table_config, fused_opt, original_ids, path)
 
         logging.debug("In load, rank:%d, load all ids, embedding and optimizer data end!", self.rank)
 
@@ -195,31 +196,29 @@ class ModelConverter:
         weights.index_put_([original_ids], emb_data)
         logging.debug("In load, rank:%d, table name:%s, load embedding data end.",
                       self.rank, table_config.name)
+        return original_ids
 
-    def _load_optimizer_data(self, mod, original_ids, path):
-        fused_opt = mod.fused_optimizer
-        # 遍历每个表
-        for i, config in enumerate(mod._embedding_bag_configs):
-            table_name = config.name
-            meta_data = fused_opt.param_groups[0]["params"][i]
-            momentum_dict = fused_opt.state[meta_data]
-            # 遍历每个momentum
-            for momentum_index, momentum_key in enumerate(momentum_dict.keys()):
-                if (table_name + ".") not in momentum_key:
-                    raise ValueError(f"momentum key:{momentum_key} is not match for table name {table_name}")
-                momentum_path = self._get_momentum_data_dir(momentum_index, path, table_name)
-                momentum_attribute, momentum_data = read_binary_data(momentum_path)
-                load_data_dim = _get_data_dim(momentum_attribute, momentum_path)
-                if load_data_dim != config.embedding_dim:
-                    raise ValueError(f"momentum key: {momentum_key} loaded data dim:{load_data_dim} "
-                                     f"is not equal to table config dim:{config.embedding_dim}")
-                momentum_data_opt = momentum_dict[momentum_key].local_shards()[0].tensor
-                device = momentum_data_opt.device
-                momentum_data = torch.tensor(momentum_data, dtype=torch.float32, device=device)
-                momentum_data = momentum_data.reshape(-1, load_data_dim)
-                momentum_data_opt.index_put_([original_ids], momentum_data)
-                logging.debug("In load, rank:%d, table name:%s, momentum_key:%s, load data end.",
-                              self.rank, table_name, momentum_key)
+    def _load_optimizer_data(self, table_index, config, fused_opt, original_ids, path):
+        table_name = config.name
+        meta_data = fused_opt.param_groups[0]["params"][table_index]
+        momentum_dict = fused_opt.state[meta_data]
+        # 遍历每个momentum
+        for momentum_index, momentum_key in enumerate(momentum_dict.keys()):
+            if (table_name + ".") not in momentum_key:
+                raise ValueError(f"momentum key:{momentum_key} is not match for table name {table_name}")
+            momentum_path = self._get_momentum_data_dir(momentum_index, path, table_name)
+            momentum_attribute, momentum_data = read_binary_data(momentum_path)
+            load_data_dim = _get_data_dim(momentum_attribute, momentum_path)
+            if load_data_dim != config.embedding_dim:
+                raise ValueError(f"momentum key: {momentum_key} loaded data dim:{load_data_dim} "
+                                 f"is not equal to table config dim:{config.embedding_dim}")
+            momentum_data_opt = momentum_dict[momentum_key].local_shards()[0].tensor
+            device = momentum_data_opt.device
+            momentum_data = torch.tensor(momentum_data, dtype=torch.float32, device=device)
+            momentum_data = momentum_data.reshape(-1, load_data_dim)
+            momentum_data_opt.index_put_([original_ids], momentum_data)
+            logging.debug("In load, rank:%d, table name:%s, momentum_key:%s, load data end.",
+                          self.rank, table_name, momentum_key)
 
     def _get_key_data_dir(self, path, table_name):
         return os.path.join(path, table_name, f"rank{self.rank}", "key")

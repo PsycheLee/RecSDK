@@ -33,3 +33,20 @@ model_converter = ModelConverter(rank)
 # 调用load接口，会直接将NPU保存的稀疏表数据（embedding, optimizer）加载到dmp_model中
 model_converter.load(dmp_model, path, optimizer_class)
 ```
+
+# test.py脚本使用说明
+## 使用方式说明
+1. 先修改NPU纯显存模式的测试脚本[test_save_load.py](../../st/test_save_and_load.py)：
+   1. 将WORLD_SIZE改成1；
+   2. 将params字典中num_embeddings、embedding_dims、lookup_len参数值改成和当前脚本一样；
+   3. 将`params["optim"] = [xx]`的值改为`[Adagrad]`；
+   4. 创建RandomRecDatasetV2数据集时，去掉参数`id_repeat_rate=0.2`；
+   4. 进入对应测试脚本目录，执行一次保存加载测试： `python3 test_save_load.py`；
+2. 再将执行后生成的save_dir整个目录数据拷贝到当前目录；
+3. 再运行test.py脚本： `python3 test.py`。运行后会输出对比结果，当结果不一致时会抛出异常。
+
+## 测试逻辑说明
+1. 脚本中使用的单卡，cpu，table_wise模式做的测试；(因为使用cpu设备时，不支持多进程场景下的row_wise分表模式)
+2. golden: train模式执行100步，再用eval模式执行100步，并记录eval的100步查表结果；
+3. load: 新创建模型，并加载数据到dmp模型中。切换到eval模式，执行200步，记录后100步的查表结果；
+4. 对比两次查表结果数据是否一致；

@@ -9,6 +9,7 @@ import copy
 import itertools
 import os
 from dataclasses import dataclass
+from datetime import datetime
 from typing import List, Iterator
 import logging
 import pytz
@@ -17,7 +18,6 @@ import pytest
 import torch
 import torch.multiprocessing as mp
 import torch.distributed as dist
-from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data import DataLoader, IterableDataset
 from torch.optim import Adam, Adagrad, SGD, SparseAdam
 import torchrec
@@ -30,20 +30,17 @@ from torchrec.distributed.planner import (
     Topology,
     ParameterConstraints,
 )
-from torchrec.distributed.types import ShardingEnv
 from torchrec.optim.keyed import CombinedOptimizer
 from torchrec.optim.apply_optimizer_in_backward import apply_optimizer_in_backward
 
 from model_convert_2_gpu import ModelConverter
 
-WORLD_SIZE = 2  # 参与训练卡数
+WORLD_SIZE = 1  # 参与训练卡数 使用的cpu table_wise，只能单卡对比
 LOOP_TIMES = 100  # 执行lookup次数，不能大于Batch数
 BATCH_NUM = LOOP_TIMES * 2  # 生成的Dataset中的Batch数. 保存加载时需执行2次，生成2倍的数据
 _DIR_MODE = 0o750
 
 OPTIMIZER_PARAM = {
-    # 注: Rec SDK Torch中Adam优化器融合算子使用的更新算法为sparse 更新，和SparseAdam算法对应
-    #   和torch原生Adam优化器更新算法有差异
     Adam: dict(lr=0.02),
     Adagrad: dict(lr=0.02, eps=1.0e-8),
     SGD: dict(lr=0.02),
@@ -55,9 +52,7 @@ def makedirs(path):
     os.makedirs(path, mode=_DIR_MODE, exist_ok=True)
 
 
-def setup_logging(rank, level=logging.DEBUG):
-    from datetime import datetime
-
+def setup_logging(rank, level=logging.INFO):
     this_time = str(
         datetime.now(tz=pytz.timezone("PRC")).strftime(
             "%m_%d_%H_%M_%S",
@@ -134,7 +129,7 @@ class RandomRecDataset(IterableDataset[Batch]):
     def generate_one_batch(self) -> Batch:
         input_dict = {}
         feature_len = len(self.num_embeddings)
-        for ind in range(feature_len - 1, -1, -1):
+        for ind in range(feature_len):
             name = f"feat{ind}"
             id_range = self.num_embeddings[ind]
             ids = torch.randint(0, id_range, (self.lookup_lens,))
@@ -198,14 +193,13 @@ def execute_lookup(
 
     test_model = TestModel(rank, world_size, device)
     golden_results = test_model.test_npu_save_load(embedding_configs, dataset_loader_golden, sharding_type, optim)
-    test_results = test_model.test_npu_save_load(embedding_configs, data_loader, sharding_type, optim)
-    count = 0
+    test_results = test_model.test_npu_save_load(embedding_configs, data_loader, sharding_type, optim, training=False)
+    batch_id = 0
     for golden, result in zip(golden_results, test_results):
-        batch_id = count // 2
-        count += 1
+        batch_id += 1
         logging.info(f"============rank:{rank}, batch_id:{batch_id}===============")
-        logging.info(f"rank:{rank}, batch_id:{batch_id}, result test %s", golden)
-        logging.info(f"rank:{rank}, batch_id:{batch_id}, golden test %s", result)
+        logging.info(f"rank:{rank}, batch_id:{batch_id}, golden test %s", golden)
+        logging.info(f"rank:{rank}, batch_id:{batch_id}, result test %s", result)
         assert torch.allclose(
             golden, result, rtol=1e-04, atol=1e-04
         ), f"rank:{rank}, batch_id:{batch_id}, golden and result is not closed"
@@ -255,31 +249,8 @@ class TestModel:
         self.rank = rank
         self.world_size = world_size
         self.device = device
-        self.pg_method = "hccl" if device == "npu" else "gloo"
+        self.pg_method = "gloo"
         self.setup(rank=rank, world_size=world_size)
-
-    def cpu_golden_loss(
-            self, embedding_config: List[EmbeddingBagConfig], dataloader: DataLoader[Batch], optim,
-            training: bool = True
-    ):
-        ebc = EmbeddingBagCollection(device="cpu", tables=embedding_config)
-        num_features = sum([c.num_features() for c in embedding_config])
-        ebc = Model(ebc, num_features)
-        pg = dist.new_group(backend="gloo")
-        model = torchrec.distributed.DistributedModelParallel(ebc, device_ids=None, process_group=pg)
-        opt = optim(ebc.parameters(), **OPTIMIZER_PARAM[optim])
-        results = []
-        batch: Batch
-        iter_ = iter(dataloader)
-        for _ in range(LOOP_TIMES):
-            batch = next(iter_)
-            opt.zero_grad()
-            loss, output = model(batch)
-            results.append(loss.detach().cpu())
-            results.append(output.detach().cpu())
-            loss.backward()
-            opt.step()
-        return results
 
     def setup(self, rank: int, world_size: int):
         os.environ["MASTER_ADDR"] = "127.0.0.1"
@@ -310,12 +281,11 @@ class TestModel:
         rank = self.rank
         if training:
             for _ in range(LOOP_TIMES):
-                _, _ = pipe.progress(iter_)
+                _ = pipe.progress(iter_)
 
             dmp_model.eval()
             for _ in range(LOOP_TIMES):
-                out, loss = pipe.progress(iter_)
-                results.append(loss.detach().cpu())
+                out = pipe.progress(iter_)
                 results.append(out.detach().cpu())
             logging.info("dmp_model.state_dict %s", dmp_model.state_dict())
         else:
@@ -327,17 +297,14 @@ class TestModel:
             # 重新查表
             dmp_model.eval()
             for _ in range(LOOP_TIMES):
-                _, _ = pipe.progress(iter_)
+                _ = pipe.progress(iter_)
             for _ in range(LOOP_TIMES):
-                out, loss = pipe.progress(iter_)
-                results.append(loss.detach().cpu())
+                out = pipe.progress(iter_)
                 results.append(out.detach().cpu())
 
         return results
 
     def get_dmp_model(self, embedding_configs, optim, sharding_type):
-        rank, world_size = self.rank, self.world_size
-        host_gp = dist.new_group(backend="gloo")
         table_num = len(embedding_configs)
         ebc = EmbeddingBagCollection(device=self.device, tables=embedding_configs)
         num_features = sum([c.num_features() for c in embedding_configs])
@@ -377,10 +344,10 @@ class TestModel:
 params = {
     "world_size": [WORLD_SIZE],
     "table_num": [3],
-    "embedding_dims": [[32, 64, 16]],
+    "embedding_dims": [[16, 16, 16]],
     "num_embeddings": [[40000, 20000, 50000]],
     "pool_type": [torchrec.PoolingType.MEAN],
-    "sharding_type": ["row_wise"],
+    "sharding_type": ["table_wise"],
     "lookup_len": [200],
     "device": ["cpu"],
     "optim": [Adagrad],
