@@ -24,7 +24,7 @@ from model_convert_2_gpu import ModelConverter
 ebc_configs = [EmbeddingBagConfig(num_embeddings=10000, embedding_dim=16, name="table0")]
 ebc_model = EmbeddingBagCollection(ebc_configs)
 optimizer_class = torch.optim.Adam
-dmp_model = torchrec.distributed.DistributedModelParallel(ebc_model, xxx)
+dmp_model = torchrec.distributed.DistributedModelParallel(ebc_model, "xxx")
 
 # == 模型转换 ==
 rank = 0  # 需获取到实际的rank id
