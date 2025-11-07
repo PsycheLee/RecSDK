@@ -227,7 +227,7 @@ def test_device_mismatch_validation():
     dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
     
     # 测试设备不匹配 (CPU tensors with NPU tensors)
-    cpu_dev_weights = dev_weights.cpu()
+    cpu_dev_weights = dev_weights
     cpu_weights_offsets = weights_offsets.cpu()
         
     with pytest.raises(RuntimeError, match=r".*weightsOffsets device mismatch.*"):
