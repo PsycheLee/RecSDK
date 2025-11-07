@@ -99,7 +99,7 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
 
     // 检查张量维度
     check_tensor_dim(devWeights, 1, "devWeights");
-    check_tensor_dim(weightsGrad, 1, "weightsGrad");
+    check_tensor_dim(weightsGrad, 2, "weightsGrad");
     check_tensor_dim(weightsOffsets, 1, "weightsOffsets");
     check_tensor_dim(dOffsets, 1, "dOffsets");
     check_tensor_dim(hashSizeCumsum, 1, "hashSizeCumsum");
