@@ -212,43 +212,44 @@ def backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output)
     return result[0].view_as(weights).detach().cpu()
 
 
-def generate_test_data(
-    num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables=1
-):
+def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables=1):
     """
     生成测试数据
-
+    
     Args:
         num_embeddings: 总的嵌入向量数量
         embedding_dim: 嵌入维度
         batch_size: 批次大小
         max_seq_len: 最大序列长度
         num_tables: 表数量(默认为1表示单表)
-
+    
     Returns:
         weights, weights_offsets, indices, offsets, max_d
     """
     # 创建权重矩阵
     weights = torch.randn(num_embeddings, embedding_dim, dtype=torch.float32)
-
+    
     # 初始化索引和偏移量
     indices_list = []
     offsets = [0]
-
+    
     total_tables = max(1, num_tables)
-
+    
     # 为每个表和每个批次生成数据
     for table_id in range(total_tables):
         # 计算当前表的索引范围
         table_start = (table_id * num_embeddings) // total_tables
         table_end = ((table_id + 1) * num_embeddings) // total_tables
         table_end = min(table_end, num_embeddings)
-
+        
         # 确保索引不会超过当前表的范围
         table_size = table_end - table_start
         if table_size <= 0:
             table_size = max(1, num_embeddings // total_tables)
-
+            
+        # 确保table_size不超过实际可用的嵌入数量
+        table_size = min(table_size, num_embeddings - table_start)
+            
         table_total_indices = 0
         # 为当前表的每个批次生成索引
         for batch_idx in range(batch_size):
@@ -256,40 +257,36 @@ def generate_test_data(
             # 在当前表的范围内生成随机索引，确保不超过表的大小
             # indices表示的就是表内索引，不是全局索引
             if table_size > 0:
+                # 保证索引在当前表的范围内[0, table_size)
                 batch_indices = torch.randint(
-                    0, table_size, (seq_len,), dtype=torch.int64
+                    0, max(1, table_size), (seq_len,), dtype=torch.int64
                 )
                 indices_list.append(batch_indices)
                 table_total_indices += len(batch_indices)
-
+        
         # 更新偏移量 - 每个表一个偏移量值
         offsets.append(offsets[-1] + table_total_indices)
-
+    
     # 合并所有表的索引
-    indices = (
-        torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
-    )
+    indices = torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
     offsets = torch.tensor(offsets, dtype=torch.int64)
-
+    
     # 创建权重偏移量 - 以元素为单位而不是以嵌入向量为单位
-    weights_offsets = torch.tensor(
-        [(i * num_embeddings) // num_tables * embedding_dim for i in range(num_tables)],
-        dtype=torch.int64,
-    )
-
+    weights_offsets = torch.tensor([
+        (i * num_embeddings) // num_tables * embedding_dim for i in range(num_tables)
+    ], dtype=torch.int64)
+    
     # 如果有多个表，需要调整最终的weights大小以适应所有表
     if num_tables > 1:
-        final_num_embeddings = max(
-            [(i + 1) * num_embeddings // num_tables for i in range(num_tables)]
-        )
+        final_num_embeddings = max([(i + 1) * num_embeddings // num_tables for i in range(num_tables)])
         if final_num_embeddings < num_embeddings:
             # 扩展weights张量以包含所有可能的索引
             padding_size = num_embeddings - final_num_embeddings
             padding = torch.zeros(padding_size, embedding_dim, dtype=weights.dtype)
             weights = torch.cat([weights, padding], dim=0)
-
+    
     max_d = embedding_dim
-
+    
     return weights, weights_offsets, indices, offsets, max_d
 
 

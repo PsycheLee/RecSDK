@@ -236,6 +236,9 @@ def generate_test_data(
         table_size = table_end - table_start
         if table_size <= 0:
             table_size = max(1, num_embeddings // total_tables)
+            
+        # 确保table_size不超过实际可用的嵌入数量
+        table_size = min(table_size, num_embeddings - table_start)
 
         table_total_indices = 0
         # 为当前表的每个批次生成索引
@@ -244,8 +247,9 @@ def generate_test_data(
             # 在当前表的范围内生成随机索引，确保不超过表的大小
             # indices表示的就是表内索引，不是全局索引
             if table_size > 0:
+                # 保证索引在当前表的范围内[0, table_size)
                 batch_indices = torch.randint(
-                    0, table_size, (seq_len,), dtype=torch.int64
+                    0, max(1, table_size), (seq_len,), dtype=torch.int64
                 )
                 indices_list.append(batch_indices)
                 table_total_indices += len(batch_indices)
