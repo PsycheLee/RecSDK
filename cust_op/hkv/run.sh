@@ -97,6 +97,12 @@ cmake -B build \
 cmake --build build -j --verbose
 cmake --install build
 
+echo "======================ctest======================"
+if [ "$BUILD_TYPE" = "Debug" ]; then
+    pushd build && ctest -V
+    popd
+fi
+
 rm -f ascendc_kernels_bbit hkv_hashtable_benchmark
 cp ./out/bin/* ./
 rm -rf input output

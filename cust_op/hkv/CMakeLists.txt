@@ -34,21 +34,20 @@ endif()
 add_executable(ascendc_kernels_bbit ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 add_executable(hkv_hashtable_benchmark ${CMAKE_CURRENT_SOURCE_DIR}/benchmark/hkv_hashtable_benchmark.cpp)
 
-target_include_directories(ascendc_kernels_bbit PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
-target_include_directories(hkv_hashtable_benchmark PRIVATE
+add_library(hkv_includes INTERFACE)
+target_include_directories(hkv_includes INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
+add_compile_options(-std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0 )
+
 target_compile_options(ascendc_kernels_bbit PRIVATE
     $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
-    -O2 -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0 -Wall -Werror
+    -O2 -Wall -Werror
 )
 target_compile_options(hkv_hashtable_benchmark PRIVATE
     $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
-    -O2 -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0 -Wall -Werror
-    -DSOC_VERSION="${SOC_VERSION}"
+    -O2 -Wall -Werror -DSOC_VERSION="${SOC_VERSION}"
     -Wno-error=unused-variable # TODO del later
 )
 
@@ -67,6 +66,7 @@ target_link_libraries(ascendc_kernels_bbit PRIVATE
     $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
     $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
     ascendc_kernels_${RUN_MODE}
+    hkv_includes
 )
 target_link_libraries(hkv_hashtable_benchmark PRIVATE
     $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
@@ -77,7 +77,13 @@ target_link_libraries(hkv_hashtable_benchmark PRIVATE
     platform
     ascendalog
     dl
+    hkv_includes
 )
+
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    enable_testing()
+    add_subdirectory(tests)
+endif()
 
 install(TARGETS ascendc_kernels_bbit
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
