@@ -34,7 +34,7 @@ model_converter = ModelConverter(rank)
 model_converter.load(dmp_model, path, optimizer_class)
 ```
 
-# test.py脚本使用说明
+# test.py脚本说明
 ## 使用方式说明
 1. 先修改NPU纯显存模式的测试脚本[test_save_load.py](../../st/test_save_and_load.py)并执行（当前其main方法中已将参数改为和test.py脚本参数一致，可手动确认）：
    1. 将WORLD_SIZE改成1；
