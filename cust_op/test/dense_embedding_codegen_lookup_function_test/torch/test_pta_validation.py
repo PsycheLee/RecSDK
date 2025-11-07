@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#     http://www.apache.org/licenses/LICENSE-2.0
+#    http://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -34,8 +34,8 @@ DEVICE_ID = "npu:0"
 
 # 定义参数命名元组
 LookupParams = namedtuple('LookupParams', [
-    'devWeights', 'weightsOffsets', 'dOffsets', 'hashSizeCumsum', 'indices', 'offsets'
-])
+    'devWeights', 'weightsOffsets', 'dOffsets', 'hashSizeCumsum', 'indices', 'offsets'])
+
 
 def call_dense_embedding_lookup(params):
     """封装调用dense_embedding_codegen_lookup_function的函数"""
@@ -62,6 +62,7 @@ def call_dense_embedding_lookup(params):
     )
     return result
 
+
 def create_test_data():
     """创建标准测试数据"""
     # 检查NPU是否可用
@@ -85,6 +86,7 @@ def create_test_data():
         offsets=offsets
     )
 
+
 def test_standard_inputs():
     """测试标准输入 - 应该正常运行"""
     params = create_test_data()
@@ -98,6 +100,7 @@ def test_standard_inputs():
     assert result.shape[0] == params.indices.shape[0]  # 输出行数应该等于indices长度
     assert result.shape[1] == 2  # 输出列数应该等于maxD
     logger.info("Standard inputs test passed")
+
 
 def test_empty_tensor_validation():
     """测试空张量输入校验"""
@@ -119,6 +122,7 @@ def test_empty_tensor_validation():
     
     logger.info("Empty tensor validation test passed")
 
+
 def test_wrong_dimension_validation():
     """测试错误维度输入校验"""
     params = create_test_data()
@@ -138,6 +142,7 @@ def test_wrong_dimension_validation():
         call_dense_embedding_lookup(wrong_params)
     
     logger.info("Wrong dimension validation test passed")
+
 
 def test_wrong_dtype_validation():
     """测试错误数据类型输入校验"""
@@ -159,6 +164,7 @@ def test_wrong_dtype_validation():
     
     logger.info("Wrong dtype validation test passed")
 
+
 def test_device_mismatch_validation():
     """测试设备不匹配校验"""
     params = create_test_data()
@@ -172,6 +178,7 @@ def test_device_mismatch_validation():
         call_dense_embedding_lookup(cpu_params)
     
     logger.info("Device mismatch validation test passed")
+
 
 def test_offset_indices_mismatch_validation():
     """测试offsets和indices大小不匹配校验"""

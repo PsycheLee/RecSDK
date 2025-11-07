@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#     http://www.apache.org/licenses/LICENSE-2.0
+#    http://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -34,8 +34,8 @@ DEVICE_ID = "npu:0"
 
 # 定义反向传播参数命名元组
 GradLookupParams = namedtuple('GradLookupParams', [
-    'devWeights', 'grad', 'weightsOffsets', 'dOffsets', 'hashSizeCumsum', 'indices', 'offsets'
-])
+    'devWeights', 'grad', 'weightsOffsets', 'dOffsets', 'hashSizeCumsum', 'indices', 'offsets'])
+
 
 def call_dense_embedding_lookup_grad(params):
     """封装调用dense_embedding_codegen_lookup_function_grad的函数"""
@@ -63,6 +63,7 @@ def call_dense_embedding_lookup_grad(params):
     )
     return result
 
+
 def create_test_data():
     """创建标准测试数据"""
     # 检查NPU是否可用
@@ -88,6 +89,7 @@ def create_test_data():
         offsets=offsets
     )
 
+
 def test_standard_grad_inputs():
     """测试标准反向输入 - 应该正常运行"""
     params = create_test_data()
@@ -100,6 +102,7 @@ def test_standard_grad_inputs():
     assert len(result) > 0
     assert result[0].shape == params.devWeights.shape  # 输出应该与dev_weights形状相同
     logger.info("Standard grad inputs test passed")
+
 
 def test_empty_tensor_grad_validation():
     """测试反向算子空张量输入校验"""
@@ -121,6 +124,7 @@ def test_empty_tensor_grad_validation():
     
     logger.info("Empty tensor grad validation test passed")
 
+
 def test_wrong_dimension_grad_validation():
     """测试反向算子错误维度输入校验"""
     params = create_test_data()
@@ -140,6 +144,7 @@ def test_wrong_dimension_grad_validation():
         call_dense_embedding_lookup_grad(wrong_params)
     
     logger.info("Wrong dimension grad validation test passed")
+
 
 def test_wrong_dtype_grad_validation():
     """测试反向算子错误数据类型输入校验"""
@@ -161,6 +166,7 @@ def test_wrong_dtype_grad_validation():
     
     logger.info("Wrong dtype grad validation test passed")
 
+
 def test_device_mismatch_grad_validation():
     """测试反向算子设备不匹配校验"""
     params = create_test_data()
@@ -174,6 +180,7 @@ def test_device_mismatch_grad_validation():
         call_dense_embedding_lookup_grad(cpu_params)
     
     logger.info("Device mismatch grad validation test passed")
+
 
 def test_offset_indices_mismatch_grad_validation():
     """测试反向算子offsets和indices大小不匹配校验"""
