@@ -34,7 +34,7 @@ bool TilingPolicyPaged::TilingWorkSpace(gert::TilingContext* context, optiling::
     int64_t oneBlockMidElem = BLOCK_HEIGHT * BLOCK_HEIGHT * COMPUTE_PIPE_NUM;
     int64_t oneCoreMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidElem;
 
-    int64_t oneBlockMidTransElem = BLOCK_HEIGHT * tiling.get_dim() * TRANS_PIPE_NUM;
+    int64_t oneBlockMidTransElem = BLOCK_HEIGHT * MAX_DIM * TRANS_PIPE_NUM;
     int64_t oneCoreTransMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
     int64_t blockNumberSize = tiling.get_batchSize() * tiling.get_headNum();
     // 3: midk midv attnscore
@@ -149,7 +149,14 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
 }
 bool TilingPolicyPaged::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
-    context->SetTilingKey(PAGED_TILING_KEY);
+    uint32_t typeTilingKey = PAGED_TILING_KEY & 0x3;
+    bool isQkUseUb = false;    // A2/A3默认为false，在A5上可以选择qk结果是否使用ub，通过(tiling.get_blockHeight() == BLOCK_HEIGHT)判断
+    bool enableBias = tiling.get_enableBias();
+    uint32_t maskType = tiling.get_maskType();
+    uint32_t maskedType = maskType & 0x3;
+    // 组合tiling key：
+    auto key = (maskedType << 4) | (enableBias << 3) | (isQkUseUb << 2) | typeTilingKey;
+    context->SetTilingKey(key);
     return true;
 }
 }
