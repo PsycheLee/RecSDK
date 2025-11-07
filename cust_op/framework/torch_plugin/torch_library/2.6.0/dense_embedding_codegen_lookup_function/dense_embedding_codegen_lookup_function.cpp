@@ -20,9 +20,9 @@ using namespace at;
 // 校验dense_embedding_codegen_lookup_function算子的输入参数
 void validate_dense_embedding_codegen_lookup_function_inputs(
     const at::Tensor &devWeights,
-    const at::Tensor &weightsOffsets, 
-    const at::Tensor &dOffsets, 
-    const at::Tensor &hashSizeCumsum, 
+    const at::Tensor &weightsOffsets,
+    const at::Tensor &dOffsets,
+    const at::Tensor &hashSizeCumsum,
     const at::Tensor &indices,
     const at::Tensor &offsets)
 {
@@ -34,7 +34,7 @@ void validate_dense_embedding_codegen_lookup_function_inputs(
     check_tensor_non_empty(indices, "indices");
     check_tensor_non_empty(offsets, "offsets");
 
-    // 检查张量维度
+    // 检查维度
     check_tensor_dim(devWeights, 1, "devWeights");
     check_tensor_dim(weightsOffsets, 1, "weightsOffsets");
     check_tensor_dim(dOffsets, 1, "dOffsets");
@@ -44,20 +44,19 @@ void validate_dense_embedding_codegen_lookup_function_inputs(
 
     // 检查数据类型
     TORCH_CHECK(devWeights.dtype() == at::kFloat, "devWeights must be float type");
-    TORCH_CHECK(weightsOffsets.dtype() == at::kLong || weightsOffsets.dtype() == at::kInt, 
-               "weightsOffsets must be int or long type");
-    TORCH_CHECK(dOffsets.dtype() == at::kLong || dOffsets.dtype() == at::kInt, 
-               "dOffsets must be int or long type");
-    TORCH_CHECK(hashSizeCumsum.dtype() == at::kLong || hashSizeCumsum.dtype() == at::kInt, 
-               "hashSizeCumsum must be int or long type");
-    TORCH_CHECK(indices.dtype() == at::kLong || indices.dtype() == at::kInt, 
-               "indices must be int or long type");
-    TORCH_CHECK(offsets.dtype() == at::kLong || offsets.dtype() == at::kInt, 
-               "offsets must be int or long type");
+    TORCH_CHECK(weightsOffsets.dtype() == at::kLong || weightsOffsets.dtype() == at::kInt,
+                "weightsOffsets must be int or long type");
+    TORCH_CHECK(dOffsets.dtype() == at::kLong || dOffsets.dtype() == at::kInt,
+                "dOffsets must be int or long type");
+    TORCH_CHECK(hashSizeCumsum.dtype() == at::kLong || hashSizeCumsum.dtype() == at::kInt,
+                "hashSizeCumsum must be int or long type");
+    TORCH_CHECK(indices.dtype() == at::kLong || indices.dtype() == at::kInt,
+                "indices must be int or long type");
+    TORCH_CHECK(offsets.dtype() == at::kLong || offsets.dtype() == at::kInt,
+                "offsets must be int or long type");
 
     // 检查维度大小
-    TORCH_CHECK(devWeights.size(0) > 0, 
-               "devWeights size must be greater than 0");
+    TORCH_CHECK(devWeights.size(0) > 0, "devWeights size must be greater than 0");
     TORCH_CHECK(weightsOffsets.size(0) > 0, "weightsOffsets size must be greater than 0");
     TORCH_CHECK(dOffsets.size(0) > 0, "dOffsets size must be greater than 0");
     TORCH_CHECK(hashSizeCumsum.size(0) > 0, "hashSizeCumsum size must be greater than 0");
@@ -66,7 +65,7 @@ void validate_dense_embedding_codegen_lookup_function_inputs(
 
     // 检查offsets的最后一个元素是否与indices的大小匹配
     auto offsets_last = offsets[-1].item<int64_t>();
-    TORCH_CHECK(offsets_last == indices.size(0), 
+    TORCH_CHECK(offsets_last == indices.size(0),
                "offsets last element must match indices size, but got ", offsets_last, " vs ", indices.size(0));
 
     // 检查设备一致性
@@ -82,9 +81,9 @@ void validate_dense_embedding_codegen_lookup_function_inputs(
 void validate_dense_embedding_codegen_lookup_function_grad_inputs(
     const at::Tensor &devWeights,
     const at::Tensor &weightsGrad,
-    const at::Tensor &weightsOffsets, 
-    const at::Tensor &dOffsets, 
-    const at::Tensor &hashSizeCumsum, 
+    const at::Tensor &weightsOffsets,
+    const at::Tensor &dOffsets,
+    const at::Tensor &hashSizeCumsum,
     const at::Tensor &indices,
     const at::Tensor &offsets)
 {
@@ -97,7 +96,7 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
     check_tensor_non_empty(indices, "indices");
     check_tensor_non_empty(offsets, "offsets");
 
-    // 检查张量维度
+    // 检查维度
     check_tensor_dim(devWeights, 1, "devWeights");
     check_tensor_dim(weightsGrad, 2, "weightsGrad");
     check_tensor_dim(weightsOffsets, 1, "weightsOffsets");
@@ -109,22 +108,20 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
     // 检查数据类型
     TORCH_CHECK(devWeights.dtype() == at::kFloat, "devWeights must be float type");
     TORCH_CHECK(weightsGrad.dtype() == at::kFloat, "weightsGrad must be float type");
-    TORCH_CHECK(weightsOffsets.dtype() == at::kLong || weightsOffsets.dtype() == at::kInt, 
+    TORCH_CHECK(weightsOffsets.dtype() == at::kLong || weightsOffsets.dtype() == at::kInt,
                "weightsOffsets must be int or long type");
-    TORCH_CHECK(dOffsets.dtype() == at::kLong || dOffsets.dtype() == at::kInt, 
+    TORCH_CHECK(dOffsets.dtype() == at::kLong || dOffsets.dtype() == at::kInt,
                "dOffsets must be int or long type");
-    TORCH_CHECK(hashSizeCumsum.dtype() == at::kLong || hashSizeCumsum.dtype() == at::kInt, 
+    TORCH_CHECK(hashSizeCumsum.dtype() == at::kLong || hashSizeCumsum.dtype() == at::kInt,
                "hashSizeCumsum must be int or long type");
-    TORCH_CHECK(indices.dtype() == at::kLong || indices.dtype() == at::kInt, 
+    TORCH_CHECK(indices.dtype() == at::kLong || indices.dtype() == at::kInt,
                "indices must be int or long type");
-    TORCH_CHECK(offsets.dtype() == at::kLong || offsets.dtype() == at::kInt, 
+    TORCH_CHECK(offsets.dtype() == at::kLong || offsets.dtype() == at::kInt,
                "offsets must be int or long type");
 
     // 检查维度大小
-    TORCH_CHECK(devWeights.size(0) > 0, 
-               "devWeights size must be greater than 0");
-    TORCH_CHECK(weightsGrad.size(0) > 0, 
-               "weightsGrad size must be greater than 0");
+    TORCH_CHECK(devWeights.size(0) > 0, "devWeights size must be greater than 0");
+    TORCH_CHECK(weightsGrad.size(0) > 0, "weightsGrad size must be greater than 0");
     TORCH_CHECK(weightsOffsets.size(0) > 0, "weightsOffsets size must be greater than 0");
     TORCH_CHECK(dOffsets.size(0) > 0, "dOffsets size must be greater than 0");
     TORCH_CHECK(hashSizeCumsum.size(0) > 0, "hashSizeCumsum size must be greater than 0");
@@ -133,7 +130,7 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
 
     // 检查offsets的最后一个元素是否与indices的大小匹配
     auto offsets_last = offsets[-1].item<int64_t>();
-    TORCH_CHECK(offsets_last == indices.size(0), 
+    TORCH_CHECK(offsets_last == indices.size(0),
                "offsets last element must match indices size, but got ", offsets_last, " vs ", indices.size(0));
 
     // 检查设备一致性
@@ -146,20 +143,31 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
     TORCH_CHECK(offsets.device() == base_device, "offsets device mismatch");
 }
 
-// 为NPU设备注册前向实现
-at::Tensor dense_embedding_codegen_lookup_function_impl_npu(const at::Tensor &devWeights,
-    const at::Tensor &weightsOffsets, const at::Tensor &dOffsets, const int64_t totalD, const int64_t maxD,
-    const at::Tensor &hashSizeCumsum, const int64_t totalHashSizeBits, const at::Tensor &indices,
-    const at::Tensor &offsets, const int64_t poolingMode, const std::optional<at::Tensor> &indiceWeightsOptional,
-    const std::optional<at::Tensor> &featureRequiresGrad, const int64_t outputDtypeOptional,
+// dense_embedding_codegen_lookup_function算子的前向实现
+at::Tensor dense_embedding_codegen_lookup_function_impl_npu(
+    const at::Tensor &devWeights,
+    const at::Tensor &weightsOffsets,
+    const at::Tensor &dOffsets,
+    const int64_t totalD,
+    const int64_t maxD,
+    const at::Tensor &hashSizeCumsum,
+    const int64_t totalHashSizeBits,
+    const at::Tensor &indices,
+    const at::Tensor &offsets,
+    const int64_t poolingMode,
+    const std::optional<at::Tensor> &indiceWeightsOptional,
+    const std::optional<at::Tensor> &featureRequiresGrad,
+    const int64_t outputDtypeOptional,
     const std::optional<at::Tensor> &bOffsetOptional,
     const std::optional<at::Tensor> &vbeOutputOffsetsFeatureRankOptional,
-    const std::optional<at::Tensor> &vbeBOffsetsRankPerFeatureOptional, const int64_t maxB,
-    const int64_t maxBFeatureRank, const int64_t vbeOutputSize)
+    const std::optional<at::Tensor> &vbeBOffsetsRankPerFeatureOptional,
+    const int64_t maxB,
+    const int64_t maxBFeatureRank,
+    const int64_t vbeOutputSize)
 {
     // 输入参数校验
-    validate_dense_embedding_codegen_lookup_function_inputs(devWeights, weightsOffsets, dOffsets, 
-                                                          hashSizeCumsum, indices, offsets);
+    validate_dense_embedding_codegen_lookup_function_inputs(
+        devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets);
 
     auto devWeightsCon = devWeights.contiguous();
     auto weightsOffsetsCon = weightsOffsets.contiguous();
@@ -168,34 +176,47 @@ at::Tensor dense_embedding_codegen_lookup_function_impl_npu(const at::Tensor &de
     auto indicesCon = indices.contiguous();
     auto offsetsCon = offsets.contiguous();
     auto indiceWeightsOptionalCon = indiceWeightsOptional.value_or(Tensor()).contiguous();
-    auto featureRequiresGradCon = featureRequiresGrad.value_or(Tensor()).contiguous();
     auto bOffsetOptionalCon = bOffsetOptional.value_or(Tensor()).contiguous();
     auto vbeOutputOffsetsFeatureRankOptionalCon = vbeOutputOffsetsFeatureRankOptional.value_or(Tensor()).contiguous();
     auto vbeBOffsetsRankPerFeatureOptionalCon = vbeBOffsetsRankPerFeatureOptional.value_or(Tensor()).contiguous();
     at::Tensor out = at::empty({ indicesCon.size(0), maxD }, devWeightsCon.options());
     bool tmp = true;
-    EXEC_NPU_CMD(aclnnDenseEmbeddingCodegenLookupFunction, devWeightsCon, weightsOffsetsCon, dOffsetsCon,
-        hashSizeCumsumCon, indicesCon, offsetsCon, indiceWeightsOptionalCon, bOffsetOptionalCon,
-        vbeOutputOffsetsFeatureRankOptionalCon, vbeBOffsetsRankPerFeatureOptionalCon, totalD, maxD, totalHashSizeBits,
-        poolingMode, tmp, outputDtypeOptional, maxB, maxBFeatureRank, vbeOutputSize, out);
+    EXEC_NPU_CMD(aclnnDenseEmbeddingCodegenLookupFunction,
+                 devWeightsCon, weightsOffsetsCon, dOffsetsCon,
+                 hashSizeCumsumCon, indicesCon, offsetsCon, indiceWeightsOptionalCon, bOffsetOptionalCon,
+                 vbeOutputOffsetsFeatureRankOptionalCon, vbeBOffsetsRankPerFeatureOptionalCon,
+                 totalD, maxD, totalHashSizeBits,
+                 poolingMode, tmp, outputDtypeOptional, maxB, maxBFeatureRank, vbeOutputSize, out);
 
     return out;
 }
 
 // 为NPU设备注册反向实现
-tensor_list dense_embedding_codegen_lookup_function_grad_impl_npu(const at::Tensor &devWeights,
-    const at::Tensor &weightsGrad, const at::Tensor &weightsOffsets, const at::Tensor &dOffsets, const int64_t totalD,
-    const int64_t maxD, const at::Tensor &hashSizeCumsum, const int64_t totalHashSizeBits, const at::Tensor &indices,
-    const at::Tensor &offsets, const int64_t poolingMode, const std::optional<at::Tensor> &indiceWeightsOptional,
-    const std::optional<at::Tensor> featureRequiresGrad, const int64_t outputDtypeOptional,
+std::vector<at::Tensor> dense_embedding_codegen_lookup_function_grad_impl_npu(
+    const at::Tensor &devWeights,
+    const at::Tensor &weightsGrad,
+    const at::Tensor &weightsOffsets,
+    const at::Tensor &dOffsets,
+    const int64_t totalD,
+    const int64_t maxD,
+    const at::Tensor &hashSizeCumsum,
+    const int64_t totalHashSizeBits,
+    const at::Tensor &indices,
+    const at::Tensor &offsets,
+    const int64_t poolingMode,
+    const std::optional<at::Tensor> &indiceWeightsOptional,
+    const std::optional<at::Tensor> &featureRequiresGrad,
+    const int64_t outputDtypeOptional,
     const std::optional<at::Tensor> &bOffsetOptional,
     const std::optional<at::Tensor> &vbeOutputOffsetsFeatureRankOptional,
-    const std::optional<at::Tensor> &vbeBOffsetsRankPerFeatureOptional, const int64_t maxB,
-    const int64_t maxBFeatureRank, const int64_t vbeOutputSize)
+    const std::optional<at::Tensor> &vbeBOffsetsRankPerFeatureOptional,
+    const int64_t maxB,
+    const int64_t maxBFeatureRank,
+    const int64_t vbeOutputSize)
 {
     // 输入参数校验
-    validate_dense_embedding_codegen_lookup_function_grad_inputs(devWeights, weightsGrad, weightsOffsets, 
-                                                               dOffsets, hashSizeCumsum, indices, offsets);
+    validate_dense_embedding_codegen_lookup_function_grad_inputs(
+        devWeights, weightsGrad, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets);
 
     auto devWeightsCon = devWeights.contiguous();
     auto weightsGradCon = weightsGrad.contiguous();
@@ -205,16 +226,19 @@ tensor_list dense_embedding_codegen_lookup_function_grad_impl_npu(const at::Tens
     auto indicesCon = indices.contiguous();
     auto offsetsCon = offsets.contiguous();
     auto indiceWeightsOptionalCon = indiceWeightsOptional.value_or(Tensor()).contiguous();
-    auto featureRequiresGradCon = featureRequiresGrad.value_or(Tensor()).contiguous();
     auto bOffsetOptionalCon = bOffsetOptional.value_or(Tensor()).contiguous();
-    auto vbeOutputOffsetsFeatureRankOptionalCon = vbeOutputOffsetsFeatureRankOptional.value_or(Tensor()).contiguous();
-    auto vbeBOffsetsRankPerFeatureOptionalCon = vbeBOffsetsRankPerFeatureOptional.value_or(Tensor()).contiguous();
+    auto vbeOutputOffsetsFeatureRankOptionalCon = 
+        vbeOutputOffsetsFeatureRankOptional.value_or(Tensor()).contiguous();
+    auto vbeBOffsetsRankPerFeatureOptionalCon = 
+        vbeBOffsetsRankPerFeatureOptional.value_or(Tensor()).contiguous();
     at::Tensor out = at::zeros_like(devWeightsCon);
     bool tmp = true;
-    EXEC_NPU_CMD(aclnnDenseEmbeddingCodegenLookupFunctionGrad, devWeightsCon, weightsGradCon, weightsOffsetsCon,
-        dOffsetsCon, hashSizeCumsumCon, indicesCon, offsetsCon, indiceWeightsOptionalCon, bOffsetOptionalCon,
-        vbeOutputOffsetsFeatureRankOptionalCon, vbeBOffsetsRankPerFeatureOptionalCon, totalD, maxD, totalHashSizeBits,
-        poolingMode, tmp, outputDtypeOptional, maxB, maxBFeatureRank, vbeOutputSize, out);
+    EXEC_NPU_CMD(aclnnDenseEmbeddingCodegenLookupFunctionGrad,
+                 devWeightsCon, weightsGradCon, weightsOffsetsCon,
+                 dOffsetsCon, hashSizeCumsumCon, indicesCon, offsetsCon, indiceWeightsOptionalCon, bOffsetOptionalCon,
+                 vbeOutputOffsetsFeatureRankOptionalCon, vbeBOffsetsRankPerFeatureOptionalCon,
+                 totalD, maxD, totalHashSizeBits,
+                 poolingMode, tmp, outputDtypeOptional, maxB, maxBFeatureRank, vbeOutputSize, out);
 
     return { out,          at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(),
         at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(),
@@ -294,15 +318,19 @@ at::Tensor dense_embedding_codegen_lookup_function_impl_autograd(const at::Tenso
     const std::optional<at::Tensor> &featureRequiresGrad, const int64_t outputDtypeOptional,
     const std::optional<at::Tensor> &bOffsetOptional,
     const std::optional<at::Tensor> &vbeOutputOffsetsFeatureRankOptional,
-    const std::optional<at::Tensor> &vbeBOffsetsRankPerFeatureOptional, const int64_t maxB,
-    const int64_t maxBFeatureRank, const int64_t vbeOutputSize)
+    const std::optional<at::Tensor> &vbeBOffsetsRankPerFeatureOptional,
+    const int64_t maxB,
+    const int64_t maxBFeatureRank,
+    const int64_t vbeOutputSize)
 {
     return DenseEmbeddingCodegenLookupFunction::apply(devWeights, weightsOffsets, dOffsets, totalD, maxD,
         hashSizeCumsum, totalHashSizeBits, indices, offsets, poolingMode, indiceWeightsOptional, featureRequiresGrad,
         outputDtypeOptional, bOffsetOptional, vbeOutputOffsetsFeatureRankOptional, vbeBOffsetsRankPerFeatureOptional,
         maxB, maxBFeatureRank, vbeOutputSize);
 }
-// 在npu命名空间里注册dense_embedding_codegen_lookup_function_impl_npu和dense_embedding_codegen_lookup_function_grad_impl_npu两个schema
+
+// 在npu命名空间里注册dense_embedding_codegen_lookup_function_impl_npu
+// 和dense_embedding_codegen_lookup_function_grad_impl_npu两个schema
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
     m.def("dense_embedding_codegen_lookup_function("
