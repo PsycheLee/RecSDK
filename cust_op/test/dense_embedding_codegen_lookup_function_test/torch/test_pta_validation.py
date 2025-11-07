@@ -15,11 +15,12 @@
 # limitations under the License.
 # ==============================================================================
 
+import logging
+import random
 import sysconfig
 import torch
 import pytest
-import logging
-
+import fbgemm_gpu
 # 加载NPU库
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
