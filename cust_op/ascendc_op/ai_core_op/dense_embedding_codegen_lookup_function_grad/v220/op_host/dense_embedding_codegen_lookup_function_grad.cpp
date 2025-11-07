@@ -80,7 +80,8 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
         return ge::GRAPH_FAILED;
     }
     
-    int32_t dev_weights_length = context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDim(0) / embed_dim_length;
+    int32_t dev_weights_length = context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDim(0) / 
+        embed_dim_length;
     int32_t weights_offsets_length = context->GetInputShape(WEIGHTS_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     int32_t indices_length = context->GetInputShape(INDICES_INDEX)->GetStorageShape().GetDim(0);
     auto indices_dataType = context->GetInputDesc(INDICES_INDEX)->GetDataType();

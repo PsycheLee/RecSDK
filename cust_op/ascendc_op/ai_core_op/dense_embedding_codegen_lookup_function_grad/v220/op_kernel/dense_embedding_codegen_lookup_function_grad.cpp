@@ -313,7 +313,7 @@ extern "C" __global__ __aicore__ void dense_embedding_codegen_lookup_function_gr
     GM_ADDR vbe_B_offsets_rank_per_feature, GM_ADDR out, GM_ADDR workspace, GM_ADDR tiling)
 {
     GET_TILING_DATA(tiling_data, tiling);
-    // TODO: user kernel impl
+    // User kernel implementation
     GM_ADDR usrWorkspace = GetUserWorkspace(workspace);
     if (TILING_KEY_IS(0)) {
         DenseEmbeddingCodegenLookupFunctionGrad<int64_t> op;
