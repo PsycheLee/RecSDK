@@ -11,7 +11,7 @@
     "data_type": "float32",
     "run_cmd": [
         "python",
-        "run_expid.py",
+        "model_zoo/EDCN/run_expid.py",
         "--expid",
         "EDCN_test",
         "--gpu",

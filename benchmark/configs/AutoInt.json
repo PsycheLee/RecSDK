@@ -11,7 +11,7 @@
     "data_type": "float32",
     "run_cmd": [
         "python",
-        "run_expid.py",
+        "model_zoo/AutoInt/run_expid.py",
         "--expid",
         "AutoInt_test",
         "--gpu",
