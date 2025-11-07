@@ -225,15 +225,12 @@ def test_wrong_dtype_validation():
 def test_device_mismatch_validation():
     """测试设备不匹配校验"""
     dev_weights, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
-    
+
     # 测试设备不匹配 (CPU tensors with NPU tensors)
-    cpu_dev_weights = dev_weights
-    cpu_weights_offsets = weights_offsets.cpu()
-        
     with pytest.raises(RuntimeError, match=r".*weightsOffsets device mismatch.*"):
         torch.ops.mxrec.dense_embedding_codegen_lookup_function(
-            devWeights=cpu_dev_weights,
-            weightsOffsets=cpu_weights_offsets,
+            devWeights=dev_weights,
+            weightsOffsets=weights_offsets.cpu(),
             dOffsets=d_offsets.cpu(),
             totalD=4,
             maxD=2,
