@@ -30,36 +30,16 @@ logger = logging.getLogger(__name__)
 # 定义NPU设备ID
 DEVICE_ID = "npu:0"
 
-def create_test_data():
-    """创建标准测试数据"""
-    # 检查NPU是否可用
-    if not torch.npu.is_available():
-        pytest.skip("NPU is not available, skipping NPU-only tests")
-    
-    # 标准输入数据
-    dev_weights = torch.tensor([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], dtype=torch.float32).to(DEVICE_ID)
-    weights_offsets = torch.tensor([0, 3, 6], dtype=torch.int64).to(DEVICE_ID)
-    d_offsets = torch.tensor([0, 2, 4], dtype=torch.int32).to(DEVICE_ID)
-    hash_size_cumsum = torch.tensor([0, 2, 4], dtype=torch.int64).to(DEVICE_ID)
-    indices = torch.tensor([0, 1, 1, 0], dtype=torch.int64).to(DEVICE_ID)
-    offsets = torch.tensor([0, 2, 4], dtype=torch.int64).to(DEVICE_ID)
-    weights_grad = torch.tensor([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=torch.float32).to(DEVICE_ID)
-    
-    return dev_weights, weights_grad, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets
-
-def test_standard_grad_inputs():
-    """测试标准反向输入 - 应该正常运行"""
-    dev_weights, weights_grad, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
-    
-    # 调用反向算子
-    result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
-        devWeights=dev_weights,
-        grad=weights_grad,
-        weightsOffsets=weights_offsets,
-        dOffsets=d_offsets,
-        totalD=4,
-        maxD=2,
-        hashSizeCumsum=hash_size_cumsum,
+def call_dense_embedding_lookup_grad(devWeights, grad, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets, totalD=4, maxD=2):
+    """封装调用dense_embedding_codegen_lookup_function_grad的函数"""
+    return torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+        devWeights=devWeights,
+        grad=grad,
+        weightsOffsets=weightsOffsets,
+        dOffsets=dOffsets,
+        totalD=totalD,
+        maxD=maxD,
+        hashSizeCumsum=hashSizeCumsum,
         totalHashSizeBits=2,
         indices=indices,
         offsets=offsets,
@@ -73,6 +53,38 @@ def test_standard_grad_inputs():
         maxB=0,
         maxBFeatureRank=0,
         vbeOutputSize=0
+    )
+
+def create_test_data():
+    """创建标准测试数据"""
+    # 检查NPU是否可用
+    if not torch.npu.is_available():
+        pytest.skip("NPU is not available, skipping NPU-only tests")
+    
+    # 标准输入数据
+    dev_weights = torch.tensor([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], dtype=torch.float32).to(DEVICE_ID)
+    weights_offsets = torch.tensor([0, 3, 6], dtype=torch.int64).to(DEVICE_ID)
+    d_offsets = torch.tensor([0, 2, 4], dtype=torch.int32).to(DEVICE_ID)
+    hash_size_cumsum = torch.tensor([0, 2, 4], dtype=torch.int64).to(DEVICE_ID)
+    indices = torch.tensor([0, 1, 1, 0], dtype=torch.int64).to(DEVICE_ID)
+    offsets = torch.tensor([0, 2, 4], dtype=torch.int64).to(DEVICE_ID)
+    weights_grad = torch.tensor([0.1, 0.2, 0.3, 0.4, 0.5, 0.6], dtype=torch.float32).to(DEVICE_ID)
+    
+    return dev_weights, weights_grad, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets
+
+def test_standard_grad_inputs():
+    """测试标准反向输入 - 应该正常运行"""
+    dev_weights, weights_grad, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
+    
+    # 调用反向算子
+    result = call_dense_embedding_lookup_grad(
+        devWeights=dev_weights,
+        grad=weights_grad,
+        weightsOffsets=weights_offsets,
+        dOffsets=d_offsets,
+        hashSizeCumsum=hash_size_cumsum,
+        indices=indices,
+        offsets=offsets
     )
     
     # 验证输出形状
@@ -89,54 +101,28 @@ def test_empty_tensor_grad_validation():
     empty_weights_grad = torch.tensor([], dtype=torch.float32).to(DEVICE_ID)
         
     with pytest.raises(RuntimeError, match="weightsGrad tensor must be non-empty"):
-        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+        call_dense_embedding_lookup_grad(
             devWeights=dev_weights,
             grad=empty_weights_grad,
             weightsOffsets=weights_offsets,
             dOffsets=d_offsets,
-            totalD=4,
-            maxD=2,
             hashSizeCumsum=hash_size_cumsum,
-            totalHashSizeBits=2,
             indices=indices,
-            offsets=offsets,
-            poolingMode=0,
-            indiceWeightsOptional=None,
-            featureRequiresGrad=None,
-            outputDtypeOptional=0,
-            bOffsetOptional=None,
-            vbeOutputOffsetsFeatureRankOptional=None,
-            vbeBOffsetsRankPerFeatureOptional=None,
-            maxB=0,
-            maxBFeatureRank=0,
-            vbeOutputSize=0
+            offsets=offsets
         )
     
     # 测试空的dev_weights
     empty_dev_weights = torch.tensor([], dtype=torch.float32).to(DEVICE_ID)
         
     with pytest.raises(RuntimeError, match="devWeights tensor must be non-empty"):
-        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+        call_dense_embedding_lookup_grad(
             devWeights=empty_dev_weights,
             grad=weights_grad,
             weightsOffsets=weights_offsets,
             dOffsets=d_offsets,
-            totalD=4,
-            maxD=2,
             hashSizeCumsum=hash_size_cumsum,
-            totalHashSizeBits=2,
             indices=indices,
-            offsets=offsets,
-            poolingMode=0,
-            indiceWeightsOptional=None,
-            featureRequiresGrad=None,
-            outputDtypeOptional=0,
-            bOffsetOptional=None,
-            vbeOutputOffsetsFeatureRankOptional=None,
-            vbeBOffsetsRankPerFeatureOptional=None,
-            maxB=0,
-            maxBFeatureRank=0,
-            vbeOutputSize=0
+            offsets=offsets
         )
     
     logger.info("Empty tensor grad validation test passed")
@@ -148,53 +134,27 @@ def test_wrong_dimension_grad_validation():
     # 测试错误的weights_grad维度 (应该是2D，但提供1D)
     wrong_dim_weights_grad = weights_grad.reshape(-1)
     with pytest.raises(RuntimeError, match="weightsGrad must be 2D"):
-        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+        call_dense_embedding_lookup_grad(
             devWeights=dev_weights,
             grad=wrong_dim_weights_grad,
             weightsOffsets=weights_offsets,
             dOffsets=d_offsets,
-            totalD=4,
-            maxD=2,
             hashSizeCumsum=hash_size_cumsum,
-            totalHashSizeBits=2,
             indices=indices,
-            offsets=offsets,
-            poolingMode=0,
-            indiceWeightsOptional=None,
-            featureRequiresGrad=None,
-            outputDtypeOptional=0,
-            bOffsetOptional=None,
-            vbeOutputOffsetsFeatureRankOptional=None,
-            vbeBOffsetsRankPerFeatureOptional=None,
-            maxB=0,
-            maxBFeatureRank=0,
-            vbeOutputSize=0
+            offsets=offsets
         )
     
     # 测试错误的dev_weights维度 (应该是1D，但提供2D)
     wrong_dim_dev_weights = dev_weights.reshape(2, 3)
     with pytest.raises(RuntimeError, match="devWeights must be 1D"):
-        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+        call_dense_embedding_lookup_grad(
             devWeights=wrong_dim_dev_weights,
             grad=weights_grad,
             weightsOffsets=weights_offsets,
             dOffsets=d_offsets,
-            totalD=4,
-            maxD=2,
             hashSizeCumsum=hash_size_cumsum,
-            totalHashSizeBits=2,
             indices=indices,
-            offsets=offsets,
-            poolingMode=0,
-            indiceWeightsOptional=None,
-            featureRequiresGrad=None,
-            outputDtypeOptional=0,
-            bOffsetOptional=None,
-            vbeOutputOffsetsFeatureRankOptional=None,
-            vbeBOffsetsRankPerFeatureOptional=None,
-            maxB=0,
-            maxBFeatureRank=0,
-            vbeOutputSize=0
+            offsets=offsets
         )
     
     logger.info("Wrong dimension grad validation test passed")
@@ -206,53 +166,27 @@ def test_wrong_dtype_grad_validation():
     # 测试错误的weights_grad数据类型 (应该是float32，但提供int64)
     wrong_dtype_weights_grad = weights_grad.to(torch.int64)
     with pytest.raises(RuntimeError, match="weightsGrad must be float type"):
-        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+        call_dense_embedding_lookup_grad(
             devWeights=dev_weights,
             grad=wrong_dtype_weights_grad,
             weightsOffsets=weights_offsets,
             dOffsets=d_offsets,
-            totalD=4,
-            maxD=2,
             hashSizeCumsum=hash_size_cumsum,
-            totalHashSizeBits=2,
             indices=indices,
-            offsets=offsets,
-            poolingMode=0,
-            indiceWeightsOptional=None,
-            featureRequiresGrad=None,
-            outputDtypeOptional=0,
-            bOffsetOptional=None,
-            vbeOutputOffsetsFeatureRankOptional=None,
-            vbeBOffsetsRankPerFeatureOptional=None,
-            maxB=0,
-            maxBFeatureRank=0,
-            vbeOutputSize=0
+            offsets=offsets
         )
     
     # 测试错误的dev_weights数据类型 (应该是float32，但提供int64)
     wrong_dtype_dev_weights = dev_weights.to(torch.int64)
     with pytest.raises(RuntimeError, match="devWeights must be float type"):
-        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+        call_dense_embedding_lookup_grad(
             devWeights=wrong_dtype_dev_weights,
             grad=weights_grad,
             weightsOffsets=weights_offsets,
             dOffsets=d_offsets,
-            totalD=4,
-            maxD=2,
             hashSizeCumsum=hash_size_cumsum,
-            totalHashSizeBits=2,
             indices=indices,
-            offsets=offsets,
-            poolingMode=0,
-            indiceWeightsOptional=None,
-            featureRequiresGrad=None,
-            outputDtypeOptional=0,
-            bOffsetOptional=None,
-            vbeOutputOffsetsFeatureRankOptional=None,
-            vbeBOffsetsRankPerFeatureOptional=None,
-            maxB=0,
-            maxBFeatureRank=0,
-            vbeOutputSize=0
+            offsets=offsets
         )
     
     logger.info("Wrong dtype grad validation test passed")
@@ -261,29 +195,19 @@ def test_device_mismatch_grad_validation():
     """测试反向算子设备不匹配校验"""
     dev_weights, weights_grad, weights_offsets, d_offsets, hash_size_cumsum, indices, offsets = create_test_data()
     
-    # 测试设备不匹配 (CPU tensors with NPU tensors)   
+    # 测试设备不匹配 (CPU tensors with NPU tensors)
+    cpu_dev_weights = dev_weights.cpu()
+    cpu_weights_grad = weights_grad.cpu()
+        
     with pytest.raises(RuntimeError, match="weightsOffsets device mismatch"):
-        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
-            devWeights=dev_weights,
-            grad=weights_grad,
+        call_dense_embedding_lookup_grad(
+            devWeights=cpu_dev_weights,
+            grad=cpu_weights_grad,
             weightsOffsets=weights_offsets.cpu(),
             dOffsets=d_offsets.cpu(),
-            totalD=4,
-            maxD=2,
             hashSizeCumsum=hash_size_cumsum.cpu(),
-            totalHashSizeBits=2,
             indices=indices.cpu(),
-            offsets=offsets.cpu(),
-            poolingMode=0,
-            indiceWeightsOptional=None,
-            featureRequiresGrad=None,
-            outputDtypeOptional=0,
-            bOffsetOptional=None,
-            vbeOutputOffsetsFeatureRankOptional=None,
-            vbeBOffsetsRankPerFeatureOptional=None,
-            maxB=0,
-            maxBFeatureRank=0,
-            vbeOutputSize=0
+            offsets=offsets.cpu()
         )
     
     logger.info("Device mismatch grad validation test passed")
@@ -296,27 +220,14 @@ def test_offset_indices_mismatch_grad_validation():
     wrong_offsets = torch.tensor([0, 1, 3], dtype=torch.int64).to(DEVICE_ID)
         
     with pytest.raises(RuntimeError, match="offsets last element must match indices size"):
-        torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
+        call_dense_embedding_lookup_grad(
             devWeights=dev_weights,
             grad=weights_grad,
             weightsOffsets=weights_offsets,
             dOffsets=d_offsets,
-            totalD=4,
-            maxD=2,
             hashSizeCumsum=hash_size_cumsum,
-            totalHashSizeBits=2,
             indices=indices,
-            offsets=wrong_offsets,
-            poolingMode=0,
-            indiceWeightsOptional=None,
-            featureRequiresGrad=None,
-            outputDtypeOptional=0,
-            bOffsetOptional=None,
-            vbeOutputOffsetsFeatureRankOptional=None,
-            vbeBOffsetsRankPerFeatureOptional=None,
-            maxB=0,
-            maxBFeatureRank=0,
-            vbeOutputSize=0
+            offsets=wrong_offsets
         )
     
     logger.info("Offset-indices mismatch grad validation test passed")
