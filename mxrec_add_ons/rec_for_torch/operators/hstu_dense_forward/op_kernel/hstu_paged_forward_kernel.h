@@ -25,7 +25,7 @@ namespace HstuDenseForward {
 constexpr int KVUBSIZE = 16384; // 176KB-160KB
 constexpr int64_t CONST_2 = 2;
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
-class HstuDenseForwardPagedKernel : public HstuDenseForwardJaggedKernel<qType, enableBias, isQkUseUb, maskType> {
+class HstuDenseForwardPagedKernel : public HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType> {
 public:
     __aicore__ inline HstuDenseForwardPagedKernel() {}
     __aicore__ inline void Compute(const HstuDenseForwardTilingData* __restrict tilingDataPtr);

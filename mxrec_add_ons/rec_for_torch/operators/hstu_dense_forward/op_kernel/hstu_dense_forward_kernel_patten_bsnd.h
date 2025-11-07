@@ -142,7 +142,7 @@ public:
     static constexpr int ElementOfBlock = DATA_ALIGN_BYTES / sizeof(qType);
     static constexpr int blockHeight = isQkUseUb ? BLOCK_HEIGHT_128 : BLOCK_HEIGHT_256;
     static constexpr int vectorScoreUbBlockElem = 
-        isQkUseUb ? (blockHeight * blockHeight) : (VEC_PER_PROCESS * blockHeight / USE_QUEUE_NUM);
+        (isQkUseUb ? (blockHeight * blockHeight) : (VEC_PER_PROCESS * blockHeight)) / USE_QUEUE_NUM;
     static constexpr auto qkMMCPos = isQkUseUb ? TPosition::VECIN : TPosition::GM;
     static constexpr MatmulConfig qkMMConfig = std::is_same<qType, float>::value ? mmStaticConfigQKFp32 : mmStaticConfigQKFp16;
     static constexpr MatmulConfig svMMConfig = std::is_same<qType, float>::value ? mmStaticConfigSVFp32 : mmStaticConfigSVFp16;
@@ -221,7 +221,7 @@ public:
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
             oneBlockMidTransElem);
 
-        if constexpr (isQkUseUb) {
+        if constexpr (!isQkUseUb) {
             // Init pipe total 32K * 5 = 160K
             transUbBlockElem = vectorScoreUbBlockElem;
             pipe->InitBuffer(queIn, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
@@ -231,7 +231,7 @@ public:
             pipe->InitBuffer(queMaskIn, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
         } else {
             transUbBlockElem = vectorScoreUbBlockElem / 2;
-            pipe->InitBuffer(queIn, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
+            pipe->InitBuffer(queIn, USE_QUEUE_NUM, transUbBlockElem * sizeof(float));
             pipe->InitBuffer(queOut, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
             pipe->InitBuffer(tmpBuff, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
             pipe->InitBuffer(biasIn, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
@@ -271,8 +271,8 @@ public:
     __aicore__ inline void FreeQkUbTensor()
     {
         if constexpr (isQkUseUb) {
-            this->qkQueInA.template FreeTensor(this->qkUbA);
-            this->qkQueInB.template FreeTensor(this->qkUbB);
+            this->qkQueInA.template FreeTensor<qType>(this->qkUbA);
+            this->qkQueInB.template FreeTensor<qType>(this->qkUbB);
         }
     }
 
@@ -762,7 +762,7 @@ public:
     using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
     using QK_MM_CB_T = matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType>, CopyQKB1<qType>>;
 
-    static constexpr auto staticQkTilingCfg = GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, QK_MM_CB_T>(qkMMConfig, 524288);
+    static constexpr auto staticQkTilingCfg = GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(qkMMConfig, 524288);
     matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T> qkMatmul;
         
 
@@ -772,8 +772,8 @@ public:
     using SV_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
     using SV_MM_CB_T = matmul::MatmulCallBackFunc<nullptr, nullptr, CopySVB1<qType>>;
 
-    static constexpr auto staticSvTilingCfg = GetMatmulApiTiling<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T, SV_MM_CB_T>(svMMConfig, 524288);
-    matmul::Matmul<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T, staticSvTilingCfg, SV_MM_CB_T> svMatmul(staticSvTilingCfg);
+    static constexpr auto staticSvTilingCfg = GetMatmulApiTiling<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T>(svMMConfig, 524288);
+    matmul::Matmul<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T, staticSvTilingCfg, SV_MM_CB_T> svMatmul;
 };
 }  // namespace HstuDenseForward
 #endif

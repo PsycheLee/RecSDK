@@ -77,7 +77,7 @@ struct JaggedTaskArgs {
 };
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
-class HstuDenseForwardJaggedKernel : public HstuDenseForwardKernelPattenBsnd<qType> {
+class HstuDenseForwardJaggedKernel : public HstuDenseForwardKernelPattenBsnd<qType, enableBias, isQkUseUb, maskType> {
 public:
     __aicore__ inline HstuDenseForwardJaggedKernel() {}
 
