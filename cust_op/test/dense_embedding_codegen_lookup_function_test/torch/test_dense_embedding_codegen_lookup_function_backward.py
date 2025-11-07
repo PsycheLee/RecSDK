@@ -19,11 +19,17 @@ import logging
 import os
 import random
 import sysconfig
+from collections import namedtuple
 
 import fbgemm_gpu
 import numpy as np
 import pytest
 import torch
+
+# 定义反向传播参数命名元组
+BackwardParams = namedtuple('BackwardParams', [
+    'weights', 'weights_offsets', 'indices', 'offsets', 'max_d', 'grad_output'
+])
 
 # 配置日志格式，包含文件名、函数名和行号
 logging.basicConfig(
@@ -36,21 +42,25 @@ DEVICE_ID = "npu:0"
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
 
-def backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output):
+def backward_cpu(params):
     """
     CPU反向传播实现 - 直接实现反向逻辑，不依赖前向过程
 
     Args:
-        weights: dev_weights tensor [num_embeddings, embedding_dim]
-        weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
-        indices: indices tensor [total_indices]
-        offsets: offsets tensor [num_tables * batch_size + 1]
-        max_d: maximum embedding dimension
-        grad_output: gradient from upper layer [total_indices, max_d]
+        params: BackwardParams命名元组，包含以下字段:
+            weights: dev_weights tensor [num_embeddings, embedding_dim]
+            weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
+            indices: indices tensor [total_indices]
+            offsets: offsets tensor [num_tables * batch_size + 1]
+            max_d: maximum embedding dimension
+            grad_output: gradient from upper layer [total_indices, max_d]
 
     Returns:
         gradient tensor with same shape as weights
     """
+    # 解包参数
+    weights, weights_offsets, indices, offsets, max_d, grad_output = params
+    
     # 创建梯度张量，初始化为0，与NPU版本保持一致
     grad_weights = torch.zeros_like(weights)
 
@@ -100,21 +110,25 @@ def backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output)
     return grad_weights
 
 
-def backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output):
+def backward_npu(params):
     """
     NPU反向传播实现 - 直接调用反向算子，不调用前向过程
 
     Args:
-        weights: dev_weights tensor [num_embeddings, embedding_dim]
-        weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
-        indices: indices tensor [total_indices]
-        offsets: offsets tensor [num_tables * batch_size + 1]
-        max_d: maximum embedding dimension
-        grad_output: gradient from upper layer [total_indices, max_d]
+        params: BackwardParams命名元组，包含以下字段:
+            weights: dev_weights tensor [num_embeddings, embedding_dim]
+            weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
+            indices: indices tensor [total_indices]
+            offsets: offsets tensor [num_tables * batch_size + 1]
+            max_d: maximum embedding dimension
+            grad_output: gradient from upper layer [total_indices, max_d]
 
     Returns:
         gradient tensor with same shape as weights
     """
+    # 解包参数
+    weights, weights_offsets, indices, offsets, max_d, grad_output = params
+    
     torch.npu.set_device(DEVICE_ID)
 
     # Move tensors to NPU
@@ -238,6 +252,7 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     return weights, weights_offsets, indices, offsets, max_d
 
 
+# 重写测试函数，使用具名元组传递参数
 @pytest.mark.parametrize("num_embeddings", [50, 100, 500, 1000])
 @pytest.mark.parametrize("embedding_dim", [16, 32, 64, 128])
 @pytest.mark.parametrize("batch_size", [1, 4, 8])
@@ -265,11 +280,21 @@ def test_dense_embedding_codegen_lookup_function_backward(
     )
 
     try:
+        # 使用具名元组封装参数
+        cpu_params = BackwardParams(
+            weights=weights,
+            weights_offsets=weights_offsets,
+            indices=indices,
+            offsets=offsets,
+            max_d=max_d,
+            grad_output=grad_output
+        )
+        
         # 调用CPU版本
-        cpu_grad = backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output)
+        cpu_grad = backward_cpu(cpu_params)
 
         # 调用NPU版本
-        npu_grad = backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output)
+        npu_grad = backward_npu(cpu_params)
 
         # 验证输出形状一致
         if cpu_grad.shape != npu_grad.shape:
