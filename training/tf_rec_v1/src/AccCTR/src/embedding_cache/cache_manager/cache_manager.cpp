@@ -18,11 +18,13 @@ limitations under the License.
 #include <unordered_set>
 
 #include "external_logger.h"
+#include "error_code.h"
 
 using namespace EmbCache;
 using namespace ock;
 using namespace ock::ctr;
 
+// Calling a global function to obtain a global variable can lead to performance issues.
 int64_t EmbCache::INVALID_KEY = -1;
 
 int EmbCacheManagerImpl::CreateCacheForTable(const EmbCacheInfo& embCacheInfo,
@@ -336,7 +338,7 @@ void EmbCacheManagerImpl::Destroy()
     embTables.clear();
 }
 
-int EmbCacheManagerImpl::CheckValidTableName(const std::string& tableName)
+int EmbCacheManagerImpl::CheckValidTableName(const std::string& tableName) const
 {
     if (tableName.size() > TABLE_NAME_MAX_SIZE) {
         ExternalLogger::PrintLog(LogLevel::ERROR,
@@ -352,7 +354,7 @@ int EmbCacheManagerImpl::CheckValidTableName(const std::string& tableName)
     return H_OK;
 }
 
-bool EmbCacheManagerImpl::CheckInitializer(uint32_t extEmbSize, std::vector<InitializerInfo> initializerInfos)
+bool EmbCacheManagerImpl::CheckInitializer(uint32_t extEmbSize, std::vector<InitializerInfo> initializerInfos) const
 {
     std::sort(initializerInfos.begin(), initializerInfos.end(),
               [](const auto& u, const auto& v) { return u.start < v.start; });
@@ -376,7 +378,7 @@ bool EmbCacheManagerImpl::CheckInitializer(uint32_t extEmbSize, std::vector<Init
     return true;
 }
 
-bool EmbCacheManagerImpl::CheckValidThreadNum(uint32_t threadNum)
+bool EmbCacheManagerImpl::CheckValidThreadNum(uint32_t threadNum) const
 {
     uint32_t processCoreNum = std::thread::hardware_concurrency();
     if (threadNum > processCoreNum) {
@@ -392,7 +394,7 @@ bool EmbCacheManagerImpl::CheckValidThreadNum(uint32_t threadNum)
 }
 
 int EmbCacheManagerImpl::CheckGetSwapPairsAndKey2Offset(const std::string& tableName, const KeyOffsetPair& swapInKoPair,
-                                                        const KeyOffsetPair& swapOutKoPair)
+                                                        const KeyOffsetPair& swapOutKoPair) const
 {
     if (!swapInKoPair.first.empty() || !swapInKoPair.second.empty() || !swapOutKoPair.first.empty() ||
         !swapOutKoPair.second.empty()) {
@@ -408,7 +410,7 @@ int EmbCacheManagerImpl::CheckGetSwapPairsAndKey2Offset(const std::string& table
     return H_OK;
 }
 
-int EmbCacheManagerImpl::CheckCreateTableName(const std::string& tableName)
+int EmbCacheManagerImpl::CheckCreateTableName(const std::string& tableName) const
 {
     if (tableName.empty()) {
         ExternalLogger::PrintLog(LogLevel::ERROR, "tableName can not be empty");

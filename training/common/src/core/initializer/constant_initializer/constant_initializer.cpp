@@ -1,4 +1,4 @@
-/* Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -27,9 +27,14 @@ ConstantInitializer::ConstantInitializer(int start, int len, float value, float 
 
 void ConstantInitializer::GenerateData(float* const emb, const int embSize)
 {
-    if (len == 0) {
-        return;
+    if (!RangeValidate(start, len)) {
+        throw runtime_error("input params is illegal");
     }
+
+    if (emb == nullptr) {
+        throw runtime_error("Input emb address is null!. ");
+    }
+
     if (embSize < (start + len)) {
         LOG_WARN("InitializeInfo start {} + len {} is larger than embedding size {}.", start, len, embSize);
         return;

@@ -1,4 +1,4 @@
-/* Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -368,7 +368,8 @@ void CacheManager::RecoverTrainStatus()
 
 void CacheManager::GetSwapInAndSwapOutKeys(vector<emb_cache_key_t>& ssdKeysBeforeEval,
                                            vector<emb_cache_key_t>& ssdKeysAfterEval,
-                                           vector<emb_cache_key_t>& swapInKeys, vector<emb_cache_key_t>& swapOutKeys)
+                                           vector<emb_cache_key_t>& swapInKeys,
+                                           vector<emb_cache_key_t>& swapOutKeys) const
 {
     std::sort(ssdKeysBeforeEval.begin(), ssdKeysBeforeEval.end());
     std::sort(ssdKeysAfterEval.begin(), ssdKeysAfterEval.end());

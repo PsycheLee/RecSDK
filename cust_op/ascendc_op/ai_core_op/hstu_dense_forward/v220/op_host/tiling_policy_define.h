@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -55,6 +55,13 @@ constexpr int VCORE_NUM_IN_ONE_AIC = 2;
 constexpr int COMPUTE_PIPE_NUM = 3;
 constexpr int TRANS_PIPE_NUM = 4;
 constexpr int TRANS_TASK_NUM = 3;
+
+enum class MASK_TYPE {
+    MASK_TRIL = 0,
+    MATRIX_TRIU = 1,
+    MATRIX_NONE = 2,
+    MATRIX_CUSTOM = 3,
+};
 
 }
 

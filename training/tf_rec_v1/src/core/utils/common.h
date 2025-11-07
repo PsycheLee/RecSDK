@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -45,7 +45,7 @@ namespace MxRec {
 #define MGMT_CPY_THREADS 4
 #define PROFILING
 using namespace tensorflow;
-extern ock::ctr::FactoryPtr factory;
+ock::ctr::FactoryPtr& GetFactory();
 constexpr int TRAIN_CHANNEL_ID = 0;
 constexpr int EVAL_CHANNEL_ID = 1;
 

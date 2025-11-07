@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -20,20 +20,13 @@ See the License for the specific language governing permissions and
 #include "tensorflow/core/framework/op.h"
 #include "tensorflow/core/framework/op_kernel.h"
 
-using namespace tensorflow;
-using namespace std;
-using namespace chrono;
-
-using shape_inference::InferenceContext;
-using shape_inference::ShapeHandle;
-
-using OpKernelConstructionPtr = OpKernelConstruction*;
-using OpKernelContextPtr = OpKernelContext*;
+using OpKernelConstructionPtr = tensorflow::OpKernelConstruction*;
+using OpKernelContextPtr = tensorflow::OpKernelContext*;
 
 namespace MxRecTfPlugin {
-    class CustOps : public OpKernel {
+    class CustOps : public tensorflow::OpKernel {
     public:
-        explicit CustOps(OpKernelConstructionPtr context) : OpKernel(context)
+        explicit CustOps(OpKernelConstructionPtr context) : tensorflow::OpKernel(context)
         {
         }
 

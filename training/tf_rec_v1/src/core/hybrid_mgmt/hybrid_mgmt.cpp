@@ -1,4 +1,4 @@
-/* Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -29,7 +29,9 @@ See the License for the specific language governing permissions and
 #include "hybrid_mgmt/hybrid_mgmt_block.h"
 #include "key_process/feature_admit_and_evict.h"
 #include "key_process/key_process.h"
+#include "ock_ctr_common/include/error_code.h"
 #include "utils/common.h"
+#include "utils/config.h"
 #include "error/error.h"
 #include "log/logger.h"
 #include "utils/time_cost.h"
@@ -92,7 +94,7 @@ bool HybridMgmt::Initialize(RankInfo rankInfo, const vector<EmbInfo>& embInfos, 
     }
 
     // create factory for fastUnique and embeddingCache
-    int result = ock::ctr::Factory::Create(factory);
+    int result = ock::ctr::Factory::Create(GetFactory());
     if (result != 0) {
         auto error = Error(ModuleName::M_OCK_CTR, ErrorType::CONSTRUCT_ERROR,
                            StringFormat("Create fast factory failed, error code: %d.", result));
@@ -1521,8 +1523,8 @@ void HybridMgmt::InitDataPipelineForL3Storage(const string& embName, int extEmbe
 
 void HybridMgmt::InitEmbeddingCache(const vector<EmbInfo>& embInfos)
 {
-    factory->SetExternalLogFuncInner(CTRLog);
-    factory->CreateEmbCacheManager(embCache);
+    GetFactory()->SetExternalLogFuncInner(CTRLog);
+    GetFactory()->CreateEmbCacheManager(embCache);
     EmbeddingMgmt::Instance()->SetEmbCacheForEmbTable(embCache);
     EmbeddingMgmt::Instance()->SetHDTransferForEmbTable(hdTransfer);
 

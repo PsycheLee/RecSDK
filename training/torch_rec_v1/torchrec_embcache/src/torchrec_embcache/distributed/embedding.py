@@ -31,6 +31,7 @@ from fbgemm_gpu.split_table_batched_embeddings_ops_training import (
     SplitTableBatchedEmbeddingBagsCodegen,
 )
 
+from hybrid_torchrec.constants import MAX_CACHINE_MEM_SIZE
 from hybrid_torchrec.modules.ids_process import IdsMapper
 from hybrid_torchrec.modules.ids_process import HashMapBase
 from hybrid_torchrec.distributed.sharding.post_input_dist import (
@@ -43,10 +44,11 @@ from hybrid_torchrec.distributed.sharding.sequence_sharding import (
 from hybrid_torchrec.sparse.jagged_tensor_with_looup_helper import (
     KeyedJaggedTensorWithLookHelper,
 )
-
+from hybrid_torchrec.utils import check
 from torchrec_embcache.distributed.configs import (
     EmbCacheEmbeddingConfig,
-    check_embedding_config
+    check_multi_hot_sizes,
+    check_create_table_params
 )
 from torchrec_embcache.distributed.sharding.rw_sequence_sharding import (
     EmbCacheRwSequenceEmbeddingSharding,
@@ -111,7 +113,6 @@ from torchrec.distributed.embedding import (
     pad_vbe_kjt_lengths,
     get_ec_index_dedup,
 )
-
 
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -191,9 +192,11 @@ class EmbCacheEmbeddingCollection(EmbeddingCollection):
         device: Optional[torch.device] = None,
         embedding_optimizer_cls: Type[torch.optim.Optimizer] = torch.optim.Adagrad,
     ) -> None:
-        for config in tables:
-            check_embedding_config(config)
-
+        check_multi_hot_sizes(multi_hot_sizes, tables)
+        check(all([isinstance(item, (EmbCacheEmbeddingConfig, EmbeddingConfig)) for item in tables]),
+              "all element type in 'tables' must be EmbCacheEmbeddingConfig or EmbeddingConfig object")
+        check_create_table_params(batch_size, embedding_optimizer_cls, multi_hot_sizes, tables, world_size)
+        
         super().__init__(tables, device, need_indices)
         torch._C._log_api_usage_once(f"torchrec.modules.{self.__class__.__name__}")
         self.embeddings: nn.ModuleDict = nn.ModuleDict()
@@ -220,7 +223,8 @@ class EmbCacheEmbeddingCollection(EmbeddingCollection):
         except ValueError as err:
             logger.error("environ EMBCACHE_SIZE_ON_DEVICE_MEM must be int: %s", err)
             raise err
-
+        if embcache_size_on_device_mem > MAX_CACHINE_MEM_SIZE:
+            raise ValueError(f"EMBCACHE_SIZE_ON_DEVICE_MEM is greater than MAX_CACHINE_MEM_SIZE {MAX_CACHINE_MEM_SIZE}")
         logger.debug("======  embcache_size_on_device_mem: %s", embcache_size_on_device_mem)
 
         cache_num_embeddings = self._calculate_caches(

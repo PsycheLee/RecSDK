@@ -1,4 +1,4 @@
-/* Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -104,7 +104,7 @@ public:
 
     void LoadSaveUnlock();
 
-    void EvictKeys(const string& embName, const vector<emb_cache_key_t>& keys);
+    void EvictKeys(const string& embName, const vector<emb_cache_key_t>& keys) const;
 
     void SetupHotEmbUpdateStep();
 
@@ -350,7 +350,7 @@ GTEST_PRIVATE :
 
     string DumpSplitKeys(vector<vector<emb_key_t>>& splitKeys) const;
 
-    void SendEosTensor(const std::string& embName, int channel);
+    void SendEosTensor(const std::string& embName, int channel) const;
 };
 
 #define KEY_PROCESS_INSTANCE Singleton<KeyProcess>::GetInstance()

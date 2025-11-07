@@ -341,13 +341,13 @@ vector<pair<uint64_t, uint64_t>> EmbLocalTable::ExportVec()
 }
 
 template <class T>
-void EmbLocalTable::insertData(vector<char>& buffer, T& data)
+void EmbLocalTable::insertData(vector<char>& buffer, T& data) const
 {
-    buffer.insert(buffer.end(), (char*)&data, (char*)&data + sizeof(data));
+    buffer.insert(buffer.end(), reinterpret_cast<char*>(&data), reinterpret_cast<char*>(&data) + sizeof(data));
 }
 
 template <class T>
-bool EmbLocalTable::getData(const vector<char>& buffer, T& data, uint64_t& i)
+bool EmbLocalTable::getData(const vector<char>& buffer, T& data, uint64_t& i) const
 {
     if (i + sizeof(T) > buffer.size()) {
         return false;
@@ -462,6 +462,10 @@ bool EmbLocalTable::LoadEmbTableInfos(const std::vector<uint64_t>& keys,
             return false;
         }
         auto* addr = reinterpret_cast<float*>(value);
+        if (addr == nullptr) {
+            ExternalLogger::PrintLog(LogLevel::ERROR, "addr is nullptr.");
+            return false;
+        }
         auto rc = memcpy_s(addr, embeddingSize * sizeof(float), embeddings[i].data(), embeddingSize * sizeof(float));
         if (rc != 0) {
             ExternalLogger::PrintLog(LogLevel::ERROR, "embedding memcpy_s failed... ");

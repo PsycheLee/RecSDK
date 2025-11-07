@@ -1,4 +1,4 @@
-/* Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -32,10 +32,8 @@ See the License for the specific language governing permissions and
 #include "hybrid_mgmt_block.h"
 #include "l3_storage/cache_manager.h"
 #include "ock_ctr_common/include/embedding_cache.h"
-#include "ock_ctr_common/include/error_code.h"
 #include "ock_ctr_common/include/factory.h"
 #include "utils/common.h"
-#include "utils/config.h"
 #include "utils/singleton.h"
 #include "utils/task_queue.h"
 #include "utils/thread_pool.h"

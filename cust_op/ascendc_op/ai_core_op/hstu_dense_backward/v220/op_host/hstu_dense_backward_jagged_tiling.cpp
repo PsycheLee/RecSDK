@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -343,7 +343,7 @@ ge::graphStatus JaggedInferShape(gert::InferShapeContext *context)
     OPS_CHECK_PTR_NULL(seqOffset, return ge::GRAPH_FAILED);
 
     auto *seqOffsetData = const_cast<int64_t *>(reinterpret_cast<const int64_t *>(seqOffset->GetData()));
-    int seqOffsetLens = seqOffset->GetSize();
+    size_t seqOffsetLens = seqOffset->GetSize();
     int64_t batchSize = GetBatchSizeFromJaggedOffset(seqOffsetData, seqOffsetLens);
     OPS_CHECK((batchSize == 0 || batchSize > MAX_BATCH_SIZE),
         OPS_LOG_E("", "batchSize limit (0, %d], but get %lld\n", MAX_BATCH_SIZE, batchSize), return ge::GRAPH_FAILED);

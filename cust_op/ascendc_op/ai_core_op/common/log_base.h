@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -121,8 +121,8 @@ return oss.str();
             ops::utils::LogBase::GetStr(ops::utils::LogBase::GetOpInfo(OPS_DESC)), ##__VA_ARGS__)
 
 #define OPS_LOG_STUB_IF(COND, LOG_FUNC, EXPR)                                                                         \
-static_assert(std::is_same<bool, std::decay<decltype(COND)>::type>::value, "condition should be bool");            \
 do {                                                                                                               \
+    static_assert(std::is_same<bool, std::decay<decltype(COND)>::type>::value, "condition should be bool");        \
     if (__builtin_expect((COND), 0)) {                                                                             \
         LOG_FUNC;                                                                                                  \
         EXPR;                                                                                                      \

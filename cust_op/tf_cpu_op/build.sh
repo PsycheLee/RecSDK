@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -40,7 +40,7 @@ if [ 0 != $? ];then
     exit 1
 fi
 make clean; make -j 4; make install;
-if [ 0 !=$? ];then
+if [ 0 != $? ];then
     echo "Failed to build_src"
     exit 1
 fi
