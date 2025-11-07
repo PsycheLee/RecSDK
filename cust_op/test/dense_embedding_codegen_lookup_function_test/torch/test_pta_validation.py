@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 DEVICE_ID = "npu:0"
 
-def call_dense_embedding_lookup(devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets, totalD=4, maxD=2, totalHashSizeBits=2, poolingMode=0):
+def call_dense_embedding_lookup(devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets, totalD=4, maxD=2):
     """封装调用dense_embedding_codegen_lookup_function的函数"""
     return torch.ops.mxrec.dense_embedding_codegen_lookup_function(
         devWeights=devWeights,
@@ -38,10 +38,10 @@ def call_dense_embedding_lookup(devWeights, weightsOffsets, dOffsets, hashSizeCu
         totalD=totalD,
         maxD=maxD,
         hashSizeCumsum=hashSizeCumsum,
-        totalHashSizeBits=totalHashSizeBits,
+        totalHashSizeBits=2,
         indices=indices,
         offsets=offsets,
-        poolingMode=poolingMode,
+        poolingMode=2,
         indiceWeightsOptional=None,
         featureRequiresGrad=None,
         outputDtypeOptional=0,

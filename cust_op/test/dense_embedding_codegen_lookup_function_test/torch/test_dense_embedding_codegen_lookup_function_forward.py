@@ -127,24 +127,6 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d):
     """
     torch.npu.set_device(DEVICE_ID)
     
-    # 参数类型验证
-    # 检查indices和offsets是否为torch.Tensor类型
-    if not isinstance(indices, torch.Tensor):
-        raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices)}")
-        
-    if not isinstance(offsets, torch.Tensor):
-        raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets)}")
-        
-    # 检查indices和offsets的数据类型是否一致且为int32或int64
-    if indices.dtype not in (torch.int32, torch.int64):
-        raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices.dtype}")
-        
-    if offsets.dtype not in (torch.int32, torch.int64):
-        raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets.dtype}")
-        
-    if indices.dtype != offsets.dtype:
-        raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices.dtype}，offsets是{offsets.dtype}")
-    
     # Move tensors to NPU
     weights_npu = weights.to(DEVICE_ID)
     indices_npu = indices.to(DEVICE_ID)
@@ -161,7 +143,7 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d):
         weights_offsets_npu = torch.tensor([0], dtype=torch.int64).to(DEVICE_ID)
     
     # Prepare parameters for the custom operator
-    dev_weights = weights_npu.contiguous().view(-1)  # 不再将权重拉平为一维张量
+    dev_weights = weights_npu.contiguous().view(-1) 
     d_offsets = torch.tensor([0, max_d], dtype=torch.int32).to(DEVICE_ID)
     total_d = max_d
     max_d_param = max_d
@@ -169,14 +151,6 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d):
     total_hash_size_bits = 0
     pooling_mode = 2  # No pooling
     output_dtype_optional = 0
-    
-    # 检查d_offsets的数据类型是否为int32
-    if d_offsets.dtype != torch.int32:
-        raise TypeError(f"d_offsets的数据类型必须是torch.int32，但得到的是{d_offsets.dtype}")
-        
-    # 检查hash_size_cumsum的数据类型是否为int32或int64
-    if hash_size_cumsum.dtype not in (torch.int32, torch.int64):
-        raise TypeError(f"hash_size_cumsum的数据类型必须是torch.int32或torch.int64，但得到的是{hash_size_cumsum.dtype}")
     
     # Call the custom operator with fbgemm namespace - only pass used parameters
     output = torch.ops.fbgemm.dense_embedding_codegen_lookup_function(
@@ -276,7 +250,7 @@ def test_dense_embedding_codegen_lookup_function_forward(num_embeddings, embeddi
         num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
     )
     
-    # 打印测试信息
+
     logging.info(f"测试参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
                  f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}")
     
