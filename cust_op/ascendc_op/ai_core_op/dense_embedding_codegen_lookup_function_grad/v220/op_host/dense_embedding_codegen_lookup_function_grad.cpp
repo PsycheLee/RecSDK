@@ -70,12 +70,12 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     
     int32_t embed_dim_length = static_cast<int32_t>(*max_D_ptr);
     // 检查除零风险
-    OPS_CHECK(embed_dim_length == 0, OPS_LOG_E("", "embed_dim_length must be greater than 0"), 
+    OPS_CHECK(embed_dim_length == 0, OPS_LOG_E("", "embed_dim_length must be greater than 0"),
               return ge::GRAPH_FAILED);
     
     // 检查维度数量是否符合预期
-    OPS_CHECK(context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDimNum() <= 0, 
-              OPS_LOG_E("", "dev_weights dimension number must be greater than 0"), 
+    OPS_CHECK(context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDimNum() <= 0,
+              OPS_LOG_E("", "dev_weights dimension number must be greater than 0"),
               return ge::GRAPH_FAILED);
     
     int32_t dev_weights_length = context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDim(0) /
@@ -86,7 +86,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     int32_t offsets_length = context->GetInputShape(OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     
     // 检查除零风险
-    OPS_CHECK(weights_offsets_length == 0, OPS_LOG_E("", "weights_offsets_length must be greater than 0"), 
+    OPS_CHECK(weights_offsets_length == 0, OPS_LOG_E("", "weights_offsets_length must be greater than 0"),
               return ge::GRAPH_FAILED);
     
     int32_t batch_size = (offsets_length - 1) / weights_offsets_length;
