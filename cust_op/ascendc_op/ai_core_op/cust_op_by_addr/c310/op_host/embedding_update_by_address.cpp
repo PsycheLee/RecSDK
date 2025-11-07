@@ -205,8 +205,6 @@ namespace ops {
                 .NeedCheckSupportFlag(false)
                 .PrecisionReduceFlag(false);
 
-            this->AICore().AddConfig("ascend910b", aicConfig);
-            this->AICore().AddConfig("ascend910", aicConfig);
             this->AICore().AddConfig("ascend910_95", aicConfig);
         }
     };
