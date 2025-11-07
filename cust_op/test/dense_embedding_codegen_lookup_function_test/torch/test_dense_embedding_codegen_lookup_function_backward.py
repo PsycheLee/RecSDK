@@ -27,7 +27,7 @@ import numpy as np
 # 配置日志格式，包含文件名、函数名和行号
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] %(levelname)s: %(message)s'
+    format="%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] %(levelname)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
 
@@ -38,7 +38,7 @@ torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 def backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output):
     """
     CPU反向传播实现 - 直接实现反向逻辑，不依赖前向过程
-    
+
     Args:
         weights: dev_weights tensor [num_embeddings, embedding_dim]
         weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
@@ -46,52 +46,72 @@ def backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output)
         offsets: offsets tensor [num_tables * batch_size + 1]
         max_d: maximum embedding dimension
         grad_output: gradient from upper layer [total_indices, max_d]
-    
+
     Returns:
         gradient tensor with same shape as weights
     """
     # 创建梯度张量，初始化为0，与NPU版本保持一致
     grad_weights = torch.zeros_like(weights)
-    
+
     # 获取嵌入维度
     embedding_dim = weights.size(1) if weights.dim() > 1 else 1
-    
+
     # 计算表数量
     num_tables = len(weights_offsets) if weights_offsets is not None else 1
-    
+
     # 处理每个表
     for i in range(num_tables):
         # 计算当前表的索引范围
-        indices_start = int(offsets[i].item()) if hasattr(offsets[i], 'item') else int(offsets[i])
-        indices_end = int(offsets[i + 1].item()) if hasattr(offsets[i + 1], 'item') else int(offsets[i + 1])
-        
+        indices_start = (
+            int(offsets[i].item()) if hasattr(offsets[i], "item") else int(offsets[i])
+        )
+        indices_end = (
+            int(offsets[i + 1].item())
+            if hasattr(offsets[i + 1], "item")
+            else int(offsets[i + 1])
+        )
+
         # 获取当前表的权重偏移量，需要除以嵌入维度得到实际的索引偏移
-        weight_offset = int(weights_offsets[i].item()) // embedding_dim if weights_offsets is not None else 0
-        
+        weight_offset = (
+            int(weights_offsets[i].item()) // embedding_dim
+            if weights_offsets is not None
+            else 0
+        )
+
         # 计算当前表的大小（以嵌入向量为单位）
         if weights_offsets is not None:
             if i < num_tables - 1:
-                table_size = (int(weights_offsets[i + 1].item()) - int(weights_offsets[i].item())) // embedding_dim
+                table_size = (
+                    int(weights_offsets[i + 1].item()) - int(weights_offsets[i].item())
+                ) // embedding_dim
             else:
-                table_size = (weights.size(0) * embedding_dim - int(weights_offsets[i].item())) // embedding_dim
+                table_size = (
+                    weights.size(0) * embedding_dim - int(weights_offsets[i].item())
+                ) // embedding_dim
         else:
             table_size = weights.size(0)
-        
+
         # 处理当前表的所有索引
         for j in range(indices_start, indices_end):
             if j < len(indices):
                 idx = indices[j]
-                actual_idx = int(idx.item()) + weight_offset if hasattr(idx, 'item') else int(idx) + weight_offset
-                
+                actual_idx = (
+                    int(idx.item()) + weight_offset
+                    if hasattr(idx, "item")
+                    else int(idx) + weight_offset
+                )
+
                 # 检查索引是否超出总权重范围
                 if actual_idx >= weights.size(0):
-                    logging.warning(f"索引 {actual_idx} 超出权重张量范围 {weights.size(0)}")
-                
+                    logging.warning(
+                        f"索引 {actual_idx} 超出权重张量范围 {weights.size(0)}"
+                    )
+
                 # 检查索引是否超出当前表范围
-                raw_idx = int(idx.item()) if hasattr(idx, 'item') else int(idx)
+                raw_idx = int(idx.item()) if hasattr(idx, "item") else int(idx)
                 if raw_idx >= table_size:
                     logging.warning(f"索引 {raw_idx} 超出表 {i} 的范围 {table_size}")
-                
+
                 # 将grad_output的梯度累加到对应位置的grad_weights中
                 if actual_idx < weights.size(0):
                     grad_weights[actual_idx, :max_d] += grad_output[j, :]
@@ -102,7 +122,7 @@ def backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output)
 def backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output):
     """
     NPU反向传播实现 - 直接调用反向算子，不调用前向过程
-    
+
     Args:
         weights: dev_weights tensor [num_embeddings, embedding_dim]
         weights_offsets: weights_offsets tensor [num_tables] 或 None（单表）
@@ -110,49 +130,57 @@ def backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output)
         offsets: offsets tensor [num_tables * batch_size + 1]
         max_d: maximum embedding dimension
         grad_output: gradient from upper layer [total_indices, max_d]
-    
+
     Returns:
         gradient tensor with same shape as weights
     """
     torch.npu.set_device(DEVICE_ID)
-    
+
     # 参数类型验证
     # 检查indices和offsets是否为torch.Tensor类型
     if not isinstance(indices, torch.Tensor):
         raise TypeError(f"indices必须是torch.Tensor类型，但得到的是{type(indices)}")
-        
+
     if not isinstance(offsets, torch.Tensor):
         raise TypeError(f"offsets必须是torch.Tensor类型，但得到的是{type(offsets)}")
-        
+
     # 检查indices和offsets的数据类型是否一致且为int32或int64
     if indices.dtype not in (torch.int32, torch.int64):
-        raise TypeError(f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices.dtype}")
-        
+        raise TypeError(
+            f"indices的数据类型必须是torch.int32或torch.int64，但得到的是{indices.dtype}"
+        )
+
     if offsets.dtype not in (torch.int32, torch.int64):
-        raise TypeError(f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets.dtype}")
-        
+        raise TypeError(
+            f"offsets的数据类型必须是torch.int32或torch.int64，但得到的是{offsets.dtype}"
+        )
+
     if indices.dtype != offsets.dtype:
-        raise TypeError(f"indices和offsets的数据类型必须一致，但indices是{indices.dtype}，offsets是{offsets.dtype}")
-    
+        raise TypeError(
+            f"indices和offsets的数据类型必须一致，但indices是{indices.dtype}，offsets是{offsets.dtype}"
+        )
+
     # Move tensors to NPU
     weights_npu = weights.to(DEVICE_ID)
     indices_npu = indices.to(DEVICE_ID)
     offsets_npu = offsets.to(DEVICE_ID)
     grad_output_npu = grad_output.to(DEVICE_ID)
-    
+
     # 处理权重偏移量
     if weights_offsets is not None:
         # 检查weights_offsets的数据类型是否为int64
         if weights_offsets.dtype != torch.int64:
-            raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets.dtype}")
+            raise TypeError(
+                f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets.dtype}"
+            )
         weights_offsets_npu = weights_offsets.to(DEVICE_ID)
     else:
         # 单表情况，创建默认偏移量
         weights_offsets_npu = torch.tensor([0], dtype=torch.int64).to(DEVICE_ID)
-    
+
     # Prepare parameters for the custom operator
     dev_weights = weights_npu.contiguous().view(-1)  # 将权重拉平为一维张量
-    
+
     # 直接调用反向传播函数，只传递实际需要的核心参数
     result = torch.ops.mxrec.dense_embedding_codegen_lookup_function_grad(
         devWeights=dev_weights,
@@ -161,7 +189,9 @@ def backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output)
         dOffsets=torch.tensor([0, max_d], dtype=torch.int32).to(DEVICE_ID),
         totalD=max_d,
         maxD=max_d,
-        hashSizeCumsum=torch.tensor([0, weights.size(0)], dtype=indices.dtype).to(DEVICE_ID),
+        hashSizeCumsum=torch.tensor([0, weights.size(0)], dtype=indices.dtype).to(
+            DEVICE_ID
+        ),
         totalHashSizeBits=0,
         indices=indices_npu,
         offsets=offsets_npu,
@@ -174,49 +204,51 @@ def backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output)
         vbeBOffsetsRankPerFeatureOptional=None,
         maxB=0,
         maxBFeatureRank=0,
-        vbeOutputSize=0
+        vbeOutputSize=0,
     )
-    
+
     # 返回梯度，需要恢复为原始形状
     # 注意：反向传播算子返回的是一个tensor_list，其中第一个元素是梯度累计结果
     return result[0].view_as(weights).detach().cpu()
 
 
-def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables=1):
+def generate_test_data(
+    num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables=1
+):
     """
     生成测试数据
-    
+
     Args:
         num_embeddings: 总的嵌入向量数量
         embedding_dim: 嵌入维度
         batch_size: 批次大小
         max_seq_len: 最大序列长度
         num_tables: 表数量(默认为1表示单表)
-    
+
     Returns:
         weights, weights_offsets, indices, offsets, max_d
     """
     # 创建权重矩阵
     weights = torch.randn(num_embeddings, embedding_dim, dtype=torch.float32)
-    
+
     # 初始化索引和偏移量
     indices_list = []
     offsets = [0]
-    
+
     total_tables = max(1, num_tables)
-    
+
     # 为每个表和每个批次生成数据
     for table_id in range(total_tables):
         # 计算当前表的索引范围
         table_start = (table_id * num_embeddings) // total_tables
         table_end = ((table_id + 1) * num_embeddings) // total_tables
         table_end = min(table_end, num_embeddings)
-        
+
         # 确保索引不会超过当前表的范围
         table_size = table_end - table_start
         if table_size <= 0:
             table_size = max(1, num_embeddings // total_tables)
-            
+
         table_total_indices = 0
         # 为当前表的每个批次生成索引
         for batch_idx in range(batch_size):
@@ -224,33 +256,40 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
             # 在当前表的范围内生成随机索引，确保不超过表的大小
             # indices表示的就是表内索引，不是全局索引
             if table_size > 0:
-                batch_indices = torch.randint(0, table_size, (seq_len,), dtype=torch.int64)
+                batch_indices = torch.randint(
+                    0, table_size, (seq_len,), dtype=torch.int64
+                )
                 indices_list.append(batch_indices)
                 table_total_indices += len(batch_indices)
-        
+
         # 更新偏移量 - 每个表一个偏移量值
         offsets.append(offsets[-1] + table_total_indices)
-    
+
     # 合并所有表的索引
-    indices = torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
+    indices = (
+        torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
+    )
     offsets = torch.tensor(offsets, dtype=torch.int64)
-    
+
     # 创建权重偏移量 - 以元素为单位而不是以嵌入向量为单位
-    weights_offsets = torch.tensor([
-        (i * num_embeddings) // num_tables * embedding_dim for i in range(num_tables)
-    ], dtype=torch.int64)
-    
+    weights_offsets = torch.tensor(
+        [(i * num_embeddings) // num_tables * embedding_dim for i in range(num_tables)],
+        dtype=torch.int64,
+    )
+
     # 如果有多个表，需要调整最终的weights大小以适应所有表
     if num_tables > 1:
-        final_num_embeddings = max([(i + 1) * num_embeddings // num_tables for i in range(num_tables)])
+        final_num_embeddings = max(
+            [(i + 1) * num_embeddings // num_tables for i in range(num_tables)]
+        )
         if final_num_embeddings < num_embeddings:
             # 扩展weights张量以包含所有可能的索引
             padding_size = num_embeddings - final_num_embeddings
             padding = torch.zeros(padding_size, embedding_dim, dtype=weights.dtype)
             weights = torch.cat([weights, padding], dim=0)
-    
+
     max_d = embedding_dim
-    
+
     return weights, weights_offsets, indices, offsets, max_d
 
 
@@ -259,8 +298,9 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
 @pytest.mark.parametrize("batch_size", [1, 4, 8])
 @pytest.mark.parametrize("max_seq_len", [3, 5, 10, 20])
 @pytest.mark.parametrize("num_tables", [1, 2, 3, 5])
-def test_dense_embedding_codegen_lookup_function_backward(num_embeddings, embedding_dim, \
-                                                          batch_size, max_seq_len, num_tables):
+def test_dense_embedding_codegen_lookup_function_backward(
+    num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
+):
     """
     参数化测试反向传播函数
     """
@@ -268,32 +308,42 @@ def test_dense_embedding_codegen_lookup_function_backward(num_embeddings, embedd
     weights, weights_offsets, indices, offsets, max_d = generate_test_data(
         num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
     )
-    
+
     # 生成grad_output，确保它是2D张量
     total_indices = indices.size(0)
     grad_output = torch.randn(total_indices, max_d, dtype=torch.float32)
-    
+
     # 打印测试信息
-    logger.info(f"测试参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
-                f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}")
-    
+    logger.info(
+        f"测试参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
+        f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}"
+    )
+
     try:
         # 调用CPU版本
-        cpu_grad = backward_cpu(weights, weights_offsets, indices, offsets, max_d, grad_output)
-        
+        cpu_grad = backward_cpu(
+            weights, weights_offsets, indices, offsets, max_d, grad_output
+        )
+
         # 调用NPU版本
-        npu_grad = backward_npu(weights, weights_offsets, indices, offsets, max_d, grad_output)
-        
+        npu_grad = backward_npu(
+            weights, weights_offsets, indices, offsets, max_d, grad_output
+        )
+
         # 验证输出形状一致
         if cpu_grad.shape != npu_grad.shape:
-            logger.error(f"输出形状不匹配: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}")
-            raise AssertionError(f"输出形状不匹配: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}")
-        
+            logger.error(
+                f"输出形状不匹配: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}"
+            )
+            raise AssertionError(
+                f"输出形状不匹配: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}"
+            )
+
         # 验证输出结果一致
         if not torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
             logger.error("CPU和NPU输出不一致")
             raise AssertionError("CPU和NPU输出不一致")
-        
+
         logger.info("✓ 参数化测试通过")
     except Exception as e:
         # 保存失败的测试数据
