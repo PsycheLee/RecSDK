@@ -21,9 +21,9 @@ IDS_RANGE_TIMES = 10
 @pytest.mark.parametrize(
     "table_num, feature_names, input_size", 
     [
-        (1, [2], 1000)
-        (2, [2, 3], 50)
-        (3, [2, 3, 4], 500)
+        (1, [2], 1000),
+        (2, [2, 3], 50),
+        (3, [2, 3, 4], 500),
     ]
 )
 def test_unique_split(table_num, feature_names, input_size):
