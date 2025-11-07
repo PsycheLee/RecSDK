@@ -81,31 +81,17 @@ def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
     # 统一处理单表和多表情况
     for i in range(num_tables):
         # 计算当前表的索引范围 - 直接使用offsets[i]到offsets[i+1]
-        indices_start = (
-            int(offsets[i].item()) if hasattr(offsets[i], "item") else int(offsets[i])
-        )
-        indices_end = (
-            int(offsets[i + 1].item())
-            if hasattr(offsets[i + 1], "item")
-            else int(offsets[i + 1])
-        )
+        indices_start = int(offsets[i].item()) if hasattr(offsets[i], "item") else int(offsets[i])
+        indices_end = int(offsets[i + 1].item()) if hasattr(offsets[i + 1], "item") else int(offsets[i + 1])
 
         # 获取当前表的权重偏移量，需要除以嵌入维度得到实际的索引偏移
-        weight_offset = (
-            int(weights_offsets[i].item()) // embedding_dim
-            if weights_offsets is not None
-            else 0
-        )
+        weight_offset = int(weights_offsets[i].item()) // embedding_dim if weights_offsets is not None else 0
 
         # 处理当前表的所有索引
         for j in range(indices_start, indices_end):
             if j < len(indices):
                 idx = indices[j]
-                actual_idx = (
-                    int(idx.item()) + weight_offset
-                    if hasattr(idx, "item")
-                    else int(idx) + weight_offset
-                )
+                actual_idx = int(idx.item()) + weight_offset if hasattr(idx, "item") else int(idx) + weight_offset
 
                 # 确保索引在权重张量范围内
                 if actual_idx < weights.size(0):
@@ -122,11 +108,7 @@ def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
                 else:
                     logging.warning(f"索引{idx}超出权重范围")
 
-    return (
-        torch.stack(result, dim=0)
-        if result
-        else torch.empty(0, max_d, dtype=weights.dtype)
-    )
+    return torch.stack(result, dim=0) if result else torch.empty(0, max_d, dtype=weights.dtype)
 
 
 def lookup_npu(weights, weights_offsets, indices, offsets, max_d):
@@ -154,9 +136,7 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d):
     if weights_offsets is not None:
         # 检查weights_offsets的数据类型是否为int64
         if weights_offsets.dtype != torch.int64:
-            raise TypeError(
-                f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets.dtype}"
-            )
+            raise TypeError(f"weights_offsets的数据类型必须是torch.int64，但得到的是{weights_offsets.dtype}")
         weights_offsets_npu = weights_offsets.to(DEVICE_ID)
     else:
         # 单表情况，创建默认偏移量
@@ -167,9 +147,7 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d):
     d_offsets = torch.tensor([0, max_d], dtype=torch.int32).to(DEVICE_ID)
     total_d = max_d
     max_d_param = max_d
-    hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=indices.dtype).to(
-        DEVICE_ID
-    )
+    hash_size_cumsum = torch.tensor([0, weights.size(0)], dtype=indices.dtype).to(DEVICE_ID)
     total_hash_size_bits = 0
     pooling_mode = 2  # No pooling
     output_dtype_optional = 0
@@ -200,9 +178,7 @@ def lookup_npu(weights, weights_offsets, indices, offsets, max_d):
     return output.detach().cpu()
 
 
-def generate_test_data(
-    num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables=1
-):
+def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables=1):
     """
     生成测试数据
 
@@ -236,7 +212,7 @@ def generate_test_data(
         table_size = table_end - table_start
         if table_size <= 0:
             table_size = max(1, num_embeddings // total_tables)
-            
+
         # 确保table_size不超过实际可用的嵌入数量
         table_size = min(table_size, num_embeddings - table_start)
 
@@ -248,9 +224,7 @@ def generate_test_data(
             # indices表示的就是表内索引，不是全局索引
             if table_size > 0:
                 # 保证索引在当前表的范围内[0, table_size)
-                batch_indices = torch.randint(
-                    0, max(1, table_size), (seq_len,), dtype=torch.int64
-                )
+                batch_indices = torch.randint(0, max(1, table_size), (seq_len,), dtype=torch.int64)
                 indices_list.append(batch_indices)
                 table_total_indices += len(batch_indices)
 
@@ -258,9 +232,7 @@ def generate_test_data(
         offsets.append(offsets[-1] + table_total_indices)
 
     # 合并所有表的索引
-    indices = (
-        torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
-    )
+    indices = torch.cat(indices_list) if indices_list else torch.tensor([], dtype=torch.int64)
     offsets = torch.tensor(offsets, dtype=torch.int64)
 
     # 创建权重偏移量 - 以元素为单位而不是以嵌入向量为单位
@@ -271,9 +243,7 @@ def generate_test_data(
 
     # 如果有多个表，需要调整最终的weights大小以适应所有表
     if num_tables > 1:
-        final_num_embeddings = max(
-            [(i + 1) * num_embeddings // num_tables for i in range(num_tables)]
-        )
+        final_num_embeddings = max([(i + 1) * num_embeddings // num_tables for i in range(num_tables)])
         if final_num_embeddings < num_embeddings:
             # 扩展weights张量以包含所有可能的索引
             padding_size = num_embeddings - final_num_embeddings
@@ -290,8 +260,9 @@ def generate_test_data(
 @pytest.mark.parametrize("batch_size", [1, 4, 8])
 @pytest.mark.parametrize("max_seq_len", [3, 5, 10, 20])
 @pytest.mark.parametrize("num_tables", [1, 2, 3, 5])
-def test_dense_embedding_codegen_lookup_function_forward(num_embeddings, embedding_dim, \
-                                                         batch_size, max_seq_len, num_tables):
+def test_dense_embedding_codegen_lookup_function_forward(
+    num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
+):
     """
     参数化测试正向传播函数
     """
@@ -313,9 +284,7 @@ def test_dense_embedding_codegen_lookup_function_forward(num_embeddings, embeddi
 
     # 验证输出形状一致
     if cpu_output.shape != npu_output.shape:
-        raise AssertionError(
-            f"输出形状不匹配: CPU {cpu_output.shape} vs NPU {npu_output.shape}"
-        )
+        raise AssertionError(f"输出形状不匹配: CPU {cpu_output.shape} vs NPU {npu_output.shape}")
 
     # 验证输出结果一致
     if not torch.allclose(cpu_output, npu_output, rtol=1e-4, atol=1e-4):

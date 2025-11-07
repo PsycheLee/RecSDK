@@ -75,17 +75,13 @@ def create_test_data():
         pytest.skip("NPU is not available, skipping NPU-only tests")
 
     # 标准输入数据
-    dev_weights = torch.tensor([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], dtype=torch.float32).to(
-        DEVICE_ID
-    )
+    dev_weights = torch.tensor([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], dtype=torch.float32).to(DEVICE_ID)
     weights_offsets = torch.tensor([0, 3, 6], dtype=torch.int64).to(DEVICE_ID)
     d_offsets = torch.tensor([0, 2, 4], dtype=torch.int32).to(DEVICE_ID)
     hash_size_cumsum = torch.tensor([0, 2, 4], dtype=torch.int64).to(DEVICE_ID)
     indices = torch.tensor([0, 1, 1, 0], dtype=torch.int64).to(DEVICE_ID)
     offsets = torch.tensor([0, 2, 4], dtype=torch.int64).to(DEVICE_ID)
-    weights_grad = torch.tensor(
-        [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=torch.float32
-    ).to(DEVICE_ID)
+    weights_grad = torch.tensor([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=torch.float32).to(DEVICE_ID)
 
     return (
         dev_weights,
@@ -295,9 +291,7 @@ def test_offset_indices_mismatch_grad_validation():
     # 修改offsets，使其最后一个元素与indices大小不匹配
     wrong_offsets = torch.tensor([0, 1, 3], dtype=torch.int64).to(DEVICE_ID)
 
-    with pytest.raises(
-        RuntimeError, match="offsets last element must match indices size"
-    ):
+    with pytest.raises(RuntimeError, match="offsets last element must match indices size"):
         call_dense_embedding_lookup_grad(
             devWeights=dev_weights,
             grad=weights_grad,
