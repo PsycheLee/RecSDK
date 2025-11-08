@@ -112,6 +112,7 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
     validate_common_inputs(devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets);
 
     // 反向算子特有验证
+    check_tensor_non_empty(weightsGrad, "weightsGrad");
     check_tensor_dim(weightsGrad, 2, "weightsGrad");
     TORCH_CHECK(devWeights.dtype() == at::kFloat, "devWeights must be float type");
     TORCH_CHECK(weightsGrad.dtype() == at::kFloat, "weightsGrad must be float type");
