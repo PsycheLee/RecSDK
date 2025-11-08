@@ -66,35 +66,35 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     // 获取属性值前进行空指针检查
     const gert::RuntimeAttrs* attrs = context->GetAttrs();
     OPS_LOG_E_IF_NULL("attrs", attrs, return ge::GRAPH_FAILED);
-    
+
     const int64_t* max_D_ptr = attrs->GetInt(MAX_D_ATTR_INDEX);
     OPS_LOG_E_IF_NULL("max_D_ptr", max_D_ptr, return ge::GRAPH_FAILED);
-    
+
     int32_t embed_dim_length = static_cast<int32_t>(*max_D_ptr);
     // 检查除零风险
     OPS_CHECK(embed_dim_length == 0, OPS_LOG_E("", "embed_dim_length must be greater than 0"),
               return ge::GRAPH_FAILED);
-    
+
     // 检查维度数量是否符合预期
     OPS_CHECK(context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDimNum() <= 0,
               OPS_LOG_E("", "dev_weights dimension number must be greater than 0"),
               return ge::GRAPH_FAILED);
-    
+
     int32_t dev_weights_length = context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDim(0) /
         embed_dim_length;
     int32_t weights_offsets_length = context->GetInputShape(WEIGHTS_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     int32_t indices_length = context->GetInputShape(INDICES_INDEX)->GetStorageShape().GetDim(0);
     int32_t offsets_length = context->GetInputShape(OFFSETS_INDEX)->GetStorageShape().GetDim(0);
-    
+
     // 检查除零风险
     OPS_CHECK(weights_offsets_length == 0, OPS_LOG_E("", "weights_offsets_length must be greater than 0"),
               return ge::GRAPH_FAILED);
-    
+
     int32_t batch_size = (offsets_length - 1) / weights_offsets_length;
     auto indices_dataType = context->GetInputDesc(INDICES_INDEX)->GetDataType();
     int32_t alignedEmbedDimLength = (embed_dim_length + BLOCK_SIZE / FLOAT32_BYTES - 1) / (BLOCK_SIZE / FLOAT32_BYTES) *
         (BLOCK_SIZE / FLOAT32_BYTES);
-    
+
     // 检查除零风险
     OPS_CHECK(alignedEmbedDimLength == 0, OPS_LOG_E("", "alignedEmbedDimLength must be greater than 0"),
               return ge::GRAPH_FAILED);
@@ -110,67 +110,67 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     int32_t tailTileNum = 0;
     int32_t tailTileLength = 0;
     int32_t tailLastTileLength = 0;
- 
+
     context->SetTilingKey(0);
     // 检查整数溢出风险 - 在计算tileLength之前检查各参数是否会导致溢出
     // 检查 alignedEmbedDimLength * FLOAT32_BYTES 是否溢出
-    OPS_CHECK(alignedEmbedDimLength > INT32_MAX / FLOAT32_BYTES, 
-              OPS_LOG_E("", "alignedEmbedDimLength * FLOAT32_BYTES would overflow"), 
-              return ge::GRAPH_FAILED);
-    
+    OPS_CHECK(alignedEmbedDimLength > INT32_MAX / FLOAT32_BYTES,
+        OPS_LOG_E("", "alignedEmbedDimLength * FLOAT32_BYTES would overflow"),
+        return ge::GRAPH_FAILED);
+
     // 检查 weights_offsets_length * INT64_BYTES 是否溢出
-    OPS_CHECK(weights_offsets_length > INT32_MAX / INT64_BYTES, 
-              OPS_LOG_E("", "weights_offsets_length * INT64_BYTES would overflow"), 
-              return ge::GRAPH_FAILED);
-    
+    OPS_CHECK(weights_offsets_length > INT32_MAX / INT64_BYTES,
+        OPS_LOG_E("", "weights_offsets_length * INT64_BYTES would overflow"),
+        return ge::GRAPH_FAILED);
+
     // 检查 offsets_length * INT64_BYTES 是否溢出
-    OPS_CHECK(offsets_length > INT32_MAX / INT64_BYTES, 
-              OPS_LOG_E("", "offsets_length * INT64_BYTES would overflow"), 
-              return ge::GRAPH_FAILED);
-    
+    OPS_CHECK(offsets_length > INT32_MAX / INT64_BYTES,
+        OPS_LOG_E("", "offsets_length * INT64_BYTES would overflow"),
+        return ge::GRAPH_FAILED);
+
     // 检查分母部分是否会导致溢出
     // 检查 alignedEmbedDimLength * FLOAT32_BYTES 是否溢出
-    OPS_CHECK(alignedEmbedDimLength > INT32_MAX / FLOAT32_BYTES, 
-              OPS_LOG_E("", "alignedEmbedDimLength * FLOAT32_BYTES would overflow in denominator"), 
-              return ge::GRAPH_FAILED);
-    
+    OPS_CHECK(alignedEmbedDimLength > INT32_MAX / FLOAT32_BYTES,
+        OPS_LOG_E("", "alignedEmbedDimLength * FLOAT32_BYTES would overflow in denominator"),
+        return ge::GRAPH_FAILED);
+
     // 检查分母是否为零
     int32_t denominator = alignedEmbedDimLength * FLOAT32_BYTES + INT64_BYTES;
-    OPS_CHECK(denominator == 0, 
-              OPS_LOG_E("", "denominator is zero"), 
-              return ge::GRAPH_FAILED);
-    
+    OPS_CHECK(denominator == 0,
+        OPS_LOG_E("", "denominator is zero"),
+        return ge::GRAPH_FAILED);
+
     // 使用具名常量替换魔鬼数字
     int32_t tileLength = (ubSize - alignedEmbedDimLength * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES -
         offsets_length * INT64_BYTES - RESERVED_UB_SIZE) /
         denominator;
     if (indices_dataType == ge::DT_INT32) {
         // 检查 weights_offsets_length * INT32_BYTES 是否溢出
-        OPS_CHECK(weights_offsets_length > INT32_MAX / INT32_BYTES, 
-                  OPS_LOG_E("", "weights_offsets_length * INT32_BYTES would overflow"), 
-                  return ge::GRAPH_FAILED);
-        
+        OPS_CHECK(weights_offsets_length > INT32_MAX / INT32_BYTES,
+            OPS_LOG_E("", "weights_offsets_length * INT32_BYTES would overflow"),
+            return ge::GRAPH_FAILED);
+
         // 检查 offsets_length * INT32_BYTES 是否溢出
-        OPS_CHECK(offsets_length > INT32_MAX / INT32_BYTES, 
-                  OPS_LOG_E("", "offsets_length * INT32_BYTES would overflow"), 
-                  return ge::GRAPH_FAILED);
-        
+        OPS_CHECK(offsets_length > INT32_MAX / INT32_BYTES,
+            OPS_LOG_E("", "offsets_length * INT32_BYTES would overflow"),
+            return ge::GRAPH_FAILED);
+
         // 检查分母部分是否会导致溢出
         int32_t denominator_int32 = alignedEmbedDimLength * FLOAT32_BYTES + INT32_BYTES;
-        OPS_CHECK(denominator_int32 == 0, 
-                  OPS_LOG_E("", "denominator is zero for int32 case"), 
-                  return ge::GRAPH_FAILED);
-        
+        OPS_CHECK(denominator_int32 == 0,
+            OPS_LOG_E("", "denominator is zero for int32 case"),
+            return ge::GRAPH_FAILED);
+
         tileLength = (ubSize - alignedEmbedDimLength * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES -
             offsets_length * INT32_BYTES - RESERVED_UB_SIZE) /
             denominator_int32;
         context->SetTilingKey(1);
     }
     tileLength = std::min(tileLength, DATA_COPY_PAD_MAX_LEN);
-    
+
     // 检查除零风险
     OPS_CHECK(tileLength == 0, OPS_LOG_E("", "tileLength is zero."), return ge::GRAPH_FAILED);
-    
+
     if (indices_length <= aivNum) {
         context->SetBlockDim(indices_length);
         formerCoreNum = indices_length;
@@ -240,21 +240,21 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
 {
     // 添加空指针检查
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
-    
+
     const gert::Shape *input_shape_indices = context->GetInputShape(INDICES_INDEX);
     OPS_LOG_E_IF_NULL("input_shape_indices", input_shape_indices, return ge::GRAPH_FAILED);
-    
+
     // 添加空指针检查
     const gert::RuntimeAttrs* attrs = context->GetAttrs();
     OPS_LOG_E_IF_NULL("attrs", attrs, return ge::GRAPH_FAILED);
-    
+
     const int64_t* max_D_ptr = attrs->GetInt(MAX_D_ATTR_INDEX);
     OPS_LOG_E_IF_NULL("max_D_ptr", max_D_ptr, return ge::GRAPH_FAILED);
-    
+
     int32_t max_D = static_cast<int32_t>(*max_D_ptr);
     gert::Shape *output_shape = context->GetOutputShape(0);
     OPS_LOG_E_IF_NULL("output_shape", output_shape, return ge::GRAPH_FAILED);
-    
+
     output_shape->SetDimNum(2);
     output_shape->SetDim(0, input_shape_indices->GetDim(0));
     output_shape->SetDim(1, max_D);
@@ -264,7 +264,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
 static ge::graphStatus InferDataType(gert::InferDataTypeContext *context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
-    
+
     auto data_type = context->GetInputDataType(0);
     if (context->SetOutputDataType(0, data_type) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;

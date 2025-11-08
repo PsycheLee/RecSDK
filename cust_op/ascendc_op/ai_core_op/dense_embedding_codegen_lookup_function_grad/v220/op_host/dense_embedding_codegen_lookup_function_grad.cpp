@@ -109,56 +109,56 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
 
     context->SetTilingKey(0);
     int32_t aligned_embed_dim_length = (embed_dim_length + FLOAT32_DIM - 1) / FLOAT32_DIM * FLOAT32_DIM;
-    
+
     // 检查整数溢出风险 - 在计算tileLength之前检查各参数是否会导致溢出
     // 检查 aligned_embed_dim_length * FLOAT32_BYTES 是否溢出
-    OPS_CHECK(aligned_embed_dim_length > INT32_MAX / FLOAT32_BYTES, 
-              OPS_LOG_E("", "aligned_embed_dim_length * FLOAT32_BYTES would overflow"), 
-              return ge::GRAPH_FAILED);
-    
+    OPS_CHECK(aligned_embed_dim_length > INT32_MAX / FLOAT32_BYTES,
+        OPS_LOG_E("", "aligned_embed_dim_length * FLOAT32_BYTES would overflow"),
+        return ge::GRAPH_FAILED);
+
     // 检查 weights_offsets_length * INT64_BYTES 是否溢出
-    OPS_CHECK(weights_offsets_length > INT32_MAX / INT64_BYTES, 
-              OPS_LOG_E("", "weights_offsets_length * INT64_BYTES would overflow"), 
-              return ge::GRAPH_FAILED);
-    
+    OPS_CHECK(weights_offsets_length > INT32_MAX / INT64_BYTES,
+        OPS_LOG_E("", "weights_offsets_length * INT64_BYTES would overflow"),
+        return ge::GRAPH_FAILED);
+
     // 检查 offsets_length * INT64_BYTES 是否溢出
-    OPS_CHECK(offsets_length > INT32_MAX / INT64_BYTES, 
-              OPS_LOG_E("", "offsets_length * INT64_BYTES would overflow"), 
-              return ge::GRAPH_FAILED);
-    
+    OPS_CHECK(offsets_length > INT32_MAX / INT64_BYTES,
+        OPS_LOG_E("", "offsets_length * INT64_BYTES would overflow"),
+        return ge::GRAPH_FAILED);
+
     // 检查分母部分是否会导致溢出
     // 检查 aligned_embed_dim_length * FLOAT32_BYTES 是否溢出
-    OPS_CHECK(aligned_embed_dim_length > INT32_MAX / FLOAT32_BYTES, 
-              OPS_LOG_E("", "aligned_embed_dim_length * FLOAT32_BYTES would overflow in denominator"), 
-              return ge::GRAPH_FAILED);
-    
+    OPS_CHECK(aligned_embed_dim_length > INT32_MAX / FLOAT32_BYTES,
+        OPS_LOG_E("", "aligned_embed_dim_length * FLOAT32_BYTES would overflow in denominator"),
+        return ge::GRAPH_FAILED);
+
     // 检查分母是否为零
     int32_t denominator = aligned_embed_dim_length * FLOAT32_BYTES + INT64_BYTES;
-    OPS_CHECK(denominator == 0, 
-              OPS_LOG_E("", "denominator is zero"), 
-              return ge::GRAPH_FAILED);
-    
+    OPS_CHECK(denominator == 0,
+        OPS_LOG_E("", "denominator is zero"),
+        return ge::GRAPH_FAILED);
+
     // 使用具名常量替换魔鬼数字
     int32_t tileLength = (ubSize - aligned_embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES -
         offsets_length * INT64_BYTES - RESERVED_UB_SIZE) /
         denominator;
     if (indices_dataType == ge::DT_INT32) {
         // 检查 weights_offsets_length * INT32_BYTES 是否溢出
-        OPS_CHECK(weights_offsets_length > INT32_MAX / INT32_BYTES, 
-                  OPS_LOG_E("", "weights_offsets_length * INT32_BYTES would overflow"), 
-                  return ge::GRAPH_FAILED);
-        
+        OPS_CHECK(weights_offsets_length > INT32_MAX / INT32_BYTES,
+            OPS_LOG_E("", "weights_offsets_length * INT32_BYTES would overflow"),
+            return ge::GRAPH_FAILED);
+
         // 检查 offsets_length * INT32_BYTES 是否溢出
-        OPS_CHECK(offsets_length > INT32_MAX / INT32_BYTES, 
-                  OPS_LOG_E("", "offsets_length * INT32_BYTES would overflow"), 
-                  return ge::GRAPH_FAILED);
-        
+        OPS_CHECK(offsets_length > INT32_MAX / INT32_BYTES,
+            OPS_LOG_E("", "offsets_length * INT32_BYTES would overflow"),
+            return ge::GRAPH_FAILED);
+
         // 检查分母部分是否会导致溢出
         int32_t denominator_int32 = aligned_embed_dim_length * FLOAT32_BYTES + INT32_BYTES;
-        OPS_CHECK(denominator_int32 == 0, 
-                  OPS_LOG_E("", "denominator is zero for int32 case"), 
-                  return ge::GRAPH_FAILED);
-        
+        OPS_CHECK(denominator_int32 == 0,
+            OPS_LOG_E("", "denominator is zero for int32 case"),
+            return ge::GRAPH_FAILED);
+
         tileLength = (ubSize - aligned_embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES -
             offsets_length * INT32_BYTES - RESERVED_UB_SIZE) /
             denominator_int32;
