@@ -176,7 +176,7 @@ def test_device_mismatch_grad_validation():
     cpu_weights_grad = params.grad.cpu()
     cpu_params = params._replace(devWeights=cpu_dev_weights, grad=cpu_weights_grad)
     
-    with pytest.raises(RuntimeError, match="weightsOffsets device mismatch"):
+    with pytest.raises(RuntimeError, match="weightsOffsets tensor must be on NPU device"):
         call_dense_embedding_lookup_grad(cpu_params)
     
     logger.info("Device mismatch grad validation test passed")
