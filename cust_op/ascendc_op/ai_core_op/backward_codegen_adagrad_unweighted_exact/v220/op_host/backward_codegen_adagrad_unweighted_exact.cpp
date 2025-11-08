@@ -54,6 +54,7 @@ constexpr int LEARNING_RATE_INDEX = 12;
 constexpr int BETA1_INDEX = 13;
 constexpr int BETA2_INDEX = 14;
 constexpr int ITER_INDEX = 15;
+constexpr int USE_OPTIMIZE_INDEX = 16;
 
 // tilling key index
 constexpr int NORMAL_ADAGRAD = 1;
@@ -253,6 +254,8 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     tiling.set_eps(eps);
     tiling.set_learningRate(learningRate);
+    bool useOptimize = *attrs->GetBool(USE_OPTIMIZE_INDEX);
+    tiling.set_useOptimize(useOptimize);
 
     context->SetBlockDim(coreNum);
 
@@ -400,6 +403,11 @@ public:
             .DataType({ge::DT_INT64})
             .Format({ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND});
+        this->Input("table_indices_offsets")
+            .ParamType(OPTIONAL)
+            .DataType({ge::DT_INT64, ge::DT_INT64})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
         this->Output("out")
             .ParamType(REQUIRED)
             .DataType({ge::DT_FLOAT})
@@ -436,6 +444,8 @@ public:
         this->Attr("beta1").Float();
         this->Attr("beta2").Float();
         this->Attr("iter").Int();
+        this->Attr("use_optimize").Bool();
+
 
         this->SetInferShape(ge::InferShape);
 

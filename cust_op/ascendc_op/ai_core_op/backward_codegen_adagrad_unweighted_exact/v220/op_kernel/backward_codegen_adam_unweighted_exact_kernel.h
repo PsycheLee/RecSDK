@@ -213,7 +213,6 @@ public:
         pipe_barrier(PIPE_ALL);
         SyncAll();
 
-        UpdateEmbedAdam(args);
     }
 
 private:
