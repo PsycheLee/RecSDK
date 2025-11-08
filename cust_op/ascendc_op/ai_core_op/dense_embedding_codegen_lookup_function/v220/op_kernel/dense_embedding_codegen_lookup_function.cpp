@@ -208,9 +208,8 @@ private:
                             devWeightsGlobal[indicesNum * this->embedDimLength], devWeightsLocal);
                     } else {
                         // 索引越界，使用0值填充
-                        DupTensor(devWeightsLocal, 0.0f, this->alignedEmbedDimLength);
+                        Duplicate(devWeightsLocal, 0.0f, this->alignedEmbedDimLength);
                     }
-                    
                     inQueueDevWeights.EnQue(devWeightsLocal);
                     LocalTensor<float32_t> devWeightsProcessLocal = inQueueDevWeights.DeQue<float32_t>();
                     DataCopy(outLocal[processCopyNum * this->alignedEmbedDimLength], devWeightsProcessLocal,
