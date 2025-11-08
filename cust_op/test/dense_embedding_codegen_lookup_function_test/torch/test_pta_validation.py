@@ -185,7 +185,7 @@ def test_device_mismatch_validation():
     cpu_indices = params.indices.cpu()
     cpu_params = params._replace(devWeights=cpu_dev_weights, indices=cpu_indices)
 
-    with pytest.raises(RuntimeError, match="devWeights device mismatch"):
+    with pytest.raises(RuntimeError, match="devWeights tensor must be on NPU device"):
         call_dense_embedding_lookup(cpu_params)
 
     logger.info("Device mismatch validation test passed")
