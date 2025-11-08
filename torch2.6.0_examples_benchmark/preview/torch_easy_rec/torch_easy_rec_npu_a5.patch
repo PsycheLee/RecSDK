@@ -88,7 +88,7 @@ index 355fac0..9966d89 100644
      if mode == Mode.TRAIN:
          # When in train_and_eval mode, use 2x worker in gl cluster
          # for train_dataloader and eval_dataloader
- @@ -282,8 +298,46 @@ def _evaluate(
+@@ -282,8 +298,46 @@ def _evaluate(
   
      use_step = eval_config.num_steps and eval_config.num_steps > 0
      iterator = iter(eval_dataloader)
@@ -147,8 +147,8 @@ index 355fac0..9966d89 100644
          i_step = 0
          for i_step in step_iter:
              try:
- -                losses, predictions, batch = pipeline.progress(iterator)
- +                losses, predictions, batch = pipeline.progress(iterator1)
+-                losses, predictions, batch = pipeline.progress(iterator)
++                losses, predictions, batch = pipeline.progress(iterator1)
 -                _model.update_metric(predictions, batch, losses)
 +                if predictions.get("logits") is not None:
 +                    torch.save(predictions["logits"], f"./save_results/{model_name}/predictions_{model_name}_{inductor_flag}_{i_step}.pt")
@@ -263,25 +263,25 @@ index 355fac0..9966d89 100644
  
      summary_writer = None
      if is_rank_zero:
- @@ -1339,3 +1427,18 @@ def predict(
+@@ -1339,3 +1427,18 @@ def predict(
           prof.stop()
       if is_local_rank_zero:
           logger.info("Predict Finished.")
- +
- +import numpy as np
- +import random
- +def extend_seed_all(seed=1234):
- +    os.environ['HCCL_DETERMINISTIC'] = 'True'
- +    os.environ['CLOSE_MATMUL_K_SHIFT'] = "1"
- +    os.environ['PYTHONHASHSEED'] = str(seed)
- +    torch.use_deterministic_algorithms(True)
- +    torch_npu.npu.manual_seed_all(seed)
- +    torch_npu.npu.manual_seed(seed)
- +    torch.manual_seed(seed)
- +    random.seed(seed)
- +    np.random.seed(seed)
- +extend_seed_all()
- +
++
++import numpy as np
++import random
++def extend_seed_all(seed=1234):
++    os.environ['HCCL_DETERMINISTIC'] = 'True'
++    os.environ['CLOSE_MATMUL_K_SHIFT'] = "1"
++    os.environ['PYTHONHASHSEED'] = str(seed)
++    torch.use_deterministic_algorithms(True)
++    torch_npu.npu.manual_seed_all(seed)
++    torch_npu.npu.manual_seed(seed)
++    torch.manual_seed(seed)
++    random.seed(seed)
++    np.random.seed(seed)
++extend_seed_all()
++
 diff --git a/tzrec/metrics/grouped_auc.py b/tzrec/metrics/grouped_auc.py
 index a84b9e4..ad4322d 100644
 --- a/tzrec/metrics/grouped_auc.py
