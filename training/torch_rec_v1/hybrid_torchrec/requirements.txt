@@ -11,3 +11,4 @@ torchmetrics==1.0.3
 torchx
 tqdm
 usort
+torchrec>=1.1.0+npu,<=1.2.0+npu
