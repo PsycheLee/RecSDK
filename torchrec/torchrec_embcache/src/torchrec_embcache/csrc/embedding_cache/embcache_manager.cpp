@@ -112,7 +112,7 @@ SwapInfo EmbcacheManager::ComputeSwapInfo(const at::Tensor& batchKeys, const std
         // 取出每个表的 key
         std::vector<int64_t> batchKeysVec(keyPtr + offsetPerKey[i], keyPtr + offsetPerKey[i + 1]);
         ComputeSwapRet tp;
-        if (evalMode_) {
+        if (newKeyReturn0_) {
             tp = swapManagers[idx].ComputeSwapInfo<true>(batchKeysVec);
         } else {
             tp = swapManagers[idx].ComputeSwapInfo<false>(batchKeysVec);

@@ -29,7 +29,7 @@ SwapManager::SwapManager(int64_t cacheSize, int64_t memStartOffset) : cacheSize(
     key2off.reserve(cacheSize);
 }
 
-template<bool evalMode>
+template<bool NewKeyReturn0>
 ComputeSwapRet SwapManager::ComputeSwapInfo(const std::vector<int64_t>& keys)
 {
     std::vector<int64_t> swapoutKeys;
