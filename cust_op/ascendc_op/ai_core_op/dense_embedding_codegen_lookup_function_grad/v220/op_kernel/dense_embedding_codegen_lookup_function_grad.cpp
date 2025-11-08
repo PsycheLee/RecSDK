@@ -193,10 +193,15 @@ public:
             if (indicesEnd != 0) {
                 for (int32_t j = indicesStart; j < indicesEnd; j++) {
                     int32_t indicesNum = indicesLocal.GetValue(j);
-                    LocalTensor<float32_t> outLocal = outQueue.AllocTensor<float32_t>();
-                    DataCopy(outLocal, weightsGradLocal[j * this->alignedEmbedDimLength], this->alignedEmbedDimLength);
-                    outQueue.EnQue(outLocal);
-                    CopyOut(weightsOffset + indicesNum);
+                    
+                    // 添加索引越界检查，如果越界则跳过处理
+                    if (indicesNum >= 0 && indicesNum < this->indicesAllLength) {
+                        LocalTensor<float32_t> outLocal = outQueue.AllocTensor<float32_t>();
+                        DataCopy(outLocal, weightsGradLocal[j * this->alignedEmbedDimLength], this->alignedEmbedDimLength);
+                        outQueue.EnQue(outLocal);
+                        CopyOut(weightsOffset + indicesNum);
+                    }
+                    // 索引越界时，跳过处理（相当于使用0值）
                 }
             }
         }

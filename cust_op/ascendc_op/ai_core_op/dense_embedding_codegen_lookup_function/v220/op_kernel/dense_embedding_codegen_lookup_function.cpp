@@ -199,9 +199,18 @@ private:
                 for (int32_t j = indicesStart; j < indicesEnd; j++) {
                     // 直接从GlobalTensor获取值，避免先拷贝到UB再取值
                     int32_t indicesNum = indicesLocal.GetValue(j) + weightsOffset;
+                    
+                    // 添加索引越界检查，如果越界则使用0值填充
                     LocalTensor<float32_t> devWeightsLocal = inQueueDevWeights.AllocTensor<float32_t>();
-                    gm2ub_datacopy_aligned(1, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength,
-                        devWeightsGlobal[indicesNum * this->embedDimLength], devWeightsLocal);
+                    if (indicesNum >= 0 && indicesNum < this->devWeightsLength) {
+                        // 索引有效，正常拷贝数据
+                        gm2ub_datacopy_aligned(1, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength,
+                            devWeightsGlobal[indicesNum * this->embedDimLength], devWeightsLocal);
+                    } else {
+                        // 索引越界，使用0值填充
+                        DupTensor(devWeightsLocal, 0.0f, this->alignedEmbedDimLength);
+                    }
+                    
                     inQueueDevWeights.EnQue(devWeightsLocal);
                     LocalTensor<float32_t> devWeightsProcessLocal = inQueueDevWeights.DeQue<float32_t>();
                     DataCopy(outLocal[processCopyNum * this->alignedEmbedDimLength], devWeightsProcessLocal,
