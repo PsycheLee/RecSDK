@@ -60,13 +60,14 @@ void validate_dense_embedding_codegen_lookup_function_inputs(
         "hashSizeCumsum must be int or long type");
     TORCH_CHECK(indices.dtype() == at::kLong || indices.dtype() == at::kInt,
         "indices must be int or long type");
-    TORCH_CHECK(offsets.dtype() == at::kLong || offsets.dtype() == at::kInt,
+    TORCH_CHECK(offsets.dtype() == at::kInt || offsets.dtype() == at::kLong,
         "offsets must be int or long type");
 
     // 检查维度大小
     TORCH_CHECK(devWeights.size(0) > 0, "devWeights size must be greater than 0");
     TORCH_CHECK(weightsOffsets.size(0) > 0, "weightsOffsets size must be greater than 0");
-    TORCH_CHECK(weightsOffsets.size(0) <= MAX_WEIGHTS_OFFSETS_SIZE, "weightsOffsets size must be less than or equal to 1024 to prevent array overflow"); // 添加数组越界检查
+    TORCH_CHECK(weightsOffsets.size(0) <= MAX_WEIGHTS_OFFSETS_SIZE,
+        "weightsOffsets size must be less than or equal to 1024 to prevent array overflow");
     TORCH_CHECK(dOffsets.size(0) > 0, "dOffsets size must be greater than 0");
     TORCH_CHECK(hashSizeCumsum.size(0) > 0, "hashSizeCumsum size must be greater than 0");
     TORCH_CHECK(indices.size(0) > 0, "indices size must be greater than 0");
@@ -132,7 +133,8 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
     TORCH_CHECK(devWeights.size(0) > 0, "devWeights size must be greater than 0");
     TORCH_CHECK(weightsGrad.size(0) > 0, "weightsGrad size must be greater than 0");
     TORCH_CHECK(weightsOffsets.size(0) > 0, "weightsOffsets size must be greater than 0");
-    TORCH_CHECK(weightsOffsets.size(0) <= MAX_WEIGHTS_OFFSETS_SIZE, "weightsOffsets size must be less than or equal to 1024 to prevent array overflow"); // 添加数组越界检查
+    TORCH_CHECK(weightsOffsets.size(0) <= MAX_WEIGHTS_OFFSETS_SIZE,
+        "weightsOffsets size must be less than or equal to 1024 to prevent array overflow");
     TORCH_CHECK(dOffsets.size(0) > 0, "dOffsets size must be greater than 0");
     TORCH_CHECK(hashSizeCumsum.size(0) > 0, "hashSizeCumsum size must be greater than 0");
     TORCH_CHECK(indices.size(0) > 0, "indices size must be greater than 0");
