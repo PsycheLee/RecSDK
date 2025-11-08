@@ -97,7 +97,6 @@ index 355fac0..9966d89 100644
 +        for i_step in range(5):
 +            losses, predictions, batch = pipeline.progress(iterator)
 +    print("finish warmup")
-
      step_iter = range(eval_config.num_steps) if use_step else itertools.count(0)
  
 +    print(f"debug step_iter:{step_iter}; os.path.dirname(eval_result_filename):{os.path.dirname(eval_result_filename)}")
@@ -148,8 +147,8 @@ index 355fac0..9966d89 100644
          for i_step in step_iter:
              try:
 -                losses, predictions, batch = pipeline.progress(iterator)
-+                losses, predictions, batch = pipeline.progress(iterator1)
 -                _model.update_metric(predictions, batch, losses)
++                losses, predictions, batch = pipeline.progress(iterator1)
 +                if predictions.get("logits") is not None:
 +                    torch.save(predictions["logits"], f"./save_results/{model_name}/predictions_{model_name}_{inductor_flag}_{i_step}.pt")
 +                elif predictions.get("similarity") is not None:
@@ -263,10 +262,10 @@ index 355fac0..9966d89 100644
  
      summary_writer = None
      if is_rank_zero:
-@@ -1339,3 +1427,18 @@ def predict(
-          prof.stop()
-      if is_local_rank_zero:
-          logger.info("Predict Finished.")
+@@ -1339,3 +1427,17 @@ def predict(
+        prof.stop()
+    if is_local_rank_zero:
+        logger.info("Predict Finished.")
 +
 +import numpy as np
 +import random
@@ -281,7 +280,6 @@ index 355fac0..9966d89 100644
 +    random.seed(seed)
 +    np.random.seed(seed)
 +extend_seed_all()
-+
 diff --git a/tzrec/metrics/grouped_auc.py b/tzrec/metrics/grouped_auc.py
 index a84b9e4..ad4322d 100644
 --- a/tzrec/metrics/grouped_auc.py
