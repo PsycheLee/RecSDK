@@ -153,8 +153,8 @@ at::Tensor dense_embedding_codegen_lookup_function_impl_npu(
     const int64_t vbeOutputSize)
 {
     // 输入参数校验
-    validate_dense_embedding_codegen_lookup_function_inputs(
-        devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets);
+    validate_dense_embedding_codegen_lookup_function_inputs(devWeights, weightsOffsets, dOffsets, hashSizeCumsum, 
+        indices, offsets, indiceWeightsOptional, featureRequiresGrad);
 
     auto devWeightsCon = devWeights.contiguous();
     auto weightsOffsetsCon = weightsOffsets.contiguous();
