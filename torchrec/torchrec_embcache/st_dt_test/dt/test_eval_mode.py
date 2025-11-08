@@ -7,6 +7,7 @@
 # LICENSE file in the root directory of this source tree.
 
 import torch
+import torch_npu
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 from torchrec_embcache import (
     EmbcacheManager,
@@ -14,7 +15,7 @@ from torchrec_embcache import (
     AdmitAndEvictConfig,
     InitializerType as InitializerTypeCpp
 )
-
+torch.npu.set_device(0)
 
 def test_eval_mode():
     new_configs = [
@@ -33,6 +34,7 @@ def test_eval_mode():
             seed=0
         )
     ]
+
     embcache_manager = EmbcacheManager(emb_configs=new_configs, need_accumulate_offset=False)
     embcache_manager.set_eval_mode(new_key_return_0=True)
     batch_keys = torch.tensor([100, 1000, 200, 2000, 300, 3000, 400, 4000], dtype=torch.int64)
