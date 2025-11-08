@@ -79,10 +79,6 @@ ComputeSwapRet SwapManager::ComputeSwapInfo(const std::vector<int64_t>& keys)
     }
 
     for (int64_t i : missedIdx) {
-        if constexpr (evalMode) {
-            batchOffs[i] = EVAL_MODE_NEW_KEY_PADDING_ID;
-            continue;
-        }
 
         int64_t key = keys[i];
         auto it = key2off.find(key);
@@ -90,7 +86,10 @@ ComputeSwapRet SwapManager::ComputeSwapInfo(const std::vector<int64_t>& keys)
             batchOffs[i] = it->second;
             continue;
         }
-
+        if constexpr (evalMode) {
+            batchOffs[i] = EVAL_MODE_NEW_KEY_PADDING_ID;
+            continue;
+        }
         int64_t off;
         // cache 未满，直接在cache中新增
         if (occupiedNum < cacheSize) {
@@ -173,3 +172,7 @@ int64_t SwapManager::GetMemStartOffset() const
 {
     return memStartOffset;
 }
+
+// 显式模板实例化，确保链接时能找到对应的符号
+template ComputeSwapRet SwapManager::ComputeSwapInfo<true>(const std::vector<int64_t>& keys);
+template ComputeSwapRet SwapManager::ComputeSwapInfo<false>(const std::vector<int64_t>& keys);

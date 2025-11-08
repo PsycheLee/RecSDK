@@ -54,10 +54,6 @@ private:
     int64_t nowVersion = 0;
     int64_t swapIdx = memStartOffset;
 };
-
-
-ComputeSwapRet SwapManager::ComputeSwapInfo<true>(const std::vector<int64_t>& keys);
-ComputeSwapRet SwapManager::ComputeSwapInfo<false>(const std::vector<int64_t>& keys);
 }  // namespace Embcache
 
 #endif  // EMBEDDING_CACHE_SWAP_MANAGER_H
