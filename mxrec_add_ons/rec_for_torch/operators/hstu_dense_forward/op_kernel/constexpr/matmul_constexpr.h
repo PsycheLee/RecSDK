@@ -25,28 +25,51 @@ constexpr int MAX_BLOCK_DIM = 512;
 
 constexpr MatmulConfigMode configMode = MatmulConfigMode::CONFIG_NORM;
 
-// FP16/BFP16
-constexpr MatmulShapeParams qkShapeFp16Params = {
-    BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, MAX_BLOCK_DIM,
-    BLOCK_HEIGHT_128, BLOCK_HEIGHT_256, 64
-};
+#ifdef SUPPORT_910_95
+    // FP16/BFP16
+    constexpr MatmulShapeParams qkShapeFp16Params = {
+        BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, MAX_BLOCK_DIM,
+        BLOCK_HEIGHT_128, BLOCK_HEIGHT_256, 64
+    };
 
-constexpr MatmulShapeParams svShapeFp16Params = {
-    BLOCK_HEIGHT_256, MAX_BLOCK_DIM, BLOCK_HEIGHT_256,
-    BLOCK_HEIGHT_128, MAX_BLOCK_DIM, BLOCK_HEIGHT_128
-};
+    constexpr MatmulShapeParams svShapeFp16Params = {
+        BLOCK_HEIGHT_256, MAX_BLOCK_DIM, BLOCK_HEIGHT_256,
+        BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, 64
+    };
 
-// FP32
-constexpr MatmulShapeParams qkShapeFp32Params = {
-    BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, MAX_BLOCK_DIM,
-    BLOCK_HEIGHT_128, BLOCK_HEIGHT_256, 32
-};
+    // FP32
+    constexpr MatmulShapeParams qkShapeFp32Params = {
+        BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, MAX_BLOCK_DIM,
+        BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, 32
+    };
 
-constexpr MatmulShapeParams svShapeFp32Params = {
-    BLOCK_HEIGHT_256, MAX_BLOCK_DIM, BLOCK_HEIGHT_256,
-    BLOCK_HEIGHT_128, MAX_BLOCK_DIM, 32
-};
+    constexpr MatmulShapeParams svShapeFp32Params = {
+        BLOCK_HEIGHT_256, MAX_BLOCK_DIM, BLOCK_HEIGHT_256,
+        BLOCK_HEIGHT_128, MAX_BLOCK_DIM, 32
+    };
+#else
+    // FP16/BFP16
+    constexpr MatmulShapeParams qkShapeFp16Params = {
+        BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, MAX_BLOCK_DIM,
+        BLOCK_HEIGHT_128, BLOCK_HEIGHT_256, 64
+    };
 
+    constexpr MatmulShapeParams svShapeFp16Params = {
+        BLOCK_HEIGHT_256, MAX_BLOCK_DIM, BLOCK_HEIGHT_256,
+        BLOCK_HEIGHT_128, MAX_BLOCK_DIM, BLOCK_HEIGHT_128
+    };
+
+    // FP32
+    constexpr MatmulShapeParams qkShapeFp32Params = {
+        BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, MAX_BLOCK_DIM,
+        BLOCK_HEIGHT_128, BLOCK_HEIGHT_256, 32
+    };
+
+    constexpr MatmulShapeParams svShapeFp32Params = {
+        BLOCK_HEIGHT_256, MAX_BLOCK_DIM, BLOCK_HEIGHT_256,
+        BLOCK_HEIGHT_128, MAX_BLOCK_DIM, 32
+    };
+#endif
 
 constexpr MatmulQuantParams quantParams = {false, false};
 constexpr MatmulBatchParams batchParams = {false, BatchMode::NONE};
