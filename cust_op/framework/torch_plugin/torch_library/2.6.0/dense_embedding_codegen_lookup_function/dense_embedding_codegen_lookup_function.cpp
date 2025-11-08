@@ -60,14 +60,12 @@ void validate_common_inputs(
 
     TORCH_CHECK(weightsOffsets.size(0) <= MAX_WEIGHTS_OFFSETS_SIZE, 
         "weightsOffsets size must be less than or equal to 1024 to prevent array overflow"); // 添加数组越界检查
-
     TORCH_CHECK(offsets.size(0) > 0, "offsets size must be greater than 0");
 
     // 检查设备一致性 - 使用check_tensor_npu_device函数
     check_tensor_npu_device(
         {devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets},
-        {"devWeights", "weightsOffsets", "dOffsets", "hashSizeCumsum", "indices", "offsets"}
-    );
+        {"devWeights", "weightsOffsets", "dOffsets", "hashSizeCumsum", "indices", "offsets"});
 }
 
 void validate_dense_embedding_codegen_lookup_function_inputs(
@@ -156,7 +154,8 @@ at::Tensor dense_embedding_codegen_lookup_function_impl_npu(
     const int64_t vbeOutputSize)
 {
     // 输入参数校验
-    validate_dense_embedding_codegen_lookup_function_inputs(devWeights, weightsOffsets, dOffsets, hashSizeCumsum, 
+    validate_dense_embedding_codegen_lookup_function_inputs(
+        devWeights, weightsOffsets, dOffsets, hashSizeCumsum, 
         indices, offsets, indiceWeightsOptional, featureRequiresGrad);
 
     auto devWeightsCon = devWeights.contiguous();
@@ -169,7 +168,7 @@ at::Tensor dense_embedding_codegen_lookup_function_impl_npu(
     auto bOffsetOptionalCon = bOffsetOptional.value_or(Tensor()).contiguous();
     auto vbeOutputOffsetsFeatureRankOptionalCon = vbeOutputOffsetsFeatureRankOptional.value_or(Tensor()).contiguous();
     auto vbeBOffsetsRankPerFeatureOptionalCon = vbeBOffsetsRankPerFeatureOptional.value_or(Tensor()).contiguous();
-    at::Tensor out = at::empty({ indicesCon.size(0), maxD }, devWeightsCon.options());
+    at::Tensor out = at::empty({indicesCon.size(0), maxD}, devWeightsCon.options());
     bool tmp = true;
     EXEC_NPU_CMD(aclnnDenseEmbeddingCodegenLookupFunction,
                  devWeightsCon, weightsOffsetsCon, dOffsetsCon,
@@ -228,9 +227,9 @@ std::vector<at::Tensor> dense_embedding_codegen_lookup_function_grad_impl_npu(
                  totalD, maxD, totalHashSizeBits,
                  poolingMode, tmp, outputDtypeOptional, maxB, maxBFeatureRank, vbeOutputSize, out);
 
-    return { out,          at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(),
+    return {out, at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(),
         at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(),
-        at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor() };
+        at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor()};
 }
 
 // 通过继承torch::autograd::Function类实现前反向绑定
