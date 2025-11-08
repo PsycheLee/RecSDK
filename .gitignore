@@ -1,5 +1,3 @@
-
-# IDE specific files
 .idea/
-.vscode/
 cmake-build-debug/
+.vscode/
