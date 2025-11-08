@@ -29,6 +29,7 @@ SwapManager::SwapManager(int64_t cacheSize, int64_t memStartOffset) : cacheSize(
     key2off.reserve(cacheSize);
 }
 
+template<bool evalMode = false>
 ComputeSwapRet SwapManager::ComputeSwapInfo(const std::vector<int64_t>& keys)
 {
     std::vector<int64_t> swapoutKeys;
@@ -78,6 +79,11 @@ ComputeSwapRet SwapManager::ComputeSwapInfo(const std::vector<int64_t>& keys)
     }
 
     for (int64_t i : missedIdx) {
+        if constexpr (evalMode) {
+            batchOffs[i] = EVAL_MODE_NEW_KEY_PADDING_ID;
+            continue;
+        }
+
         int64_t key = keys[i];
         auto it = key2off.find(key);
         if (it != key2off.end()) {

@@ -111,13 +111,18 @@ SwapInfo EmbcacheManager::ComputeSwapInfo(const at::Tensor& batchKeys, const std
 
         // 取出每个表的 key
         std::vector<int64_t> batchKeysVec(keyPtr + offsetPerKey[i], keyPtr + offsetPerKey[i + 1]);
-        auto tp = swapManagers[idx].ComputeSwapInfo(batchKeysVec);
+        ComputeSwapRet* tp;
+        if (evalMode_) {
+            tp = &swapManagers[idx].template ComputeSwapInfo<true>(batchKeysVec);
+        } else {
+            tp = &swapManagers[idx].template ComputeSwapInfo<false>(batchKeysVec);
+        }
 
-        std::vector<int64_t>& swapoutKeysi = std::get<SWAP_INFO_TUPLE_INDEX0>(tp);
-        std::vector<int64_t>& swapoutOffsi = std::get<SWAP_INFO_TUPLE_INDEX1>(tp);
-        std::vector<int64_t>& swapinKeysi = std::get<SWAP_INFO_TUPLE_INDEX2>(tp);
-        std::vector<int64_t>& swapinOffsi = std::get<SWAP_INFO_TUPLE_INDEX3>(tp);
-        std::vector<int64_t>& batchOffsi = std::get<SWAP_INFO_TUPLE_INDEX4>(tp);
+        std::vector<int64_t>& swapoutKeysi = std::get<SWAP_INFO_TUPLE_INDEX0>(*tp);
+        std::vector<int64_t>& swapoutOffsi = std::get<SWAP_INFO_TUPLE_INDEX1>(*tp);
+        std::vector<int64_t>& swapinKeysi = std::get<SWAP_INFO_TUPLE_INDEX2>(*tp);
+        std::vector<int64_t>& swapinOffsi = std::get<SWAP_INFO_TUPLE_INDEX3>(*tp);
+        std::vector<int64_t>& batchOffsi = std::get<SWAP_INFO_TUPLE_INDEX4>(*tp);
         if (needAccumulateOffset) {
             // 加上表外偏移
             for (auto& off : swapoutOffsi) {
@@ -912,4 +917,10 @@ std::unordered_map<std::string, std::unordered_map<int64_t, std::vector<float>>>
         });
     }
     return embedMap;
+}
+
+void EmbcacheManager::SetEvalMode(bool newKeyReturn0)
+{
+    newKeyReturn0_ = newKeyReturn0;
+    evalMode_ = true;
 }
