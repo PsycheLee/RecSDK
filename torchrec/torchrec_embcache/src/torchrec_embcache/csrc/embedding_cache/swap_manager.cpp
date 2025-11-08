@@ -79,14 +79,13 @@ ComputeSwapRet SwapManager::ComputeSwapInfo(const std::vector<int64_t>& keys)
     }
 
     for (int64_t i : missedIdx) {
-
         int64_t key = keys[i];
         auto it = key2off.find(key);
         if (it != key2off.end()) {
             batchOffs[i] = it->second;
             continue;
         }
-        if constexpr (evalMode) {
+        if constexpr (NewKeyReturn0) {
             batchOffs[i] = EVAL_MODE_NEW_KEY_PADDING_ID;
             continue;
         }

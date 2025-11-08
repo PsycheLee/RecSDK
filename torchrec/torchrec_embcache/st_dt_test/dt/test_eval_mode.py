@@ -8,14 +8,10 @@
 
 import torch
 import torch_npu
-from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
-from torchrec_embcache import (
-    EmbcacheManager,
-    EmbConfig,
-    AdmitAndEvictConfig,
-    InitializerType as InitializerTypeCpp
-)
+from torchrec_embcache import EmbcacheManager, EmbConfig, AdmitAndEvictConfig, InitializerType as InitializerTypeCpp
+
 torch.npu.set_device(0)
+
 
 def test_eval_mode():
     new_configs = [
@@ -31,7 +27,7 @@ def test_eval_mode():
             weight_init_stddev=0.5,
             admit_and_evict_config=AdmitAndEvictConfig(),
             initializer_random_pool_size=1000,
-            seed=0
+            seed=0,
         )
     ]
 
@@ -40,7 +36,8 @@ def test_eval_mode():
     batch_keys = torch.tensor([100, 1000, 200, 2000, 300, 3000, 400, 4000], dtype=torch.int64)
     jagged_offs = [0, 7]
     swap_info = embcache_manager.compute_swap_info_async(batch_keys, jagged_offs).get()
-    assert all([ off == -1000 for off in swap_info.batch_offs]), "batch_offs should be -1000"
+    assert all([off == -1000 for off in swap_info.batch_offs]), "batch_offs should be -1000"
+
 
 if __name__ == "__main__":
     test_eval_mode()
