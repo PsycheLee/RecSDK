@@ -81,6 +81,10 @@ if [ "$ai_core" = "ai_core-Ascend310P3" ]; then
   sed -i "1i #define SUPPORT_V200" ./op_kernel/hstu_dense_forward.cpp
 fi
 
+if [ "$ai_core" = "ai_core-Ascend910_95" ]; then
+  sed -i "1i #define SUPPORT_910_95" ./op_kernel/constexpr/matmul_constexpr.h
+fi
+
 add_cmake_line="install(FILES \${CMAKE_CURRENT_SOURCE_DIR}/../../hstu_dense_forward.json DESTINATION packages/vendors/\${vendor_name}/op_impl/ai_core/tbe/\${vendor_name}_impl/dynamic)"
 sed -i '$a\'"$add_cmake_line" ./op_kernel/CMakeLists.txt
 sed -i '1i\add_ops_compile_options(ALL OPTIONS --cce-long-call=true)' ./op_kernel/CMakeLists.txt
