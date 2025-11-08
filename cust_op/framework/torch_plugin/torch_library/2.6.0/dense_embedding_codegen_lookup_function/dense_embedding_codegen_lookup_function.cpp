@@ -84,6 +84,7 @@ void validate_dense_embedding_codegen_lookup_function_inputs(
     validate_common_inputs(devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets);
 
     // 正向算子特有验证
+    TORCH_CHECK(devWeights.dtype() == at::kFloat, "devWeights must be float type");
     if (indiceWeights.has_value()) {
         TORCH_CHECK(indiceWeights.value().dtype() == at::kFloat, "indiceWeights must be float type");
     }
@@ -124,6 +125,7 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
         "hashSizeCumsum must be int or long type");
 
     TORCH_CHECK(weightsGrad.size(0) > 0, "weightsGrad size must be greater than 0");
+    TORCH_CHECK(devWeights.device() == weightsGrad.device(), "weightsGrad device mismatch");
 
     // 检查offsets的最后一个元素是否与indices的大小匹配
     auto offsets_last = offsets[-1].item<int64_t>();
