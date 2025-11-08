@@ -89,7 +89,7 @@ index 355fac0..9966d89 100644
          # When in train_and_eval mode, use 2x worker in gl cluster
          # for train_dataloader and eval_dataloader
 @@ -282,8 +298,46 @@ def _evaluate(
-  
+
      use_step = eval_config.num_steps and eval_config.num_steps > 0
      iterator = iter(eval_dataloader)
 +
@@ -263,9 +263,9 @@ index 355fac0..9966d89 100644
      summary_writer = None
      if is_rank_zero:
 @@ -1339,3 +1427,17 @@ def predict(
-        prof.stop()
-    if is_local_rank_zero:
-        logger.info("Predict Finished.")
+         prof.stop()
+     if is_local_rank_zero:
+         logger.info("Predict Finished.")
 +
 +import numpy as np
 +import random
