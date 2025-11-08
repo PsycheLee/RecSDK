@@ -19,27 +19,31 @@
 #include "ops_log.h"
 
 namespace {
-static const int64_t BLOCK_SIZE = 32;
-static const int64_t TILING_CONSTANT_0 = 0;
-static const int64_t INT64_BYTES = 8;
-static const int64_t INT32_BYTES = 4;
-static const int64_t FLOAT32_BYTES = 4;
-static const int32_t DATA_COPY_PAD_MAX_LEN = 4064;
+constexpr int64_t BLOCK_SIZE = 32;
+constexpr int64_t TILING_CONSTANT_0 = 0;
+constexpr int64_t INT64_BYTES = 8;
+constexpr int64_t INT32_BYTES = 4;
+constexpr int64_t FLOAT32_BYTES = 4;
+constexpr int32_t DATA_COPY_PAD_MAX_LEN = 4064;
 // 魔鬼数字2048表示预留的UB空间大小，用于存储临时变量和对齐空间
-static const int32_t RESERVED_UB_SIZE = 2048;
+constexpr int32_t RESERVED_UB_SIZE = 2048;
 // 32字节是Ascend AI Core的基本处理单元大小
-static const int32_t BASIC_PROCESS_UNIT_SIZE = 32;
+constexpr int32_t BASIC_PROCESS_UNIT_SIZE = 32;
+// INT32_MAX用于整数溢出检查
+constexpr int32_t INT32_MAX_VALUE = 2147483647; // INT32_MAX
+// 表的最大数量，用于防止数组越界
+constexpr int32_t MAX_TABLE_NUM = 1024;
 
 // 输入参数索引定义
-static const int32_t DEV_WEIGHTS_INDEX = 0;
-static const int32_t WEIGHTS_OFFSETS_INDEX = 1;
-static const int32_t D_OFFSETS_INDEX = 2;
-static const int32_t HASH_SIZE_CUMSUM_INDEX = 3;
-static const int32_t INDICES_INDEX = 4;
-static const int32_t OFFSETS_INDEX = 5;
+constexpr int32_t DEV_WEIGHTS_INDEX = 0;
+constexpr int32_t WEIGHTS_OFFSETS_INDEX = 1;
+constexpr int32_t D_OFFSETS_INDEX = 2;
+constexpr int32_t HASH_SIZE_CUMSUM_INDEX = 3;
+constexpr int32_t INDICES_INDEX = 4;
+constexpr int32_t OFFSETS_INDEX = 5;
 
 // 属性索引定义
-static const int32_t MAX_D_ATTR_INDEX = 1;
+constexpr int32_t MAX_D_ATTR_INDEX = 1;
 }
 
 namespace optiling {
@@ -106,16 +110,60 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     int32_t tailTileNum = 0;
     int32_t tailTileLength = 0;
     int32_t tailLastTileLength = 0;
-
+ 
     context->SetTilingKey(0);
+    // 检查整数溢出风险 - 在计算tileLength之前检查各参数是否会导致溢出
+    // 检查 alignedEmbedDimLength * FLOAT32_BYTES 是否溢出
+    OPS_CHECK(alignedEmbedDimLength > INT32_MAX / FLOAT32_BYTES, 
+              OPS_LOG_E("", "alignedEmbedDimLength * FLOAT32_BYTES would overflow"), 
+              return ge::GRAPH_FAILED);
+    
+    // 检查 weights_offsets_length * INT64_BYTES 是否溢出
+    OPS_CHECK(weights_offsets_length > INT32_MAX / INT64_BYTES, 
+              OPS_LOG_E("", "weights_offsets_length * INT64_BYTES would overflow"), 
+              return ge::GRAPH_FAILED);
+    
+    // 检查 offsets_length * INT64_BYTES 是否溢出
+    OPS_CHECK(offsets_length > INT32_MAX / INT64_BYTES, 
+              OPS_LOG_E("", "offsets_length * INT64_BYTES would overflow"), 
+              return ge::GRAPH_FAILED);
+    
+    // 检查分母部分是否会导致溢出
+    // 检查 alignedEmbedDimLength * FLOAT32_BYTES 是否溢出
+    OPS_CHECK(alignedEmbedDimLength > INT32_MAX / FLOAT32_BYTES, 
+              OPS_LOG_E("", "alignedEmbedDimLength * FLOAT32_BYTES would overflow in denominator"), 
+              return ge::GRAPH_FAILED);
+    
+    // 检查分母是否为零
+    int32_t denominator = alignedEmbedDimLength * FLOAT32_BYTES + INT64_BYTES;
+    OPS_CHECK(denominator == 0, 
+              OPS_LOG_E("", "denominator is zero"), 
+              return ge::GRAPH_FAILED);
+    
     // 使用具名常量替换魔鬼数字
     int32_t tileLength = (ubSize - alignedEmbedDimLength * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES -
         offsets_length * INT64_BYTES - RESERVED_UB_SIZE) /
-        (alignedEmbedDimLength * FLOAT32_BYTES + INT64_BYTES);
+        denominator;
     if (indices_dataType == ge::DT_INT32) {
+        // 检查 weights_offsets_length * INT32_BYTES 是否溢出
+        OPS_CHECK(weights_offsets_length > INT32_MAX / INT32_BYTES, 
+                  OPS_LOG_E("", "weights_offsets_length * INT32_BYTES would overflow"), 
+                  return ge::GRAPH_FAILED);
+        
+        // 检查 offsets_length * INT32_BYTES 是否溢出
+        OPS_CHECK(offsets_length > INT32_MAX / INT32_BYTES, 
+                  OPS_LOG_E("", "offsets_length * INT32_BYTES would overflow"), 
+                  return ge::GRAPH_FAILED);
+        
+        // 检查分母部分是否会导致溢出
+        int32_t denominator_int32 = alignedEmbedDimLength * FLOAT32_BYTES + INT32_BYTES;
+        OPS_CHECK(denominator_int32 == 0, 
+                  OPS_LOG_E("", "denominator is zero for int32 case"), 
+                  return ge::GRAPH_FAILED);
+        
         tileLength = (ubSize - alignedEmbedDimLength * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES -
             offsets_length * INT32_BYTES - RESERVED_UB_SIZE) /
-            (alignedEmbedDimLength * FLOAT32_BYTES + INT32_BYTES);
+            denominator_int32;
         context->SetTilingKey(1);
     }
     tileLength = std::min(tileLength, DATA_COPY_PAD_MAX_LEN);
