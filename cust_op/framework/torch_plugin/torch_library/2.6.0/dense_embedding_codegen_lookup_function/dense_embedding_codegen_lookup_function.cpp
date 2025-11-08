@@ -22,6 +22,9 @@ using torch::autograd::Function;
 using tensor_list = std::vector<at::Tensor>;
 using namespace at;
 
+// 使用constexpr定义编译时常量
+constexpr int32_t MAX_WEIGHTS_OFFSETS_SIZE = 1024;
+
 // 校验dense_embedding_codegen_lookup_function算子的输入参数
 void validate_dense_embedding_codegen_lookup_function_inputs(
     const at::Tensor &devWeights,
@@ -63,6 +66,7 @@ void validate_dense_embedding_codegen_lookup_function_inputs(
     // 检查维度大小
     TORCH_CHECK(devWeights.size(0) > 0, "devWeights size must be greater than 0");
     TORCH_CHECK(weightsOffsets.size(0) > 0, "weightsOffsets size must be greater than 0");
+    TORCH_CHECK(weightsOffsets.size(0) <= MAX_WEIGHTS_OFFSETS_SIZE, "weightsOffsets size must be less than or equal to 1024 to prevent array overflow"); // 添加数组越界检查
     TORCH_CHECK(dOffsets.size(0) > 0, "dOffsets size must be greater than 0");
     TORCH_CHECK(hashSizeCumsum.size(0) > 0, "hashSizeCumsum size must be greater than 0");
     TORCH_CHECK(indices.size(0) > 0, "indices size must be greater than 0");
@@ -128,6 +132,7 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
     TORCH_CHECK(devWeights.size(0) > 0, "devWeights size must be greater than 0");
     TORCH_CHECK(weightsGrad.size(0) > 0, "weightsGrad size must be greater than 0");
     TORCH_CHECK(weightsOffsets.size(0) > 0, "weightsOffsets size must be greater than 0");
+    TORCH_CHECK(weightsOffsets.size(0) <= MAX_WEIGHTS_OFFSETS_SIZE, "weightsOffsets size must be less than or equal to 1024 to prevent array overflow"); // 添加数组越界检查
     TORCH_CHECK(dOffsets.size(0) > 0, "dOffsets size must be greater than 0");
     TORCH_CHECK(hashSizeCumsum.size(0) > 0, "hashSizeCumsum size must be greater than 0");
     TORCH_CHECK(indices.size(0) > 0, "indices size must be greater than 0");
