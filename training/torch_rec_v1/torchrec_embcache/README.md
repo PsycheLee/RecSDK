@@ -23,12 +23,12 @@ torchrec_embcache依赖于hybrid_torchrec包，请先参考[hybrid_torchrec READ
 
 本章节仅介绍torchrec_embcache软件包安装。
 
-tar.gz压缩包解压后包含torchrec_embcache*.whl包。
-
 #### 2.2 torchrec_embcache安装
 - 基于软件包安装
 
 从[RecSDK release版本](https://gitcode.com/Ascend/RecSDK/releases)，下载hybrid_torchrec软件包tar.gz包。
+
+tar.gz压缩包解压后包含torchrec_embcache*.whl包。
 
 torchrec_embcache软件包在7.xxx版本同时支持torch 2.6.0和torch 2.7.1两种配套版本。之前的版本包仅支持torch 2.6.0配套。
 
