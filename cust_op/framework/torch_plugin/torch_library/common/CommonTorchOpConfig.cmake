@@ -36,11 +36,10 @@ string(FIND "${PYTORCH_VERSION_STR}" "${PYTORCH_271}" PYTORCH_271_FIND_RET)
 # ABI 宏
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm")
     set(GLIBCXX_ABI 1)
-else()
-    # pytorch 2.7.1版本在x86环境时需要设置ABI=1
-    if(PYTORCH_271_FIND_RET GREATER -1)
+elseif(PYTORCH_271_FIND_RET GREATER -1)
+        # pytorch 2.7.1版本在x86环境时需要设置ABI=1
         set(GLIBCXX_ABI 1)
-    else()
+else()
         set(GLIBCXX_ABI 0)
 endif()
 
