@@ -392,7 +392,7 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    Tensor? prev_iter_dev=None, "
           "    int iter=0, "
           "    bool apply_global_weight_decay=False, "
-          "    float gwd_lower_bound=0 "
+          "    float gwd_lower_bound=0, "
           "    bool use_optimize = True"
           ") -> Tensor");
 

@@ -42,6 +42,7 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
                                                                                 GM_ADDR uniqueHashSize,
                                                                                 GM_ADDR uniqueInverse,
                                                                                 GM_ADDR indiceSizeCumsum,
+                                                                                GM_ADDR table_indices_offsets,
                                                                                 GM_ADDR out,
                                                                                 GM_ADDR momentum1DevOut,
                                                                                 GM_ADDR momentum2DevOut,
@@ -89,7 +90,7 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
         BackwardCodegenUnweightedAdamExactUnique::BackwardCodegenAdamUnweightedExactKernelUnique kernel;
         if (tiling_data.useOptimize) {
             kernel.Compute(args);
-            kernel.AdagradScheduler();
+            kernel.AdamScheduler();
         } else {
             kernel.Compute(args);
         }

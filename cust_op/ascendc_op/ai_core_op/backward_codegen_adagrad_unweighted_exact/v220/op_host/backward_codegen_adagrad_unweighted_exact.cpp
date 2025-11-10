@@ -254,7 +254,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     tiling.set_eps(eps);
     tiling.set_learningRate(learningRate);
-    bool useOptimize = *attrs->GetBool(USE_OPTIMIZE_INDEX);
+    bool useOptimize = *context->GetAttrs()->GetBool(USE_OPTIMIZE_INDEX);
     tiling.set_useOptimize(useOptimize);
 
     context->SetBlockDim(coreNum);
@@ -405,9 +405,9 @@ public:
             .UnknownShapeFormat({ge::FORMAT_ND});
         this->Input("table_indices_offsets")
             .ParamType(OPTIONAL)
-            .DataType({ge::DT_INT64, ge::DT_INT64})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+            .DataType({ge::DT_INT64})
+            .Format({ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND});
         this->Output("out")
             .ParamType(REQUIRED)
             .DataType({ge::DT_FLOAT})

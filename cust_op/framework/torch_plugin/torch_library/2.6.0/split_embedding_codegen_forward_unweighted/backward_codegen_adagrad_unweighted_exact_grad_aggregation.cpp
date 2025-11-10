@@ -37,7 +37,7 @@ Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggre
     const Tensor& unique_offset_multi_step, const Tensor& unique_inverse_multi_step,
     double eps = 0, double learning_rate = 0, bool use_optimize = true);
 
-class SplitLookupAdagrad_grad_aggregation : public torch::autograd::Function<SplitLookupAdagrad> {
+class SplitLookupAdagrad_grad_aggregation : public torch::autograd::Function<SplitLookupAdagrad_grad_aggregation> {
 public:
     static constexpr bool isTraceable = true;
 
@@ -212,12 +212,13 @@ public:
         static auto embedding_codegen_unweighted_backward_op =
             torch::Dispatcher::singleton()
                 .findSchemaOrThrow("fbgemm::split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation", "")
-                .typed<decltype(split_embedding_backward_codegen_adagrad_unweighted_exact_cuda)>();
+                .typed<decltype(split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation)>();
 
         const auto grad_dev_weights = embedding_codegen_unweighted_backward_op.call(
             grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
             max_D, hash_size_cumsum, total_hash_size_bits, indices, offsets,
-            pooling_mode, lxu_cache_locations, indices_multi_step, offsets_multi_step,
+            indices_multi_step, offsets_multi_step
+            pooling_mode, lxu_cache_locations,
             BT_block_size, max_segment_length_per_warp, stochastic_rounding, info_B_num_bits, info_B_mask_int64,
             use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev, momentum1_uvm,
             momentum1_placements, momentum1_offsets, grad_accumulate, grad_accumulate_offsets, hash_indices, unique_ids,
@@ -315,7 +316,7 @@ Tensor split_embedding_codegen_lookup_adagrad_function_grad_aggregation(
     // Set to experimental if either the feature is enabled in JK, or the user specifies to use TBEv2
     const auto is_experimental = is_experimental_tbe;
 
-    return SplitLookupAdagrad::apply(
+    return SplitLookupAdagrad_grad_aggregation::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
         unique_ids, unique_offsets, unique_inverse, table_offsets,
