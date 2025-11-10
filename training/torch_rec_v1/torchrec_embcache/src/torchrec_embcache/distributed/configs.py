@@ -11,6 +11,7 @@ from enum import Enum
 import re
 from typing import Optional, List, Type
 import torch
+from torchrec.distributed.embedding_types import DataType
 
 from torchrec import EmbeddingConfig, EmbeddingBagConfig
 from hybrid_torchrec.constants import (
