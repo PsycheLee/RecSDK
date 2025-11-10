@@ -506,11 +506,11 @@ public:
         MaskInfoType& maskinfo,
         uint32_t m,
         uint32_t n,
-        int64_t deltaOffset = 0)
+        int64_t InnerOffsetOffset = 0)
     {
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t total = m * blockHeight;
-        int64_t offset = midResultIdx * blockHeight * blockHeight * BASIC_BLOCKS_DISPACH_COUNT + deltaOffset * blockHeight * blockHeight;
+        int64_t offset = midResultIdx * blockHeight * blockHeight * BASIC_BLOCKS_DISPACH_COUNT + InnerOffsetOffset * blockHeight * blockHeight;
 
         auto tmpLt = tmpBuff.AllocTensor<qType>();
         auto tmpLtFp32 = tmpLt.template ReinterpretCast<float>();
@@ -565,10 +565,10 @@ public:
     }
 
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
-                                          uint32_t k, uint32_t delta = 0)
+                                          uint32_t k, uint32_t InnerOffset = 0)
     {
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
-        int64_t outOffset = midResultIdx * blockHeight * blockHeight * BASIC_BLOCKS_DISPACH_COUNT + delta * blockHeight * blockHeight;
+        int64_t outOffset = midResultIdx * blockHeight * blockHeight * BASIC_BLOCKS_DISPACH_COUNT + InnerOffset * blockHeight * blockHeight;
 
         qkMatmul.SetTensorA(qGt[qOffset]);
         qkMatmul.SetTensorB(kGt[kOffset], true);
@@ -593,12 +593,12 @@ public:
     }
 
     __aicore__ inline void DoSvMatmulImpl(int64_t vOffset, uint32_t taskId, uint32_t transTaskId, int isAtomicAdd,
-                                          uint32_t m, uint32_t n, uint32_t k, uint32_t delta = 0)
+                                          uint32_t m, uint32_t n, uint32_t k, uint32_t InnerOffset = 0)
     {
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
         int64_t outOffset = outMidIndex * blockHeight * MAX_BLOCK_DIM;
-        int64_t sOffset = midResultIdx * blockHeight * blockHeight * BASIC_BLOCKS_DISPACH_COUNT + delta * blockHeight * blockHeight;
+        int64_t sOffset = midResultIdx * blockHeight * blockHeight * BASIC_BLOCKS_DISPACH_COUNT + InnerOffset * blockHeight * blockHeight;
 
         svMatmul.SetTensorA(attnScoreGt[sOffset]);
         svMatmul.SetTensorB(vGt[vOffset]);

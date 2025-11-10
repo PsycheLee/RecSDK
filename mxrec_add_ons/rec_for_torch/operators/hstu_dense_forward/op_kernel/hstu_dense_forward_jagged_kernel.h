@@ -163,13 +163,15 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     }
     this->DoSvMatmulImpl(computeTaskInfo[taskId][0].kvOffset, taskId, computeTaskInfo[taskId][0].transTaskId, isAtomic,
                          computeTaskInfo[taskId][0].computeASeqLen, this->headDim, 
-                         computeTaskInfo[taskId][0].computeBSeqLen,0);
+                         computeTaskInfo[taskId][0].computeBSeqLen, 0);
 
-    if (computeTaskInfo[taskId].num == 1) return;
+    if (computeTaskInfo[taskId].num == 1) {
+        return;
+    }
     this->WaitSvMatmul();
     this->DoSvMatmulImpl(computeTaskInfo[taskId][1].kvOffset, taskId, computeTaskInfo[taskId][1].transTaskId, 1,
                          computeTaskInfo[taskId][1].computeASeqLen, this->headDim, 
-                         computeTaskInfo[taskId][1].computeBSeqLen,1);
+                         computeTaskInfo[taskId][1].computeBSeqLen, 1);
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
@@ -179,7 +181,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     this->DoQkMatmulImpl(computeTaskInfo[taskId][0].ioOffset, computeTaskInfo[taskId][0].kvOffset, taskId,
     computeTaskInfo[taskId][0].computeASeqLen, computeTaskInfo[taskId][0].computeBSeqLen, 
     this->headDim,0);
-    if (computeTaskInfo[taskId].num == 1) return;
+    if (computeTaskInfo[taskId].num == 1) {
+        return;
+    }
     this->WaitQkMatmul();
     this->DoQkMatmulImpl(computeTaskInfo[taskId][1].ioOffset, computeTaskInfo[taskId][1].kvOffset, taskId,
     computeTaskInfo[taskId][1].computeASeqLen, computeTaskInfo[taskId][1].computeBSeqLen, 
@@ -200,7 +204,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
         maskOffset = biasOffset;
         this->template VecScoreImpl<BlockMaskParams>(taskId, biasOffset, maskOffset, computeTaskInfo[taskId][idx].scale,
                                                  maskTaskInfo[taskId][idx], computeTaskInfo[taskId][idx].computeASeqLen,
-                                                 computeTaskInfo[taskId][idx].computeBSeqLen,idx);
+                                                 computeTaskInfo[taskId][idx].computeBSeqLen, idx);
         delta += this->blockHeight;
     }
 }
@@ -226,7 +230,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     uint32_t nblk = 0;
 
     this->AllocQkUbTensor();
-    uint32_t flag = 0;
+    uint32_t isLastTask = 0;
     JaggedTaskArgs temp;
 
     for (auto blkId = sBlkId; blkId < eBlkId; blkId++) {
@@ -236,7 +240,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
         bool isDeltaQK = deltaQK % this->blockHeight != 0;
         int64_t maskOffset1 = deltaQK % this -> blockHeight;
         int64_t maskOffset2 = deltaQK % this -> blockHeight - this -> blockHeight;
-        flag = 1;
+        isLastTask = 1;
 
         for (auto kSeqId = 0; kSeqId < kSeqNum; kSeqId++) {
             auto taskinfo = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM][0];
@@ -257,7 +261,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
             };
             // 在下三角下跳过运算
             if (maskinfo.NoComputation(maskType)) {
-                if(flag) {
+                if(isLastTask) {
                     // matmul qk
                     this->ComputeQkMatmul(currentTaskId);
 
@@ -303,7 +307,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                     temp.headId * this->headDim;
             this->computeTaskInfo[currentTaskId].insert(temp);
             this->maskTaskInfo[currentTaskId][computeTaskInfo[currentTaskId].num-1] = maskinfo;
-            flag = 1;
+            isLastTask = 1;
             if(this->computeTaskInfo[currentTaskId].num != 2 and kSeqId != kSeqNum - 1) continue;
             // matmul qk
             this->ComputeQkMatmul(currentTaskId);
@@ -330,7 +334,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
             computeTaskInfo[nextTaskId] = computeTaskInfo[currentTaskId];
             computeTaskInfo[nextTaskId].clear();
             taskId++;
-            flag = 0;
+            isLastTask = 0;
         }
 
         this->transTaskInfo[transtaskId % TRANS_PIPE_NUM] = this->computeTaskInfo[currentTaskId];
