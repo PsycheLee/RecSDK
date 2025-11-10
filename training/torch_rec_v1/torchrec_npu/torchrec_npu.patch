@@ -566,7 +566,7 @@ index 8085c415..e55a7d03 100644
  
  def _tabulate(
      table: List[List[Union[str, int]]], headers: Optional[List[str]] = None
-@@ -818,6 +819,14 @@ class ShardingEnv:
+@@ -818,6 +819,17  @@ class ShardingEnv:
          pg: Optional[dist.ProcessGroup] = None,
          output_dtensor: bool = False,
      ) -> None:
@@ -578,6 +578,8 @@ index 8085c415..e55a7d03 100644
 +        if pg._get_backend_name() not in ["gloo", "custom"]:
 +            raise ValueError(f"ProcessGroup backend only support [gloo, hccl], but got {pg._get_backend_name()}")
 +
++        if output_dtensor:
+             raise ValueError("output_dtensor is not supported yet")
          self.world_size = world_size
          self.rank = rank
          self.process_group: Optional[dist.ProcessGroup] = pg

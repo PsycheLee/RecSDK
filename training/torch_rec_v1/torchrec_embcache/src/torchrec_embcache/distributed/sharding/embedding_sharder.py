@@ -34,6 +34,35 @@ from torchrec.distributed.embeddingbag import EmbeddingBagCollectionSharder
 from torchrec.distributed.embedding import EmbeddingCollectionSharder
 
 
+def _validate_sharder_params(
+    cpu_device: torch.device,
+    cpu_env: ShardingEnv,
+    npu_device: torch.device,
+    npu_env: ShardingEnv,
+    fused_params: Optional[Dict[str, Any]] = None,
+    qcomm_codecs_registry: Optional[Dict[str, QuantizedCommCodecs]] = None,
+) -> None:
+    """校验sharder参数类型"""
+    if not isinstance(cpu_device, torch.device):
+        raise TypeError(f"cpu_device must be torch.device, but got {type(cpu_device)}")
+    if not isinstance(cpu_env, ShardingEnv):
+        raise TypeError(f"cpu_env must be ShardingEnv, but got {type(cpu_env)}")
+    if not isinstance(npu_device, torch.device):
+        raise TypeError(f"npu_device must be torch.device, but got {type(npu_device)}")
+    if not isinstance(npu_env, ShardingEnv):
+        raise TypeError(f"npu_env must be ShardingEnv, but got {type(npu_env)}")
+    if fused_params is not None and not isinstance(fused_params, dict):
+        raise TypeError(
+            f"fused_params must be dict or None, but got {type(fused_params)}"
+        )
+    if qcomm_codecs_registry is not None and not isinstance(
+        qcomm_codecs_registry, dict
+    ):
+        raise TypeError(
+            f"qcomm_codecs_registry must be dict or None, but got {type(qcomm_codecs_registry)}"
+        )
+
+
 class EmbCacheEmbeddingBagCollectionSharder(EmbeddingBagCollectionSharder):
     """
     This implementation uses non-fused `EmbCacheEmbeddingBagCollection`
@@ -48,6 +77,16 @@ class EmbCacheEmbeddingBagCollectionSharder(EmbeddingBagCollectionSharder):
         fused_params: Optional[Dict[str, Any]] = None,
         qcomm_codecs_registry: Optional[Dict[str, QuantizedCommCodecs]] = None,
     ) -> None:
+        # 类型校验
+        _validate_sharder_params(
+            cpu_device,
+            cpu_env,
+            npu_device,
+            npu_env,
+            fused_params,
+            qcomm_codecs_registry,
+        )
+
         super().__init__(
             fused_params=fused_params,
             qcomm_codecs_registry=qcomm_codecs_registry,
@@ -101,6 +140,16 @@ class EmbCacheEmbeddingCollectionSharder(EmbeddingCollectionSharder):
         fused_params: Optional[Dict[str, Any]] = None,
         qcomm_codecs_registry: Optional[Dict[str, QuantizedCommCodecs]] = None,
     ) -> None:
+        # 类型校验
+        _validate_sharder_params(
+            cpu_device,
+            cpu_env,
+            npu_device,
+            npu_env,
+            fused_params,
+            qcomm_codecs_registry,
+        )
+
         super().__init__(
             fused_params=fused_params,
             qcomm_codecs_registry=qcomm_codecs_registry,
