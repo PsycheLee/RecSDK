@@ -91,7 +91,8 @@ public:
         this->alignedEmbedDimLength =
             (this->embedDimLength + this->floatBlockDim - 1) / this->floatBlockDim * this->floatBlockDim;
 
-        devWeightsGlobal.SetGlobalBuffer((__gm__ float32_t *)params.devWeights, this->devWeightsLength * this->embedDimLength);
+        devWeightsGlobal.SetGlobalBuffer((__gm__ float32_t *)params.devWeights,
+            this->devWeightsLength * this->embedDimLength);
         weightsOffsetsGlobal.SetGlobalBuffer((__gm__ T *)params.weightsOffsets, this->weightsOffsetsLength);
         offsetsGlobal.SetGlobalBuffer((__gm__ T *)params.offsets, this->weightsOffsetsLength * this->batchSize + 1);
         outGlobal.SetGlobalBuffer((__gm__ float32_t *)params.out, this->indicesAllLength * this->embedDimLength);

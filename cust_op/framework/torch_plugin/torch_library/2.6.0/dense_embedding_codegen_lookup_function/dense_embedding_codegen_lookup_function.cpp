@@ -33,7 +33,6 @@ void validate_common_inputs(
     const at::Tensor &indices,
     const at::Tensor &offsets)
 {
-    // 检查张量是否非空
     check_tensor_non_empty(devWeights, "devWeights");
     check_tensor_non_empty(weightsOffsets, "weightsOffsets");
     check_tensor_non_empty(dOffsets, "dOffsets");
@@ -41,7 +40,6 @@ void validate_common_inputs(
     check_tensor_non_empty(indices, "indices");
     check_tensor_non_empty(offsets, "offsets");
 
-    // 检查维度
     check_tensor_dim(devWeights, 1, "devWeights");
     check_tensor_dim(weightsOffsets, 1, "weightsOffsets");
     check_tensor_dim(dOffsets, 1, "dOffsets");
@@ -49,16 +47,13 @@ void validate_common_inputs(
     check_tensor_dim(indices, 1, "indices");
     check_tensor_dim(offsets, 1, "offsets");
 
-    // 检查数据类型
     TORCH_CHECK(indices.dtype() == at::kInt || indices.dtype() == at::kLong,
         "indices must be int or long type");
     TORCH_CHECK(offsets.dtype() == at::kInt || offsets.dtype() == at::kLong,
         "offsets must be int or long type");
 
-    // 检查维度大小
-
-    TORCH_CHECK(weightsOffsets.size(0) <= MAX_WEIGHTS_OFFSETS_SIZE, 
-        "weightsOffsets size must be less than or equal to 1024 to prevent array overflow"); // 添加数组越界检查
+    TORCH_CHECK(weightsOffsets.size(0) <= MAX_WEIGHTS_OFFSETS_SIZE,
+        "weightsOffsets size must be less than or equal to 1024 to prevent array overflow");
     TORCH_CHECK(offsets.size(0) > 0, "offsets size must be greater than 0");
 
     check_tensor_npu_device(
