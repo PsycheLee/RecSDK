@@ -136,6 +136,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void find_or
       if (try_key == LOCKED_KEY) {
         target_pos = current_pos;
         atomicAdd(bucket_size_ptr, 1);
+        found = true;
         //Simt::AtomicAdd(tableHandleAddr + HANDLE_SIZE_ALL_OFFSET, INT64_ONE);
         break;
       }

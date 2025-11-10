@@ -18,7 +18,7 @@
 
 #include <stdlib.h>
 // #include <thrust/device_malloc_allocator.h>
-// #include "debug.hpp"
+#include "debug.h"
 // #include "utils.cuh"
 
 namespace npu {

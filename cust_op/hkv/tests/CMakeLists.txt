@@ -11,21 +11,6 @@ set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g -ggdb -Wl,-rpath=${GTEST_HOME}/lib:${CMAKE_CUR
 # 所有用例都依赖gtest
 link_libraries(gtest_module)
 
-add_executable(test_demo test_demo.cpp)
-target_link_libraries(test_demo PRIVATE
-    hkv_includes
-)
-add_test(NAME test_demo COMMAND test_demo)
-
-add_executable(test_hkv test_hkv.cpp)
-target_link_libraries(test_hkv PRIVATE
-    $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
-    $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
-    ascendc_kernels_${RUN_MODE}
-    hkv_includes
-)
-add_test(NAME test_hkv COMMAND test_hkv)
-
 add_executable(test_static_hashtable test_static_hashtable.cpp)
 target_link_libraries(test_static_hashtable PRIVATE
     $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
@@ -36,3 +21,14 @@ target_link_libraries(test_static_hashtable PRIVATE
     platform
 )
 add_test(NAME test_static_hashtable COMMAND test_static_hashtable)
+
+add_executable(test_find_or_insert test_find_or_insert.cpp)
+target_link_libraries(test_find_or_insert PRIVATE
+    $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
+    $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
+    ascendc_kernels_${RUN_MODE}
+    hkv_includes
+    tiling_api
+    platform
+)
+add_test(NAME test_find_or_insert COMMAND test_find_or_insert)

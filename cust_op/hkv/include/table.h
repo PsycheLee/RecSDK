@@ -18,6 +18,8 @@
 
 #include <cstring>
 
+#include "data_utils.h"
+
 namespace npu {
 namespace hkv {
 
