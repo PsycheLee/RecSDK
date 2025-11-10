@@ -10,12 +10,7 @@ import logging
 import os
 import sys
 from typing import List
-from unittest.mock import MagicMock
-# 创建模拟的b模块注册到sys.modules
-mock_npu = MagicMock()
-mock_npu.npu = MagicMock()  # 显式定义npu子模块
-sys.modules['torch_npu'] = mock_npu
-
+from unittest.mock import MagicMock, patch
 import pytest
 import pytz
 import torch
@@ -146,7 +141,8 @@ class TestModel:
     ):
         pg = dist.new_group(backend="gloo")
         table_num = len(embedding_config)
-        ebc = HashEmbeddingBagCollection(device="cpu", tables=embedding_config)
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            ebc = HashEmbeddingBagCollection(device="cpu", tables=embedding_config)
 
         num_features = sum([c.num_features() for c in embedding_config])
         ebc = Model(ebc, num_features)
@@ -190,7 +186,8 @@ class TestModel:
         host_env = ShardingEnv(world_size=world_size, rank=rank, pg=host_gp)
         # Shard
         table_num = len(embedding_config)
-        ebc = EmbeddingBagCollection(device="meta", tables=embedding_config)
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            ebc = EmbeddingBagCollection(device="meta", tables=embedding_config)
         ebc = Model(ebc, num_features)
         apply_optimizer_in_backward(
             optimizer_class=torch.optim.Adagrad,

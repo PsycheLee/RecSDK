@@ -79,7 +79,8 @@ class TestHybridTrainPipelineSparseDist(unittest.TestCase):
         num_embeddings = [100, 200]
         table_num = len(embedding_dims)
         embedding_config = get_embedding_config(embedding_dims, num_embeddings, table_num)
-        ebc = HashEmbeddingBagCollection(device=self.device, tables=embedding_config)
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            ebc = HashEmbeddingBagCollection(device=self.device, tables=embedding_config)
         num_features = sum([c.num_features() for c in embedding_config])
         self.model = Model(ebc, num_features)
         dataset = RandomRecDataset(BATCH_SIZE, lookup_len, num_embeddings, table_num)
@@ -90,37 +91,37 @@ class TestHybridTrainPipelineSparseDist(unittest.TestCase):
             num_workers=1,
         )
     
-    @patch("torch_npu", MagicMock)
     def test_pipeline_with_invalid_device(self):
-        with pytest.raises(ValueError):
-            pipe = HybridTrainPipelineSparseDist(
-                self.model,
-                optimizer=Adagrad,
-                device=torch.device("cpu"),
-                return_loss=True    
-            )
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            with pytest.raises(ValueError):
+                pipe = HybridTrainPipelineSparseDist(
+                    self.model,
+                    optimizer=Adagrad,
+                    device=torch.device("cpu"),
+                    return_loss=True    
+                )
     
-    @patch("torch_npu", MagicMock)
     def test_pipeline_with_invalid_pipe_n_batch(self):
-        with pytest.raises(ValueError):
-            pipe = HybridTrainPipelineSparseDist(
-                self.model,
-                optimizer=Adagrad,
-                device=torch.device("cpu"),
-                pipe_n_batch=0,
-                return_loss=True
-            )
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            with pytest.raises(ValueError):
+                pipe = HybridTrainPipelineSparseDist(
+                    self.model,
+                    optimizer=Adagrad,
+                    device=torch.device("cpu"),
+                    pipe_n_batch=0,
+                    return_loss=True
+                )
 
-    @patch("torch_npu", MagicMock)
     def test_pipeline_with_invalid_model(self):
-        with pytest.raises(TypeError):
-            pipe = HybridTrainPipelineSparseDist(
-                None,
-                optimizer=Adagrad,
-                device=torch.device("cpu"),
-                pipe_n_batch=6,
-                return_loss=True
-            )
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            with pytest.raises(TypeError):
+                pipe = HybridTrainPipelineSparseDist(
+                    None,
+                    optimizer=Adagrad,
+                    device=torch.device("cpu"),
+                    pipe_n_batch=6,
+                    return_loss=True
+                )
 
     @patch("torch_npu", MagicMock)
     @patch("torchrec.distributed.planner.ParameterConstraints.__post_init__", return_value=None)
@@ -154,23 +155,25 @@ class TestHybridTrainPipelineSparseDist(unittest.TestCase):
         plan = planner.collective_plan(
             self.model, get_default_hybrid_sharders(host_env), dist.GroupMember.WORLD
         )
-        ddp_model = torchrec.distributed.DistributedModelParallel(
-            self.model,
-            sharders=get_default_hybrid_sharders(host_env),
-            device=torch.device(self.device),
-            plan=plan,
-        )
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            ddp_model = torchrec.distributed.DistributedModelParallel(
+                self.model,
+                sharders=get_default_hybrid_sharders(host_env),
+                device=torch.device(self.device),
+                plan=plan,
+            )
 
         # Optimizer
         optimizer = CombinedOptimizer([ddp_model.fused_optimizer])
 
         ddp_model.train()
-        pipe = HybridTrainPipelineSparseDist(
-            ddp_model,
-            optimizer=optimizer,
-            device=torch.device(self.device),
-            return_loss=True,
-        )
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            pipe = HybridTrainPipelineSparseDist(
+                ddp_model,
+                optimizer=optimizer,
+                device=torch.device(self.device),
+                return_loss=True,
+            )
         iter_ = iter(self.data_loader)
         pipe._fill_pipeline(iter_)
         assert pipe._contexts[0][0].batch is not None

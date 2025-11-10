@@ -6,9 +6,8 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 import sys
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from concurrent.futures import ThreadPoolExecutor
-sys.modules['torch_npu'] = MagicMock
 
 import pytest
 from hybrid_torchrec.distributed.sharding.hybrid_rw_sharding import (InputDistThreadPoolExecutorSingleton,
@@ -29,22 +28,25 @@ class TestThreadPoolExecutorSingleton:
 
     @pytest.mark.parametrize("singleton", [InputDistThreadPoolExecutorSingleton, ThreadPoolExecutorSingleton])
     def test_singleton_instance(self, singleton):
-        instance1 = singleton()
-        instance2 = singleton()
-        assert instance1 is instance2
-        assert isinstance(instance1.executor, ThreadPoolExecutor)
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            instance1 = singleton()
+            instance2 = singleton()
+            assert instance1 is instance2
+            assert isinstance(instance1.executor, ThreadPoolExecutor)
 
     @pytest.mark.parametrize("singleton", [InputDistThreadPoolExecutorSingleton, ThreadPoolExecutorSingleton])
     def test_with_valid_env_threads(self, monkeypatch, singleton):
         monkeypatch.setenv("INPUT_DIST_THREADS", str(MAX_INPUT_DIST_THREADS - 1))
         monkeypatch.setenv("POST_INPUT_THREADS", str(MAX_POST_INPUT_THREADS - 1))
-        instance = singleton()
-        assert instance.executor._max_workers in (MAX_INPUT_DIST_THREADS - 1, MAX_POST_INPUT_THREADS - 1)
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            instance = singleton()
+            assert instance.executor._max_workers in (MAX_INPUT_DIST_THREADS - 1, MAX_POST_INPUT_THREADS - 1)
 
     @pytest.mark.parametrize("singleton", [InputDistThreadPoolExecutorSingleton, ThreadPoolExecutorSingleton])
     def test_with_default_threads(self, singleton):
-        instance = singleton()
-        assert instance.executor._max_workers in (DEFAULT_INPUT_DIST_THREADS, DEFAULT_POST_INPUT_THREADS)
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            instance = singleton()
+            assert instance.executor._max_workers in (DEFAULT_INPUT_DIST_THREADS, DEFAULT_POST_INPUT_THREADS)
 
     @pytest.mark.parametrize("singleton", [InputDistThreadPoolExecutorSingleton, ThreadPoolExecutorSingleton])
     @pytest.mark.parametrize("invalid_count", [-1, 0, str(MAX_INPUT_DIST_THREADS + 1), "invalid"])
