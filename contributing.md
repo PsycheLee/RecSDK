@@ -148,3 +148,6 @@ CI检查项目有：
 参会人员：maintainer、committer、contributor等核心成员，其他对本SIG感兴趣的人员。
 会议内容：讨论遗留问题和进展；当期申报的议题；需求评审、任务和优先级；需求规划和进展（roadmap）；新晋maintainer、committer准入评审。
 文档归档：[归档链接](https://gitcode.com/Ascend/RecSDK/tree/branch_xxx)。
+
+## 成员列表
+[SIG成员列表](https://gitcode.com/Ascend/community/blob/master/MindSDK/sigs/RecSDK/sig-info.yaml)。
