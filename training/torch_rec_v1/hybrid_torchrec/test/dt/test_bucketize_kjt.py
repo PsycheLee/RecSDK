@@ -1,10 +1,6 @@
-import sys
-from unittest.mock import MagicMock
-sys.modules['torch_npu'] = MagicMock
-
 import pytest
 import torch
-from hybrid_torchrec.distributed.sharding.hybrid_rw_sharding import bucketize_kjt_before_all2all
+from unittest.mock import patch, MagicMock
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 
 
@@ -25,7 +21,10 @@ class TestBucketizeKJTBeforeAll2All:
         length = len(kjt.lengths()) // len(kjt.keys())
         block_sizes = [kjt.lengths()[i * length: i * length + length].sum() for i in range(len(kjt.keys()))]
         block_sizes = torch.tensor(block_sizes)
-        bucketize_kjt_before_all2all(kjt, world_size, block_sizes)
+        
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            from hybrid_torchrec.distributed.sharding.hybrid_rw_sharding import bucketize_kjt_before_all2all
+            bucketize_kjt_before_all2all(kjt, world_size, block_sizes)
 
     @pytest.mark.parametrize("world_size", [1, 2])
     def test_do_unique_without_admit(self, world_size):
@@ -34,9 +33,11 @@ class TestBucketizeKJTBeforeAll2All:
         block_sizes = [kjt.lengths()[i * length: i * length + length].sum() for i in range(len(kjt.keys()))]
         block_sizes = torch.tensor(block_sizes)
 
-        bucketized, _ = bucketize_kjt_before_all2all(
-            kjt, world_size, block_sizes, output_permute=True, do_unique=True,
-        )
+        with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
+            from hybrid_torchrec.distributed.sharding.hybrid_rw_sharding import bucketize_kjt_before_all2all
+            bucketized, _ = bucketize_kjt_before_all2all(
+                kjt, world_size, block_sizes, output_permute=True, do_unique=True,
+            )
 
         assert isinstance(bucketized, KeyedJaggedTensor)
         # keys 应在分桶后按 bucket 重复
