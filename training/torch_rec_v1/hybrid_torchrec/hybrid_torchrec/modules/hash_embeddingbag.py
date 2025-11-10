@@ -98,8 +98,12 @@ def _check_name_format(name: str, field_name: str = "name") -> None:
             f"underscore and dots, but is '{name}'"
         )
 
+
 def check_embedding_config_valid(config):
-    check(config.need_pos is False, "the attribute 'need_pos' of embedding config only support False value.")
+    check(
+        config.need_pos is False,
+        "the attribute 'need_pos' of embedding config only support False value.",
+    )
     if config.embedding_dim % EMBEDDINGS_DIM_ALIGNMENT != 0:
         raise ValueError(
             f"The embedding dim should be a multiple of {EMBEDDINGS_DIM_ALIGNMENT}, but is {config.embedding_dim}"
@@ -145,10 +149,15 @@ def check_embedding_config_valid(config):
         raise ValueError(
             f"The config.init_fn should be callable, but is {config.init_fn}"
         )
-    if hasattr(config, "pooling") and config.pooling is not None and config.pooling not in [
-        PoolingType.SUM,
-        PoolingType.MEAN,
-    ]:
+    if (
+        hasattr(config, "pooling")
+        and config.pooling is not None
+        and config.pooling
+        not in [
+            PoolingType.SUM,
+            PoolingType.MEAN,
+        ]
+    ):
         raise ValueError(
             f"The config.pooling should be in [PoolingType.SUM, PoolingType.MEAN], but is {config.pooling}"
         )
@@ -203,17 +212,34 @@ class HybridHashTable(torch.nn.Module):
 
 
 def _check_create_table_params(device, is_weighted, tables):
-    check(isinstance(is_weighted, bool) and is_weighted is False,
-          "param 'is_weighted' must be boolean and value must be False")
-    check(isinstance(tables, list), "param 'tables' must be a list of HashEmbeddingBagConfig objects")
-    check(0 < len(tables) <= MAX_NUM_TABLES,
-          f"length of 'tables' must be in range:[1, {MAX_NUM_TABLES}], but got:{len(tables)}")
-    check(all([isinstance(item, (HashEmbeddingBagConfig, EmbeddingBagConfig)) for item in tables]),
-          "all elements in param 'tables' must be a HashEmbeddingBagConfig or EmbeddingBagConfig object")
-    check(device is None or (isinstance(device, str) and device in HYBRID_SUPPORT_DEVICE)
-          or (isinstance(device, torch.device) and device.type in HYBRID_SUPPORT_DEVICE),
-          f"device type or value is invalid, the value or torch.device.type muse be in:"
-          f" {HYBRID_SUPPORT_DEVICE} when device is not None")
+    check(
+        isinstance(is_weighted, bool) and is_weighted is False,
+        "param 'is_weighted' must be boolean and value must be False",
+    )
+    check(
+        isinstance(tables, list),
+        "param 'tables' must be a list of HashEmbeddingBagConfig objects",
+    )
+    check(
+        0 < len(tables) <= MAX_NUM_TABLES,
+        f"length of 'tables' must be in range:[1, {MAX_NUM_TABLES}], but got:{len(tables)}",
+    )
+    check(
+        all(
+            [
+                isinstance(item, (HashEmbeddingBagConfig, EmbeddingBagConfig))
+                for item in tables
+            ]
+        ),
+        "all elements in param 'tables' must be a HashEmbeddingBagConfig or EmbeddingBagConfig object",
+    )
+    check(
+        device is None
+        or (isinstance(device, str) and device in HYBRID_SUPPORT_DEVICE)
+        or (isinstance(device, torch.device) and device.type in HYBRID_SUPPORT_DEVICE),
+        f"device type or value is invalid, the value or torch.device.type muse be in:"
+        f" {HYBRID_SUPPORT_DEVICE} when device is not None",
+    )
 
 
 class HashEmbeddingBagCollection(EmbeddingBagCollectionInterface):
