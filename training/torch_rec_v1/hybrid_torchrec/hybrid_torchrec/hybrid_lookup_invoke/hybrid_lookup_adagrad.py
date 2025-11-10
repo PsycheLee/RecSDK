@@ -131,7 +131,7 @@ def invoke(
         gradient_clipping=optimizer_args.gradient_clipping,
         max_gradient=optimizer_args.max_gradient,
         stochastic_rounding=optimizer_args.stochastic_rounding,  # if optimizer == none
-        learning_rate=common_args.learning_rate if IS_TORCH_REC_120 else optimizer_args.learning_rate,
+        learning_rate=_get_lr_param(common_args, optimizer_args),
         eps=optimizer_args.eps,
         # momentum1
         momentum1_dev=momentum1.dev,
@@ -149,6 +149,10 @@ def invoke(
         apply_global_weight_decay=apply_global_weight_decay,
         gwd_lower_bound=gwd_lower_bound,
     )
+
+
+def _get_lr_param(common_args, optimizer_args):
+    return common_args.learning_rate if IS_TORCH_REC_120 else optimizer_args.learning_rate
 
 
 def parse_vbe_output_offset(common_args, num_offsets, output, vbe_metadata):
