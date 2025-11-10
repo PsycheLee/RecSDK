@@ -555,7 +555,7 @@ index 69edabf9..bddd7c1c 100644
          )
  
 diff --git a/torchrec/distributed/types.py b/torchrec/distributed/types.py
-index 8085c415..e55a7d03 100644
+index 8085c415..1397522d 100644
 --- a/torchrec/distributed/types.py
 +++ b/torchrec/distributed/types.py
 @@ -78,6 +78,7 @@ from torch.distributed._shard.sharding_spec import (  # noqa
@@ -566,7 +566,7 @@ index 8085c415..e55a7d03 100644
  
  def _tabulate(
      table: List[List[Union[str, int]]], headers: Optional[List[str]] = None
-@@ -818,6 +819,17  @@ class ShardingEnv:
+@@ -818,6 +819,15 @@ class ShardingEnv:
          pg: Optional[dist.ProcessGroup] = None,
          output_dtensor: bool = False,
      ) -> None:
@@ -575,15 +575,14 @@ index 8085c415..e55a7d03 100644
 +            raise ValueError(f"world_size must be in range [1, {MAX_WORLD_SIZE}], but got {world_size}")
 +        if rank < 0 or rank >= world_size:
 +            raise ValueError(f"rank must be in range [0, {world_size} - 1]")
-+        if pg._get_backend_name() not in ["gloo", "custom"]:
++        if pg and isinstance(pg, dist.ProcessGroup) and pg._get_backend_name() not in ["gloo", "custom"]:
 +            raise ValueError(f"ProcessGroup backend only support [gloo, hccl], but got {pg._get_backend_name()}")
-+
 +        if output_dtensor:
-             raise ValueError("output_dtensor is not supported yet")
++             raise ValueError("output_dtensor is not supported yet")
          self.world_size = world_size
          self.rank = rank
          self.process_group: Optional[dist.ProcessGroup] = pg
-@@ -831,6 +840,8 @@ class ShardingEnv:
+@@ -831,6 +841,8 @@ class ShardingEnv:
          )
          self.output_dtensor: bool = output_dtensor
  
