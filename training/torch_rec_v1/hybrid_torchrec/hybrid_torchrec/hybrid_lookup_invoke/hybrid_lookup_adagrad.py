@@ -151,7 +151,7 @@ def invoke(
         # grad_accumulate
         grad_accumulate=common_args.grad_accumulate,
         grad_accumulate_offsets=common_args.grad_accumulate_offsets,
-        table_offsets=common_args.table_offsets,
+        table_grad_accumulate_offsets=common_args.table_grad_accumulate_offsets,
     )
 
 
@@ -304,7 +304,7 @@ def invoke_grad_aggregation(
         grad_accumulate=common_args.grad_accumulate,
         grad_accumulate_offsets=common_args.grad_accumulate_offsets,
         use_optimize=common_args.use_optimize,
-        table_offsets=common_args.table_offsets,
+        table_grad_accumulate_offsets=common_args.table_grad_accumulate_offsets,
         table_offsets_multi=common_args.table_offsets_multi
     )
     return result

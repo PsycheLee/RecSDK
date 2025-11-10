@@ -72,7 +72,7 @@ class CommonArgsInput:
     unique_indices: torch.Tensor = None
     unique_inverse: torch.Tensor = None
     unique_offset: torch.Tensor = None
-    table_offsets: torch.Tensor = None
+    table_grad_accumulate_offsets: torch.Tensor = None
     grad_accumulate: List[torch.Tensor] = None
     grad_accumulate_offsets: torch.Tensor = None
     use_optimize: bool = True
@@ -88,7 +88,7 @@ class CommonArgsAggregationInput:
     unique_indices: torch.Tensor = None
     unique_inverse: torch.Tensor = None
     unique_offset: torch.Tensor = None
-    table_offsets: torch.Tensor = None
+    table_grad_accumulate_offsets: torch.Tensor = None
     grad_accumulate: List[torch.Tensor] = None
     grad_accumulate_offsets: torch.Tensor = None
     use_optimize: bool = True
@@ -297,8 +297,8 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             # 将当前step拼接到每个表的多step索引中并存储
             self.grad_accum.concat_multi_step(split_values)
 
-        table_offsets = self.grad_accum.do_table_offsets(False, offsets)
-        table_offsets = table_offsets.to('npu').to(torch.int64)
+        table_grad_accumulate_offsets = self.grad_accum.do_table_offsets(False, offsets)
+        table_grad_accumulate_offsets = table_grad_accumulate_offsets.to('npu').to(torch.int64)
 
         if self.use_accumulate and self.training:
             self.grad_accum.total_index_size_pre = torch.tensor(self.grad_accum.total_index_size)
@@ -320,7 +320,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
 
         common_args = self.create_common_args(
             CommonArgsInput(indices, offsets, vbe_metadata, feature_requires_grad, hash_indices, per_sample_weights,
-                            unique_indices, unique_inverse, unique_offset, table_offsets, grad_accumulate,
+                            unique_indices, unique_inverse, unique_offset, table_grad_accumulate_offsets, grad_accumulate,
                             grad_accumulate_offsets, use_optimize))
 
         if not isinstance(self.optimizer, OptimType):
@@ -343,7 +343,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                 common_args_multi_step = self.create_common_args_aggregation(
                     CommonArgsAggregationInput(indices, offsets, vbe_metadata, feature_requires_grad, hash_indices,
                                                per_sample_weights, unique_indices, unique_inverse, unique_offset,
-                                               table_offsets, grad_accumulate, grad_accumulate_offsets,
+                                               table_grad_accumulate_offsets, grad_accumulate, grad_accumulate_offsets,
                                                use_optimize, table_offsets_multi, indices_multi_step, offsets_multi_step,
                                                unique_multi_step, unique_offset_multi_step, unique_inverse_multi_step)
                 )
@@ -449,7 +449,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             is_experimental=self.is_experimental,
             use_uniq_cache_locations_bwd=self.use_uniq_cache_locations_bwd,
             use_homogeneous_placements=self.use_homogeneous_placements,
-            table_offsets=args_input.table_offsets,
+            table_grad_accumulate_offsets=args_input.table_grad_accumulate_offsets,
             grad_accumulate=args_input.grad_accumulate,
             grad_accumulate_offsets=args_input.grad_accumulate_offsets,
             use_optimize=args_input.use_optimize
@@ -496,7 +496,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             is_experimental=self.is_experimental,
             use_uniq_cache_locations_bwd=self.use_uniq_cache_locations_bwd,
             use_homogeneous_placements=self.use_homogeneous_placements,
-            table_offsets=args_input.table_offsets,
+            table_grad_accumulate_offsets=args_input.table_grad_accumulate_offsets,
             grad_accumulate=args_input.grad_accumulate,
             grad_accumulate_offsets=args_input.grad_accumulate_offsets,
             use_optimize=args_input.use_optimize,

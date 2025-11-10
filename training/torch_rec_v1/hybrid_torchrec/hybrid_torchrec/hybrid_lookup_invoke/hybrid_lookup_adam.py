@@ -61,5 +61,5 @@ def invoke(
         gwd_lower_bound=0.0,
         use_optimize=common_args.use_optimize,
         # grad_accumulate
-        table_offsets=common_args.table_offsets
+        table_grad_accumulate_offsets=common_args.table_grad_accumulate_offsets
     )
