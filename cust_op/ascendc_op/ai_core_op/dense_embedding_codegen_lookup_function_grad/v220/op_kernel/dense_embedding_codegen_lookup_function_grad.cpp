@@ -24,6 +24,20 @@ constexpr uint32_t BASIC_PROCESS_UNIT_SIZE = 32;
 // 用于数据拷贝对齐计算
 constexpr uint32_t DATA_COPY_ALIGN_UNIT = 1;
 
+// 定义Indicesindex结构体，提高indicesArr的可读性
+struct Indicesindex {
+    int32_t indicesStart;
+    int32_t indicesEnd;
+    int32_t weightsOffset;
+    
+    // 构造函数
+    Indicesindex() : indicesStart(0), indicesEnd(0), weightsOffset(0) {}
+    
+    // 带参数的构造函数
+    Indicesindex(int32_t start, int32_t end, int32_t offset) 
+        : indicesStart(start), indicesEnd(end), weightsOffset(offset) {}
+};
+
 using namespace AscendC;
 
 namespace AscendC {
@@ -148,7 +162,6 @@ public:
             return;
         }
         
-        int indices_arr[TABLE_MAX_NUM][MES_LENGTH] = {0};
         for (int32_t j = 0; j < this->weightsOffsetsLength; j++) {
             int32_t indicesStart = this->indicesCoreOffset + progress * this->tileLength;
             // 使用GlobalTensor的GetValue直接取值，避免先拷贝到UB再取值
@@ -163,14 +176,14 @@ public:
             int32_t weightsOffsetsValue = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
             if (indicesStart >= offsetsStart && indicesStart < offsetsEnd) {
                 if (j == this->weightsOffsetsLength - 1 || indicesStart + length < offsetsEnd) {
-                    indices_arr[j][0] = 0;
-                    indices_arr[j][1] = length;
-                    indices_arr[j][2] = weightsOffsetsValue;
+                    this->indicesArr[j].indicesStart = 0;
+                    this->indicesArr[j].indicesEnd = length;
+                    this->indicesArr[j].weightsOffset = weightsOffsetsValue;
                     break;
                 } else {
-                    indices_arr[j][0] = 0;
-                    indices_arr[j][1] = offsetsEnd - indicesStart;
-                    indices_arr[j][2] = weightsOffsetsValue;
+                    this->indicesArr[j].indicesStart = 0;
+                    this->indicesArr[j].indicesEnd = offsetsEnd - indicesStart;
+                    this->indicesArr[j].weightsOffset = weightsOffsetsValue;
                     j = j + 1;
                     
                     // 添加边界检查防止数组越界
@@ -182,16 +195,16 @@ public:
                         if (j == this->weightsOffsetsLength - 1) {
                             break;
                         }
-                        indices_arr[j][0] = indices_arr[j - 1][1];
-                        indices_arr[j][1] = offsetsLocal.GetValue((j + 1) * this->batchSize) - indicesStart;
-                        indices_arr[j][2] = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
+                        this->indicesArr[j].indicesStart = this->indicesArr[j - 1].indicesEnd;
+                        this->indicesArr[j].indicesEnd = offsetsLocal.GetValue((j + 1) * this->batchSize) - indicesStart;
+                        this->indicesArr[j].weightsOffset = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
                         j = j + 1;
                     }
                     // 添加边界检查防止数组越界
                     if (j < TABLE_MAX_NUM) {
-                        indices_arr[j][0] = indices_arr[j - 1][1];
-                        indices_arr[j][1] = length;
-                        indices_arr[j][2] = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
+                        this->indicesArr[j].indicesStart = this->indicesArr[j - 1].indicesEnd;
+                        this->indicesArr[j].indicesEnd = length;
+                        this->indicesArr[j].weightsOffset = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
                     }
                     break;
                 }
@@ -199,19 +212,22 @@ public:
         }
 
         // 减少同步范围，提高性能
+        this->ProcessWeightsGrad(length);
+    }
+
+    __aicore__ inline void ProcessWeightsGrad(int32_t length)
+    {
         LocalTensor<float32_t> weightsGradLocal = inQueueWeightsGrad.DeQue<float32_t>();
         LocalTensor<T> indicesLocal = inQueueIndices.DeQue<T>();
         for (int32_t i = 0; i < this->weightsOffsetsLength && i < TABLE_MAX_NUM; i++) {
-            int32_t indicesStart = indices_arr[i][0];
-            int32_t indicesEnd = indices_arr[i][1];
-            int32_t weightsOffset = indices_arr[i][2];
-            if (indicesEnd != 0) {
-                for (int32_t j = indicesStart; j < indicesEnd; j++) {
+            const Indicesindex & index = this->indicesArr[i];
+            if (index.indicesEnd != 0) {
+                for (int32_t j = index.indicesStart; j < index.indicesEnd; j++) {
                     int32_t indicesNum = indicesLocal.GetValue(j);
                     LocalTensor<float32_t> outLocal = outQueue.AllocTensor<float32_t>();
                     DataCopy(outLocal, weightsGradLocal[j * this->alignedEmbedDimLength], this->alignedEmbedDimLength);
                     outQueue.EnQue(outLocal);
-                    CopyOut(weightsOffset + indicesNum);
+                    CopyOut(index.weightsOffset + indicesNum);
                 }
             }
         }
@@ -322,6 +338,7 @@ private:
     int32_t indicesCoreOffset;
     int32_t intBlockDim;
     int32_t alignedEmbedDimLength;
+    Indicesindex indicesArr[TABLE_MAX_NUM] = {};
 };
 }
 extern "C" __global__ __aicore__ void dense_embedding_codegen_lookup_function_grad(GM_ADDR dev_weights,
