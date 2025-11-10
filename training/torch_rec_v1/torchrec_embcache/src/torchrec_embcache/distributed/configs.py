@@ -193,6 +193,11 @@ def check_embedding_config(config: EmbeddingConfig):
 
 
 def check_create_table_params(batch_size, embedding_optimizer_cls, multi_hot_sizes, tables, world_size):
+    check_valid_value(
+        type(world_size) is int and 0 < world_size <= MAX_WORLD_SIZE,
+        f"world_size must be greater than 0 and less than or equal to {MAX_WORLD_SIZE}",
+    )
+    
     for config in tables:
         check_embedding_config(config)
         if config.num_embeddings < world_size:
@@ -201,10 +206,7 @@ def check_create_table_params(batch_size, embedding_optimizer_cls, multi_hot_siz
                 f"but is {config.num_embeddings} < {world_size}"
             )
     check_embedding_optimizer(embedding_optimizer_cls)
-    check_valid_value(
-        type(world_size) is int and 0 < world_size <= MAX_WORLD_SIZE,
-        f"world_size must be greater than 0 and less than or equal to {MAX_WORLD_SIZE}",
-    )
+    
     check_valid_value(
         type(batch_size) is int and 0 < batch_size <= MAX_BATCH_SIZE,
         f"batch_size must be greater than 0 and less than or equal to {MAX_BATCH_SIZE}",
