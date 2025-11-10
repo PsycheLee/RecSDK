@@ -16,17 +16,29 @@
 #include "kernel_operator.h"
 #include "kernel_tiling/kernel_tiling.h"
 
+// 使用具名常量替换魔鬼数字
 constexpr uint32_t TABLE_MAX_NUM = 1024;
 constexpr uint32_t MES_LENGTH = 3;
+// 32字节是Ascend AI Core的基本处理单元大小
 constexpr uint32_t BASIC_PROCESS_UNIT_SIZE = 32;
+// 用于数据拷贝对齐计算
 constexpr uint32_t DATA_COPY_ALIGN_UNIT = 1;
 
+// 定义IndicesInfo结构体，提高indices_arr的可读性
 struct IndicesInfo {
     int32_t indicesStart;
     int32_t indicesEnd;
     int32_t weightsOffset;
+    
+    // 构造函数
+    IndicesInfo() : indicesStart(0), indicesEnd(0), weightsOffset(0) {}
+    
+    // 带参数的构造函数
+    IndicesInfo(int32_t start, int32_t end, int32_t offset) 
+        : indicesStart(start), indicesEnd(end), weightsOffset(offset) {}
 };
 
+// 定义InitParams结构体，封装Init函数的参数
 struct InitParams {
     GM_ADDR devWeights;
     GM_ADDR weightsOffsets;
@@ -89,7 +101,7 @@ public:
         this->intBlockDim = BASIC_PROCESS_UNIT_SIZE / sizeof(T);
         this->floatBlockDim = BASIC_PROCESS_UNIT_SIZE / sizeof(float32_t);
         this->alignedEmbedDimLength =
-            (this->embedDimLength + this->floatBlockDim - 1) / this->floatBlockDim * this->floatBlockDim;
+            GetAlignedSize(this->embedDimLength, this->floatBlockDim);
 
         devWeightsGlobal.SetGlobalBuffer((__gm__ float32_t *)params.devWeights, this->devWeightsLength * this->embedDimLength);
         weightsOffsetsGlobal.SetGlobalBuffer((__gm__ T *)params.weightsOffsets, this->weightsOffsetsLength);
@@ -115,26 +127,30 @@ public:
 
         pipe.InitBuffer(inQueueDevWeights, 1, this->alignedEmbedDimLength * sizeof(float32_t));
         pipe.InitBuffer(inQueueIndices, 1,
-            (this->formerTileLength + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
+            GetIndicesAlignedSize(this->formerTileLength) * sizeof(T));
         pipe.InitBuffer(inQueueWeightsOffset, 1,
-            (this->weightsOffsetsLength + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim * sizeof(T));
+            GetWeightsOffsetsAlignedSize() * sizeof(T));
         pipe.InitBuffer(inQueueOffsets, 1,
-            (this->weightsOffsetsLength * this->batchSize + 1 + this->intBlockDim - 1) / this->intBlockDim *
-            this->intBlockDim * sizeof(T));
+            GetOffsetsAlignedSize() * sizeof(T));
         pipe.InitBuffer(outQueue, 1, this->formerTileLength * this->alignedEmbedDimLength * sizeof(float32_t));
     }
 
     __aicore__ inline void Process()
     {
+        LocalTensor<float32_t> devWeightsLocal = inQueueDevWeights.AllocTensor<float32_t>();
+        DataCopy(devWeightsLocal, devWeightsGlobal,
+            GetAlignedSize(this->devWeightsLength * this->embedDimLength, this->floatBlockDim));
+        inQueueDevWeights.EnQue(devWeightsLocal);
+
         LocalTensor<T> weightsOffsetsLocal = inQueueWeightsOffset.AllocTensor<T>();
         DataCopy(weightsOffsetsLocal, weightsOffsetsGlobal,
-            (this->weightsOffsetsLength + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim);
+            GetWeightsOffsetsAlignedSize());
         inQueueWeightsOffset.EnQue(weightsOffsetsLocal);
         LocalTensor<T> weightsOffsetProcessLocal = inQueueWeightsOffset.DeQue<T>();
+
         LocalTensor<T> offsetsLocal = inQueueOffsets.AllocTensor<T>();
         DataCopy(offsetsLocal, offsetsGlobal,
-            (this->weightsOffsetsLength * this->batchSize + 1 + this->intBlockDim - 1) / this->intBlockDim *
-            this->intBlockDim);
+            GetOffsetsAlignedSize());
         inQueueOffsets.EnQue(offsetsLocal);
         LocalTensor<T> offsetsProcessLocal = inQueueOffsets.DeQue<T>();
 
@@ -155,9 +171,14 @@ public:
 private:
     __aicore__ inline void CopyIn(int32_t progress, int32_t length)
     {
+        LocalTensor<float32_t> devWeightsLocal = inQueueDevWeights.AllocTensor<float32_t>();
+        gm2ub_datacopy_aligned(1, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength,
+            devWeightsGlobal[progress * this->tileLength * this->embedDimLength], devWeightsLocal);
+        inQueueDevWeights.EnQue(devWeightsLocal);
+
         LocalTensor<T> indicesLocal = inQueueIndices.AllocTensor<T>();
         DataCopy(indicesLocal, indicesGlobal[progress * this->tileLength],
-            (length + this->intBlockDim - 1) / this->intBlockDim * this->intBlockDim);
+            GetIndicesAlignedSize(length));
         inQueueIndices.EnQue(indicesLocal);
     }
 
@@ -357,7 +378,30 @@ private:
     int32_t intBlockDim;
     int32_t floatBlockDim;
     int32_t alignedEmbedDimLength;
+    
+    // 使用结构体数组替代原来的二维数组
     IndicesInfo indicesArr[TABLE_MAX_NUM] = {};
+    
+private:
+    // 计算对齐的大小，避免重复计算
+    __aicore__ inline int32_t GetAlignedSize(int32_t length, int32_t blockDim) {
+        return (length + blockDim - 1) / blockDim * blockDim;
+    }
+    
+    // 计算weightsOffsets的对齐大小
+    __aicore__ inline int32_t GetWeightsOffsetsAlignedSize() {
+        return GetAlignedSize(this->weightsOffsetsLength, this->intBlockDim);
+    }
+    
+    // 计算offsets的对齐大小
+    __aicore__ inline int32_t GetOffsetsAlignedSize() {
+        return GetAlignedSize(this->weightsOffsetsLength * this->batchSize + 1, this->intBlockDim);
+    }
+    
+    // 计算indices的对齐大小
+    __aicore__ inline int32_t GetIndicesAlignedSize(int32_t length) {
+        return GetAlignedSize(length, this->intBlockDim);
+    }
 };
 }
 
