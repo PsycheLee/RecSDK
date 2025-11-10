@@ -190,10 +190,11 @@ public:
     __aicore__ inline void Compute(int32_t progress, int32_t length, LocalTensor<T> weightsOffsetsLocal,
         LocalTensor<T> offsetsLocal)
     {
-        // 添加边界检查防止数组越界
         if (this->weightsOffsetsLength > TABLE_MAX_NUM) {
             return;
         }
+
+        this->ResetIndicesArr(this->weightsOffsetsLength);
         
         for (int32_t j = 0; j < this->weightsOffsetsLength; j++) {
             int32_t indicesStart = this->indicesCoreOffset + progress * this->tileLength;
@@ -201,51 +202,56 @@ public:
             int32_t offsetsStart = offsetsLocal.GetValue(j * this->batchSize);
             int32_t offsetsEnd = offsetsLocal.GetValue((j + 1) * this->batchSize);
             
-            // 检查除零风险
-            if (this->embedDimLength == 0) {
-                return;
-            }
-            
             int32_t weightsOffsetsValue = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
             if (indicesStart >= offsetsStart && indicesStart < offsetsEnd) {
-                if (j == this->weightsOffsetsLength - 1 || indicesStart + length < offsetsEnd) {
-                    this->indicesArr[j].indicesStart = 0;
-                    this->indicesArr[j].indicesEnd = length;
-                    this->indicesArr[j].weightsOffset = weightsOffsetsValue;
-                    break;
-                } else {
-                    this->indicesArr[j].indicesStart = 0;
-                    this->indicesArr[j].indicesEnd = offsetsEnd - indicesStart;
-                    this->indicesArr[j].weightsOffset = weightsOffsetsValue;
-                    j = j + 1;
-                    
-                    // 添加边界检查防止数组越界
-                    if (j >= this->weightsOffsetsLength) {
-                        break;
-                    }
-                    
-                    while (indicesStart + length >= offsetsLocal.GetValue((j + 1) * this->batchSize)) {
-                        if (j == this->weightsOffsetsLength - 1) {
-                            break;
-                        }
-                        this->indicesArr[j].indicesStart = this->indicesArr[j - 1].indicesEnd;
-                        this->indicesArr[j].indicesEnd = offsetsLocal.GetValue((j + 1) * this->batchSize) - indicesStart;
-                        this->indicesArr[j].weightsOffset = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
-                        j = j + 1;
-                    }
-                    // 添加边界检查防止数组越界
-                    if (j < TABLE_MAX_NUM) {
-                        this->indicesArr[j].indicesStart = this->indicesArr[j - 1].indicesEnd;
-                        this->indicesArr[j].indicesEnd = length;
-                        this->indicesArr[j].weightsOffset = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
-                    }
-                    break;
-                }
+                this->ProcessIndicesRange(j, length, indicesStart, offsetsEnd, weightsOffsetsValue);
+                break;
             }
         }
 
-        // 减少同步范围，提高性能
         this->ProcessWeightsGrad(length);
+    }
+
+    __aicore__ inline void ResetIndicesArr(int32_t count)
+    {
+        for (int32_t i = 0; i < count && i < TABLE_MAX_NUM; i++) {
+            this->indicesArr[i] = IndicesInfo();
+        }
+    }
+
+    __aicore__ inline void ProcessIndicesRange(int32_t j, int32_t length, int32_t indicesStart, int32_t offsetsEnd,
+                                               int32_t weightsOffsetsValue)
+    {
+        if (j == this->weightsOffsetsLength - 1 || indicesStart + length < offsetsEnd) {
+            this->indicesArr[j].indicesStart = 0;
+            this->indicesArr[j].indicesEnd = length;
+            this->indicesArr[j].weightsOffset = weightsOffsetsValue;
+        } else {
+            this->indicesArr[j].indicesStart = 0;
+            this->indicesArr[j].indicesEnd = offsetsEnd - indicesStart;
+            this->indicesArr[j].weightsOffset = weightsOffsetsValue;
+            j = j + 1;
+            
+            if (j >= this->weightsOffsetsLength) {
+                return;
+            }
+            
+            while (indicesStart + length >= this->offsetsGlobal.GetValue((j + 1) * this->batchSize)) {
+                if (j == this->weightsOffsetsLength - 1) {
+                    break;
+                }
+                this->indicesArr[j].indicesStart = this->indicesArr[j - 1].indicesEnd;
+                this->indicesArr[j].indicesEnd = this->offsetsGlobal.GetValue((j + 1) * this->batchSize) - indicesStart;
+                this->indicesArr[j].weightsOffset = this->weightsOffsetsGlobal.GetValue(j) / this->embedDimLength;
+                j = j + 1;
+            }
+
+            if (j < TABLE_MAX_NUM) {
+                this->indicesArr[j].indicesStart = this->indicesArr[j - 1].indicesEnd;
+                this->indicesArr[j].indicesEnd = length;
+                this->indicesArr[j].weightsOffset = this->weightsOffsetsGlobal.GetValue(j) / this->embedDimLength;
+            }
+        }
     }
 
     __aicore__ inline void ProcessWeightsGrad(int32_t length)
