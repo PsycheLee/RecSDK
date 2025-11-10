@@ -20,66 +20,68 @@ import torch
 import unittest
 from unittest.mock import patch
 
+import sys
+mock_dynamicemb = MagicMock()
+import sys
+sys.modules["dynamicemb_extensions"] = mock_dynamicemb
+
 from torch_rec_v2.distributes.optimizers import (
     OptimizerArgs,
     EmbOptimType,
     string_to_opt_type,
     convert_optimizer_type,
     AdamDynamicEmbeddingOptimizerV2,
-    OptimizerType
 )
+
 
 class TestOptimizers(unittest.TestCase):
     def test_optimizer_args_defaults(self):
         args = OptimizerArgs()
-        assert args.learning_rate == 0.01
-        assert args.betas[0] == 0.9
-        assert args.betas[1] == 0.999
-        assert args.eps == 1e-8
+        self.assertEqual(args.learning_rate, 0.01)
+        self.assertEqual(args.betas[0], 0.9)
+        self.assertEqual(args.betas[1], 0.999)
+        self.assertEqual(args.eps, 1e-8)
 
     def test_emb_optim_type_enum(self):
-        assert EmbOptimType.ADAM.value == "adam"
-        assert EmbOptimType.NONE.value == "none"
-        assert str(EmbOptimType.ADAM) == "adam"
-
+        self.assertEqual(EmbOptimType.ADAM.value, "adam")
+        self.assertEqual(EmbOptimType.NONE.value, "none")
+        self.assertEqual(str(EmbOptimType.ADAM), "adam")
 
     def test_string_to_opt_type(self):
-        assert string_to_opt_type("adam") == EmbOptimType.ADAM
-        assert string_to_opt_type("none") == EmbOptimType.NONE
+        self.assertEqual(string_to_opt_type("adam"), EmbOptimType.ADAM)
+        self.assertEqual(string_to_opt_type("none"), EmbOptimType.NONE)
 
-        with pytest.raises(ValueError):
+        with self.assertRaises(ValueError):
             string_to_opt_type("invalid")
 
-
     def test_convert_optimizer_type(self):
-        assert convert_optimizer_type(EmbOptimType.ADAM) == OptimizerType.Adam
+        with patch("torch_rec_v2.distributes.optimizers.OptimizerType") as mocked_OptimizerType:
+            mocked_OptimizerType.Adam = Mock()
+            self.assertEqual(convert_optimizer_type(EmbOptimType.ADAM), mocked_OptimizerType.Adam)
 
-        with pytest.raises(ValueError):
-            convert_optimizer_type(EmbOptimType.NONE)
-
+            with self.assertRaises(ValueError):
+                convert_optimizer_type(EmbOptimType.NONE)
 
     def test_adam_optimizer_initialization(self):
         opt_args = OptimizerArgs(learning_rate=0.001, betas=[0.95, 0.995])
         optimizer = AdamDynamicEmbeddingOptimizerV2(opt_args)
 
-        assert optimizer.get_opt_args()["lr"] == 0.001
-        assert optimizer.get_opt_args()["betas"][0] == 0.95
-        assert optimizer.get_opt_args()["iters"] == 0
-        assert optimizer.get_state_dim(10) == 20
-
+        self.assertEqual(optimizer.get_opt_args()["lr"], 0.001)
+        self.assertEqual(optimizer.get_opt_args()["betas"][0], 0.95)
+        self.assertEqual(optimizer.get_opt_args()["iters"], 0)
+        self.assertEqual(optimizer.get_state_dim(10), 20)
 
     def test_adam_step_increment(self):
         optimizer = AdamDynamicEmbeddingOptimizerV2(OptimizerArgs())
-        assert optimizer.get_opt_args()["iters"] == 0
+        self.assertEqual(optimizer.get_opt_args()["iters"], 0)
         optimizer.step()
-        assert optimizer.get_opt_args()["iters"] == 1
+        self.assertEqual(optimizer.get_opt_args()["iters"], 1)
 
     def test_set_learning_rate(self):
         optimizer = AdamDynamicEmbeddingOptimizerV2(OptimizerArgs(learning_rate=0.01))
-        assert optimizer.get_opt_args()["lr"] == 0.01
+        self.assertEqual(optimizer.get_opt_args()["lr"], 0.01)
         optimizer.set_learning_rate(0.005)
-        assert optimizer.get_opt_args()["lr"] == 0.005
-
+        self.assertEqual(optimizer.get_opt_args()["lr"], 0.005)
 
     def test_set_opt_args(self):
         optimizer = AdamDynamicEmbeddingOptimizerV2(OptimizerArgs())
@@ -94,17 +96,17 @@ class TestOptimizers(unittest.TestCase):
         optimizer.set_opt_args(new_args)
         opt_args = optimizer.get_opt_args()
 
-        assert opt_args["lr"] == 0.02
-        assert opt_args["iters"] == 100
-        assert opt_args["betas"][0] == 0.8
-        assert opt_args["betas"][1] == 0.99
-        assert opt_args["eps"] == 1e-7
-        assert opt_args["weight_decay"] == 0.001
+        self.assertEqual(opt_args["lr"], 0.02)
+        self.assertEqual(opt_args["iters"], 100)
+        self.assertEqual(opt_args["betas"][0], 0.8)
+        self.assertEqual(opt_args["betas"][1], 0.99)
+        self.assertEqual(opt_args["eps"], 1e-7)
+        self.assertEqual(opt_args["weight_decay"], 0.001)
 
     def test_get_state_dim(self):
         emb_dim = 128
         optimizer = AdamDynamicEmbeddingOptimizerV2(OptimizerArgs())
-        assert optimizer.get_state_dim(emb_dim) == emb_dim * 2
+        self.assertEqual(optimizer.get_state_dim(emb_dim), emb_dim * 2)
 
     def test_fused_update_with_pointer_shape(self):
         optimizer = AdamDynamicEmbeddingOptimizerV2(OptimizerArgs())
@@ -112,19 +114,22 @@ class TestOptimizers(unittest.TestCase):
         emb_dim = 16
 
         grads = torch.randn(batch_size, emb_dim)
-        value_ptr = torch.tensor([i for i in range(batch_size)], dtype=torch.int64)  # 模拟指针
-        value_type = torch.float32  # 假设数据类型
-        with patch('torch_rec_v2.distributes.optimizers.adam_dynamic_emb_optimizer.dynamic_emb_adam_with_pointer') \
-                as mocked_dynamic_emb_adam_with_pointer:
-            mocked_dynamic_emb_adam_with_pointer.return_value = ()
+        value_ptr = torch.tensor([i for i in range(batch_size)], dtype=torch.int64)
+        value_type = torch.float32
+
+        # unittest 中使用 patch 装饰器或上下文管理器
+        with patch(
+                'torch_rec_v2.distributes.optimizers.adam_dynamic_emb_optimizer.dynamic_emb_adam_with_pointer') as mocked_func:
+            mocked_func.return_value = ()
             optimizer.fused_update_with_pointer(grads, value_ptr, value_type)
-            mocked_dynamic_emb_adam_with_pointer.assert_called_once()
+            mocked_func.assert_called_once()
 
     def test_initial_optim_states(self):
         initial_val = 0.5
         opt_args = OptimizerArgs(initial_accumulator_value=initial_val)
         optimizer = AdamDynamicEmbeddingOptimizerV2(opt_args)
-        assert optimizer.get_initial_optim_states() == initial_val
+        self.assertEqual(optimizer.get_initial_optim_states(), initial_val)
+
         new_initial = 0.1
         optimizer.set_initial_optim_states(new_initial)
-        assert optimizer.get_initial_optim_states() == new_initial
+        self.assertEqual(optimizer.get_initial_optim_states(), new_initial)
