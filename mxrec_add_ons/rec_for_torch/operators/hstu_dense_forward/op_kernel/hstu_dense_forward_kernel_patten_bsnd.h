@@ -597,13 +597,8 @@ public:
     {
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
-<<<<<<< HEAD
-        int64_t outOffset = outMidIndex * blockHeight * xDim3;
-        int64_t sOffset = midResultIdx * blockHeight * blockHeight * BASIC_BLOCKS_DISPACH_COUNT + delta * blockHeight * blockHeight;
-=======
         int64_t outOffset = outMidIndex * blockHeight * MAX_BLOCK_DIM;
-        int64_t sOffset = midResultIdx * blockHeight * blockHeight;
->>>>>>> upstream/hstu_poc
+        int64_t sOffset = midResultIdx * blockHeight * blockHeight * BASIC_BLOCKS_DISPACH_COUNT + delta * blockHeight * blockHeight;
 
         svMatmul.SetTensorA(attnScoreGt[sOffset]);
         svMatmul.SetTensorB(vGt[vOffset]);
