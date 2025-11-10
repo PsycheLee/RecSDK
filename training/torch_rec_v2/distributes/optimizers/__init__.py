@@ -14,13 +14,3 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-
-__all__ = ["OptimizerArgs", "EmbOptimType", "string_to_opt_type", "convert_optimizer_type",
-           "AdamDynamicEmbeddingOptimizerV2", "OptimizerType"]
-
-from torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer import OptimizerArgs
-from torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer import EmbOptimType
-from torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer import string_to_opt_type
-from torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer import convert_optimizer_type
-from torch_rec_v2.distributes.optimizers.adam_dynamic_emb_optimizer import AdamDynamicEmbeddingOptimizerV2
-from torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer import OptimizerType

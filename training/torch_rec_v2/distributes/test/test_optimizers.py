@@ -18,20 +18,19 @@
 import torch
 
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock, Mock
 
 import sys
 mock_dynamicemb = MagicMock()
 import sys
 sys.modules["dynamicemb_extensions"] = mock_dynamicemb
 
-from torch_rec_v2.distributes.optimizers import (
-    OptimizerArgs,
-    EmbOptimType,
-    string_to_opt_type,
-    convert_optimizer_type,
-    AdamDynamicEmbeddingOptimizerV2,
-)
+from torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer import OptimizerArgs
+from torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer import EmbOptimType
+from torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer import string_to_opt_type
+from torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer import convert_optimizer_type
+from torch_rec_v2.distributes.optimizers.adam_dynamic_emb_optimizer import AdamDynamicEmbeddingOptimizerV2
+from torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer import OptimizerType
 
 
 class TestOptimizers(unittest.TestCase):
@@ -55,7 +54,7 @@ class TestOptimizers(unittest.TestCase):
             string_to_opt_type("invalid")
 
     def test_convert_optimizer_type(self):
-        with patch("torch_rec_v2.distributes.optimizers.OptimizerType") as mocked_OptimizerType:
+        with patch("torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer.OptimizerType") as mocked_OptimizerType:
             mocked_OptimizerType.Adam = Mock()
             self.assertEqual(convert_optimizer_type(EmbOptimType.ADAM), mocked_OptimizerType.Adam)
 
@@ -117,7 +116,6 @@ class TestOptimizers(unittest.TestCase):
         value_ptr = torch.tensor([i for i in range(batch_size)], dtype=torch.int64)
         value_type = torch.float32
 
-        # unittest 中使用 patch 装饰器或上下文管理器
         with patch(
                 'torch_rec_v2.distributes.optimizers.adam_dynamic_emb_optimizer.dynamic_emb_adam_with_pointer') as mocked_func:
             mocked_func.return_value = ()

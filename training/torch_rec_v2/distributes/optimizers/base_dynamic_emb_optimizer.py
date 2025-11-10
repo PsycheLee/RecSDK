@@ -18,7 +18,8 @@
 import abc
 import copy
 import enum
-from typing import Any, Dict, Tuple
+from dataclasses import dataclass
+from typing import Any, Dict, Tuple, Optional
 
 import torch
 from dynamicemb_extensions import OptimizerType

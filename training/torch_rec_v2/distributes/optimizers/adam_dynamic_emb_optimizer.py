@@ -15,7 +15,7 @@
 # limitations under the License.
 # ==============================================================================
 
-from typing import Any, Dict
+from typing import Any, Dict, Tuple, Optional
 import torch
 from torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer import (
     BaseDynamicEmbeddingOptimizerV2,
@@ -60,7 +60,7 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
     ) -> None:
         lr = self._opt_args.learning_rate
         beta1 = self._opt_args.betas[0]
-        beta2 = self._opt_args.beta2s[1]
+        beta2 = self._opt_args.betas[1]
         weight_decay = self._opt_args.weight_decay
         eps = self._opt_args.eps
 
@@ -85,8 +85,7 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
             "opt_type": "adam",
             "lr": self._opt_args.learning_rate,
             "iters": self._iterations,
-            "beta1": self._opt_args.betas[0],
-            "beta2": self._opt_args.betas[1],
+            "betas": self._opt_args.betas,
             "eps": self._opt_args.eps,
             "weight_decay": self._opt_args.weight_decay,
         }
