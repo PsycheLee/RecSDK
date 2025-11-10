@@ -18,7 +18,7 @@ See the License for the specific language governing permissions and
 
 #include <unistd.h>
 #include <cstdint>
-#include <utility>
+
 #include "kernel_log.h"
 #include "kernel_operator.h"
 #include "lib/matmul_intf.h"
@@ -48,21 +48,11 @@ public:
         this->blockLen_ = blockLen;
     }
 
-    //返回块内位置
-    __aicore__ inline uint32_t Get(CausalMaskT maskType, uint32_t &askNum)
+    __aicore__ inline uint32_t Get(CausalMaskT maskType)
     {
         this->taskNum_ = (blockQCount_ == INIT_BLOCK_Q_COUNT) ? Get1st(maskType) : GetNext(maskType);
-        //AscendC::printf("blockQCount_:%d taskNum_:%d this->allocatedNum_:%d askNum:%d\n",blockQCount_,taskNum_,allocatedNum_,askNum);
-        if(this->taskNum_ - this->allocatedNum_ < askNum) {
-            askNum -= this->taskNum_ - this->allocatedNum_;
-            this->allocatedNum_ = 0;
-            blockQCount_++;
-        }
-        else {
-            this->allocatedNum_ += askNum;
-            askNum = 0;
-        }
-        return this->allocatedNum_;
+        blockQCount_++;
+        return this->taskNum_;
     }
 
     template <typename oType>
@@ -77,12 +67,9 @@ public:
         int64_t seqLenK = seqOffsetsKGt.GetValue(seqId + 1) - seqOffsetsKGt.GetValue(seqId);
         int64_t numCtx = numContextGt.GetValue(seqId);
         int64_t numTg = numTargetGt.GetValue(seqId);
+
         return SeqTask(seqLenQ, seqLenK, numCtx, numTg, blockLen);
     }
-
-    constexpr static uint32_t INIT_BLOCK_Q_COUNT = 0;
-    uint32_t blockQCount_ = INIT_BLOCK_Q_COUNT;
-    uint32_t allocatedNum_ = INIT_BLOCK_Q_COUNT;
 
 private:
     int64_t seqLenQ;
@@ -92,9 +79,9 @@ private:
     int64_t numTg_;
     int64_t blockLen_;
 
-    
+    constexpr static uint32_t INIT_BLOCK_Q_COUNT = 0;
     uint32_t taskNum_ = INIT_BLOCK_Q_COUNT;
-    
+    uint32_t blockQCount_ = INIT_BLOCK_Q_COUNT;
 
     __aicore__ inline uint32_t Get1st(CausalMaskT maskType)
     {
@@ -103,8 +90,7 @@ private:
             return taskNum;
         }
 
-        uint32_t taskNum = CeilDiv(seqLenK - seqLenQ, blockLen_) + 1;
-        
+        uint32_t taskNum = CeilDiv(seqLenK - seqLenQ, blockLen_);
         if (numCtx_ > 0) {
             // context mask特殊处理
             taskNum = CeilDiv(seqLenQ - numTg_, blockLen_);
@@ -117,13 +103,13 @@ private:
         if (maskType != CausalMaskT::MASK_TRIL) {
             return this->taskNum_;
         }
-        return  CeilDiv(seqLenK - seqLenQ, blockLen_) + blockQCount_ + 1;
+        if (blockQCount_ == INIT_BLOCK_Q_COUNT + 1) {
+            // 去除context mask的特殊处理，回到causal mask的正常逻辑
+            this->taskNum_ = CeilDiv(seqLenK - seqLenQ, blockLen_) + 1;
+        }
+        this->taskNum_++;
+        return this->taskNum_;
     }
-};
-
-struct TaskResult {
-    uint32_t assignedQBlocks;
-    uint32_t availableSpace;
 };
 
 template <typename oType>
@@ -154,7 +140,7 @@ public:
         this->bxn = batchSize * headNum;
     }
 
-    __aicore__ inline void Compute(int (&result)[4], int coreId)
+    __aicore__ inline void Compute(int (&result)[2], int coreId)
     {
         // 计算总任务量
         uint32_t totalTaskNum = 0;
@@ -168,73 +154,58 @@ public:
             int64_t DeltaQK = seqlenK - seqlenQ;
             bool isDeltaQK = DeltaQK % this->blockLen != 0;
 
-            uint32_t seqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqlenQ, numBlkQ, numBlkK, numCtx, numTg);//change
+            uint32_t seqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqlenQ, numBlkQ, numBlkK, numCtx, numTg);
             totalTaskNum += headNum * seqTaskNum;
 
             for (auto headId = 0; headId < headNum; headId++) {
                 blockNumber_[batchId * headNum + headId] = numBlkQ;
             }
         }
-
-
-        int64_t eachCoreTaskNumLimit = totalTaskNum / this->coreNum;
-        int64_t extraTaskNumLimit = totalTaskNum % this->coreNum;
-        AscendC::printf("total task:%d eachCoreTaskNumLimit:%d coreId:%d\n",totalTaskNum,eachCoreTaskNumLimit,coreId);
+        int64_t eachCoreTaskNumLimit = CeilDiv(totalTaskNum, this->coreNum);
 
         // 为指定核心分配任务
         uint32_t batchId = 0;
         uint32_t processedBlocks = 0;
-        uint32_t last = 0;
-
+        
         SeqTask seqTask = SeqTask::Create(batchId / headNum, seqOffsetsQGt, seqOffsetsKGt, numContextGt,
                                           numTargetGt, blockLen);
         for (int core = 0; core < coreId && batchId < bxn; core++) {
-            auto before = AssignQBlocksToCore(batchId, seqTask, eachCoreTaskNumLimit + (core < extraTaskNumLimit));
-            processedBlocks += before.assignedQBlocks;
-            last = before.availableSpace;
-            //AscendC::printf("core:%d processedBlocks:%d availableSpace:%d\n",core,processedBlocks,before.availableSpace);
+            processedBlocks += AssignQBlocksToCore(batchId, seqTask, eachCoreTaskNumLimit);
         }
         
         // 记录当前core的Q block范围
         result[0] = processedBlocks;
         
-        result[1] = last;
-        
         // 计算当前core的Q block范围
-        auto after = AssignQBlocksToCore(batchId, seqTask, eachCoreTaskNumLimit + (coreId < extraTaskNumLimit));
-        processedBlocks += after.assignedQBlocks;
-        result[2] = processedBlocks;
-        result[3] = after.availableSpace;
-        //AscendC::printf("core:%d processedBlocks:%d availableSpace:%d\n",coreId,processedBlocks,after.availableSpace);
+        processedBlocks += AssignQBlocksToCore(batchId, seqTask, eachCoreTaskNumLimit);
+        
+        result[1] = processedBlocks;
     }
 
 private:
-    __aicore__ inline TaskResult AssignQBlocksToCore(uint32_t& batchId, SeqTask& seqTask, uint32_t taskLimit)
+    __aicore__ inline uint32_t AssignQBlocksToCore(uint32_t& batchId, SeqTask& seqTask, uint32_t taskLimit)
     {
         // 如果没有更多Q block可分配，直接返回0
-        //AscendC::printf("starting blockQCount_:%d \n",seqTask.blockQCount_);
         if (blockNumber_[batchId] == 0) {
-            return TaskResult{0, 0};
+            return 0;
         }
+        
         uint32_t assignedQBlocks = 0;
-        uint32_t workload = taskLimit;
-        uint32_t availableSpace = 0;
-        uint32_t resTask = 0;
-        while (workload > 0 && batchId < bxn) {
-            //AscendC::printf("batchId:%d bxn:%d ", batchId, bxn);
-            resTask = seqTask.Get(maskType,workload);
-            if(resTask == 0) {
-                assignedQBlocks++;
-                blockNumber_[batchId]--;
-                if (blockNumber_[batchId] == 0) {
-                    batchId++;
-                    seqTask = SeqTask::Create(batchId / headNum, seqOffsetsQGt, seqOffsetsKGt, numContextGt,
-                                        numTargetGt, blockLen);
-                }
+        uint32_t workload = 0;
+        
+        while (workload < taskLimit && batchId < bxn) {
+            workload += seqTask.Get(maskType);
+            assignedQBlocks++;
+            blockNumber_[batchId]--;
+            
+            if (blockNumber_[batchId] == 0) {
+                // 移动到下一个batch
+                batchId++;
+                seqTask = SeqTask::Create(batchId / headNum, seqOffsetsQGt, seqOffsetsKGt, numContextGt,
+                                          numTargetGt, blockLen);
             }
         }
-        //AscendC::printf("assignedQBlocks:%d resTask:%d\n",assignedQBlocks, resTask);
-        return TaskResult{assignedQBlocks, resTask};
+        return assignedQBlocks;
     }
 
     __aicore__ inline uint32_t ComputeSeqTaskNum(bool isDeltaQK, int64_t seqlenQ, int64_t numBlkQ, int64_t numBlkK,
