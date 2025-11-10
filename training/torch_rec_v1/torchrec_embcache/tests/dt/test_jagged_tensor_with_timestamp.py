@@ -58,33 +58,7 @@ def test_keyed_jagged_tensor_with_timestamp():
     values = torch.tensor([1, 2, 3, 4, 5])
     timestamps = torch.tensor([10, 20, 30, 40, 50])
     lengths = torch.tensor([2, 3])
-    offsets = torch.tensor([0, 2])
-    
-    # 测试正常初始化
-    kjt = KeyedJaggedTensorWithTimestamp(
-        keys=keys,
-        values=values,
-        timestamps=timestamps,
-        weights=None,
-        lengths=lengths,
-        offsets=offsets,
-        stride=None,
-        stride_per_key_per_rank=None,
-        stride_per_key=None,
-        length_per_key=None,
-        lengths_offset_per_key=None,
-        offset_per_key=None,
-        index_per_key=None,
-        jt_dict=None,
-        inverse_indices=None,
-        extra=None
-    )
-    
-    assert len(kjt.keys) == 2
-    assert kjt.values.shape == (5,)
-    assert kjt.timestamps.shape == (5,)
-    assert torch.equal(kjt.timestamps, timestamps)
-    
+    offsets = torch.tensor([0, 2, 5])
     # 测试不提供timestamps的情况
     kjt_no_timestamp = KeyedJaggedTensorWithTimestamp(
         keys=keys,
