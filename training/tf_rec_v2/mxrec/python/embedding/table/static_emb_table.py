@@ -40,11 +40,13 @@ class StaticEmbTable(BaseEmbTable):
         return self._time_evictor
 
     def _create_hashtable(self) -> tf.Tensor:
+        # The load factor is used for the dynamic table and is currently not effective.
+        load_factor = 0.8
         table_handle = gen_npu_cpu_ops.init_embedding_hashmap_v2(
             table_id=self._table_id,
             bucket_size=self.slice_dev_vocab_size,
             embedding_dim=self.dim,
-            load_factor=self._load_factor,
+            load_factor=load_factor,
             dtype=self.value_dtype,
         )
         sampled_values = self._et_config.initializer(shape=[self.slice_dev_vocab_size, self.dim], dtype=tf.float32)

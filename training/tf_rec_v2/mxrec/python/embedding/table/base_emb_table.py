@@ -46,8 +46,6 @@ class BaseEmbTable(BaseEmbTableInterface):
     def __init__(self, et_config: EmbTableConfig):
         self._et_config = et_config
         self._table_id = BaseEmbTable._global_table_id
-        # The load factor is used for the dynamic table and is currently not effective.
-        self._load_factor = 0.8
         self._hashtable = None
         self._slice_dev_vocab_size = None
         self._emb_table_init()
