@@ -16,22 +16,18 @@
 #include "kernel_operator.h"
 #include "kernel_tiling/kernel_tiling.h"
 
-// 使用具名常量替换魔鬼数字
+
 constexpr uint32_t TABLE_MAX_NUM = 1024;
 constexpr uint32_t MES_LENGTH = 3;
-// 32字节是Ascend AI Core的基本处理单元大小
 constexpr uint32_t BASIC_PROCESS_UNIT_SIZE = 32;
-// 用于数据拷贝对齐计算
 constexpr uint32_t DATA_COPY_ALIGN_UNIT = 1;
 
-// 定义IndicesInfo结构体，提高indices_arr的可读性
 struct IndicesInfo {
     int32_t indicesStart;
     int32_t indicesEnd;
     int32_t weightsOffset;
 };
 
-// 定义InitParams结构体，封装Init函数的参数
 struct InitParams {
     GM_ADDR devWeights;
     GM_ADDR weightsGrad;
@@ -71,11 +67,6 @@ namespace AscendC {
 template <typename T> class DenseEmbeddingCodegenLookupFunctionGrad {
 public:
     __aicore__ inline DenseEmbeddingCodegenLookupFunctionGrad() {}
-    /**
-     * @brief 初始化算子参数
-     * 
-     * @param params 初始化参数结构体
-     */
     __aicore__ inline void Init(const InitParams& params)
     {
         this->blockIdx = GetBlockIdx();
@@ -191,7 +182,6 @@ public:
         
         for (int32_t j = 0; j < this->weightsOffsetsLength; j++) {
             int32_t indicesStart = this->indicesCoreOffset + progress * this->tileLength;
-            // 使用GlobalTensor的GetValue直接取值，避免先拷贝到UB再取值
             int32_t offsetsStart = offsetsLocal.GetValue(j * this->batchSize);
             int32_t offsetsEnd = offsetsLocal.GetValue((j + 1) * this->batchSize);
             
@@ -282,7 +272,6 @@ public:
         const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::GlobalTensor<float32_t> &src_tensor,
         AscendC::LocalTensor<float32_t> &dst_tensor, float32_t pad_val = 0)
     {
-        // 使用具名常量替换魔鬼数字
         constexpr uint32_t elems_per_block = BASIC_PROCESS_UNIT_SIZE / sizeof(float32_t);
 
         if ((cols % elems_per_block == 0) && (src_offset % elems_per_block == 0) &&
@@ -314,7 +303,6 @@ public:
         const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::LocalTensor<float32_t> &src_tensor,
         const AscendC::GlobalTensor<float32_t> &dst_tensor)
     {
-        // 使用具名常量替换魔鬼数字
         constexpr uint32_t aligned_block = BASIC_PROCESS_UNIT_SIZE / sizeof(float32_t);
 
         if ((cols % aligned_block == 0) && (src_offset % aligned_block == 0) && (dst_offset % aligned_block == 0)) {
@@ -379,8 +367,6 @@ extern "C" __global__ __aicore__ void dense_embedding_codegen_lookup_function_gr
     GM_ADDR vbe_B_offsets_rank_per_feature, GM_ADDR out, GM_ADDR workspace, GM_ADDR tiling)
 {
     GET_TILING_DATA(tiling_data, tiling);
-    // User kernel implementation
-    GM_ADDR usrWorkspace = GetUserWorkspace(workspace);
     DenseEmbeddingCodegenLookupFunctionGrad<DTYPE_INDICES> op;
     InitParams params;
     params.devWeights = dev_weights;
