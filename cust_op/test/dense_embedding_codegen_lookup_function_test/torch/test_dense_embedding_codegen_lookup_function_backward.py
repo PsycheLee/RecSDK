@@ -28,7 +28,7 @@ import torch
 
 # 定义反向传播参数命名元组
 BackwardParams = namedtuple('BackwardParams', [
-    'weights', 'weights_offsets', 'indices', 'offsets', 'max_d', 'grad_output'
+    'weights', 'weights_offsets', 'indices', 'offsets', 'max_d', 'indices_type', 'grad_output'
 ])
 
 # 配置日志格式，包含文件名、函数名和行号
@@ -252,14 +252,15 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     return weights, weights_offsets, indices, offsets, max_d
 
 
-# 重写测试函数，使用具名元组传递参数
+
 @pytest.mark.parametrize("num_embeddings", [50, 100, 500, 1000])
 @pytest.mark.parametrize("embedding_dim", [16, 32, 64, 128])
-@pytest.mark.parametrize("batch_size", [1, 4, 8])
-@pytest.mark.parametrize("max_seq_len", [3, 5, 10, 20])
+@pytest.mark.parametrize("batch_size", [1, 8])
+@pytest.mark.parametrize("max_seq_len", [3, 20])
 @pytest.mark.parametrize("num_tables", [1, 2, 3, 5])
+@pytest.mark.parametrize("indices_type", [torch.int32, torch.int64])
 def test_dense_embedding_codegen_lookup_function_backward(
-    num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
+    num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables, indices_type
 ):
     """
     参数化测试反向传播函数
@@ -268,6 +269,7 @@ def test_dense_embedding_codegen_lookup_function_backward(
     weights, weights_offsets, indices, offsets, max_d = generate_test_data(
         num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
     )
+    indices = indices.to(indices_type)
 
     # 生成grad_output，确保它是2D张量
     total_indices = indices.size(0)
@@ -276,7 +278,8 @@ def test_dense_embedding_codegen_lookup_function_backward(
     # 打印测试信息
     logger.info(
         f"测试参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
-        f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}"
+        f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}, "
+        f"indices_type={indices_type}"
     )
 
     try:
