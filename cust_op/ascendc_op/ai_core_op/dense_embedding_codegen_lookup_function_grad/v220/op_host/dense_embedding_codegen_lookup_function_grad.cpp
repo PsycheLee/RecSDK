@@ -331,7 +331,6 @@ public:
 
         this->AICore().SetTiling(optiling::TilingFunc);
         this->AICore().AddConfig("ascend910b");
-        // 添加对ascend910_93的支持
         this->AICore().AddConfig("ascend910_93");
     }
 };
