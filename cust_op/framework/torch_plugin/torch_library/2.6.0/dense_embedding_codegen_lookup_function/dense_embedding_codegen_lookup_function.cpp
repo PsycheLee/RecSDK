@@ -22,10 +22,9 @@ using torch::autograd::Function;
 using tensor_list = std::vector<at::Tensor>;
 using namespace at;
 
-// 使用constexpr定义编译时常量
+
 constexpr int32_t MAX_WEIGHTS_OFFSETS_SIZE = 1024;
 
-// 公共验证函数，用于验证正向和反向算子的输入参数
 void validate_common_inputs(
     const at::Tensor &devWeights,
     const at::Tensor &weightsOffsets,
@@ -62,7 +61,6 @@ void validate_common_inputs(
         "weightsOffsets size must be less than or equal to 1024 to prevent array overflow"); // 添加数组越界检查
     TORCH_CHECK(offsets.size(0) > 0, "offsets size must be greater than 0");
 
-    // 检查设备一致性 - 使用check_tensor_npu_device函数
     check_tensor_npu_device(
         {devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets},
         {"devWeights", "weightsOffsets", "dOffsets", "hashSizeCumsum", "indices", "offsets"});
@@ -78,7 +76,6 @@ void validate_dense_embedding_codegen_lookup_function_inputs(
     const c10::optional<at::Tensor> &indiceWeights,
     const c10::optional<at::Tensor> &featureRequiresGrad)
 {
-    // 调用公共验证函数
     validate_common_inputs(devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets);
 
     // 正向算子特有验证
@@ -107,7 +104,6 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
     const at::Tensor &indices,
     const at::Tensor &offsets)
 {
-    // 调用公共验证函数
     validate_common_inputs(devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets);
 
     // 反向算子特有验证
@@ -123,7 +119,9 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
         "hashSizeCumsum must be int or long type");
 
     TORCH_CHECK(weightsGrad.size(0) > 0, "weightsGrad size must be greater than 0");
-    TORCH_CHECK(devWeights.device() == weightsGrad.device(), "weightsGrad device mismatch");
+    check_tensor_npu_device(
+        {weightsGrad, devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets},
+        {"weightsGrad", "devWeights", "weightsOffsets", "dOffsets", "hashSizeCumsum", "indices", "offsets"});
 
     // 检查offsets的最后一个元素是否与indices的大小匹配
     auto offsets_last = offsets[-1].item<int64_t>();
@@ -180,7 +178,6 @@ at::Tensor dense_embedding_codegen_lookup_function_impl_npu(
     return out;
 }
 
-// 为NPU设备注册反向实现
 std::vector<at::Tensor> dense_embedding_codegen_lookup_function_grad_impl_npu(
     const at::Tensor &devWeights,
     const at::Tensor &weightsGrad,
@@ -203,7 +200,6 @@ std::vector<at::Tensor> dense_embedding_codegen_lookup_function_grad_impl_npu(
     const int64_t maxBFeatureRank,
     const int64_t vbeOutputSize)
 {
-    // 输入参数校验
     validate_dense_embedding_codegen_lookup_function_grad_inputs(
         devWeights, weightsGrad, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets);
 

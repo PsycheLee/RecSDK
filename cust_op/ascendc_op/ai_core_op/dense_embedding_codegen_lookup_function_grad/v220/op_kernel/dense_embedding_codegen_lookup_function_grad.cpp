@@ -1,13 +1,10 @@
 #include "kernel_operator.h"
 #include "kernel_tiling/kernel_tiling.h"
 
-// 使用具名常量替换魔鬼数字
-constexpr uint32_t TABLE_MAX_NUM = 1024;
-constexpr uint32_t MES_LENGTH = 3;
-// 32字节是Ascend AI Core的基本处理单元大小
-constexpr uint32_t BASIC_PROCESS_UNIT_SIZE = 32;
-// 用于数据拷贝对齐计算
-constexpr uint32_t DATA_COPY_ALIGN_UNIT = 1;
+constexpr int32_t TABLE_MAX_NUM = 1024;
+constexpr int32_t MES_LENGTH = 3;
+constexpr int32_t BASIC_PROCESS_UNIT_SIZE = 32;
+constexpr int32_t DATA_COPY_ALIGN_UNIT = 1;
 
 using namespace AscendC;
 

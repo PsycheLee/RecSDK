@@ -123,7 +123,6 @@ private:
     __aicore__ inline void Compute(int32_t progress, int32_t length, LocalTensor<T> weightsOffsetsLocal,
         LocalTensor<T> offsetsLocal)
     {
-        // 添加边界检查防止数组越界
         if (this->weightsOffsetsLength > TABLE_MAX_NUM) {
             return;
         }
@@ -131,11 +130,9 @@ private:
         int indices_arr[TABLE_MAX_NUM][MES_LENGTH] = {0};
         for (int32_t j = 0; j < this->weightsOffsetsLength; j++) {
             int32_t indicesStart = this->indicesCoreOffset + progress * this->tileLength;
-            // 使用GlobalTensor的GetValue直接取值，避免先拷贝到UB再取值
             int32_t offsetsStart = offsetsLocal.GetValue(j * this->batchSize);
             int32_t offsetsEnd = offsetsLocal.GetValue((j + 1) * this->batchSize);
             
-            // 检查除零风险
             if (this->embedDimLength == 0) {
                 return;
             }
@@ -153,7 +150,6 @@ private:
                     indices_arr[j][2] = weightsOffsetsValue;
                     j = j + 1;
                     
-                    // 添加边界检查防止数组越界
                     if (j >= this->weightsOffsetsLength) {
                         break;
                     }
@@ -168,14 +164,12 @@ private:
                         indices_arr[j][2] = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
                         j = j + 1;
                         
-                        // 添加边界检查防止数组越界
                         if (j >= this->weightsOffsetsLength) {
                             break;
                         }
                         
                         offsetsValue = offsetsLocal.GetValue((j + 1) * this->batchSize);
                     }
-                    // 添加边界检查防止数组越界
                     if (j < TABLE_MAX_NUM) {
                         indices_arr[j][0] = indices_arr[j - 1][1];
                         indices_arr[j][1] = length;
@@ -197,7 +191,6 @@ private:
             int32_t weightsOffset = indices_arr[i][2];
             if (indicesEnd != 0) {
                 for (int32_t j = indicesStart; j < indicesEnd; j++) {
-                    // 直接从GlobalTensor获取值，避免先拷贝到UB再取值
                     int32_t indicesNum = indicesLocal.GetValue(j) + weightsOffset;
                     LocalTensor<float32_t> devWeightsLocal = inQueueDevWeights.AllocTensor<float32_t>();
                     gm2ub_datacopy_aligned(1, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength,
@@ -227,7 +220,6 @@ private:
         const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::GlobalTensor<float32_t> &src_tensor,
         AscendC::LocalTensor<float32_t> &dst_tensor, float32_t pad_val = 0)
     {
-        // 使用具名常量替换魔鬼数字
         constexpr uint32_t elems_per_block = BASIC_PROCESS_UNIT_SIZE / sizeof(float32_t);
 
         if ((cols % elems_per_block == 0) && (src_offset % elems_per_block == 0) &&
@@ -259,7 +251,6 @@ private:
         const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::LocalTensor<float32_t> &src_tensor,
         const AscendC::GlobalTensor<float32_t> &dst_tensor)
     {
-        // 使用具名常量替换魔鬼数字
         constexpr uint32_t aligned_block = BASIC_PROCESS_UNIT_SIZE / sizeof(float32_t);
 
         if ((cols % aligned_block == 0) && (src_offset % aligned_block == 0) &&
