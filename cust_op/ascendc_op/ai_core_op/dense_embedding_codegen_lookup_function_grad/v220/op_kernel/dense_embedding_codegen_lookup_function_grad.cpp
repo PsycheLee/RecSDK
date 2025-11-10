@@ -101,7 +101,7 @@ public:
         pipe.InitBuffer(outQueue, 1, this->alignedEmbedDimLength * sizeof(float32_t));
     }
 
-    __aicore__ inline void Process(GM_ADDR out)
+    __aicore__ inline void Process()
     {
         LocalTensor<T> weightsOffsetsLocal = inQueueWeightsOffset.AllocTensor<T>();
         DataCopy(weightsOffsetsLocal, weightsOffsetsGlobal,
@@ -331,28 +331,15 @@ extern "C" __global__ __aicore__ void dense_embedding_codegen_lookup_function_gr
 {
     GET_TILING_DATA(tiling_data, tiling);
     // User kernel implementation
-    GM_ADDR usrWorkspace = GetUserWorkspace(workspace);
-    if (TILING_KEY_IS(0)) {
-        DenseEmbeddingCodegenLookupFunctionGrad<int64_t> op;
-        op.Init(dev_weights, weights_grad, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
-            indice_weights, B_offset, vbe_output_offsets_feature_rank, vbe_B_offsets_rank_per_feature, out, workspace,
-            tiling_data.formerCoreNum, tiling_data.formerCoreLength, tiling_data.formerTileNum,
-            tiling_data.formerTileLength, tiling_data.formerLastTileLength, tiling_data.tailCoreNum,
-            tiling_data.tailCoreLength, tiling_data.tailTileNum, tiling_data.tailTileLength,
-            tiling_data.tailLastTileLength, tiling_data.weightsOffsetsLength, tiling_data.batchSize,
-            tiling_data.embedDimLength, tiling_data.indicesAllLength, tiling_data.devWeightsLength,
-            tiling_data.alignedEmbedDimLength);
-        op.Process(out);
-    } else if (TILING_KEY_IS(1)) {
-        DenseEmbeddingCodegenLookupFunctionGrad<int32_t> op;
-        op.Init(dev_weights, weights_grad, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
-            indice_weights, B_offset, vbe_output_offsets_feature_rank, vbe_B_offsets_rank_per_feature, out, workspace,
-            tiling_data.formerCoreNum, tiling_data.formerCoreLength, tiling_data.formerTileNum,
-            tiling_data.formerTileLength, tiling_data.formerLastTileLength, tiling_data.tailCoreNum,
-            tiling_data.tailCoreLength, tiling_data.tailTileNum, tiling_data.tailTileLength,
-            tiling_data.tailLastTileLength, tiling_data.weightsOffsetsLength, tiling_data.batchSize,
-            tiling_data.embedDimLength, tiling_data.indicesAllLength, tiling_data.devWeightsLength,
-            tiling_data.alignedEmbedDimLength);
-        op.Process(out);
-    }
+    DenseEmbeddingCodegenLookupFunctionGrad<DTYPE_INDICES> op;
+    op.Init(dev_weights, weights_grad, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
+        indice_weights, B_offset, vbe_output_offsets_feature_rank, vbe_B_offsets_rank_per_feature, out, workspace,
+        tiling_data.formerCoreNum, tiling_data.formerCoreLength, tiling_data.formerTileNum,
+        tiling_data.formerTileLength, tiling_data.formerLastTileLength, tiling_data.tailCoreNum,
+        tiling_data.tailCoreLength, tiling_data.tailTileNum, tiling_data.tailTileLength,
+        tiling_data.tailLastTileLength, tiling_data.weightsOffsetsLength, tiling_data.batchSize,
+        tiling_data.embedDimLength, tiling_data.indicesAllLength, tiling_data.devWeightsLength,
+        tiling_data.alignedEmbedDimLength);
+    op.Process();
+
 }
