@@ -48,7 +48,7 @@ class HybridCommonArgs(NamedTuple):
     use_homogeneous_placements: bool
     table_offsets: torch.Tensor
     grad_accumulate: List[torch.Tensor]
-    grad_accumulate_offset: Optional[torch.Tensor]
+    grad_accumulate_offsets: Optional[torch.Tensor]
     use_optimize: bool
 
 
@@ -84,7 +84,7 @@ class HybridCommonArgsAggregation(NamedTuple):
     use_homogeneous_placements: bool
     table_offsets: torch.Tensor
     grad_accumulate: List[torch.Tensor]
-    grad_accumulate_offset: Optional[torch.Tensor]
+    grad_accumulate_offsets: Optional[torch.Tensor]
     use_optimize: bool
     table_offsets_multi: torch.Tensor
     indices_multi_step: torch.Tensor
