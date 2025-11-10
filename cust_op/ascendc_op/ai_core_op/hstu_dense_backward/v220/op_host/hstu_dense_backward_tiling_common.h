@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -22,7 +22,7 @@ See the License for the specific language governing permissions and
 
 #include "register/tilingdata_base.h"
 #include "tiling/tiling_api.h"
-#include "ops_log.h"
+#include "../../../common/ops_log.h"
 
 constexpr int MAX_BATCH_SIZE = 2048;
 constexpr int MAX_SEQ_LENS = 20480;
@@ -51,6 +51,8 @@ constexpr int BLOCK_256 = 256;
 
 constexpr int VCORE_NUM_IN_ONE_AIC = 2;
 
+constexpr int L1_BUFFER_SIZE = 512 * 1024;  // 512K
+
 enum class InputLayout { NORMAL = 0, JAGGED = 1 };
 enum class MaskType { MASK_TRIL = 0, MASK_TRIU = 1, MASK_NONE = 2, MASK_CUSTOM = 3 };
 
@@ -61,8 +63,38 @@ constexpr int INDEX_2 = 2;
 constexpr int INDEX_3 = 3;
 constexpr int INDEX_4 = 4;
 constexpr int INDEX_5 = 5;
+constexpr int INDEX_6 = 6;
+constexpr int INDEX_7 = 7;
 } // namespace INDEX_T
 
+namespace INPUT_INDEX_T {
+constexpr int GRAD_INDEX = 0;
+constexpr int Q_INDEX = 1;
+constexpr int K_INDEX = 2;
+constexpr int V_INDEX = 3;
+constexpr int MASK_INDEX = 4;
+constexpr int ATTN_BIAS_INDEX = 5;
+constexpr int SEQ_OFFSET_INDEX = 6;
+constexpr int NUM_CONTEXT_INDEX = 7;
+constexpr int NUM_TARGET_INDEX = 8;
+} // namespace INPUT_INDEX_T
+
+namespace OUTPUT_INDEX_T {
+constexpr int Q_GRAD_INDEX = 0;
+constexpr int K_GRAD_INDEX = 1;
+constexpr int V_GRAD_INDEX = 2;
+constexpr int ATTN_BIAS_GRAD_INDEX = 3;
+} // namespace OUTPUT_INDEX_T
+
+
+namespace ATTR_INDEX_T {
+constexpr int LAYOUT_INDEX = 0;
+constexpr int MASK_TYPE_INDEX = 1;
+constexpr int MAX_SEQ_LEN_INDEX = 2;
+constexpr int SILU_SCALE_INDEX = 3;
+constexpr int TARGET_GROUP_SIZE_INDEX = 4;
+constexpr int REAL_ALPHA_INDEX = 5;
+} // namespace ATTR_INDEX_T
 
 struct ShapeRange {
 public:
