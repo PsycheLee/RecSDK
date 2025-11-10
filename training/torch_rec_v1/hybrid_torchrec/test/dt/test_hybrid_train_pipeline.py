@@ -12,7 +12,6 @@ import unittest
 from unittest.mock import patch, MagicMock
 import pytest
 import torch
-sys.modules['torch_npu'] = MagicMock
 
 from torch.utils.data import DataLoader
 from torch.optim import Adagrad, Adam, SGD
@@ -91,6 +90,7 @@ class TestHybridTrainPipelineSparseDist(unittest.TestCase):
             num_workers=1,
         )
     
+    @patch("torch_npu", MagicMock)
     def test_pipeline_with_invalid_device(self):
         with pytest.raises(ValueError):
             pipe = HybridTrainPipelineSparseDist(
@@ -100,6 +100,7 @@ class TestHybridTrainPipelineSparseDist(unittest.TestCase):
                 return_loss=True    
             )
     
+    @patch("torch_npu", MagicMock)
     def test_pipeline_with_invalid_pipe_n_batch(self):
         with pytest.raises(ValueError):
             pipe = HybridTrainPipelineSparseDist(
@@ -110,6 +111,7 @@ class TestHybridTrainPipelineSparseDist(unittest.TestCase):
                 return_loss=True
             )
 
+    @patch("torch_npu", MagicMock)
     def test_pipeline_with_invalid_model(self):
         with pytest.raises(TypeError):
             pipe = HybridTrainPipelineSparseDist(
@@ -120,6 +122,7 @@ class TestHybridTrainPipelineSparseDist(unittest.TestCase):
                 return_loss=True
             )
 
+    @patch("torch_npu", MagicMock)
     @patch("torchrec.distributed.planner.ParameterConstraints.__post_init__", return_value=None)
     @patch("torchrec.tensor_types.check", return_value=None)
     @patch("torchrec.distributed.model_parallel.check", return_value=None)
@@ -172,6 +175,7 @@ class TestHybridTrainPipelineSparseDist(unittest.TestCase):
         pipe._fill_pipeline(iter_)
         assert pipe._contexts[0][0].batch is not None
 
+    @patch("torch_npu", MagicMock)
     def test_hybrid_train_pipeline_context(self):
         iter_ = iter(self.data_loader)
         batch = next(iter_, None)
