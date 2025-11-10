@@ -28,7 +28,6 @@ constexpr int64_t FLOAT32_BYTES = 4;
 constexpr int32_t DATA_COPY_PAD_MAX_LEN = 4064;
 constexpr int32_t RESERVED_UB_SIZE = 2048;
 constexpr int32_t BASIC_PROCESS_UNIT_SIZE = 32;
-constexpr int32_t MAX_TABLE_NUM = 1024;
 
 constexpr int32_t DEV_WEIGHTS_INDEX = 0;
 constexpr int32_t WEIGHTS_OFFSETS_INDEX = 1;
