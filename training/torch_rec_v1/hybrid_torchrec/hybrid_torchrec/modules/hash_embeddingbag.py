@@ -98,7 +98,7 @@ def _check_name_format(name: str, field_name: str = "name") -> None:
             f"underscore and dots, but is '{name}'"
         )
 
- def check_embedding_config_valid(config):
+def check_embedding_config_valid(config):
     check(config.need_pos is False, "the attribute 'need_pos' of embedding config only support False value.")
     if config.embedding_dim % EMBEDDINGS_DIM_ALIGNMENT != 0:
         raise ValueError(
