@@ -921,6 +921,7 @@ std::unordered_map<std::string, std::unordered_map<int64_t, std::vector<float>>>
 
 void EmbcacheManager::SetEvalMode(bool newKeyReturn0)
 {
+    LOG(INFO) << "SetEvalMode, newKeyReturn0:" << newKeyReturn0;
     newKeyReturn0_ = newKeyReturn0;
     evalMode_ = true;
 }
