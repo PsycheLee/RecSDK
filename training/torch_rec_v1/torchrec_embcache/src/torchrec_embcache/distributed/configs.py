@@ -24,7 +24,7 @@ from hybrid_torchrec.constants import (
     MAX_WORLD_SIZE,
     MAX_BATCH_SIZE
 )
-from hybrid_torchrec.hybrid_torchrec.modules.hash_embeddingbag import check_embedding_config_valid
+from hybrid_torchrec.modules.hash_embeddingbag import check_embedding_config_valid
 
 
 _DEFAULT_ADMIT_THRESHOLD: int = -1
