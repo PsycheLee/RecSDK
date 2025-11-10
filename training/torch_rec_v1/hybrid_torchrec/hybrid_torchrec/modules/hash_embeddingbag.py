@@ -7,6 +7,7 @@
 # LICENSE file in the root directory of this source tree.
 from dataclasses import dataclass
 from enum import Enum
+import re
 from typing import Dict, List, Optional, Tuple, Union
 
 import torch
