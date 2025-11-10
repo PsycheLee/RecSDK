@@ -29,13 +29,6 @@ struct IndicesInfo {
     int32_t indicesStart;
     int32_t indicesEnd;
     int32_t weightsOffset;
-    
-    // 构造函数
-    IndicesInfo() : indicesStart(0), indicesEnd(0), weightsOffset(0) {}
-    
-    // 带参数的构造函数
-    IndicesInfo(int32_t start, int32_t end, int32_t offset) 
-        : indicesStart(start), indicesEnd(end), weightsOffset(offset) {}
 };
 
 // 定义InitParams结构体，封装Init函数的参数
