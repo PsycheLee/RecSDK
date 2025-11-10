@@ -28,7 +28,7 @@ import torch
 
 # 定义反向传播参数命名元组
 BackwardParams = namedtuple('BackwardParams', [
-    'weights', 'weights_offsets', 'indices', 'offsets', 'max_d', 'indices_type', 'grad_output'
+    'weights', 'weights_offsets', 'indices', 'offsets', 'max_d', 'grad_output'
 ])
 
 # 配置日志格式，包含文件名、函数名和行号
