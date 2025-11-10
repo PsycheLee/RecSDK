@@ -123,7 +123,7 @@ def install_depend(config: dict, taget_dir: Path) -> bool:
             )
         if config.get("extra_cmd"):
             cmds = config.get("extra_cmd")
-            for cmd in cmds:      
+            for cmd in cmds:
                 logger.info(f"Executing extra command: {cmd}")
                 subprocess.run(cmd.split(" "), cwd=str(taget_dir), check=True)
     except subprocess.CalledProcessError as e:
