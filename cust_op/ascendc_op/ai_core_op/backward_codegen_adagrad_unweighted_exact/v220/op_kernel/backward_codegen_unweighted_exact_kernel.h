@@ -53,7 +53,7 @@ struct Args {
     GM_ADDR uniqueHashSize;
     GM_ADDR uniqueInverse;
     GM_ADDR indiceSizeCumsum;
-    GM_ADDR table_indices_offsets;
+    // GM_ADDR table_indices_offsets;
 
     GM_ADDR out;
     GM_ADDR momentum1DevOut;
