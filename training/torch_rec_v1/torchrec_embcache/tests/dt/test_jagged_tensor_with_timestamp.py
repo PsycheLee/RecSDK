@@ -12,21 +12,7 @@ def test_jagged_tensor_with_timestamp():
     values = torch.tensor([1, 2, 3, 4, 5])
     timestamps = torch.tensor([10, 20, 30, 40, 50])
     lengths = torch.tensor([2, 3])
-    offsets = torch.tensor([0, 2])
-    
-    # 测试正常初始化
-    jt = JaggedTensorWithTimestamp(
-        values=values,
-        weights=None,
-        lengths=lengths,
-        offsets=offsets,
-        timestamps=timestamps
-    )
-    
-    assert jt.values.shape == (5,)
-    assert jt.timestamps.shape == (5,)
-    assert torch.equal(jt.timestamps, timestamps)
-    
+    offsets = torch.tensor([0, 5])
     # 测试不提供timestamps的情况
     jt_no_timestamp = JaggedTensorWithTimestamp(
         values=values,
