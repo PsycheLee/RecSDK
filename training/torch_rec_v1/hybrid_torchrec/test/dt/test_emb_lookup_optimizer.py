@@ -83,7 +83,8 @@ class TestHybridOps(unittest.TestCase):
             vbe_metadata=self.vbe_metadata,
             is_experimental=False,
             use_uniq_cache_locations_bwd=False,
-            use_homogeneous_placements=True
+            use_homogeneous_placements=True,
+            learning_rate=0.02
         )
 
     def create_optimizer_args(self):
