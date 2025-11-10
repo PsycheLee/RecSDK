@@ -159,7 +159,7 @@ def check_embedding_config(config: EmbeddingConfig):
     for name in config.feature_names:
         check_name_format(name, "feature_names")
 
-    if data_type != DataType.FP32:
+    if config.data_type != DataType.FP32:
         raise ValueError(f"The data _type should be DataType.FP32, but is {data_type}")
 
     if config.num_embeddings < 1 or config.num_embeddings > MAX_NUM_EMBEDDINGS:
