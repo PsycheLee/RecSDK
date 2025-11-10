@@ -76,7 +76,6 @@ struct JaggedTaskArgs {
     int64_t pageNum = 0;          // 该基本块存在kvcache中的page个数
 };
 
-<<<<<<< HEAD
 struct JaggedTaskArgsList {
     uint32_t num = 0;
     JaggedTaskArgs elements[BASIC_BLOCKS_DISPACH_COUNT];
@@ -100,12 +99,8 @@ struct JaggedTaskArgsList {
     }
 };
 
-template <typename qType, typename oType>
-class HstuDenseForwardJaggedKernel : public HstuDenseForwardKernelPattenBsnd<qType> {
-=======
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
 class HstuDenseForwardJaggedKernel : public HstuDenseForwardKernelPattenBsnd<qType, enableBias, isQkUseUb, maskType> {
->>>>>>> upstream/hstu_poc
 public:
     __aicore__ inline HstuDenseForwardJaggedKernel() {}
 
@@ -229,10 +224,10 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     uint32_t prePreTaskId = 0;
     uint32_t nextTaskId = 0;
     uint32_t nblk = 0;
-    uint32_t flag = 0;
-    JaggedTaskArgs temp;
 
     this->AllocQkUbTensor();
+    uint32_t flag = 0;
+    JaggedTaskArgs temp;
 
     for (auto blkId = sBlkId; blkId < eBlkId; blkId++) {
         auto kSeqNum = computeTaskInfo[taskId % COMPUTE_PIPE_NUM][0].kSeqNum;
@@ -261,8 +256,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                 isDeltaQK
             };
             // 在下三角下跳过运算
-<<<<<<< HEAD
-            if (maskinfo.NoComputation(this->maskType)) {
+            if (maskinfo.NoComputation(maskType)) {
                 if(flag) {
                     // matmul qk
                     this->ComputeQkMatmul(currentTaskId);
@@ -290,9 +284,6 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                     computeTaskInfo[nextTaskId].num=0;
                     taskId++;
                 }
-=======
-            if (maskinfo.NoComputation(maskType)) {
->>>>>>> upstream/hstu_poc
                 break;
             }
             currentTaskId = taskId % COMPUTE_PIPE_NUM;
