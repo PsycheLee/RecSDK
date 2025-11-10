@@ -155,7 +155,7 @@ at::Tensor dense_embedding_codegen_lookup_function_impl_npu(
 {
     // 输入参数校验
     validate_dense_embedding_codegen_lookup_function_inputs(
-        devWeights, weightsOffsets, dOffsets, hashSizeCumsum, 
+        devWeights, weightsOffsets, dOffsets, hashSizeCumsum,
         indices, offsets, indiceWeightsOptional, featureRequiresGrad);
 
     auto devWeightsCon = devWeights.contiguous();
