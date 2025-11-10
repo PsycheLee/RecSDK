@@ -178,7 +178,7 @@ class TestEmbCacheEmbeddingBagCollection:
                 multi_hot_sizes=["str type"],  # multi_hot_sizes类型不支持
                 is_weighted=False,
             )
-        with pytest.raises(ValueError, match=f"{MAX_WORLD_SIZE}"):
+        with pytest.raises(ValueError, match=f"{MAX_WORLD_SIZE + 1}"):
             _ = EmbCacheEmbeddingBagCollection(
                 tables=_create_table_configs(1),
                 world_size=MAX_WORLD_SIZE + 1,   # 超出阈值
