@@ -51,7 +51,14 @@ bool TilingPolicyNormal::TilingShape(gert::TilingContext* context, optiling::Hst
 
 bool TilingPolicyNormal::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
-    context->SetTilingKey(NORMAL_TILING_KEY);
+    uint32_t typeTilingKey = NORMAL_TILING_KEY & 0x3;
+    bool isQkUseUb = false;    // A2/A3默认为false，在A5上可以选择qk结果是否使用ub，通过(tiling.get_blockHeight() == BLOCK_HEIGHT)判断
+    bool enableBias = tiling.get_enableBias();
+    uint32_t maskType = tiling.get_maskType();
+    uint32_t maskedType = maskType & 0x3;
+    // 组合tiling key：
+    auto key = (maskedType << 4) | (enableBias << 3) | (isQkUseUb << 2) | typeTilingKey;
+    context->SetTilingKey(key);
     return true;
 }
 }  // namespace HstuDenseForward
