@@ -24,18 +24,52 @@ constexpr uint32_t BASIC_PROCESS_UNIT_SIZE = 32;
 // 用于数据拷贝对齐计算
 constexpr uint32_t DATA_COPY_ALIGN_UNIT = 1;
 
-// 定义Indicesindex结构体，提高indicesArr的可读性
-struct Indicesindex {
+// 定义IndicesInfo结构体，提高indices_arr的可读性
+struct IndicesInfo {
     int32_t indicesStart;
     int32_t indicesEnd;
     int32_t weightsOffset;
     
     // 构造函数
-    Indicesindex() : indicesStart(0), indicesEnd(0), weightsOffset(0) {}
+    IndicesInfo() : indicesStart(0), indicesEnd(0), weightsOffset(0) {}
     
     // 带参数的构造函数
-    Indicesindex(int32_t start, int32_t end, int32_t offset) 
+    IndicesInfo(int32_t start, int32_t end, int32_t offset) 
         : indicesStart(start), indicesEnd(end), weightsOffset(offset) {}
+};
+
+// 定义InitParams结构体，封装Init函数的参数
+struct InitParams {
+    GM_ADDR devWeights;
+    GM_ADDR weightsGrad;
+    GM_ADDR weightsOffsets;
+    GM_ADDR dOffsets;
+    GM_ADDR hashSizeCumsum;
+    GM_ADDR indices;
+    GM_ADDR offsets;
+    GM_ADDR indiceWeights;
+    GM_ADDR bOffset;
+    GM_ADDR vbeOutputOffsetsFeatureRank;
+    GM_ADDR vbeBOffsetsRankPerFeature;
+    GM_ADDR out;
+    GM_ADDR workspace;
+    
+    int32_t formerCoreNum;
+    int32_t formerCoreLength;
+    int32_t formerTileNum;
+    int32_t formerTileLength;
+    int32_t formerLastTileLength;
+    int32_t tailCoreNum;
+    int32_t tailCoreLength;
+    int32_t tailTileNum;
+    int32_t tailTileLength;
+    int32_t tailLastTileLength;
+    int32_t weightsOffsetsLength;
+    int32_t batchSize;
+    int32_t embedDimLength;
+    int32_t indicesAllLength;
+    int32_t devWeightsLength;
+    int32_t alignedEmbedDimLength;
 };
 
 using namespace AscendC;
@@ -44,47 +78,46 @@ namespace AscendC {
 template <typename T> class DenseEmbeddingCodegenLookupFunctionGrad {
 public:
     __aicore__ inline DenseEmbeddingCodegenLookupFunctionGrad() {}
-    __aicore__ inline void Init(GM_ADDR dev_weights, GM_ADDR weights_grad, GM_ADDR weights_offsets, GM_ADDR D_offsets,
-        GM_ADDR hash_size_cumsum, GM_ADDR indices, GM_ADDR offsets, GM_ADDR indice_weights, GM_ADDR B_offset,
-        GM_ADDR vbe_output_offsets_feature_rank, GM_ADDR vbe_B_offsets_rank_per_feature, GM_ADDR out, GM_ADDR workspace,
-        int32_t formerCoreNum, int32_t formerCoreLength, int32_t formerTileNum, int32_t formerTileLength,
-        int32_t formerLastTileLength, int32_t tailCoreNum, int32_t tailCoreLength, int32_t tailTileNum,
-        int32_t tailTileLength, int32_t tailLastTileLength, int32_t weightsOffsetsLength, int32_t batchSize,
-        int32_t embedDimLength, int32_t indicesAllLength, int32_t devWeightsLength, int32_t alignedEmbedDimLength)
+    /**
+     * @brief 初始化算子参数
+     * 
+     * @param params 初始化参数结构体
+     */
+    __aicore__ inline void Init(const InitParams& params)
     {
         this->blockIdx = GetBlockIdx();
 
-        this->formerCoreNum = formerCoreNum;
-        this->formerCoreLength = formerCoreLength;
-        this->formerTileNum = formerTileNum;
-        this->formerTileLength = formerTileLength;
-        this->formerLastTileLength = formerLastTileLength;
+        this->formerCoreNum = params.formerCoreNum;
+        this->formerCoreLength = params.formerCoreLength;
+        this->formerTileNum = params.formerTileNum;
+        this->formerTileLength = params.formerTileLength;
+        this->formerLastTileLength = params.formerLastTileLength;
 
-        this->tailCoreNum = tailCoreNum;
-        this->tailCoreLength = tailCoreLength;
-        this->tailTileNum = tailTileNum;
-        this->tailTileLength = tailTileLength;
-        this->tailLastTileLength = tailLastTileLength;
+        this->tailCoreNum = params.tailCoreNum;
+        this->tailCoreLength = params.tailCoreLength;
+        this->tailTileNum = params.tailTileNum;
+        this->tailTileLength = params.tailTileLength;
+        this->tailLastTileLength = params.tailLastTileLength;
 
-        this->weightsOffsetsLength = weightsOffsetsLength;
-        this->batchSize = batchSize;
-        this->embedDimLength = embedDimLength;
-        this->indicesAllLength = indicesAllLength;
-        this->devWeightsLength = devWeightsLength;
+        this->weightsOffsetsLength = params.weightsOffsetsLength;
+        this->batchSize = params.batchSize;
+        this->embedDimLength = params.embedDimLength;
+        this->indicesAllLength = params.indicesAllLength;
+        this->devWeightsLength = params.devWeightsLength;
         this->intBlockDim = BASIC_PROCESS_UNIT_SIZE / sizeof(T);
-        this->alignedEmbedDimLength = alignedEmbedDimLength;
+        this->alignedEmbedDimLength = params.alignedEmbedDimLength;
 
-        weightsOffsetsGlobal.SetGlobalBuffer((__gm__ T *)weights_offsets, this->weightsOffsetsLength);
-        offsetsGlobal.SetGlobalBuffer((__gm__ T *)offsets, this->weightsOffsetsLength * this->batchSize + 1);
-        outGlobal.SetGlobalBuffer((__gm__ float32_t *)out, this->devWeightsLength * this->embedDimLength);
+        weightsOffsetsGlobal.SetGlobalBuffer((__gm__ T *)params.weightsOffsets, this->weightsOffsetsLength);
+        offsetsGlobal.SetGlobalBuffer((__gm__ T *)params.offsets, this->weightsOffsetsLength * this->batchSize + 1);
+        outGlobal.SetGlobalBuffer((__gm__ float32_t *)params.out, this->devWeightsLength * this->embedDimLength);
         if (this->blockIdx < this->formerCoreNum) {
             this->tileNum = this->formerTileNum;
             this->tileLength = this->formerTileLength;
             this->lastTileLength = this->formerLastTileLength;
             this->indicesCoreOffset = this->blockIdx * this->formerCoreLength;
-            indicesGlobal.SetGlobalBuffer((__gm__ T *)indices + this->blockIdx * this->formerCoreLength,
+            indicesGlobal.SetGlobalBuffer((__gm__ T *)params.indices + this->blockIdx * this->formerCoreLength,
                 this->formerCoreLength);
-            weightsGradGlobal.SetGlobalBuffer((__gm__ float32_t *)weights_grad +
+            weightsGradGlobal.SetGlobalBuffer((__gm__ float32_t *)params.weightsGrad +
                 this->blockIdx * this->formerCoreLength * this->embedDimLength,
                 this->formerCoreLength * this->embedDimLength);
         } else {
@@ -93,10 +126,10 @@ public:
             this->lastTileLength = this->tailLastTileLength;
             this->indicesCoreOffset = this->formerCoreNum * this->formerCoreLength +
                 (this->blockIdx - this->formerCoreNum) * this->tailCoreLength;
-            indicesGlobal.SetGlobalBuffer((__gm__ T *)indices + this->formerCoreNum * this->formerCoreLength +
+            indicesGlobal.SetGlobalBuffer((__gm__ T *)params.indices + this->formerCoreNum * this->formerCoreLength +
                 (this->blockIdx - this->formerCoreNum) * this->tailCoreLength,
                 this->tailCoreLength);
-            weightsGradGlobal.SetGlobalBuffer((__gm__ float32_t *)weights_grad +
+            weightsGradGlobal.SetGlobalBuffer((__gm__ float32_t *)params.weightsGrad +
                 (this->formerCoreNum * this->formerCoreLength +
                 (this->blockIdx - this->formerCoreNum) * this->tailCoreLength) *
                 this->embedDimLength,
@@ -220,7 +253,7 @@ public:
         LocalTensor<float32_t> weightsGradLocal = inQueueWeightsGrad.DeQue<float32_t>();
         LocalTensor<T> indicesLocal = inQueueIndices.DeQue<T>();
         for (int32_t i = 0; i < this->weightsOffsetsLength && i < TABLE_MAX_NUM; i++) {
-            const Indicesindex & index = this->indicesArr[i];
+            const IndicesInfo & index = this->indicesArr[i];
             if (index.indicesEnd != 0) {
                 for (int32_t j = index.indicesStart; j < index.indicesEnd; j++) {
                     int32_t indicesNum = indicesLocal.GetValue(j);
@@ -338,7 +371,7 @@ private:
     int32_t indicesCoreOffset;
     int32_t intBlockDim;
     int32_t alignedEmbedDimLength;
-    Indicesindex indicesArr[TABLE_MAX_NUM] = {};
+    IndicesInfo indicesArr[TABLE_MAX_NUM] = {};
 };
 }
 extern "C" __global__ __aicore__ void dense_embedding_codegen_lookup_function_grad(GM_ADDR dev_weights,
@@ -348,15 +381,38 @@ extern "C" __global__ __aicore__ void dense_embedding_codegen_lookup_function_gr
 {
     GET_TILING_DATA(tiling_data, tiling);
     // User kernel implementation
+    GM_ADDR usrWorkspace = GetUserWorkspace(workspace);
     DenseEmbeddingCodegenLookupFunctionGrad<DTYPE_INDICES> op;
-    op.Init(dev_weights, weights_grad, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
-        indice_weights, B_offset, vbe_output_offsets_feature_rank, vbe_B_offsets_rank_per_feature, out, workspace,
-        tiling_data.formerCoreNum, tiling_data.formerCoreLength, tiling_data.formerTileNum,
-        tiling_data.formerTileLength, tiling_data.formerLastTileLength, tiling_data.tailCoreNum,
-        tiling_data.tailCoreLength, tiling_data.tailTileNum, tiling_data.tailTileLength,
-        tiling_data.tailLastTileLength, tiling_data.weightsOffsetsLength, tiling_data.batchSize,
-        tiling_data.embedDimLength, tiling_data.indicesAllLength, tiling_data.devWeightsLength,
-        tiling_data.alignedEmbedDimLength);
+    InitParams params;
+    params.devWeights = dev_weights;
+    params.weightsGrad = weights_grad;
+    params.weightsOffsets = weights_offsets;
+    params.dOffsets = D_offsets;
+    params.hashSizeCumsum = hash_size_cumsum;
+    params.indices = indices;
+    params.offsets = offsets;
+    params.indiceWeights = indice_weights;
+    params.bOffset = B_offset;
+    params.vbeOutputOffsetsFeatureRank = vbe_output_offsets_feature_rank;
+    params.vbeBOffsetsRankPerFeature = vbe_B_offsets_rank_per_feature;
+    params.out = out;
+    params.workspace = workspace;
+    params.formerCoreNum = tiling_data.formerCoreNum;
+    params.formerCoreLength = tiling_data.formerCoreLength;
+    params.formerTileNum = tiling_data.formerTileNum;
+    params.formerTileLength = tiling_data.formerTileLength;
+    params.formerLastTileLength = tiling_data.formerLastTileLength;
+    params.tailCoreNum = tiling_data.tailCoreNum;
+    params.tailCoreLength = tiling_data.tailCoreLength;
+    params.tailTileNum = tiling_data.tailTileNum;
+    params.tailTileLength = tiling_data.tailTileLength;
+    params.tailLastTileLength = tiling_data.tailLastTileLength;
+    params.weightsOffsetsLength = tiling_data.weightsOffsetsLength;
+    params.batchSize = tiling_data.batchSize;
+    params.embedDimLength = tiling_data.embedDimLength;
+    params.indicesAllLength = tiling_data.indicesAllLength;
+    params.devWeightsLength = tiling_data.devWeightsLength;
+    params.alignedEmbedDimLength = tiling_data.alignedEmbedDimLength;
+    op.Init(params);
     op.Process();
-
 }
