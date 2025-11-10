@@ -269,6 +269,7 @@ def test_dense_embedding_codegen_lookup_function_backward(
     weights, weights_offsets, indices, offsets, max_d = generate_test_data(
         num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
     )
+    weights_offsets = weights_offsets.to(indices_type)
     indices = indices.to(indices_type)
 
     # 生成grad_output，确保它是2D张量
