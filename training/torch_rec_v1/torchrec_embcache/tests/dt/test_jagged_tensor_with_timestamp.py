@@ -5,118 +5,62 @@ from torchrec_embcache.sparse.jagged_tensor_with_timestamp import (
     KeyedJaggedTensorWithTimestamp
 )
 
-def test_jagged_tensor_with_timestamp():
-    """DT: 测试JaggedTensorWithTimestamp的基本功能"""
-    
-    # 创建基本的JaggedTensorWithTimestamp
-    values = torch.tensor([1, 2, 3, 4, 5])
-    timestamps = torch.tensor([10, 20, 30, 40, 50])
-    lengths = torch.tensor([2, 3])
-    offsets = torch.tensor([0, 2, 5])
-    # 测试不提供timestamps的情况
-    jt_no_timestamp = JaggedTensorWithTimestamp(
-        values=values,
+def _make_base_kwargs(timestamps=True):
+    """生成共用的 base_kwargs"""
+    base = dict(
+        values=torch.tensor([1, 2, 3, 4, 5]),
         weights=None,
-        lengths=lengths,
-        offsets=offsets,
-        timestamps=None
+        lengths=torch.tensor([2, 3]),
+        offsets=torch.tensor([0, 2, 5]),
     )
-    
-    assert jt_no_timestamp.timestamps is None
-    
-    # 测试类型校验
-    with pytest.raises(TypeError):
-        JaggedTensorWithTimestamp(values="invalid", weights=None, lengths=None, offsets=None, timestamps=None)
-    
-    with pytest.raises(TypeError):
-        JaggedTensorWithTimestamp(values=torch.tensor([1]), weights="invalid", lengths=None, offsets=None, timestamps=None)
-    
-    with pytest.raises(TypeError):
-        JaggedTensorWithTimestamp(values=torch.tensor([1]), weights=None, lengths="invalid", offsets=None, timestamps=None)
-    
-    with pytest.raises(TypeError):
-        JaggedTensorWithTimestamp(values=torch.tensor([1]), weights=None, lengths=None, offsets="invalid", timestamps=None)
-    
-    with pytest.raises(TypeError):
-        JaggedTensorWithTimestamp(values=torch.tensor([1]), weights=None, lengths=None, offsets=None, timestamps="invalid")
-    
-    # 测试形状一致性校验
+    if timestamps:
+        base["timestamps"] = torch.tensor([10, 20, 30, 40, 50])
+    else:
+        base["timestamps"] = None
+    return base
+
+def _test_common_functionality(cls, extra_kwargs=None):
+    """
+    通用测试逻辑
+    """
+    extra_kwargs = extra_kwargs or {}
+    base_kwargs = _make_base_kwargs(timestamps=True)
+    kwargs = {**base_kwargs, **extra_kwargs}
+
+    # 正常初始化
+    instance = cls(**kwargs)
+    assert instance.values.shape == base_kwargs["values"].shape
+    assert torch.equal(instance.timestamps, base_kwargs["timestamps"])
+
+    # 不提供 timestamps
+    no_ts_kwargs = {**kwargs, "timestamps": None}
+    instance_no_ts = cls(**no_ts_kwargs)
+    assert instance_no_ts.timestamps is None
+
+    # 形状不一致校验（timestamps 长度 ≠ values）
+    bad_kwargs = {**kwargs, "timestamps": torch.tensor([1, 2])}
     with pytest.raises(ValueError):
-        JaggedTensorWithTimestamp(
-            values=torch.tensor([1, 2, 3]),
-            weights=None,
-            lengths=None,
-            offsets=None,
-            timestamps=torch.tensor([1, 2])
-        )
+        cls(**bad_kwargs)
+
+    # 类型校验
+    invalid_cases = [
+        {"values": "invalid"},
+        {"weights": "invalid"},
+        {"lengths": "invalid"},
+        {"offsets": "invalid"},
+        {"timestamps": "invalid"},
+    ]
+    for case in invalid_cases:
+        with pytest.raises(TypeError):
+            cls(**{**kwargs, **case})
+
+
+def test_jagged_tensor_with_timestamp():
+    _test_common_functionality(JaggedTensorWithTimestamp)
+
 
 def test_keyed_jagged_tensor_with_timestamp():
-    """DT: 测试KeyedJaggedTensorWithTimestamp的基本功能"""
-    
-    # 创建基本的KeyedJaggedTensorWithTimestamp
-    keys = ["feat1", "feat2"]
-    values = torch.tensor([1, 2, 3, 4, 5])
-    timestamps = torch.tensor([10, 20, 30, 40, 50])
-    lengths = torch.tensor([2, 3])
-    offsets = torch.tensor([0, 2, 5])
-    # 测试不提供timestamps的情况
-    kjt_no_timestamp = KeyedJaggedTensorWithTimestamp(
-        keys=keys,
-        values=values,
-        timestamps=None,
-        weights=None,
-        lengths=lengths,
-        offsets=offsets,
-        stride=None,
-        stride_per_key_per_rank=None,
-        stride_per_key=None,
-        length_per_key=None,
-        lengths_offset_per_key=None,
-        offset_per_key=None,
-        index_per_key=None,
-        jt_dict=None,
-        inverse_indices=None,
-        extra=None
+    _test_common_functionality(
+        KeyedJaggedTensorWithTimestamp,
+        extra_kwargs={"keys": ["feat1", "feat2"]}
     )
-    
-    assert kjt_no_timestamp.timestamps is None
-    
-    # 测试类型校验
-    with pytest.raises(TypeError):
-        KeyedJaggedTensorWithTimestamp(keys="invalid", values=torch.tensor([1]), timestamps=None, weights=None, lengths=None, offsets=None)
-    
-    with pytest.raises(TypeError):
-        KeyedJaggedTensorWithTimestamp(keys=["feat1"], values="invalid", timestamps=None, weights=None, lengths=None, offsets=None)
-    
-    with pytest.raises(TypeError):
-        KeyedJaggedTensorWithTimestamp(keys=["feat1"], values=torch.tensor([1]), timestamps="invalid", weights=None, lengths=None, offsets=None)
-    
-    with pytest.raises(TypeError):
-        KeyedJaggedTensorWithTimestamp(keys=["feat1"], values=torch.tensor([1]), timestamps=None, weights="invalid", lengths=None, offsets=None)
-    
-    with pytest.raises(TypeError):
-        KeyedJaggedTensorWithTimestamp(keys=["feat1"], values=torch.tensor([1]), timestamps=None, weights=None, lengths="invalid", offsets=None)
-    
-    with pytest.raises(TypeError):
-        KeyedJaggedTensorWithTimestamp(keys=["feat1"], values=torch.tensor([1]), timestamps=None, weights=None, lengths=None, offsets="invalid")
-    
-    # 测试形状一致性校验
-    with pytest.raises(ValueError):
-        KeyedJaggedTensorWithTimestamp(
-            keys=["feat1"],
-            values=torch.tensor([1, 2, 3]),
-            timestamps=torch.tensor([1, 2]),
-            weights=None,
-            lengths=None,
-            offsets=None,
-            stride=None,
-            stride_per_key_per_rank=None,
-            stride_per_key=None,
-            length_per_key=None,
-            lengths_offset_per_key=None,
-            offset_per_key=None,
-            index_per_key=None,
-            jt_dict=None,
-            inverse_indices=None,
-            extra=None
-        )
