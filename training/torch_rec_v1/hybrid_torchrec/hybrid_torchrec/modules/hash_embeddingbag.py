@@ -90,14 +90,15 @@ class HashEmbeddingBagConfig(EmbeddingBagConfig):
     pass
 
 
-def is_valid_feat_name(feat_name):
-    for char in feat_name:
-        if not (char.isalnum() or char == "_"):
-            return False
-    return True
+def _check_name_format(name: str, field_name: str = "name") -> None:
+    pattern = r"^[a-zA-Z0-9_.]+$"
+    if not re.match(pattern, name):
+        raise ValueError(
+            f"The {field_name} should only contain alphanumeric characters, "
+            f"underscore and dots, but is '{name}'"
+        )
 
-
-def check_embedding_config_valid(config: HashEmbeddingBagConfig):
+ def check_embedding_config_valid(config):
     check(config.need_pos is False, "the attribute 'need_pos' of embedding config only support False value.")
     if config.embedding_dim % EMBEDDINGS_DIM_ALIGNMENT != 0:
         raise ValueError(
@@ -121,11 +122,13 @@ def check_embedding_config_valid(config: HashEmbeddingBagConfig):
         raise ValueError(
             f"The feature_names should not be empty, but is {config.feature_names}"
         )
-    for feat_name in config.feature_names:
-        if not is_valid_feat_name(feat_name):
-            raise ValueError(
-                f"The feature_name should contain a-Z, 0-9, _, but is {feat_name}"
-            )
+
+    for name in config.name:
+        _check_name_format(name, "config.name")
+
+    for name in config.feature_names:
+        _check_name_format(name, "feature_names")
+
     if config.weight_init_max is not None:
         raise ValueError(
             f"The config.weight_init_max should be None, but is {config.weight_init_max}"
@@ -142,7 +145,7 @@ def check_embedding_config_valid(config: HashEmbeddingBagConfig):
         raise ValueError(
             f"The config.init_fn should be callable, but is {config.init_fn}"
         )
-    if config.pooling is not None and config.pooling not in [
+    if hasattr(config, "pooling") and config.pooling is not None and config.pooling not in [
         PoolingType.SUM,
         PoolingType.MEAN,
     ]:

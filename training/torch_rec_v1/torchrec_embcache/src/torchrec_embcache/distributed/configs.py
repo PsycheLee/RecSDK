@@ -6,6 +6,7 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 
+from calendar import c
 from dataclasses import dataclass, field
 from enum import Enum
 import re
@@ -23,6 +24,7 @@ from hybrid_torchrec.constants import (
     MAX_WORLD_SIZE,
     MAX_BATCH_SIZE
 )
+from hybrid_torchrec.hybrid_torchrec.modules.hash_embeddingbag import check_embedding_config_valid
 
 
 _DEFAULT_ADMIT_THRESHOLD: int = -1
@@ -122,15 +124,6 @@ def check_embedding_optimizer(optimizer: Type[torch.optim.Optimizer]):
         )
 
 
-def check_name_format(name: str, field_name: str = "name") -> None:
-    pattern = r"^[a-zA-Z0-9_.]+$"
-    if not re.match(pattern, name):
-        raise ValueError(
-            f"The {field_name} should only contain alphanumeric characters, "
-            f"underscore and dots, but is '{name}'"
-        )
-
-
 def check_multi_hot_sizes(multi_hot_sizes: List[int], tables: List[EmbeddingBagConfig | EmbeddingConfig]):
     if not isinstance(multi_hot_sizes, list):
         raise ValueError(f"The 'multi_hot_sizes' should be a list")
@@ -153,43 +146,7 @@ def check_multi_hot_sizes(multi_hot_sizes: List[int], tables: List[EmbeddingBagC
             )
 
 
-def check_embedding_config(config: EmbeddingConfig):
-    for name in config.name:
-        check_name_format(name, "config.name")
 
-    for name in config.feature_names:
-        check_name_format(name, "feature_names")
-
-    if config.data_type != DataType.FP32:
-        raise ValueError(f"The data _type should be DataType.FP32, but is {data_type}")
-
-    if config.num_embeddings < 1 or config.num_embeddings > MAX_NUM_EMBEDDINGS:
-        raise ValueError(
-            f"The num_embeddings should be in [1, {MAX_NUM_EMBEDDINGS}], but is {config.num_embeddings}"
-        )
-
-    if config.embedding_dim < EMBEDDINGS_DIM_ALIGNMENT or config.embedding_dim > MAX_EMBEDDINGS_DIM:
-        raise ValueError(
-            f"The embedding dim should be in [{EMBEDDINGS_DIM_ALIGNMENT}, {MAX_EMBEDDINGS_DIM}], "
-            f"but is {config.embedding_dim}"
-        )
-    
-    if config.embedding_dim % EMBEDDINGS_DIM_ALIGNMENT != 0:
-        raise ValueError(
-            f"The embedding dim should be a multiple of {EMBEDDINGS_DIM_ALIGNMENT}, but is {config.embedding_dim}"
-        )
-    
-    if config.weight_init_min is None:
-        config.weight_init_min = 0.0
-    
-    if config.weight_init_max is None:
-        config.weight_init_max = 1.0
-    
-    if config.weight_init_min >= config.weight_init_max:
-        raise ValueError(
-            f"The weight_init_min should be less than weight_init_max, "
-            f"but is {config.weight_init_min} >= {config.weight_init_max}"
-        )
 
 
 def check_create_table_params(batch_size, embedding_optimizer_cls, multi_hot_sizes, tables, world_size):
@@ -199,7 +156,7 @@ def check_create_table_params(batch_size, embedding_optimizer_cls, multi_hot_siz
     )
     
     for config in tables:
-        check_embedding_config(config)
+        check_embedding_config_valid(config)
         if config.num_embeddings < world_size:
             raise ValueError(
                 f"The num_embeddings should be greater than world_size, "
@@ -224,7 +181,7 @@ class EmbCacheEmbeddingBagConfig(EmbeddingBagConfig):
     )
 
     def __post_init__(self):
-        check_embedding_config(self)
+        check_embedding_config_valid(self)
         super().__post_init__()
 
 
@@ -238,5 +195,5 @@ class EmbCacheEmbeddingConfig(EmbeddingConfig):
     )
 
     def __post_init__(self):
-        check_embedding_config(self)
+        check_embedding_config_valid(self)
         super().__post_init__()
