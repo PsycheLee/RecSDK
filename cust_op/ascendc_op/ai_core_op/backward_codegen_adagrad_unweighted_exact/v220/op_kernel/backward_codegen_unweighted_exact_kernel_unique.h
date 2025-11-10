@@ -69,12 +69,12 @@ public:
         uniqueInverse = args.uniqueInverse;
         uniqueHashSize = args.uniqueHashSize;
         indiceSizeCumsum = args.indiceSizeCumsum;
-        table_indices_offsets = args.table_indices_offsets;
+        // table_indices_offsets = args.table_indices_offsets;
         
         uniqueHashDim0 = tilingData.uniqueHashDim0;
         
         uniqueHashSizeGT.SetGlobalBuffer((__gm__ int64_t*)uniqueHashSize, uniqueHashDim0);
-        tableIndicesOffsetsGT.SetGlobalBuffer((__gm__ int64_t*)table_indices_offsets, this->weightsOffsetsDim0 + 1);
+        // tableIndicesOffsetsGT.SetGlobalBuffer((__gm__ int64_t*)table_indices_offsets, this->weightsOffsetsDim0 + 1);
         uniqueInverseGT.SetGlobalBuffer((__gm__ int64_t*)uniqueInverse, indicesDim0);
 
         offsetsGT.SetGlobalBuffer((__gm__ int64_t*)offsets, offsetsDim0);
@@ -271,7 +271,7 @@ public:
 
     GM_ADDR uniqueId;
     GM_ADDR uniqueHashSize;
-    GM_ADDR table_indices_offsets;
+    // GM_ADDR table_indices_offsets;
     GM_ADDR uniqueInverse;
     GM_ADDR indiceSizeCumsum;
     int64_t uniqueIdDim0;
@@ -286,7 +286,7 @@ public:
     GlobalTensor<int64_t> indicesGT;
     GlobalTensor<int64_t> offsetsGT;
     GlobalTensor<int32_t> dOffsetsGT;
-    GlobalTensor<int64_t> tableIndicesOffsetsGT;
+    // GlobalTensor<int64_t> tableIndicesOffsetsGT;
 };
 }  // namespace BackwardCodegenUnweightedExactUnique
 #endif

@@ -218,7 +218,7 @@ public:
         const auto grad_dev_weights = embedding_codegen_unweighted_backward_op.call(
             grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
             max_D, hash_size_cumsum, total_hash_size_bits, indices, offsets,
-            indices_multi_step, offsets_multi_step
+            indices_multi_step, offsets_multi_step,
             pooling_mode, lxu_cache_locations,
             BT_block_size, max_segment_length_per_warp, stochastic_rounding, info_B_num_bits, info_B_mask_int64,
             use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev, momentum1_uvm,
@@ -296,7 +296,7 @@ Tensor split_embedding_codegen_lookup_adagrad_function_grad_aggregation(
     const c10::optional<at::Tensor>& unique_ids = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& unique_offsets = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& unique_inverse = c10::optional<at::Tensor>(),
-    const c10::optional<at::Tensor>& table_grad_accumulate_offsets, = c10::optional<at::Tensor>(),
+    const c10::optional<at::Tensor>& table_grad_accumulate_offsets = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& table_offsets_multi = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& unique_multi_step = c10::optional<Tensor>(),
     const c10::optional<at::Tensor>& unique_offset_multi_step = c10::optional<Tensor>(),
@@ -320,7 +320,7 @@ Tensor split_embedding_codegen_lookup_adagrad_function_grad_aggregation(
     return SplitLookupAdagrad_grad_aggregation::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
-        unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets,,
+        unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets,
         table_offsets_multi,
         offsets,
         indices_multi_step,
@@ -347,7 +347,7 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_ag
     Tensor momentum1_dev, Tensor momentum1_uvm, Tensor momentum1_placements, Tensor momentum1_offsets,
     const tensor_list& grad_accumulate, const Tensor& grad_accumulate_offsets, const Tensor& hash_indices,
     const at::Tensor& unique_ids, const at::Tensor& unique_offsets, const at::Tensor& unique_inverse,
-    const at::Tensor& offset_per_key, const at::Tensor& table_grad_accumulate_offsets,,
+    const at::Tensor& offset_per_key, const at::Tensor& table_grad_accumulate_offsets,
     const at::Tensor& table_offsets_multi,
     const at::Tensor& unique_multi_step,
     const at::Tensor& unique_offset_multi_step,
@@ -377,7 +377,7 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_ag
                  weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
                  lxu_cache_locations, momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
                  _unused, _unused, _unused, _unused,
-                 hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key, table_grad_accumulate_offsets,, t_max_D,
+                 hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key, table_grad_accumulate_offsets, t_max_D,
                  total_hash_size_bits, pooling_mode, BT_block_size, max_segment_length_per_warp, stochastic_rounding,
                  info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements, optim_type,
                  eps, learning_rate, beta, beta, iter, use_optimize, output, momentum1_dev, _unused, dev_weights);
@@ -467,7 +467,7 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    Tensor? unique_ids = None, "
           "    Tensor? unique_offsets = None, "
           "    Tensor? unique_inverse = None, "
-          "    Tensor? table_grad_accumulate_offsets, = None, "
+          "    Tensor? table_grad_accumulate_offsets = None, "
           "    Tensor? table_offsets_multi = None, "
           "    Tensor? unique_multi_step = None, "
           "    Tensor? unique_offset_multi_step = None, "
@@ -534,7 +534,7 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    Tensor unique_offsets = None, "
           "    Tensor unique_inverse = None, "
           "    Tensor offset_per_key = None, "
-          "    Tensor table_grad_accumulate_offsets, = None, "
+          "    Tensor table_grad_accumulate_offsets = None, "
           "    Tensor table_offsets_multi = None, "
           "    Tensor unique_multi_step = None, "
           "    Tensor unique_offset_multi_step = None, "
