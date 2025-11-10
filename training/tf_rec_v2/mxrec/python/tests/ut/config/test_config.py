@@ -33,7 +33,7 @@ class TestGetLogLevel:
 
     @pytest.fixture(autouse=True)
     def setup(self, monkeypatch):
-        monkeypatch.setattr("'mxrec.python.initializer.initializer.get_device_id", mock_get_device_id)
+        monkeypatch.setattr("mxrec.python.initializer.initializer.get_device_id", mock_get_device_id)
         mxrec.init("./ut_test.toml")
 
     @staticmethod
@@ -70,7 +70,7 @@ class TestGetCommNodeInfo:
 
     @pytest.fixture(autouse=True)
     def setup(self, monkeypatch):
-        monkeypatch.setattr("'mxrec.python.initializer.initializer.get_device_id", mock_get_device_id)
+        monkeypatch.setattr("mxrec.python.initializer.initializer.get_device_id", mock_get_device_id)
         mxrec.init("./ut_test.toml")
 
     @staticmethod
@@ -107,7 +107,7 @@ class TestGetUseRanktable:
 
     @pytest.fixture(autouse=True)
     def setup(self, monkeypatch):
-        monkeypatch.setattr("'mxrec.python.initializer.initializer.get_device_id", mock_get_device_id)
+        monkeypatch.setattr("mxrec.python.initializer.initializer.get_device_id", mock_get_device_id)
         mxrec.init("./ut_test.toml")
 
     @staticmethod

@@ -29,7 +29,7 @@ class TestParseLogLevel:
 
     @pytest.fixture(autouse=True)
     def setup(self, monkeypatch):
-        monkeypatch.setattr("'mxrec.python.initializer.initializer.get_device_id", mock_get_device_id)
+        monkeypatch.setattr("mxrec.python.initializer.initializer.get_device_id", mock_get_device_id)
         mxrec.init("./ut_test.toml")
 
     @staticmethod
