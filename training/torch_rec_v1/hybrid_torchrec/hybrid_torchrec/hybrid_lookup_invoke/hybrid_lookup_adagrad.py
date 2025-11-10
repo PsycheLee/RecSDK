@@ -150,13 +150,13 @@ def invoke(
         use_optimize=common_args.use_optimize,
         # grad_accumulate
         grad_accumulate=common_args.grad_accumulate,
-        grad_accumulate_offset=common_args.grad_accumulate_offsets,
+        grad_accumulate_offsets=common_args.grad_accumulate_offsets,
         table_offsets=common_args.table_offsets,
     )
 
 
 def invoke_grad_aggregation(
-        common_args: HybridCommonArgs_aggregation,
+        common_args: HybridCommonArgsAggregation,
         optimizer_args: OptimizerArgs,
         momentum1: Momentum,
         iteration: int = 0,

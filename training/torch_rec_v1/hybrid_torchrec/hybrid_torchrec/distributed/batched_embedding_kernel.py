@@ -74,7 +74,7 @@ class CommonArgsInput:
     unique_offset: torch.Tensor = None
     table_offsets: torch.Tensor = None
     grad_accumulate: List[torch.Tensor] = None
-    grad_accumulate_offset: torch.Tensor = None
+    grad_accumulate_offsets: torch.Tensor = None
     use_optimize: bool = True
 
 @dataclass
@@ -90,7 +90,7 @@ class CommonArgsAggregationInput:
     unique_offset: torch.Tensor = None
     table_offsets: torch.Tensor = None
     grad_accumulate: List[torch.Tensor] = None
-    grad_accumulate_offset: torch.Tensor = None
+    grad_accumulate_offsets: torch.Tensor = None
     use_optimize: bool = True
     table_offsets_multi: torch.Tensor = None
     indices_multi_step: torch.Tensor = None
@@ -451,7 +451,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             use_homogeneous_placements=self.use_homogeneous_placements,
             table_offsets=args_input.table_offsets,
             grad_accumulate=args_input.grad_accumulate,
-            grad_accumulate_offset=args_input.grad_accumulate_offset,
+            grad_accumulate_offsets=args_input.grad_accumulate_offsets,
             use_optimize=args_input.use_optimize
         )
         return common_args
@@ -498,7 +498,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             use_homogeneous_placements=self.use_homogeneous_placements,
             table_offsets=args_input.table_offsets,
             grad_accumulate=args_input.grad_accumulate,
-            grad_accumulate_offset=args_input.grad_accumulate_offset,
+            grad_accumulate_offsets=args_input.grad_accumulate_offsets,
             use_optimize=args_input.use_optimize,
             table_offsets_multi=args_input.table_offsets_multi,
             indices_multi_step=args_input.indices_multi_step,
