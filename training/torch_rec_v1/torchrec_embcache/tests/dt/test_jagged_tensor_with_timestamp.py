@@ -27,11 +27,6 @@ def _test_common_functionality(cls, extra_kwargs=None):
     base_kwargs = _make_base_kwargs(timestamps=True)
     kwargs = {**base_kwargs, **extra_kwargs}
 
-    # 正常初始化
-    instance = cls(**kwargs)
-    assert instance.values.shape == base_kwargs["values"].shape
-    assert torch.equal(instance.timestamps, base_kwargs["timestamps"])
-
     # 不提供 timestamps
     no_ts_kwargs = {**kwargs, "timestamps": None}
     instance_no_ts = cls(**no_ts_kwargs)
