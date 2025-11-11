@@ -14,8 +14,8 @@ import torch
 from torchrec.distributed.model_parallel import DistributedModelParallel
 from torchrec.optim.keyed import CombinedOptimizer
 
-from torchrec_embcache.distributed.train_pipeline import EmbCacheTrainPipelineSparseDist
 from hybrid_torchrec.constants import MAX_LOCAL_UNIQUE_PARALLEL_BATCH_NUM
+from torchrec_embcache.distributed.train_pipeline import EmbCacheTrainPipelineSparseDist
 
 
 class TestEmbCacheTrainPipeline:
@@ -28,13 +28,17 @@ class TestEmbCacheTrainPipeline:
             (str(MAX_LOCAL_UNIQUE_PARALLEL_BATCH_NUM), False, None),
             # 无效值 - 小于最小值
             ("0", True, r"Param error: LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be in \[1, \d+\], but got 0\."),
-            ("-1", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be a number"),
+            ("-1", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be a numberbut got -1\."),
             # 无效值 - 大于最大值
-            (str(MAX_LOCAL_UNIQUE_PARALLEL_BATCH_NUM + 1), True, r"Param error: LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be in \[1, \d+\], but got \d+\."),
+            (
+                str(MAX_LOCAL_UNIQUE_PARALLEL_BATCH_NUM + 1), 
+                True, 
+                r"Param error: LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be in \[1, \d+\], but got \d+\."
+            ),
             # 无效值 - 非数字
-            ("abc", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be a number"),
-            ("1.5", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be a number"),
-            ("", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be a number"),
+            ("abc", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be a numberbut got abc\."),
+            ("1.5", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be a numberbut got 1.5\."),
+            ("", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be a numberbut got \."),
         ],
     )
     def test_local_unique_parallel_batch_num_validation(self, env_value, should_raise, error_pattern):

@@ -115,10 +115,17 @@ class KeyedJaggedTensorWithTimestamp(
         
         if stride_per_key_per_rank is not None:
             if not isinstance(stride_per_key_per_rank, list):
-                raise TypeError(f"stride_per_key_per_rank must be List[List[int]] or None, but got {type(stride_per_key_per_rank)}")
+                raise TypeError(
+                    f"stride_per_key_per_rank must be List[List[int]] or None, "
+                    f"but got {type(stride_per_key_per_rank)}"
+                )
             if not all(isinstance(inner_list, list) for inner_list in stride_per_key_per_rank):
                 raise TypeError("All elements in stride_per_key_per_rank must be lists")
-            if not all(isinstance(item, int) for inner_list in stride_per_key_per_rank for item in inner_list):
+            if not all(
+                isinstance(item, int) 
+                for inner_list in stride_per_key_per_rank 
+                for item in inner_list
+            ):
                 raise TypeError("All elements in stride_per_key_per_rank inner lists must be integers")
         
         if stride_per_key is not None and not isinstance(stride_per_key, list):
@@ -142,19 +149,31 @@ class KeyedJaggedTensorWithTimestamp(
             raise TypeError("All elements in offset_per_key must be integers")
         
         if index_per_key is not None and not isinstance(index_per_key, dict):
-            raise TypeError(f"index_per_key must be Dict[str, int] or None, but got {type(index_per_key)}")
-        if index_per_key is not None and not all(isinstance(k, str) and isinstance(v, int) for k, v in index_per_key.items()):
+            raise TypeError(
+                f"index_per_key must be Dict[str, int] or None, but got {type(index_per_key)}"
+            )
+        if (
+            index_per_key is not None 
+            and not all(isinstance(k, str) and isinstance(v, int) for k, v in index_per_key.items())
+        ):
             raise TypeError("All keys in index_per_key must be strings and all values must be integers")
         
         if jt_dict is not None and not isinstance(jt_dict, dict):
-            raise TypeError(f"jt_dict must be Dict[str, JaggedTensor] or None, but got {type(jt_dict)}")
+            raise TypeError(
+                f"jt_dict must be Dict[str, JaggedTensor] or None, but got {type(jt_dict)}"
+            )
         
         if inverse_indices is not None:
             if not isinstance(inverse_indices, tuple):
-                raise TypeError(f"inverse_indices must be Tuple[List[str], torch.Tensor] or None, but got {type(inverse_indices)}")
+                raise TypeError(
+                    f"inverse_indices must be Tuple[List[str], torch.Tensor] or None, "
+                    f"but got {type(inverse_indices)}"
+                )
             if len(inverse_indices) != 2:
                 raise ValueError("inverse_indices must be a tuple of length 2")
-            if not isinstance(inverse_indices[0], list) or not all(isinstance(item, str) for item in inverse_indices[0]):
+            if not isinstance(inverse_indices[0], list) or not all(
+                isinstance(item, str) for item in inverse_indices[0]
+            ):
                 raise TypeError("First element of inverse_indices must be List[str]")
             if not isinstance(inverse_indices[1], torch.Tensor):
                 raise TypeError("Second element of inverse_indices must be torch.Tensor")

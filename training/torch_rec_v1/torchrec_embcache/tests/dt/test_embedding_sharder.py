@@ -5,11 +5,11 @@ import pytest
 import torch
 from unittest.mock import Mock
 
-from torchrec.distributed.types import ShardingEnv, QuantizedCommCodecs
+from torchrec.distributed.types import QuantizedCommCodecs, ShardingEnv
 from torchrec_embcache.distributed.sharding.embedding_sharder import (
-    _validate_sharder_params,
     EmbCacheEmbeddingBagCollectionSharder,
-    EmbCacheEmbeddingCollectionSharder
+    EmbCacheEmbeddingCollectionSharder,
+    _validate_sharder_params,
 )
 
 

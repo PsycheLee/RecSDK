@@ -431,17 +431,20 @@ class TestHybridGroupedEmbeddingsLookup(unittest.TestCase):
             self.assertIn("NotImplementedType is not a Module subclass", str(cm.exception))
         if kernel_type == EmbeddingComputeKernel.KEY_VALUE:
             with patch.dict('sys.modules', {'torch_npu': MagicMock()}):
-                with patch(f"torchrec.distributed.batched_embedding_kernel.KeyValueEmbeddingBag.__init__") as mock_lookup:
+                with patch(
+                    "torchrec.distributed.batched_embedding_kernel.KeyValueEmbeddingBag.__init__"
+                ) as mock_lookup:
                     mock_lookup.return_value = None
                     # 创建测试对象
                     lookup_ebc = HybridGroupedPooledEmbeddingsLookup(
                         grouped_configs=self.group_config,
                         device=torch.device("cpu"),
                         pg=MagicMock(),
-                        sharding_type=ShardingType.ROW_WISE,
                     )
-                    self.assertEqual(len(lookup_ebc._emb_modules), 1)
-                with patch(f"torchrec.distributed.batched_embedding_kernel.KeyValueEmbedding.__init__") as mock_lookup_ec:
+                self.assertEqual(len(lookup_ebc._emb_modules), 1)
+                with patch(
+                    "torchrec.distributed.batched_embedding_kernel.KeyValueEmbedding.__init__"
+                ) as mock_lookup_ec:
                     mock_lookup_ec.return_value = None
                     # 创建测试对象
                     lookup_ec = HybridGroupedEmbeddingsLookup(

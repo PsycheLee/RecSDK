@@ -12,12 +12,10 @@ def _make_base_kwargs(timestamps=True):
         weights=None,
         lengths=torch.tensor([2, 3]),
         offsets=torch.tensor([0, 2, 5]),
+        timestamps=torch.tensor([10, 20, 30, 40, 50]) if timestamps else None
     )
-    if timestamps:
-        base["timestamps"] = torch.tensor([10, 20, 30, 40, 50])
-    else:
-        base["timestamps"] = None
     return base
+
 
 def _test_common_functionality(cls, extra_kwargs=None):
     """
