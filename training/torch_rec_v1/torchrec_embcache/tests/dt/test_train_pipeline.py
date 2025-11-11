@@ -27,10 +27,11 @@ class TestEmbCacheTrainPipeline:
             ("2", False, None),
             (str(MAX_LOCAL_UNIQUE_PARALLEL_BATCH_NUM), False, None),
             # 无效值 - 小于最小值
-            ("0", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be in \[1, \d+\]"),
-            ("-1", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be in \[1, \d+\]"),
+            ("0", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be in \[1, \d+\], but got \d+\."),
+            ("-1", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be in \[1, \d+\], but got -1\."),
             # 无效值 - 大于最大值
-            (str(MAX_LOCAL_UNIQUE_PARALLEL_BATCH_NUM + 1), True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be in \[1, \d+\]"),
+            (str(MAX_LOCAL_UNIQUE_PARALLEL_BATCH_NUM + 1), True, 
+                r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be in \[1, \d+\], but got \d+\."),
             # 无效值 - 非数字
             ("abc", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be a number"),
             ("1.5", True, r"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be a number"),
