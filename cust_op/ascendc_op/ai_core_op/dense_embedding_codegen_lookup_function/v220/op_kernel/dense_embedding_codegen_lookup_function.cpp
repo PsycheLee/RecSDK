@@ -199,8 +199,9 @@ private:
                 for (int32_t j = indicesStart; j < indicesEnd; j++) {
                     int32_t indicesNum = indicesLocal.GetValue(j) + weightsOffset;
                     LocalTensor<float32_t> devWeightsLocal = inQueueDevWeights.AllocTensor<float32_t>();
-                    Gm2UbDatacopyAligned(1, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength,
-                        devWeightsGlobal[indicesNum * this->embedDimLength], devWeightsLocal);
+                    this->Gm2UbDatacopyAligned(1, this->embedDimLength, this->embedDimLength, 
+                        this->alignedEmbedDimLength, devWeightsGlobal[indicesNum * this->embedDimLength], 
+                        devWeightsLocal);
                     inQueueDevWeights.EnQue(devWeightsLocal);
                     LocalTensor<float32_t> devWeightsProcessLocal = inQueueDevWeights.DeQue<float32_t>();
                     DataCopy(outLocal[processCopyNum * this->alignedEmbedDimLength], devWeightsProcessLocal,
@@ -217,7 +218,7 @@ private:
     __aicore__ inline void CopyOut(int32_t progress, int32_t length)
     {
         LocalTensor<float32_t> outLocal = outQueue.DeQue<float32_t>();
-        Ub2GmDatacopyAligned(length, this->embedDimLength, this->alignedEmbedDimLength, this->embedDimLength,
+        this->Ub2GmDatacopyAligned(length, this->embedDimLength, this->alignedEmbedDimLength, this->embedDimLength,
             outLocal, outGlobal[(this->indicesCoreOffset + progress * this->tileLength) * this->embedDimLength]);
         outQueue.FreeTensor(outLocal);
     }
