@@ -24,9 +24,26 @@ import fbgemm_gpu
 
 logging.getLogger().setLevel(logging.INFO)
 DEVICE_ID = "npu:0"
+SEED = 42
 
-# 加载NPU库
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
+
+
+def set_random_seed(seed):
+    """
+    设置随机数种子，保证随机的可重复性
+    
+    Args:
+        seed (int): 随机数种子
+    """
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    random.seed(seed)
+    os.environ['PYTHONHASHSEED'] = str(seed)
+    # 为了确保在不同硬件和PyTorch版本上的一致性
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
 
 
 def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
@@ -267,6 +284,7 @@ def test_dense_embedding_codegen_lookup_function_forward(
     """
     参数化测试正向传播函数
     """
+    set_random_seed(SEED)
     # 生成测试数据
     weights, weights_offsets, indices, offsets, max_d = generate_test_data(
         num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
