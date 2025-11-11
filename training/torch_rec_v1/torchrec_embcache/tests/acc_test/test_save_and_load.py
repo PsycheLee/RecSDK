@@ -160,6 +160,7 @@ class TestModel:
         rank, world_size = self.rank, self.world_size
 
         table_num = len(embedding_config)
+        print(f"embedding_config.feature_names {embedding_config.feature_names}")
         ebc = EmbCacheEmbeddingBagCollection(
             device=torch.device("meta"),
             tables=embedding_config,
