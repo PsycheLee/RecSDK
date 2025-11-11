@@ -17,10 +17,11 @@
 
 import abc
 
-from dynamicemb_extensions import (
+from torch_rec_v2.distributes.dynamicemb_extensions import (
     CurandStateContext,
     normal_init,
 )
+from torch_rec_v2.distributes.dynamicemb_config import DynamicEmbInitializerArgs
 
 class BaseDynamicEmbInitializer(abc.ABC):
     def __init__(self, args: DynamicEmbInitializerArgs):

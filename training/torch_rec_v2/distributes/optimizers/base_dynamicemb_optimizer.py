@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Tuple, Optional
 
 import torch
-from dynamicemb_extensions import OptimizerType
+from torch_rec_v2.distributes.dynamicemb_extensions import OptimizerType
 
 
 @enum.unique

@@ -17,12 +17,13 @@
 
 from typing import Any, Dict, Tuple, Optional
 import torch
-from torch_rec_v2.distributes.optimizers.base_dynamic_emb_optimizer import (
+from torch_rec_v2.distributes.optimizers.base_dynamicemb_optimizer import (
     BaseDynamicEmbeddingOptimizerV2,
     OptimizerArgs,
     get_required_arg,
 )
-from dynamicemb_extensions import (
+from torch_rec_v2.distributes.dynamicemb_extensions import (
+    dynamic_emb_adam_fused,
     dynamic_emb_adam_with_pointer,
 )
 
@@ -50,7 +51,21 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
         grads: torch.Tensor,
         values: torch.Tensor,
     ) -> None:
-        pass
+        lr = self._opt_args.learning_rate
+        beta1 = self._opt_args.beta1
+        beta2 = self._opt_args.beta2
+        weight_decay = self._opt_args.weight_decay
+        eps = self._opt_args.eps
+        dynamic_emb_adam_fused(
+            grads,
+            values,
+            lr,
+            beta1,
+            beta2,
+            eps,
+            weight_decay,
+            self._iterations,
+        )
 
     def fused_update_with_pointer(
         self,
