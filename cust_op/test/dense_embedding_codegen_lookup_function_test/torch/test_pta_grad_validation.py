@@ -229,7 +229,7 @@ def test_maxd_alignment_validation():
             weightsOffsets=params.weightsOffsets,
             dOffsets=params.dOffsets,
             totalD=4,
-            maxD=invalid_maxD,  # 设置非法的maxD
+            maxD=invalid_maxD,
             hashSizeCumsum=params.hashSizeCumsum,
             totalHashSizeBits=2,
             indices=params.indices,
