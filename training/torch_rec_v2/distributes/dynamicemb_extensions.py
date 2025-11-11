@@ -2,7 +2,7 @@ import enum
 import torch
 import torch_npu
 import threading
-from typing import Optional
+from typing import Optional, List
 
 
 class CurandStateContext:
@@ -97,6 +97,20 @@ class OptimizerType(enum.Enum):
 
     def __str__(self) -> str:
         return self.value
+
+@unique
+class DynamicEmbDataType(Enum):
+    """
+    C++ 端 dyn_emb::DataType 的 Python 移植版本
+    直接关联对应的 PyTorch 数据类型，方便在 Python 中直接使用
+    """
+    Float32 = torch.float32    # 对应 C++: Float32
+    Float16 = torch.float16    # 对应 C++: Float16
+    BFloat16 = torch.bfloat16  # 对应 C++: BFloat16
+    Int64 = torch.int64        # 对应 C++: Int64
+    UInt64 = torch.uint64      # 对应 C++: UInt64
+    Int32 = torch.int32        # 对应 C++: Int32
+    UInt32 = torch.uint32      # 对应 C++: UInt32
 
 @enum.unique
 class EvictStrategy(enum.Enum):

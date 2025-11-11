@@ -29,20 +29,20 @@ from dynamicemb_extensions import (
     UniqueOp,
     OptimizerType,
 )
-from torch_rec_v2.distributed.optimizers import *
-from torch_rec_v2.distributed.dynamicemb_config import (
+from torch_rec_v2.distributes.optimizers import *
+from torch_rec_v2.distributes.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbPoolingMode,
     DynamicEmbInitializerMode,
     DynamicEmbScoreStrategy,
 )
-from torch_rec_v2.distributed.batched_dynamicemb_function import (
+from torch_rec_v2.distributes.batched_dynamicemb_function import (
     DynamicEmbeddingFunctionV2,
     dynamicemb_prefetch,
 )
 from torch_rec_v2.distributes.types import Cache, Storage
-from torch_rec_v2.distributed.key_value_table import KeyValueTable
-from torch_rec_v2.distributed.initializers.dynamicemb_initializers import NormalInitializer
+from torch_rec_v2.distributes.key_value_table import KeyValueTable
+from torch_rec_v2.distributes.initializers.dynamicemb_initializers import NormalInitializer
 
 class WeightDecayMode(enum.IntEnum):
     NONE = 0

@@ -17,19 +17,19 @@
 
 from typing import List, Optional
 import torch
-from torch_rec_v2.distributed.optimizers import BaseDynamicEmbeddingOptimizer
-from torch_rec_v2.distributed.key_value_table import (
+from torch_rec_v2.distributes.optimizers import BaseDynamicEmbeddingOptimizerV2
+from torch_rec_v2.distributes.key_value_table import (
     KeyValueTableFunction,
     KeyValueTableCachingFunction,
 )
-from torch_rec_v2.distributed.dynamicemb_extensions import (
+from torch_rec_v2.distributes.dynamicemb_extensions import (
     UniqueOp,
     get_table_range,
     segmented_unique,
     gather_embedding,
     reduce_grads,
 )
-from torch_rec_v2.distributed.types import Cache, Storage
+from torch_rec_v2.distributes.types import Cache, Storage
 
 def dynamicemb_prefetch(
     indices: torch.Tensor,
@@ -85,7 +85,7 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
         feature_offsets: torch.Tensor,
         output_dtype: torch.dtype,
         initializers: List[BaseDynamicEmbInitializer],
-        optimizer: BaseDynamicEmbeddingOptimizer,
+        optimizer: BaseDynamicEmbeddingOptimizerV2,
         unique_op,
         enable_prefetch: bool = False,
         input_dist_dedup: bool = False,

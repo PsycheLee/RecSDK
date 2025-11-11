@@ -18,11 +18,13 @@
 import enum
 from dataclasses import dataclass, field
 from typing import Dict, Optional
+import torch
 from torch_rec_v2.distributes.dynamicemb_extensions import (
     InitializerArgs,
     OptimizerType,
     DynamicEmbTable,
     EvictStrategy,
+    DynamicEmbDataType,
 )
 from torch_rec_v2.distributes.types import Storage
 
