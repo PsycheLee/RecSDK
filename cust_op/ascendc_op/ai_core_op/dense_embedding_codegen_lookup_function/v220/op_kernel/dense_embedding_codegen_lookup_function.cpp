@@ -20,7 +20,6 @@ constexpr uint32_t TABLE_MAX_NUM = 1024;
 constexpr uint32_t MES_LENGTH = 3;
 constexpr uint32_t BASIC_PROCESS_UNIT_SIZE = 32;
 constexpr uint32_t DATA_COPY_ALIGN_UNIT = 1;
-constexpr uint32_t FLOAT32_DIM = 8;
 
 struct IndicesInfo {
     int32_t indicesStart;
@@ -57,6 +56,7 @@ struct InitParams {
     int32_t embedDimLength;
     int32_t indicesAllLength;
     int32_t devWeightsLength;
+    int32_t alignedEmbedDimLength;
 };
 
 using namespace AscendC;
@@ -88,9 +88,7 @@ public:
         this->indicesAllLength = params.indicesAllLength;
         this->devWeightsLength = params.devWeightsLength;
         this->intBlockDim = BASIC_PROCESS_UNIT_SIZE / sizeof(T);
-        this->floatBlockDim = BASIC_PROCESS_UNIT_SIZE / sizeof(float32_t);
-        this->alignedEmbedDimLength =
-            (this->embedDimLength + this->floatBlockDim - 1) / this->floatBlockDim * this->floatBlockDim;
+        this->alignedEmbedDimLength = params.alignedEmbedDimLength;
 
         devWeightsGlobal.SetGlobalBuffer((__gm__ float32_t *)params.devWeights, this->devWeightsLength * this->embedDimLength);
         weightsOffsetsGlobal.SetGlobalBuffer((__gm__ T *)params.weightsOffsets, this->weightsOffsetsLength);
@@ -184,9 +182,15 @@ private:
         }
 
         PipeBarrier<PIPE_ALL>();
-        LocalTensor<T> indicesLocal = inQueueIndices.DeQue<T>();
-        LocalTensor<float32_t> outLocal = outQueue.AllocTensor<float32_t>();
 
+        this->ProcessWeightsData(length);
+
+    }
+
+    __aicore__ inline void ProcessWeightsData(int32_t length)
+    {
+	    LocalTensor<T> indicesLocal = inQueueIndices.DeQue<T>();
+        LocalTensor<float32_t> outLocal = outQueue.AllocTensor<float32_t>();
         int32_t processCopyNum = 0;
         for (int32_t i = 0; i < this->weightsOffsetsLength && i < TABLE_MAX_NUM; i++) {
             int32_t indicesStart = this->indicesArr[i].indicesStart;
@@ -208,6 +212,7 @@ private:
                 }
             }
         }
+		        
         outQueue.EnQue(outLocal);
         inQueueIndices.FreeTensor(indicesLocal);
     }
@@ -353,7 +358,6 @@ private:
     int32_t lastTileLength;
     int32_t indicesCoreOffset;
     int32_t intBlockDim;
-    int32_t floatBlockDim;
     int32_t alignedEmbedDimLength;
     IndicesInfo indicesArr[TABLE_MAX_NUM] = {};
 };
@@ -394,6 +398,7 @@ extern "C" __global__ __aicore__ void dense_embedding_codegen_lookup_function(GM
     params.embedDimLength = tiling_data.embedDimLength;
     params.indicesAllLength = tiling_data.indicesAllLength;
     params.devWeightsLength = tiling_data.devWeightsLength;
+    params.alignedEmbedDimLength = tiling_data.alignedEmbedDimLength;
     op.Init(params);
     op.Process();
 }
