@@ -32,10 +32,6 @@ from torch_rec_v2.distributes.dynamicemb_config import (
     WeightDecayMode
 )
 
-
-# 假设原代码中这些枚举来自此处，根据实际情况调整导入
-# from some_module import OptimizerType, EmbOptimType, DynamicEmbScoreStrategy, WeightDecayMode
-
 class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
     def setUp(self):
         # 初始化测试环境，替代pytest的fixture
