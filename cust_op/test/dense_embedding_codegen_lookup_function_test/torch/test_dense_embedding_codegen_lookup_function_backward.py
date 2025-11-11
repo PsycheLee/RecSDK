@@ -315,6 +315,14 @@ def test_dense_embedding_codegen_lookup_function_backward(
         f"测试参数: num_embeddings={num_embeddings}, embedding_dim={embedding_dim}, "
         f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}"
     )
+    
+    # 打印关键参数用于调试
+    logger.info(f"weights shape: {weights.shape}")
+    logger.info(f"weights_offsets: {weights_offsets}")
+    logger.info(f"indices shape: {indices.shape}, indices[:10]: {indices[:10]}")  # 只打印前10个元素
+    logger.info(f"offsets: {offsets}")
+    logger.info(f"max_d: {max_d}")
+    logger.info(f"grad_output shape: {grad_output.shape}")
 
     try:
         # 使用具名元组封装参数
