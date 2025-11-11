@@ -319,7 +319,7 @@ def test_dense_embedding_codegen_lookup_function_backward(
 
         # 验证输出结果一致
         if not torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
-            raise AssertionError(f"CPU和NPU输出不一致，cpu_output.shape: {cpu_output.shape}")
+            raise AssertionError(f"CPU和NPU输出不一致，cpu_output.shape: {cpu_grad.shape}")
 
         logger.info("✓ 参数化测试通过")
     except Exception as e:
