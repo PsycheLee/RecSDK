@@ -200,7 +200,7 @@ private:
                     int32_t indicesNum = indicesLocal.GetValue(j) + weightsOffset;
                     LocalTensor<float32_t> devWeightsLocal = inQueueDevWeights.AllocTensor<float32_t>();
                     this->Gm2UbDataCopyAligned(1, this->embedDimLength, this->embedDimLength,
-                        this->alignedEmbedDimLength, devWeightsGlobal[indicesNum * this->embedDimLength], 
+                        this->alignedEmbedDimLength, devWeightsGlobal[indicesNum * this->embedDimLength],
                         devWeightsLocal);
                     inQueueDevWeights.EnQue(devWeightsLocal);
                     LocalTensor<float32_t> devWeightsProcessLocal = inQueueDevWeights.DeQue<float32_t>();
