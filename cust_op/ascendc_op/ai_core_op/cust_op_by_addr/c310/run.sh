@@ -46,11 +46,14 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./cust_op_by_addr
-python3 $msopgen_path gen -i emb_custom.json -f tf -c ${ai_core} -lan cpp -out ./cust_op_by_addr -m 0 -op EmbeddingLookupByAddress
-python3 $msopgen_path gen -i emb_custom.json -f tf -c ${ai_core} -lan cpp -out ./cust_op_by_addr -m 1 -op EmbeddingUpdateByAddress
-
-cp -rf op_kernel cust_op_by_addr/
-cp -rf op_host cust_op_by_addr/
+python3 $msopgen_path gen -i ../v220/emb_custom.json -f tf -c ${ai_core} -lan cpp -out ./cust_op_by_addr -m 0 -op EmbeddingLookupByAddress
+python3 $msopgen_path gen -i ../v220/emb_custom.json -f tf -c ${ai_core} -lan cpp -out ./cust_op_by_addr -m 1 -op EmbeddingUpdateByAddress
+rm -rf cust_op_by_addr/op_kernel/*.h
+rm -rf cust_op_by_addr/op_kernel/*.cpp
+rm -rf cust_op_by_addr/host/*.h
+rm -rf cust_op_by_addr/host/*.cpp
+cp -rf ../v220/op_kernel cust_op_by_addr/
+cp -rf ../v220/op_host cust_op_by_addr/
 cd cust_op_by_addr
 
 # 判断当前目录下是否存在CMakePresets.json文件
