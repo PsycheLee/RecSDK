@@ -21,8 +21,6 @@ import random
 import sysconfig
 from collections import namedtuple
 
-import fbgemm_gpu
-import numpy as np
 import pytest
 import torch
 
@@ -34,7 +32,8 @@ BackwardParams = namedtuple('BackwardParams', [
 # 配置日志格式，包含文件名、函数名和行号
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] %(levelname)s: %(message)s",
+    format=("%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] "
+            "%(levelname)s: %(message)s"),
 )
 logger = logging.getLogger(__name__)
 
@@ -49,14 +48,12 @@ def set_random_seed(seed):
     Args:
         seed (int): 随机数种子
     """
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
     random.seed(seed)
-    os.environ['PYTHONHASHSEED'] = str(seed)
-    # 为了确保在不同硬件和PyTorch版本上的一致性
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.npu.is_available():
+        torch.npu.manual_seed(seed)
+        torch.npu.manual_seed_all(seed)
 
 
 def backward_cpu(params):
@@ -87,6 +84,7 @@ def backward_cpu(params):
     # 计算表数量
     num_tables = len(weights_offsets) if weights_offsets is not None else 1
 
+    # 使用累加方式处理梯度，模拟NPU的原子加操作
     # 处理每个表
     for i in range(num_tables):
         # 计算当前表的索引范围
@@ -122,7 +120,8 @@ def backward_cpu(params):
 
                 # 将grad_output的梯度累加到对应位置的grad_weights中
                 if actual_idx < weights.size(0):
-                    grad_weights[actual_idx, :max_d] += grad_output[j, :]
+                    # 使用add_进行原地累加，更接近NPU的原子加操作
+                    grad_weights[actual_idx, :max_d].add_(grad_output[j, :])
 
     return grad_weights
 
