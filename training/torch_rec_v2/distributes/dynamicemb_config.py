@@ -52,6 +52,7 @@ class DynamicEmbInitializerMode(enum.Enum):
     """
 
     NORMAL = "normal"
+    UNIFORM = "uniform"
 
 
 def _next_power_of_2(n):

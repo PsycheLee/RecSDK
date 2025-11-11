@@ -16,6 +16,8 @@
 # ==============================================================================
 
 import abc
+import torch
+from typing import Optional
 
 from torch_rec_v2.distributes.dynamicemb_extensions import (
     CurandStateContext,

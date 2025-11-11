@@ -84,7 +84,7 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
         self.output_dtype = torch.float32
         self.unique_op = "mock"  # 不影响测试的假操作
 
-    def test_forward_and_backward(self):
+    def test_forward(self):
         # 输入：1条样本，查询索引[5]
         indices = torch.tensor([5], device="cpu")
         offsets = torch.tensor([0, 1])
@@ -111,8 +111,7 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
                 patch("dynamic_emb.reduce_grads", return_value=(
                         torch.tensor([5], device="cpu"),
                         torch.tensor([[1.0, 1.0]], dtype=torch.float32)
-                )) as mocked_reduce_grads, \
-                patch("torch_rec_v2.distributes.key_value_table.KeyValueTableFunction.update") as mocked_update:
+                )) as mocked_reduce_grads:
             # 前向传播
             output_embs = DynamicEmbeddingFunctionV2.apply(
                 indices,
@@ -124,9 +123,9 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
                 self.initializers,
                 self.optimizer,
                 self.unique_op,
-                enable_prefetch=False,
-                input_dist_dedup=False,
-                training=True,
+                False,
+                False,
+                True,
             )
 
             # 验证前向传播结果
@@ -135,10 +134,32 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
             mocked_segmented_unique.assert_called_once()
             mocked_get_table_range.assert_called_once()
 
-            # 反向传播
-            loss = output_embs.sum()
-            loss.backward()
+    def test_manual_backward(self):
+        class MockCtx:
+            def __init__(self):
+                self.saved_tensors = (self.indices,)  # 前向保存的张量（仅indices）
+                self.unique_indices = self.unique_indices  # 去重索引
+                self.unique_embs = self.unique_embs  # 去重嵌入（前向输出）
+                self.inverse = self.inverse  # 去重映射
+                self.indices_table_range = self.indices_table_range  # 索引范围
+                self.h_indices_table_range = self.indices_table_range.cpu()  # CPU范围
+                self.h_unique_indices_table_range = self.h_unique_indices_table_range  # 去重索引CPU范围
+                self.caches = self.caches  # 缓存
+                self.storages = self.storages  # 存储
+                self.optimizer = self.optimizer  # 优化器
+                self.input_dist_dedup = False
+        ctx = MockCtx()
+        grads = torch.tensor([[1.0, 1.0]], device=self.device)
 
-            # 验证反向传播相关调用
-            mocked_reduce_grads.assert_called_once()
+        with patch("torch_rec_v2.distributes.key_value_table.KeyValueTableFunction.update") as mocked_update:
+            DynamicEmbeddingFunctionV2.backward(ctx, grads)
+
             mocked_update.assert_called_once()
+            called_indices = mocked_update.call_args[0][1]  # 第二个参数是unique_indices_per_table
+            called_grads = mocked_update.call_args[0][2]    # 第三个参数是unique_grads_per_table
+            self.assertTrue(torch.allclose(called_indices, self.unique_indices))
+            self.assertTrue(torch.allclose(called_grads, grads))
+            updated_emb = self.storages[0].data.get(5, None)
+            self.assertIsNotNone(updated_emb)
+            expected_emb = torch.tensor([4.9, 5.9], dtype=torch.float32)
+            self.assertTrue(torch.allclose(updated_emb, expected_emb))
