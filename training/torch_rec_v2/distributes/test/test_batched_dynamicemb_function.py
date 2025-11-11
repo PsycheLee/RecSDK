@@ -150,13 +150,21 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
                 self.optimizer = optimizer
                 self.input_dist_dedup = False
 
+        indices = torch.tensor([5], device=self.device)  # 原始输入索引
+        unique_indices = torch.tensor([5], device=self.device)  # 去重后的索引
+        inverse = torch.tensor([0], device=self.device)  # 去重映射关系
+        indices_table_range = torch.tensor([0, 1], device=self.device)  # 索引表范围
+        h_unique_indices_table_range = torch.tensor([0, 1], device=self.device)  # CPU端范围
+        unique_embs = torch.tensor([[5.0, 6.0]], device=self.device)  # 索引5的初始嵌入：[5,6]
+
+
         ctx = MockCtx(
-            indices=self.indices,
-            unique_indices=self.unique_indices,
-            unique_embs=self.unique_embs,
-            inverse=self.inverse,
-            indices_table_range=self.indices_table_range,
-            h_unique_indices_table_range=self.h_unique_indices_table_range,
+            indices=indices,
+            unique_indices=unique_indices,
+            unique_embs=unique_embs,
+            inverse=inverse,
+            indices_table_range=indices_table_range,
+            h_unique_indices_table_range=h_unique_indices_table_range,
             caches=self.caches,
             storages=self.storages,
             optimizer=self.optimizer
