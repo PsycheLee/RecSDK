@@ -14,12 +14,11 @@
 
 ```shell
 -- asynchronous_complete_cumsum
-   |-- v220
-      |-- op_host                              # 算子host侧实现
-      |-- op_kernel                            # 算子kernel侧实现
-      |-- asynchronous_complete_cumsum.json    # 算子原型配置
-      |-- README.md                            # 算子说明文档
-      |-- run.sh                               # 算子编译部署脚本
+   |-- op_host                              # 算子host侧实现
+   |-- op_kernel                            # 算子kernel侧实现
+   |-- asynchronous_complete_cumsum.json    # 算子原型配置
+   |-- README.md                            # 算子说明文档
+   |-- run.sh                               # 算子编译部署脚本
 ```
 
 # 功能

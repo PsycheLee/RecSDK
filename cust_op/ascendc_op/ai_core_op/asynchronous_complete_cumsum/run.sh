@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,13 +16,19 @@
 
 set -e
 
+
 # 查找msopgen的路径，加入到环境变量PATH中
-msopgen_path=$(find /usr/local/ -name msopgen | grep bin)
+msopgen_path=$(find /usr/local/Ascend/ -name msopgen | grep bin)
 parent_dir=$(dirname "$msopgen_path")
 export PATH=$parent_dir:$PATH
 
-
 VALID_AI_CORES=(
+    "ai_core-Ascend910B1"
+    "ai_core-Ascend910B2"
+    "ai_core-Ascend910B3"
+    "ai_core-Ascend910B4"
+    "ai_core-Ascend910_93"
+    "ai_core-Ascend310P3"
     "ai_core-Ascend910_95"
 )
 
@@ -39,26 +45,24 @@ validate_ai_core() {
     return 1
 }
 
-ai_core="ai_core-Ascend910_95"
-if [ "$#" -eq 1 ]; then
-  ai_core="$1"
-  validate_ai_core $ai_core
-fi
+ai_core=${1:-"ai_core-Ascend910B1"}
+sub_dir=${2:-""}
+
+validate_ai_core "$ai_core"
 
 # 利用msopgen生成可编译文件
-rm -rf ./jagged_to_padded_dense
-python3 $msopgen_path gen -i ../v220/jagged_to_padded_dense.json -f tf -c ${ai_core} -lan cpp -out ./jagged_to_padded_dense -m 0 -op JaggedToPaddedDense
-rm -rf jagged_to_padded_dense/op_kernel/*.h
-rm -rf jagged_to_padded_dense/op_kernel/*.cpp
-rm -rf jagged_to_padded_dense/host/*.h
-rm -rf jagged_to_padded_dense/host/*.cpp
-cp -rf ../v220/op_kernel jagged_to_padded_dense/
-cp -rf ../v220/op_host jagged_to_padded_dense/
-
-cd jagged_to_padded_dense
-
-# 修改jagged_to_padded_dense_kernel.h
-sed -i 's/SetAtomicAdd<uint16_t>();/SetAtomicAdd<int16_t>();/g' op_kernel/jagged_to_padded_dense_kernel.h
+rm -rf ./asynchronous_complete_cumsum
+msopgen gen -i asynchronous_complete_cumsum.json -f tf -c ${ai_core} -lan cpp -out ./asynchronous_complete_cumsum -m 0 -op AsynchronousCompleteCumsum
+rm -rf asynchronous_complete_cumsum/op_kernel/*.h
+rm -rf asynchronous_complete_cumsum/op_kernel/*.cpp
+rm -rf asynchronous_complete_cumsum/host/*.h
+rm -rf asynchronous_complete_cumsum/host/*.cpp
+cp -rf op_kernel/common/* asynchronous_complete_cumsum/op_kernel/
+if [ -n "${sub_dir}" ] && [ -d "op_kernel/${sub_dir}" ]; then
+    cp -rf op_kernel/${sub_dir}/* asynchronous_complete_cumsum/op_kernel/
+fi
+cp -rf op_host asynchronous_complete_cumsum/
+cd asynchronous_complete_cumsum
 
 # 判断当前目录下是否存在CMakePresets.json文件
 if [ ! -f "CMakePresets.json" ]; then
@@ -70,16 +74,14 @@ fi
 sed -i 's/--nomd5/--nomd5 --nocrc/g' ./cmake/makeself.cmake
 
 # 修改cann安装路径
-if [ -d /usr/local/Ascend/ascend-toolkit/latest ]; then
-    sed -i 's:"/usr/local/Ascend/latest":"/usr/local/Ascend/ascend-toolkit/latest":g' CMakePresets.json
-fi
+sed -i 's:"/usr/local/Ascend/latest":"/usr/local/Ascend/ascend-toolkit/latest":g' CMakePresets.json
 # 修改vendor_name 防止覆盖之前vendor_name为customize的算子;
 # vendor_name需要和aclnn中的CMakeLists.txt中的CUST_PKG_PATH值同步，不同步aclnn会调用失败;
 # vendor_name字段值不能包含customize；包含会导致多算子部署场景CANN的vendors路径下config.ini文件内容截取错误
-sed -i 's:"customize":"jagged_to_padded_dense":g' CMakePresets.json
+sed -i 's:"customize":"asynchronous_complete_cumsum":g' CMakePresets.json
 
 if [ "$ai_core" = "ai_core-Ascend310P3" ]; then
-    sed -i "1i #define SUPPORT_V200" ./op_kernel/jagged_to_padded_dense_kernel.h
+    sed -i "1i #define SUPPORT_V200" ./op_kernel/asynchronous_complete_cumsum.cpp
 fi
 
 line=`awk '/ENABLE_SOURCE_PACKAGE/{print NR}' CMakePresets.json`
@@ -87,7 +89,7 @@ line=`expr ${line} + 2`
 sed -i "${line}s/True/False/g" CMakePresets.json
 
 # 增加LOG_CPP编译选项支持错误日志打印
-sed -i "1 i include(../../../../cmake/func.cmake)" ./op_host/CMakeLists.txt
+sed -i "1 i include(../../../cmake/func.cmake)" ./op_host/CMakeLists.txt
 
 line1=`awk '/tartet_compile_definitions(cust_optiling PRIVATE OP_TILING_LIB)/{print NR}' ./op_host/CMakeLists.txt`
 sed -i "${line1}s/OP_TILING_LIB/OP_TILING_LIB LOG_CPP/g" ./op_host/CMakeLists.txt

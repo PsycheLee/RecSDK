@@ -40,7 +40,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./relative_attn_bias_pos
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i relative_attn_bias_pos.json -f tf -c ${ai_core} -lan cpp -out ./relative_attn_bias_pos -m 0 -op RelativeAttnBiasPos
+msopgen gen -i relative_attn_bias_pos.json -f tf -c ${ai_core} -lan cpp -out ./relative_attn_bias_pos -m 0 -op RelativeAttnBiasPos
 rm -rf relative_attn_bias_pos/op_kernel/*.h
 rm -rf relative_attn_bias_pos/op_kernel/*.cpp
 rm -rf relative_attn_bias_pos/host/*.h

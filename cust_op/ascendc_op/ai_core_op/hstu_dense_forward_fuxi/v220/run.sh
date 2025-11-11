@@ -54,7 +54,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./hstu_dense_forward_fuxi
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i hstu_dense_forward_fuxi.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_forward_fuxi -m 0 -op HstuDenseForwardFuxi
+msopgen gen -i hstu_dense_forward_fuxi.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_forward_fuxi -m 0 -op HstuDenseForwardFuxi
 rm -rf hstu_dense_forward_fuxi/op_kernel/*.h
 rm -rf hstu_dense_forward_fuxi/op_kernel/*.cpp
 rm -rf hstu_dense_forward_fuxi/host/*.h

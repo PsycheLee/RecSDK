@@ -51,7 +51,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./hstu_dense_backward_fuxi
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i hstu_dense_backward.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_backward_fuxi -m 0 -op HstuDenseBackwardFuxi
+msopgen gen -i hstu_dense_backward.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_backward_fuxi -m 0 -op HstuDenseBackwardFuxi
 rm -rf hstu_dense_backward_fuxi/op_kernel/*.h
 rm -rf hstu_dense_backward_fuxi/op_kernel/*.cpp
 rm -rf hstu_dense_backward_fuxi/host/*.h
