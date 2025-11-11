@@ -422,7 +422,7 @@ at::Tensor split_embedding_backward_codegen_adam_unweighted_exact_npu(const Tens
                  unique_offsets, unique_inverse, offset_per_key, t_max_D, total_hash_size_bits, pooling_mode,
                  BT_block_size, max_segment_length_per_warp, stochastic_rounding, info_B_num_bits, info_B_mask_int64,
                  use_uniq_cache_locations, use_homogeneous_placements, optim_type, eps, learning_rate, beta1, beta2,
-                 iter, output, momentum1_dev, momentum2_dev, dev_weights);
+                 iter, use_optimize, output, momentum1_dev, momentum2_dev, dev_weights);
 
     return at::Tensor();
 }
