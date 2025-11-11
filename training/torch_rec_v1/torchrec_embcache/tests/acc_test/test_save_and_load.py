@@ -154,7 +154,7 @@ class TestModel:
         self,
         embedding_config: List[EmbeddingBagConfig],
         dataloader: DataLoader[Batch],
-        sharding_type: str,
+        sharding_type: str,EmbeddingBagConfig
         training: bool,
     ):
         rank, world_size = self.rank, self.world_size
@@ -166,7 +166,7 @@ class TestModel:
             tables=embedding_config,
             batch_size=2,
             multi_hot_sizes=[1] * table_num,
-            world_size=dist.get_world_size(),
+            world_size=dist.get_world_size(),   
         )
         num_features = sum([c.num_features() for c in embedding_config])
         ebc = Model(ebc, num_features)
