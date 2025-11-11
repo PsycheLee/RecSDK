@@ -287,10 +287,10 @@ class EmbCacheTrainPipelineSparseDist(TrainPipelineSparseDist[In, Out]):
                 f"but got {local_unique_parallel_batch_num}."
             )
         self.local_unique_parallel_batch_num = int(local_unique_parallel_batch_num)
-        if self.local_unique_parallel_batch_num < 1 or 
-            self.local_unique_parallel_batch_num > MAX_LOCAL_UNIQUE_PARALLEL_BATCH_NUM:
+        if self.local_unique_parallel_batch_num < 1 or \
+                self.local_unique_parallel_batch_num > MAX_LOCAL_UNIQUE_PARALLEL_BATCH_NUM:
             raise ValueError(
-                f"Param error, LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be in [1, {MAX_LOCAL_UNIQUE_PARALLEL_BATCH_NUM}]"
+                f"Param error: LOCAL_UNIQUE_PARALLEL_BATCH_NUM must be in [1, {MAX_LOCAL_UNIQUE_PARALLEL_BATCH_NUM}], "
                 f"but got {self.local_unique_parallel_batch_num}."
             )
         
