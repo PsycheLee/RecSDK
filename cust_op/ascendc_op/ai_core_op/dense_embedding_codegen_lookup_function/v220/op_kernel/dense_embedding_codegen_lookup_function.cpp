@@ -199,7 +199,7 @@ private:
                 for (int32_t j = indicesStart; j < indicesEnd; j++) {
                     int32_t indicesNum = indicesLocal.GetValue(j) + weightsOffset;
                     LocalTensor<float32_t> devWeightsLocal = inQueueDevWeights.AllocTensor<float32_t>();
-                    gm2ub_datacopy_aligned(1, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength,
+                    Gm2UbDatacopyAligned(1, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength,
                         devWeightsGlobal[indicesNum * this->embedDimLength], devWeightsLocal);
                     inQueueDevWeights.EnQue(devWeightsLocal);
                     LocalTensor<float32_t> devWeightsProcessLocal = inQueueDevWeights.DeQue<float32_t>();
@@ -217,7 +217,7 @@ private:
     __aicore__ inline void CopyOut(int32_t progress, int32_t length)
     {
         LocalTensor<float32_t> outLocal = outQueue.DeQue<float32_t>();
-        ub2gm_datacopy_aligned(length, this->embedDimLength, this->alignedEmbedDimLength, this->embedDimLength,
+        Ub2GmDatacopyAligned(length, this->embedDimLength, this->alignedEmbedDimLength, this->embedDimLength,
             outLocal, outGlobal[(this->indicesCoreOffset + progress * this->tileLength) * this->embedDimLength]);
         outQueue.FreeTensor(outLocal);
     }
@@ -265,7 +265,7 @@ private:
         }
     }
 
-    __aicore__ inline void gm2ub_datacopy_aligned(const uint32_t &rows, const uint32_t &cols,
+    __aicore__ inline void GmToUbDataCopyAligned(const uint32_t &rows, const uint32_t &cols,
         const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::GlobalTensor<float32_t> &src_tensor,
         AscendC::LocalTensor<float32_t> &dst_tensor, float32_t pad_val = 0)
     {
@@ -296,7 +296,7 @@ private:
         }
     }
 
-    __aicore__ inline void ub2gm_datacopy_aligned(const uint32_t &rows, const uint32_t &cols,
+    __aicore__ inline void UbToGmDataCopyAligned(const uint32_t &rows, const uint32_t &cols,
         const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::LocalTensor<float32_t> &src_tensor,
         const AscendC::GlobalTensor<float32_t> &dst_tensor)
     {
