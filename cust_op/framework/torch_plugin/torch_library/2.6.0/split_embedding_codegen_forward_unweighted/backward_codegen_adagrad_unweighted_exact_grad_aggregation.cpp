@@ -377,7 +377,7 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_ag
                  weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
                  lxu_cache_locations, momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
                  _unused, _unused, _unused, _unused,
-                 hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key, table_grad_accumulate_offsets, t_max_D,
+                 hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key, t_max_D,
                  total_hash_size_bits, pooling_mode, BT_block_size, max_segment_length_per_warp, stochastic_rounding,
                  info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements, optim_type,
                  eps, learning_rate, beta, beta, iter, use_optimize, output, momentum1_dev, _unused, dev_weights);
@@ -425,7 +425,7 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_ag
     lxu_cache_weights, weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices_multi_step,
     offsets_multi_step, lxu_cache_locations, momentum1_dev, momentum1_uvm, momentum1_placements,
     momentum1_offsets, _unused_last, _unused_last, _unused_last, _unused_last, hash_indices, unique_multi_step,
-    unique_offset_multi_step, unique_inverse_multi_step, offset_per_key,table_grad_accumulate_offsets,
+    unique_offset_multi_step, unique_inverse_multi_step,
     table_offsets_multi, t_max_D_last, total_hash_size_bits,
     pooling_mode, BT_block_size, max_segment_length_per_warp, stochastic_rounding, info_B_num_bits,
     info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements, optim_type_last, eps, learning_rate,
