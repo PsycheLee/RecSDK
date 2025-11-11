@@ -315,13 +315,11 @@ def test_dense_embedding_codegen_lookup_function_backward(
 
         # 验证输出形状一致
         if cpu_grad.shape != npu_grad.shape:
-            logger.error(f"输出形状不匹配: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}")
             raise AssertionError(f"输出形状不匹配: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}")
 
         # 验证输出结果一致
         if not torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
-            logger.error("CPU和NPU输出不一致")
-            raise AssertionError("CPU和NPU输出不一致")
+            raise AssertionError(f"CPU和NPU输出不一致，cpu_output.shape: cpu_output.shape")
 
         logger.info("✓ 参数化测试通过")
     except Exception as e:
