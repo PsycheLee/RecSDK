@@ -21,6 +21,8 @@ import random
 import sysconfig
 from collections import namedtuple
 
+import fbgemm_gpu
+import numpy as np
 import pytest
 import torch
 
@@ -32,8 +34,7 @@ BackwardParams = namedtuple('BackwardParams', [
 # 配置日志格式，包含文件名、函数名和行号
 logging.basicConfig(
     level=logging.INFO,
-    format=("%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] "
-            "%(levelname)s: %(message)s"),
+    format="%(asctime)s [%(filename)s:%(lineno)d in %(funcName)s] %(levelname)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
 
