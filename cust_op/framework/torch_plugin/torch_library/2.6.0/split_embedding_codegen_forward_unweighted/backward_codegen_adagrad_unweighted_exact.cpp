@@ -160,8 +160,8 @@ public:
         auto unique_inverse = *savedItr++;
         auto offset_per_key = *savedItr++;
         auto table_grad_accumulate_offsets = *savedItr++;
-        tensor_list grad_accumulate(savedItr, std::end(saved));
         auto grad_accumulate_offsets = *savedItr++;
+        tensor_list grad_accumulate(savedItr, std::end(saved));
         auto max_D = ctx->saved_data["max_D"].toSymInt();
         auto pooling_mode = ctx->saved_data["pooling_mode"].toInt();
         auto total_hash_size_bits = ctx->saved_data["total_hash_size_bits"].toInt();
@@ -319,11 +319,20 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu(
                  lxu_cache_locations, momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
                  _unused, _unused, _unused, _unused,
                  hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key,
-                 // table_grad_accumulate_offsets,
+                 table_grad_accumulate_offsets,
                  t_max_D,
                  total_hash_size_bits, pooling_mode, BT_block_size, max_segment_length_per_warp, stochastic_rounding,
                  info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements, optim_type,
                  eps, learning_rate, beta, beta, iter, use_optimize, output, momentum1_dev, _unused, dev_weights);
+
+    // 拷贝输出至grad_accumulate
+    if (!use_optimize) {
+        Tensor unique_offsets_size = unique_offsets * t_max_D * output.element_size();
+        Tensor grad_accumulate_offsets_size = grad_accumulate_offsets * output.element_size();
+        void* new_tensor_device_ptr = output.data_ptr();
+        copy_gm_to_gm(new_tensor_device_ptr, grad_accumulate, unique_offsets_size, grad_accumulate_offsets_size);
+    }
+
 
     return at::Tensor();
 }

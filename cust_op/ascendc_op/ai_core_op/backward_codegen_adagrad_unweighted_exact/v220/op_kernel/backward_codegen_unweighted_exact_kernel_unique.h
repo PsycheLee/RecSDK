@@ -271,7 +271,7 @@ public:
 
     GM_ADDR uniqueId;
     GM_ADDR uniqueHashSize;
-    // GM_ADDR table_indices_offsets;
+    GM_ADDR table_indices_offsets;
     GM_ADDR uniqueInverse;
     GM_ADDR indiceSizeCumsum;
     int64_t uniqueIdDim0;
@@ -286,7 +286,7 @@ public:
     GlobalTensor<int64_t> indicesGT;
     GlobalTensor<int64_t> offsetsGT;
     GlobalTensor<int32_t> dOffsetsGT;
-    // GlobalTensor<int64_t> tableIndicesOffsetsGT;
+    GlobalTensor<int64_t> tableIndicesOffsetsGT;
 };
 }  // namespace BackwardCodegenUnweightedExactUnique
 #endif

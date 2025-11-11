@@ -42,7 +42,7 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
                                                                                 GM_ADDR uniqueHashSize,
                                                                                 GM_ADDR uniqueInverse,
                                                                                 GM_ADDR indiceSizeCumsum,
-                                                                                // GM_ADDR table_indices_offsets,
+                                                                                GM_ADDR table_indices_offsets,
                                                                                 GM_ADDR out,
                                                                                 GM_ADDR momentum1DevOut,
                                                                                 GM_ADDR momentum2DevOut,
@@ -54,7 +54,7 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
         gradOutput, devWeights,      weightsPlacements, weightsOffsets, dOffsets,  hashSizeCumsum, indices,
         offsets,    momentum1Dev,    momentum2Dev,      hashIndices,    uniqueId,  uniqueHashSize, uniqueInverse,
         indiceSizeCumsum,
-        // table_indices_offsets,
+        table_indices_offsets,
         out,        momentum1DevOut, momentum2DevOut,   weightsDevOut,  workspace, tiling};
     if (TILING_KEY_IS(1)) {  // NORMAL_ADAGRAD
         BackwardCodegenAdagradUnweightedExact::BackwardCodegenAdagradUnweightedExactKernel kernel;
