@@ -25,6 +25,7 @@ from hybrid_torchrec.utils import check
 from torchrec.modules.embedding_configs import (
     DataType,
     EmbeddingBagConfig,
+    EmbeddingConfig,
     pooling_type_to_str,
     PoolingType,
 )
@@ -100,7 +101,14 @@ def _check_name_format(name: str, field_name: str = "name") -> None:
         )
 
 
-def check_embedding_config_valid(config):
+def check_embedding_config_valid(config: Union[EmbeddingBagConfig, EmbeddingConfig]):
+    # 校验config是否为HashEmbeddingBagConfig或EmbeddingConfig的实例或子类
+    if not isinstance(config, (EmbeddingBagConfig, EmbeddingConfig)):
+        raise TypeError(
+            f"config must be an instance of EmbeddingBagConfig or EmbeddingConfig, "
+            f"but got {type(config)}"
+        )
+        
     check(
         config.need_pos is False,
         "the attribute 'need_pos' of embedding config only support False value.",
@@ -134,14 +142,20 @@ def check_embedding_config_valid(config):
     for name in config.feature_names:
         _check_name_format(name, "feature_names")
 
-    if config.weight_init_max is not None:
+    if config.weight_init_min is None or config.weight_init_min == 0.0:
+        config.weight_init_min = 0.0
+    else:
         raise ValueError(
-            f"The config.weight_init_max should be None, but is {config.weight_init_max}"
+            f"The config.weight_init_min should be None or 0.0, but is {config.weight_init_min}"
         )
-    if config.weight_init_min is not None:
+
+    if config.weight_init_max is None or config.weight_init_max == 1.0:
+        config.weight_init_max = 1.0
+    else:
         raise ValueError(
-            f"The config.weight_init_min should be None, but is {config.weight_init_min}"
+            f"The config.weight_init_max should be None or 1.0, but is {config.weight_init_max}"
         )
+
     if config.num_embeddings_post_pruning is not None:
         raise ValueError(
             f"The config.num_embeddings_post_pruning should be None, but is {config.num_embeddings_post_pruning}"
