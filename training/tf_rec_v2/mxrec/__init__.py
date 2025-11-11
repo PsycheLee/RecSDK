@@ -21,6 +21,8 @@ __all__ = [
     "get_embedding_table",
     "get_existing_tables",
     "get_init_hashtable_op",
+    "embedding_lookup",
+    "get_sparse_embedding",
 ]
 
 
@@ -29,6 +31,8 @@ from mxrec.python.embedding.embedding import (
     get_embedding_table,
     get_existing_tables,
     get_init_hashtable_op,
+    embedding_lookup,
+    get_sparse_embedding,
 )
 
 
