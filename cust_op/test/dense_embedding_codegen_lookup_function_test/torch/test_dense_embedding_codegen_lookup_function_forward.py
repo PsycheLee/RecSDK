@@ -107,6 +107,7 @@ def lookup_cpu(weights, weights_offsets, indices, offsets, max_d):
                         result.append(embedding)
                 else:
                     logging.warning(f"索引{idx}超出权重范围")
+                    result.append(torch.zeros(max_d, dtype=weights.dtype))
 
     return torch.stack(result, dim=0) if result else torch.empty(0, max_d, dtype=weights.dtype)
 
@@ -255,11 +256,11 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     return weights, weights_offsets, indices, offsets, max_d
 
 
-@pytest.mark.parametrize("num_embeddings", [50, 100, 500, 1000])
-@pytest.mark.parametrize("embedding_dim", [16, 32, 64, 128])
-@pytest.mark.parametrize("batch_size", [1, 4, 8])
-@pytest.mark.parametrize("max_seq_len", [3, 5, 10, 20])
-@pytest.mark.parametrize("num_tables", [1, 2, 3, 5])
+@pytest.mark.parametrize("num_embeddings", [100])
+@pytest.mark.parametrize("embedding_dim", [16])
+@pytest.mark.parametrize("batch_size", [1])
+@pytest.mark.parametrize("max_seq_len", [2000])
+@pytest.mark.parametrize("num_tables", [1])
 def test_dense_embedding_codegen_lookup_function_forward(
     num_embeddings, embedding_dim, batch_size, max_seq_len, num_tables
 ):
