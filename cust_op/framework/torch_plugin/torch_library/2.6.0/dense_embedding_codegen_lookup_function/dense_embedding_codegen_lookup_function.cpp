@@ -225,7 +225,7 @@ std::vector<at::Tensor> dense_embedding_codegen_lookup_function_grad_impl_npu(
 
 class DenseEmbeddingCodegenLookupFunction : public torch::autograd::Function<DenseEmbeddingCodegenLookupFunction> {
 public:
-    static at::Tensor forward(AutogradContext *ctx, const at::Tensor devWeights, const at::Tensor weightsOffsets,
+    static at::Tensor forward(AutogradContext *ctx, const at::Tensor &devWeights, const at::Tensor weightsOffsets,
         const at::Tensor &dOffsets, const int64_t totalD, const int64_t maxD, const at::Tensor &hashSizeCumsum,
         const int64_t totalHashSizeBits, const at::Tensor &indices, const at::Tensor &offsets,
         const int64_t poolingMode, const std::optional<at::Tensor> &indiceWeightsOptional,
