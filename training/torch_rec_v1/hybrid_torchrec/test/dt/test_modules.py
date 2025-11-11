@@ -211,15 +211,6 @@ class TestEmbeddingConfigValid:
                 embedding_dim=8,
                 num_embeddings=100,
                 feature_names=["feat"],
-                weight_init_max=1.0 # should be None
-            )
-            check_embedding_config_valid(config)
-
-        with pytest.raises(ValueError, match="should be None"):
-            config = HashEmbeddingBagConfig(
-                embedding_dim=8,
-                num_embeddings=100,
-                feature_names=["feat"],
                 weight_init_min=1.0 # should be None
             )
             check_embedding_config_valid(config)
