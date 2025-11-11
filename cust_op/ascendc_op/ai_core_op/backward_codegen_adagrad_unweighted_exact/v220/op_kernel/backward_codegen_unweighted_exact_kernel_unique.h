@@ -271,8 +271,8 @@ public:
 
     GM_ADDR uniqueId;
     GM_ADDR uniqueHashSize;
-    GM_ADDR table_indices_offsets;
     GM_ADDR uniqueInverse;
+    GM_ADDR indiceSizeCumsum;
     int64_t uniqueIdDim0;
     int64_t uniqueHashDim0;
  
