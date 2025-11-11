@@ -441,7 +441,6 @@ public:
         this->Attr("iter").Int();
         this->Attr("use_optimize").Bool();
 
-
         this->SetInferShape(ge::InferShape);
 
         this->AICore().SetTiling(optiling::TilingFunc);

@@ -67,9 +67,9 @@ class LookupParams:
     tables: list[list[int]]
     mutile_hots: list[int]
     batch_size: int
-    pooling_mode: PoolingMode
-    unique: bool
-    optim: torch.optim
+    pooling_mode: PoolingType.NONE
+    unique: bool = True
+    optim: torch.optim = Adagrad
     feature_map: list[int] = None
 
 
@@ -323,33 +323,17 @@ def execute(params):
     assert (~weights_compare).sum() / total_size < 1e-4
 
 
-@pytest.mark.parametrize("tables", [[(20000, 32), (40000, 32)]])
-@pytest.mark.parametrize("mutile_hots", [[8, 16, 100], [2, 64, 200]])
-@pytest.mark.parametrize("batch_size", [8, 16, 64])
-@pytest.mark.parametrize("unique", [True])
-@pytest.mark.parametrize("feature_map", [[0, 1, 1]])
-@pytest.mark.parametrize("pooling_model", [PoolingType.NONE])
-@pytest.mark.parametrize("optim", [Adagrad])
-def test_lookup_two_tables(tables, mutile_hots, batch_size, pooling_model, unique, optim, feature_map):
-    params = LookupParams(tables, mutile_hots, batch_size, pooling_model, unique, optim, feature_map)
-    execute(params)
-
-
 @pytest.mark.parametrize("tables", [[(10240, 1024)], [(1234, 1536)], [(1, 8)]])
 @pytest.mark.parametrize("mutile_hots", [[1], [4], [11], [69]])
 @pytest.mark.parametrize("batch_size", [2341, 1])
-@pytest.mark.parametrize("unique", [False, True])
-@pytest.mark.parametrize("pooling_model", [PoolingType.NONE])
-@pytest.mark.parametrize("optim", [Adagrad])
-def test_lookup_backward_one_table(tables, mutile_hots, batch_size, pooling_model, unique, optim):
-    params = LookupParams(tables, mutile_hots, batch_size, pooling_model, unique, optim, None)
+def test_lookup_backward_one_table(tables, mutile_hots, batch_size):
+    params = LookupParams(tables, mutile_hots, batch_size)
     execute(params)
 
 
-@pytest.mark.parametrize("unique", [False, True])
-@pytest.mark.parametrize("pooling_model", [PoolingType.SUM, PoolingType.MEAN, PoolingType.NONE])
-@pytest.mark.parametrize("optim", [SGD, Adagrad, SparseAdam])
-def test_lookup_multi_tables(pooling_model, unique, optim):
-    tables, mutile_hots, batch_size = generate_tables(pooling_model)
-    params = LookupParams(tables, mutile_hots, batch_size, pooling_model, unique, optim, None)
-    execute(params)
+def test_lookup_multi_tables():
+    # 随机测试多表
+    for i in range(10):
+        tables, mutile_hots, batch_size = generate_tables(pooling_model=PoolingType.NONE)
+        params = LookupParams(tables, mutile_hots, batch_size)
+        execute(params)

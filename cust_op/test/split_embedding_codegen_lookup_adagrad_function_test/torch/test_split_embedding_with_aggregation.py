@@ -228,7 +228,7 @@ def verify_grad_aggregation(lookup_params):
 
 
 params = {
-    "tables": [[(10, 8), (5, 8), (4, 8)]], # the same dim
+    "tables": [[(1000, 32), (20000, 32), (3000, 32)]], # the same dim
     "mutile_hots": [[1, 1, 1], [2, 4, 8]],
     "batch_size": [4],
     "pooling_model": [PoolingType.NONE],   # ec

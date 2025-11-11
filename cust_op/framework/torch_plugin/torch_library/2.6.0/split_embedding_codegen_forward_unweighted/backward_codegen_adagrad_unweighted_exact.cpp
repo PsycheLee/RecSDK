@@ -32,7 +32,8 @@ Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_cuda(
     Tensor momentum1_dev, Tensor momentum1_uvm, Tensor momentum1_placements, Tensor momentum1_offsets,
     const tensor_list& grad_accumulate, const Tensor& grad_accumulate_offsets, const Tensor& hash_indices,
     const Tensor& unique_ids, const Tensor& unique_offsets, const Tensor& unique_inverse,
-    const Tensor& offset_per_key, const Tensor& table_grad_accumulate_offsets, double eps = 0, double learning_rate = 0, bool use_optimize = true);
+    const Tensor& offset_per_key, const Tensor& table_grad_accumulate_offsets, double eps = 0, double learning_rate = 0,
+    bool use_optimize = true);
 
 class SplitLookupAdagrad : public torch::autograd::Function<SplitLookupAdagrad> {
 public:
@@ -71,7 +72,6 @@ public:
         int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
         at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
         at::Tensor offset_per_key = offsets.index_select(0, table_offsets.to(at::kLong));
-        
 
         std::vector<at::Tensor> saved_tensors;
         saved_tensors.push_back(dev_weights);
@@ -95,7 +95,10 @@ public:
         saved_tensors.push_back(unique_offsets.has_value() ? unique_offsets.value() : at::Tensor());
         saved_tensors.push_back(unique_inverse.has_value() ? unique_inverse.value() : at::Tensor());
         saved_tensors.push_back(offset_per_key);
-        saved_tensors.push_back(table_grad_accumulate_offsets.has_value() ? table_grad_accumulate_offsets.value() : at::Tensor());
+        saved_tensors.push_back(
+            table_grad_accumulate_offsets.has_value()
+             ? table_grad_accumulate_offsets.value()
+             : at::Tensor());
         saved_tensors.push_back(grad_accumulate_offsets.has_value() ? grad_accumulate_offsets.value() : at::Tensor());
         if (grad_accumulate.has_value()) {
             saved_tensors.insert(
@@ -194,7 +197,8 @@ public:
             BT_block_size, max_segment_length_per_warp, stochastic_rounding, info_B_num_bits, info_B_mask_int64,
             use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev, momentum1_uvm,
             momentum1_placements, momentum1_offsets, grad_accumulate, grad_accumulate_offsets, hash_indices, unique_ids,
-            unique_offsets, unique_inverse, offset_per_key, table_grad_accumulate_offsets, eps, learning_rate, use_optimize);
+            unique_offsets, unique_inverse, offset_per_key, table_grad_accumulate_offsets, eps, learning_rate,
+            use_optimize);
         return {
             Tensor(),          // placeholder autograd tensor
             Variable(),        // output_dtype
@@ -276,8 +280,8 @@ Tensor split_embedding_codegen_lookup_adagrad_function(
     return SplitLookupAdagrad::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
-        unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets, offsets, pooling_mode, indice_weights,
-        feature_requires_grad, lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient,
+        unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets, offsets, pooling_mode,
+        indice_weights, feature_requires_grad, lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient,
         stochastic_rounding, is_experimental, use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev,
         momentum1_uvm, momentum1_placements, momentum1_offsets, grad_accumulate, grad_accumulate_offsets, eps,
         learning_rate, use_optimize)[0];
@@ -293,8 +297,8 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu(
     Tensor momentum1_dev, Tensor momentum1_uvm, Tensor momentum1_placements, Tensor momentum1_offsets,
     const tensor_list& grad_accumulate, const Tensor& grad_accumulate_offsets, const Tensor& hash_indices,
     const at::Tensor& unique_ids, const at::Tensor& unique_offsets, const at::Tensor& unique_inverse,
-    const at::Tensor& offset_per_key, const at::Tensor& table_grad_accumulate_offsets, double eps = 0, double learning_rate = 0,
-    bool use_optimize = true)
+    const at::Tensor& offset_per_key, const at::Tensor& table_grad_accumulate_offsets, double eps = 0,
+    double learning_rate = 0, bool use_optimize = true)
 {
     const int64_t t_max_D = max_D.guard_int(__FILE__, __LINE__);
 
@@ -331,8 +335,6 @@ at::Tensor split_embedding_backward_codegen_adagrad_unweighted_exact_npu(
         void* new_tensor_device_ptr = output.data_ptr();
         copy_gm_to_gm(new_tensor_device_ptr, grad_accumulate, unique_offsets_size, grad_accumulate_offsets_size);
     }
-
-
     return at::Tensor();
 }
 };  // namespace fbgemm_npu_lookups

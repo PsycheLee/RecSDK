@@ -57,9 +57,9 @@ from torchrec.optim.fused import (
 )
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 
-
 INIT_BUFFER = 100  # 初始buffer为table大小的100分之1
 RESET_BUFFER = 10  # 扩大开始的10倍
+
 
 @dataclass
 class CommonArgsInput:
@@ -76,6 +76,7 @@ class CommonArgsInput:
     grad_accumulate: List[torch.Tensor] = None
     grad_accumulate_offsets: torch.Tensor = None
     use_optimize: bool = True
+
 
 @dataclass
 class CommonArgsAggregationInput:
@@ -187,11 +188,11 @@ class GradientAccumulator(nn.Module):
         return split_values
 
     def concat_multi_step(self, values):
-        for i, values in enumerate(values):
+        for i, value in enumerate(values):
             if self.indice_multi_step[i] is None:
-                cur = values
+                cur = value
             else:
-                cur = torch.cat((self.indice_multi_step[i], values))
+                cur = torch.cat((self.indice_multi_step[i], value))
             self.indice_multi_step[i] = cur
 
     def do_multi_step_unique(self, ):
@@ -320,8 +321,8 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
 
         common_args = self.create_common_args(
             CommonArgsInput(indices, offsets, vbe_metadata, feature_requires_grad, hash_indices, per_sample_weights,
-                            unique_indices, unique_inverse, unique_offset, table_grad_accumulate_offsets, grad_accumulate,
-                            grad_accumulate_offsets, use_optimize))
+                            unique_indices, unique_inverse, unique_offset, table_grad_accumulate_offsets,
+                            grad_accumulate, grad_accumulate_offsets, use_optimize))
 
         if not isinstance(self.optimizer, OptimType):
             raise ValueError(f"Invalid OptimType: {self.optimizer}")
@@ -344,8 +345,9 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                     CommonArgsAggregationInput(indices, offsets, vbe_metadata, feature_requires_grad, hash_indices,
                                                per_sample_weights, unique_indices, unique_inverse, unique_offset,
                                                table_grad_accumulate_offsets, grad_accumulate, grad_accumulate_offsets,
-                                               use_optimize, table_offsets_multi, indices_multi_step, offsets_multi_step,
-                                               unique_multi_step, unique_offset_multi_step, unique_inverse_multi_step)
+                                               use_optimize, table_offsets_multi, indices_multi_step,
+                                               offsets_multi_step, unique_multi_step, unique_offset_multi_step,
+                                               unique_inverse_multi_step)
                 )
                 self.grad_accum.current_accumulate_step = 0
 
