@@ -8,9 +8,9 @@
 
 import os
 import pytest
+import torch
 from unittest.mock import patch, MagicMock
 
-import torch
 from torchrec.distributed.model_parallel import DistributedModelParallel
 from torchrec.optim.keyed import CombinedOptimizer
 

@@ -1,6 +1,7 @@
 import pytest
 import torch
 from unittest.mock import patch, MagicMock
+
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 
 

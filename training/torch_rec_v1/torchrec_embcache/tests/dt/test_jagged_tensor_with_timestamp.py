@@ -5,6 +5,7 @@ from torchrec_embcache.sparse.jagged_tensor_with_timestamp import (
     KeyedJaggedTensorWithTimestamp
 )
 
+
 def _make_base_kwargs(timestamps=True):
     """生成共用的 base_kwargs"""
     base = dict(
