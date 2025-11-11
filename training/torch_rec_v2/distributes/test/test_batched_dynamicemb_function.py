@@ -136,19 +136,31 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
 
     def test_manual_backward(self):
         class MockCtx:
-            def __init__(self):
-                self.saved_tensors = (self.indices,)  # 前向保存的张量（仅indices）
-                self.unique_indices = self.unique_indices  # 去重索引
-                self.unique_embs = self.unique_embs  # 去重嵌入（前向输出）
-                self.inverse = self.inverse  # 去重映射
-                self.indices_table_range = self.indices_table_range  # 索引范围
-                self.h_indices_table_range = self.indices_table_range.cpu()  # CPU范围
-                self.h_unique_indices_table_range = self.h_unique_indices_table_range  # 去重索引CPU范围
-                self.caches = self.caches  # 缓存
-                self.storages = self.storages  # 存储
-                self.optimizer = self.optimizer  # 优化器
+            def __init__(self, indices, unique_indices, unique_embs, inverse, indices_table_range,
+                         h_unique_indices_table_range, caches, storages, optimizer):
+                self.saved_tensors = (indices,)  # 接收外部传入的indices，而非内部self.indices
+                self.unique_indices = unique_indices
+                self.unique_embs = unique_embs
+                self.inverse = inverse
+                self.indices_table_range = indices_table_range
+                self.h_indices_table_range = indices_table_range.cpu()
+                self.h_unique_indices_table_range = h_unique_indices_table_range
+                self.caches = caches
+                self.storages = storages
+                self.optimizer = optimizer
                 self.input_dist_dedup = False
-        ctx = MockCtx()
+
+        ctx = MockCtx(
+            indices=self.indices,
+            unique_indices=self.unique_indices,
+            unique_embs=self.unique_embs,
+            inverse=self.inverse,
+            indices_table_range=self.indices_table_range,
+            h_unique_indices_table_range=self.h_unique_indices_table_range,
+            caches=self.caches,
+            storages=self.storages,
+            optimizer=self.optimizer
+        )
         grads = torch.tensor([[1.0, 1.0]], device=self.device)
 
         with patch("torch_rec_v2.distributes.key_value_table.KeyValueTableFunction.update") as mocked_update:
