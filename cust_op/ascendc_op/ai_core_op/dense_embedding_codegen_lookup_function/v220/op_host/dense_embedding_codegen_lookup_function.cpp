@@ -22,9 +22,9 @@
 namespace {
 constexpr int64_t BLOCK_SIZE = 32;
 constexpr int64_t TILING_CONSTANT_0 = 0;
-constexpr int64_t INT64_BYTES = 8;
-constexpr int64_t INT32_BYTES = 4;
-constexpr int64_t FLOAT32_BYTES = 4;
+constexpr int64_t INT64_BYTES = sizeof(int64_t);
+constexpr int64_t INT32_BYTES = sizeof(int32_t);
+constexpr int64_t FLOAT32_BYTES = sizeof(float);
 constexpr int32_t DATA_COPY_PAD_MAX_LEN = 4064;
 constexpr int32_t RESERVED_UB_SIZE = 2048;
 constexpr int32_t BASIC_PROCESS_UNIT_SIZE = 32;

@@ -29,7 +29,7 @@ constexpr int32_t DATA_COPY_PAD_MAX_LEN = 4064;
 constexpr int32_t RESERVED_UB_SIZE = 2048;
 constexpr int32_t BASIC_PROCESS_UNIT_SIZE = 32;
 
-// 输入参数索引定义
+
 constexpr int32_t DEV_WEIGHTS_INDEX = 0;
 constexpr int32_t WEIGHTS_GRAD_INDEX = 1;
 constexpr int32_t WEIGHTS_OFFSETS_INDEX = 2;
@@ -38,7 +38,6 @@ constexpr int32_t HASH_SIZE_CUMSUM_INDEX = 4;
 constexpr int32_t INDICES_INDEX = 5;
 constexpr int32_t OFFSETS_INDEX = 6;
 
-// 属性索引定义
 constexpr int32_t MAX_D_ATTR_INDEX = 1;
 }  // namespace
 
@@ -76,13 +75,18 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
         embed_dim_length;
     int32_t weights_offsets_length = context->GetInputShape(WEIGHTS_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     int32_t indices_length = context->GetInputShape(INDICES_INDEX)->GetStorageShape().GetDim(0);
-    auto indices_dataType = context->GetInputDesc(INDICES_INDEX)->GetDataType();
     int32_t offsets_length = context->GetInputShape(OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     
     OPS_CHECK(weights_offsets_length == 0, OPS_LOG_E("", "weights_offsets_length must be greater than 0"),
               return ge::GRAPH_FAILED);
     
     int32_t batch_size = (offsets_length - 1) / weights_offsets_length;
+    auto indices_dataType = context->GetInputDesc(INDICES_INDEX)->GetDataType();
+    int32_t alignedEmbedDimLength = (embed_dim_length + BLOCK_SIZE / FLOAT32_BYTES - 1) / (BLOCK_SIZE / FLOAT32_BYTES) *
+        (BLOCK_SIZE / FLOAT32_BYTES);
+
+    OPS_CHECK(alignedEmbedDimLength == 0, OPS_LOG_E("", "alignedEmbedDimLength must be greater than 0"),
+              return ge::GRAPH_FAILED);
 
     int32_t formerCoreNum = 0;
     int32_t formerCoreLength = 0;
@@ -97,11 +101,9 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     int32_t tailLastTileLength = 0;
 
     context->SetTilingKey(0);
-    int32_t aligned_embed_dim_length = (embed_dim_length + FLOAT32_DIM - 1) / FLOAT32_DIM * FLOAT32_DIM;
-
-    // 检查 aligned_embed_dim_length * FLOAT32_BYTES 是否溢出
-    OPS_CHECK(aligned_embed_dim_length > INT32_MAX / FLOAT32_BYTES,
-        OPS_LOG_E("", "aligned_embed_dim_length * FLOAT32_BYTES would overflow"),
+    // 检查 alignedEmbedDimLength * FLOAT32_BYTES 是否溢出
+    OPS_CHECK(alignedEmbedDimLength > INT32_MAX / FLOAT32_BYTES,
+        OPS_LOG_E("", "alignedEmbedDimLength * FLOAT32_BYTES would overflow"),
         return ge::GRAPH_FAILED);
 
     // 检查 weights_offsets_length * INT64_BYTES 是否溢出
@@ -114,18 +116,18 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
         OPS_LOG_E("", "offsets_length * INT64_BYTES would overflow"),
         return ge::GRAPH_FAILED);
 
-    // 检查 aligned_embed_dim_length * FLOAT32_BYTES 是否溢出
-    OPS_CHECK(aligned_embed_dim_length > INT32_MAX / FLOAT32_BYTES,
-        OPS_LOG_E("", "aligned_embed_dim_length * FLOAT32_BYTES would overflow in denominator"),
+    // 检查 alignedEmbedDimLength * FLOAT32_BYTES 是否溢出
+    OPS_CHECK(alignedEmbedDimLength > INT32_MAX / FLOAT32_BYTES,
+        OPS_LOG_E("", "alignedEmbedDimLength * FLOAT32_BYTES would overflow in denominator"),
         return ge::GRAPH_FAILED);
 
     // 检查分母是否为零
-    int32_t denominator = aligned_embed_dim_length * FLOAT32_BYTES + INT64_BYTES;
+    int32_t denominator = alignedEmbedDimLength * FLOAT32_BYTES + INT64_BYTES;
     OPS_CHECK(denominator == 0,
         OPS_LOG_E("", "denominator is zero"),
         return ge::GRAPH_FAILED);
 
-    int32_t tileLength = (ubSize - aligned_embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES -
+    int32_t tileLength = (ubSize - alignedEmbedDimLength * FLOAT32_BYTES - weights_offsets_length * INT64_BYTES -
         offsets_length * INT64_BYTES - RESERVED_UB_SIZE) /
         denominator;
     if (indices_dataType == ge::DT_INT32) {
@@ -140,12 +142,12 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
             return ge::GRAPH_FAILED);
 
         // 检查分母部分是否会导致溢出
-        int32_t denominator_int32 = aligned_embed_dim_length * FLOAT32_BYTES + INT32_BYTES;
+        int32_t denominator_int32 = alignedEmbedDimLength * FLOAT32_BYTES + INT32_BYTES;
         OPS_CHECK(denominator_int32 == 0,
             OPS_LOG_E("", "denominator is zero for int32 case"),
             return ge::GRAPH_FAILED);
 
-        tileLength = (ubSize - aligned_embed_dim_length * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES -
+        tileLength = (ubSize - alignedEmbedDimLength * FLOAT32_BYTES - weights_offsets_length * INT32_BYTES -
             offsets_length * INT32_BYTES - RESERVED_UB_SIZE) /
             denominator_int32;
         context->SetTilingKey(1);
@@ -201,7 +203,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     tiling.set_batchSize(batch_size);
     tiling.set_indicesAllLength(indices_length);
     tiling.set_devWeightsLength(dev_weights_length);
-    tiling.set_alignedEmbedDimLength(aligned_embed_dim_length);
+    tiling.set_alignedEmbedDimLength(alignedEmbedDimLength);
 
     uint32_t sysWorkspaceSize = ascendcPlatform.GetLibApiWorkSpaceSize();
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);

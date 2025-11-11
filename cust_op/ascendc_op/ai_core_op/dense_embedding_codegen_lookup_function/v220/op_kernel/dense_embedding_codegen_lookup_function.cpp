@@ -20,6 +20,7 @@ constexpr uint32_t TABLE_MAX_NUM = 1024;
 constexpr uint32_t MES_LENGTH = 3;
 constexpr uint32_t BASIC_PROCESS_UNIT_SIZE = 32;
 constexpr uint32_t DATA_COPY_ALIGN_UNIT = 1;
+constexpr uint32_t FLOAT32_DIM = 8;
 
 struct IndicesInfo {
     int32_t indicesStart;
@@ -174,10 +175,6 @@ private:
             int32_t indicesStart = this->indicesCoreOffset + progress * this->tileLength;
             int32_t offsetsStart = offsetsLocal.GetValue(j * this->batchSize);
             int32_t offsetsEnd = offsetsLocal.GetValue((j + 1) * this->batchSize);
-            
-            if (this->embedDimLength == 0) {
-                return;
-            }
             
             int32_t weightsOffsetsValue = weightsOffsetsLocal.GetValue(j) / this->embedDimLength;
             if (indicesStart >= offsetsStart && indicesStart < offsetsEnd) {

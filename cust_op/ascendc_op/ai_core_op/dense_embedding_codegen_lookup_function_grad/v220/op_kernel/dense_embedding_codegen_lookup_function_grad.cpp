@@ -161,7 +161,7 @@ public:
     __aicore__ inline void CopyIn(int32_t progress, int32_t length)
     {
         LocalTensor<float32_t> weightsGradLocal = inQueueWeightsGrad.AllocTensor<float32_t>();
-        Gm2UbDataCopyAligned(length, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength,
+        this->Gm2UbDataCopyAligned(length, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength,
             weightsGradGlobal[progress * this->tileLength * this->embedDimLength], weightsGradLocal);
         inQueueWeightsGrad.EnQue(weightsGradLocal);
 
@@ -178,7 +178,7 @@ public:
             return;
         }
 
-        this->ResetIndicesArray(this->weightsOffsetsLength);
+        this->ResetIndicesArr(this->weightsOffsetsLength);
         
         for (int32_t j = 0; j < this->weightsOffsetsLength; j++) {
             int32_t indicesStart = this->indicesCoreOffset + progress * this->tileLength;
@@ -192,10 +192,11 @@ public:
             }
         }
 
+        PipeBarrier<PIPE_ALL>();
         this->ProcessWeightsGradient(length);
     }
 
-    __aicore__ inline void ResetIndicesArray(int32_t count)
+    __aicore__ inline void ResetIndicesArr(int32_t count)
     {
         for (int32_t i = 0; i < count && i < TABLE_MAX_NUM; i++) {
             this->indicesArr[i] = IndicesInfo();
@@ -262,7 +263,7 @@ public:
         LocalTensor<float32_t> outLocal = outQueue.DeQue<float32_t>();
 
         AscendC::SetAtomicAdd<float32_t>();
-        Ub2GmDataCopyAligned(1, this->embedDimLength, this->alignedEmbedDimLength, this->embedDimLength, outLocal,
+        this->Ub2GmDataCopyAligned(1, this->embedDimLength, this->alignedEmbedDimLength, this->embedDimLength, outLocal,
             outGlobal[copyOffset * this->embedDimLength]);
         AscendC::SetAtomicNone();
         outQueue.FreeTensor(outLocal);
