@@ -37,6 +37,7 @@
 #include "table.h"
 
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
+#include "aclrtlaunch_insert_or_assign_kernel.h"
 
 namespace npu {
 namespace hkv {
@@ -1085,19 +1086,17 @@ class HashTable : public HashTableBase<K, V, S> {
                              aclrtStream stream, bool unique_key,
                              bool ignore_evict_strategy) {
     if (n == 0) {
-      return;
-    }
-
-    while (!reach_max_capacity_ &&
-           fast_load_factor(n, stream) > options_.max_load_factor) {
-      reserve(capacity() * 2, stream);
+        return;
     }
 
     if (!ignore_evict_strategy) {
-      check_evict_strategy(scores);
+        check_evict_strategy(scores);
     }
 
-    std::cout << "[Unsupport insert_or_assign_impl yet]\n";
+    ACLRT_LAUNCH_KERNEL(insert_or_assign_kernel)(blockDim_, stream,
+        table_->buckets, table_->buckets_size, table_->buckets_num, options_.max_bucket_size,
+        options_.dim, const_cast<key_type *>(keys), const_cast<value_type *>(values), const_cast<score_type *>(scores),
+        n, global_epoch_);
 
     NpuCheckError();
   }
