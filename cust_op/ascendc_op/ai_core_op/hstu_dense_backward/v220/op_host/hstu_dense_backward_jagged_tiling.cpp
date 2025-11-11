@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -17,7 +17,7 @@ See the License for the specific language governing permissions and
 #include <vector>
 #include <numeric>
 
-#include "../../../common/common_host.h"
+#include "common_host.h"
 #include "register/op_def_registry.h"
 #include "hstu_dense_backward_jagged_tiling.h"
 

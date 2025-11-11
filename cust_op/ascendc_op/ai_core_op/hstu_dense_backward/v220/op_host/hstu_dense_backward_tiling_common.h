@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -22,7 +22,7 @@ See the License for the specific language governing permissions and
 
 #include "register/tilingdata_base.h"
 #include "tiling/tiling_api.h"
-#include "../../../common/ops_log.h"
+#include "common/ops_log.h"
 
 constexpr int MAX_BATCH_SIZE = 2048;
 constexpr int MAX_SEQ_LENS = 20480;
