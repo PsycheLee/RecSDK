@@ -1,0 +1,77 @@
+{
+    "terminal.external.windowsExec": "C:\\Program Files\\Git\\bin\\bash.exe",
+    "terminal.integrated.defaultProfile.windows": "Git Bash",
+    "deepseek.lang": "cn",
+    "codecheck.isOffline": false,
+    "codecheck.toolsInstallPath": "c:\\huawei-codearts-check\\VisualStudioCode\\CodeCheckIDE\\tools",
+    "editor.rulers": [
+        120
+    ],
+    "python.analysis.imports.sortOrder": [
+        "standardLibrary", // 标准库（如 os, sys）
+        "thirdParty", // 第三方库（如 numpy, torch）
+        "firstParty" // 本地库（当前项目内的模块）
+    ],
+    "[python]": {
+        "editor.defaultFormatter": "ms-python.black-formatter",
+        "editor.formatOnSave": false
+    },
+    "python.formatting.provider": "black",
+    "python.formatting.blackArgs": [
+        "--line-length=120"
+    ],
+    "git.blame.editorDecoration.enabled": true,
+    "gitlens.gutterAnnotations.enabled": true,
+    "gitlens.gutterAnnotations.fontSize": "11px",
+    "gitlens.gutterAnnotations.padding": "2px",
+    "gitlens.gutterAnnotations.heatmap.enabled": false,
+    "gitlens.gutterAnnotations.hover.enabled": false,
+    "gitlens.currentLine.enabled": false,
+    "files.autoSave": "afterDelay",
+    "clangd.path": "C:\\Program Files\\clang+llvm-20.1.0-x86_64-pc-windows-msvc\\bin\\clangd.exe",
+    "clangd.arguments": [
+        "--background-index",
+        "--all-scopes-completion",
+        "--query-driver=C:\\Program Files\\clang+llvm-20.1.0-x86_64-pc-windows-msvc\\bin\\clang++.exe" // 使用自带的 clang++ 查询系统路径
+    ],
+    "workbench.colorTheme": "Mermaid Light",
+    "markdown-preview-enhanced.enablePreviewZenMode": false,
+    "Lingma.aI Chat.webToolsInAsk/AgentMode": "Auto-execute",
+    "Lingma.aI Chat.mcpToolsInAgentMode": true,
+    "diffEditor.ignoreTrimWhitespace": false,
+    "Lingma.cloudModelAutoTriggerDisplayRule": false,
+    "git.enableSmartCommit": true,
+    "gitlens.views.searchAndCompare.files.layout": "tree",
+    "Lingma.aI Chat.commandAllowlistInAgentMode": "cd,git,grep,ls,which,echo,gcc,head,cmake,sudo,python3,pip3,wget,bash,nvidia-smi,lspci,mkdir,find,python,pwd,dnf,rm,apt,wait,tar,chmod,/mnt/c/zengxiong/RecSDK-wsl/RecSDK/docker_build/install_pytorch.sh,export,source,python3.11,/usr/local/python3.11.0/bin/python3.11,tail,file,pip,curl,timeout,cat,wc,sed,sort,date,ps,pytest,/usr/local/python3.11.0/bin/pytest,/usr/local/python3.11.0/bin/python3,/usr/local/bin/python3.11,diff,if,then,else,fi,mv,flake8,cmd",
+    "terminal.integrated.accessibleViewPreserveCursorPosition": true,
+    "workbench.experimental.share.enabled": true,
+    "git.blame.statusBarItem.enabled": false,
+    "editor.wordWrap": "off",
+    "editor.formatOnSave": false,
+    "[cpp]": {
+        "editor.rulers": [
+            120
+        ],
+        "editor.formatOnSave": false
+    },
+    "[c]": {
+        "editor.rulers": [
+            120
+        ],
+        "editor.formatOnSave": false
+    },
+    "[javascript]": {
+        "editor.rulers": [
+            120
+        ],
+        "editor.formatOnSave": false
+    },
+    "[typescript]": {
+        "editor.rulers": [
+            120
+        ],
+        "editor.formatOnSave": false
+    },
+    "python.analysis.autoImportCompletions": true,
+    "editor.dropIntoEditor.preferences": []
+}
