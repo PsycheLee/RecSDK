@@ -269,6 +269,7 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
     return weights, weights_offsets, indices, offsets, max_d
 
 def print_tensor(tensor, name=None):
+    torch.set_printoptions(threshold=torch.inf)
     if tensor.shape[0] == 0:
         return
     
@@ -287,7 +288,7 @@ def print_tensor(tensor, name=None):
         # 如果当前行超过80%的元素为0，则跳过该行打印（不输出任何日志）
         if zero_elements <= total_elements * 0.8:
             logger.info(f"{name}[{i}]: {row[:4]}")
-            
+
 @pytest.mark.parametrize("num_embeddings", [51, 10001, 100001])
 @pytest.mark.parametrize("embedding_dim", [16,  128])
 @pytest.mark.parametrize("batch_size", [1, 8, 128])
