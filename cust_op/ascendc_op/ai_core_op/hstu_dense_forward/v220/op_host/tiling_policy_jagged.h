@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -22,15 +22,12 @@ See the License for the specific language governing permissions and
 namespace HstuDenseForward {
     
 class TilingPolicyJagged : public TilingPolicy {
-public:
-    void DumpTiling(optiling::HstuDenseForwardTilingData &tiling) override;
-
 private:
-    bool TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
+    bool TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling) override;
 
-    bool TilingCore(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling) override;
+    bool TilingCore(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling) override;
 
-    bool TilingKeySet(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling) override;
+    bool TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling) override;
 };
 
 }

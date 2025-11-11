@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -17,10 +17,8 @@ See the License for the specific language governing permissions and
 #include <cstdint>
 
 #include "register/op_def_registry.h"
-#include "matmul_check.h"
 #include "tiling_policy_factory.h"
 #include "tiling_policy_normal_v200.h"
-using namespace MatmulTilingCheck;
 
 namespace HstuDenseForward {
 REGISTER_POLICY(LAYOUT_TYPE::NORMALV200, std::make_shared<TilingPolicyNormalv200>());
@@ -51,11 +49,11 @@ bool TilingPolicyNormalv200::GeneralShapeCheck(int64_t batchSize, int64_t seqLen
 }
 
 bool TilingPolicyNormalv200::TilingHeighLevelApi(gert::TilingContext* context,
-                                                 optiling::HstuDenseForwardTilingData &tiling)
+                                                 optiling::HstuDenseForwardTilingData& tiling)
 {
     int64_t dim = tiling.get_dim();
+
     matmul_tiling::DataType dataType;
-    OPS_LOG_E_IF_NULL("query", context->GetInputTensor(0), return false);
     ge::DataType qTypeGe = context->GetInputTensor(0)->GetDataType();
     if (qTypeGe == ge::DataType::DT_FLOAT16) {
         dataType = matmul_tiling::DataType::DT_FLOAT16;
@@ -63,8 +61,6 @@ bool TilingPolicyNormalv200::TilingHeighLevelApi(gert::TilingContext* context,
 
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t* currentWorkspace = context->GetWorkspaceSizes(1);
-    OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return false);
-
     size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
     size_t coreNum = ascendPlatform.GetCoreNumAic();
 
@@ -107,17 +103,6 @@ bool TilingPolicyNormalv200::TilingHeighLevelApi(gert::TilingContext* context,
         return false;
     }
 
-    auto findResult = matmul_tiling::DTYPE_BYTE_TAB.find(dataType);
-    if (findResult == matmul_tiling::DTYPE_BYTE_TAB.end()) {
-        OPS_LOG_E("", "dataType not in DTYPE_BYTE_TAB");
-        return false;
-    }
-    int dataTypeLength = findResult->second;
-    if (!CheckBaseMNK(tiling.qkMatmul, dataTypeLength, dataTypeLength) ||
-        !CheckBaseMNK(tiling.svMatmul, dataTypeLength, sizeof(float))) {
-        return false;
-    }
-
     int qkTransLength = tiling.qkMatmul.get_transLength();
     int svTransLength = tiling.svMatmul.get_transLength();
     int transLength = qkTransLength > svTransLength ? qkTransLength : svTransLength;
@@ -132,48 +117,16 @@ bool TilingPolicyNormalv200::TilingHeighLevelApi(gert::TilingContext* context,
     return true;
 }
 
-bool TilingPolicyNormalv200::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
+bool TilingPolicyNormalv200::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
-    OPS_LOG_E_IF_NULL("QShape", context->GetInputTensor(0), return false);
     ge::DataType qTypeGe = context->GetInputTensor(0)->GetDataType();
     if (qTypeGe == ge::DataType::DT_FLOAT16) {
-        context->SetTilingKey(FLOAT16_TILING_KEY);
+        context->SetTilingKey(NORMAL_TILING_KEY);
     } else {
         OPS_LOG_E("", "invalid datatype, only support fp16.\n");
         return false;
     }
 
-    return true;
-}
-
-bool TilingPolicyNormalv200::TilingAttribute(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling)
-{
-    const gert::RuntimeAttrs *attrs = context->GetAttrs();
-    OPS_CHECK_PTR_NULL(attrs, return false);
-
-    const uint32_t *maskType = attrs->GetAttrPointer<uint32_t>(INDEX_T::INDEX_0);
-    OPS_CHECK_PTR_NULL(maskType, return false);
-    if (*maskType != static_cast<uint32_t>(MASK_TYPE::MASK_CUSTOM)) {
-        OPS_LOG_E("", "maskType is only support MASK_CUSTOM\n");
-        return false;
-    }
-
-    const uint32_t *maxSeqLen = attrs->GetAttrPointer<uint32_t>(INDEX_T::INDEX_1);
-    OPS_CHECK_PTR_NULL(maxSeqLen, return false);
-
-    const float *siluScale = attrs->GetAttrPointer<float>(INDEX_T::INDEX_2);
-    OPS_CHECK_PTR_NULL(siluScale, return false);
-
-    auto biasTensor = context->GetOptionalInputTensor(INDEX_T::INDEX_4);
-    if (biasTensor == nullptr) {
-        tiling.set_enableBias(0);
-    } else {
-        tiling.set_enableBias(1);
-    }
-
-    tiling.set_maskType(*maskType);
-    tiling.set_siluScale(*siluScale);
-    tiling.set_maxSeqLen(*maxSeqLen);
     return true;
 }
 }

@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -25,9 +25,8 @@ class TilingPolicyNormalv200 : public TilingPolicyNormal {
 public:
     bool GeneralShapeCheck(int64_t batchSize, int64_t seqLen, int64_t headNum, int64_t dim) override;
 private:
-    bool TilingHeighLevelApi(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
-    bool TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
-    bool TilingAttribute(gert::TilingContext* context, optiling::HstuDenseForwardTilingData &tiling) override;
+    bool TilingHeighLevelApi(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling) override;
+    bool TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling) override;
 };
 }
 
