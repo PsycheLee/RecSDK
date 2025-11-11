@@ -6,19 +6,13 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 
-from calendar import c
 from dataclasses import dataclass, field
 from enum import Enum
-import re
 from typing import Optional, List, Type
 import torch
-from torchrec.distributed.embedding_types import DataType
 
 from torchrec import EmbeddingConfig, EmbeddingBagConfig
 from hybrid_torchrec.constants import (
-    EMBEDDINGS_DIM_ALIGNMENT,
-    MAX_EMBEDDINGS_DIM,
-    MAX_NUM_EMBEDDINGS,
     MAX_MULTI_HOT_SIZE,
     MAX_NUM_TABLES,
     MAX_WORLD_SIZE,
