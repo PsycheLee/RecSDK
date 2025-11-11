@@ -199,11 +199,11 @@ private:
 
     __aicore__ inline void ProcessWeightsGradData(int32_t length)
     {
-	    LocalTensor<float32_t> weightsGradLocal = inQueueWeightsGrad.DeQue<float32_t>();
+        LocalTensor<float32_t> weightsGradLocal = inQueueWeightsGrad.DeQue<float32_t>();
         LocalTensor<T> indicesLocal = inQueueIndices.DeQue<T>();
         
         for (int32_t i = 0; i < this->weightsOffsetsLength && i < TABLE_MAX_NUM; i++) {
-            const IndicesInfo & index = this->indicesArr[i];
+            const IndicesInfo &index = this->indicesArr[i];
             if (index.indicesEnd != 0) {
                 for (int32_t j = index.indicesStart; j < index.indicesEnd; j++) {
                     int32_t indicesNum = indicesLocal.GetValue(j);
@@ -214,8 +214,8 @@ private:
                 }
             }
         }
-		
-		inQueueIndices.FreeTensor(indicesLocal);
+
+        inQueueIndices.FreeTensor(indicesLocal);
         inQueueWeightsGrad.FreeTensor(weightsGradLocal);
     }
 

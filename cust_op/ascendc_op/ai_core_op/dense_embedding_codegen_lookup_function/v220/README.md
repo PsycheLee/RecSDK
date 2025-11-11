@@ -20,7 +20,7 @@
 ```
 
 # 功能
-算子的主要功能是实现多表查询。
+算子的主要功能是实现dense_embedding_codegen_lookup_function多表查询。
 
 # 算子实现原理
 
@@ -33,7 +33,7 @@ def dense_embedding_codegen_lookup_function(dev_weights, weights_offsets, indice
         for j in range(offsets[i * batch_size], offsets[(i + 1) * batch_size + 1]):
             for k in range(max_D):
                 result[offset] = dev_weights[(indices[j] + weights_offsets[i] // max_D) * max_D + k]
-                offset += 1  # 修正自增运算符
+                offset += 1
     return result
 ```
 
