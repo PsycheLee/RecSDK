@@ -21,6 +21,7 @@ __all__ = [
     "get_embedding_table",
     "get_existing_tables",
     "get_init_hashtable_op",
+    "EmbeddingTableSaver",
 ]
 
 
@@ -30,6 +31,7 @@ from mxrec.python.embedding.embedding import (
     get_existing_tables,
     get_init_hashtable_op,
 )
+from mxrec.python.training.saver import EmbeddingTableSaver
 
 
 def version():
