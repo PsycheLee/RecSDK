@@ -8,10 +8,10 @@ Python版本要求：Python >= 3.11。
 
 基于PyTorch开源软件版本，支持两种软件版本配套，可根据需要自行选择。
 
-| 配套版本  | PyTorch | torch-npu | torchrec  | fbgemm_gpu | hybrid_torchrec   |
-|-------|---------|-----------|-----------|------------|-------------------|
-| 配套版本1 | 2.6.0   | 2.6.0     | 1.1.0+npu | 1.1.0      | 1.1.0<br/>7.3.0.1 |
-| 配套版本2 | 2.7.1   | 2.7.1     | 1.2.0+npu | 1.2.0      | 7.3.0.1           |
+| 配套版本  | PyTorch | torch-npu | torchrec  | fbgemm_gpu | hybrid_torchrec |
+|-------|---------|-----------|-----------|------------|-----------------|
+| 配套版本1 | 2.6.0   | 2.6.0     | 1.1.0+npu | 1.1.0      | 1.1.0           |
+| 配套版本2 | 2.7.1   | 2.7.1     | 1.2.0+npu | 1.2.0      | 1.2.0           |
 
 说明：
 1. torch_npu软件包为Ascend Extension for PyTorch，详细文档和**软件包下载/安装**可参考[Ascend文档](https://www.hiascend.com/developer/software/ai-frameworks/pytorch)
@@ -39,8 +39,6 @@ Python版本要求：Python >= 3.11。
 - 基于软件包安装
 
 从[RecSDK release版本](https://gitcode.com/Ascend/RecSDK/releases)，选择最新版本，下载Ascend-mindxsdk-hybrid-torchrec-*.tar.gz软件包。
-
-说明：hybrid_torchrec软件包在7.x.x版本同时支持torch 2.6.0和torch 2.7.1两种配套版本。之前的版本包仅支持torch 2.6.0配套。
 
 ```shell
 tar zxvf Ascend-mindxsdk-hybrid-torchrec*.tar.gz

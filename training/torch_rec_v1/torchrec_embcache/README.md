@@ -6,10 +6,10 @@ Python版本要求：Python >= 3.11。
 
 基于PyTorch开源软件版本，支持两种软件版本配套，可根据需要自行选择。
 
-| 配套版本  | PyTorch | torch-npu | torchrec  | fbgemm_gpu | hybrid_torchrec   | torchrec_embcache |
-|-------|---------|-----------|-----------|------------|-------------------|-------------------|
-| 配套版本1 | 2.6.0   | 2.6.0     | 1.1.0+npu | 1.1.0      | 1.1.0<br/>7.3.0.1 | 1.1.0<br/>7.3.0.1 |
-| 配套版本2 | 2.7.1   | 2.7.1     | 1.2.0+npu | 1.2.0      | 7.3.0.1           | 7.3.0.1           |
+| 配套版本  | PyTorch | torch-npu | torchrec  | fbgemm_gpu | hybrid_torchrec | torchrec_embcache |
+|-------|---------|-----------|-----------|------------|-----------------|-------------------|
+| 配套版本1 | 2.6.0   | 2.6.0     | 1.1.0+npu | 1.1.0      | 1.1.0           | 1.1.0             |
+| 配套版本2 | 2.7.1   | 2.7.1     | 1.2.0+npu | 1.2.0      | 1.2.0           | 1.2.0             |
 
 ### 1.环境准备
 
@@ -29,8 +29,6 @@ torchrec_embcache依赖于hybrid_torchrec包，请先参考[hybrid_torchrec READ
 从[RecSDK release版本](https://gitcode.com/Ascend/RecSDK/releases)，下载hybrid_torchrec软件包tar.gz包。
 
 tar.gz压缩包解压后包含torchrec_embcache*.whl包。
-
-torchrec_embcache软件包在7.xxx版本同时支持torch 2.6.0和torch 2.7.1两种配套版本。之前的版本包仅支持torch 2.6.0配套。
 
 ```shell
 # 如果已安装，请先卸载
