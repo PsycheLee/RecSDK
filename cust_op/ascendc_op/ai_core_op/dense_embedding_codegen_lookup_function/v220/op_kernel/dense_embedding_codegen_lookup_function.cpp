@@ -265,7 +265,7 @@ private:
         }
     }
 
-    __aicore__ inline void GmToUbDataCopyAligned(const uint32_t &rows, const uint32_t &cols,
+    __aicore__ inline void Gm2UbDataCopyAligned(const uint32_t &rows, const uint32_t &cols,
         const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::GlobalTensor<float32_t> &src_tensor,
         AscendC::LocalTensor<float32_t> &dst_tensor, float32_t pad_val = 0)
     {
@@ -296,7 +296,7 @@ private:
         }
     }
 
-    __aicore__ inline void UbToGmDataCopyAligned(const uint32_t &rows, const uint32_t &cols,
+    __aicore__ inline void Ub2GmDataCopyAligned(const uint32_t &rows, const uint32_t &cols,
         const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::LocalTensor<float32_t> &src_tensor,
         const AscendC::GlobalTensor<float32_t> &dst_tensor)
     {
