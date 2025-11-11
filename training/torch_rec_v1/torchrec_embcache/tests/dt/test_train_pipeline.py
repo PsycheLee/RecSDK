@@ -43,19 +43,23 @@ class TestEmbCacheTrainPipeline:
             # Mock必要的依赖项
             mock_model = MagicMock(spec=DistributedModelParallel)
             mock_optimizer = MagicMock(spec=CombinedOptimizer)
+            mock_cpu_device = torch.device("cpu")
+            mock_npu_device = torch.device("cpu")  # 在测试环境中使用CPU模拟NPU
             
             if should_raise:
                 with pytest.raises(ValueError, match=error_pattern):
                     EmbCacheTrainPipelineSparseDist(
                         model=mock_model,
                         optimizer=mock_optimizer,
-                        device=torch.device("cpu"),
+                        cpu_device=mock_cpu_device,
+                        npu_device=mock_npu_device,
                     )
             else:
                 # 应该正常创建，不抛出异常
                 pipeline = EmbCacheTrainPipelineSparseDist(
                     model=mock_model,
                     optimizer=mock_optimizer,
-                    device=torch.device("cpu"),
+                    cpu_device=mock_cpu_device,
+                    npu_device=mock_npu_device,
                 )
                 assert pipeline.local_unique_parallel_batch_num == int(env_value)
