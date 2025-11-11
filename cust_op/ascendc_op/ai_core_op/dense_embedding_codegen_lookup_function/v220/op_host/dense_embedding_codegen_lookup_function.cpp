@@ -18,7 +18,6 @@
 #include "tiling/platform/platform_ascendc.h"
 #include "ops_log.h"
 
-
 namespace {
 constexpr int64_t BLOCK_SIZE = 32;
 constexpr int64_t TILING_CONSTANT_0 = 0;
