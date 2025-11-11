@@ -268,7 +268,26 @@ def generate_test_data(num_embeddings, embedding_dim, batch_size, max_seq_len, n
 
     return weights, weights_offsets, indices, offsets, max_d
 
-
+def print_tensor(tensor, name=None):
+    if tensor.shape[0] == 0:
+        return
+    
+    # 检查是否为二维张量
+    if tensor.dim() != 2:
+        logger.info(f"{name}: 非二维张量，直接打印")
+        logger.info(f"{tensor}")
+        return
+    
+    for i in range(tensor.shape[0]):
+        # 检查当前行是否大多数元素为0
+        row = tensor[i]
+        total_elements = row.numel()
+        zero_elements = (row == 0).sum().item()
+        
+        # 如果当前行超过80%的元素为0，则跳过该行打印（不输出任何日志）
+        if zero_elements <= total_elements * 0.8:
+            logger.info(f"{name}[{i}]: {row[:4]}")
+            
 @pytest.mark.parametrize("num_embeddings", [51, 10001, 100001])
 @pytest.mark.parametrize("embedding_dim", [16,  128])
 @pytest.mark.parametrize("batch_size", [1, 8, 128])
@@ -319,6 +338,8 @@ def test_dense_embedding_codegen_lookup_function_backward(
 
         # 验证输出结果一致
         if not torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
+            print_tensor(cpu_grad, "CPU输出")
+            print_tensor(npu_grad, "NPU输出")
             raise AssertionError(f"CPU和NPU输出不一致，cpu_output.shape: {cpu_grad.shape}")
 
         logger.info("✓ 参数化测试通过")
