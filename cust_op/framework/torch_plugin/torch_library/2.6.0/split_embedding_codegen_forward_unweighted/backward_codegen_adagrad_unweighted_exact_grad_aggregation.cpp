@@ -215,14 +215,13 @@ public:
         static auto embedding_codegen_unweighted_backward_op =
             torch::Dispatcher::singleton()
                 .findSchemaOrThrow(
-                "fbgemm::split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation", ""
-                )
+                    "fbgemm::split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation", "")
                 .typed<decltype(split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation)>();
 
         const auto grad_dev_weights = embedding_codegen_unweighted_backward_op.call(
             grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
             max_D, hash_size_cumsum, total_hash_size_bits, indices, offsets, indices_multi_step,
-            offsets_multi_step,pooling_mode, lxu_cache_locations, BT_block_size, max_segment_length_per_warp,
+            offsets_multi_step, pooling_mode, lxu_cache_locations, BT_block_size, max_segment_length_per_warp,
             stochastic_rounding, info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations_bwd,
             use_homogeneous_placements, momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
             grad_accumulate, grad_accumulate_offsets, hash_indices, unique_ids, unique_offsets, unique_inverse,

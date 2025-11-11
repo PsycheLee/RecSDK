@@ -231,11 +231,13 @@ params = {
     "tables": [[(1000, 32), (20000, 32), (3000, 32)]], # the same dim
     "mutile_hots": [[1, 1, 1], [2, 4, 8]],
     "batch_size": [4],
-    "pooling_model": [PoolingType.NONE],   # ec
-    "unique": [True],                      # must True
+    "pooling_model": [PoolingType.NONE],               # ec
+    "unique": [True],                                  # must True
     "optim": [Adagrad],
     "feature_map": [[0, 1, 2]]
 }
+
+
 @pytest.mark.parametrize("config", [
     LookupParams(*v) for v in itertools.product(*params.values())
 ])

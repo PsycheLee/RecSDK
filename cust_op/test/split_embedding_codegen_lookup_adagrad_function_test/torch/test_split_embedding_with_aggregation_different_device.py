@@ -67,7 +67,7 @@ class LookupParams:
     tables: list[list[int]]
     mutile_hots: list[int]
     batch_size: int
-    pooling_mode: PoolingType.NONE
+    pooling_mode: PoolingType = PoolingType.NONE
     unique: bool = True
     optim: torch.optim = Adagrad
     feature_map: list[int] = None
