@@ -117,7 +117,6 @@ void validate_dense_embedding_codegen_lookup_function_grad_inputs(
         {weightsGrad, devWeights, weightsOffsets, dOffsets, hashSizeCumsum, indices, offsets},
         {"weightsGrad", "devWeights", "weightsOffsets", "dOffsets", "hashSizeCumsum", "indices", "offsets"});
 
-    // 检查offsets的最后一个元素是否与indices的大小匹配
     auto offsets_last = offsets[-1].item<int64_t>();
     TORCH_CHECK(offsets_last == indices.size(0),
         "offsets last element must match indices size, but got ", offsets_last, " vs ", indices.size(0));
@@ -145,7 +144,6 @@ at::Tensor dense_embedding_codegen_lookup_function_impl_npu(
     const int64_t maxBFeatureRank,
     const int64_t vbeOutputSize)
 {
-    // 输入参数校验
     validate_dense_embedding_codegen_lookup_function_inputs(
         devWeights, weightsOffsets, dOffsets, hashSizeCumsum,
         indices, offsets, indiceWeightsOptional, featureRequiresGrad);
@@ -161,13 +159,13 @@ at::Tensor dense_embedding_codegen_lookup_function_impl_npu(
     auto vbeOutputOffsetsFeatureRankOptionalCon = vbeOutputOffsetsFeatureRankOptional.value_or(Tensor()).contiguous();
     auto vbeBOffsetsRankPerFeatureOptionalCon = vbeBOffsetsRankPerFeatureOptional.value_or(Tensor()).contiguous();
     at::Tensor out = at::empty({indicesCon.size(0), maxD}, devWeightsCon.options());
-    bool tmp = true;
+    const bool enableOptimization = true;
     EXEC_NPU_CMD(aclnnDenseEmbeddingCodegenLookupFunction,
                  devWeightsCon, weightsOffsetsCon, dOffsetsCon,
                  hashSizeCumsumCon, indicesCon, offsetsCon, indiceWeightsOptionalCon, bOffsetOptionalCon,
                  vbeOutputOffsetsFeatureRankOptionalCon, vbeBOffsetsRankPerFeatureOptionalCon,
                  totalD, maxD, totalHashSizeBits,
-                 poolingMode, tmp, outputDtypeOptional, maxB, maxBFeatureRank, vbeOutputSize, out);
+                 poolingMode, enableOptimization, outputDtypeOptional, maxB, maxBFeatureRank, vbeOutputSize, out);
 
     return out;
 }
@@ -210,13 +208,13 @@ std::vector<at::Tensor> dense_embedding_codegen_lookup_function_grad_impl_npu(
     auto vbeOutputOffsetsFeatureRankOptionalCon = vbeOutputOffsetsFeatureRankOptional.value_or(Tensor()).contiguous();
     auto vbeBOffsetsRankPerFeatureOptionalCon = vbeBOffsetsRankPerFeatureOptional.value_or(Tensor()).contiguous();
     at::Tensor out = at::zeros_like(devWeightsCon);
-    bool tmp = true;
+    const bool enableOptimization = true;
     EXEC_NPU_CMD(aclnnDenseEmbeddingCodegenLookupFunctionGrad,
                  devWeightsCon, weightsGradCon, weightsOffsetsCon,
                  dOffsetsCon, hashSizeCumsumCon, indicesCon, offsetsCon, indiceWeightsOptionalCon, bOffsetOptionalCon,
                  vbeOutputOffsetsFeatureRankOptionalCon, vbeBOffsetsRankPerFeatureOptionalCon,
                  totalD, maxD, totalHashSizeBits,
-                 poolingMode, tmp, outputDtypeOptional, maxB, maxBFeatureRank, vbeOutputSize, out);
+                 poolingMode, enableOptimization, outputDtypeOptional, maxB, maxBFeatureRank, vbeOutputSize, out);
 
     return {out, at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(),
         at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(), at::Tensor(),
