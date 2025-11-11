@@ -22,39 +22,23 @@ if [ "$#" -ne 1 ]; then
 fi
 
 BUILD_VER=${1,,} # To lowercase
-
-if [ "${BUILD_VER}" == "v220" ]; then
-    echo "BUILD_VER: ${BUILD_VER}"
-else
-    echo "ERROR: Unknown BUILD_VER:${BUILD_VER}"
-    exit 1
-fi
-
 ARCH="$(uname -m)"
 CUR_DIR=$(dirname "$(readlink -f "$0")")
 ASCENDC_OP_DIR=$(dirname "${CUR_DIR}")
 torch_plugin_path="${ASCENDC_OP_DIR}"/../framework/torch_plugin
 ops_path="${ASCENDC_OP_DIR}"/ai_core_op
+config_dir="${CUR_DIR}/config"
+version_cfg="${config_dir}/${BUILD_VER}_cfg.json"
 
-source /etc/profile
+if [ ! -f "${version_cfg}" ]; then
+    echo "ERROR: Unknown BUILD_VER:${BUILD_VER}, config file ${version_cfg} not found."
+    exit 1
+fi
 
-
-support_A3_list="asynchronous_complete_cumsum
-gather_for_rank1
-index_select_for_rank1_backward
-jagged_to_padded_dense
-permute2d_sparse_data
-split_embedding_codegen_forward_unweighted
-dense_to_jagged
-hstu_dense_forward_fuxi
-hstu_dense_backward_fuxi
-disetangle_attention
-"
-support_310p_list="gather_for_rank1
-hstu_dense_forward_fuxi
-relative_attn_bias_time
-relative_attn_bias_pos
-"
+# 临时规避，待A5 容器环境变量初始化修复后可移除，当前放开后A5算子编译失败
+if [ "${BUILD_VER}" != "c310" ]; then
+    source /etc/profile
+fi
 
 cd "${ASCENDC_OP_DIR}"
 
@@ -74,46 +58,9 @@ function make_output_dir() {
 }
 
 function compile_ops() {
-    echo "OP Path: $ops_path"
-    for dir in "$ops_path"/*; do
-        cd "$ops_path"
-        if [ -d "$dir" ]; then
-            dir_name=$(basename "$dir")
-            if [[ "$dir_name" == "cmake" || "$dir_name" == "common" ]]; then
-                continue
-            fi
-            cur_ver_op_dir=${dir_name}/${BUILD_VER}
-            echo "Entering directory: $dir_name, DIR: $dir"
-            cd "$cur_ver_op_dir"
-            for item in $support_310p_list; do
-                if [ "$item" == "$dir_name" ]; then
-                    bash ./run.sh ai_core-Ascend310P3
-                    new_op_name=mxrec_opp_"${dir_name}_310p".run
-                    cd "$dir_name"
-                    cp ./build_out/custom_opp*.run  "${new_op_name}"
-                    mv "${new_op_name}" "${opp_output_path}"
-                fi
-            done
-            cd "$ops_path"
-            cd "$cur_ver_op_dir"
-            for item in $support_A3_list; do
-                if [ "$item" == "$dir_name" ]; then
-                    bash ./run.sh ai_core-Ascend910_93
-                    new_op_name=mxrec_opp_"${dir_name}_A3".run
-                    cd "$dir_name"
-                    cp ./build_out/custom_opp*.run  "${new_op_name}"
-                    mv "${new_op_name}" "${opp_output_path}"
-                fi
-            done
-            cd "$ops_path"
-            cd "$cur_ver_op_dir"
-            bash ./run.sh ai_core-Ascend910B1
-            new_op_name=mxrec_opp_"${dir_name}".run
-            cd "$dir_name"
-            cp ./build_out/custom_opp*.run  "${new_op_name}"
-            mv "${new_op_name}" "${opp_output_path}"
-        fi
-    done
+    local build_script="${CUR_DIR}/scripts/build_ops_from_config.py"
+
+    python3 "${build_script}" "${version_cfg}" "${ops_path}" "${opp_output_path}"
 }
 
 function get_tar_pkg() {
