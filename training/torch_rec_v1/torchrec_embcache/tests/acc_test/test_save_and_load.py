@@ -154,13 +154,12 @@ class TestModel:
         self,
         embedding_config: List[EmbeddingBagConfig],
         dataloader: DataLoader[Batch],
-        sharding_type: str,EmbeddingBagConfig
+        sharding_type: str,
         training: bool,
     ):
         rank, world_size = self.rank, self.world_size
 
         table_num = len(embedding_config)
-        print(f"embedding_config.feature_names {embedding_config.feature_names}")
         ebc = EmbCacheEmbeddingBagCollection(
             device=torch.device("meta"),
             tables=embedding_config,
