@@ -183,14 +183,12 @@ private:
         }
 
         PipeBarrier<PIPE_ALL>();
-
         this->ProcessWeightsData(length);
-
     }
 
     __aicore__ inline void ProcessWeightsData(int32_t length)
     {
-	    LocalTensor<T> indicesLocal = inQueueIndices.DeQue<T>();
+        LocalTensor<T> indicesLocal = inQueueIndices.DeQue<T>();
         LocalTensor<float32_t> outLocal = outQueue.AllocTensor<float32_t>();
         int32_t processCopyNum = 0;
         for (int32_t i = 0; i < this->weightsOffsetsLength && i < TABLE_MAX_NUM; i++) {
@@ -201,7 +199,7 @@ private:
                 for (int32_t j = indicesStart; j < indicesEnd; j++) {
                     int32_t indicesNum = indicesLocal.GetValue(j) + weightsOffset;
                     LocalTensor<float32_t> devWeightsLocal = inQueueDevWeights.AllocTensor<float32_t>();
-                    this->Gm2UbDataCopyAligned(1, this->embedDimLength, this->embedDimLength, 
+                    this->Gm2UbDataCopyAligned(1, this->embedDimLength, this->embedDimLength,
                         this->alignedEmbedDimLength, devWeightsGlobal[indicesNum * this->embedDimLength], 
                         devWeightsLocal);
                     inQueueDevWeights.EnQue(devWeightsLocal);
