@@ -159,7 +159,7 @@ public:
     __aicore__ inline void DataCopyPadLocal2Gm(const GlobalTensor<uint16_t>& gt, const LocalTensor<uint16_t>& lt,
         int64_t len)
     {
-        SetAtomicAdd<uint16_t>();
+        SetAtomicAdd<int16_t>();
         uint64_t mask0 = (1uL << 16) - (1uL << len);
         uint64_t mask[2] = {mask0, 0};
         Duplicate<uint16_t>(lt, 0, mask, 1, 1, 1);
@@ -256,42 +256,8 @@ public:
         Duplicate<float>(padF, paddingValueFp32, padChunkBytes / sizeof(float));
     }
 
-    __aicore__ inline void InitializeInt64Padding(const LocalTensor<uint8_t>& paddingFull)
-    {
-#ifdef INT64_TYPE_USED_COPY_PADDING_UB
-        InitializeInt64PaddingWithCopy(paddingFull);
-#else
-        LocalTensor<int64_t> dstInt64 = paddingBufLt.ReinterpretCast<int64_t>();
-        Duplicate<int64_t>(dstInt64, paddingValueInt64, padChunkBytes / sizeof(int64_t));
-#endif
-    }
+    __aicore__ inline void InitializeInt64Padding(const LocalTensor<uint8_t>& paddingFull);
 
-    /**
-     * Initialize the int64 padding buffer via the Copy path.
-     * Used when Duplicate does not support int64: build a 32B tile and then broadcast with Copy.
-     * paddingFull provides the UB buffer that holds the temporary tile.
-     */
-    __aicore__ inline void InitializeInt64PaddingWithCopy(const LocalTensor<uint8_t>& paddingFull)
-    {
-        LocalTensor<uint32_t> dst32 = paddingBufLt.ReinterpretCast<uint32_t>();
-
-        if (paddingValueInt64 == 0) {
-            Duplicate<uint32_t>(dst32, 0, padChunkBytes / sizeof(uint32_t));
-            return;
-        }
-
-        LocalTensor<int64_t> tile64 = paddingFull.ReinterpretCast<int64_t>();
-        for (int32_t i = 0; i < (UB_BLOCK_SIZE / sizeof(int64_t)); i++) {
-            tile64.SetValue(i, paddingValueInt64);
-        }
-
-        LocalTensor<uint32_t> tile32 = paddingFull.ReinterpretCast<uint32_t>();
-        uint8_t reps = padChunkBytes / VECTOR_REG_WIDTH;
-        if (reps != 0) {
-            Copy<uint32_t>(dst32, tile32, VECTOR_REG_WIDTH / sizeof(uint32_t),
-                reps, {1, 0, COPY_TILE_DST_REPEAT_SIZE, 0});
-        }
-    }
 
 private:
     // GM_ADDR
@@ -338,3 +304,5 @@ private:
 };
 }  // namespace JaggedToPaddedDense
 #endif
+
+#include "jagged_to_padded_dense_func.h"

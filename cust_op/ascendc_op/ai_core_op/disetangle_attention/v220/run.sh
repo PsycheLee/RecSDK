@@ -52,7 +52,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./disetangle_attention
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i disetangle_attention.json -f tf -c ${ai_core} -lan cpp -out ./disetangle_attention -m 0 -op DisetangleAttention
+msopgen gen -i disetangle_attention.json -f tf -c ${ai_core} -lan cpp -out ./disetangle_attention -m 0 -op DisetangleAttention
 rm -rf disetangle_attention/op_kernel/*.h
 rm -rf disetangle_attention/op_kernel/*.cpp
 rm -rf disetangle_attention/op_host/*.h

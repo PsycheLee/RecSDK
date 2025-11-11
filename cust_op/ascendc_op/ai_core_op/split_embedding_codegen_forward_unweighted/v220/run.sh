@@ -52,7 +52,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./split_embedding_codegen_forward_unweighted
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i split_embedding_codegen_forward_unweighted.json -f tf -c ${ai_core} -lan cpp -out ./split_embedding_codegen_forward_unweighted -m 0 -op SplitEmbeddingCodegenForwardUnweighted
+msopgen gen -i split_embedding_codegen_forward_unweighted.json -f tf -c ${ai_core} -lan cpp -out ./split_embedding_codegen_forward_unweighted -m 0 -op SplitEmbeddingCodegenForwardUnweighted
 rm -rf split_embedding_codegen_forward_unweighted/op_kernel/*.h
 rm -rf split_embedding_codegen_forward_unweighted/op_kernel/*.cpp
 rm -rf split_embedding_codegen_forward_unweighted/host/*.h

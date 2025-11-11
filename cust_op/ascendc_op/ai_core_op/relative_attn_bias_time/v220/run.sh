@@ -40,7 +40,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./relative_attn_bias_time
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i relative_attn_bias_time.json -f tf -c ${ai_core} -lan cpp -out ./relative_attn_bias_time -m 0 -op RelativeAttnBiasTime
+msopgen gen -i relative_attn_bias_time.json -f tf -c ${ai_core} -lan cpp -out ./relative_attn_bias_time -m 0 -op RelativeAttnBiasTime
 rm -rf relative_attn_bias_time/op_kernel/*.h
 rm -rf relative_attn_bias_time/op_kernel/*.cpp
 rm -rf relative_attn_bias_time/host/*.h

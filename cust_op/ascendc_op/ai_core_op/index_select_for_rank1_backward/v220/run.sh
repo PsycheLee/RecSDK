@@ -53,7 +53,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./index_select_for_rank1_backward
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i index_select_for_rank1_backward.json -f tf -c ${ai_core} -lan cpp -out ./index_select_for_rank1_backward -m 0 -op IndexSelectForRank1Backward
+msopgen gen -i index_select_for_rank1_backward.json -f tf -c ${ai_core} -lan cpp -out ./index_select_for_rank1_backward -m 0 -op IndexSelectForRank1Backward
 rm -rf index_select_for_rank1_backward/op_kernel/*.h
 rm -rf index_select_for_rank1_backward/op_kernel/*.cpp
 rm -rf index_select_for_rank1_backward/host/*.h
