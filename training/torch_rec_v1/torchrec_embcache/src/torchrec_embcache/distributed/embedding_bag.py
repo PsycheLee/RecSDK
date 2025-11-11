@@ -302,8 +302,6 @@ class EmbCacheEmbeddingBagCollection(EmbeddingBagCollection):
             emb_cache_config = EmbCacheEmbeddingBagConfig(
                 embedding_dim=ori_config.embedding_dim,
                 num_embeddings=ori_config.num_embeddings,
-                name=ori_config.name,
-                data_type=ori_config.data_type,
                 feature_names=ori_config.feature_names,
             )
             emb_cache_config.__dict__.update(ori_config.__dict__)
