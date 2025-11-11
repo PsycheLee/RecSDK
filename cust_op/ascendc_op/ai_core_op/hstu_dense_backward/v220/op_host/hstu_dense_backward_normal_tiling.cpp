@@ -34,10 +34,11 @@ ge::graphStatus GetNormalAttrsInfo(const gert::RuntimeAttrs *attrs, HstuDenseBac
     tiling.set_siluScale(*siluScale);
 
     const auto targetGroupSizePtr = attrs->GetAttrPointer<int32_t>(INDEX_T::INDEX_4);
-    if (targetGroupSizePtr != nullptr)
+    if (targetGroupSizePtr != nullptr) {
         tiling.set_targetGroupSize(*targetGroupSizePtr);
-    else
+    } else {
         tiling.set_targetGroupSize(0);
+    }       
 
     const float *alpha = attrs->GetAttrPointer<float>(INDEX_T::INDEX_5);
     if (alpha != nullptr) {
