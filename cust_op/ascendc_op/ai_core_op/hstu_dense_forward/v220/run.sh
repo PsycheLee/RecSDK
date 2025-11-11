@@ -48,10 +48,10 @@ else
 fi
 
 #onnx适配层
-bash $onnx_path/build_onnx.sh
-mkdir -p hstu_dense_forward/framework/onnx_plugin
-cp -rf $json_file hstu_dense_forward/framework/onnx_plugin
-cp -rf $onnx_path/onnx_ops/hstu_dense_forward/* hstu_dense_forward/framework/onnx_plugin
+#bash $onnx_path/build_onnx.sh
+#mkdir -p hstu_dense_forward/framework/onnx_plugin
+#cp -rf $json_file hstu_dense_forward/framework/onnx_plugin
+#cp -rf $onnx_path/onnx_ops/hstu_dense_forward/* hstu_dense_forward/framework/onnx_plugin
 cd hstu_dense_forward
 
 # 判断当前目录下是否存在CMakePresets.json文件
