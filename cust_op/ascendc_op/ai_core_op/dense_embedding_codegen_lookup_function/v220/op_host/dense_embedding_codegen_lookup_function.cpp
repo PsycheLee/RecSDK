@@ -25,6 +25,7 @@ constexpr int64_t TILING_CONSTANT_0 = 0;
 constexpr int64_t INT64_BYTES = sizeof(int64_t);
 constexpr int64_t INT32_BYTES = sizeof(int32_t);
 constexpr int64_t FLOAT32_BYTES = sizeof(float);
+constexpr int64_t FLOAT32_DIM = 8;
 constexpr int32_t DATA_COPY_PAD_MAX_LEN = 4064;
 constexpr int32_t RESERVED_UB_SIZE = 2048;
 constexpr int32_t BASIC_PROCESS_UNIT_SIZE = 32;
@@ -202,6 +203,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     tiling.set_batchSize(batch_size);
     tiling.set_indicesAllLength(indices_length);
     tiling.set_devWeightsLength(dev_weights_length);
+    tiling.set_alignedEmbedDimLength(alignedEmbedDimLength);
 
     uint32_t sysWorkspaceSize = ascendcPlatform.GetLibApiWorkSpaceSize();
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
