@@ -56,7 +56,7 @@ from torchrec import EmbeddingBagConfig, EmbeddingConfig
                 "weight_init_min": 1.0,
                 "weight_init_max": 1.0,
             },
-            r"The weight_init_min should be less than weight_init_max"
+            r"The config.weight_init_min should be None or 0.0"
         ),
         (
             {
@@ -64,10 +64,10 @@ from torchrec import EmbeddingBagConfig, EmbeddingConfig
                 "feature_names": ["f"],
                 "embedding_dim": EMBEDDINGS_DIM_ALIGNMENT,
                 "num_embeddings": 8,
-                "weight_init_min": 2.0,
-                "weight_init_max": 1.0,
+                "weight_init_min": 0.0,
+                "weight_init_max": 1.5,
             },
-            r"The weight_init_min should be less than weight_init_max"
+            r"The config.weight_init_max should be None or 1.0"
         ),
     ],
 )
