@@ -161,7 +161,7 @@ public:
     __aicore__ inline void CopyIn(int32_t progress, int32_t length)
     {
         LocalTensor<float32_t> weightsGradLocal = inQueueWeightsGrad.AllocTensor<float32_t>();
-        Gm2UbDatacopyAligned(length, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength,
+        Gm2UbDataCopyAligned(length, this->embedDimLength, this->embedDimLength, this->alignedEmbedDimLength,
             weightsGradGlobal[progress * this->tileLength * this->embedDimLength], weightsGradLocal);
         inQueueWeightsGrad.EnQue(weightsGradLocal);
 
@@ -262,13 +262,13 @@ public:
         LocalTensor<float32_t> outLocal = outQueue.DeQue<float32_t>();
 
         AscendC::SetAtomicAdd<float32_t>();
-        Ub2GmDatacopyAligned(1, this->embedDimLength, this->alignedEmbedDimLength, this->embedDimLength, outLocal,
+        Ub2GmDataCopyAligned(1, this->embedDimLength, this->alignedEmbedDimLength, this->embedDimLength, outLocal,
             outGlobal[copyOffset * this->embedDimLength]);
         AscendC::SetAtomicNone();
         outQueue.FreeTensor(outLocal);
     }
 
-    __aicore__ inline void Gm2UbDatacopyAligned(const uint32_t &rows, const uint32_t &cols,
+    __aicore__ inline void Gm2UbDataCopyAligned(const uint32_t &rows, const uint32_t &cols,
         const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::GlobalTensor<float32_t> &src_tensor,
         AscendC::LocalTensor<float32_t> &dst_tensor, float32_t pad_val = 0)
     {
@@ -299,7 +299,7 @@ public:
         }
     }
 
-    __aicore__ inline void Ub2GmDatacopyAligned(const uint32_t &rows, const uint32_t &cols,
+    __aicore__ inline void Ub2GmDataCopyAligned(const uint32_t &rows, const uint32_t &cols,
         const uint32_t &src_offset, const uint32_t &dst_offset, const AscendC::LocalTensor<float32_t> &src_tensor,
         const AscendC::GlobalTensor<float32_t> &dst_tensor)
     {
