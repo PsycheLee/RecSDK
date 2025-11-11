@@ -15,19 +15,64 @@
 # limitations under the License.
 # ==============================================================================
 
+from typing import List, Optional
 import torch
-from dynamicemb.optimizer import BaseDynamicEmbeddingOptimizer
-from dynamicemb.unique_op import UniqueOp
-from dynamicemb.key_value_table import (
+from torch_rec_v2.distributed.optimizers import BaseDynamicEmbeddingOptimizer
+from torch_rec_v2.distributed.key_value_table import (
     KeyValueTableFunction,
+    KeyValueTableCachingFunction,
 )
-from dynamicemb_extensions import (
+from torch_rec_v2.distributed.dynamicemb_extensions import (
+    UniqueOp,
     get_table_range,
     segmented_unique,
     gather_embedding,
     reduce_grads,
-
 )
+from torch_rec_v2.distributed.types import Cache, Storage
+
+def dynamicemb_prefetch(
+    indices: torch.Tensor,
+    offsets: torch.Tensor,
+    caches: List[Optional[Cache]],
+    storages: List[Storage],
+    feature_offsets: torch.Tensor,
+    initializers: List[BaseDynamicEmbInitializer],
+    unique_op,
+    training: bool = True,
+    forward_stream: Optional[torch.cuda.Stream] = None,
+):
+    table_num = len(storages)
+    assert table_num != 0
+    caching = caches[0] is not None
+
+    indices_table_range = get_table_range(offsets, feature_offsets)
+    if training or caching:
+        (
+            unique_indices,
+            inverse,
+            unique_indices_table_range,
+            h_unique_indices_table_range,
+        ) = segmented_unique(indices, indices_table_range, unique_op)
+        # TODO: only return device unique_indices_table_range
+        # h_unique_indices_table_range = unique_indices_table_range.cpu()
+    else:
+        h_unique_indices_table_range = indices_table_range.cpu()
+        unique_indices = indices
+
+    for i in range(table_num):
+        begin = h_unique_indices_table_range[i]
+        end = h_unique_indices_table_range[i + 1]
+        unique_indices_per_table = unique_indices[begin:end]
+
+        KeyValueTableCachingFunction.prefetch(
+            caches[i],
+            storages[i],
+            unique_indices_per_table,
+            initializers[i],
+            training,
+            forward_stream,
+        )
 
 class DynamicEmbeddingFunctionV2(torch.autograd.Function):
     @staticmethod

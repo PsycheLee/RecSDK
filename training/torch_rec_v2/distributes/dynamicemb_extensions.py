@@ -781,64 +781,73 @@ class UniqueOp:
         self.counter.zero_()
 
 
-def segmented_unique(indices: torch.Tensor, indices_table_range: torch.Tensor, unique_op: UniqueOp):
+def segmented_unique(
+        indices: torch.Tensor,
+        indices_table_range: torch.Tensor,
+        unique_op: UniqueOp  # 仅作为内存缓存，不参与核心逻辑
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """
-    对分段索引进行去重（按表内索引单独去重）
+    按表格区间对索引进行分段去重，返回去重后的key、还原映射及各表去重后的key数量区间。
 
-    Args:
-        indices: 原始索引张量，形状为 [N]
-        indices_table_range: 每个表的索引范围，形状为 [T, 3]，其中 T 为表数量，
-                             每行格式为 [table_id, start_idx, end_idx]（表示该表的索引在indices中的起止位置）
-        unique_op: 去重操作的状态容器（用于缓存中间结果）
+    参数:
+        indices: 原始索引（key），形状为 [N]
+        indices_table_range: 表格索引区间划分，形状为 [T+1]，表示表格t的索引范围 [start_t, end_t)
+        unique_op: 预分配的内存缓存容器（不影响核心逻辑）
 
-    Returns:
-        unique_indices: 去重后的索引，形状为 [M]（M <= N）
-        inverse: 原始索引到去重索引的映射，形状为 [N]（inverse[i] 表示 indices[i] 对应 unique_indices 中的位置）
-        unique_indices_table_range: 去重后每个表的索引范围，形状为 [T, 3]
-        h_unique_indices_table_range: 可能为宿主设备（CPU）上的去重范围副本（用于后续操作）
+    返回:
+        unique_indices: 全局去重后的key，形状为 [M]（M为总唯一key数）
+        inverse: 原始indices到unique_indices的映射（用于还原原始位置），形状为 [N]
+        unique_indices_table_range: 各表去重后的key数量区间（设备端），形状为 [T+1]，
+                                    其中 unique_indices_table_range[t] 表示前t个表的累计唯一key数
+        h_unique_indices_table_range: 各表去重后的key数量区间（CPU端），形状为 [T+1]
     """
-    # 初始化结果容器
-    unique_indices = []
-    inverse = []
-    unique_table_ranges = []
-    current_offset = 0  # 跟踪去重后索引的全局偏移
+    T = len(indices_table_range) - 1  # 表格数量
+    device = indices.device
+    dtype = indices.dtype
 
-    # 按表遍历，分别对每个表的索引去重
-    for table in indices_table_range:
-        table_id, start, end = table.tolist()
-        # 提取当前表的索引片段
-        table_indices = indices[start:end]
+    # 存储每个表格的去重结果
+    unique_keys_per_table = []  # 每个表格去重后的key
+    inverse_maps = []  # 每个表格的原始索引到该表唯一key的映射
+    cumulative_counts = [0]  # 累计唯一key数量（用于区间划分）
 
-        # 对当前表的索引去重（使用PyTorch的unique函数，返回去重后的值和映射）
-        # sorted=False 保持原始出现顺序，return_inverse=True 返回原始索引到去重索引的映射
-        table_unique, table_inverse = torch.unique(table_indices, sorted=False, return_inverse=True)
+    for t in range(T):
+        # 1. 获取当前表格的索引范围 [start, end)
+        start = indices_table_range[t]
+        end = indices_table_range[t + 1]
 
-        # 更新去重结果
-        unique_indices.append(table_unique)
-        # 映射需要加上全局偏移（因为unique_indices是按表拼接的）
-        inverse.append(table_inverse + current_offset)
+        # 2. 筛选属于当前表格的原始索引
+        mask = (indices >= start) & (indices < end)
+        table_indices = indices[mask]
 
-        # 记录当前表去重后的范围
-        unique_len = len(table_unique)
-        unique_table_ranges.append([table_id, current_offset, current_offset + unique_len])
-        current_offset += unique_len
+        if table_indices.numel() == 0:
+            # 空表格：无唯一key，映射为空
+            unique_keys = torch.empty(0, dtype=dtype, device=device)
+            inv_map = torch.empty(0, dtype=torch.int64, device=device)
+        else:
+            # 3. 对当前表格的索引去重，获取唯一key和映射
+            unique_keys, inv_map = torch.unique(table_indices, return_inverse=True)
 
-    # 拼接所有表的结果
-    unique_indices = torch.cat(unique_indices, dim=0)
-    inverse = torch.cat(inverse, dim=0)
-    unique_indices_table_range = torch.tensor(unique_table_ranges, dtype=indices_table_range.dtype,
-                                              device=indices.device)
+        # 4. 记录当前表格的结果
+        unique_keys_per_table.append(unique_keys)
+        inverse_maps.append((inv_map, mask))  # 映射+原始位置掩码
+        cumulative_counts.append(cumulative_counts[-1] + len(unique_keys))  # 累计唯一key数
 
-    # 更新unique_op的缓存（如果需要）
-    if unique_indices.numel() > unique_op.max_num:
-        # 若超出缓存容量，可重新分配（根据实际需求调整）
-        unique_op.reserve_keys.resize_(unique_indices.numel())
-        unique_op.reserve_vals.resize_(unique_indices.numel())
-        unique_op.max_num = unique_indices.numel()
-    unique_op.reserve_keys[:unique_indices.numel()] = unique_indices
-    unique_op.counter[0] = unique_indices.numel()
+    # 5. 拼接所有表格的唯一key，得到全局去重后的key
+    unique_indices = torch.cat(unique_keys_per_table, dim=0)
 
-    # 复制到CPU作为宿主设备的副本（便于后续非GPU操作）
+    # 6. 构建全局还原映射（将各表的映射转换为全局唯一key的索引）
+    inverse = torch.empty_like(indices, dtype=torch.int64)
+    for t in range(T):
+        inv_map, mask = inverse_maps[t]
+        # 当前表格的唯一key在全局中的起始索引
+        global_start = cumulative_counts[t]
+        # 原始索引通过映射+起始索引，指向全局唯一key的位置
+        inverse[mask] = inv_map + global_start
+
+    # 7. 构建各表去重后的key数量区间（设备端和CPU端）
+    unique_indices_table_range = torch.tensor(
+        cumulative_counts, dtype=torch.int64, device=device
+    )
     h_unique_indices_table_range = unique_indices_table_range.cpu()
 
     return (
@@ -847,3 +856,128 @@ def segmented_unique(indices: torch.Tensor, indices_table_range: torch.Tensor, u
         unique_indices_table_range,
         h_unique_indices_table_range
     )
+
+def get_table_range(offsets: torch.Tensor, feature_offsets: torch.Tensor) -> torch.Tensor:
+    """
+    计算每个表格对应的索引区间（左闭右开），返回划分点。
+
+    参数:
+        offsets: 样本偏移量，最后一个元素为总索引数（如[0,3,7,...,15]中的15）
+        feature_offsets: 表格数量的划分依据，形状为[num_tables+1]
+
+    返回:
+        indices_table_range: 表格区间划分点，形状为[num_tables+1]
+    """
+    total_indices = offsets[-1]  # 总索引数（如15）
+    num_tables = len(feature_offsets) - 1  # 表格数量（如3）
+
+    # 按feature_offsets的比例划分总索引范围
+    # 例如feature_offsets=[0,1,2,3]，总比例为3，每段比例为1:1:1
+    ratios = feature_offsets[1:] - feature_offsets[:-1]  # 每段比例[1,1,1]
+    total_ratio = ratios.sum()  # 总比例3
+
+    # 计算每个表格的结束索引（四舍五入确保总和为total_indices）
+    ranges = []
+    current = 0
+    ranges.append(current)
+    for ratio in ratios:
+        current += int(total_indices * ratio / total_ratio)
+        ranges.append(current)
+    # 确保最后一个值等于总索引数（处理四舍五入误差）
+    ranges[-1] = total_indices
+
+    return torch.tensor(ranges, device=offsets.device, dtype=offsets.dtype)
+
+
+def gather_embedding(
+        unique_embs: torch.Tensor,
+        output_embs: torch.Tensor,
+        inverse: torch.Tensor
+) -> None:
+    """
+    根据inverse映射，将去重后的嵌入向量还原为原始索引对应的嵌入向量。
+
+    参数:
+        unique_embs: 去重后的嵌入向量，形状为 [M, D]（M为唯一key数量，D为嵌入维度）
+        output_embs: 输出的原始索引对应的嵌入向量，形状为 [N, D]（N为原始索引数量）
+        inverse: 原始索引到unique_embs的映射，形状为 [N]，其中inverse[i]表示output_embs[i] = unique_embs[inverse[i]]
+    """
+    # 确保输入形状匹配
+    assert unique_embs.ndim == 2, "unique_embs必须是2D张量 [M, D]"
+    assert output_embs.ndim == 2, "output_embs必须是2D张量 [N, D]"
+    assert inverse.ndim == 1, "inverse必须是1D张量 [N]"
+    assert unique_embs.shape[1] == output_embs.shape[1], "嵌入维度必须一致"
+    assert inverse.shape[0] == output_embs.shape[0], "inverse长度必须与output_embs的第一维度一致"
+
+    # 使用torch.gather根据inverse映射收集嵌入向量
+    # inverse需要扩展为 [N, 1] 以匹配嵌入维度的索引
+    inverse_expanded = inverse.unsqueeze(1).expand(-1, unique_embs.shape[1])
+    output_embs.copy_(torch.gather(unique_embs, dim=0, index=inverse_expanded))
+
+
+def reduce_grads(
+        indices: torch.Tensor,
+        grads: torch.Tensor,
+        indices_table_range: torch.Tensor,
+        h_indices_table_range: torch.Tensor
+) -> Tuple[torch.Tensor, torch.Tensor]:
+    """
+    按表格分段，对相同key的梯度进行累加归约，返回排序去重后的key及对应累加梯度。
+
+    参数:
+        indices: 原始查表索引（去重前的key），形状 [N]
+        grads: 去重前的嵌入梯度，形状 [N, D]（D为嵌入维度）
+        indices_table_range: 设备端表格索引区间，形状 [T+1]（T为表格数）
+        h_indices_table_range: CPU端表格索引区间，形状 [T+1]
+
+    返回:
+        unique_indices: 全局排序去重后的key，形状 [M]（M为总唯一key数）
+        unique_embs: 相同key梯度累加后的结果，形状 [M, D]
+    """
+    T = len(indices_table_range) - 1  # 表格数量
+    device = indices.device
+    emb_dim = grads.shape[1]
+
+    # 存储每个表格的归约结果（排序去重key + 累加梯度）
+    table_unique_indices = []
+    table_reduced_grads = []
+
+    for t in range(T):
+        # 1. 获取当前表格的索引范围（CPU端区间转设备端，确保类型匹配）
+        start = h_indices_table_range[t].item()
+        end = h_indices_table_range[t + 1].item()
+
+        # 2. 筛选当前表格的key和对应的梯度
+        table_indices = indices[start:end].contiguous()  # 当前表格的原始key
+        table_grads = grads[start:end].contiguous()  # 当前表格的原始梯度
+
+        if table_indices.numel() == 0:
+            # 空表格，跳过
+            continue
+
+        # 3. 对当前表格的key排序去重，获取唯一key和逆映射
+        # 排序确保结果一致性，逆映射用于分组累加
+        sorted_indices, sorted_idx = torch.sort(table_indices)
+        unique_keys, inverse = torch.unique(sorted_indices, return_inverse=True)
+        m = unique_keys.numel()  # 当前表格的唯一key数量
+
+        # 4. 按逆映射分组，累加相同key的梯度
+        # 使用scatter_add_实现高效分组累加
+        reduced_grads = torch.zeros(
+            (m, emb_dim), dtype=grads.dtype, device=device
+        )
+        # inverse扩展为 [num_elements, 1] 以匹配梯度维度
+        inverse_expanded = inverse.unsqueeze(1).expand(-1, emb_dim)
+        # 先按排序索引筛选梯度，再累加
+        sorted_grads = table_grads[sorted_idx]
+        reduced_grads.scatter_add_(dim=0, index=inverse_expanded, src=sorted_grads)
+
+        # 5. 保存当前表格的结果
+        table_unique_indices.append(unique_keys)
+        table_reduced_grads.append(reduced_grads)
+
+    # 6. 拼接所有表格的结果，得到全局唯一key和累加梯度
+    unique_indices = torch.cat(table_unique_indices, dim=0)
+    unique_embs = torch.cat(table_reduced_grads, dim=0)
+
+    return unique_indices, unique_embs

@@ -394,3 +394,76 @@ class KeyValueTableFunction:
         storage.insert(keys_for_storage, values_for_storage)
 
         return
+
+def update_cache(
+    cache: Cache,
+    storage: Storage,
+    missing_keys: torch.Tensor,
+    missing_values: torch.Tensor,
+):
+    # need to update score.
+    num_evicted, evicted_keys, evicted_values, evicted_scores = cache.insert_and_evict(
+        missing_keys, missing_values
+    )
+    if num_evicted != 0:
+        storage.insert(
+            evicted_keys,
+            evicted_values,
+            evicted_scores,
+        )
+
+
+class KeyValueTableCachingFunction:
+    @staticmethod
+    def prefetch(
+        cache: Cache,
+        storage: Storage,
+        unique_keys: torch.Tensor,
+        initializer: BaseDynamicEmbInitializer,
+        training: bool = True,
+        forward_stream: Optional[torch.cuda.Stream] = None,
+    ) -> None:
+        assert cache is not None, "prefetch is available only when caching is enabled."
+        emb_dtype = storage.embedding_dtype()
+        h_num_keys_for_storage, missing_keys, _ = cache.find_missed_keys(unique_keys)
+
+        if h_num_keys_for_storage == 0:
+            return
+        keys_for_storage = missing_keys
+
+        val_dim = storage.value_dim()
+        emb_dim = storage.embedding_dim()
+        values_for_storage = torch.empty(
+            h_num_keys_for_storage, val_dim, device=unique_keys.device, dtype=emb_dtype
+        )
+        founds = torch.empty(
+            h_num_keys_for_storage, device=unique_keys.device, dtype=torch.bool
+        )
+        (
+            num_missing_in_storage,
+            missing_keys_in_storage,
+            missing_indices_in_storage,
+        ) = storage.find(keys_for_storage, values_for_storage, founds=founds)
+
+        if num_missing_in_storage != 0:
+            if training:
+                embs_for_storage = values_for_storage[:, :emb_dim]
+                initializer(
+                    embs_for_storage,
+                    missing_indices_in_storage,
+                    keys_for_storage,
+                )
+                if val_dim != emb_dim:
+                    values_for_storage[
+                        missing_indices_in_storage, emb_dim - val_dim :
+                    ] = storage.init_optimizer_state()
+            else:
+                keys_for_storage = keys_for_storage[founds].contiguous()
+                values_for_storage = values_for_storage[founds, :].contiguous()
+
+        update_cache(
+            cache,
+            storage,
+            keys_for_storage,
+            values_for_storage,
+        )
