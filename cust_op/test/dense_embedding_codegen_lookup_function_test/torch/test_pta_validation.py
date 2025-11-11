@@ -109,7 +109,7 @@ def test_standard_inputs():
     assert result is not None
     assert len(result.shape) == 2
     assert result.shape[0] == params.indices.shape[0]  # 输出行数应该等于indices长度
-    assert result.shape[1] == 2  # 输出列数应该等于maxD
+    assert result.shape[1] == 8  # 输出列数应该等于maxD
     logger.info("Standard inputs test passed")
 
 
