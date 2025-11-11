@@ -7,9 +7,9 @@
 # LICENSE file in the root directory of this source tree.
 
 import os
+from unittest.mock import patch, MagicMock
 import pytest
 import torch
-from unittest.mock import patch, MagicMock
 
 from torchrec.distributed.model_parallel import DistributedModelParallel
 from torchrec.optim.keyed import CombinedOptimizer

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
+from unittest.mock import Mock
 import pytest
 import torch
-from unittest.mock import Mock
 
 from torchrec.distributed.types import ShardingEnv, QuantizedCommCodecs
 from torchrec_embcache.distributed.sharding.embedding_sharder import (
