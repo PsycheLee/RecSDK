@@ -37,11 +37,11 @@ from torchrec import EmbeddingBagConfig, EmbeddingConfig
         ),
         (
             {"name": "t", "feature_names": ["f"], "embedding_dim": EMBEDDINGS_DIM_ALIGNMENT - 1, "num_embeddings": 8},
-            r"The embedding dim should be a multiple of {EMBEDDINGS_DIM_ALIGNMENT},",
+            fr"The embedding dim should be a multiple of {EMBEDDINGS_DIM_ALIGNMENT},",
         ),
         (
             {"name": "t", "feature_names": ["f"], "embedding_dim": MAX_EMBEDDINGS_DIM + 1, "num_embeddings": 8},
-            r"The embedding dim should be a multiple of {EMBEDDINGS_DIM_ALIGNMENT},",
+            fr"The embedding dim should be a multiple of {EMBEDDINGS_DIM_ALIGNMENT},",
         ),
         (
             {"name": "t", "feature_names": ["f"], "embedding_dim": EMBEDDINGS_DIM_ALIGNMENT + 4, "num_embeddings": 8},
