@@ -202,6 +202,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     tiling.set_batchSize(batch_size);
     tiling.set_indicesAllLength(indices_length);
     tiling.set_devWeightsLength(dev_weights_length);
+    tiling.set_alignedEmbedDimLength(alignedEmbedDimLength);
 
     uint32_t sysWorkspaceSize = ascendcPlatform.GetLibApiWorkSpaceSize();
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
