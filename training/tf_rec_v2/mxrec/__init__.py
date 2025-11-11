@@ -21,6 +21,9 @@ __all__ = [
     "get_embedding_table",
     "get_existing_tables",
     "get_init_hashtable_op",
+    "embedding_lookup",
+    "get_sparse_embedding",
+    "AdamWOptimizer",
     "EmbeddingTableSaver",
 ]
 
@@ -30,9 +33,20 @@ from mxrec.python.embedding.embedding import (
     get_embedding_table,
     get_existing_tables,
     get_init_hashtable_op,
+    embedding_lookup,
+    get_sparse_embedding,
 )
+from mxrec.python.optimizer.adam_w import AdamWOptimizer
 from mxrec.python.training.saver import EmbeddingTableSaver
+from mxrec.python.optimizer.utils import patch_for_update_op
 
 
 def version():
     return __version__
+
+
+def _patch_for_mxrec():
+    patch_for_update_op()
+
+
+_patch_for_mxrec()
