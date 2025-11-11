@@ -278,35 +278,29 @@ def test_dense_embedding_codegen_lookup_function_backward(
         f"batch_size={batch_size}, max_seq_len={max_seq_len}, num_tables={num_tables}"
     )
 
-    try:
-        # 使用具名元组封装参数
-        cpu_params = BackwardParams(
-            weights=weights,
-            weights_offsets=weights_offsets,
-            indices=indices,
-            offsets=offsets,
-            max_d=max_d,
-            grad_output=grad_output
-        )
-        
-        # 调用CPU版本
-        cpu_grad = backward_cpu(cpu_params)
+    cpu_params = BackwardParams(
+        weights=weights,
+        weights_offsets=weights_offsets,
+        indices=indices,
+        offsets=offsets,
+        max_d=max_d,
+        grad_output=grad_output
+    )
+    
+    # 调用CPU版本
+    cpu_grad = backward_cpu(cpu_params)
 
-        # 调用NPU版本
-        npu_grad = backward_npu(cpu_params)
+    # 调用NPU版本
+    npu_grad = backward_npu(cpu_params)
 
-        # 验证输出形状一致
-        if cpu_grad.shape != npu_grad.shape:
-            logger.error(f"Output shapes do not match: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}")
-            raise AssertionError(f"Output shapes do not match: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}")
+    # 验证输出形状一致
+    if cpu_grad.shape != npu_grad.shape:
+        logger.error(f"Output shapes do not match: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}")
+        raise AssertionError(f"Output shapes do not match: CPU {cpu_grad.shape} vs NPU {npu_grad.shape}")
 
-        # 验证输出结果一致
-        if not torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
-            logger.error("CPU and NPU outputs do not match")
-            raise AssertionError("CPU and NPU outputs do not match")
+    # 验证输出结果一致
+    if not torch.allclose(cpu_grad, npu_grad, rtol=1e-4, atol=1e-4):
+        logger.error("CPU and NPU outputs do not match")
+        raise AssertionError("CPU and NPU outputs do not match")
 
-        logger.info("✓ Parameterized test passed")
-
-    except Exception as e:
-        # 保存失败的测试数据
-        raise e
+    logger.info("✓ Parameterized test passed")
