@@ -19,6 +19,7 @@ file(GLOB KERNEL_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/init_table_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/allocate_bucket_others_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_or_insert_ptr_kernel/find_or_insert_ptr_kernel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/utils_kernel/read_from_ptr_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/init_embedding_hash_table/init_embedding_hash_table.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/embedding_hash_table_lookup_or_insert/embedding_hash_table_lookup_or_insert.cpp
 )
@@ -31,21 +32,23 @@ else()
     message("invalid RUN_MODE: ${RUN_MODE}")
 endif()
 
-add_executable(ascendc_kernels_bbit ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
-add_executable(hkv_hashtable_benchmark ${CMAKE_CURRENT_SOURCE_DIR}/benchmark/hkv_hashtable_benchmark.cpp)
+add_executable(hkv_demo ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
+add_executable(hkv_benchmark ${CMAKE_CURRENT_SOURCE_DIR}/benchmark/hkv_hashtable_benchmark.cpp)
 
-target_include_directories(ascendc_kernels_bbit PRIVATE
+target_include_directories(hkv_demo PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
-target_include_directories(hkv_hashtable_benchmark PRIVATE
+target_include_directories(hkv_benchmark PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-target_compile_options(ascendc_kernels_bbit PRIVATE
+target_compile_options(hkv_demo PRIVATE
     $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
     -O2 -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0 -Wall -Werror
+    -DSOC_VERSION="${SOC_VERSION}"
+    -Wno-error=unused-variable # TODO del later
 )
-target_compile_options(hkv_hashtable_benchmark PRIVATE
+target_compile_options(hkv_benchmark PRIVATE
     $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
     -O2 -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0 -Wall -Werror
     -DSOC_VERSION="${SOC_VERSION}"
@@ -63,12 +66,17 @@ if (dep_options)
 endif()
 
 
-target_link_libraries(ascendc_kernels_bbit PRIVATE
+target_link_libraries(hkv_demo PRIVATE
     $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
     $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
     ascendc_kernels_${RUN_MODE}
+    tiling_api
+    register
+    platform
+    ascendalog
+    dl
 )
-target_link_libraries(hkv_hashtable_benchmark PRIVATE
+target_link_libraries(hkv_benchmark PRIVATE
     $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
     $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
     ascendc_kernels_${RUN_MODE}
@@ -79,12 +87,12 @@ target_link_libraries(hkv_hashtable_benchmark PRIVATE
     dl
 )
 
-install(TARGETS ascendc_kernels_bbit
+install(TARGETS hkv_demo
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
-install(TARGETS hkv_hashtable_benchmark
+install(TARGETS hkv_benchmark
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}

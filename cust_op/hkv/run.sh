@@ -97,29 +97,25 @@ cmake -B build \
 cmake --build build -j --verbose
 cmake --install build
 
-rm -f ascendc_kernels_bbit hkv_hashtable_benchmark
+rm -f hkv_demo hkv_benchmark
 cp ./out/bin/* ./
-rm -rf input output
-mkdir -p input output
-python3 scripts/gen_data.py
+
 (
     export LD_LIBRARY_PATH=$(pwd)/out/lib:$(pwd)/out/lib64:${_ASCEND_INSTALL_PATH}/lib64:$LD_LIBRARY_PATH
     if [[ "$RUN_WITH_TOOLCHAIN" -eq 1 ]]; then
         if [ "${RUN_MODE}" = "npu" ]; then
-            msprof op --application=./ascendc_kernels_bbit
+            msprof op --application=./hkv_demo
         elif [ "${RUN_MODE}" = "sim" ]; then
-            msprof op simulator --application=./ascendc_kernels_bbit
+            msprof op simulator --application=./hkv_demo
         elif [ "${RUN_MODE}" = "cpu" ]; then
-            ./ascendc_kernels_bbit
+            ./hkv_demo
         fi
     else
-        ./hkv_hashtable_benchmark > hkv_run.log
-        ./ascendc_kernels_bbit > addn_run.log
+        ./hkv_benchmark > hkv_benchmark_run.log
+        ./hkv_demo > hkv_demo_run.log
     fi
 )
 # tidy folder by delete log files
 if [ "${RUN_MODE}" = "sim" ]; then
     rm -f *.log *.dump *.vcd *.toml *_log
 fi
-md5sum output/*.bin
-python3 scripts/verify_result.py output/output_z.bin output/golden.bin

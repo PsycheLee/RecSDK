@@ -79,7 +79,6 @@ inline uint32_t ROUND_UP8(const uint32_t x)
 
 #ifndef ASCENDC_CPU_DEBUG
 #include "acl/acl.h"
-#include "aclrtlaunch_addn_custom.h"
 #include "../static_hashtable/inc/hashtable_tiling.h"
 #include "aclrtlaunch_init_embedding_hash_table.h"
 #include "aclrtlaunch_embedding_hash_table_lookup_or_insert.h"
@@ -828,7 +827,7 @@ void test_main(std::vector<API_Select>& apis, const size_t dim,
   if (free / (1 << 30) < hbm4values) {
     std::cout << "free HBM is not enough, ignore current benchmark!"
               << std::endl;
-    // return;
+    return;
   }
   TableOptions options;
 
