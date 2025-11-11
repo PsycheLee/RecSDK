@@ -85,7 +85,8 @@ def invoke(
             feature_requires_grad=common_args.feature_requires_grad,
             # optimizer_args
             gradient_clipping=optimizer_args.gradient_clipping, max_gradient=optimizer_args.max_gradient,
-            stochastic_rounding=optimizer_args.stochastic_rounding, learning_rate=optimizer_args.learning_rate,
+            stochastic_rounding=optimizer_args.stochastic_rounding,
+            learning_rate=_get_lr_param(common_args, optimizer_args),
             eps=optimizer_args.eps,
             # momentum1
             momentum1_host=momentum1.host, momentum1_offsets=momentum1.offsets,
