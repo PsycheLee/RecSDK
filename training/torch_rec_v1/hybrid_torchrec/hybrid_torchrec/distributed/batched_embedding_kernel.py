@@ -293,7 +293,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
 
 
         table_grad_accumulate_offsets = self.grad_accum.do_table_offsets(False, offsets)
-        table_grad_accumulate_offsets = table_grad_accumulate_offsets.to('npu').to(torch.int64)
+        table_grad_accumulate_offsets = table_grad_accumulate_offsets.to('npu', dtype=torch.int64)
 
         if self.use_accumulate and self.training:
             self.grad_accum.current_accumulate_step += 1
