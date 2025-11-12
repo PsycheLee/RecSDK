@@ -65,8 +65,8 @@ def list_all_ops(root: Path) -> List[str]:
 # find /usr/local/Ascend/ <---> find /usr/local/
 def _patch_msopgen_find(run_script: Path, build_sub_dir: str) -> str:
     # 默认 run.sh 中查找 Ascend 安装目录，但 910_95 版本需要更宽的 /usr/local/。
-    ascend_pattern = "find /usr/local/Ascend/"
-    generic_pattern = "find /usr/local/"
+    ascend_pattern = "find /usr/local/Ascend/ -name msopgen"
+    generic_pattern = "find /usr/local/ -name msopgen"
     desired_pattern = generic_pattern if build_sub_dir == "910_95" else ascend_pattern
     fallback_pattern = ascend_pattern if desired_pattern == generic_pattern else generic_pattern
 

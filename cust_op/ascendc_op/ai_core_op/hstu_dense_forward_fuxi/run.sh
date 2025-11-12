@@ -19,7 +19,7 @@ set -e
 # 查找msopgen的路径，加入到环境变量PATH中
 msopgen_path=$(find /usr/local/Ascend/ -name msopgen | grep bin)
 parent_dir=$(dirname "$msopgen_path")
-onnx_path=$(dirname "$(readlink -f "$0")")/../../../build/scripts/onnx_plugin
+onnx_path=$(dirname "$(readlink -f "$0")")/../../build/scripts/onnx_plugin
 json_file=$onnx_path/json.hpp
 
 export PATH=$parent_dir:$PATH
@@ -78,7 +78,7 @@ if [ "$ai_core" = "ai_core-Ascend310P3" ]; then
   bash $onnx_path/build_onnx.sh
   mkdir -p hstu_dense_forward_fuxi/framework/onnx_plugin
   cp -rf $json_file hstu_dense_forward_fuxi/framework/onnx_plugin
-  cp -rf ../onnx_plugin/* hstu_dense_forward_fuxi/framework/onnx_plugin
+  cp -rf onnx_plugin/* hstu_dense_forward_fuxi/framework/onnx_plugin
 fi
 
 cd hstu_dense_forward_fuxi
