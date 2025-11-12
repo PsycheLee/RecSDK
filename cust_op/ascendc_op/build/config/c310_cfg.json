@@ -6,7 +6,10 @@
             "build_sub_dir":"910_95",
             "build_all":false,
             "ops_list":[
-                "jagged_to_padded_dense"
+                "jagged_to_padded_dense",
+                "cust_op_by_addr",
+                "fused_lazy_adam",
+                "fused_sgd"
             ]
         }
     ]
