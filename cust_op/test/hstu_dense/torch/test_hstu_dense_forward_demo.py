@@ -182,7 +182,7 @@ class TestHstuJaggedDemo:
         return atten_output.to(data_type).reshape(-1)
 
     def execute(self, batch_size, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type,
-                repeat_offset):
+                repeat_offset=False):
         q, k, v, seq_offset, bias, mask, max_seq_len = jagged_data_gen(batch_size, max_seq_len, head_num, head_dim,
                                                                        data_type, mask_type, repeat_offset)
 
@@ -212,6 +212,20 @@ class TestHstuJaggedDemo:
                                data_type, repeat_offset):
         self.execute(batch_size, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type,
                      repeat_offset)
+
+    @pytest.mark.parametrize("batch_size", [1, 2])
+    @pytest.mark.parametrize("head_num", [1, 7, 16])
+    @pytest.mark.parametrize("max_seq_len", [15, 256])
+    @pytest.mark.parametrize("head_dim", [16, 32])
+    @pytest.mark.parametrize("enable_bias", [True, False])
+    @pytest.mark.parametrize("mask_type", [mask_tril, mask_none, mask_custom])
+    @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
+    @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
+    @pytest.mark.parametrize("repeat_offset", [False, True])
+    def test_hstu_dens_forward(self, batch_size, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
+                            data_type, repeat_offset):
+        self.execute(batch_size, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type,
+                    repeat_offset)
 
     @pytest.mark.parametrize("head_num", [2])
     @pytest.mark.parametrize("max_seq_len", [2570])
@@ -246,7 +260,7 @@ class TestHstuJaggedDemo:
                                         data_type):
         with pytest.raises(RuntimeError) as e_info:
             self.execute(20, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type)
-        assert "head num must meet range[2 8] and mutiple of [2]. but get value 255" in str(e_info.value)
+        assert "head num must meet range[1 16] and mutiple of [1]. but get value 255" in str(e_info.value)
     
     @pytest.mark.parametrize("head_num", [2])
     @pytest.mark.parametrize("max_seq_len", [16])
@@ -332,4 +346,16 @@ class TestHstuNormalDemo:
     @pytest.mark.parametrize("data_type", [torch.float16, torch.float32, torch.bfloat16])
     def test_hstu_dens_normal(self, batch_size, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
                               data_type):
+        self.execute(batch_size, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type)
+
+    @pytest.mark.parametrize("batch_size", [1, 2])
+    @pytest.mark.parametrize("head_num", [1, 7, 16])
+    @pytest.mark.parametrize("max_seq_len", [1, 15, 31, 256])
+    @pytest.mark.parametrize("head_dim", [16, 32])
+    @pytest.mark.parametrize("enable_bias", [True, False])
+    @pytest.mark.parametrize("mask_type", [mask_tril, mask_none, mask_custom])
+    @pytest.mark.parametrize("silu_scale", [1 / 256])
+    @pytest.mark.parametrize("data_type", [torch.float16, torch.float32, torch.bfloat16])
+    def test_hstu_dens_normal(self, batch_size, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
+                            data_type):
         self.execute(batch_size, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type)
