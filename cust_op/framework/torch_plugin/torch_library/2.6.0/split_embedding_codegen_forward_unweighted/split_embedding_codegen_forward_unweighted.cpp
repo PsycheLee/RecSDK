@@ -40,7 +40,7 @@ aclError copy_gm_to_gm(void* source_memory_ptr, // output
     }
 
     // 检查size张量的长度是否足够
-    if (size.size(0) < target_tensor.size() + 1) {
+    if (size.size(0) < target_tensors.size() + 1) {
         AT_ERROR("Size tensor is too short");
         return ACL_ERROR_INVALID_PARAM;
     }
