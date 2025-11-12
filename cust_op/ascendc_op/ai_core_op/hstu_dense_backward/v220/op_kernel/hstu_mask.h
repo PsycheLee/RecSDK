@@ -70,7 +70,7 @@ struct BlockMaskParams {
         const uint32_t numBlockForContextMaskK = (seqlen - numTarget + blockHeight - 1) / blockHeight;
         bool noCausal = (kSeqId > qSeqId);
         bool noContext =
-            (numContext <= 0) || (qSeqId > numContext / blockHeight) || (kSeqId > (seqlen - numTarget) / blockHeight);
+            (numContext <= 0) || (qSeqId >= numBlockForContextMaskQ) || (kSeqId >= numBlockForContextMaskK);
         return noCausal && noContext;
     }
 
@@ -79,15 +79,20 @@ struct BlockMaskParams {
         int64_t kSeqId_diagonal = qSeqId;
         int64_t qSeqId_diagonal = kSeqId;
         bool noCausal = (kSeqId_diagonal > qSeqId_diagonal);
-        bool noContext = (numContext <= 0) || (qSeqId_diagonal > numContext / blockHeight) ||
-                         (kSeqId_diagonal > (seqlen - numTarget) / blockHeight);
+        const uint32_t numBlockForContextMaskQ = (numContext + blockHeight - 1) / blockHeight;
+        const uint32_t numBlockForContextMaskK = (seqlen - numTarget + blockHeight - 1) / blockHeight;
+
+        bool noContext = (numContext <= 0) || (qSeqId_diagonal >= numBlockForContextMaskQ) ||
+                         (kSeqId_diagonal >= numBlockForContextMaskK);
         return noCausal && noContext;
     }
 
     __aicore__ inline bool NeedContextMask()
     {
-        return (numContext > 0) && (qSeqId <= numContext / blockHeight) &&
-               (kSeqId <= (seqlen - numTarget) / blockHeight);
+        const uint32_t numBlockForContextMaskQ = (numContext + blockHeight - 1) / blockHeight;
+        const uint32_t numBlockForContextMaskK = (seqlen - numTarget + blockHeight - 1) / blockHeight;
+        return (numContext > 0) && (qSeqId < numBlockForContextMaskQ) &&
+               (kSeqId < numBlockForContextMaskK);
     }
 
     __aicore__ inline bool NeedCausalMask()
@@ -132,8 +137,10 @@ public:
 
     __aicore__ inline bool NeedContextMask()
     {
-        return (numContext > 0) && (qSeqId <= numContext / blockHeight) &&
-               (kSeqId <= (seqlen - numTarget) / blockHeight);
+        const uint32_t numBlockForContextMaskQ = (numContext + blockHeight - 1) / blockHeight;
+        const uint32_t numBlockForContextMaskK = (seqlen - numTarget + blockHeight - 1) / blockHeight;
+        return (numContext > 0) && (qSeqId < numBlockForContextMaskQ) &&
+               (kSeqId < numBlockForContextMaskK);
     }
 
     __aicore__ inline bool NeedCausalMask()
@@ -199,7 +206,7 @@ private:
             validWidth = blockHeight;
         }
         for (int i = 0; i < height; i++) {
-            if ((line + i) >= numContext) {
+            if ((qSeqId * blockHeight + line + i) >= numContext) {
                 break;
             }
             Duplicate<float>(inMaskLt[i * width], value, validWidth);
