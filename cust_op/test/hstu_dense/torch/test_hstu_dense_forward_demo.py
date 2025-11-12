@@ -260,7 +260,7 @@ class TestHstuJaggedDemo:
                                         data_type):
         with pytest.raises(RuntimeError) as e_info:
             self.execute(20, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type)
-        assert "head num must meet range[2 8] and mutiple of [2]. but get value 255" in str(e_info.value)
+        assert "head num must meet range[1 16] and mutiple of [1]. but get value 255" in str(e_info.value)
     
     @pytest.mark.parametrize("head_num", [2])
     @pytest.mark.parametrize("max_seq_len", [16])
