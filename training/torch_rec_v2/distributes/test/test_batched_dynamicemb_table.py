@@ -32,30 +32,33 @@ from torch_rec_v2.distributes.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbPoolingMode,
     DynamicEmbScoreStrategy,
-    EmbOptimType,
-    WeightDecayMode
+    WeightDecayMode,
+    DynamicEmbInitializerArgs,
 )
+from torch_rec_v2.distributes.optimizers.base_dynamicemb_optimizer import EmbOptimType
 
 class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
     def setUp(self):
-        # 初始化测试环境，替代pytest的fixture
-        dynamicemb_options_list: List[Dict[str, Any]] = []
-        dynamicemb_options_list.append(
-            DynamicEmbTableOptions(
-                index_type=torch.int64,
-                embedding_dtype=torch.float32,
-                optimizer_type=EmbOptimType.ADAM,  # 原代码中是OptimizerType.Adam，根据实际枚举调整
-                dim=10,
+        with patch("torch_rec_v2.distributes.batched_dynamicemb_table.device_timestamp") as mocked_device_timestamp:
+            mocked_device_timestamp.return_value = (5)
+            dynamicemb_options_list: List[Dict[str, Any]] = []
+            dynamicemb_options_list.append(
+                DynamicEmbTableOptions(
+                    index_type=torch.int64,
+                    embedding_dtype=torch.float32,
+                    optimizer_type=EmbOptimType.ADAM,  # 原代码中是OptimizerType.Adam，根据实际枚举调整
+                    initializer_args=DynamicEmbInitializerArgs(),
+                    dim=10,
+                )
             )
-        )
-        feature_table_map = [0]
-        self.emb_module = BatchedDynamicEmbeddingTablesV2(
-            table_options=dynamicemb_options_list,
-            pooling_mode=DynamicEmbPoolingMode.NONE,
-            feature_table_map=feature_table_map,
-            table_names=["table1"],
-            device="cpu",
-        )
+            feature_table_map = [0]
+            self.emb_module = BatchedDynamicEmbeddingTablesV2(
+                table_options=dynamicemb_options_list,
+                pooling_mode=DynamicEmbPoolingMode.NONE,
+                feature_table_map=feature_table_map,
+                table_names=["table1"],
+                device=torch.device("cpu"),
+            )
 
     def test_create_optimizer(self):
         optimizer_type = EmbOptimType.ADAM
@@ -73,7 +76,9 @@ class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
             weight_decay=0.0,
             eta=0.001,
             momentum=0.9,
-            weight_decay_mode=WeightDecayMode.L2
+            weight_decay_mode=WeightDecayMode.L2,
+            counter_based_regularization = None,
+            cowclip_regularization = None
         )
 
         self.assertIsNotNone(self.emb_module._optimizer)
@@ -84,9 +89,9 @@ class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
         self.emb_module._storages = []
         self.emb_module._caches = []
         self.emb_module._dynamicemb_options = [
-            DynamicEmbTableOptions(score_strategy=DynamicEmbScoreStrategy.LFU)
+            DynamicEmbTableOptions(score_strategy=DynamicEmbScoreStrategy.CUSTOMIZED)
         ]
-        self.emb_module.set_score({"table1": 0})
+        self.emb_module.set_score({"table1": 10})
         self.emb_module.training = True
         self.emb_module.output_dtype = torch.float32
 
@@ -107,18 +112,15 @@ class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
             mock_apply.assert_called_once()
 
     def test_update_score(self):
-        self.emb_module.set_score({"table1": 0})
-
-        # 测试TIMESTAMP策略
         self.emb_module._dynamicemb_options = [
             DynamicEmbTableOptions(score_strategy=DynamicEmbScoreStrategy.TIMESTAMP)
         ]
         mock_timestamp = 200
-        with patch("dynamicemb_extensions.device_timestamp", return_value=mock_timestamp):
+        with patch("torch_rec_v2.distributes.batched_dynamicemb_table.device_timestamp", return_value=mock_timestamp):
             self.emb_module._update_score()
 
         new_scores = self.emb_module.get_score()
-        self.assertEqual(new_scores[0], mock_timestamp)
+        self.assertEqual(new_scores["table1"], mock_timestamp)
 
         # 测试STEP策略
         self.emb_module._dynamicemb_options = [
@@ -126,4 +128,4 @@ class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
         ]
         self.emb_module._update_score()
         new_scores = self.emb_module.get_score()
-        self.assertEqual(new_scores[0], mock_timestamp + 1)
+        self.assertEqual(new_scores["table1"], mock_timestamp + 1)

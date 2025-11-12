@@ -18,8 +18,8 @@
 import enum
 import logging
 import warnings
-from typing import List, Optional, Tuple, cast, Optional
-from dataclasses import dataclass
+from typing import List, Optional, Tuple, cast, Optional, Union, Dict
+from dataclasses import dataclass, field
 import torch
 import torch_npu
 from torch import Tensor, nn
@@ -30,12 +30,20 @@ from dynamicemb_extensions import (
     UniqueOp,
     OptimizerType,
 )
-from torch_rec_v2.distributes.optimizers import *
+from torch_rec_v2.distributes.optimizers.base_dynamicemb_optimizer import (
+    BaseDynamicEmbeddingOptimizerV2,
+    OptimizerArgs,
+    EmbOptimType,
+    convert_optimizer_type,
+    OptimizerType,
+)
+from torch_rec_v2.distributes.optimizers.adam_dynamicemb_optimizer import AdamDynamicEmbeddingOptimizerV2
 from torch_rec_v2.distributes.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbPoolingMode,
     DynamicEmbInitializerMode,
     DynamicEmbScoreStrategy,
+    DynamicEmbEvictStrategy,
 )
 from torch_rec_v2.distributes.batched_dynamicemb_function import (
     DynamicEmbeddingFunctionV2,
@@ -110,7 +118,7 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         pooling_mode: DynamicEmbPoolingMode = DynamicEmbPoolingMode.SUM,
         output_dtype: torch.dtype = torch.float32,
         device: torch.device = None,
-        optimizer: EmbOptimType = EmbOptimType.SGD,
+        optimizer: EmbOptimType = EmbOptimType.ADAM,
         # General Optimizer args
         stochastic_rounding: bool = True,
         gradient_clipping: bool = False,
@@ -161,16 +169,16 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         self.num_prefetch_ahead = 0
         self._table_names = table_names
         self._create_score()
-
-        if device is not None:
-            self.device_id = int(str(device)[-1])
-        else:
-            assert torch_npu.npu.is_available(), "No available npu device."
-            self.device_id = torch_npu.npu.current_device()
-
-        if table_option.device_id is None:
-            for option in self._dynamicemb_options:
-                option.device_id = self.device_id
+        self.device_id = 0
+        if device.type == "npu":
+            if device is not None:
+                self.device_id = int(str(device)[-1])
+            else:
+                assert torch_npu.npu.is_available(), "No available npu device."
+                self.device_id = torch_npu.npu.current_device()
+            if table_option.device_id is None:
+                for option in self._dynamicemb_options:
+                    option.device_id = self.device_id
         # get npu device config
 
         self.dims: List[int] = [option.dim for option in self._dynamicemb_options]
@@ -347,12 +355,7 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
                 "Need to set weight_decay_mode=WeightDecayMode.COWCLIP together with valid cowclip_regularization"
             )
 
-        self._used_rowwise_adagrad_with_counter: bool = (
-            optimizer_type == EmbOptimType.EXACT_ROWWISE_ADAGRAD
-            and (
-                weight_decay_mode in (WeightDecayMode.COUNTER, WeightDecayMode.COWCLIP)
-            )
-        )
+        self._used_rowwise_adagrad_with_counter: bool = False
 
         if counter_based_regularization is None:
             counter_based_regularization = CounterBasedRegularizationDefinition()
@@ -431,7 +434,7 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
     @property
     def optimizer(
         self,
-    ) -> Union[BaseDynamicEmbeddingOptimizer, BaseDynamicEmbeddingOptimizerV2]:
+    ) -> Union[BaseDynamicEmbeddingOptimizerV2]:
         return self._optimizer
 
     @property

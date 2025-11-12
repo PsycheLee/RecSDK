@@ -52,7 +52,7 @@ class DynamicEmbInitializerMode(enum.Enum):
     """
 
     NORMAL = "normal"
-    UNIFORM = "uniform"
+    NONE = "none"
 
 
 def _next_power_of_2(n):
@@ -141,7 +141,7 @@ class DynamicEmbInitializerArgs:
         The constant value for constant initialization. Defaults to 0.0.
     """
 
-    mode: DynamicEmbInitializerMode = DynamicEmbInitializerMode.UNIFORM
+    mode: DynamicEmbInitializerMode = DynamicEmbInitializerMode.NORMAL
     mean: float = 0.0
     std_dev: float = 1.0
     lower: float = None
@@ -311,7 +311,7 @@ class DynamicEmbTableOptions(_ContextOptions):
     )
     eval_initializer_args: DynamicEmbInitializerArgs = field(
         default_factory=lambda: DynamicEmbInitializerArgs(
-            mode=DynamicEmbInitializerMode.CONSTANT,
+            mode=DynamicEmbInitializerMode.NORMAL,
             value=0.0,
         )
     )
@@ -329,7 +329,7 @@ class DynamicEmbTableOptions(_ContextOptions):
 
     def __post_init__(self):
         assert (
-            self.eval_initializer_args.mode == DynamicEmbInitializerMode.CONSTANT
+            self.eval_initializer_args.mode == DynamicEmbInitializerMode.NORMAL
         ), "eval_initializer_args must be constant initialization"
 
         if self.init_capacity is not None:

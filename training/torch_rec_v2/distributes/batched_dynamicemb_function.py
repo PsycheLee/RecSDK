@@ -18,7 +18,7 @@
 from typing import List, Optional
 import torch
 from torch_rec_v2.distributes.initializers.dynamicemb_initializers import BaseDynamicEmbInitializer
-from torch_rec_v2.distributes.optimizers import BaseDynamicEmbeddingOptimizerV2
+from torch_rec_v2.distributes.optimizers.base_dynamicemb_optimizer import BaseDynamicEmbeddingOptimizerV2
 from torch_rec_v2.distributes.key_value_table import (
     KeyValueTableFunction,
     KeyValueTableCachingFunction,

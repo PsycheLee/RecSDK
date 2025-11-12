@@ -21,6 +21,7 @@ from typing import Any, Callable, Dict, Iterator, Optional, Tuple
 
 import numpy as np
 import torch
+import torch_npu
 import torch.distributed as dist
 from torch_rec_v2.distributes.dynamicemb_config import (
     DynamicEmbTableOptions,
@@ -63,12 +64,9 @@ class KeyValueTable(
         self._value_dim = self._emb_dim + optimizer.get_state_dim(self._emb_dim)
         self._initial_optim_state = optimizer.get_initial_optim_states()
 
-        device_idx = torch.cuda.current_device()
-        self.device = torch.device(f"cuda:{device_idx}")
-        props = torch.cuda.get_device_properties(device_idx)
-        self._threads_in_wave = (
-            props.multi_processor_count * props.max_threads_per_multi_processor
-        )
+        device_idx = torch_npu.npu.current_device()
+        self.device = torch.device(f"npu:{device_idx}")
+        self._threads_in_wave = 1024
 
         self._cache_metrics = torch.zeros(10, dtype=torch.long, device="cpu")
         self._record_cache_metrics = False
@@ -310,6 +308,38 @@ class KeyValueTable(
     def size(self) -> int:
         return dyn_emb_rows(self.table)
 
+    def dump(
+        self,
+        meta_file_path: str,
+        emb_key_path: str,
+        embedding_file_path: str,
+        score_file_path: Optional[str],
+        opt_file_path: Optional[str],
+    ) -> None:
+        pass
+
+    def load(
+        self,
+        meta_file_path: str,
+        emb_file_path: str,
+        embedding_file_path: str,
+        score_file_path: Optional[str],
+        opt_file_path: Optional[str],
+        include_optim: bool,
+    ) -> None:
+        pass
+
+    def insert_and_evict(
+        self,
+        keys: torch.Tensor,
+        values: torch.Tensor,
+    ) -> Tuple[int, torch.Tensor, torch.Tensor, torch.Tensor]:
+        num_evicted: int
+        evicted_keys: torch.Tensor
+        evicted_values: torch.Tensor
+        evicted_scores: torch.Tensor
+        return num_evicted, evicted_keys, evicted_values, evicted_scores
+
 class KeyValueTableFunction:
     @staticmethod
     def lookup(
@@ -421,7 +451,7 @@ class KeyValueTableCachingFunction:
         unique_keys: torch.Tensor,
         initializer: BaseDynamicEmbInitializer,
         training: bool = True,
-        forward_stream: Optional[torch.cuda.Stream] = None,
+        forward_stream: Optional[torch_npu.npu.Stream] = None,
     ) -> None:
         assert cache is not None, "prefetch is available only when caching is enabled."
         emb_dtype = storage.embedding_dtype()
