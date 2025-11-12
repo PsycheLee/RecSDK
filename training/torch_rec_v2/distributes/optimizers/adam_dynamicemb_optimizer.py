@@ -74,8 +74,8 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
         value_type,
     ) -> None:
         lr = self._opt_args.learning_rate
-        beta1 = self._opt_args.betas[0]
-        beta2 = self._opt_args.betas[1]
+        beta1 = self._opt_args.beta1
+        beta2 = self._opt_args.beta2
         weight_decay = self._opt_args.weight_decay
         eps = self._opt_args.eps
 
@@ -100,7 +100,8 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
             "opt_type": "adam",
             "lr": self._opt_args.learning_rate,
             "iters": self._iterations,
-            "betas": self._opt_args.betas,
+            "beta1": self._opt_args.beta1,
+            "beta2": self._opt_args.beta2,
             "eps": self._opt_args.eps,
             "weight_decay": self._opt_args.weight_decay,
         }
@@ -109,7 +110,8 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
     def set_opt_args(self, args: Dict[str, Any]):
         self._opt_args.learning_rate = get_required_arg(args, "lr")
         self._iterations = get_required_arg(args, "iters")
-        self._opt_args.betas = get_required_arg(args, "betas")
+        self._opt_args.beta1 = get_required_arg(args, "beta1")
+        self._opt_args.beta2 = get_required_arg(args, "beta2")
         self._opt_args.eps = get_required_arg(args, "eps")
         self._opt_args.weight_decay = get_required_arg(args, "weight_decay")
         return

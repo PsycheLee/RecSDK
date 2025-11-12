@@ -208,9 +208,11 @@ def _clean_grouped_fused_params(fused_params: Dict[str, Any]):
         # Convert SparseType in fbgemm_gpu to torch.dtype
         fused_params["output_dtype"] = fused_params["output_dtype"].as_dtype()
 
-    if "betas" in fused_params:
-        beta1, beta2 = fused_params["betas"]
-        del fused_params["betas"]
+    if "beta1" in fused_params:
+        beta1 = fused_params["beta1"]
+        beta2 = fused_params["beta2"]
+        del fused_params["beta1"]
+        del fused_params["beta2"]
         fused_params["beta1"] = beta1
         fused_params["beta2"] = beta2
 

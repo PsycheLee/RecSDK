@@ -37,8 +37,8 @@ class TestOptimizers(unittest.TestCase):
     def test_optimizer_args_defaults(self):
         args = OptimizerArgs()
         self.assertEqual(args.learning_rate, 0.01)
-        self.assertEqual(args.betas[0], 0.9)
-        self.assertEqual(args.betas[1], 0.999)
+        self.assertEqual(args.beta1, 0.9)
+        self.assertEqual(args.beta2, 0.999)
         self.assertEqual(args.eps, 1e-8)
 
     def test_emb_optim_type_enum(self):
@@ -62,11 +62,11 @@ class TestOptimizers(unittest.TestCase):
                 convert_optimizer_type(EmbOptimType.NONE)
 
     def test_adam_optimizer_initialization(self):
-        opt_args = OptimizerArgs(learning_rate=0.001, betas=[0.95, 0.995])
+        opt_args = OptimizerArgs(learning_rate=0.001, beta1=0.95, beta2=0.995)
         optimizer = AdamDynamicEmbeddingOptimizerV2(opt_args)
 
         self.assertEqual(optimizer.get_opt_args()["lr"], 0.001)
-        self.assertEqual(optimizer.get_opt_args()["betas"][0], 0.95)
+        self.assertEqual(optimizer.get_opt_args()["beta1"], 0.95)
         self.assertEqual(optimizer.get_opt_args()["iters"], 0)
         self.assertEqual(optimizer.get_state_dim(10), 20)
 
@@ -87,7 +87,8 @@ class TestOptimizers(unittest.TestCase):
         new_args = {
             "lr": 0.02,
             "iters": 100,
-            "betas": (0.8, 0.99),
+            "beta1": 0.8,
+            "beta2": 0.99,
             "eps": 1e-7,
             "weight_decay": 0.001
         }
@@ -97,8 +98,8 @@ class TestOptimizers(unittest.TestCase):
 
         self.assertEqual(opt_args["lr"], 0.02)
         self.assertEqual(opt_args["iters"], 100)
-        self.assertEqual(opt_args["betas"][0], 0.8)
-        self.assertEqual(opt_args["betas"][1], 0.99)
+        self.assertEqual(opt_args["beta1"], 0.8)
+        self.assertEqual(opt_args["beta2"], 0.99)
         self.assertEqual(opt_args["eps"], 1e-7)
         self.assertEqual(opt_args["weight_decay"], 0.001)
 

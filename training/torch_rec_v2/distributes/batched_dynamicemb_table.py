@@ -389,7 +389,8 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
             learning_rate=learning_rate,
             eps=eps,
             initial_accumulator_value=initial_accumulator_value,
-            betas= (beta1, beta2),
+            beta1=beta1,
+            beta2=beta2,
             weight_decay=weight_decay,
             momentum=momentum,
         )
