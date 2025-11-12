@@ -66,6 +66,7 @@ function archive_target_pkg()
     if [ -f "${package_name}" ]; then
         rm "${package_name}"
     fi
+    ls -l ./dist
     tar -czvf "${package_name}" -C dist .
 }
 
