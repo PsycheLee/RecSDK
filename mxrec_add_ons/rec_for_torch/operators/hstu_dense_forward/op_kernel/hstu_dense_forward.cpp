@@ -79,7 +79,7 @@ extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernelv200<half>>(args);
     }
 #else
-    (TILING_KEY_IS(JAGGED_QK_WS_NO_BIAS_CAUSAL_MASK)) {  // jagged
+    if(TILING_KEY_IS(JAGGED_QK_WS_NO_BIAS_CAUSAL_MASK)) {  // jagged
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<DTYPE_Q, DTYPE_SEQ_OFFSET_Q, false, false, HstuDenseForward::CausalMaskT::MASK_TRIL>>(args);
     } else if (TILING_KEY_IS(JAGGED_QK_WS_BIAS_CAUSAL_MASK)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<DTYPE_Q, DTYPE_SEQ_OFFSET_Q, true, false, HstuDenseForward::CausalMaskT::MASK_TRIL>>(args);

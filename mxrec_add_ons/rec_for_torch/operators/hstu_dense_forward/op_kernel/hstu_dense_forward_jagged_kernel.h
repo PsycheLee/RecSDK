@@ -224,13 +224,13 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     uint32_t nextTaskId = 0;
     uint32_t nblk = 0;
     uint32_t flag = 0;
-    JaggedTaskArgs temp
+    JaggedTaskArgs temp;
 
     this->AllocQkUbTensor();
 
     for (auto blkId = sBlkId; blkId < eBlkId; blkId++) {
-        auto kSeqNum = computeTaskInfo[taskId % COMPUTE_PIPE_NUM].kSeqNum;
-        auto deltaQK = computeTaskInfo[taskId % COMPUTE_PIPE_NUM].deltaQK;
+        auto kSeqNum = computeTaskInfo[taskId % COMPUTE_PIPE_NUM][0].kSeqNum;
+        auto deltaQK = computeTaskInfo[taskId % COMPUTE_PIPE_NUM][0].deltaQK;
         nblk = deltaQK / this->blockHeight;
         bool isDeltaQK = deltaQK % this->blockHeight != 0;
         int64_t maskOffset1 = deltaQK % this -> blockHeight;
