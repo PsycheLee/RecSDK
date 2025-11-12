@@ -2,7 +2,7 @@ import enum
 import torch
 import torch_npu
 import threading
-from typing import Optional, List
+from typing import Optional, List, Tuple, Dict
 
 
 class CurandStateContext:
@@ -49,6 +49,14 @@ class CurandStateContext:
         self._thread_local.state = torch_npu.npu.get_rng_state()
         torch_npu.npu.set_rng_state(self._prev_state)
 
+class InitializerArgs:
+    def __init__(self, mode_value, mean, std_dev,lower,upper,value ):
+        self._mode_value = mode_value
+        self._mean = mean
+        self._std_dev=std_dev
+        self._lower =lower
+        self._upper =upper
+        self._value =value
 
 def normal_init(
         buffer: torch.Tensor,
@@ -98,8 +106,8 @@ class OptimizerType(enum.Enum):
     def __str__(self) -> str:
         return self.value
 
-@unique
-class DynamicEmbDataType(Enum):
+@enum.unique
+class DynamicEmbDataType(enum.Enum):
     """
     C++ 端 dyn_emb::DataType 的 Python 移植版本
     直接关联对应的 PyTorch 数据类型，方便在 Python 中直接使用
@@ -349,7 +357,7 @@ class DynamicEmbTable:
         use_constant_memory: bool,  # 是否使用固定大小的内存池
         reserved_key_start_bit: int,  # 保留的key起始位（用于key编码扩展）
         num_of_buckets_per_alloc: int,  # 每次分配的bucket数量
-        initializer_args: ctypes.c_void_p,  # 初始化器参数（C类型指针）
+        initializer_args: InitializerArgs,  # 初始化器参数（C类型指针）
         safe_check_mode: int,  # 安全检查模式（SafeCheckMode.value）
         optimizer_type: OptimizerType,  # 优化器类型
     ):
