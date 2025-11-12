@@ -126,9 +126,9 @@ bool TilingPolicy::GeneralShapeCheck(int64_t batchSize, int64_t seqLen, int64_t 
         return false;
     }
 
-    if (!HEAD_RANGE.Check(headNum)) {
-        return false;
-    }
+    // if (!HEAD_RANGE.Check(headNum)) {
+    //     return false;
+    // }
 
     if (!DIM_RANGE.Check(dim)) {
         return false;

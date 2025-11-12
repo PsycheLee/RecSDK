@@ -17,19 +17,19 @@
 set -e
 
 # 查找msopgen的路径，加入到环境变量PATH中
-msopgen_path=$(find /usr/local/Ascend/ -name msopgen | grep bin)
+msopgen_path=$(find /usr/local/ -name msopgen | grep bin)
 parent_dir=$(dirname "$msopgen_path")
 onnx_path=$(dirname "$(readlink -f "$0")")/../../onnx_plugin
 json_file=$onnx_path/json.hpp
 
 export PATH=$parent_dir:$PATH
-ai_core="ai_core-Ascend910B1"
+ai_core="ai_core-Ascend910_95"
 if [ "$#" -eq 1 ]; then
   ai_core=$1
 fi
 # 利用msopgen生成可编译文件
 rm -rf ./hstu_dense_forward
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i hstu_dense_forward.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_forward -m 0 -op HstuDenseForward
+python3 ${msopgen_path} gen -i hstu_dense_forward.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_forward -m 0 -op HstuDenseForward
 rm -rf hstu_dense_forward/op_kernel/*.h
 rm -rf hstu_dense_forward/op_kernel/*.cpp
 rm -rf hstu_dense_forward/host/*.h
