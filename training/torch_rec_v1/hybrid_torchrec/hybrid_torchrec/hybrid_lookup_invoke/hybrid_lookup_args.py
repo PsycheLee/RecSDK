@@ -48,6 +48,9 @@ class HybridCommonArgs:
     is_experimental: bool
     use_uniq_cache_locations_bwd: bool
     use_homogeneous_placements: bool
+    # Attribute `learning_rate` to adapt for torchrec 1.2.0 version.
+    # In torchrec 1.1.0 version, this field has been stored in optimizer_args.
+    learning_rate: float
     table_grad_accumulate_offsets: torch.Tensor
     grad_accumulate: List[torch.Tensor]
     grad_accumulate_offsets: Optional[torch.Tensor]
@@ -62,3 +65,4 @@ class HybridCommonArgsAggregation(HybridCommonArgs):
     unique_multi_step: torch.Tensor
     unique_offset_multi_step: torch.Tensor
     unique_inverse_multi_step: torch.Tensor
+
