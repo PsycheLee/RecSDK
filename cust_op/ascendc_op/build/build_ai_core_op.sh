@@ -35,8 +35,10 @@ if [ ! -f "${version_cfg}" ]; then
     exit 1
 fi
 
-source /etc/profile
-
+# 临时规避，待A5 容器环境变量初始化修复后可移除，当前放开后A5算子编译失败
+if [ "${BUILD_VER}" != "c310" ]; then
+    source /etc/profile
+fi
 
 cd "${ASCENDC_OP_DIR}"
 
