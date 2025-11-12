@@ -47,6 +47,9 @@ class TestHybridOps(unittest.TestCase):
         self.unique_offset = torch.tensor([0, len(self.unique_indices)], dtype=torch.long)
         self.hash_indices2address = torch.zeros_like(self.hash_indices)
         self.lxu_cache_locations = torch.randint(0, 5, (10,), dtype=torch.long)
+        self.table_grad_accumulate_offsets = torch.tensor([0, 1024], dtype=torch.long)
+        self.grad_accumulate = [torch.tensor([0, 1, 2], dtype=torch.long) for _ in range(2)]
+        self.grad_accumulate_offsets = torch.tensor([0, 1, 2, 3, 4, 5, 6], dtype=torch.long)
 
         self.vbe_metadata = VBEMetadata(
             B_offsets=None,
@@ -83,7 +86,11 @@ class TestHybridOps(unittest.TestCase):
             vbe_metadata=self.vbe_metadata,
             is_experimental=False,
             use_uniq_cache_locations_bwd=False,
-            use_homogeneous_placements=True
+            use_homogeneous_placements=True,
+            table_grad_accumulate_offsets=None,
+            grad_accumulate=None,
+            grad_accumulate_offsets=None,
+            use_optimize=True
         )
 
     def create_optimizer_args(self):
