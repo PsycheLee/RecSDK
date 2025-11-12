@@ -291,17 +291,16 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
 
         self.check_preprocess(indices, offsets, vbe_metadata)
 
-        if self.use_accumulate and self.training:
-            self.grad_accum.current_accumulate_step += 1
-            split_values = self.grad_accum.get_split_lookup_input(unique_indices, unique_offset)
-
-            # 将当前step拼接到每个表的多step索引中并存储
-            self.grad_accum.concat_multi_step(split_values)
-
+        
         table_grad_accumulate_offsets = self.grad_accum.do_table_offsets(False, offsets)
         table_grad_accumulate_offsets = table_grad_accumulate_offsets.to('npu').to(torch.int64)
 
         if self.use_accumulate and self.training:
+            self.grad_accum.current_accumulate_step += 1
+            split_values = self.grad_accum.get_split_lookup_input(unique_indices, unique_offset)
+            # 将当前step拼接到每个表的多step索引中并存储
+            self.grad_accum.concat_multi_step(split_values)
+
             self.grad_accum.total_index_size_pre = torch.tensor(self.grad_accum.total_index_size)
             self.grad_accum.updata_total_index_size(unique_offset, self.dims)
             table_shapes = self.grad_accum.total_index_size
