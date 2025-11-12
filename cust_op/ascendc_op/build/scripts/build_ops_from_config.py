@@ -60,6 +60,29 @@ def list_all_ops(root: Path) -> List[str]:
         ops.append(entry.name)
     return sorted(ops)
 
+# 临时规避：在A5 CANN 包发布正式版后可删除该接口
+# 在交替构建 910_95 与其他版本时，需要动态切换 run.sh 中 msopgen 的查找路径
+# find /usr/local/Ascend/ <---> find /usr/local/
+def _patch_msopgen_find(run_script: Path, build_sub_dir: str) -> str:
+    # 默认 run.sh 中查找 Ascend 安装目录，但 910_95 版本需要更宽的 /usr/local/。
+    ascend_pattern = "find /usr/local/Ascend/"
+    generic_pattern = "find /usr/local/"
+    desired_pattern = generic_pattern if build_sub_dir == "910_95" else ascend_pattern
+    fallback_pattern = ascend_pattern if desired_pattern == generic_pattern else generic_pattern
+
+    try:
+        original_text = run_script.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+    if fallback_pattern not in original_text:
+        return ""
+
+    updated_text = original_text.replace(fallback_pattern, desired_pattern)
+    run_script.write_text(updated_text, encoding="utf-8")
+    print(f"[INFO] Updated msopgen lookup root to '{desired_pattern}' in {run_script}")
+    return original_text
+
 
 # 调用单个算子的 run.sh，传入 ai_core 和 build_sub_dir，并收集 *.run 文件
 def build_op(op_dir: Path, op_name: str, ai_core: str, build_sub_dir: str, run_suffix: str, dest_dir: Path):
@@ -71,7 +94,13 @@ def build_op(op_dir: Path, op_name: str, ai_core: str, build_sub_dir: str, run_s
     run_args = ["bash", str(run_script), ai_core]
     if build_sub_dir is not None:
         run_args.append(build_sub_dir)
-    subprocess.run(run_args, cwd=str(op_dir), check=True)
+
+    original_run_script = _patch_msopgen_find(run_script, build_sub_dir or "")
+    try:
+        subprocess.run(run_args, cwd=str(op_dir), check=True)
+    finally:
+        if original_run_script:
+            run_script.write_text(original_run_script, encoding="utf-8")
 
     generated_root = op_dir / op_name
     if not generated_root.exists():
