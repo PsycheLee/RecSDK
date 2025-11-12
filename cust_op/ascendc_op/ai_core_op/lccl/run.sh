@@ -28,6 +28,7 @@ VALID_AI_CORES=(
     "ai_core-Ascend910B4"
     "ai_core-Ascend910_93"
     "ai_core-Ascend310P3"
+    "ai_core-Ascend910_95"
 )
 
 validate_ai_core() {
@@ -43,18 +44,20 @@ validate_ai_core() {
     return 1
 }
 
-ai_core="ai_core-Ascend910B1"
-if [ "$#" -eq 1 ]; then
-  ai_core="$1"
-  validate_ai_core $ai_core
-fi
+ai_core=${1:-"ai_core-Ascend910B1"}
+sub_dir=${2:-""}
+
+validate_ai_core "$ai_core"
 
 rm -rf ./lccl
 msopgen gen -i emb_custom.json -f tf -c ${ai_core} -lan cpp -out ./lccl -m 0 -op LcclAllToAll
 msopgen gen -i emb_custom.json -f tf -c ${ai_core} -lan cpp -out ./lccl -m 1 -op LcclAllUss
 msopgen gen -i emb_custom.json -f tf -c ${ai_core} -lan cpp -out ./lccl -m 1 -op LcclGatherAll
 
-cp -rf op_kernel lccl/
+cp -rf op_kernel/common/* lccl/op_kernel/
+if [ -n "${sub_dir}" ] && [ -d "op_kernel/${sub_dir}" ]; then
+    cp -rf op_kernel/${sub_dir}/* lccl/op_kernel/
+fi
 cp -rf op_host lccl/
 
 cd lccl
@@ -69,7 +72,7 @@ sed -i 's:"/usr/local/Ascend/latest":"/usr/local/Ascend/ascend-toolkit/latest":g
 sed -i 's:"customize":"lccl":g' CMakePresets.json
 
 if [ -f "op_host/CMakeLists.txt" ]; then
-    sed -i "1 i include(../../../../cmake/func.cmake)" ./op_host/CMakeLists.txt
+    sed -i "1 i include(../../../cmake/func.cmake)" ./op_host/CMakeLists.txt
 
     line1=$(awk '/tartet_compile_definitions(cust_optiling PRIVATE OP_TILING_LIB)/{print NR}' ./op_host/CMakeLists.txt)
     sed -i "${line1}s/OP_TILING_LIB/OP_TILING_LIB LOG_CPP/g" ./op_host/CMakeLists.txt

@@ -47,18 +47,20 @@ validate_ai_core() {
     return 1
 }
 
-ai_core="ai_core-Ascend910B1"
-if [ "$#" -eq 1 ]; then
-  ai_core="$1"
-  validate_ai_core $ai_core
-fi
+ai_core=${1:-"ai_core-Ascend910B1"}
+sub_dir=${2:-""}
+
+validate_ai_core "$ai_core"
 
 # 利用msopgen生成可编译文件
 rm -rf ./cust_op_by_addr
 msopgen gen -i emb_custom.json -f tf -c ${ai_core} -lan cpp -out ./cust_op_by_addr -m 0 -op EmbeddingLookupByAddress
 msopgen gen -i emb_custom.json -f tf -c ${ai_core} -lan cpp -out ./cust_op_by_addr -m 1 -op EmbeddingUpdateByAddress
 
-cp -rf op_kernel cust_op_by_addr/
+cp -rf op_kernel/common/* cust_op_by_addr/op_kernel/
+if [ -n "${sub_dir}" ] && [ -d "op_kernel/${sub_dir}" ]; then
+    cp -rf op_kernel/${sub_dir}/* cust_op_by_addr/op_kernel/
+fi
 cp -rf op_host cust_op_by_addr/
 
 cd cust_op_by_addr

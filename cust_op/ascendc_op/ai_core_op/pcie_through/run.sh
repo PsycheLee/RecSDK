@@ -26,6 +26,7 @@ VALID_AI_CORES=(
     "ai_core-Ascend910B4"
     "ai_core-Ascend910_93"
     "ai_core-Ascend310P3"
+    "ai_core-Ascend910_95"
 )
 
 validate_ai_core() {
@@ -41,11 +42,10 @@ validate_ai_core() {
     return 1
 }
 
-ai_core="ai_core-Ascend910B1"
-if [ "$#" -eq 1 ]; then
-  ai_core="$1"
-  validate_ai_core $ai_core
-fi
+ai_core=${1:-"ai_core-Ascend910B1"}
+sub_dir=${2:-""}
+
+validate_ai_core "$ai_core"
 
 rm -rf ./pcie_through
 if [ "${ai_core}" == "ai_core-Ascend910B1" ]; then
@@ -56,7 +56,10 @@ else
   echo "Unsupported chip type ${ai_core}"
 fi
 
-cp -rf op_kernel pcie_through/
+cp -rf op_kernel/common/* pcie_through/op_kernel/
+if [ -n "${sub_dir}" ] && [ -d "op_kernel/${sub_dir}" ]; then
+    cp -rf op_kernel/${sub_dir}/* pcie_through/op_kernel/
+fi
 cp -rf op_host pcie_through/
 
 cd pcie_through

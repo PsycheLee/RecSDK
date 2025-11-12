@@ -17,6 +17,7 @@ VALID_AI_CORES=(
     "ai_core-Ascend910B4"
     "ai_core-Ascend910_93"
     "ai_core-Ascend310P3"
+    "ai_core-Ascend910_95"
 )
 
 validate_ai_core() {
@@ -32,11 +33,10 @@ validate_ai_core() {
     return 1
 }
 
-ai_core="ai_core-Ascend910B1"
-if [ "$#" -eq 1 ]; then
-  ai_core="$1"
-  validate_ai_core $ai_core
-fi
+ai_core=${1:-"ai_core-Ascend910B1"}
+sub_dir=${2:-""}
+
+validate_ai_core "$ai_core"
 
 # 利用msopgen生成可编译文件
 rm -rf ./relative_attn_bias_backward
@@ -45,7 +45,10 @@ rm -rf relative_attn_bias_backward/op_kernel/*.h
 rm -rf relative_attn_bias_backward/op_kernel/*.cpp
 rm -rf relative_attn_bias_backward/host/*.h
 rm -rf relative_attn_bias_backward/host/*.cpp
-cp -rf op_kernel relative_attn_bias_backward/
+cp -rf op_kernel/common/* relative_attn_bias_backward/op_kernel/
+if [ -n "${sub_dir}" ] && [ -d "op_kernel/${sub_dir}" ]; then
+    cp -rf op_kernel/${sub_dir}/* relative_attn_bias_backward/op_kernel/
+fi
 cp -rf op_host relative_attn_bias_backward/
 
 cd relative_attn_bias_backward
@@ -71,7 +74,7 @@ line=`expr ${line} + 2`
 sed -i "${line}s/True/False/g" CMakePresets.json
 
 # 增加LOG_CPP编译选项支持错误日志打印
-sed -i "1 i include(../../../../cmake/func.cmake)" ./op_host/CMakeLists.txt
+sed -i "1 i include(../../../cmake/func.cmake)" ./op_host/CMakeLists.txt
 
 line1=`awk '/tartet_compile_definitions(cust_optiling PRIVATE OP_TILING_LIB)/{print NR}' ./op_host/CMakeLists.txt`
 sed -i "${line1}s/OP_TILING_LIB/OP_TILING_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
