@@ -199,8 +199,7 @@ class TestHstuJaggedDemo:
     @pytest.mark.parametrize("int_data_type", [torch.int64])
     @pytest.mark.parametrize("repeat_offset", [False, True])
     def test_hstu_jagged_forward_head16(self, batch_size, head_num, max_seq_len, head_dim, enable_bias, mask_type,
-                                        silu_scale, float_data_type, int_data_type, target_group_size, max_num_context,
-                                        max_num_target, repeat_offset):
+                                        silu_scale, float_data_type, int_data_type, repeat_offset):
         qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
                                       int_type=int_data_type,
                                       batch_size=batch_size,
@@ -208,9 +207,9 @@ class TestHstuJaggedDemo:
                                       num_heads=head_num,
                                       attention_dim=head_dim)
         mask_info = MaskGenInfo(mask_type=mask_type,
-                                max_num_context=max_num_context,
-                                max_num_target=max_num_target,
-                                target_group_size=target_group_size)
+                                max_num_context=0,
+                                max_num_target=0,
+                                target_group_size=0)
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale, repeat_offset)
 
     @pytest.mark.parametrize("head_num", [2])
