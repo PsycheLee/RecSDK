@@ -45,6 +45,7 @@ struct BlockMaskParams {
     int64_t numContext;       // context 掩码长度
     int64_t numTarget;        // target 掩码长度
     int64_t targetGroupSize;  // target 掩码group size
+    int64_t historicalLen; // 历史context长度
     float value;              // 掩码值
 
     __aicore__ inline BlockMaskParams() {}
@@ -59,11 +60,14 @@ struct BlockMaskParams {
           numTarget(nTarget),
           targetGroupSize(groupSize),
           value(val)
+
     {
     }
 
     __aicore__ inline bool NoComputation()
     {
+        const uint32_t numBlockForContextMaskQ = (numContext + blockHeight - 1) / blockHeight;
+        const uint32_t numBlockForContextMaskK = (seqlen - numTarget + blockHeight - 1) / blockHeight;
         bool noCausal = (kSeqId > qSeqId);
         bool noContext =
             (numContext <= 0) || (qSeqId > numContext / blockHeight) || (kSeqId > (seqlen - numTarget) / blockHeight);
