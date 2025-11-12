@@ -402,7 +402,6 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
         )
         if not self.iter.is_cpu:
             self.iter = self.iter.cpu()
-        self.iter[0] += 1
         momentum2 = invokers.lookup_args.Momentum(
             dev=self.momentum2_dev,
             host=self.momentum2_host,
