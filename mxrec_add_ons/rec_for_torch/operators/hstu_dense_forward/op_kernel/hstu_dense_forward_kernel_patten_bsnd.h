@@ -43,6 +43,7 @@ constexpr int COMPUTE_PIPE_NUM = 3;
 constexpr int TRANS_PIPE_NUM = 4;
 constexpr int INT_ALIGN_NUM = 8;
 constexpr int QK_UB_PIPE_NUM = 2;
+constexpr int BASIC_BLOCKS_DISPACH_COUNT = 2;
 
 struct Args {
     // hstu normal
