@@ -16,7 +16,7 @@ See the License for the specific language governing permissions and
 #ifndef JAGGED_TO_PADDED_DENSE_FUNC_H
 #define JAGGED_TO_PADDED_DENSE_FUNC_H
 
-namespace JaggedToPaddedDense{
+namespace JaggedToPaddedDense {
 
 __aicore__ inline void JaggedToPaddedDenseKernel::InitializeInt64Padding(
     const LocalTensor<uint8_t>& paddingFull)
