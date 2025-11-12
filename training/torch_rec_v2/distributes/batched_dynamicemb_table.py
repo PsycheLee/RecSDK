@@ -19,6 +19,7 @@ import enum
 import logging
 import warnings
 from typing import List, Optional, Tuple, cast, Optional
+from dataclasses import dataclass
 import torch
 import torch_npu
 from torch import Tensor, nn
@@ -50,6 +51,26 @@ class WeightDecayMode(enum.IntEnum):
     DECOUPLE = 2
     COUNTER = 3
     COWCLIP = 4
+
+class CounterWeightDecayMode(enum.IntEnum):
+    NONE = 0
+    L2 = 1
+    DECOUPLE = 2
+
+class LearningRateMode(enum.IntEnum):
+    EQUAL = -1
+    TAIL_ID_LR_INCREASE = 0
+    TAIL_ID_LR_DECREASE = 1
+    COUNTER_SGD = 2
+
+class GradSumDecay(enum.IntEnum):
+    NO_DECAY = -1
+    CTR_DECAY = 0
+
+@dataclass
+class TailIdThreshold:
+    val: float = 0
+    is_ratio: bool = False
 
 @dataclass
 class CounterBasedRegularizationDefinition:

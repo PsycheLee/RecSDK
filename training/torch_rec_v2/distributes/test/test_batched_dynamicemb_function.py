@@ -17,8 +17,12 @@
 
 
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, patch, MagicMock
 import torch
+
+mock_dynamicemb = MagicMock()
+import sys
+sys.modules["dynamicemb_extensions"] = mock_dynamicemb
 
 from torch_rec_v2.distributes.batched_dynamicemb_function import (
     DynamicEmbeddingFunctionV2,

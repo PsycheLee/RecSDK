@@ -17,11 +17,15 @@
 
 
 import unittest
-from unittest.mock import patch, Mock
+from unittest.mock import patch, Mock, MagicMock
 import torch
 from typing import List, Dict, Any
 
-from torch_rec_v2.distributes.batched_dynamicemb_tables import (
+mock_dynamicemb = MagicMock()
+import sys
+sys.modules["dynamicemb_extensions"] = mock_dynamicemb
+
+from torch_rec_v2.distributes.batched_dynamicemb_table import (
     BatchedDynamicEmbeddingTablesV2,
 )
 from torch_rec_v2.distributes.dynamicemb_config import (
@@ -91,7 +95,8 @@ class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
         # 导入需要mock的类（根据实际模块路径调整）
         from torch_rec_v2.distributes.batched_dynamicemb_function import DynamicEmbeddingFunctionV2
 
-        with patch.object(DynamicEmbeddingFunctionV2, 'apply', return_value=mock_tensor) as mock_apply:
+        with patch("torch_rec_v2.distributes.batched_dynamicemb_table.DynamicEmbeddingFunctionV2.apply") as mock_apply:
+            mock_apply.return_value = (mock_tensor)
             indices = torch.tensor([1, 2], dtype=torch.int64)
             offsets = torch.tensor([0, 2], dtype=torch.int64)
 
