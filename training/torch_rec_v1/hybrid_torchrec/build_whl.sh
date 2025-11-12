@@ -25,14 +25,15 @@ function get_torchrec_ver()
     local v110="1.1.0"
     local v120="1.2.0"
     local ver
-    ver=$(python3 -c "import torchrec; print(torchrec.__version__)" 2>&1) || {
-        echo "ERROR: failed to get torchrec version - $ver" >&2
-        return 1
-    }
+    ver=$(python3 -c "import torchrec; print(torchrec.__version__)" 2>&1)
+    case $? in
+        0) ;;          # 导入成功，继续判断版本
+        *) echo "$v110"; return 0 ;;  # 模块不存在，直接返回 1.1.0
+    esac
     case "$ver" in
         *"$v110"*) echo "$v110" ;;
         *"$v120"*) echo "$v120" ;;
-        *)         echo "ERROR: torchrec version is not supported, only support $v110 or $v120." >&2; return 1 ;;
+        *) echo "ERROR: torchrec version is not supported, only support $v110 or $v120." >&2; return 1 ;;
     esac
 }
 
