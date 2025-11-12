@@ -1,7 +1,7 @@
 /**
  * @file backward_codegen_adagrad_unweighted_exact.cpp
  *
- * Copyright (C) 2025. Huawei Technologies Co., Ltd. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
  * Copyright (c) Meta Platforms, Inc. and affiliates.
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -215,7 +215,8 @@ public:
         static auto embedding_codegen_unweighted_backward_op =
             torch::Dispatcher::singleton()
                 .findSchemaOrThrow(
-                    "fbgemm::split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation", "")
+                    "fbgemm::split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation",
+                    "")
                 .typed<decltype(split_embedding_backward_codegen_adagrad_unweighted_exact_cuda_grad_aggregation)>();
 
         const auto grad_dev_weights = embedding_codegen_unweighted_backward_op.call(
