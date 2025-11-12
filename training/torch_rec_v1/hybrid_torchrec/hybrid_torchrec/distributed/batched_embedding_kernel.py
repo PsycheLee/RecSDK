@@ -60,6 +60,11 @@ from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 INIT_BUFFER = 100  # 初始buffer为table大小的100分之1
 RESET_BUFFER = 10  # 扩大开始的10倍
 
+if torch.npu.is_available():
+    DEVICE = 'npu'
+else:
+    DEVICE = 'cpu'
+
 
 @dataclass
 class CommonArgsInput:
@@ -293,7 +298,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
 
 
         table_grad_accumulate_offsets = self.grad_accum.do_table_offsets(False, offsets)
-        table_grad_accumulate_offsets = table_grad_accumulate_offsets.to('npu', dtype=torch.int64)
+        table_grad_accumulate_offsets = table_grad_accumulate_offsets.to(DEVICE, dtype=torch.int64)
 
         if self.use_accumulate and self.training:
             self.grad_accum.current_accumulate_step += 1
@@ -312,7 +317,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             if self.grad_accum.current_accumulate_step == self.accumulate_step:
                 self.iter[0] += 1
         else:
-            grad_accumulate = [torch.tensor([0]).to('npu')]
+            grad_accumulate = [torch.tensor([0]).to(DEVICE)]
             grad_accumulate_offsets = torch.tensor([0])
             use_optimize = True
             if self.training:
@@ -331,14 +336,14 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
         if self.optimizer == OptimType.EXACT_ADAGRAD:
             if self.use_accumulate and self.grad_accum.current_accumulate_step == self.accumulate_step:
                 indices_multi_step = torch.cat(self.grad_accum.indice_multi_step)
-                offsets_multi_step = torch.arange(indices_multi_step.shape[0] + 1).to('npu')
+                offsets_multi_step = torch.arange(indices_multi_step.shape[0] + 1).to(DEVICE)
 
                 unique_multi_step, unique_inverse_multi_step, unique_offset_multi_step = (
                     self.grad_accum.do_multi_step_unique()
                 )
-                unique_offset_multi_step = unique_offset_multi_step.to('npu')
+                unique_offset_multi_step = unique_offset_multi_step.to(DEVICE)
                 table_offsets_multi = self.grad_accum.do_table_offsets(True, offsets)
-                table_offsets_multi = table_offsets_multi.to('npu').to(torch.int64)
+                table_offsets_multi = table_offsets_multi.to(DEVICE).to(torch.int64)
 
                 common_args_multi_step = self.create_common_args_aggregation(
                     CommonArgsAggregationInput(indices, offsets, vbe_metadata, feature_requires_grad, hash_indices,
