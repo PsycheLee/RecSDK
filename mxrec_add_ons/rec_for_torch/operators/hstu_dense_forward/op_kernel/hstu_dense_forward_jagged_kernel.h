@@ -288,7 +288,6 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
             currentTaskId = taskId % COMPUTE_PIPE_NUM;
             preTaskId = (taskId - 1) % COMPUTE_PIPE_NUM;
             prePreTaskId = (taskId - 2) % COMPUTE_PIPE_NUM;
-            nextTaskId = (taskId + 1) % COMPUTE_PIPE_NUM;
 
             temp = computeTaskInfo[currentTaskId][0];
             temp.transTaskId = transtaskId % TRANS_PIPE_NUM;
