@@ -13,13 +13,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from dataclasses import dataclass
+from glob import glob
 import json
+import logging
+from pathlib import Path
 import shutil
 import subprocess
 import sys
-from glob import glob
-from pathlib import Path
 from typing import List
+
+
+logging.getlogging().setLevel(logging.INFO)
 
 
 # 默认跳过的目录（公共代码和 cmake 模板）
@@ -60,6 +65,7 @@ def list_all_ops(root: Path) -> List[str]:
         ops.append(entry.name)
     return sorted(ops)
 
+
 # 临时规避：在A5 CANN 包发布正式版后可删除该接口
 # 在交替构建 910_95 与其他版本时，需要动态切换 run.sh 中 msopgen 的查找路径
 # find /usr/local/Ascend/ <---> find /usr/local/
@@ -80,42 +86,52 @@ def _patch_msopgen_find(run_script: Path, build_sub_dir: str) -> str:
 
     updated_text = original_text.replace(fallback_pattern, desired_pattern)
     run_script.write_text(updated_text, encoding="utf-8")
-    print(f"[INFO] Updated msopgen lookup root to '{desired_pattern}' in {run_script}")
+    logging.info("Updated msopgen lookup root to '%s' in %s", desired_pattern, run_script)
     return original_text
 
 
+@dataclass(frozen=True)
+class BuildOpTask:
+    op_dir: Path
+    op_name: str
+    ai_core: str
+    build_sub_dir: str
+    run_suffix: str
+    dest_dir: Path
+
+
 # 调用单个算子的 run.sh，传入 ai_core 和 build_sub_dir，并收集 *.run 文件
-def build_op(op_dir: Path, op_name: str, ai_core: str, build_sub_dir: str, run_suffix: str, dest_dir: Path):
-    run_script = op_dir / "run.sh"
+def build_op(task: BuildOpTask):
+    run_script = task.op_dir / "run.sh"
     if not run_script.exists():
         raise FileNotFoundError(f"{run_script} not found")
 
-    print(f"[INFO] Building op '{op_name}' for {ai_core} in {op_dir}")
-    run_args = ["bash", str(run_script), ai_core]
-    if build_sub_dir is not None:
-        run_args.append(build_sub_dir)
+    logging.info("Building op '%s' for %s in %s", task.op_name, task.ai_core, task.op_dir)
+    run_args = ["bash", str(run_script), task.ai_core]
+    if task.build_sub_dir is not None:
+        run_args.append(task.build_sub_dir)
 
-    original_run_script = _patch_msopgen_find(run_script, build_sub_dir or "")
+    original_run_script = _patch_msopgen_find(run_script, task.build_sub_dir or "")
     try:
-        subprocess.run(run_args, cwd=str(op_dir), check=True)
+        subprocess.run(run_args, cwd=str(task.op_dir), check=True)
     finally:
         if original_run_script:
             run_script.write_text(original_run_script, encoding="utf-8")
 
-    generated_root = op_dir / op_name
+    generated_root = task.op_dir / task.op_name
     if not generated_root.exists():
         raise FileNotFoundError(f"Expected generated directory {generated_root} was not created.")
     run_files = glob(str(generated_root / "build_out" / "custom_opp*.run"))
     if not run_files:
         raise FileNotFoundError(f"No custom_opp*.run found under {generated_root}/build_out")
     if len(run_files) > 1:
-        raise RuntimeError(f"Multiple run files found for {op_name}: {run_files}")
+        raise RuntimeError(f"Multiple run files found for {task.op_name}: {run_files}")
     src = Path(run_files[0])
-    dest_name = f"mxrec_opp_{op_name}{run_suffix}.run"
-    dest = dest_dir / dest_name
+    dest_name = f"mxrec_opp_{task.op_name}{task.run_suffix}.run"
+    dest = task.dest_dir / dest_name
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dest)
-    print(f"[INFO] Copied {src} -> {dest}")
+    logging.info("Copied %s -> %s", src, dest)
 
 
 # 主调度：按配置选择算子并触发构建
@@ -140,7 +156,7 @@ def build_from_config(args: Args):
         else:
             op_list = build_cfg.get("ops_list") or []
         if not op_list:
-            print(f"[WARN] No ops specified for {ai_core}, skipping.")
+            logging.warning("No ops specified for %s, skipping.", ai_core)
             continue
 
         for op_name in op_list:
@@ -149,9 +165,18 @@ def build_from_config(args: Args):
                 raise RuntimeError(f"[ERROR] Op directory {op_dir} not found, skipping.")
 
             try:
-                build_op(op_dir, op_name, ai_core, build_sub_dir, suffix, output_dir)
+                build_op(
+                    BuildOpTask(
+                        op_dir=op_dir,
+                        op_name=op_name,
+                        ai_core=ai_core,
+                        build_sub_dir=build_sub_dir,
+                        run_suffix=suffix,
+                        dest_dir=output_dir,
+                    )
+                )
             except subprocess.CalledProcessError as exc:
-                print(f"[ERROR] Build failed for {op_name} ({ai_core}). Return code: {exc.returncode}")
+                logging.error("Build failed for %s (%s). Return code: %s", op_name, ai_core, exc.returncode)
                 raise
 
 
@@ -160,7 +185,7 @@ def main():
         args = Args(sys.argv)
         build_from_config(args)
     except Exception as exc:
-        print(f"[FATAL] {exc}")
+        logging.exception("Fatal error during op build execution: %s", exc)
         sys.exit(1)
 
 

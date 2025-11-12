@@ -258,7 +258,6 @@ public:
 
     __aicore__ inline void InitializeInt64Padding(const LocalTensor<uint8_t>& paddingFull);
 
-
 private:
     // GM_ADDR
     GM_ADDR values;
@@ -303,6 +302,7 @@ private:
     LocalTensor<uint8_t> paddingBufLt;
 };
 }  // namespace JaggedToPaddedDense
-#endif
 
 #include "jagged_to_padded_dense_func.h"
+
+#endif
