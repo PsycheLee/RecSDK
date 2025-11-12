@@ -24,9 +24,9 @@ using namespace at;
 
 
 aclError copy_gm_to_gm(void* source_memory_ptr, // output
-                   const std::vector<torch::Tensor>& target_tensors, // 梯度表
-                   torch::Tensor size, // unique_offsets_size
-                   torch::Tensor grad_accumulate_offsets_size)
+                       const std::vector<torch::Tensor>& target_tensors, // 梯度表
+                       torch::Tensor size, // unique_offsets_size
+                       torch::Tensor grad_accumulate_offsets_size)
 { // grad_accumulate_offsets_size
     // 空指针校验
     if (source_memory_ptr == nullptr) {
