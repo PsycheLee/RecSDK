@@ -365,6 +365,9 @@ Tensor split_embedding_codegen_lookup_adagrad_function_pt2(
     std::optional<at::Tensor> unique_ids;
     std::optional<at::Tensor> unique_offsets;
     std::optional<at::Tensor> unique_inverse;
+    std::optional<tensor_list> grad_accumulate;
+    std::optional<at::Tensor> grad_accumulate_offsets;
+    std::optional<at::Tensor> table_grad_accumulate_offsets;
 
     // unpacking from aux_tensor
     check_param_len(aux_tensor.size(), AUX_TENSOR_SIZE, "aux_tensor");
@@ -395,6 +398,7 @@ Tensor split_embedding_codegen_lookup_adagrad_function_pt2(
     double eps = optim_float[0];
     check_param_len(learning_rate_tensor.numel(), 1, "learning_rate_tensor");
     double learning_rate = static_cast<double>(learning_rate_tensor.data_ptr<float>()[0]);
+    bool use_optimize = true;  // true表示直接更新，不做梯度累积
 
     return SplitLookupAdagrad::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
@@ -403,7 +407,8 @@ Tensor split_embedding_codegen_lookup_adagrad_function_pt2(
         offsets, pooling_mode, indice_weights, feature_requires_grad,
         lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient, stochastic_rounding, is_experimental_tbe,
         use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev, momentum1_uvm, momentum1_placements,
-        momentum1_offsets, eps, learning_rate)[0];
+        momentum1_offsets, grad_accumulate, grad_accumulate_offsets,
+        eps, learning_rate, use_optimize)[0];
 }
 };  // namespace fbgemm_npu_lookups
 
