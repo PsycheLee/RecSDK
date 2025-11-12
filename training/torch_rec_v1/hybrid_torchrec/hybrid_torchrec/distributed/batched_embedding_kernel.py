@@ -60,7 +60,7 @@ from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 INIT_BUFFER = 100  # 初始buffer为table大小的100分之1
 RESET_BUFFER = 10  # 扩大开始的10倍
 
-if torch.npu.is_available():
+if hasattr(torch, 'npu') and torch.npu.is_available():
     DEVICE = 'npu'
 else:
     DEVICE = 'cpu'
