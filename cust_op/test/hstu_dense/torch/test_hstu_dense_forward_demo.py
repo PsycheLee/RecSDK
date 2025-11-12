@@ -182,7 +182,7 @@ class TestHstuJaggedDemo:
         return atten_output.to(data_type).reshape(-1)
 
     def execute(self, batch_size, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type,
-                repeat_offset):
+                repeat_offset=False):
         q, k, v, seq_offset, bias, mask, max_seq_len = jagged_data_gen(batch_size, max_seq_len, head_num, head_dim,
                                                                        data_type, mask_type, repeat_offset)
 
