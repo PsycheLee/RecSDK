@@ -74,7 +74,7 @@ aclError copy_gm_to_gm(void* source_memory_ptr, // output
             AT_ERROR("D2D copy failed for tensor ", i, ": ", error_msg);
         }
     }
-    return ACL_SUCCESS
+    return ACL_SUCCESS;
 }
 
 
