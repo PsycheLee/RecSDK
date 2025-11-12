@@ -36,6 +36,16 @@ DTYPE_NUM_BYTES: Dict[torch.dtype, int] = {
     torch.bfloat16: 2,
 }
 
+def get_optimizer_state_dim(optimizer_type, dim, dtype):
+    if optimizer_type == OptimizerType.RowWiseAdaGrad:
+        return 16 // DTYPE_NUM_BYTES[dtype]
+    elif optimizer_type == OptimizerType.Adam:
+        return dim * 2
+    elif optimizer_type == OptimizerType.AdaGrad:
+        return dim
+    else:
+        return 0
+
 class DynamicEmbPoolingMode(enum.IntEnum):
     SUM = 0
     MEAN = 1

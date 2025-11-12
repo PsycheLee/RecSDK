@@ -24,8 +24,6 @@ from collections import defaultdict, OrderedDict
 from torchrec.distributed.embedding_types import (
     GroupedEmbeddingConfig,
     ShardedEmbeddingTable,
-    DynamicEmbTableOptions,
-    get_optimizer_state_dim,
 )
 from torchrec.distributed.types import Shard, ShardedTensor, ShardedTensorMetadata
 from torchrec.distributed.batched_embedding_kernel import (
@@ -41,6 +39,8 @@ from torch_rec_v2.distributes.dynamicemb_config import (
     DEFAULT_INDEX_TYPE,
     DTYPE_NUM_BYTES,
     DynamicEmbPoolingMode,
+    DynamicEmbTableOptions,
+    get_optimizer_state_dim,
 )
 from torch_rec_v2.distributes.batched_dynamicemb_tables import (
     BatchedDynamicEmbeddingTablesV2
