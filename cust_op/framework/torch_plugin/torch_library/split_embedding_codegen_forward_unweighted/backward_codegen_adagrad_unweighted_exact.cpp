@@ -399,6 +399,7 @@ Tensor split_embedding_codegen_lookup_adagrad_function_pt2(
     double eps = optim_float[0];
     check_param_len(learning_rate_tensor.numel(), 1, "learning_rate_tensor");
     double learning_rate = static_cast<double>(learning_rate_tensor.data_ptr<float>()[0]);
+    bool use_optimize = true; // true表示直接更新，不做梯度累积
 
     return SplitLookupAdagrad::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
