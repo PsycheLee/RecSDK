@@ -78,7 +78,6 @@ inline void check_tensor_npu_device(const std::vector<at::Tensor>& tensors,
     }
 }
 
-<<<<<<< HEAD:cust_op/framework/torch_plugin/torch_library/2.6.0/common/common_utils.h
 class ShapeRange {
 public:
     int64_t lbound{0};
@@ -109,7 +108,6 @@ inline bool CheckInList(int64_t val, const std::vector<int64_t>& validValues)
 }
 
 
-=======
 /**
  * 检查参数列表长度是否符合预期
  * @param list_size 列表长度
@@ -121,5 +119,4 @@ inline void check_param_len(size_t list_size, size_t expect_size, const std::str
 {
     TORCH_CHECK(list_size == expect_size, " size of param:", msg, " must be ", expect_size, ", but got ", list_size)
 }
->>>>>>> 1113_develop:cust_op/framework/torch_plugin/torch_library/common/common_utils.h
 #endif // COMMON_UTILS_H
