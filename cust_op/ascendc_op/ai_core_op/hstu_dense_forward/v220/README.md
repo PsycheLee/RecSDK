@@ -111,7 +111,7 @@ def hstu_dense_forward(q_np, k_np, v_np, rel_attn_bias_np, invalid_attn_mask_np)
 | target_group_size | 输入(属性, 可选) | int | NA | NA | 目标组大小，当num_target定义时必须>0                                                                                                          |
 | is_delta_qk | 输入(属性, 可选) | int | NA | NA | QK序列是否等长：0=等长，1=不等长                                                                                                         |
 | alpha | 输入(属性, 可选) | int | NA | NA | Alpha缩放参数                                                                                                         |
-| attn_output   | 输出 | float32/float16/bfloat16 | [B, S, N, D]/<br>[s_b, N, D] | 同q | 同q                                                                                                              |
+| attn_output   | 输出 | Tensor | [B, S, N, D]/<br>[s_b, N, D] | 同q | 同q                                                                                                              |
 
 ## Atlas 推理系列产品
 | 名称            |  输入/输出  |  数据类型  |  数据格式  |  范围  | 说明                                                                                                              |
@@ -135,10 +135,10 @@ def hstu_dense_forward(q_np, k_np, v_np, rel_attn_bias_np, invalid_attn_mask_np)
 | last_page_len | 输入 | Tensor | NA | NA | 最后一页长度张量                                                                                                        |
 | num_context | 输入 | Tensor | NA | NA | 上下文数量张量                                                                                                         |
 | num_target | 输入 | Tensor | NA | NA | 目标数量张量                                                                                                          |
-| target_group_size | 输入(属性, 可选) | list[int64] | NA | NA | 目标组大小，当num_target定义时必须>0                                                                                                          |
-| is_delta_qk | 输入(属性, 可选) | list[int64] | NA | NA | QK序列是否等长：0=等长，1=不等长                                                                                                         |
-| alpha | 输入(属性, 可选) | list[int64] | NA | NA | Alpha缩放参数                                                                                                         |
-| attn_output   | 输出 | float32/float16/bfloat16 | [B, S, N, D]/<br>[s_b, N, D] | 同q | 同q                                                                                                              |
+| target_group_size | 输入(属性, 可选) | int | NA | NA | 目标组大小，当num_target定义时必须>0                                                                                                          |
+| is_delta_qk | 输入(属性, 可选) | int | NA | NA | QK序列是否等长：0=等长，1=不等长                                                                                                         |
+| alpha | 输入(属性, 可选) | int | NA | NA | Alpha缩放参数                                                                                                         |
+| attn_output   | 输出 | Tensor | [B, S, N, D]/<br>[s_b, N, D] | 同q | 同q                                                                                                              |
 
 
 注：
