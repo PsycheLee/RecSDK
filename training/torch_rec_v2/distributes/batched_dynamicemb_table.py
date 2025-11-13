@@ -274,7 +274,7 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         if self.pooling_mode == DynamicEmbPoolingMode.NONE:
             count_dtype = torch.long
         else:
-            count_dtype = torch.uint64
+            count_dtype = torch.uint32
         reserve_keys = torch.tensor(
             2, dtype=self.index_type, device=torch.device(self.device_id)
         )
@@ -662,9 +662,9 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
                     )
                 self._scores[table_name] = new_score
             elif option.score_strategy == DynamicEmbScoreStrategy.STEP:
-                max_uint64 = (2**64) - 1
+                max_uint32 = (2**32) - 1
                 new_score = old_score + 1
-                if new_score > max_uint64:
+                if new_score > max_uint32:
                     warnings.warn(
                         f"Table '{table_name}' 's score({new_score}) is out of range, reset to 0.",
                         UserWarning,
@@ -685,9 +685,9 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
                 self.enable_prefetch
                 and option.score_strategy == DynamicEmbScoreStrategy.STEP
             ):
-                max_uint64 = (2**64) - 1
+                max_uint32 = (2**32) - 1
                 new_score = cur_score + self.num_prefetch_ahead - 1
-                if new_score > max_uint64:
+                if new_score > max_uint32:
                     warnings.warn(
                         f"Table '{table_name}' 's score({new_score}) is out of range, reset to 0.",
                         UserWarning,

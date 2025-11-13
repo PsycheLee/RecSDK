@@ -116,13 +116,12 @@ class DynamicEmbDataType(enum.Enum):
     C++ 端 dyn_emb::DataType 的 Python 移植版本
     直接关联对应的 PyTorch 数据类型，方便在 Python 中直接使用
     """
-    Float32 = torch.float32    # 对应 C++: Float32
-    Float16 = torch.float16    # 对应 C++: Float16
-    BFloat16 = torch.bfloat16  # 对应 C++: BFloat16
-    Int64 = torch.int64        # 对应 C++: Int64
-    UInt64 = torch.uint64      # 对应 C++: UInt64
-    Int32 = torch.int32        # 对应 C++: Int32
-    UInt32 = torch.uint32      # 对应 C++: UInt32
+    Float32 = 0    # 对应 C++: Float32
+    Float16 = 1    # 对应 C++: Float16
+    BFloat16 = 2  # 对应 C++: BFloat16
+    Int64 = 3        # 对应 C++: Int64
+    Int32 = 4        # 对应 C++: Int32
+    UInt32 = 5      # 对应 C++: UInt32
 
 @enum.unique
 class EvictStrategy(enum.Enum):
@@ -331,10 +330,12 @@ def dynamic_emb_adam_with_pointer(
 
 
 DYN_EMB_DTYPE_MAP = {
-    torch.int64: 0,
-    torch.float32: 1,
-    torch.float16: 2,
-    torch.bfloat16: 3,
+    torch.float32: 0,
+    torch.float16: 1,
+    torch.bfloat16: 2,
+    torch.int64: 3,
+    torch.int32: 4,
+    torch.uint32: 5,
 }
 TORCH_DTYPE_MAP = {v: k for k, v in DYN_EMB_DTYPE_MAP.items()}
 
@@ -346,7 +347,7 @@ class DynamicEmbTable:
     def __init__(
         self,
         index_type: int,  # 索引类型（对应torch dtype的内部编码）
-        embedding_dtype: int,  # 嵌入向量数据类型（内部编码）
+        embedding_dtype: DynamicEmbDataType,  # 嵌入向量数据类型（内部编码）
         evict_strategy: int,  # 驱逐策略枚举值（EvictStrategy.value）
         emb_dim: int,  # 嵌入向量维度
         init_capacity: int,  # 初始容量（初始可存储的key数量）
@@ -383,7 +384,7 @@ class DynamicEmbTable:
         self._reserved_key_bit = reserved_key_start_bit
         self._buckets_per_alloc = num_of_buckets_per_alloc
         self._init_args = initializer_args
-        self._safe_check_mode = SafeCheckMode(safe_check_mode)
+        self._safe_check_mode = safe_check_mode
         self._optimizer_type = optimizer_type
 
         # 设备初始化（GPU/CPU）
@@ -414,7 +415,7 @@ class DynamicEmbTable:
 
         # 初始化存储tensor（根据设备和存储类型分配内存）
         device = self._device if self._local_hbm and self._is_npu else torch.device("cpu")
-        dtype = TORCH_DTYPE_MAP[self._embedding_dtype]
+        dtype = TORCH_DTYPE_MAP[self._embedding_dtype.value]
 
         if self._use_constant_mem:
             # 固定内存模式：直接分配最大容量的存储
@@ -432,7 +433,7 @@ class DynamicEmbTable:
     def _init_score_storage(self) -> Optional[torch.Tensor]:
         """初始化驱逐策略所需的分数存储（如LRU的访问时间戳、KLru的计数）"""
         if self._evict_strategy == EvictStrategy.KLru:
-            dtype = torch.uint64 if self._evict_strategy == EvictStrategy.KLru else torch.int64
+            dtype = torch.uint32 if self._evict_strategy == EvictStrategy.KLru else torch.int64
             storage = torch.zeros(self._max_capacity, dtype=dtype, device=self._device)
             return storage
         return None
@@ -441,9 +442,7 @@ class DynamicEmbTable:
         """根据优化器类型计算优化器状态维度"""
         if self._optimizer_type == OptimizerType.Null:
             return 0
-        elif self._optimizer_type == OptimizerType.SGD:
-            return self._emb_dim  # SGD仅需存储动量（momentum）
-        elif self._optimizer_type in (OptimizerType.ADAM, OptimizerType.ADAGRAD):
+        elif self._optimizer_type == OptimizerType.Adam:
             return 2 * self._emb_dim  # Adam/Adagrad需存储一阶矩、二阶矩
         else:
             raise ValueError(f"Unsupported optimizer type: {self._optimizer_type}")
@@ -460,7 +459,7 @@ class DynamicEmbTable:
         """获取key的数据类型（内部编码，对应torch dtype）"""
         return self._index_type
 
-    def value_type(self) -> int:
+    def value_type(self) -> DynamicEmbDataType:
         """获取value的数据类型（内部编码，对应torch dtype）"""
         return self._embedding_dtype
 

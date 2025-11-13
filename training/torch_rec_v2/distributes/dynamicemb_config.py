@@ -39,12 +39,8 @@ DTYPE_NUM_BYTES: Dict[torch.dtype, int] = {
 }
 
 def get_optimizer_state_dim(optimizer_type, dim, dtype):
-    if optimizer_type == OptimizerType.RowWiseAdaGrad:
-        return 16 // DTYPE_NUM_BYTES[dtype]
-    elif optimizer_type == OptimizerType.Adam:
+    if optimizer_type == OptimizerType.Adam:
         return dim * 2
-    elif optimizer_type == OptimizerType.AdaGrad:
-        return dim
     else:
         return 0
 
@@ -95,8 +91,6 @@ def dyn_emb_to_torch(data_type: DynamicEmbDataType) -> torch.dtype:
         return torch.float16
     elif data_type == DynamicEmbDataType.Int64:
         return torch.int64
-    elif data_type == DynamicEmbDataType.UInt64:
-        return torch.uint64
     elif data_type == DynamicEmbDataType.Int32:
         return torch.int32
     elif data_type == DynamicEmbDataType.UInt32:
@@ -115,8 +109,6 @@ def torch_to_dyn_emb(torch_dtype: torch.dtype) -> DynamicEmbDataType:
         return DynamicEmbDataType.Float16
     elif torch_dtype == torch.int64:
         return DynamicEmbDataType.Int64
-    elif torch_dtype == torch.uint64:
-        return DynamicEmbDataType.UInt64
     elif torch_dtype == torch.int32:
         return DynamicEmbDataType.Int32
     elif torch_dtype == torch.uint32:
@@ -295,7 +287,7 @@ class _ContextOptions:
     """
 
     # Fixed:
-    score_type: torch.dtype = torch.uint64
+    score_type: torch.dtype = torch.uint32
 
     # Inferred from the context.
     embedding_dtype: Optional[torch.dtype] = None

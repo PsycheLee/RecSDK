@@ -55,7 +55,7 @@ class OptimizerArgs:
     initial_accumulator_value: float = 0.0
     momentum: float = 0.0
     beta1: float = 0.9
-    beta1: float = 0.999
+    beta2: float = 0.999
     other: dict = field(default_factory=dict)
 
 def get_required_arg(args: Dict[str, Any], key: str) -> Any:

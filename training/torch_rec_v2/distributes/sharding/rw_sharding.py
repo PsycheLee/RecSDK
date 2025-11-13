@@ -15,7 +15,7 @@
 # limitations under the License.
 # ==============================================================================
 
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, Union, Any
 
 import torch
 from torch_rec_v2.distributes.dynamicemb_extensions import block_bucketize_sparse_features  # pyre-ignore
@@ -43,6 +43,12 @@ from torchrec.distributed.embedding_types import (
     GroupedEmbeddingConfig,
 )
 from torchrec.distributed.types import QuantizedCommCodecs, ShardingEnv
+
+from torch_rec_v2.distributes.batched_dynamicemb_compute_kernel import (
+    BatchedDynamicEmbedding,
+)
+
+
 torch.fx.wrap("len")
 
 # torch.Tensor.to can not be fx symbolic traced as it does not go through __torch_dispatch__ => fx.wrap it
