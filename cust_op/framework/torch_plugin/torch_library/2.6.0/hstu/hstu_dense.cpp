@@ -14,6 +14,7 @@ See the License for the specific language governing permissions and
 ==============================================================================*/
 
 #include "hstu_common.h"
+#include "../common/common_utils.h"
 
 namespace hstu {
 at::Tensor hstu_dense_forward_impl_npu(
@@ -95,6 +96,48 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
 {
     constexpr int dim = 4;
     TORCH_CHECK(grad.dim() == dim, "The grad should be 4D in normal layout");
+    TORCH_CHECK(q.dim() == dim, "The q should be 4D in normal layout");
+    TORCH_CHECK(k.dim() == dim, "The k should be 4D in normal layout");
+    TORCH_CHECK(v.dim() == dim, "The v should be 4D in normal layout");
+
+    TORCH_CHECK(q.sizes() == k.sizes(), "Q and K batch size check failed");
+    TORCH_CHECK(q.sizes() == v.sizes(), "Q and V batch size check failed");
+    TORCH_CHECK(q.sizes() == grad.sizes(), "Q and grad batch size check failed");
+
+    uint32_t batchSize = grad.size(0); // 0 means index 0
+    uint32_t seqLen = grad.size(1); // 1 means index 1
+    uint32_t headNum = grad.size(2); // 2 means index 2
+    uint32_t headDim = grad.size(3); // 3 means index 3
+
+    ShapeRange batchSizeRange(MIN_BATCH_SIZE, MAX_BATCH_SIZE, MUTIPLE_BATCH_SIZE_TIMES, "batchSize");
+    ShapeRange seqLenRange(MIN_SEQ_LEN, MAX_SEQ_LEN, MUTIPLE_SEQ_LEN_TIMES, "seqLen");
+    ShapeRange headNumRange(MIN_HEAD_NUM, MAX_HEAD_NUM, MUTIPLE_HEAD_NUM_TIMES, "headNum");
+    ShapeRange headDimRange(MIN_HEAD_DIM, MAX_HEAD_DIM, MUTIPLE_HEAD_DIM_TIMES, "headDim");
+    TORCH_CHECK(batchSizeRange.Check(batchSize), "batchSize expect in [1, 2048], but value is ", batchSize);
+    TORCH_CHECK(seqLenRange.Check(seqLen), "seqLen expect in [1, 20480], but value is ", seqLen);
+    TORCH_CHECK(headNumRange.Check(headNum), "headNum expect in [1, 16], but value is ", headNum);
+    TORCH_CHECK(headDimRange.Check(headDim), "headDim expect in [16, 512], but value is ", headDim);
+
+    TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "maxSeqLen check failed");
+
+    TORCH_CHECK(MaskCheck(maskType, mask.has_value()), "maskType check failed");
+    
+    if (maskType == MASK_TYPE_CUSTOM) {
+        TORCH_CHECK(mask.has_value(), "mask is required when maskType is MASK_TYPE_CUSTOM");
+        TORCH_CHECK(mask.value().dim() == CONST_4, "The mask should be 4D in normal layout");
+        TORCH_CHECK(mask.value().size(0) == batchSize, "The mask batch size should be equal to the grad batch size");
+        TORCH_CHECK(mask.value().size(1) == headNum, "The mask seqLen should be equal to the grad seqLen");
+        TORCH_CHECK(mask.value().size(2) == seqLen, "The mask headNum should be equal to the grad headNum");
+        TORCH_CHECK(mask.value().size(3) == seqLen, "The mask seqLen should be equal to the grad seqLen");
+    }
+
+    if (attnBias.has_value()) {
+        TORCH_CHECK(attnBias.value().dim() == CONST_4, "The attnBias should be 4D in normal layout");
+        TORCH_CHECK(attnBias.value().size(0) == batchSize, "The attnBias batch size should be equal to the grad batch size");
+        TORCH_CHECK(attnBias.value().size(1) == headNum, "The attnBias seqLen should be equal to the grad seqLen");
+        TORCH_CHECK(attnBias.value().size(2) == seqLen, "The attnBias headNum should be equal to the grad headNum");
+        TORCH_CHECK(attnBias.value().size(3) == seqLen, "The attnBias seqLen should be equal to the grad seqLen");
+    }
 
     auto acAttnBias = attnBias.value_or(at::Tensor());
     auto acMask = mask.value_or(at::Tensor());
@@ -106,10 +149,6 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     auto denseAttnBias = acAttnBias.contiguous();
     auto denseMask = acMask.contiguous();
 
-    uint32_t batchSize = denseGrad.size(0); // 0 means index 0
-    uint32_t seqLen = denseGrad.size(1); // 1 means index 1
-    uint32_t headNum = denseGrad.size(2); // 2 means index 2
-    uint32_t headDim = denseGrad.size(3); // 3 means index 3
 
     TORCH_CHECK(seqLen >= MIN_SEQ_LEN && seqLen <= MAX_SEQ_LEN, "seqLen expect in [1, 20480], but value is ", seqLen);
     TORCH_CHECK(seqLen == maxSeqLen, "seqLen must be equal to maxSeqLen");

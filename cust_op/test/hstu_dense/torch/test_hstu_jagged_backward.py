@@ -384,17 +384,17 @@ class TestHstuJaggedDemo:
 
         assert q_res and k_res and v_res and bias_res
 
-    @pytest.mark.parametrize("batch_size", [2, 4])
-    @pytest.mark.parametrize("max_seq_len", [256, 257, 1024, 1234])
-    @pytest.mark.parametrize("head_num", [2, 4])
-    @pytest.mark.parametrize("head_dim", [32, 128])
+    @pytest.mark.parametrize("batch_size", [1, 2, 4, 2048])  # 范围: [1, 2048]
+    @pytest.mark.parametrize("max_seq_len", [1, 257, 512, 1234])  # 范围: [1, 20480]
+    @pytest.mark.parametrize("head_num", [1, 4, 16])  # 范围: [1, 16]
+    @pytest.mark.parametrize("head_dim", [16, 512])  # 范围: [16, 512]，必须是16的倍数
     @pytest.mark.parametrize("mask_type", [0, 2, 3])
     @pytest.mark.parametrize("silu_scale", [0.0, 1.0 / 256])
     @pytest.mark.parametrize("enable_bias", [True, False])
     @pytest.mark.parametrize("data_type", [torch.float16, torch.float32, torch.bfloat16])
-    @pytest.mark.parametrize("num_context", [None])
-    @pytest.mark.parametrize("num_target", [None])
-    @pytest.mark.parametrize("target_group_size", [None])
+    @pytest.mark.parametrize("num_context", [0, 1, 128])
+    @pytest.mark.parametrize("num_target", [0, 1, 512])
+    @pytest.mark.parametrize("target_group_size", [1, 3])
     @pytest.mark.parametrize("alpha", [0.5])
     def test_hstu_dens_jagged(
         self,

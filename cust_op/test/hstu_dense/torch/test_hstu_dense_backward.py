@@ -202,10 +202,10 @@ class TestHstuNormalDemo:
 
         assert q_res and k_res and v_res and bias_res
 
-    @pytest.mark.parametrize("batch_size", [2, 4])
-    @pytest.mark.parametrize("max_seq_len", [256, 257, 512, 1234])
-    @pytest.mark.parametrize("head_num", [2, 4])
-    @pytest.mark.parametrize("head_dim", [32, 64])
+    @pytest.mark.parametrize("batch_size", [1, 2, 4, 2048])  # 范围: [1, 2048]
+    @pytest.mark.parametrize("max_seq_len", [1, 257, 512, 1234])  # 范围: [1, 20480]
+    @pytest.mark.parametrize("head_num", [1, 4, 16])  # 范围: [1, 16]
+    @pytest.mark.parametrize("head_dim", [16, 512])  # 范围: [16, 512]，必须是16的倍数
     @pytest.mark.parametrize("mask_type", [0, 2, 3])
     @pytest.mark.parametrize("silu_scale", [0.0, 1.0 / 256])
     @pytest.mark.parametrize("enable_bias", [True, False])
