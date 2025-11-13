@@ -59,8 +59,10 @@ bool TilingPolicyNormalv200::TilingHeighLevelApi(gert::TilingContext* context,
     ge::DataType qTypeGe = context->GetInputTensor(0)->GetDataType();
     if (qTypeGe == ge::DataType::DT_FLOAT16) {
         dataType = matmul_tiling::DataType::DT_FLOAT16;
+    } else {
+        OPS_LOG_E("", "invalid datatype, only support fp16.\n");
+        return false;
     }
-
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t* currentWorkspace = context->GetWorkspaceSizes(1);
     OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return false);
