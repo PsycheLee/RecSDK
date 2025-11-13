@@ -33,7 +33,7 @@ inline void npu_check_(aclError val, const char* file, int line) {
   if (val != ACL_SUCCESS) {
     std::ostringstream os;
     os << file << ':' << line << ": aclError " << (val)
-       << "aclGetRecentErrMsg: " << aclGetRecentErrMsg()
+       << " aclGetRecentErrMsg: " << aclGetRecentErrMsg()
        << std::endl;
     throw NpuException(os.str());
   }

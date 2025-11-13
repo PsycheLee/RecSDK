@@ -34,6 +34,7 @@
 
 #include "aclrtlaunch_allocate_bucket_vectors_kernel.h"
 #include "aclrtlaunch_allocate_bucket_others_kernel.h"
+#include "aclrtlaunch_create_atomic_keys_kernel.h"
 #include "table.h"
 
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"

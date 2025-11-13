@@ -213,6 +213,8 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
     const int grid_size = SAFE_GET_GRID_SIZE(N, block_size);
     // create_atomic_keys<K, V, S><<<grid_size, block_size>>>(
     //     (*table)->buckets, start, end, (*table)->bucket_max_size);
+    ACLRT_LAUNCH_KERNEL(create_atomic_keys_kernel)
+        (grid_size, 0, (*table)->buckets, start, end, (*table)->bucket_max_size);
   }
 
   {

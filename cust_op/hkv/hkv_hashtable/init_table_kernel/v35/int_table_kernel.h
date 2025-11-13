@@ -22,6 +22,7 @@
 #ifndef ASCENDC_INIT_TABLE_KERNEL_H_
 #define ASCENDC_INIT_TABLE_KERNEL_H_
 
+#include <cstddef>
 #include <cstdint>
 #include "kernel_operator.h"
 #include "../../../include/bucket_type.h"
@@ -64,6 +65,19 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_others_vf(GM_
     //buckets[index].scores_ = reinterpret_cast<AtomicScore<S>*>(
     buckets[index].scores_ = (__gm__ S*)(address_gm + bucket_max_size);
     address += total_size_per_bucket;
+  }
+}
+
+template <class K, class V, class S>
+__simt_vf__ __aicore__ LAUNCH_BOUND(512) inline void create_atomic_keys_vf(__gm__ Bucket<K, V, S>* __restrict buckets,
+                                                                           const size_t start, const size_t end,
+                                                                           const size_t bucket_max_size,
+                                                                           uint32_t blockIdx)
+{
+  size_t tid = (blockIdx * blockDim.x) + threadIdx.x;
+  if (start + tid < end) {
+    for (size_t i = 0; i < bucket_max_size; i++)
+      buckets[start + tid].keys_[i] = static_cast<K>(EMPTY_KEY);
   }
 }
 
