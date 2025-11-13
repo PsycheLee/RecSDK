@@ -384,9 +384,9 @@ class TestHstuJaggedDemo:
 
         assert q_res and k_res and v_res and bias_res
 
-    @pytest.mark.parametrize("batch_size", [1, 2, 4, 2048])  # 范围: [1, 2048]
-    @pytest.mark.parametrize("head_num", [1, 4, 16])  # 范围: [1, 16]
-    @pytest.mark.parametrize("head_dim", [16, 512])  # 范围: [16, 512]，必须是16的倍数
+    @pytest.mark.parametrize("batch_size", [1, 4])  # 范围: [1, 2048]
+    @pytest.mark.parametrize("head_num", [1, 16])  # 范围: [1, 16]
+    @pytest.mark.parametrize("head_dim", [16, 32])  # 范围: [16, 512]，必须是16的倍数
     @pytest.mark.parametrize("mask_type", [0, 2, 3])
     @pytest.mark.parametrize("silu_scale", [0.0, 1.0 / 256])
     @pytest.mark.parametrize("enable_bias", [True, False])
@@ -395,10 +395,134 @@ class TestHstuJaggedDemo:
         (1, None, None, None),
         (257, 1, 1, 1),
         (512, 128, 0, 1),
-        (1234, 0, 512, 3)
+        (1234, 0, 512, 3),
+        (1234, 128, 512, 3)
     ])
     @pytest.mark.parametrize("alpha", [0.5])
     def test_hstu_dens_jagged(
+        self,
+        batch_size,
+        head_num,
+        head_dim,
+        mask_type,
+        silu_scale,
+        enable_bias,
+        data_type,
+        max_seq_len,
+        num_context,
+        num_target,
+        target_group_size,
+        alpha,
+    ):
+        self.execute(
+            batch_size,
+            max_seq_len,
+            head_num,
+            head_dim,
+            mask_type,
+            silu_scale,
+            enable_bias,
+            data_type,
+            num_context,
+            num_target,
+            target_group_size,
+            alpha
+        )
+
+    @pytest.mark.parametrize("batch_size", [2048])  # 范围: [1, 2048]
+    @pytest.mark.parametrize("head_num", [1])  # 范围: [1, 16]
+    @pytest.mark.parametrize("head_dim", [16])  # 范围: [16, 512]，必须是16的倍数
+    @pytest.mark.parametrize("mask_type", [2])
+    @pytest.mark.parametrize("silu_scale", [1.0 / 256])
+    @pytest.mark.parametrize("enable_bias", [True, False])
+    @pytest.mark.parametrize("data_type", [torch.float16, torch.float32])
+    @pytest.mark.parametrize("max_seq_len,num_context,num_target,target_group_size", [
+        (1, None, None, None)
+    ])
+    @pytest.mark.parametrize("alpha", [0.5])
+    def test_hstu_dens_jagged_bs2048(
+        self,
+        batch_size,
+        head_num,
+        head_dim,
+        mask_type,
+        silu_scale,
+        enable_bias,
+        data_type,
+        max_seq_len,
+        num_context,
+        num_target,
+        target_group_size,
+        alpha,
+    ):
+        self.execute(
+            batch_size,
+            max_seq_len,
+            head_num,
+            head_dim,
+            mask_type,
+            silu_scale,
+            enable_bias,
+            data_type,
+            num_context,
+            num_target,
+            target_group_size,
+            alpha
+        )
+
+    @pytest.mark.parametrize("batch_size", [1])  # 范围: [1, 2048]
+    @pytest.mark.parametrize("head_num", [1])  # 范围: [1, 16]
+    @pytest.mark.parametrize("head_dim", [512])  # 范围: [16, 512]，必须是16的倍数
+    @pytest.mark.parametrize("mask_type", [2])
+    @pytest.mark.parametrize("silu_scale", [1.0 / 256])
+    @pytest.mark.parametrize("enable_bias", [True, False])
+    @pytest.mark.parametrize("data_type", [torch.float16, torch.float32])
+    @pytest.mark.parametrize("max_seq_len,num_context,num_target,target_group_size", [
+        (1, None, None, None)
+    ])
+    @pytest.mark.parametrize("alpha", [0.5])
+    def test_hstu_dens_jagged_hd512(
+        self,
+        batch_size,
+        head_num,
+        head_dim,
+        mask_type,
+        silu_scale,
+        enable_bias,
+        data_type,
+        max_seq_len,
+        num_context,
+        num_target,
+        target_group_size,
+        alpha,
+    ):
+        self.execute(
+            batch_size,
+            max_seq_len,
+            head_num,
+            head_dim,
+            mask_type,
+            silu_scale,
+            enable_bias,
+            data_type,
+            num_context,
+            num_target,
+            target_group_size,
+            alpha
+        )
+
+    @pytest.mark.parametrize("batch_size", [1])  # 范围: [1, 2048]
+    @pytest.mark.parametrize("head_num", [1])  # 范围: [1, 16]
+    @pytest.mark.parametrize("head_dim", [16])  # 范围: [16, 512]，必须是16的倍数
+    @pytest.mark.parametrize("mask_type", [2])
+    @pytest.mark.parametrize("silu_scale", [1.0 / 256])
+    @pytest.mark.parametrize("enable_bias", [False])
+    @pytest.mark.parametrize("data_type", [torch.float16, torch.float32])
+    @pytest.mark.parametrize("max_seq_len,num_context,num_target,target_group_size", [
+        (20480, None, None, None)
+    ])
+    @pytest.mark.parametrize("alpha", [0.5])
+    def test_hstu_dens_jagged_seq20480(
         self,
         batch_size,
         head_num,

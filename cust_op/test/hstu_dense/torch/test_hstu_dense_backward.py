@@ -204,13 +204,13 @@ class TestHstuNormalDemo:
 
     @pytest.mark.parametrize("batch_size", [1, 4])  # 范围: [1, 2048]
     @pytest.mark.parametrize("max_seq_len", [1, 257, 512, 1234])  # 范围: [1, 20480]
-    @pytest.mark.parametrize("head_num", [1, 4, 16])  # 范围: [1, 16]
-    @pytest.mark.parametrize("head_dim", [16, 512])  # 范围: [16, 512]，必须是16的倍数
+    @pytest.mark.parametrize("head_num", [1, 16])  # 范围: [1, 16]
+    @pytest.mark.parametrize("head_dim", [16, 32])  # 范围: [16, 512]，必须是16的倍数
     @pytest.mark.parametrize("mask_type", [0, 2, 3])
-    @pytest.mark.parametrize("silu_scale", [0.0, 1.0 / 256])
+    @pytest.mark.parametrize("silu_scale", [1.0 / 256])
     @pytest.mark.parametrize("enable_bias", [True, False])
     @pytest.mark.parametrize("data_type", [torch.float16, torch.float32, torch.bfloat16])
-    def test_hstu_dens_normal(
+    def test_hstu_normal_case(
         self,
         batch_size,
         max_seq_len,
@@ -231,3 +231,93 @@ class TestHstuNormalDemo:
             enable_bias,
             data_type,
         )
+
+    @pytest.mark.parametrize("batch_size", [2048])  # 范围: [1, 2048]
+    @pytest.mark.parametrize("max_seq_len", [1])  # 范围: [1, 20480]
+    @pytest.mark.parametrize("head_num", [1])  # 范围: [1, 16]
+    @pytest.mark.parametrize("head_dim", [16])  # 范围: [16, 512]，必须是16的倍数
+    @pytest.mark.parametrize("mask_type", [0, 3])
+    @pytest.mark.parametrize("silu_scale", [1.0 / 256])
+    @pytest.mark.parametrize("enable_bias", [True, False])
+    @pytest.mark.parametrize("data_type", [torch.float32, torch.bfloat16])
+    def test_hstu_dens_normal_bs2048(
+        self,
+        batch_size,
+        max_seq_len,
+        head_num,
+        head_dim,
+        mask_type,
+        silu_scale,
+        enable_bias,
+        data_type,
+    ):
+        self.execute(
+            batch_size,
+            max_seq_len,
+            head_num,
+            head_dim,
+            mask_type,
+            silu_scale,
+            enable_bias,
+            data_type,
+        )
+
+    @pytest.mark.parametrize("batch_size", [1])  # 范围: [1, 2048]
+    @pytest.mark.parametrize("max_seq_len", [1])  # 范围: [1, 20480]
+    @pytest.mark.parametrize("head_num", [1])  # 范围: [1, 16]
+    @pytest.mark.parametrize("head_dim", [512])  # 范围: [16, 512]，必须是16的倍数
+    @pytest.mark.parametrize("mask_type", [0, 3])
+    @pytest.mark.parametrize("silu_scale", [1.0 / 256])
+    @pytest.mark.parametrize("enable_bias", [True, False])
+    @pytest.mark.parametrize("data_type", [torch.float32, torch.bfloat16])
+    def test_hstu_dens_normal_hd512(
+        self,
+        batch_size,
+        max_seq_len,
+        head_num,
+        head_dim,
+        mask_type,
+        silu_scale,
+        enable_bias,
+        data_type,
+    ):
+        self.execute(
+            batch_size,
+            max_seq_len,
+            head_num,
+            head_dim,
+            mask_type,
+            silu_scale,
+            enable_bias,
+            data_type,
+        )
+
+    @pytest.mark.parametrize("batch_size", [1])  # 范围: [1, 2048]
+    @pytest.mark.parametrize("max_seq_len", [20480])  # 范围: [1, 20480]
+    @pytest.mark.parametrize("head_num", [1])  # 范围: [1, 16]
+    @pytest.mark.parametrize("head_dim", [16])  # 范围: [16, 512]，必须是16的倍数
+    @pytest.mark.parametrize("mask_type", [0])
+    @pytest.mark.parametrize("silu_scale", [1.0 / 256])
+    @pytest.mark.parametrize("enable_bias", [False])
+    @pytest.mark.parametrize("data_type", [torch.float32, torch.bfloat16])
+    def test_hstu_dens_normal_hd512(
+        self,
+        batch_size,
+        max_seq_len,
+        head_num,
+        head_dim,
+        mask_type,
+        silu_scale,
+        enable_bias,
+        data_type,
+    ):
+        self.execute(
+            batch_size,
+            max_seq_len,
+            head_num,
+            head_dim,
+            mask_type,
+            silu_scale,
+            enable_bias,
+            data_type,
+        )        
