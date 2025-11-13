@@ -34,11 +34,11 @@ __aicore__ inline int64_t GetBatchSizeFromJaggedOffset(GlobalTensor<oType>& seqO
 
     // 二分法找出有效batch
     int64_t maxValue = seqOffsetData.GetValue(seqOffsetLens - 1);
-    int32_t left = 0;
-    int32_t right = seqOffsetLens - 1;
-    int32_t firstMaxIdx = seqOffsetLens - 1;
+    int64_t left = 0;
+    int64_t right = seqOffsetLens - 1;
+    int64_t firstMaxIdx = seqOffsetLens - 1;
     while (left <= right) {
-        int32_t mid = left + (right - left) / 2;  // 二分法除以2找到剩余中间位置
+        int64_t mid = left + (right - left) / 2;  // 二分法除以2找到剩余中间位置
         if (seqOffsetData.GetValue(mid) == maxValue) {
             firstMaxIdx = mid;
             right = mid - 1;

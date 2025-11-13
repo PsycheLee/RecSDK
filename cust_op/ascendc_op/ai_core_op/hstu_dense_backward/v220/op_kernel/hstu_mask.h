@@ -113,7 +113,8 @@ struct BlockMaskParams {
 
     __aicore__ inline bool IsFirstBlockNeedOverride()
     {
-        bool kIdNotInContext = (numContext <= 0) || (kSeqId > (seqlen - numTarget) / blockHeight);
+        const uint32_t numBlockForContextMaskK = (seqlen - numTarget + blockHeight - 1) / blockHeight;
+        bool kIdNotInContext = (numContext <= 0) || (kSeqId >= numBlockForContextMaskK);
         return qSeqId == 0 || (kSeqId == qSeqId && kIdNotInContext);
     }
 };
@@ -155,9 +156,9 @@ public:
     }
 
     /**
-     * (Hblcok x Hblock)中[line, line+height]行mask生成
+     * (Hblock x Hblock)中[line, line+height]行mask生成
      * @param inMaskLt mask写入的local tensor
-     * @param line (Hblcok x Hblock)中的第几行
+     * @param line (Hblock x Hblock)中的第几行
      * @param height
      * @param width
      */
