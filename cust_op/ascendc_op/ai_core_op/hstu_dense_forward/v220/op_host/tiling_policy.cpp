@@ -111,6 +111,7 @@ ge::graphStatus TilingPolicy::TilingProcess(gert::TilingContext *context)
 
 bool TilingPolicy::TilingSaveToBuffer(gert::TilingContext *context, optiling::HstuDenseForwardTilingData &tiling)
 {
+    OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return false);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
     return true;
@@ -132,7 +133,7 @@ bool TilingPolicy::GeneralShapeCheck(int64_t batchSize, int64_t seqLen, int64_t 
     static const ShapeRange SEQ_RANGE(1, 20480, 1, "seq size");
     static const ShapeRange BATCH_RANGE(1, MAX_BATCH_SIZE, 1, "batch size");
     static const ShapeRange DIM_RANGE(16, 512, 16, "dim size");
-    static const ShapeRange HEAD_RANGE(2, 8, 2, "head num");
+    static const ShapeRange HEAD_RANGE(1, 16, 1, "head num");
 
     if (!SEQ_RANGE.Check(seqLen)) {
         return false;
@@ -185,7 +186,7 @@ bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext *context, optiling::H
     int64_t dim = tiling.get_dim();
 
     matmul_tiling::DataType dataType;
-    OPS_LOG_E_IF_NULL("query", context->GetInputTensor(0), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("query", context->GetInputTensor(0), return false);
     ge::DataType qTypeGe = context->GetInputTensor(0)->GetDataType();
     if (qTypeGe == ge::DataType::DT_FLOAT) {
         dataType = matmul_tiling::DataType::DT_FLOAT;
@@ -197,7 +198,7 @@ bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext *context, optiling::H
 
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
-    OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return false);
 
     size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
     size_t coreNum = ascendPlatform.GetCoreNumAic();
@@ -243,12 +244,12 @@ bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext *context, optiling::H
     auto findResult = matmul_tiling::DTYPE_BYTE_TAB.find(dataType);
     if (findResult == matmul_tiling::DTYPE_BYTE_TAB.end()) {
         OPS_LOG_E("", "dataType not in DTYPE_BYTE_TAB");
-        return ge::GRAPH_FAILED;
+        return false;
     }
     int dataTypeLength = findResult->second;
     if (!CheckBaseMNK(tiling.qkMatmul, dataTypeLength, dataTypeLength) ||
         !CheckBaseMNK(tiling.svMatmul, dataTypeLength, sizeof(float))) {
-        return ge::GRAPH_FAILED;
+        return false;
     }
 
     tiling.set_qkBaseM(tiling.qkMatmul.get_baseM());
