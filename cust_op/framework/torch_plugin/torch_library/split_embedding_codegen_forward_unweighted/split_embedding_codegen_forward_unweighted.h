@@ -38,10 +38,10 @@ enum class PoolingMode {
     NONE = 2
 };
 
-void copy_gm_to_gm(void* source_memory_ptr,
-                   const std::vector<torch::Tensor>& target_tensors,
-                   torch::Tensor size,
-                   torch::Tensor grad_accumulate_offsets_size);
+aclError copy_gm_to_gm(void* source_memory_ptr,
+                       const std::vector<torch::Tensor>& target_tensors,
+                       torch::Tensor size,
+                       torch::Tensor grad_accumulate_offsets_size);
 
 
 namespace fbgemm_npu_lookups {

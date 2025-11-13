@@ -369,7 +369,6 @@ Tensor split_embedding_codegen_lookup_adagrad_function_pt2(
     std::optional<at::Tensor> grad_accumulate_offsets;
     std::optional<at::Tensor> table_grad_accumulate_offsets;
 
-
     // unpacking from aux_tensor
     check_param_len(aux_tensor.size(), AUX_TENSOR_SIZE, "aux_tensor");
     auto lxu_cache_locations = aux_tensor[LXU_CACHE_LOCATIONS_INDEX].value_or(

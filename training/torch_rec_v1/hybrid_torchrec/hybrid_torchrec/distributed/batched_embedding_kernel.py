@@ -66,6 +66,7 @@ if hasattr(torch, 'npu') and torch.npu.is_available():
 else:
     DEVICE = 'cpu'
 
+
 @dataclass
 class CommonArgsInput:
     indices: Tensor

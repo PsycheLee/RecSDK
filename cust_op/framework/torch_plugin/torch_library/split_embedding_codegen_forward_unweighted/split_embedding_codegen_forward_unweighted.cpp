@@ -23,14 +23,26 @@ using Tensor = at::Tensor;
 using namespace at;
 
 
-void copy_gm_to_gm(void* source_memory_ptr, // output
-                   const std::vector<torch::Tensor>& target_tensors, // 梯度表
-                   torch::Tensor size, // unique_offsets_size
-                   torch::Tensor grad_accumulate_offsets_size)
+aclError copy_gm_to_gm(void* source_memory_ptr, // output
+                       const std::vector<torch::Tensor>& target_tensors, // 梯度表
+                       torch::Tensor size, // unique_offsets_size
+                       torch::Tensor grad_accumulate_offsets_size)
 { // grad_accumulate_offsets_size
+    // 空指针校验
+    if (source_memory_ptr == nullptr) {
+        AT_ERROR("Source memory pointer is null");
+        return ACL_ERROR_INVALID_PARAM;
+    }
+
     size_t target_tensors_size = target_tensors.size();
     if (target_tensors_size == 0) {
-    return;
+    return ACL_SUCCESS;
+    }
+
+    // 检查size张量的长度是否足够
+    if (size.size(0) < target_tensors.size() + 1) {
+        AT_ERROR("Size tensor is too short");
+        return ACL_ERROR_INVALID_PARAM;
     }
 
     for (size_t i = 0; i < target_tensors.size(); ++i) {
@@ -62,6 +74,7 @@ void copy_gm_to_gm(void* source_memory_ptr, // output
             AT_ERROR("D2D copy failed for tensor ", i, ": ", error_msg);
         }
     }
+    return ACL_SUCCESS;
 }
 
 
