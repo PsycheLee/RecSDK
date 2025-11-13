@@ -121,7 +121,6 @@ class DynamicEmbDataType(enum.Enum):
     BFloat16 = 2  # 对应 C++: BFloat16
     Int64 = 3        # 对应 C++: Int64
     Int32 = 4        # 对应 C++: Int32
-    UInt32 = 5      # 对应 C++: UInt32
 
 @enum.unique
 class EvictStrategy(enum.Enum):
@@ -335,7 +334,6 @@ DYN_EMB_DTYPE_MAP = {
     torch.bfloat16: 2,
     torch.int64: 3,
     torch.int32: 4,
-    torch.uint32: 5,
 }
 TORCH_DTYPE_MAP = {v: k for k, v in DYN_EMB_DTYPE_MAP.items()}
 
@@ -433,7 +431,7 @@ class DynamicEmbTable:
     def _init_score_storage(self) -> Optional[torch.Tensor]:
         """初始化驱逐策略所需的分数存储（如LRU的访问时间戳、KLru的计数）"""
         if self._evict_strategy == EvictStrategy.KLru:
-            dtype = torch.uint32 if self._evict_strategy == EvictStrategy.KLru else torch.int64
+            dtype = torch.int32 if self._evict_strategy == EvictStrategy.KLru else torch.int64
             storage = torch.zeros(self._max_capacity, dtype=dtype, device=self._device)
             return storage
         return None

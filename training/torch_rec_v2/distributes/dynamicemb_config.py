@@ -93,8 +93,6 @@ def dyn_emb_to_torch(data_type: DynamicEmbDataType) -> torch.dtype:
         return torch.int64
     elif data_type == DynamicEmbDataType.Int32:
         return torch.int32
-    elif data_type == DynamicEmbDataType.UInt32:
-        return torch.uint32
     elif data_type == DynamicEmbDataType.Size_t:
         return torch.int64  # Size_t to int64
     else:
@@ -111,8 +109,6 @@ def torch_to_dyn_emb(torch_dtype: torch.dtype) -> DynamicEmbDataType:
         return DynamicEmbDataType.Int64
     elif torch_dtype == torch.int32:
         return DynamicEmbDataType.Int32
-    elif torch_dtype == torch.uint32:
-        return DynamicEmbDataType.UInt32
     else:
         raise ValueError(f"Unsupported torch dtype: {torch_dtype}")
 
@@ -287,7 +283,7 @@ class _ContextOptions:
     """
 
     # Fixed:
-    score_type: torch.dtype = torch.uint32
+    score_type: torch.dtype = torch.int32
 
     # Inferred from the context.
     embedding_dtype: Optional[torch.dtype] = None

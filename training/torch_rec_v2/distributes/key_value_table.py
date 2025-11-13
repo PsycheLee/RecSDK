@@ -168,7 +168,7 @@ class KeyValueTable(
         if self._use_score:
             if scores is None:
                 scores = torch.empty(
-                    h_num_unique_keys, device=unique_keys.device, dtype=torch.uint32
+                    h_num_unique_keys, device=unique_keys.device, dtype=torch.int32
                 )
                 scores.fill_(self.score)
         else:
