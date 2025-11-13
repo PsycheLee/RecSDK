@@ -18,6 +18,7 @@
 import torch
 import torch.distributed as dist
 from torch import nn
+from copy import deepcopy
 from typing import Any, Dict, List, Optional, Tuple, Union, Iterator
 from collections import defaultdict, OrderedDict
 

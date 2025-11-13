@@ -217,6 +217,7 @@ class DynamicEmbRwSparseFeaturesDist(BaseSparseFeaturesDist[KeyedJaggedTensor]):
         device: Optional[torch.device] = None,
         is_sequence: bool = False,
         has_feature_processor: bool = False,
+        need_pos: bool = False,
         dist_type_per_feature: Dict[str, str] = None,
     ) -> None:
         super().__init__()
@@ -263,7 +264,7 @@ class DynamicEmbRwSparseFeaturesDist(BaseSparseFeaturesDist[KeyedJaggedTensor]):
         self._is_sequence = is_sequence
         self._has_feature_processor = has_feature_processor
         self.unbucketize_permute_tensor: Optional[torch.Tensor] = None
-
+        self._need_pos = need_pos
         self._dist_type_per_feature = dist_type_per_feature
 
     def forward(
@@ -375,14 +376,14 @@ class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
     ) -> BaseSparseFeaturesDist[KeyedJaggedTensor]:
         num_features = self._get_num_features()
         feature_hash_sizes = self._get_feature_hash_sizes()
-        return RwSparseFeaturesDist(
+        return DynamicEmbRwSparseFeaturesDist(
             pg=self._pg,
             num_features=num_features,
             feature_hash_sizes=feature_hash_sizes,
             device=device if device is not None else self._device,
             is_sequence=True,
             has_feature_processor=self._has_feature_processor,
-            need_pos=False,
+            need_pos = False,
             dist_type_per_feature=self._dist_type_per_feature,
         )
 
