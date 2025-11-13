@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -16,9 +16,7 @@ See the License for the specific language governing permissions and
 
 #include <cstdint>
 #include "register/op_def_registry.h"
-#include "matmul_check.h"
 #include "tiling_policy.h"
-using namespace MatmulTilingCheck;
 
 namespace HstuDenseForward {
 
@@ -33,7 +31,7 @@ ShapeRange::ShapeRange(int64_t lbound, int64_t ubound, int64_t mutiple, const ch
 bool ShapeRange::Check(int64_t val) const
 {
     OPS_CHECK((val < lbound || val > ubound || val % mutiple != 0),
-              OPS_LOG_E("", "%s must meet range[%lld %lld] and mutiple of [%lld]. but get value %lld\n", name, lbound,
+              OPS_LOG_E("%s must meet range[%lld %lld] and mutiple of [%lld]. but get value %lld\n", name, lbound,
                         ubound, mutiple, val),
               return false);
     return true;
@@ -97,7 +95,6 @@ ge::graphStatus TilingPolicy::TilingProcess(gert::TilingContext* context)
 
 bool TilingPolicy::TilingSaveToBuffer(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
-    OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return false);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
     return true;
@@ -119,7 +116,7 @@ bool TilingPolicy::GeneralShapeCheck(int64_t batchSize, int64_t seqLen, int64_t 
     static const ShapeRange SEQ_RANGE(1, 20480, 1, "seq size");
     static const ShapeRange BATCH_RANGE(1, MAX_BATCH_SIZE, 1, "batch size");
     static const ShapeRange DIM_RANGE(16, 512, 16, "dim size");
-    static const ShapeRange HEAD_RANGE(1, 16, 1, "head num");
+    static const ShapeRange HEAD_RANGE(1, 8, 1, "head num");
 
     if (!SEQ_RANGE.Check(seqLen)) {
         return false;
@@ -184,8 +181,8 @@ bool TilingPolicy::TilingWorkSpace(gert::TilingContext* context, optiling::HstuD
 {
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
-    OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return false);
-
+    OPS_CHECK_PTR_NULL(currentWorkspace, return false);
+    
     size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
     size_t coreNum = ascendPlatform.GetCoreNumAic();
 
@@ -194,8 +191,8 @@ bool TilingPolicy::TilingWorkSpace(gert::TilingContext* context, optiling::HstuD
 
     int64_t oneBlockMidTransElem = BLOCK_HEIGHT * tiling.get_dim() * TRANS_PIPE_NUM;
     int64_t oneCoreTransMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
-
-    int64_t workspaceSize = (oneCoreMidElem + oneCoreTransMidElem) * sizeof(float);
+    int64_t blockNumberSize = tiling.get_batchSize() * tiling.get_headNum() * sizeof(int64_t);
+    int64_t workspaceSize = (oneCoreMidElem + oneCoreTransMidElem) * sizeof(float) + blockNumberSize;
     currentWorkspace[0] = workspaceSize + systemWorkspacesSize;
     return true;
 }
@@ -205,7 +202,6 @@ bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext* context, optiling::H
     int64_t dim = tiling.get_dim();
 
     matmul_tiling::DataType dataType;
-    OPS_LOG_E_IF_NULL("query", context->GetInputTensor(INPUT_INDEX_T::Q_INDEX), return false);
     ge::DataType qTypeGe = context->GetInputTensor(INPUT_INDEX_T::Q_INDEX)->GetDataType();
     if (qTypeGe == ge::DataType::DT_FLOAT) {
         dataType = matmul_tiling::DataType::DT_FLOAT;

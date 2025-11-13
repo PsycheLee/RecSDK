@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -17,7 +17,7 @@ See the License for the specific language governing permissions and
 #ifndef TILING_POLICY_DEFINE_H
 #define TILING_POLICY_DEFINE_H
 
-#include "../../../common/ops_log.h"
+#include "ops_log.h"
 
 namespace HstuDenseForward {
 
@@ -62,6 +62,7 @@ namespace ATTR_INDEX_T {
     constexpr int IS_DELTA_QK_INDEX = 6;
     constexpr int ALPHA_INDEX = 7;
 }
+
 
 constexpr int NORMAL_TILING_KEY = 0;
 constexpr int JAGGED_TILING_KEY = 1;

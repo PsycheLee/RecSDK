@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -69,6 +69,7 @@ if [ "$ai_core" = "ai_core-Ascend310P3" ]; then
   cp -rf op_host/tiling_policy_normal_v200.cpp hstu_dense_forward/op_host/
 else
   cp -rf op_host/tiling_policy_jagged.cpp hstu_dense_forward/op_host/
+  cp -rf op_host/tiling_policy_paged.cpp hstu_dense_forward/op_host/
 fi
 
 #onnx适配层

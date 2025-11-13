@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -32,6 +32,7 @@ __aicore__ inline void InvokeHstuOpImpl(const HstuDenseForward::Args& args)
 
 #else
 #include "hstu_dense_forward_jagged_kernel.h"
+#include "hstu_paged_forward_kernel.h"
 #include "hstu_dense_forward_kernel.h"
 
 template <typename T>
@@ -84,6 +85,8 @@ extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<DTYPE_Q>>(args);
     } else if (TILING_KEY_IS(1)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<DTYPE_Q, DTYPE_SEQ_OFFSET_Q>>(args);
+    } else if (TILING_KEY_IS(2)) {
+        InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardPagedKernel<DTYPE_Q, DTYPE_SEQ_OFFSET_Q>>(args);
     }
 #endif
 }

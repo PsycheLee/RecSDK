@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -322,6 +322,7 @@ public:
             auto biasLtFp32 = biasLt.template ReinterpretCast<float>();
             Muls<float>(tmpLtFp32, tmpLtFp32, alpha, thisLen);
             Silu<float>(biasLtFp32, tmpLtFp32, thisLen);
+
             DoMaskOptional(inMaskLt, inMaskLtFp32, tmpLt, biasLtFp32, thisLen, needMask, scale);
 
             auto outLt = queOut.AllocTensor<qType>();
