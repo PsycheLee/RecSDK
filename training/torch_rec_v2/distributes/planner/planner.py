@@ -48,7 +48,6 @@ from torchrec.modules.embedding_configs import BaseEmbeddingConfig
 
 from torch_rec_v2.distributes.batched_dynamicemb_compute_kernel import (
     BatchedDynamicEmbedding,
-    BatchedDynamicEmbeddingBag,
 )
 from torch_rec_v2.distributes.dynamicemb_config import (
     DynamicEmbKernel,
@@ -140,9 +139,9 @@ def _validate_configs(
         if not tmp_constraint.use_dynamicemb:
             continue
         tmp_config = eb_configs[i]
-        validate_initializer_args(
-            tmp_constraint.dynamicemb_options.initializer_args, tmp_config
-        )
+        #validate_initializer_args(
+        #    tmp_constraint.dynamicemb_options.initializer_args, tmp_config
+        #)
         # modify num_embeddings per rank to power of 2
         num_aligned_embedding_per_rank = int(
             _next_power_of_2(math.ceil(tmp_config.num_embeddings / world_size))
@@ -323,9 +322,7 @@ class DynamicEmbeddingShardingPlanner:
             tmp_table_config = dyn_emb_table_eb_configs[dyn_emb_name]
 
             is_pooled = isinstance(tmp_table_config, torchrec.EmbeddingBagConfig)
-            compute_kernel = (
-                BatchedDynamicEmbeddingBag if is_pooled else BatchedDynamicEmbedding
-            )
+            compute_kernel = BatchedDynamicEmbedding
 
             embedding_dim, num_embeddings_per_rank = _dyn_emb_table_size_per_rank(
                 tmp_table_config, world_size

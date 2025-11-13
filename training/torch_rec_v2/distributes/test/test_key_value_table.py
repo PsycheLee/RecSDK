@@ -18,7 +18,6 @@
 import torch
 import unittest
 from unittest.mock import Mock, MagicMock
-import dynamicemb_extensions
 
 from torch_rec_v2.distributes.key_value_table import KeyValueTableFunction
 

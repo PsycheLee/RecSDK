@@ -18,7 +18,7 @@
 import torch
 import torch.distributed as dist
 from torch import nn
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union, Iterator
 from collections import defaultdict, OrderedDict
 
 from torchrec.distributed.embedding_types import (
@@ -42,13 +42,14 @@ from torch_rec_v2.distributes.dynamicemb_config import (
     DynamicEmbTableOptions,
     get_optimizer_state_dim,
 )
-from torch_rec_v2.distributes.batched_dynamicemb_tables import (
+from torch_rec_v2.distributes.batched_dynamicemb_table import (
     BatchedDynamicEmbeddingTablesV2
 )
 from torch_rec_v2.distributes.optimizers import (
     convert_optimizer_type,
     string_to_opt_type,
 )
+from torch_rec_v2.distributes.dynamicemb_extensions import OptimizerType
 
 def get_state_dict(
     embedding_tables: List[ShardedEmbeddingTable],

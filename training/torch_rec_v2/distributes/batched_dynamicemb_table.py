@@ -25,7 +25,7 @@ import torch_npu
 from torch import Tensor, nn
 
 from itertools import accumulate
-from dynamicemb_extensions import (
+from torch_rec_v2.distributes.dynamicemb_extensions import (
     device_timestamp,
     UniqueOp,
     OptimizerType,

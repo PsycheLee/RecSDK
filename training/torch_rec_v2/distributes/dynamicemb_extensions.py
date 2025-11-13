@@ -3,7 +3,11 @@ import torch
 import torch_npu
 import threading
 from typing import Optional, List, Tuple, Dict
+import time
 
+
+def device_timestamp() -> int:
+    return int(time.perf_counter() * 1e9)
 
 class CurandStateContext:
     """

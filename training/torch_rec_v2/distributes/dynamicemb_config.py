@@ -30,6 +30,8 @@ from torch_rec_v2.distributes.types import Storage
 
 DEFAULT_INDEX_TYPE = torch.int64
 
+DynamicEmbKernel = "DynamicEmb"
+
 DTYPE_NUM_BYTES: Dict[torch.dtype, int] = {
     torch.float32: 4,
     torch.float16: 2,
