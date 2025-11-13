@@ -203,15 +203,17 @@ private:
 
     __aicore__ inline void GenContextMask(LocalTensor<float>& inMaskLt, int64_t line, int64_t height, int64_t width)
     {
+        if (line >= numContext) {
+            return
+        }
         int cmaskWidth = (kSeqLen - numTarget);
         int validWidth = cmaskWidth - kSeqId * blockHeight;
         if (validWidth > blockHeight) {
             validWidth = blockHeight;
         }
-        for (int i = 0; i < height; i++) {
-            if ((line + i) >= numContext) {
-                break;
-            }
+        int heightLeft = numContext - line;
+        int validHeight = (height > heightLeft) ? heightLeft : height;
+        for (int i = 0; i < validHeight; i++) {
             Duplicate<float>(inMaskLt[i * width], value, validWidth);
         }
     }

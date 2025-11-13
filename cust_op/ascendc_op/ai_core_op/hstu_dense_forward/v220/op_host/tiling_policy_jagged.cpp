@@ -1,4 +1,4 @@
-/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -40,11 +40,11 @@ REGISTER_POLICY(LAYOUT_TYPE::JAGGED, std::make_shared<TilingPolicyJagged>());
 bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     int64_t batchSize;
-    int64_t seqLensQ;
+    int64_t seqlenBatchSumQ;
     int64_t headNumQ;
     int64_t headDimQ;
     int64_t maxSeqLensQ;
-    int64_t seqLensK;
+    int64_t seqlenBatchSumK;
     int64_t headNumK;
     int64_t headDimK;
     int64_t maxSeqLensK;
@@ -63,12 +63,12 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
               OPS_LOG_E("", "Jagged QKV should have 3 dimensions, but get %d", qShape.GetDimNum()), return false);
 
     // Q: [bs, n, d]
-    seqLensQ = qShape.GetDim(0);
+    seqlenBatchSumQ = qShape.GetDim(0);
     headNumQ = qShape.GetDim(1);
     headDimQ = qShape.GetDim(2);
     maxSeqLensQ = tiling.get_maxSeqLenq();
     // K: [bs, n, d]
-    seqLensK = kShape.GetDim(0);
+    seqlenBatchSumK = kShape.GetDim(0);
     headNumK = kShape.GetDim(1);
     headDimK = kShape.GetDim(2);
     maxSeqLensK = tiling.get_maxSeqLenk();
@@ -79,7 +79,7 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
     tiling.set_seqLen(maxSeqLensQ);
 
     OPS_CHECK(kShape != vShape, OPS_LOG_E("", "K, V shape mismatch"), return false);
-    OPS_CHECK(seqLensQ > seqLensK, OPS_LOG_E("", "Q, K, V seqlen mismatch"), return false);
+    OPS_CHECK(seqlenBatchSumQ > seqlenBatchSumK, OPS_LOG_E("", "Q, K, V seqlen mismatch"), return false);
     OPS_CHECK(headNumQ != headNumK, OPS_LOG_E("", "Q, K, V headNum Shape Check failed"), return false);
     OPS_CHECK(headDimQ != headDimK, OPS_LOG_E("", "Q, K, V headDIM Shape Check failed"), return false);
     OPS_CHECK(!GeneralShapeCheck(batchSize, maxSeqLensQ, headNumQ, headDimQ),

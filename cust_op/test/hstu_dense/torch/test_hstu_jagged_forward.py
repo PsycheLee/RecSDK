@@ -28,8 +28,9 @@ def jagged_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enable
     int_type = qkv_shape_info.int_type
     batch_size = qkv_shape_info.batch_size
     max_num_context, max_num_target = mask_info.max_num_context, mask_info.max_num_target
-    num_context = torch.randint(0, max_num_context + 1, (batch_size,), dtype=int_type)
-    num_target = torch.randint(0, max_num_target + 1, (batch_size,), dtype=int_type)
+    min_num_context, min_num_target = mask_info.max_num_context, mask_info.max_num_target
+    num_context = torch.randint(min_num_context, max_num_context + 1, (batch_size,), dtype=int_type)
+    num_target = torch.randint(min_num_target, max_num_target + 1, (batch_size,), dtype=int_type)
 
     float_type = qkv_shape_info.float_type
     min_seq_len, max_seq_len = qkv_shape_info.min_seq_len, qkv_shape_info.max_seq_len
@@ -187,6 +188,30 @@ class TestHstuJaggedDemo:
                                 max_num_target=max_num_target,
                                 target_group_size=target_group_size)
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale)
+
+    @pytest.mark.parametrize("target_group_size, max_num_context, max_num_target", [
+        (0, 0, 0),
+        (1, 255, 30),
+        (1, 256, 30),
+        (1, 257, 30),
+        (3, 20, 511),
+        (3, 20, 512),
+        (3, 20, 513),
+    ])
+    def test_hstu_jagged_forward_mask(self, target_group_size, max_num_context, max_num_target):
+        qkv_shape_info = QKVShapeInfo(float_type=torch.float16,
+                                      int_type=torch.int64,
+                                      batch_size=1,
+                                      max_seq_len=16,
+                                      num_heads=1,
+                                      attention_dim=16)
+        mask_info = MaskGenInfo(mask_type=MaskType.TRIL,
+                                max_num_context=max_num_context,
+                                min_num_context=max_num_context,
+                                max_num_target=max_num_target,
+                                min_num_target=max_num_target,
+                                target_group_size=target_group_size)
+        self.execute(qkv_shape_info, mask_info, False, 0)
 
     @pytest.mark.parametrize("batch_size", [1, 2])
     @pytest.mark.parametrize("head_num", [1, 7, 16])
