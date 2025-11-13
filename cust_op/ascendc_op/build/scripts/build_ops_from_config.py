@@ -113,7 +113,7 @@ def build_op(task: BuildOpTask):
 
     original_run_script = _patch_msopgen_find(run_script, task.build_sub_dir or "")
     try:
-        subprocess.run(run_args, cwd=str(task.op_dir), check=True)
+        subprocess.run(run_args, cwd=str(task.op_dir), check=True, shell=False)
     finally:
         if original_run_script:
             run_script.write_text(original_run_script, encoding="utf-8")
@@ -142,6 +142,7 @@ def build_from_config(args: Args):
 
     build_maps = load_config(config_path)
     all_ops_cache = list_all_ops(ops_root)
+    allowed_ops = set(all_ops_cache)
 
     for build_cfg in build_maps:
         ai_core = build_cfg.get("ai_core")
@@ -160,6 +161,9 @@ def build_from_config(args: Args):
             continue
 
         for op_name in op_list:
+            # 确保算子在已知路径下
+            if op_name not in allowed_ops:
+                raise ValueError(f"[ERROR] Op '{op_name}' is not a valid directory under {ops_root}")
             op_dir = ops_root / op_name
             if not op_dir.exists():
                 raise RuntimeError(f"[ERROR] Op directory {op_dir} not found, skipping.")
@@ -167,12 +171,9 @@ def build_from_config(args: Args):
             try:
                 build_op(
                     BuildOpTask(
-                        op_dir=op_dir,
-                        op_name=op_name,
-                        ai_core=ai_core,
-                        build_sub_dir=build_sub_dir,
-                        run_suffix=suffix,
-                        dest_dir=output_dir,
+                        op_dir=op_dir, op_name=op_name,
+                        ai_core=ai_core, build_sub_dir=build_sub_dir,
+                        run_suffix=suffix, dest_dir=output_dir,
                     )
                 )
             except subprocess.CalledProcessError as exc:
