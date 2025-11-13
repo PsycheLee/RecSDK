@@ -131,9 +131,80 @@ class EvictStrategy(enum.Enum):
     KCustomized = "KCustomized"
 
 
+def prefix_sum(length: int, array: torch.Tensor, pre_sum: torch.Tensor) -> None:
+    """计算前缀和，pre_sum长度为length+1，pre_sum[0]=0"""
+    pre_sum[0] = 0
+    for i in range(length):
+        pre_sum[i + 1] = array[i] + pre_sum[i]
+
+# 对应C++的ComputeNewLengths函数
+def compute_new_lengths(
+    offsets_data: torch.Tensor,
+    indices_data: torch.Tensor,
+    new_lengths_data: torch.Tensor,
+    num_features: int,
+    batch_size: int,
+    my_size: int,
+    lengths_size: int,
+) -> None:
+    """统计每个（特征+桶）组合的元素数量，填充new_lengths_data"""
+    new_lengths_data.zero_()  # 初始化置零
+    block_size = my_size
+
+    for feature_idx in range(num_features):
+        for batch_idx in range(batch_size):
+            linear_index = feature_idx * batch_size + batch_idx
+            start = offsets_data[linear_index].item()
+            end = offsets_data[linear_index + 1].item()
+
+            # 遍历当前特征+批次的所有索引
+            for i in range(start, end):
+                idx = indices_data[i].item()
+                bucket = idx % block_size  # 计算桶ID
+                # 更新对应位置的计数
+                new_lengths_data[bucket * lengths_size + linear_index] += 1
+
+# 对应C++的FillNewIndices函数
+def fill_new_indices(
+    offsets_data: torch.Tensor,
+    indices_data: torch.Tensor,
+    new_offsets_data: torch.Tensor,
+    new_indices_data: torch.Tensor,
+    unbucketize_permute_data: Optional[torch.Tensor],
+    num_features: int,
+    batch_size: int,
+    my_size: int,
+    lengths_size: int,
+) -> None:
+    """填充分桶后的索引和置换映射"""
+    block_size = my_size
+    # 复制new_offsets_data作为写入位置指针（避免修改原始偏移量）
+    write_pos = new_offsets_data.clone()
+
+    for feature_idx in range(num_features):
+        for batch_idx in range(batch_size):
+            linear_index = feature_idx * batch_size + batch_idx
+            start = offsets_data[linear_index].item()
+            end = offsets_data[linear_index + 1].item()
+
+            for i in range(start, end):
+                idx = indices_data[i].item()
+                bucket = idx % block_size
+                pos_idx = bucket * lengths_size + linear_index
+                pos = write_pos[pos_idx].item()
+
+                # 填充新索引
+                new_indices_data[pos] = idx
+                # 填充置换映射（Sequence模式）
+                if unbucketize_permute_data is not None:
+                    unbucketize_permute_data[i] = pos
+
+                # 更新写入位置
+                write_pos[pos_idx] += 1
+
 def mock_block_bucketize_sparse_features(
         lengths: torch.Tensor,
-        values: torch.Tensor,
+        indices: torch.Tensor,
         block_sizes: torch.Tensor,
         my_size: int,
         dist_type_per_feature: Optional[torch.Tensor] = None,
@@ -144,123 +215,78 @@ def mock_block_bucketize_sparse_features(
         bucketize_pos: bool = False,
         sequence: bool = False,
 ) -> Tuple[torch.Tensor, ...]:
-    """
-    用Python模拟FBGEMM的block_bucketize_sparse_features函数的核心功能。
+    print("###lengths",lengths)
+    print("###indices", indices)
+    print("###block_sizes", block_sizes)
+    print("###my_size", my_size)
 
-    注意: 此实现为教学目的，不保证性能和所有边缘情况的处理。
-    它忽略了 batch_size_per_feature, max_B, block_bucketize_pos 等复杂参数。
+    lengths_size = lengths.numel()
+    num_features = block_sizes.numel()
+    unbucketize_permute = None,
+    if num_features == 0:
+        return lengths, indices, weights, None, unbucketize_permute
+    batch_size = lengths_size // num_features  # 每个特征的批次大小
+    print("###lengths_size", lengths_size)
+    print("###num_features",num_features)
+    print("###batch_size",batch_size)
+    # 校验长度匹配
+    offsets = torch.empty(lengths_size + 1, dtype=lengths.dtype, device=lengths.device)
+    prefix_sum(lengths_size, lengths, offsets)
+    print("###offsets",offsets)
+    assert offsets[-1].item() == indices.numel(), "Offset validation failed: offsets[-1] != indices.numel()"
 
-    Args:
-        lengths: 每个样本的特征长度张量，形状为 [total_samples]
-        values: 特征值张量，形状为 [total_values]
-        block_sizes: 每个特征的分块大小，形状为 [num_features]
-        my_size: 每个块内的桶数量 (num_buckets_per_block)
-        dist_type_per_feature: 每个特征的分布类型 (0: continuous, 1: roundrobin)
-        weights: 特征权重 (可选)
-        bucketize_pos: 是否返回分桶后的位置信息 (未实现)
-        sequence: 是否返回原始值到分桶值的映射 (permute)
+    # 初始化输出张量
+    new_lengths_size = lengths_size * my_size  # 每个特征×每个桶对应一个长度
+    print("###new_lengths_size",new_lengths_size)
+    new_lengths = torch.zeros(new_lengths_size, dtype=lengths.dtype, device=lengths.device)
+    new_indices = torch.empty(indices.numel(), dtype=indices.dtype, device=indices.device)  # 预分配最大长度
 
-    Returns:
-        一个包含以下元素的元组:
-        - bucketized_lengths: 分桶后的长度张量
-        - bucketized_indices: 分桶后的特征索引
-        - bucketized_weights: 分桶后的权重 (如果提供)
-        - pos: 未实现，始终为None
-        - unbucketize_permute: 原始值到分桶值的映射 (如果 sequence=True)
-    """
-    if my_size <= 0:
-        raise ValueError("my_size (number of buckets per block) must be positive.")
+    # 可选参数处理
+    unbucketize_permute_data = unbucketize_permute
+    if sequence and unbucketize_permute_data is None:
+        unbucketize_permute_data = torch.empty(indices.numel(), dtype=torch.long, device=indices.device)
+    new_pos = torch.empty(indices.numel(), dtype=torch.long, device=indices.device) if bucketize_pos else None
+    new_weights = weights.clone() if weights is not None else None  # 权重暂不处理分桶（可按需扩展）
 
-    if dist_type_per_feature is None:
-        # 默认使用连续分布
-        dist_type_per_feature = torch.zeros(block_sizes.numel(), dtype=torch.int32, device=lengths.device)
+    # 步骤1：计算新长度（每个特征+桶的元素数量）
+    compute_new_lengths(
+        offsets_data=offsets,
+        indices_data=indices,
+        new_lengths_data=new_lengths,
+        num_features=num_features,
+        batch_size=batch_size,
+        my_size=my_size,
+        lengths_size=lengths_size,
+    )
+    print("###new_lengths_data",new_lengths)
+    print("###num_features",num_features)
 
-    # 1. 解析输入，将values按样本拆分
-    # torch.split会返回一个张量列表，每个张量对应一个样本的特征
-    samples_values = torch.split(values, lengths.tolist())
-    total_samples = len(samples_values)
+    # 步骤2：计算新偏移量
+    new_offsets = torch.empty(new_lengths_size + 1, dtype=lengths.dtype, device=lengths.device)
+    prefix_sum(new_lengths_size, new_lengths, new_offsets)
+    print("###new_offsets",new_offsets)
+    # 步骤3：填充新索引和置换映射
+    fill_new_indices(
+        offsets_data=offsets,
+        indices_data=indices,
+        new_offsets_data=new_offsets,
+        new_indices_data=new_indices,
+        unbucketize_permute_data=unbucketize_permute_data,
+        num_features=num_features,
+        batch_size=batch_size,
+        my_size=my_size,
+        lengths_size=lengths_size,
+    )
+    print("###unbucketize_permute_data", unbucketize_permute_data)
+    # 整理返回值
+    return (
+        new_lengths,
+        new_indices,
+        new_weights,
+        new_pos,
+        unbucketize_permute_data
+    )
 
-    # 准备存储结果的列表
-    bucketized_indices_list: List[torch.Tensor] = []
-    bucketized_weights_list: List[torch.Tensor] = [] if weights is not None else None
-    unbucketize_permute_list: List[int] = [] if sequence else None
-
-    # 如果提供了权重，也按样本拆分
-    samples_weights = torch.split(weights, lengths.tolist()) if weights is not None else [None] * total_samples
-
-    # 2. 遍历每个样本进行处理
-    for sample_idx in range(total_samples):
-        sample_vals = samples_values[sample_idx]
-        sample_wts = samples_weights[sample_idx]
-
-        if sample_vals.numel() == 0:
-            bucketized_indices_list.append(torch.tensor([], dtype=torch.long, device=values.device))
-            if bucketized_weights_list is not None:
-                bucketized_weights_list.append(torch.tensor([], dtype=weights.dtype, device=weights.device))
-            continue
-
-        # 确定每个特征值属于哪个原始特征 (这是一个关键假设！)
-        # 我们假设 values 中的ID是连续的，例如 [0, 1, 2, ..., F-1]
-        # 这是一个简化，实际场景可能更复杂
-        original_feature_ids = sample_vals
-
-        # 获取每个原始特征对应的块大小和分布类型
-        # 使用torch.index_select进行批量查找
-        feature_block_sizes = torch.index_select(block_sizes, 0, original_feature_ids)
-        feature_dist_types = torch.index_select(dist_type_per_feature, 0, original_feature_ids)
-
-        # 3. 计算块ID (block_id) 和块内偏移 (in_block_offset)
-        block_ids = original_feature_ids // feature_block_sizes
-        in_block_offsets = original_feature_ids % feature_block_sizes
-
-        # 4. 计算桶ID (bucket_id)
-        # 根据分布类型使用不同的策略
-        bucket_ids = torch.empty_like(in_block_offsets, dtype=torch.long)
-
-        # 连续分布: offset % my_size
-        cont_mask = feature_dist_types == 0
-        bucket_ids[cont_mask] = in_block_offsets[cont_mask] % my_size
-
-        # 轮询分布: hash(offset) % my_size
-        # 使用一个简单的哈希函数模拟
-        rr_mask = feature_dist_types == 1
-        # 为了让结果可复现，我们使用一个固定的种子和简单的哈希
-        # 注意：这只是一个示例哈希，不是加密安全的
-        hashed_offsets = (in_block_offsets[rr_mask] * 1103515245 + 12345) % (1 << 31)
-        bucket_ids[rr_mask] = hashed_offsets % my_size
-
-        # 5. 计算最终的分桶索引
-        # 公式: final_index = block_id * my_size + bucket_id
-        final_indices = block_ids * my_size + bucket_ids
-
-        bucketized_indices_list.append(final_indices)
-
-        if bucketized_weights_list is not None and sample_wts is not None:
-            bucketized_weights_list.append(sample_wts)
-
-        if sequence and unbucketize_permute_list is not None:
-            # 记录原始值在新列表中的位置
-            # 对于这个样本，它的原始值将占据 bucketized_indices 的最后 N 个位置
-            start_idx = len(unbucketize_permute_list)
-            unbucketize_permute_list.extend(range(start_idx, start_idx + len(sample_vals)))
-
-    # 6. 聚合所有结果
-    bucketized_indices = torch.cat(bucketized_indices_list)
-    bucketized_lengths = torch.tensor([len(t) for t in bucketized_indices_list], dtype=lengths.dtype,
-                                      device=lengths.device)
-
-    bucketized_weights = None
-    if bucketized_weights_list is not None:
-        bucketized_weights = torch.cat(bucketized_weights_list)
-
-    unbucketize_permute = None
-    if sequence and unbucketize_permute_list is not None:
-        unbucketize_permute = torch.tensor(unbucketize_permute_list, dtype=torch.long, device=values.device)
-
-    # bucketize_pos 未在这个模拟中实现
-    pos = None
-
-    return (bucketized_lengths, bucketized_indices, bucketized_weights, pos, unbucketize_permute)
 
 def block_bucketize_sparse_features(
     lengths: torch.Tensor,
