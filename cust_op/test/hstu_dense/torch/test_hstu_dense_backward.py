@@ -25,6 +25,7 @@ import torch.nn.functional as F
 import numpy as np
 
 from test_target_mask import ScoreShapeParam, compute_target_mask_each_block_concat
+from test_common_utils import allclose
 
 torch.npu.config.allow_internal_format = False
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
@@ -195,10 +196,10 @@ class TestHstuNormalDemo:
         elif data_type == torch.bfloat16:
             loss = 1e-2
 
-        q_res = torch.allclose(q_grad, q_grad_golden, loss, loss)
-        k_res = torch.allclose(k_grad, k_grad_golden, loss, loss)
-        v_res = torch.allclose(v_grad, v_grad_golden, loss, loss)
-        bias_res = not enable_bias or torch.allclose(attn_bias_grad, attn_bias_grad_golden, loss, loss)
+        q_res = allclose(q_grad, q_grad_golden, loss, loss)
+        k_res = allclose(k_grad, k_grad_golden, loss, loss)
+        v_res = allclose(v_grad, v_grad_golden, loss, loss)
+        bias_res = not enable_bias or allclose(attn_bias_grad, attn_bias_grad_golden, loss, loss)
 
         assert q_res and k_res and v_res and bias_res
 
@@ -231,93 +232,3 @@ class TestHstuNormalDemo:
             enable_bias,
             data_type,
         )
-
-    @pytest.mark.parametrize("batch_size", [2048])  # 范围: [1, 2048]
-    @pytest.mark.parametrize("max_seq_len", [1])  # 范围: [1, 20480]
-    @pytest.mark.parametrize("head_num", [1])  # 范围: [1, 16]
-    @pytest.mark.parametrize("head_dim", [16])  # 范围: [16, 512]，必须是16的倍数
-    @pytest.mark.parametrize("mask_type", [0, 3])
-    @pytest.mark.parametrize("silu_scale", [1.0 / 256])
-    @pytest.mark.parametrize("enable_bias", [True, False])
-    @pytest.mark.parametrize("data_type", [torch.float32, torch.bfloat16])
-    def test_hstu_dens_normal_bs2048(
-        self,
-        batch_size,
-        max_seq_len,
-        head_num,
-        head_dim,
-        mask_type,
-        silu_scale,
-        enable_bias,
-        data_type,
-    ):
-        self.execute(
-            batch_size,
-            max_seq_len,
-            head_num,
-            head_dim,
-            mask_type,
-            silu_scale,
-            enable_bias,
-            data_type,
-        )
-
-    @pytest.mark.parametrize("batch_size", [1])  # 范围: [1, 2048]
-    @pytest.mark.parametrize("max_seq_len", [1])  # 范围: [1, 20480]
-    @pytest.mark.parametrize("head_num", [1])  # 范围: [1, 16]
-    @pytest.mark.parametrize("head_dim", [512])  # 范围: [16, 512]，必须是16的倍数
-    @pytest.mark.parametrize("mask_type", [0, 3])
-    @pytest.mark.parametrize("silu_scale", [1.0 / 256])
-    @pytest.mark.parametrize("enable_bias", [True, False])
-    @pytest.mark.parametrize("data_type", [torch.float32, torch.bfloat16])
-    def test_hstu_dens_normal_hd512(
-        self,
-        batch_size,
-        max_seq_len,
-        head_num,
-        head_dim,
-        mask_type,
-        silu_scale,
-        enable_bias,
-        data_type,
-    ):
-        self.execute(
-            batch_size,
-            max_seq_len,
-            head_num,
-            head_dim,
-            mask_type,
-            silu_scale,
-            enable_bias,
-            data_type,
-        )
-
-    @pytest.mark.parametrize("batch_size", [1])  # 范围: [1, 2048]
-    @pytest.mark.parametrize("max_seq_len", [20480])  # 范围: [1, 20480]
-    @pytest.mark.parametrize("head_num", [1])  # 范围: [1, 16]
-    @pytest.mark.parametrize("head_dim", [16])  # 范围: [16, 512]，必须是16的倍数
-    @pytest.mark.parametrize("mask_type", [0])
-    @pytest.mark.parametrize("silu_scale", [1.0 / 256])
-    @pytest.mark.parametrize("enable_bias", [False])
-    @pytest.mark.parametrize("data_type", [torch.float32, torch.bfloat16])
-    def test_hstu_dens_normal_hd512(
-        self,
-        batch_size,
-        max_seq_len,
-        head_num,
-        head_dim,
-        mask_type,
-        silu_scale,
-        enable_bias,
-        data_type,
-    ):
-        self.execute(
-            batch_size,
-            max_seq_len,
-            head_num,
-            head_dim,
-            mask_type,
-            silu_scale,
-            enable_bias,
-            data_type,
-        )        

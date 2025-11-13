@@ -110,16 +110,8 @@ def process_one_block_of_target_mask(
     )
     if col_on_score_range[1] <= param.num_history:
         return
-    mask_start_in_block = (
-        0
-        if col_on_score_range[0] > param.num_history
-        else param.num_history - col_on_score_range[0]
-    )
-    mask_col_start_in_score = (
-        col_on_score_range[0]
-        if col_on_score_range[0] > param.num_history
-        else param.num_history
-    )
+    mask_start_in_block = max(0, param.num_history - col_on_score_range[0])
+    mask_col_start_in_score = max(col_on_score_range[0], param.num_history)
 
     for row_id_on_block in range(block_param.block_h):
         row_on_score = row_id_on_block + block_param.block_id_q * block_param.block_h

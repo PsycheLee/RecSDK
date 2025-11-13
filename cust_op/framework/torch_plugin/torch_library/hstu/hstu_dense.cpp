@@ -84,17 +84,12 @@ at::Tensor hstu_dense_forward_impl_npu(
 }
 
 std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_impl_npu(
-    const at::Tensor& grad,
-    const at::Tensor& q,
-    const at::Tensor& k,
-    const at::Tensor& v,
-    const c10::optional<at::Tensor> mask,
-    const c10::optional<at::Tensor> attnBias,
-    const int64_t maskType,
-    const int64_t maxSeqLen,
-    const double siluScale)
+    const at::Tensor& grad, const at::Tensor& q, const at::Tensor& k, const at::Tensor& v,
+    const c10::optional<at::Tensor> mask, const c10::optional<at::Tensor> attnBias, const int64_t maskType,
+    const int64_t maxSeqLen, const double siluScale)
 {
     constexpr int dim = 4;
+
     TORCH_CHECK(grad.dim() == dim, "The grad should be 4D in normal layout");
     TORCH_CHECK(q.dim() == dim, "The q should be 4D in normal layout");
     TORCH_CHECK(k.dim() == dim, "The k should be 4D in normal layout");
@@ -104,10 +99,23 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     TORCH_CHECK(q.sizes() == v.sizes(), "Q and V batch size check failed");
     TORCH_CHECK(q.sizes() == grad.sizes(), "Q and grad batch size check failed");
 
-    uint32_t batchSize = grad.size(0); // 0 means index 0
-    uint32_t seqLen = grad.size(1); // 1 means index 1
-    uint32_t headNum = grad.size(2); // 2 means index 2
-    uint32_t headDim = grad.size(3); // 3 means index 3
+    TORCH_CHECK(
+        grad.scalar_type() == at::kHalf || grad.scalar_type() == at::kFloat || grad.scalar_type() == at::kBFloat16,
+        "float16, float32 or bfloat16 tensor expected but got a tensor with dtype: ", grad.scalar_type());
+    TORCH_CHECK(grad.scalar_type() == q.scalar_type(),
+                "grad dtype should be the same as q dtype, but got grad: ", grad.scalar_type(),
+                " and q: ", q.scalar_type());
+    TORCH_CHECK(grad.scalar_type() == k.scalar_type(),
+                "grad dtype should be the same as k dtype, but got grad: ", grad.scalar_type(),
+                " and k: ", k.scalar_type());
+    TORCH_CHECK(grad.scalar_type() == v.scalar_type(),
+                "grad dtype should be the same as v dtype, but got grad: ", grad.scalar_type(),
+                " and v: ", v.scalar_type());
+
+    uint32_t batchSize = grad.size(0);  // 0 means index 0
+    uint32_t seqLen = grad.size(1);     // 1 means index 1
+    uint32_t headNum = grad.size(2);    // 2 means index 2
+    uint32_t headDim = grad.size(3);    // 3 means index 3
 
     ShapeRange batchSizeRange(MIN_BATCH_SIZE, MAX_BATCH_SIZE, MUTIPLE_BATCH_SIZE_TIMES, "batchSize");
     ShapeRange seqLenRange(MIN_SEQ_LEN, MAX_SEQ_LEN, MUTIPLE_SEQ_LEN_TIMES, "seqLen");
@@ -121,7 +129,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     TORCH_CHECK(MaxSeqLenCheck(maxSeqLen), "maxSeqLen check failed");
 
     TORCH_CHECK(MaskCheck(maskType, mask.has_value()), "maskType check failed");
-    
+
     if (maskType == MASK_TYPE_CUSTOM) {
         TORCH_CHECK(mask.has_value(), "mask is required when maskType is MASK_TYPE_CUSTOM");
         TORCH_CHECK(mask.value().dim() == CONST_4, "The mask should be 4D in normal layout");
@@ -129,14 +137,21 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
         TORCH_CHECK(mask.value().size(1) == headNum, "The mask seqLen should be equal to the grad seqLen");
         TORCH_CHECK(mask.value().size(2) == seqLen, "The mask headNum should be equal to the grad headNum");
         TORCH_CHECK(mask.value().size(3) == seqLen, "The mask seqLen should be equal to the grad seqLen");
+        TORCH_CHECK(mask.value().scalar_type() == grad.scalar_type(),
+                    "mask dtype should be the same as grad dtype, but got mask: ", mask.value().scalar_type(),
+                    " and grad: ", grad.scalar_type());
     }
 
     if (attnBias.has_value()) {
         TORCH_CHECK(attnBias.value().dim() == CONST_4, "The attnBias should be 4D in normal layout");
-        TORCH_CHECK(attnBias.value().size(0) == batchSize, "The attnBias batch size should be equal to the grad batch size");
+        TORCH_CHECK(attnBias.value().size(0) == batchSize,
+                    "The attnBias batch size should be equal to the grad batch size");
         TORCH_CHECK(attnBias.value().size(1) == headNum, "The attnBias seqLen should be equal to the grad seqLen");
         TORCH_CHECK(attnBias.value().size(2) == seqLen, "The attnBias headNum should be equal to the grad headNum");
         TORCH_CHECK(attnBias.value().size(3) == seqLen, "The attnBias seqLen should be equal to the grad seqLen");
+        TORCH_CHECK(attnBias.value().scalar_type() == grad.scalar_type(),
+                    "attnBias dtype should be the same as grad dtype, but got attnBias: ",
+                    attnBias.value().scalar_type(), " and grad: ", grad.scalar_type());
     }
 
     auto acAttnBias = attnBias.value_or(at::Tensor());
@@ -148,7 +163,6 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     auto denseV = v.contiguous();
     auto denseAttnBias = acAttnBias.contiguous();
     auto denseMask = acMask.contiguous();
-
 
     TORCH_CHECK(seqLen >= MIN_SEQ_LEN && seqLen <= MAX_SEQ_LEN, "seqLen expect in [1, 20480], but value is ", seqLen);
     TORCH_CHECK(seqLen == maxSeqLen, "seqLen must be equal to maxSeqLen");
@@ -173,27 +187,10 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     auto _acTargetGroupSize = int();
     double realAlpha = 1.0;
 
-    const char *layout = "normal";
-    EXEC_NPU_CMD(aclnnHstuDenseBackward,
-                 denseGrad,
-                 denseQ,
-                 denseK,
-                 denseV,
-                 denseMask,
-                 denseAttnBias,
-                 _acSeqOffset,
-                 _denseNumContext,
-                 _denseNumTarget,
-                 layout,
-                 maskType,
-                 maxSeqLen,
-                 realSiluScale,
-                 _acTargetGroupSize,
-                 realAlpha,
-                 qGradOutput,
-                 kGradOutput,
-                 vGradOutput,
-                 attnBiasGradOutput);
+    const char* layout = "normal";
+    EXEC_NPU_CMD(aclnnHstuDenseBackward, denseGrad, denseQ, denseK, denseV, denseMask, denseAttnBias, _acSeqOffset,
+                 _denseNumContext, _denseNumTarget, layout, maskType, maxSeqLen, realSiluScale, _acTargetGroupSize,
+                 realAlpha, qGradOutput, kGradOutput, vGradOutput, attnBiasGradOutput);
 
     return std::make_tuple(qGradOutput, kGradOutput, vGradOutput, attnBiasGradOutput);
 }

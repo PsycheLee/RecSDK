@@ -14,7 +14,6 @@ See the License for the specific language governing permissions and
 ==============================================================================*/
 
 
-
 #ifndef HSTU_DENSE_BACKWARD_KERNEL_COMMON_H
 #define HSTU_DENSE_BACKWARD_KERNEL_COMMON_H
 

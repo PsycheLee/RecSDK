@@ -103,29 +103,33 @@ at::Tensor hstu_jagged_forward_impl_npu(
 }
 
 std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_impl_npu(
-    const at::Tensor& grad,
-    const at::Tensor& q,
-    const at::Tensor& k,
-    const at::Tensor& v,
-    const c10::optional<at::Tensor> mask,
-    const c10::optional<at::Tensor> attnBias,
-    const int64_t maskType,
-    const int64_t maxSeqLen,
-    const double siluScale,
-    const at::Tensor& seqOffset,
-    const c10::optional<at::Tensor>& numContext,
-    const c10::optional<at::Tensor>& numTarget,
-    const c10::optional<int64_t>& targetGroupSize,
-    const c10::optional<double>& alpha)
+    const at::Tensor& grad, const at::Tensor& q, const at::Tensor& k, const at::Tensor& v,
+    const c10::optional<at::Tensor> mask, const c10::optional<at::Tensor> attnBias, const int64_t maskType,
+    const int64_t maxSeqLen, const double siluScale, const at::Tensor& seqOffset,
+    const c10::optional<at::Tensor>& numContext, const c10::optional<at::Tensor>& numTarget,
+    const c10::optional<int64_t>& targetGroupSize, const c10::optional<double>& alpha)
 {
     TORCH_CHECK(grad.dim() == CONST_3, "The grad should be 3D in jagged layout");
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
     TORCH_CHECK(k.dim() == CONST_3, "The k should be 3D in jagged layout");
-    TORCH_CHECK(v.dim() == CONST_3, "The v should be 3D in jagged layout"); 
+    TORCH_CHECK(v.dim() == CONST_3, "The v should be 3D in jagged layout");
 
     TORCH_CHECK(q.sizes() == k.sizes(), "Q and K batch size check failed");
     TORCH_CHECK(q.sizes() == v.sizes(), "Q and V batch size check failed");
     TORCH_CHECK(q.sizes() == grad.sizes(), "Q and grad batch size check failed");
+
+    TORCH_CHECK(
+        grad.scalar_type() == at::kHalf || grad.scalar_type() == at::kFloat || grad.scalar_type() == at::kBFloat16,
+        "float16, float32 or bfloat16 tensor expected but got a tensor with dtype: ", grad.scalar_type());
+    TORCH_CHECK(grad.scalar_type() == q.scalar_type(),
+                "grad dtype should be the same as q dtype, but got grad: ", grad.scalar_type(),
+                " and q: ", q.scalar_type());
+    TORCH_CHECK(grad.scalar_type() == k.scalar_type(),
+                "grad dtype should be the same as k dtype, but got grad: ", grad.scalar_type(),
+                " and k: ", k.scalar_type());
+    TORCH_CHECK(grad.scalar_type() == v.scalar_type(),
+                "grad dtype should be the same as v dtype, but got grad: ", grad.scalar_type(),
+                " and v: ", v.scalar_type());
 
     uint32_t batchSize = seqOffset.size(0) - 1;
     uint32_t seqLen = maxSeqLen;
@@ -152,24 +156,34 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
         TORCH_CHECK(mask.value().size(1) == headNum, "The mask seqLen should be equal to the grad seqLen");
         TORCH_CHECK(mask.value().size(2) == seqLen, "The mask headNum should be equal to the grad headNum");
         TORCH_CHECK(mask.value().size(3) == seqLen, "The mask seqLen should be equal to the grad seqLen");
+        TORCH_CHECK(mask.value().scalar_type() == grad.scalar_type(),
+                    "mask dtype should be the same as grad dtype, but got mask: ", mask.value().scalar_type(),
+                    " and grad: ", grad.scalar_type());
     }
 
     if (attnBias.has_value()) {
         TORCH_CHECK(attnBias.value().dim() == CONST_4, "The attnBias should be 4D in normal layout");
-        TORCH_CHECK(attnBias.value().size(0) == batchSize, "The attnBias batch size should be equal to the grad batch size");
+        TORCH_CHECK(attnBias.value().size(0) == batchSize,
+                    "The attnBias batch size should be equal to the grad batch size");
         TORCH_CHECK(attnBias.value().size(1) == headNum, "The attnBias seqLen should be equal to the grad seqLen");
         TORCH_CHECK(attnBias.value().size(2) == seqLen, "The attnBias headNum should be equal to the grad headNum");
         TORCH_CHECK(attnBias.value().size(3) == seqLen, "The attnBias seqLen should be equal to the grad seqLen");
+        TORCH_CHECK(attnBias.value().scalar_type() == grad.scalar_type(),
+                    "attnBias dtype should be the same as grad dtype, but got attnBias: ",
+                    attnBias.value().scalar_type(), " and grad: ", grad.scalar_type());
     }
 
-    if (numContext.has_value() || numTarget.has_value() || targetGroupSize.has_value() ) {
+    if (numContext.has_value() || numTarget.has_value() || targetGroupSize.has_value()) {
         TORCH_CHECK(numContext.has_value(), "numContext is required when numTarget or targetGroupSize is not None");
         TORCH_CHECK(numTarget.has_value(), "numTarget is required when numContext or targetGroupSize is not None");
-        TORCH_CHECK(targetGroupSize.has_value(), "targetGroupSize is required when numContext or numTarget is not None");
+        TORCH_CHECK(targetGroupSize.has_value(),
+                    "targetGroupSize is required when numContext or numTarget is not None");
         TORCH_CHECK(numContext.value().dim() == CONST_1, "The numContext should be 1D in normal layout");
         TORCH_CHECK(numTarget.value().dim() == CONST_1, "The numTarget should be 1D in normal layout");
-        TORCH_CHECK(numContext.value().size(0) == batchSize, "The numContext batch size should be equal to the grad batch size");
-        TORCH_CHECK(numTarget.value().size(0) == batchSize, "The numTarget batch size should be equal to the grad batch size");
+        TORCH_CHECK(numContext.value().size(0) == batchSize,
+                    "The numContext batch size should be equal to the grad batch size");
+        TORCH_CHECK(numTarget.value().size(0) == batchSize,
+                    "The numTarget batch size should be equal to the grad batch size");
         TORCH_CHECK(CheckInList(targetGroupSize.value(), {1, 3}), "The targetGroupSize should be in [1, 3]");
     }
 
@@ -220,28 +234,11 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
         attnBiasGradOutput = at::Tensor();
     }
 
-    const char *layout = "jagged";
+    const char* layout = "jagged";
 
-    EXEC_NPU_CMD(aclnnHstuDenseBackward,
-                 denseGrad,
-                 denseQ,
-                 denseK,
-                 denseV,
-                 denseMask,
-                 denseAttnBias,
-                 acSeqOffset,
-                 denseNumContext,
-                 denseNumTarget,
-                 layout,
-                 maskType,
-                 maxSeqLen,
-                 realSiluScale,
-                 acTargetGroupSize,
-                 realAlpha,
-                 qGradOutput,
-                 kGradOutput,
-                 vGradOutput,
-                 attnBiasGradOutput);
+    EXEC_NPU_CMD(aclnnHstuDenseBackward, denseGrad, denseQ, denseK, denseV, denseMask, denseAttnBias, acSeqOffset,
+                 denseNumContext, denseNumTarget, layout, maskType, maxSeqLen, realSiluScale, acTargetGroupSize,
+                 realAlpha, qGradOutput, kGradOutput, vGradOutput, attnBiasGradOutput);
 
     if (denseAttnBias.defined()) {
         return std::make_tuple(qGradOutput, kGradOutput, vGradOutput, attnBiasGradOutput);
