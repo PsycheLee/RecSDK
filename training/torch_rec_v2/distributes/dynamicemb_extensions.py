@@ -687,7 +687,7 @@ def dynamic_emb_adam_with_pointer(
 
         # 解析状态块中的参数和优化器状态
         m = table._value_storage[ptr + embedding_dim: ptr + 2 * embedding_dim]  # 一阶矩估计
-        v = table._value_storage[ptr + 2 * embedding_dim:]  # 二阶矩估计
+        v = table._value_storage[ptr + 2 * embedding_dim : ptr + 3 * embedding_dim]  # 二阶矩估计
 
         # 1. 应用权重衰减（L2正则化）
         if weight_decay > 0.0:
