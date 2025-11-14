@@ -1,4 +1,4 @@
-# dynamicemb适配npu说明
+# dynamicemb适配npu基础版本说明
 
 ## 代码结构
 ```shell
@@ -24,7 +24,7 @@
 ```
 
 ## 说明
-1. 由于目前内部未实现fbgemm.invert_permute，需要手动注释掉/torchrec/distributed/dist_data.py文件中的以下代码，否则output_dist将失败
+1. 由于目前内部未实现fbgemm.invert_permute的npu版本，需要手动注释掉/torchrec/distributed/dist_data.py文件中的以下代码，否则output_dist将失败
 ```shell
 if sparse_features_recat is not None:
     forward_recat_tensor = torch.ops.fbgemm.invert_permute(
@@ -42,16 +42,15 @@ if sparse_features_recat is not None:
 ```shell 
 torch.ops.load_library(f"libfbgemm_npu_api.so")
 ```
+5、分桶，去重，查表、all2all、梯度更新这些功能和精度使用替换的python实现已经简单验证过正常
 
-4、模型训练的步骤，在benchmark目录执行以下命令，可以自己调整使用哪些卡训练，默认使用6、7两卡训练，覆盖all2all功能
+6、模型训练的步骤，在benchmark目录执行以下命令，可以自己调整使用哪些卡训练，默认使用6、7两卡训练，覆盖all2all功能
 ```shell 
 
 bash benchmark_embedding_collection.sh True True 32   #第一个True表示去重，第二个True表示开启dynamicemb  第三个16表示total_batch_size
 
 ```
 
-5、整个训练流程已经在A2的机器上跑过，由于使用的都是通用的算子，所以预期A5应该也是可以的，这个还需要A5的环境搭建了再试试
+7、整个训练流程已经在A2的机器上跑过，由于使用的都是通用的算子，fbgemm算子也有npu适配，步涉及其他自定义算子，所以预期A5应该也是可以的，这个还需要A5的环境搭建了再试试
 
-6、本代码只做最基本的功能验证，不保证多步训练的性能和精度，由于训练数据都是仿真的最小集，训练会出现loss为nan的情况。
-
-7、分桶，去重，查表、all2all、梯度更新这些功能已经简单验证过正常
+8、本代码只做最基本的功能验证，不保证多步训练的性能和精度，由于训练数据都是仿真的最小集，训练多步会出现loss为nan的情况。
