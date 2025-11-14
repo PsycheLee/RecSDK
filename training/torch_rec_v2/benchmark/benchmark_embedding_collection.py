@@ -440,7 +440,7 @@ def main(argv: List[str]) -> None:
     parser.add_argument(
         "--num_iterations",
         type=int,
-        default=100,
+        default=10,
         help="number of iterations",
     )
 
