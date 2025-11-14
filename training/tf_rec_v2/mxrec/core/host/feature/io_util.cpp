@@ -19,8 +19,6 @@
 #include <experimental/filesystem>
 #include <sys/stat.h>
 
-#include "common/types.h"
-
 namespace rec_sdk {
 namespace feature {
 
@@ -74,8 +72,8 @@ bool ValidateReadFile(const std::string& filePath)
     return true;
 }
 
-template <typename K, typename V>
-bool SaveFlatHashMapToBinaryFileAnyKV(const absl::flat_hash_map<K, V>& map, const std::string& filePath)
+bool SaveBinaryFileWithTensorKV(const absl::flat_hash_map<common::emb_key_t, common::i32>& map,
+                                const std::string& filePath)
 {
     int fd = open(filePath.c_str(), O_WRONLY | O_CREAT | O_TRUNC, FILE_RIGHT_MODE);
     if (fd == -1) {
@@ -91,13 +89,13 @@ bool SaveFlatHashMapToBinaryFileAnyKV(const absl::flat_hash_map<K, V>& map, cons
     }
 
     for (const auto& [key, value] : map) {
-        if (write(fd, &key, sizeof(K)) != sizeof(K)) {
+        if (write(fd, &key, sizeof(common::emb_key_t)) != sizeof(common::emb_key_t)) {
             spdlog::error("Failed to write key: {}, file: {}, error info: {}.", key, filePath, strerror(errno));
             close(fd);
             return false;
         }
 
-        if (write(fd, &value, sizeof(V)) != sizeof(V)) {
+        if (write(fd, &value, sizeof(common::i32)) != sizeof(common::i32)) {
             spdlog::error("Failed to write value: {}, file: {}, error info: {}.", value, filePath, strerror(errno));
             close(fd);
             return false;
@@ -107,8 +105,8 @@ bool SaveFlatHashMapToBinaryFileAnyKV(const absl::flat_hash_map<K, V>& map, cons
     return true;
 }
 
-template <typename K, typename V>
-bool LoadFlatHashMapFromBinaryFileAnyKV(absl::flat_hash_map<K, V>& map, const std::string& filePath)
+bool LoadBinaryFileWithTensorKV(absl::flat_hash_map<common::emb_key_t, common::i32>& map,
+                                const std::string& filePath)
 {
     int fd = open(filePath.c_str(), O_RDONLY);
     if (fd == -1) {
@@ -131,15 +129,15 @@ bool LoadFlatHashMapFromBinaryFileAnyKV(absl::flat_hash_map<K, V>& map, const st
 
     map.clear();
     for (size_t i = 0; i < len; ++i) {
-        auto key = K();
-        auto value = V();
+        common::emb_key_t key;
+        common::i32 value;
 
-        if (read(fd, &key, sizeof(K)) != sizeof(K)) {
+        if (read(fd, &key, sizeof(common::emb_key_t)) != sizeof(common::emb_key_t)) {
             spdlog::error("Failed to read key from file: {}, error info: {}.", filePath, strerror(errno));
             close(fd);
             return false;
         }
-        if (read(fd, &value, sizeof(V)) != sizeof(V)) {
+        if (read(fd, &value, sizeof(common::i32)) != sizeof(common::i32)) {
             spdlog::error("Failed to read value from file: {}, error info: {}.", filePath, strerror(errno));
             close(fd);
             return false;
@@ -152,9 +150,9 @@ bool LoadFlatHashMapFromBinaryFileAnyKV(absl::flat_hash_map<K, V>& map, const st
     return true;
 }
 
-template <typename K>
-bool SaveFlatHashMapToBinaryFile(const absl::flat_hash_map<K, std::chrono::time_point<std::chrono::system_clock>>& map,
-                                 const std::string& filePath)
+bool SaveFlatHashMapToBinaryFile(
+    const absl::flat_hash_map<common::emb_key_t, std::chrono::time_point<std::chrono::system_clock>>& map,
+    const std::string& filePath)
 {
     int fd = open(filePath.c_str(), O_WRONLY | O_CREAT | O_TRUNC, FILE_RIGHT_MODE);
     if (fd == -1) {
@@ -170,7 +168,7 @@ bool SaveFlatHashMapToBinaryFile(const absl::flat_hash_map<K, std::chrono::time_
     }
 
     for (const auto& [key, value] : map) {
-        if (write(fd, &key, sizeof(K)) != sizeof(K)) {
+        if (write(fd, &key, sizeof(common::emb_key_t)) != sizeof(common::emb_key_t)) {
             spdlog::error("Failed to write key: {}, file: {}, error info: {}.", key, filePath, strerror(errno));
             close(fd);
             return false;
@@ -189,9 +187,9 @@ bool SaveFlatHashMapToBinaryFile(const absl::flat_hash_map<K, std::chrono::time_
     return true;
 }
 
-template <typename K>
-bool LoadFlatHashMapFromBinaryFile(absl::flat_hash_map<K, std::chrono::time_point<std::chrono::system_clock>>& map,
-                                   const std::string& filePath)
+bool LoadFlatHashMapFromBinaryFile(
+    absl::flat_hash_map<common::emb_key_t, std::chrono::time_point<std::chrono::system_clock>>& map,
+    const std::string& filePath)
 {
     int fd = open(filePath.c_str(), O_RDONLY);
     if (fd == -1) {
@@ -214,10 +212,10 @@ bool LoadFlatHashMapFromBinaryFile(absl::flat_hash_map<K, std::chrono::time_poin
 
     map.clear();
     for (size_t i = 0; i < len; ++i) {
-        auto key = K();
+        emb_key_t key;
         auto count = 0;
 
-        if (read(fd, &key, sizeof(K)) != sizeof(K)) {
+        if (read(fd, &key, sizeof(emb_key_t)) != sizeof(emb_key_t)) {
             spdlog::error("Failed to read key from file: {}, error info: {}.", filePath, strerror(errno));
             close(fd);
             return false;
@@ -235,20 +233,6 @@ bool LoadFlatHashMapFromBinaryFile(absl::flat_hash_map<K, std::chrono::time_poin
     close(fd);
     return true;
 }
-
-template bool SaveFlatHashMapToBinaryFileAnyKV<common::emb_key_t, common::i32>(
-        const absl::flat_hash_map <common::emb_key_t, common::i32> &map, const std::string &filePath);
-
-template bool LoadFlatHashMapFromBinaryFileAnyKV<common::emb_key_t, common::i32>(
-        absl::flat_hash_map<common::emb_key_t, common::i32>& map, const std::string& filePath);
-
-template bool SaveFlatHashMapToBinaryFile<common::emb_key_t>(
-        const absl::flat_hash_map<common::emb_key_t, std::chrono::time_point<std::chrono::system_clock>>& map,
-        const std::string& filePath);
-
-template bool LoadFlatHashMapFromBinaryFile<common::emb_key_t>(
-        absl::flat_hash_map<common::emb_key_t, std::chrono::time_point<std::chrono::system_clock>>& map,
-        const std::string& filePath);
 
 }  // namespace feature
 }  // namespace rec_sdk
