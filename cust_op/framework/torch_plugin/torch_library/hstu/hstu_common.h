@@ -55,7 +55,7 @@ constexpr uint32_t CONST_1 = 1;
 namespace hstu {
 inline bool MaskCheck(int64_t maskType, uint32_t maskIsDefine)
 {
-    TORCH_CHECK(MASK_TYPE_TRIL <= maskType <= MASK_TYPE_CUSTOM, "maskType expect in [0, 3], but value is ", maskType);
+    TORCH_CHECK(MASK_TYPE_TRIL <= maskType && maskType <= MASK_TYPE_CUSTOM, "maskType expect in [0, 3], but value is ", maskType);
     TORCH_CHECK(maskType != MASK_TYPE_TRIU, "maskType current not support triu now, pls use custome mask");
     TORCH_CHECK(!(maskType == MASK_TYPE_CUSTOM && !maskIsDefine), "use custome mask must have valide mask tensor");
     return true;
