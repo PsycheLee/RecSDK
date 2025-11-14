@@ -73,11 +73,6 @@ __aicore__ inline bool IS_RESERVED_KEY(K key) {
 }
 #endif
 
-// template <typename K>
-// __aicore__ bool IS_RESERVED_KEY(K key) {
-//   return (RESERVED_KEY_MASK_1 & key) == RESERVED_KEY_MASK_2;
-// }
-
 template <class K>
 bool IS_VACANT_KEY(K key) {
   return (VACANT_KEY_MASK_1 & key) == VACANT_KEY_MASK_2;
@@ -109,25 +104,27 @@ static aclError init_reserved_keys(int index) {
   // CUDA_CHECK(cudaMemcpyToSymbol(RESERVED_KEY_MASK_2, &reservedKeyMask2,
   //                               sizeof(uint64_t)));
   // CUDA_CHECK(
-  //     cudaMemcpyToSymbol(VACANT_KEY_MASK_1, &vacantKeyMask1, sizeof(uint64_t)));
+  //     cudaMemcpyToSymbol(VACANT_KEY_MASK_1, &vacantKeyMask1,
+  //     sizeof(uint64_t)));
   // CUDA_CHECK(
-  //     cudaMemcpyToSymbol(VACANT_KEY_MASK_2, &vacantKeyMask2, sizeof(uint64_t)));
+  //     cudaMemcpyToSymbol(VACANT_KEY_MASK_2, &vacantKeyMask2,
+  //     sizeof(uint64_t)));
   return ACL_SUCCESS;
 }
 #endif
 
 template <class K>
-using AtomicKey = K; //cuda::atomic<K, cuda::thread_scope_device>;
+using AtomicKey = K;  // cuda::atomic<K, cuda::thread_scope_device>;
 
 template <class S>
-using AtomicScore = S; //cuda::atomic<S, cuda::thread_scope_device>;
+using AtomicScore = S;  // cuda::atomic<S, cuda::thread_scope_device>;
 
 template <class T>
-using AtomicPos = T; //cuda::atomic<T, cuda::thread_scope_device>;
+using AtomicPos = T;  // cuda::atomic<T, cuda::thread_scope_device>;
 
 template <class K, class V, class S>
 struct Bucket {
-  //AtomicKey<K>* keys_;
+  // AtomicKey<K>* keys_;
   __gm__ K* keys_;
   /// TODO: compute the pointer of scores and digests using bucket_max_size
   // AtomicScore<S>* scores_;
@@ -136,44 +133,34 @@ struct Bucket {
   D* digests_;
   __gm__ V* vectors;  // Pinned memory or HBM
 
-  D* digests(int index) const {
-    return digests_ + index;
-  }
+  D* digests(int index) const { return digests_ + index; }
 
   // __forceinline__ __device__ AtomicKey<K>* keys(int index) const {
   //   return keys_ + index;
   // }
-  __gm__  __forceinline__ __device__ K* keys(int index) const {
+  __gm__ __forceinline__ __device__ K* keys(int index) const {
     return keys_ + index;
   }
 
-  AtomicScore<S>* scores(int index) const {
-    return scores_ + index;
-  }
+  AtomicScore<S>* scores(int index) const { return scores_ + index; }
 
-  K** keys_addr() {
-    return reinterpret_cast<K**>(&keys_);
-  }
+  K** keys_addr() { return reinterpret_cast<K**>(&keys_); }
 
   // static __forceinline__ __device__ AtomicKey<K>* keys(K* keys,
   //                                                      uint32_t offset) {
   //   return reinterpret_cast<AtomicKey<K>*>(keys) + offset;
   // }
-  static __forceinline__ __device__ K* keys(K* keys,
-                                                       uint32_t offset) {
+  static __forceinline__ __device__ K* keys(K* keys, uint32_t offset) {
     return reinterpret_cast<K*>(keys) + offset;
   }
 
-  static D* digests(K* keys,
-                                               uint32_t bucket_capacity,
-                                               uint32_t offset) {
-    //bucket_capacity = std::max(bucket_capacity, 128U);
+  static D* digests(K* keys, uint32_t bucket_capacity, uint32_t offset) {
+    // bucket_capacity = std::max(bucket_capacity, 128U);
     bucket_capacity = bucket_capacity > 128U ? bucket_capacity : 128U;
     return reinterpret_cast<D*>(keys) - bucket_capacity + offset;
   }
 
-  static S* scores(K* keys, uint32_t bucket_capacity,
-                                              uint32_t offset) {
+  static S* scores(K* keys, uint32_t bucket_capacity, uint32_t offset) {
     return reinterpret_cast<S*>(keys + bucket_capacity) + offset;
   }
 };
@@ -182,17 +169,16 @@ template <class K, class V, class S>
 struct Table {
   Bucket<K, V, S>* buckets;
   // Mutex* locks;                 // mutex for write buckets
-  int* buckets_size;            // size of each buckets.
-  V** slices;                   // Handles of the HBM/ HMEM slices.
-  size_t dim;                   // Dimension of the `vectors`.
-  size_t bytes_per_slice;       // Size by byte of one slice.
-  size_t num_of_memory_slices;  // Number of vectors memory slices.
-  size_t capacity = 134217728;  // Initial capacity.
-  size_t max_size = 0xFFFFFFFFFFFFFFFF;
-      // std::numeric_limits<uint64_t>::max();  // Up limit of the table capacity.
-  size_t buckets_num;                        // Number of the buckets.
-  size_t bucket_max_size = 128;              // Volume of each buckets.
-  size_t max_hbm_for_vectors = 0;            // Max HBM allocated for vectors
+  int* buckets_size;                     // size of each buckets.
+  V** slices;                            // Handles of the HBM/ HMEM slices.
+  size_t dim;                            // Dimension of the `vectors`.
+  size_t bytes_per_slice;                // Size by byte of one slice.
+  size_t num_of_memory_slices;           // Number of vectors memory slices.
+  size_t capacity = 134217728;           // Initial capacity.
+  size_t max_size = 0xFFFFFFFFFFFFFFFF;  // Up limit of the table capacity.
+  size_t buckets_num;                    // Number of the buckets.
+  size_t bucket_max_size = 128;          // Volume of each buckets.
+  size_t max_hbm_for_vectors = 0;        // Max HBM allocated for vectors
   size_t remaining_hbm_for_vectors = 0;  // Remaining HBM allocated for vectors
   size_t num_of_buckets_per_alloc = 1;   // Number of buckets allocated in each
                                          // HBM allocation, must be power of 2.

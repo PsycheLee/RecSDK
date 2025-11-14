@@ -19,8 +19,6 @@
 
 #include <stddef.h>
 #include <cstdint>
-// #include <cuda/atomic>
-// #include <cuda/std/semaphore>
 #include "debug.h"
 
 namespace npu {
@@ -94,135 +92,8 @@ static aclError init_reserved_keys(int index) {
   // uint64_t lockedKey = emptyKey & ~(UINT64_C(2) << index);
   EMPTY_KEY_CPU = emptyKey;
 
-  // CUDA_CHECK(cudaMemcpyToSymbol(EMPTY_KEY, &emptyKey, sizeof(uint64_t)));
-  // CUDA_CHECK(cudaMemcpyToSymbol(RECLAIM_KEY, &reclaimKey, sizeof(uint64_t)));
-  // CUDA_CHECK(cudaMemcpyToSymbol(LOCKED_KEY, &lockedKey, sizeof(uint64_t)));
-
-  // CUDA_CHECK(cudaMemcpyToSymbol(RESERVED_KEY_MASK_1, &reservedKeyMask1,
-  //                               sizeof(uint64_t)));
-  // CUDA_CHECK(cudaMemcpyToSymbol(RESERVED_KEY_MASK_2, &reservedKeyMask2,
-  //                               sizeof(uint64_t)));
-  // CUDA_CHECK(
-  //     cudaMemcpyToSymbol(VACANT_KEY_MASK_1, &vacantKeyMask1, sizeof(uint64_t)));
-  // CUDA_CHECK(
-  //     cudaMemcpyToSymbol(VACANT_KEY_MASK_2, &vacantKeyMask2, sizeof(uint64_t)));
   return ACL_SUCCESS;
 }
-
-#if 0
-template <class K>
-using AtomicKey = K; //cuda::atomic<K, cuda::thread_scope_device>;
-
-// template <class S>
-// using AtomicScore = S; //cuda::atomic<S, cuda::thread_scope_device>;
-
-template <class T>
-using AtomicPos = T; //cuda::atomic<T, cuda::thread_scope_device>;
-
-template <class K, class V, class S>
-struct Bucket {
-  //AtomicKey<K>* keys_;
-  __gm__ K* keys_;
-  /// TODO: compute the pointer of scores and digests using bucket_max_size
-  //AtomicScore<S>* scores_;
-  __gm__ S* scores_;
-  /// @brief not visible to users
-  D* digests_;
-  V* vectors;  // Pinned memory or HBM
-
-  D* digests(int index) const {
-    return digests_ + index;
-  }
-
-  AtomicKey<K>* keys(int index) const {
-    return keys_ + index;
-  }
-
-  AtomicScore<S>* scores(int index) const {
-    return scores_ + index;
-  }
-
-  K** keys_addr() {
-    return reinterpret_cast<K**>(&keys_);
-  }
-
-  static AtomicKey<K>* keys(K* keys,
-                                                       uint32_t offset) {
-    return reinterpret_cast<AtomicKey<K>*>(keys) + offset;
-  }
-
-  static D* digests(K* keys,
-                                               uint32_t bucket_capacity,
-                                               uint32_t offset) {
-    bucket_capacity = std::max(bucket_capacity, 128U);
-    return reinterpret_cast<D*>(keys) - bucket_capacity + offset;
-  }
-
-  static S* scores(K* keys, uint32_t bucket_capacity,
-                                              uint32_t offset) {
-    return reinterpret_cast<S*>(keys + bucket_capacity) + offset;
-  }
-};
-
-
-// template <cuda::thread_scope Scope, class T = int>
-// class Lock {
-//   mutable cuda::atomic<T, Scope> _lock;
-
-//  public:
-//   __device__ Lock() : _lock{1} {}
-
-//   template <typename CG>
-//   __forceinline__ __device__ void acquire(CG const& g,
-//                                           unsigned long long lane = 0) const {
-//     if (g.thread_rank() == lane) {
-//       T expected = 1;
-//       while (!_lock.compare_exchange_weak(expected, 2,
-//                                           cuda::std::memory_order_acquire)) {
-//         expected = 1;
-//       }
-//     }
-//     g.sync();
-//   }
-
-//   template <typename CG>
-//   __forceinline__ __device__ void release(CG const& g,
-//                                           unsigned long long lane = 0) const {
-//     g.sync();
-//     if (g.thread_rank() == lane) {
-//       _lock.store(1, cuda::std::memory_order_release);
-//     }
-//   }
-// };
-
-// using Mutex = Lock<cuda::thread_scope_device>;
-
-template <class K, class V, class S>
-struct Table {
-  Bucket<K, V, S>* buckets;
-  // Mutex* locks;                 // mutex for write buckets
-  int* buckets_size;            // size of each buckets.
-  V** slices;                   // Handles of the HBM/ HMEM slices.
-  size_t dim;                   // Dimension of the `vectors`.
-  size_t bytes_per_slice;       // Size by byte of one slice.
-  size_t num_of_memory_slices;  // Number of vectors memory slices.
-  size_t capacity = 134217728;  // Initial capacity.
-  size_t max_size =
-      std::numeric_limits<uint64_t>::max();  // Up limit of the table capacity.
-  size_t buckets_num;                        // Number of the buckets.
-  size_t bucket_max_size = 128;              // Volume of each buckets.
-  size_t max_hbm_for_vectors = 0;            // Max HBM allocated for vectors
-  size_t remaining_hbm_for_vectors = 0;  // Remaining HBM allocated for vectors
-  size_t num_of_buckets_per_alloc = 1;   // Number of buckets allocated in each
-                                         // HBM allocation, must be power of 2.
-  bool is_pure_hbm = true;               // unused
-  bool primary = true;                   // unused
-  int slots_offset = 0;                  // unused
-  int slots_number = 0;                  // unused
-  int device_id = 0;                     // Device id
-  int tile_size;
-};
-#endif
 
 template <class K, class S>
 using EraseIfPredictInternal =

@@ -22,12 +22,10 @@
 #ifndef ASCENDC_FIND_OR_INSERT_PTR_KERNEL_H_
 #define ASCENDC_FIND_OR_INSERT_PTR_KERNEL_H_
 
+#include <kernel_operator.h>
 #include <cstdint>
 #include "../../../include/bucket_type.h"
 #include "../../../include/utils.h"
-#include "kernel_operator.h"
-
-#define LAUNCH_BOUND(N) __attribute__((cce_launch_bounds(N)))
 
 namespace npu {
 namespace hkv {

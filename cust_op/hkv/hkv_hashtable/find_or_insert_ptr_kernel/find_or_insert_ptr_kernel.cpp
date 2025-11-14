@@ -19,9 +19,9 @@
  * \brief find_or_insert_ptr_kernel
  */
 
-#include "kernel_operator.h"
-#include <cstdint>
 #include "./v35/find_or_insert_ptr_kernel.h"
+#include <cstdint>
+#include "kernel_operator.h"
 
 using namespace npu::hkv;
 

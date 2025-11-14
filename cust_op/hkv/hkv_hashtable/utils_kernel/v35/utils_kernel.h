@@ -22,10 +22,8 @@
 #ifndef ASCENDC_UITLS_KERNEL_H_
 #define ASCENDC_UITLS_KERNEL_H_
 
+#include <kernel_operator.h>
 #include <cstdint>
-#include "kernel_operator.h"
-
-#define LAUNCH_BOUND(N) __attribute__((cce_launch_bounds(N)))
 
 namespace npu {
 namespace hkv {
@@ -34,21 +32,22 @@ using namespace AscendC;
 constexpr uint32_t BLOCK_SIZE = 1024;
 
 template <class V>
-__simt_vf__ __aicore__ LAUNCH_BOUND(BLOCK_SIZE) inline void read_from_ptr_kernel_vf(
-    const __gm__ V* const __gm__* __restrict src, __gm__ V* __restrict dst, const size_t dim, size_t N, uint32_t blockIdx, uint32_t blockNums)
-{
-    size_t tid = (blockIdx * blockDim.x) + threadIdx.x;
+__simt_vf__ __aicore__
+LAUNCH_BOUND(BLOCK_SIZE) inline void read_from_ptr_kernel_vf(
+    const __gm__ V* const __gm__* __restrict src, __gm__ V* __restrict dst,
+    const size_t dim, size_t N, uint32_t blockIdx, uint32_t blockNums) {
+  size_t tid = (blockIdx * blockDim.x) + threadIdx.x;
 
-    for (size_t t = tid; t < N; t += blockDim.x * blockNums) {
-        int vec_index = int(t / dim);
-        int dim_index = t % dim;
-        if (src[vec_index]) {
-            dst[vec_index * dim + dim_index] = src[vec_index][dim_index];
-        }
+  for (size_t t = tid; t < N; t += blockDim.x * blockNums) {
+    int vec_index = int(t / dim);
+    int dim_index = t % dim;
+    if (src[vec_index]) {
+      dst[vec_index * dim + dim_index] = src[vec_index][dim_index];
     }
+  }
 }
 
 }  // namespace hkv
 }  // namespace npu
 
-#endif // ASCENDC_UITLS_KERNEL_H_
+#endif  // ASCENDC_UITLS_KERNEL_H_

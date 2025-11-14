@@ -22,13 +22,11 @@
 #ifndef ASCENDC_INIT_TABLE_KERNEL_H_
 #define ASCENDC_INIT_TABLE_KERNEL_H_
 
+#include <kernel_operator.h>
 #include <cstddef>
 #include <cstdint>
-#include "kernel_operator.h"
 #include "../../../include/bucket_type.h"
 #include "../../../include/utils.h"
-
-#define LAUNCH_BOUND(N) __attribute__((cce_launch_bounds(N)))
 
 namespace npu {
 namespace hkv {
@@ -37,21 +35,21 @@ using namespace AscendC;
 constexpr uint32_t THREAD_NUM = 512;
 
 template <class K, class V, class S>
-__simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_vectors_vf(GM_ADDR buckets_gm,
-                                        const size_t index, GM_ADDR address_gm) {
-  __gm__ Bucket<K, V, S>* __restrict buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
+__simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_vectors_vf(
+    GM_ADDR buckets_gm, const size_t index, GM_ADDR address_gm) {
+  __gm__ Bucket<K, V, S>* __restrict buckets =
+      (__gm__ Bucket<K, V, S>*)buckets_gm;
   __gm__ V* address = (__gm__ V*)address_gm;
   buckets[index].vectors = address;
 }
 
 template <class K, class V, class S>
-__simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_others_vf(GM_ADDR buckets_gm,
-                                       size_t total_size_per_bucket,
-                                       size_t num_of_buckets,
-                                       const int start_index, GM_ADDR address,
-                                       const uint32_t reserve_size,
-                                       const size_t bucket_max_size) {
-  __gm__ Bucket<K, V, S>* __restrict buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
+__simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_others_vf(
+    GM_ADDR buckets_gm, size_t total_size_per_bucket, size_t num_of_buckets,
+    const int start_index, GM_ADDR address, const uint32_t reserve_size,
+    const size_t bucket_max_size) {
+  __gm__ Bucket<K, V, S>* __restrict buckets =
+      (__gm__ Bucket<K, V, S>*)buckets_gm;
   for (size_t step = 0; step < num_of_buckets; step++) {
     size_t index = start_index + step;
     buckets[index].keys_ = (__gm__ K*)address;
@@ -61,11 +59,9 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_others_vf(GM_
 }
 
 template <class K, class V, class S>
-__simt_vf__ __aicore__ LAUNCH_BOUND(512) inline void create_atomic_keys_vf(__gm__ Bucket<K, V, S>* __restrict buckets,
-                                                                           const size_t start, const size_t end,
-                                                                           const size_t bucket_max_size,
-                                                                           uint32_t blockIdx)
-{
+__simt_vf__ __aicore__ LAUNCH_BOUND(512) inline void create_atomic_keys_vf(
+    __gm__ Bucket<K, V, S>* __restrict buckets, const size_t start,
+    const size_t end, const size_t bucket_max_size, uint32_t blockIdx) {
   size_t tid = (blockIdx * blockDim.x) + threadIdx.x;
   if (start + tid < end) {
     for (size_t i = 0; i < bucket_max_size; i++)
@@ -76,4 +72,4 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(512) inline void create_atomic_keys_vf(__gm_
 }  // namespace hkv
 }  // namespace npu
 
-#endif // ASCENDC_INIT_TABLE_KERNEL_H_
+#endif  // ASCENDC_INIT_TABLE_KERNEL_H_

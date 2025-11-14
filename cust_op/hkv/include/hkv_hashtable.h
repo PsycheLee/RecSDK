@@ -30,14 +30,12 @@
 #include "memory_pool.h"
 //#include "types.h"
 #include "utils.h"
-#include "bucket_type.h"
-
-#include "aclrtlaunch_allocate_bucket_vectors_kernel.h"
 #include "aclrtlaunch_allocate_bucket_others_kernel.h"
+#include "aclrtlaunch_allocate_bucket_vectors_kernel.h"
 #include "aclrtlaunch_create_atomic_keys_kernel.h"
-#include "table.h"
-
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
+#include "bucket_type.h"
+#include "table.h"
 
 namespace npu {
 namespace hkv {
@@ -965,8 +963,8 @@ class HashTable : public HashTableBase<K, V, S> {
     }
     options_ = options;
     HKV_CHECK(options.reserved_key_start_bit >= 0 &&
-                     options.reserved_key_start_bit <= MAX_RESERVED_KEY_BIT,
-                 "options.reserved_key_start_bit should >= 0 and <= 62.");
+                  options.reserved_key_start_bit <= MAX_RESERVED_KEY_BIT,
+              "options.reserved_key_start_bit should >= 0 and <= 62.");
     CHECK_ACL(init_reserved_keys(options.reserved_key_start_bit));
 
     default_allocator_ = (allocator == nullptr);
@@ -981,14 +979,13 @@ class HashTable : public HashTableBase<K, V, S> {
     }
 
     HKV_CHECK(ispow2(static_cast<uint32_t>(options_.max_bucket_size)),
-                 "Bucket size should be the pow of 2");
-    HKV_CHECK(
-        ispow2(static_cast<uint32_t>(options_.num_of_buckets_per_alloc)),
-        "Then `num_of_buckets_per_alloc` should be the pow of 2");
-    HKV_CHECK(options_.init_capacity >= options_.num_of_buckets_per_alloc *
-                                               options_.max_bucket_size,
-                 "Then `num_of_buckets_per_alloc` must be equal or less than "
-                 "initial required buckets number");
+              "Bucket size should be the pow of 2");
+    HKV_CHECK(ispow2(static_cast<uint32_t>(options_.num_of_buckets_per_alloc)),
+              "Then `num_of_buckets_per_alloc` should be the pow of 2");
+    HKV_CHECK(options_.init_capacity >=
+                  options_.num_of_buckets_per_alloc * options_.max_bucket_size,
+              "Then `num_of_buckets_per_alloc` must be equal or less than "
+              "initial required buckets number");
 
     options_.block_size = SAFE_GET_BLOCK_SIZE(options_.block_size);
 
@@ -1011,8 +1008,8 @@ class HashTable : public HashTableBase<K, V, S> {
     options_.block_size = SAFE_GET_BLOCK_SIZE(options_.block_size);
     reach_max_capacity_ = (options_.init_capacity * 2 > options_.max_capacity);
     HKV_CHECK((!(options_.io_by_cpu && options_.max_hbm_for_vectors != 0)),
-                 "[HierarchicalKV] `io_by_cpu` should not be true when "
-                 "`max_hbm_for_vectors` is not 0!");
+              "[HierarchicalKV] `io_by_cpu` should not be true when "
+              "`max_hbm_for_vectors` is not 0!");
     allocator_->alloc(MemoryType::Device, (void**)&(d_table_),
                       sizeof(TableCore));
 
@@ -2159,30 +2156,29 @@ class HashTable : public HashTableBase<K, V, S> {
     if (evict_strategy == EvictStrategy::kLru ||
         evict_strategy == EvictStrategy::kEpochLru) {
       HKV_CHECK(scores == nullptr,
-                   "the scores should not be specified when running on "
-                   "LRU or Epoch LRU mode.");
+                "the scores should not be specified when running on "
+                "LRU or Epoch LRU mode.");
     }
 
     if (evict_strategy == EvictStrategy::kLfu ||
         evict_strategy == EvictStrategy::kEpochLfu) {
       HKV_CHECK(scores != nullptr,
-                   "the scores should be specified when running on "
-                   "LFU or Epoch LFU mode.");
+                "the scores should be specified when running on "
+                "LFU or Epoch LFU mode.");
     }
 
     if (evict_strategy == EvictStrategy::kCustomized) {
       HKV_CHECK(scores != nullptr,
-                   "the scores should be specified when running on "
-                   "customized mode.");
+                "the scores should be specified when running on "
+                "customized mode.");
     }
 
     if ((evict_strategy == EvictStrategy::kEpochLru ||
          evict_strategy == EvictStrategy::kEpochLfu)) {
-      HKV_CHECK(
-          global_epoch_ != static_cast<S>(IGNORED_GLOBAL_EPOCH),
-          "the global_epoch is invalid and should be assigned by calling "
-          "`set_global_epoch` when running on "
-          "Epoch LRU or Epoch LFU mode.");
+      HKV_CHECK(global_epoch_ != static_cast<S>(IGNORED_GLOBAL_EPOCH),
+                "the global_epoch is invalid and should be assigned by calling "
+                "`set_global_epoch` when running on "
+                "Epoch LRU or Epoch LFU mode.");
     }
   }
   void print_table() {
@@ -2192,14 +2188,18 @@ class HashTable : public HashTableBase<K, V, S> {
               << "slices:" << table_->slices << std::endl
               << "dim:" << table_->dim << std::endl
               << "bytes_per_slice:" << table_->bytes_per_slice << std::endl
-              << "num_of_memory_slices:" << table_->num_of_memory_slices << std::endl
+              << "num_of_memory_slices:" << table_->num_of_memory_slices
+              << std::endl
               << "capacity:" << table_->capacity << std::endl
               << "max_size:" << table_->max_size << std::endl
               << "buckets_num:" << table_->buckets_num << std::endl
               << "bucket_max_size:" << table_->bucket_max_size << std::endl
-              << "max_hbm_for_vectors:" << table_->max_hbm_for_vectors << std::endl
-              << "remaining_hbm_for_vectors:" << table_->remaining_hbm_for_vectors << std::endl
-              << "num_of_buckets_per_alloc:" << table_->num_of_buckets_per_alloc << std::endl
+              << "max_hbm_for_vectors:" << table_->max_hbm_for_vectors
+              << std::endl
+              << "remaining_hbm_for_vectors:"
+              << table_->remaining_hbm_for_vectors << std::endl
+              << "num_of_buckets_per_alloc:" << table_->num_of_buckets_per_alloc
+              << std::endl
               << "is_pure_hbm:" << table_->is_pure_hbm << std::endl
               << "tile_size:" << table_->tile_size << std::endl;
   }
@@ -2212,8 +2212,8 @@ class HashTable : public HashTableBase<K, V, S> {
    */
   inline void sync_table_configuration() {
     print_table();
-    CHECK_ACL(
-        aclrtMemcpy(d_table_, sizeof(TableCore), table_, sizeof(TableCore), ACL_MEMCPY_HOST_TO_DEVICE));
+    CHECK_ACL(aclrtMemcpy(d_table_, sizeof(TableCore), table_,
+                          sizeof(TableCore), ACL_MEMCPY_HOST_TO_DEVICE));
   }
 
  private:

@@ -19,17 +19,16 @@
  * \brief int_table_kernel
  */
 
-#include "kernel_operator.h"
-#include "./v35/int_table_kernel.h"
+#include <kernel_operator.h>
 #include <cstdint>
+#include "./v35/int_table_kernel.h"
 
 using namespace npu::hkv;
 
-extern "C" __global__ __aicore__ void allocate_bucket_vectors_kernel(GM_ADDR buckets_gm,
-                                        const size_t index, GM_ADDR address_gm)
-{
-    KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
+extern "C" __global__ __aicore__ void allocate_bucket_vectors_kernel(
+    GM_ADDR buckets_gm, const size_t index, GM_ADDR address_gm) {
+  KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
-    Simt::VF_CALL<allocate_bucket_vectors_vf<uint64_t, float, uint64_t>>(
-        Simt::Dim3{static_cast<uint32_t>(1)}, buckets_gm, index, address_gm);
+  Simt::VF_CALL<allocate_bucket_vectors_vf<uint64_t, float, uint64_t>>(
+      Simt::Dim3{static_cast<uint32_t>(1)}, buckets_gm, index, address_gm);
 }

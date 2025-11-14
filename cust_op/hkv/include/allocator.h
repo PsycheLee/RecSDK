@@ -18,17 +18,14 @@
 #pragma once
 
 #include <stdlib.h>
-// #include <thrust/device_malloc_allocator.h>
-// #include "debug.hpp"
-// #include "utils.cuh"
 
 namespace npu {
 namespace hkv {
 
 enum MemoryType {
-  Device,   // HBM
-  Pinned,   // Pinned Host Memory
-  Host,     // Host Memory
+  Device,  // HBM
+  Pinned,  // Pinned Host Memory
+  Host,    // Host Memory
   // Managed,  // Pageable Host Memory(Not required)
 };
 
@@ -85,8 +82,8 @@ class DefaultAllocator : public virtual BaseAllocator {
       // NPU_CHECK(cudaMallocAsync(ptr, size, stream));
     } else {
       HKV_CHECK(false,
-                   "[DefaultAllocator] alloc_async is only support for "
-                   "MemoryType::Device!");
+                "[DefaultAllocator] alloc_async is only support for "
+                "MemoryType::Device!");
     }
     return;
   }
@@ -119,41 +116,11 @@ class DefaultAllocator : public virtual BaseAllocator {
       // NPU_CHECK(cudaFreeAsync(ptr, stream));
     } else {
       HKV_CHECK(false,
-                   "[DefaultAllocator] free_async is only support for "
-                   "MemoryType::Device!");
+                "[DefaultAllocator] free_async is only support for "
+                "MemoryType::Device!");
     }
   }
 };
-
-// template <typename T>
-// struct ThrustAllocator : thrust::device_malloc_allocator<T> {
-//  public:
-//   typedef thrust::device_malloc_allocator<T> super_t;
-//   typedef typename super_t::pointer pointer;
-//   typedef typename super_t::size_type size_type;
-
-//  public:
-//   pointer allocate(size_type n) {
-//     void* ptr = nullptr;
-//     HKV_CHECK(
-//         allocator_ != nullptr,
-//         "[ThrustAllocator] set_allocator should be called in advance!");
-//     allocator_->alloc(MemoryType::Device, &ptr, sizeof(T) * n);
-//     return pointer(reinterpret_cast<T*>(ptr));
-//   }
-
-//   void deallocate(pointer p, size_type n) {
-//     HKV_CHECK(
-//         allocator_ != nullptr,
-//         "[ThrustAllocator] set_allocator should be called in advance!");
-//     allocator_->free(MemoryType::Device, reinterpret_cast<void*>(p.get()));
-//   }
-
-//   void set_allocator(BaseAllocator* allocator) { allocator_ = allocator; }
-
-//  public:
-//   BaseAllocator* allocator_ = nullptr;
-// };
 
 }  // namespace hkv
 }  // namespace npu

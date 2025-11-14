@@ -33,8 +33,7 @@ inline void npu_check_(aclError val, const char* file, int line) {
   if (val != ACL_SUCCESS) {
     std::ostringstream os;
     os << file << ':' << line << ": aclError " << (val)
-       << " aclGetRecentErrMsg: " << aclGetRecentErrMsg()
-       << std::endl;
+       << " aclGetRecentErrMsg: " << aclGetRecentErrMsg() << std::endl;
     throw NpuException(os.str());
   }
 }
@@ -43,8 +42,8 @@ inline void npu_check_(aclError val, const char* file, int line) {
 #error Unexpected redfinition of NPU_CHECK! Something is wrong.
 #endif
 
-#define NPU_CHECK(val)                                 \
-  do {                                                  \
+#define NPU_CHECK(val)                               \
+  do {                                               \
     npu::hkv::npu_check_((val), __FILE__, __LINE__); \
   } while (0)
 
@@ -54,8 +53,7 @@ class HkvException : public std::runtime_error {
 };
 
 template <class Msg>
-inline void hkv_check_(bool cond, const Msg& msg, const char* file,
-                          int line) {
+inline void hkv_check_(bool cond, const Msg& msg, const char* file, int line) {
   if (!cond) {
     std::ostringstream os;
     os << file << ':' << line << ": HierarchicalKV error " << msg;
@@ -67,8 +65,8 @@ inline void hkv_check_(bool cond, const Msg& msg, const char* file,
 #error Unexpected redfinition of HKV_CHECK! Something is wrong.
 #endif
 
-#define HKV_CHECK(cond, msg)                                   \
-  do {                                                            \
+#define HKV_CHECK(cond, msg)                                 \
+  do {                                                       \
     npu::hkv::hkv_check_((cond), (msg), __FILE__, __LINE__); \
   } while (0)
 

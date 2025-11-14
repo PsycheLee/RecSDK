@@ -19,10 +19,10 @@
  * \brief create_atomic_keys_kernel
  */
 
-#include "kernel_operator.h"
-#include "./v35/int_table_kernel.h"
+#include <kernel_operator.h>
 #include <cstddef>
 #include <cstdint>
+#include "./v35/int_table_kernel.h"
 
 using namespace npu::hkv;
 
@@ -30,12 +30,14 @@ using K = uint64_t;
 using S = uint64_t;
 using V = float;
 
-extern "C" __global__ __aicore__ void create_atomic_keys_kernel(GM_ADDR buckets_gm, const size_t start,
-                                                                const size_t end, const size_t bucket_max_size)
-{
-    KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
-    __gm__ Bucket<K, V, S>* __restrict buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
+extern "C" __global__ __aicore__ void create_atomic_keys_kernel(
+    GM_ADDR buckets_gm, const size_t start, const size_t end,
+    const size_t bucket_max_size) {
+  KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
+  __gm__ Bucket<K, V, S>* __restrict buckets =
+      (__gm__ Bucket<K, V, S>*)buckets_gm;
 
-    Simt::VF_CALL<create_atomic_keys_vf<K, V, S>>(
-        Simt::Dim3{static_cast<uint32_t>(512)}, buckets, start, end, bucket_max_size, GetBlockIdx());
+  Simt::VF_CALL<create_atomic_keys_vf<K, V, S>>(
+      Simt::Dim3{static_cast<uint32_t>(512)}, buckets, start, end,
+      bucket_max_size, GetBlockIdx());
 }

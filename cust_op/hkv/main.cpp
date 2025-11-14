@@ -20,13 +20,11 @@
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
-
 #include "data_utils.h"
 #include "debug.h"
-#include "tiling/platform/platform_ascendc.h"
-#include "tests/test_util.h"
 #include "hkv_hashtable.h"
-
+#include "tests/test_util.h"
+#include "tiling/platform/platform_ascendc.h"
 
 using std::cerr;
 using std::cout;
@@ -46,8 +44,7 @@ using TableOptions = npu::hkv::HashTableOptions;
 
 static uint32_t core_num_aiv = 0;
 
-void demo_hkv_hashtable(uint32_t blockDim)
-{
+void demo_hkv_hashtable(uint32_t blockDim) {
   try {
     size_t key_num_per_op = 1 * 1 * 128UL;
     const size_t hbm4values = 16;
@@ -58,9 +55,8 @@ void demo_hkv_hashtable(uint32_t blockDim)
     size_t free, total;
     NPU_CHECK(aclrtGetMemInfo(ACL_HBM_MEM, &free, &total));
     if (free / (1 << 30) < hbm4values) {
-        std::cout << "free HBM is not enough, ignore current demo!"
-                << std::endl;
-        return;
+      std::cout << "free HBM is not enough, ignore current demo!" << std::endl;
+      return;
     }
     TableOptions options;
 
@@ -81,12 +77,15 @@ void demo_hkv_hashtable(uint32_t blockDim)
 
     NPU_CHECK(aclrtMallocHost((void**)&h_keys, key_num_per_op * sizeof(K)));
     NPU_CHECK(aclrtMallocHost((void**)&h_scores, key_num_per_op * sizeof(S)));
-    NPU_CHECK(aclrtMallocHost((void**)&h_vectors, key_num_per_op * sizeof(V) * dim));
+    NPU_CHECK(
+        aclrtMallocHost((void**)&h_vectors, key_num_per_op * sizeof(V) * dim));
     NPU_CHECK(aclrtMallocHost((void**)&h_found, key_num_per_op * sizeof(bool)));
 
-    NPU_CHECK(aclrtMemset(h_vectors, key_num_per_op * sizeof(V) * dim, 0, key_num_per_op * sizeof(V) * dim));
+    NPU_CHECK(aclrtMemset(h_vectors, key_num_per_op * sizeof(V) * dim, 0,
+                          key_num_per_op * sizeof(V) * dim));
 
-    test_util::create_random_keys<K, S, V, dim>(h_keys, h_scores, h_vectors, key_num_per_op);
+    test_util::create_random_keys<K, S, V, dim>(h_keys, h_scores, h_vectors,
+                                                key_num_per_op);
 
     K* d_keys;
     S* d_scores;
@@ -99,42 +98,65 @@ void demo_hkv_hashtable(uint32_t blockDim)
     K* d_evict_keys;
     S* d_evict_scores;
 
-    NPU_CHECK(aclrtMalloc((void**)&d_keys, key_num_per_op * sizeof(K), ACL_MEM_MALLOC_HUGE_FIRST));
-    NPU_CHECK(aclrtMalloc((void**)&d_scores, key_num_per_op * sizeof(S), ACL_MEM_MALLOC_HUGE_FIRST));
-    NPU_CHECK(aclrtMalloc((void**)&d_vectors, key_num_per_op * sizeof(V) * dim, ACL_MEM_MALLOC_HUGE_FIRST));
-    NPU_CHECK(aclrtMalloc((void**)&d_def_val, key_num_per_op * sizeof(V) * dim, ACL_MEM_MALLOC_HUGE_FIRST));
-    NPU_CHECK(aclrtMalloc((void**)&d_vectors_ptr, key_num_per_op * sizeof(V*), ACL_MEM_MALLOC_HUGE_FIRST));
-    NPU_CHECK(aclrtMalloc((void**)&d_found, key_num_per_op * sizeof(bool), ACL_MEM_MALLOC_HUGE_FIRST));
-    NPU_CHECK(aclrtMalloc((void**)&d_keys_out, key_num_per_op * sizeof(K), ACL_MEM_MALLOC_HUGE_FIRST));
+    NPU_CHECK(aclrtMalloc((void**)&d_keys, key_num_per_op * sizeof(K),
+                          ACL_MEM_MALLOC_HUGE_FIRST));
+    NPU_CHECK(aclrtMalloc((void**)&d_scores, key_num_per_op * sizeof(S),
+                          ACL_MEM_MALLOC_HUGE_FIRST));
+    NPU_CHECK(aclrtMalloc((void**)&d_vectors, key_num_per_op * sizeof(V) * dim,
+                          ACL_MEM_MALLOC_HUGE_FIRST));
+    NPU_CHECK(aclrtMalloc((void**)&d_def_val, key_num_per_op * sizeof(V) * dim,
+                          ACL_MEM_MALLOC_HUGE_FIRST));
+    NPU_CHECK(aclrtMalloc((void**)&d_vectors_ptr, key_num_per_op * sizeof(V*),
+                          ACL_MEM_MALLOC_HUGE_FIRST));
+    NPU_CHECK(aclrtMalloc((void**)&d_found, key_num_per_op * sizeof(bool),
+                          ACL_MEM_MALLOC_HUGE_FIRST));
+    NPU_CHECK(aclrtMalloc((void**)&d_keys_out, key_num_per_op * sizeof(K),
+                          ACL_MEM_MALLOC_HUGE_FIRST));
 
-    NPU_CHECK(aclrtMalloc((void**)&d_evict_keys, key_num_per_op * sizeof(K), ACL_MEM_MALLOC_HUGE_FIRST));
-    NPU_CHECK(aclrtMalloc((void**)&d_evict_scores, key_num_per_op * sizeof(S), ACL_MEM_MALLOC_HUGE_FIRST));
+    NPU_CHECK(aclrtMalloc((void**)&d_evict_keys, key_num_per_op * sizeof(K),
+                          ACL_MEM_MALLOC_HUGE_FIRST));
+    NPU_CHECK(aclrtMalloc((void**)&d_evict_scores, key_num_per_op * sizeof(S),
+                          ACL_MEM_MALLOC_HUGE_FIRST));
 
-    NPU_CHECK(aclrtMemset(d_vectors, key_num_per_op * sizeof(V) * dim, 1, key_num_per_op * sizeof(V) * dim));
-    NPU_CHECK(aclrtMemset(d_def_val, key_num_per_op * sizeof(V) * dim, 2, key_num_per_op * sizeof(V) * dim));
-    NPU_CHECK(aclrtMemset(d_vectors_ptr, key_num_per_op * sizeof(V*), 0, key_num_per_op * sizeof(V*)));
-    NPU_CHECK(aclrtMemset(d_found, key_num_per_op * sizeof(bool), 0, key_num_per_op * sizeof(bool)));
+    NPU_CHECK(aclrtMemset(d_vectors, key_num_per_op * sizeof(V) * dim, 1,
+                          key_num_per_op * sizeof(V) * dim));
+    NPU_CHECK(aclrtMemset(d_def_val, key_num_per_op * sizeof(V) * dim, 2,
+                          key_num_per_op * sizeof(V) * dim));
+    NPU_CHECK(aclrtMemset(d_vectors_ptr, key_num_per_op * sizeof(V*), 0,
+                          key_num_per_op * sizeof(V*)));
+    NPU_CHECK(aclrtMemset(d_found, key_num_per_op * sizeof(bool), 0,
+                          key_num_per_op * sizeof(bool)));
 
     aclrtStream stream;
     NPU_CHECK(aclrtCreateStream(&stream));
 
     // initialize insert
-    NPU_CHECK(aclrtMemcpy(d_keys, key_num_per_op * sizeof(K), h_keys, key_num_per_op * sizeof(K),
-                        ACL_MEMCPY_HOST_TO_DEVICE));
-    NPU_CHECK(aclrtMemcpy(d_scores, key_num_per_op * sizeof(S), h_scores, key_num_per_op * sizeof(S),
-                        ACL_MEMCPY_HOST_TO_DEVICE));
-    NPU_CHECK(aclrtMemcpy(d_vectors, key_num_per_op * sizeof(V) * dim, h_vectors, key_num_per_op * sizeof(V) * dim,
-                        ACL_MEMCPY_HOST_TO_DEVICE));
+    NPU_CHECK(aclrtMemcpy(d_keys, key_num_per_op * sizeof(K), h_keys,
+                          key_num_per_op * sizeof(K),
+                          ACL_MEMCPY_HOST_TO_DEVICE));
+    NPU_CHECK(aclrtMemcpy(d_scores, key_num_per_op * sizeof(S), h_scores,
+                          key_num_per_op * sizeof(S),
+                          ACL_MEMCPY_HOST_TO_DEVICE));
+    NPU_CHECK(aclrtMemcpy(d_vectors, key_num_per_op * sizeof(V) * dim,
+                          h_vectors, key_num_per_op * sizeof(V) * dim,
+                          ACL_MEMCPY_HOST_TO_DEVICE));
 
     table->find_or_insert(key_num_per_op, d_keys, d_vectors_ptr, d_found,
-                            d_scores, stream);
+                          d_scores, stream);
     NPU_CHECK(aclrtCreateStream(&stream));
-    test_util::read_from_ptr(d_vectors_ptr, d_vectors, dim, key_num_per_op, stream);
+    test_util::read_from_ptr(d_vectors_ptr, d_vectors, dim, key_num_per_op,
+                             stream);
     NPU_CHECK(aclrtSynchronizeStream(stream));
 
-    NPU_CHECK(aclrtMemcpy(h_found, key_num_per_op * sizeof(bool), d_found, key_num_per_op * sizeof(bool), ACL_MEMCPY_DEVICE_TO_HOST));
-    NPU_CHECK(aclrtMemcpy(h_scores, key_num_per_op * sizeof(S), d_scores, key_num_per_op * sizeof(S), ACL_MEMCPY_DEVICE_TO_HOST));
-    NPU_CHECK(aclrtMemcpy(h_vectors, key_num_per_op * sizeof(V) * dim, d_vectors, key_num_per_op * sizeof(V) * dim, ACL_MEMCPY_DEVICE_TO_HOST));
+    NPU_CHECK(aclrtMemcpy(h_found, key_num_per_op * sizeof(bool), d_found,
+                          key_num_per_op * sizeof(bool),
+                          ACL_MEMCPY_DEVICE_TO_HOST));
+    NPU_CHECK(aclrtMemcpy(h_scores, key_num_per_op * sizeof(S), d_scores,
+                          key_num_per_op * sizeof(S),
+                          ACL_MEMCPY_DEVICE_TO_HOST));
+    NPU_CHECK(aclrtMemcpy(h_vectors, key_num_per_op * sizeof(V) * dim,
+                          d_vectors, key_num_per_op * sizeof(V) * dim,
+                          ACL_MEMCPY_DEVICE_TO_HOST));
     size_t found_num = 0;
     for (size_t i = 0; i < key_num_per_op; i++) {
       if (h_found[i]) found_num++;
