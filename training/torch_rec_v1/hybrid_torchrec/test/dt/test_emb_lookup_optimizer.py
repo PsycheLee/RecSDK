@@ -88,10 +88,6 @@ class TestHybridOps(unittest.TestCase):
             is_experimental=False,
             use_uniq_cache_locations_bwd=False,
             use_homogeneous_placements=True,
-            table_grad_accumulate_offsets=None,
-            grad_accumulate=None,
-            grad_accumulate_offsets=None,
-            use_optimize=True,
             learning_rate=0.02
         )
 
@@ -119,7 +115,7 @@ class TestHybridOps(unittest.TestCase):
             "total_hash_size": None,
             "weight_norm_coefficient": 0.0,
             "lower_bound": None,
-            "regularization_mode": "l2",
+            "regularization_mode": "l2"
         }
         # fbgemm 1.1.0版本和fbgemm 1.2.0版本参数差异处理
         if hybrid_torchrec.IS_TORCH_REC_120:

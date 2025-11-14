@@ -456,10 +456,6 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             use_uniq_cache_locations_bwd=self.use_uniq_cache_locations_bwd,
             use_homogeneous_placements=self.use_homogeneous_placements,
             learning_rate=self.get_learning_rate() if IS_TORCH_REC_120 else 0.0,
-            table_grad_accumulate_offsets=args_input.table_grad_accumulate_offsets,
-            grad_accumulate=args_input.grad_accumulate,
-            grad_accumulate_offsets=args_input.grad_accumulate_offsets,
-            use_optimize=args_input.use_optimize
         )
         return common_args
 
