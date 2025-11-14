@@ -25,6 +25,8 @@
 #include "absl/container/flat_hash_map.h"
 #include "spdlog/spdlog.h"
 
+#include "common/types.h"
+
 namespace rec_sdk {
 namespace feature {
 
@@ -34,21 +36,21 @@ constexpr long long FILE_MAX_SIZE = 1LL << 40;
 size_t GetFileSize(const std::string& filePath);
 bool ValidateReadFile(const std::string& filePath);
 
-template <typename K, typename V>
-bool SaveFlatHashMapToBinaryFileAnyKV(const absl::flat_hash_map<K, V>& map, const std::string& filePath);
+bool SaveBinaryFileWithTensorKV(const absl::flat_hash_map<common::emb_key_t, common::i32>& map,
+                                const std::string& filePath);
 
-template <typename K, typename V>
-bool LoadFlatHashMapFromBinaryFileAnyKV(absl::flat_hash_map<K, V>& map, const std::string& filePath);
+bool LoadBinaryFileWithTensorKV(absl::flat_hash_map<common::emb_key_t, common::i32>& loadMap,
+                                const std::string& filePath);
 
-template <typename K>
-bool SaveFlatHashMapToBinaryFile(const absl::flat_hash_map<K, std::chrono::time_point<std::chrono::system_clock>>& map,
-                                 const std::string& filePath);
+bool SaveFlatHashMapToBinaryFile(
+    const absl::flat_hash_map<common::emb_key_t, std::chrono::time_point<std::chrono::system_clock>>& map,
+    const std::string& filePath);
 
-template <typename K>
-bool LoadFlatHashMapFromBinaryFile(absl::flat_hash_map<K, std::chrono::time_point<std::chrono::system_clock>>& map,
-                                   const std::string& filePath);
+bool LoadFlatHashMapFromBinaryFile(
+    absl::flat_hash_map<common::emb_key_t, std::chrono::time_point<std::chrono::system_clock>>& loadMap,
+    const std::string& filePath);
 
-}  // namespace util
+}  // namespace feature
 }  // namespace rec_sdk
 
 #endif // REC_SDK_IO_UTIL_H
