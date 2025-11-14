@@ -1355,13 +1355,12 @@ class HashTable : public HashTableBase<K, V, S> {
       return;
     }
 
-    //std::cout << "[Unsupport find_or_insert* yet]\n";
-    ACLRT_LAUNCH_KERNEL(find_or_insert_ptr_kernel)(blockDim_, stream,
-                      table_->buckets, table_->buckets_size, table_->buckets_num, options_.max_bucket_size,
-                      options_.dim, (void*)keys, values, scores, locked_key_ptrs, n, founds, global_epoch_);
-    // find_or_insert_ptr_kernel<<<blockDim_, nullptr, stream>>>(
-    //                   table_->buckets, table_->buckets_size, table_->buckets_num, options_.max_bucket_size,
-    //                   options_.dim, (void*)keys, values, scores, locked_key_ptrs, n, founds, global_epoch_);
+    constexpr uint32_t BLOCK_SIZE = 128U;
+    const size_t grid_size = (n + BLOCK_SIZE - 1) / BLOCK_SIZE;
+    ACLRT_LAUNCH_KERNEL(find_or_insert_ptr_kernel)
+    (grid_size, stream, table_->buckets, table_->buckets_size,
+     table_->buckets_num, options_.max_bucket_size, options_.dim, (void*)keys,
+     values, scores, locked_key_ptrs, n, founds, global_epoch_);
 
     NpuCheckError();
   }

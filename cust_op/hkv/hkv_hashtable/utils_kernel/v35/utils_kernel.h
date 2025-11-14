@@ -31,10 +31,10 @@ namespace npu {
 namespace hkv {
 using namespace AscendC;
 
-constexpr uint32_t THREAD_NUM_LAUNCH_BOUND = 512;
+constexpr uint32_t BLOCK_SIZE = 1024;
 
 template <class V>
-__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void read_from_ptr_kernel_vf(
+__simt_vf__ __aicore__ LAUNCH_BOUND(BLOCK_SIZE) inline void read_from_ptr_kernel_vf(
     const __gm__ V* const __gm__* __restrict src, __gm__ V* __restrict dst, const size_t dim, size_t N, uint32_t blockIdx, uint32_t blockNums)
 {
     size_t tid = (blockIdx * blockDim.x) + threadIdx.x;

@@ -31,7 +31,6 @@ extern "C" __global__ __aicore__ void read_from_ptr_kernel(__gm__ uint64_t*  src
 
   const size_t block_size = 1024;
   const size_t N = n * dim;
-  const size_t grid_size = (N-1) / block_size + 1;
   __gm__ uint64_t* __gm__ * __restrict__ src_ptrs = (__gm__ uint64_t* __gm__ *)src;
 
   Simt::VF_CALL<read_from_ptr_kernel_vf<uint64_t>>(

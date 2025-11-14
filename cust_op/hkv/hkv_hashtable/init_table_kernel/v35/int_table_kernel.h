@@ -34,11 +34,7 @@ namespace npu {
 namespace hkv {
 using namespace AscendC;
 
-#ifdef __DAV_FPGA__
-constexpr uint32_t THREAD_NUM = 128;
-#else
 constexpr uint32_t THREAD_NUM = 512;
-#endif
 
 template <class K, class V, class S>
 __simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_vectors_vf(GM_ADDR buckets_gm,
@@ -52,18 +48,14 @@ template <class K, class V, class S>
 __simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_others_vf(GM_ADDR buckets_gm,
                                        size_t total_size_per_bucket,
                                        size_t num_of_buckets,
-                                       const int start_index, GM_ADDR address_gm,
+                                       const int start_index, GM_ADDR address,
                                        const uint32_t reserve_size,
                                        const size_t bucket_max_size) {
   __gm__ Bucket<K, V, S>* __restrict buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
-  __gm__ K* address = (__gm__ K*)address_gm;
   for (size_t step = 0; step < num_of_buckets; step++) {
     size_t index = start_index + step;
-    //buckets[index].digests_ = address;
-    buckets[index].keys_ = address;
-        //reinterpret_cast<AtomicKey<K>*>(buckets[index].digests_ + reserve_size);
-    //buckets[index].scores_ = reinterpret_cast<AtomicScore<S>*>(
-    buckets[index].scores_ = (__gm__ S*)(address_gm + bucket_max_size);
+    buckets[index].keys_ = (__gm__ K*)address;
+    buckets[index].scores_ = (__gm__ S*)(address + bucket_max_size);
     address += total_size_per_bucket;
   }
 }
