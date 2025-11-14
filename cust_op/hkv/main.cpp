@@ -143,7 +143,7 @@ void demo_hkv_hashtable(uint32_t blockDim) {
 
     table->find_or_insert(key_num_per_op, d_keys, d_vectors_ptr, d_found,
                           d_scores, stream);
-    NPU_CHECK(aclrtCreateStream(&stream));
+    NPU_CHECK(aclrtSynchronizeStream(stream));
     test_util::read_from_ptr(d_vectors_ptr, d_vectors, dim, key_num_per_op,
                              stream);
     NPU_CHECK(aclrtSynchronizeStream(stream));

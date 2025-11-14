@@ -28,11 +28,10 @@ using namespace npu::hkv;
 extern "C" __global__ __aicore__ void read_from_ptr_kernel(__gm__ uint64_t* src,
                                                            __gm__ uint64_t* dst,
                                                            const size_t dim,
-                                                           size_t n) {
+                                                           size_t N) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   const size_t block_size = 1024;
-  const size_t N = n * dim;
   __gm__ uint64_t* __gm__* __restrict__ src_ptrs =
       (__gm__ uint64_t * __gm__*)src;
 
