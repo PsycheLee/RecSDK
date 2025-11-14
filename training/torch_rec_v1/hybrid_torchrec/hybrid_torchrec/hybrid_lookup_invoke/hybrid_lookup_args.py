@@ -5,7 +5,8 @@
 #
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
-from typing import NamedTuple, Optional
+from dataclasses import dataclass
+from typing import Optional, List
 
 import torch
 from fbgemm_gpu.split_embedding_codegen_lookup_invokers.lookup_adagrad import (
@@ -16,7 +17,8 @@ from fbgemm_gpu.split_embedding_codegen_lookup_invokers.lookup_adagrad import (
 )
 
 
-class HybridCommonArgs(NamedTuple):
+@dataclass
+class HybridCommonArgs:
     placeholder_autograd_tensor: torch.Tensor
     dev_weights: torch.Tensor
     host_weights: torch.Tensor

@@ -149,7 +149,18 @@ def invoke(
         use_homogeneous_placements=common_args.use_homogeneous_placements,
         apply_global_weight_decay=apply_global_weight_decay,
         gwd_lower_bound=gwd_lower_bound,
+        # grad_accumulate
+        grad_accumulate=common_args.grad_accumulate,
+        grad_accumulate_offsets=common_args.grad_accumulate_offsets,
+        use_optimize=common_args.use_optimize,
+        table_grad_accumulate_offsets=common_args.table_grad_accumulate_offsets,
+        table_offsets_multi=common_args.table_offsets_multi
     )
+    return result
+
+
+def _get_lr_param(common_args, optimizer_args):
+    return common_args.learning_rate if IS_TORCH_REC_120 else optimizer_args.learning_rate
 
 
 def _get_lr_param(common_args, optimizer_args):
