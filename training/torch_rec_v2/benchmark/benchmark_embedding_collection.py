@@ -208,6 +208,7 @@ def generate_sparse_feature(
     local_batch_size=50,
     fuse_table=True,
 ):
+    '''
     prefix_sums = np.zeros(feature_num, dtype=int)
     for f in range(1, feature_num):
         prefix_sums[f] = prefix_sums[f - 1] + num_embeddings_list[f - 1]
@@ -234,7 +235,38 @@ def generate_sparse_feature(
         values=torch.tensor(indices, dtype=torch.int64).npu(),
         lengths=torch.tensor(lengths, dtype=torch.int64).npu(),
     )
-
+    '''
+    if dist.get_rank() == 0:
+        return torchrec.KeyedJaggedTensor(
+            keys = ["cat_0", "cat_1", "cat_2", "cat_3", "cat_4", "cat_5"],
+            values=torch.tensor([205713, 375393, 362988, 19045, 393817, 136033, 448720, 276813,
+                                 460923, 459678, 459277, 460219, 459890, 458803, 461674, 460068,
+                                 462782, 463532, 463047, 462744, 462576, 463461, 462586, 462544,
+                                 464260, 463777, 463998, 463911, 463776, 464061, 464246, 464311,
+                                 464874, 465162, 466494, 465478, 464869, 465047, 466046, 465264,
+                                 466496, 466496, 466494, 466494, 466495, 466495, 466496, 466495], dtype=torch.int64).npu(),
+            lengths=torch.tensor([1,1,1,1,1,1,1,1,
+                                  1,1,1,1,1,1,1,1,
+                                  1,1,1,1,1,1,1,1,
+                                  1,1,1,1,1,1,1,1,
+                                  1,1,1,1,1,1,1,1,
+                                  1,1,1,1,1,1,1,1], dtype=torch.int64).npu(),
+        )
+    if dist.get_rank() == 0:
+        return torchrec.KeyedJaggedTensor(
+            keys = ["cat_0", "cat_1", "cat_2", "cat_3", "cat_4", "cat_5"],
+            values=torch.tensor([325298, 47400, 32501, 248547, 434105, 318469, 168247, 135722,
+                                 459202, 461212, 458820, 461556, 459008, 461360, 461192, 461495,
+                                 463124, 463980, 463942, 464429, 464281, 462857, 464378, 4674128,
+                                 465263, 465872, 466047, 464728, 466335, 466263, 465019, 466354,
+                                 466496, 466495, 466294, 466496, 466294, 466295, 466296, 466294], dtype=torch.int64).npu(),
+            lengths=torch.tensor([1,1,1,1,1,1,1,1,
+                                  1,1,1,1,1,1,1,1,
+                                  1,1,1,1,1,1,1,1,
+                                  1,1,1,1,1,1,1,1,
+                                  1,1,1,1,1,1,1,1,
+                                  1,1,1,1,1,1,1,1], dtype=torch.int64).npu(),
+        )
 
 def run(args):
     backend = "hccl"
@@ -392,7 +424,9 @@ def run(args):
         for k, v in ret.items():
             feature_names.append(k)
             tensors.append(v.values())
-        torch.cat(tensors, dim=1).sum().backward()
+        loss = torch.cat(tensors, dim=1).sum()
+        loss.backward()
+        print("=============warm_iter = {i}  loss = {loss}")
 
     torch_npu.npu.synchronize()
 
@@ -411,6 +445,7 @@ def run(args):
         cat_tensor = torch.cat(tensors, dim=1)
         loss = cat_tensor.sum()
         loss.backward()
+        print("=============iter = {i}  loss = {loss}")
 
     # torch.cuda.profiler.stop()
     torch_npu.npu.synchronize()
@@ -447,13 +482,16 @@ def main(argv: List[str]) -> None:
     parser.add_argument(
         "--num_embeddings_per_feature",
         type=str,
-        default="45833188,36746,17245,7413,20243,3,7114,1441,62,29275261,1572176,345138,10,2209,11267,128,4,974,14,48937457,11316796,40094537,452104,12606,104,35",
+        #default="45833188,36746,17245,7413,20243,3,7114,1441,62,29275261,1572176,345138,10,2209,11267,128,4,974,14,48937457,11316796,40094537,452104,12606,104,35",
+        default="458331,3674,1724,741,2024,3",
         help="Comma separated max_ind_size per sparse feature. The number of embeddings"
         " in each embedding table. 26 values are expected for the Criteo dataset.",
     )
 
-    hot_num = "10"
-    feature_num = 26
+    #hot_num = "10"
+    #feature_num = 26
+    hot_num = "1"
+    feature_num = 6
 
     parser.add_argument(
         "--multi_hot_sizes",

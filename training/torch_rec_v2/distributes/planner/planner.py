@@ -53,7 +53,7 @@ from torch_rec_v2.distributes.dynamicemb_config import (
     DynamicEmbKernel,
     DynamicEmbTableOptions,
     _next_power_of_2,
-    validate_initializer_args,
+#    validate_initializer_args,
 )
 
 HBM_CAP: int = 32 * 1024 * 1024 * 1024

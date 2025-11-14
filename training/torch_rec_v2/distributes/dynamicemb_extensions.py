@@ -224,10 +224,6 @@ def mock_block_bucketize_sparse_features(
         bucketize_pos: bool = False,
         sequence: bool = False,
 ) -> Tuple[torch.Tensor, ...]:
-    print("###lengths",lengths)
-    print("###indices", indices)
-    print("###block_sizes", block_sizes)
-    print("###my_size", my_size)
 
     lengths_size = lengths.numel()
     num_features = block_sizes.numel()
@@ -235,18 +231,13 @@ def mock_block_bucketize_sparse_features(
     if num_features == 0:
         return lengths, indices, weights, None, unbucketize_permute
     batch_size = lengths_size // num_features  # 每个特征的批次大小
-    print("###lengths_size", lengths_size)
-    print("###num_features",num_features)
-    print("###batch_size",batch_size)
     # 校验长度匹配
     offsets = torch.empty(lengths_size + 1, dtype=lengths.dtype, device=lengths.device)
     prefix_sum(lengths_size, lengths, offsets)
-    print("###offsets",offsets)
     assert offsets[-1].item() == indices.numel(), "Offset validation failed: offsets[-1] != indices.numel()"
 
     # 初始化输出张量
     new_lengths_size = lengths_size * my_size  # 每个特征×每个桶对应一个长度
-    print("###new_lengths_size",new_lengths_size)
     new_lengths = torch.zeros(new_lengths_size, dtype=lengths.dtype, device=lengths.device)
     new_indices = torch.empty(indices.numel(), dtype=indices.dtype, device=indices.device)  # 预分配最大长度
 
@@ -267,13 +258,9 @@ def mock_block_bucketize_sparse_features(
         my_size=my_size,
         lengths_size=lengths_size,
     )
-    print("###new_lengths",new_lengths)
-    print("###num_features",num_features)
-
     # 步骤2：计算新偏移量
     new_offsets = torch.empty(new_lengths_size + 1, dtype=lengths.dtype, device=lengths.device)
     prefix_sum(new_lengths_size, new_lengths, new_offsets)
-    print("###new_offsets",new_offsets)
     # 步骤3：填充新索引和置换映射
     fill_new_indices(
         offsets_data=offsets,
@@ -286,7 +273,6 @@ def mock_block_bucketize_sparse_features(
         my_size=my_size,
         lengths_size=lengths_size,
     )
-    print("###unbucketize_permute_data", unbucketize_permute_data)
     # 整理返回值
     return (
         new_lengths,
@@ -438,7 +424,7 @@ class DynamicEmbTable:
     """
     def __init__(
         self,
-        index_type: int,  # 索引类型（对应torch dtype的内部编码）
+        index_type: DynamicEmbDataType,  # 索引类型（对应torch dtype的内部编码）
         embedding_dtype: DynamicEmbDataType,  # 嵌入向量数据类型（内部编码）
         evict_strategy: int,  # 驱逐策略枚举值（EvictStrategy.value）
         emb_dim: int,  # 嵌入向量维度
@@ -547,7 +533,7 @@ class DynamicEmbTable:
         emb_part = storage.view(-1, value_dim)[:, :self._emb_dim]
         emb_part.normal_(mean=0.0, std=1.0 / self._emb_dim**0.5)  # 标准初始化
 
-    def key_type(self) -> int:
+    def key_type(self) -> DynamicEmbDataType:
         """获取key的数据类型（内部编码，对应torch dtype）"""
         return self._index_type
 
@@ -683,7 +669,7 @@ def dynamic_emb_adam_with_pointer(
 
     for i in range(num_embeddings):
         ptr = value_ptr[i].item()
-        theta = table._value_storage[ptr:ptr + embedding_dim].view(1, -1)
+        theta = table._value_storage[ptr:ptr + embedding_dim]
 
         # 解析状态块中的参数和优化器状态
         m = table._value_storage[ptr + embedding_dim: ptr + 2 * embedding_dim]  # 一阶矩估计

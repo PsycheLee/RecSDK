@@ -34,7 +34,7 @@ from torchrec.distributed.embedding_types import (
     KJTList,
     ShardingType,
 )
-from torchrec.distributed.sharding.sequence_sharding import SequenceShardingContext
+
 from torchrec.distributed.types import (
     Awaitable,
     ParameterSharding,
@@ -155,8 +155,13 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
             for input_dist, features in zip(self._input_dists, features_by_shards):
                 awaitables.append(input_dist(features))
                 ctx.sharding_contexts.append(
-                    DynamicEmbSequenceShardingContext(
+                    SequenceShardingContext(
                         features_before_input_dist=features,
+                        unbucketize_permute_tensor=(
+                            input_dist.unbucketize_permute_tensor
+                            if hasattr(input_dist, "unbucketize_permute_tensor")
+                            else None
+                        ),
                     )
                 )
             if unpadded_features is not None:

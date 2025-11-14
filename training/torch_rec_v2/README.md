@@ -38,6 +38,11 @@ if sparse_features_recat is not None:
 3、当前的benchmark_embedding_collection.py为了保证调试效率，只设置了6个特征（原始26个），取消了multi_hot（设置hot_size=1），
 并且调整了num_embeddings_per_feature的量级，这导致调试的时候num_iterations不要设置太大，不然会溢出，后期正在调试的时候需要恢复为原本值，
 
+4、benchmark_embedding_collection.py文件需要预先加载libfbgemm_npu_api.so的路径，也就是fbgemm的pta适配层
+```shell 
+torch.ops.load_library(f"libfbgemm_npu_api.so")
+```
+
 4、模型训练的步骤，在benchmark目录执行以下命令，可以自己调整使用哪些卡训练，默认使用6、7两卡训练，覆盖all2all功能
 ```shell 
 
