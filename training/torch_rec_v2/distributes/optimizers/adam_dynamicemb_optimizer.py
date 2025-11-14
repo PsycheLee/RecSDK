@@ -25,6 +25,7 @@ from torch_rec_v2.distributes.optimizers.base_dynamicemb_optimizer import (
 from torch_rec_v2.distributes.dynamicemb_extensions import (
     dynamic_emb_adam_fused,
     dynamic_emb_adam_with_pointer,
+    DynamicEmbTable,
 )
 
 class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
@@ -72,6 +73,7 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
         grads: torch.Tensor,
         value_ptr: torch.Tensor,  # pointers to embeddng + optimizer states
         value_type,
+        table: Optional[DynamicEmbTable] = None
     ) -> None:
         lr = self._opt_args.learning_rate
         beta1 = self._opt_args.beta1
@@ -85,6 +87,7 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
         dynamic_emb_adam_with_pointer(
             grads,
             value_ptr,
+            table,
             value_type,
             state_dim,
             lr,

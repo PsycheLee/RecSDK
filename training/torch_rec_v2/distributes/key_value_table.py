@@ -108,7 +108,7 @@ class KeyValueTable(
         self.value_dim()
 
         if load_dim != 0:
-            load_from_pointers(pointers, unique_embs)
+            load_from_pointers(pointers, unique_embs, self.table)
 
         missing = torch.logical_not(founds)
         num_missing_0: torch.Tensor = torch.empty(1, dtype=torch.long, device=device)
@@ -198,7 +198,7 @@ class KeyValueTable(
         find_pointers(self.table, batch, keys, pointers, founds)
 
         self.optimizer.fused_update_with_pointer(
-            grads.to(self.value_type()), pointers, self._de_emb_dtype
+            grads.to(self.value_type()), pointers, self._de_emb_dtype, self.table
         )
 
         if return_missing:

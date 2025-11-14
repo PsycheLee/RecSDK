@@ -61,6 +61,8 @@ from torchrec.distributed.planner.storage_reservations import (
 )
 from torchrec.distributed.types import BoundsCheckMode, ShardingType
 
+#fbgemm的npu算子包PTA适配层加载
+torch.ops.load_library(f"libfbgemm_npu_api.so")
 
 def str2bool(v):
     if isinstance(v, bool):

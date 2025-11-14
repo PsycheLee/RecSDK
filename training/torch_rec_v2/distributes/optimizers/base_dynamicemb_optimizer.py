@@ -22,7 +22,10 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Tuple, Optional
 
 import torch
-from torch_rec_v2.distributes.dynamicemb_extensions import OptimizerType
+from torch_rec_v2.distributes.dynamicemb_extensions import (
+    OptimizerType,
+    DynamicEmbTable,
+)
 
 
 @enum.unique
@@ -95,6 +98,7 @@ class BaseDynamicEmbeddingOptimizerV2(abc.ABC):
         self,
         grads: torch.Tensor,
         value_ptr: torch.Tensor,  # pointers to embeddng + optimizer states
+        table: Optional[DynamicEmbTable] = None
     ) -> None:
         ...
 

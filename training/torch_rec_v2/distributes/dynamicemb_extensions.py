@@ -4,7 +4,7 @@ import torch_npu
 import threading
 from typing import Optional, List, Tuple, Dict
 import time
-
+import math
 
 def device_timestamp() -> int:
     return int(time.perf_counter() * 1e9)
@@ -122,6 +122,15 @@ class DynamicEmbDataType(enum.Enum):
     Int64 = 3        # 对应 C++: Int64
     Int32 = 4        # 对应 C++: Int32
 
+DYN_EMB_DTYPE_MAP = {
+    torch.float32: 0,
+    torch.float16: 1,
+    torch.bfloat16: 2,
+    torch.int64: 3,
+    torch.int32: 4,
+}
+TORCH_DTYPE_MAP = {v: k for k, v in DYN_EMB_DTYPE_MAP.items()}
+
 @enum.unique
 class EvictStrategy(enum.Enum):
     KLru = "KLru"
@@ -222,7 +231,7 @@ def mock_block_bucketize_sparse_features(
 
     lengths_size = lengths.numel()
     num_features = block_sizes.numel()
-    unbucketize_permute = None,
+    unbucketize_permute = None
     if num_features == 0:
         return lengths, indices, weights, None, unbucketize_permute
     batch_size = lengths_size // num_features  # 每个特征的批次大小
@@ -258,7 +267,7 @@ def mock_block_bucketize_sparse_features(
         my_size=my_size,
         lengths_size=lengths_size,
     )
-    print("###new_lengths_data",new_lengths)
+    print("###new_lengths",new_lengths)
     print("###num_features",num_features)
 
     # 步骤2：计算新偏移量
@@ -421,79 +430,6 @@ def dynamic_emb_adam_fused(
     # 4. 参数更新 (theta_t = theta_t - lr_t * m_t / (sqrt(v_t) + eps))
     theta.sub_(lr_t * m / (torch.sqrt(v) + eps))
 
-def dynamic_emb_adam_with_pointer(
-        grads: torch.Tensor,
-        value_ptr: torch.Tensor,
-        value_type,
-        state_dim: int,
-        lr: float,
-        beta1: float,
-        beta2: float,
-        eps: float,
-        weight_decay: float,
-        iterations: int
-) -> None:
-    """
-    通过指针访问嵌入参数及状态，执行Adam优化器的融合更新
-
-    参数说明：
-        grads: 梯度张量，形状为 [num_embeddings, embedding_dim]
-        value_ptr: 指向存储嵌入参数和优化器状态的指针张量，形状通常为 [num_embeddings]
-                   每个元素是指向对应嵌入向量的状态块（含参数+优化器状态）的内存指针
-        value_type: 数据类型描述符，用于解析指针指向的内存块数据格式
-        state_dim: 单个嵌入向量对应的状态总维度（embedding_dim + 2*embedding_dim，即参数+一阶矩+二阶矩）
-        lr: 学习率
-        beta1: 一阶矩指数衰减率
-        beta2: 二阶矩指数衰减率
-        eps: 数值稳定性epsilon
-        weight_decay: 权重衰减系数
-        iterations: 当前迭代次数（从1开始）
-    """
-    # 获取嵌入维度和批量大小
-    num_embeddings, embedding_dim = grads.shape
-    assert state_dim == 3 * embedding_dim, f"state_dim 应为 3*embedding_dim，实际为 {state_dim}"
-
-    bias_correction1 = 1.0 - (beta1 ** iterations)
-    bias_correction2 = 1.0 - (beta2 ** iterations)
-    lr_t = lr * torch.sqrt(bias_correction2) / bias_correction1
-
-    for i in range(num_embeddings):
-        ptr = value_ptr[i].item()
-        state_block = torch.frombuffer(
-            buffer=ptr,
-            dtype=value_type.dtype,
-            count=state_dim,
-            offset=0
-        ).view(-1)  # 形状为 [state_dim]
-
-        # 解析状态块中的参数和优化器状态
-        theta = state_block[:embedding_dim]  # 嵌入参数
-        m = state_block[embedding_dim:2 * embedding_dim]  # 一阶矩估计
-        v = state_block[2 * embedding_dim:]  # 二阶矩估计
-
-        # 1. 应用权重衰减（L2正则化）
-        if weight_decay > 0.0:
-            theta.sub_(weight_decay * lr, alpha=1.0)  # theta = theta - weight_decay * lr * theta
-
-        # 2. 更新一阶矩估计 (m_t = beta1 * m_{t-1} + (1 - beta1) * g_t)
-        grad_i = grads[i]  # 当前嵌入向量的梯度
-        m.mul_(beta1).add_(grad_i, alpha=1.0 - beta1)
-
-        # 3. 更新二阶矩估计 (v_t = beta2 * v_{t-1} + (1 - beta2) * g_t^2)
-        v.mul_(beta2).addcmul_(grad_i, grad_i, value=1.0 - beta2)
-
-        # 4. 参数更新 (theta_t = theta_t - lr_t * m_t / (sqrt(v_t) + eps))
-        theta.sub_(lr_t * m / (torch.sqrt(v) + eps))
-
-
-DYN_EMB_DTYPE_MAP = {
-    torch.float32: 0,
-    torch.float16: 1,
-    torch.bfloat16: 2,
-    torch.int64: 3,
-    torch.int32: 4,
-}
-TORCH_DTYPE_MAP = {v: k for k, v in DYN_EMB_DTYPE_MAP.items()}
 
 class DynamicEmbTable:
     """
@@ -709,6 +645,65 @@ class DynamicEmbTable:
         if self._score_storage is not None:
             self._score_storage[pos] = new_score.to(self._score_storage.device)
 
+def dynamic_emb_adam_with_pointer(
+        grads: torch.Tensor,
+        value_ptr: torch.Tensor,
+        table: Optional[DynamicEmbTable],
+        value_type,
+        state_dim: int,
+        lr: float,
+        beta1: float,
+        beta2: float,
+        eps: float,
+        weight_decay: float,
+        iterations: int
+) -> None:
+    """
+    通过指针访问嵌入参数及状态，执行Adam优化器的融合更新
+
+    参数说明：
+        grads: 梯度张量，形状为 [num_embeddings, embedding_dim]
+        value_ptr: 指向存储嵌入参数和优化器状态的指针张量，形状通常为 [num_embeddings]
+                   每个元素是指向对应嵌入向量的状态块（含参数+优化器状态）的内存指针
+        value_type: 数据类型描述符，用于解析指针指向的内存块数据格式
+        state_dim: 单个嵌入向量对应的状态总维度（embedding_dim + 2*embedding_dim，即参数+一阶矩+二阶矩）
+        lr: 学习率
+        beta1: 一阶矩指数衰减率
+        beta2: 二阶矩指数衰减率
+        eps: 数值稳定性epsilon
+        weight_decay: 权重衰减系数
+        iterations: 当前迭代次数（从1开始）
+    """
+    # 获取嵌入维度和批量大小
+    num_embeddings, embedding_dim = grads.shape
+
+    bias_correction1 = 1.0 - (beta1 ** iterations)
+    bias_correction2 = 1.0 - (beta2 ** iterations)
+    lr_t = lr * math.sqrt(bias_correction2) / bias_correction1
+
+    for i in range(num_embeddings):
+        ptr = value_ptr[i].item()
+        theta = table._value_storage[ptr:ptr + embedding_dim].view(1, -1)
+
+        # 解析状态块中的参数和优化器状态
+        m = table._value_storage[ptr + embedding_dim: ptr + 2 * embedding_dim]  # 一阶矩估计
+        v = table._value_storage[ptr + 2 * embedding_dim:]  # 二阶矩估计
+
+        # 1. 应用权重衰减（L2正则化）
+        if weight_decay > 0.0:
+            theta.sub_(weight_decay * lr, alpha=1.0)  # theta = theta - weight_decay * lr * theta
+
+        # 2. 更新一阶矩估计 (m_t = beta1 * m_{t-1} + (1 - beta1) * g_t)
+        grad_i = grads[i]  # 当前嵌入向量的梯度
+        m.mul_(beta1).add_(grad_i, alpha=1.0 - beta1)
+
+        # 3. 更新二阶矩估计 (v_t = beta2 * v_{t-1} + (1 - beta2) * g_t^2)
+        v.mul_(beta2).addcmul_(grad_i, grad_i, value=1.0 - beta2)
+
+        # 4. 参数更新 (theta_t = theta_t - lr_t * m_t / (sqrt(v_t) + eps))
+        theta.sub_(lr_t * m / (torch.sqrt(v) + eps))
+
+
 
 def clear(table: DynamicEmbTable) -> None:
     """
@@ -845,11 +840,7 @@ def load_from_pointers(
         raise ValueError("table must be provided for value loading")
 
     batch_size = pointers.size(0)
-    value_dim = output.size(1)
-    expected_value_dim = table._emb_dim + table._get_optimizer_state_dim()
-    assert value_dim == expected_value_dim, \
-        f"Output dim mismatch: {value_dim} vs expected {expected_value_dim}"
-
+    emb_dim = output.size(1)
     # 确保设备一致性
     pointers = pointers.to(table._device)
     output = output.to(table._device)
@@ -859,7 +850,7 @@ def load_from_pointers(
         pos = pointers[i].item()
         if pos != -1:  # 跳过无效指针
             # 从表的value存储中读取对应位置的值
-            value = table._value_storage[pos:pos + value_dim].view(1, -1)
+            value = table._value_storage[pos:pos + emb_dim].view(1, -1)
             output[i:i + 1, :] = value
 
     if table._is_npu:
@@ -996,9 +987,7 @@ def segmented_unique(
         start = indices_table_range[t]
         end = indices_table_range[t + 1]
 
-        # 2. 筛选属于当前表格的原始索引
-        mask = (indices >= start) & (indices < end)
-        table_indices = indices[mask]
+        table_indices = indices[start:end]
 
         if table_indices.numel() == 0:
             # 空表格：无唯一key，映射为空
@@ -1010,7 +999,7 @@ def segmented_unique(
 
         # 4. 记录当前表格的结果
         unique_keys_per_table.append(unique_keys)
-        inverse_maps.append((inv_map, mask))  # 映射+原始位置掩码
+        inverse_maps.append((inv_map, start, end))  # 映射+原始位置掩码
         cumulative_counts.append(cumulative_counts[-1] + len(unique_keys))  # 累计唯一key数
 
     # 5. 拼接所有表格的唯一key，得到全局去重后的key
@@ -1019,11 +1008,11 @@ def segmented_unique(
     # 6. 构建全局还原映射（将各表的映射转换为全局唯一key的索引）
     inverse = torch.empty_like(indices, dtype=torch.int64)
     for t in range(T):
-        inv_map, mask = inverse_maps[t]
+        inv_map, start, end = inverse_maps[t]
         # 当前表格的唯一key在全局中的起始索引
         global_start = cumulative_counts[t]
         # 原始索引通过映射+起始索引，指向全局唯一key的位置
-        inverse[mask] = inv_map + global_start
+        inverse[start:end] = inv_map + global_start
 
     # 7. 构建各表去重后的key数量区间（设备端和CPU端）
     unique_indices_table_range = torch.tensor(

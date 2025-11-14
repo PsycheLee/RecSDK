@@ -46,6 +46,7 @@ from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 
 from torch_rec_v2.distributes.dynamicemb_config import DynamicEmbKernel
 from torch_rec_v2.distributes.sharding.rw_sharding import RwSequenceDynamicEmbeddingSharding
+from torch_rec_v2.distributes.sharding.dynamicemb_sequence_sharding import DynamicEmbSequenceShardingContext
 
 class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
     supported_compute_kernels: List[str] = [
@@ -154,13 +155,8 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
             for input_dist, features in zip(self._input_dists, features_by_shards):
                 awaitables.append(input_dist(features))
                 ctx.sharding_contexts.append(
-                    SequenceShardingContext(
+                    DynamicEmbSequenceShardingContext(
                         features_before_input_dist=features,
-                        unbucketize_permute_tensor=(
-                            input_dist.unbucketize_permute_tensor
-                            if hasattr(input_dist, "unbucketize_permute_tensor")
-                            else None
-                        ),
                     )
                 )
             if unpadded_features is not None:
