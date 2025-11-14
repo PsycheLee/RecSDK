@@ -56,8 +56,8 @@ rm -rf ./gather_for_rank1
 python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i gather_for_rank1.json -f tf -c ${ai_core} -lan cpp -out ./gather_for_rank1 -m 0 -op GatherForRank1
 rm -rf gather_for_rank1/op_kernel/*.h
 rm -rf gather_for_rank1/op_kernel/*.cpp
-rm -rf gather_for_rank1/host/*.h
-rm -rf gather_for_rank1/host/*.cpp
+rm -rf gather_for_rank1/op_host/*.h
+rm -rf gather_for_rank1/op_host/*.cpp
 cp -rf op_kernel gather_for_rank1/
 cp -rf op_host gather_for_rank1/
 

@@ -55,8 +55,8 @@ rm -rf ./index_select_for_rank1_backward
 python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i index_select_for_rank1_backward.json -f tf -c ${ai_core} -lan cpp -out ./index_select_for_rank1_backward -m 0 -op IndexSelectForRank1Backward
 rm -rf index_select_for_rank1_backward/op_kernel/*.h
 rm -rf index_select_for_rank1_backward/op_kernel/*.cpp
-rm -rf index_select_for_rank1_backward/host/*.h
-rm -rf index_select_for_rank1_backward/host/*.cpp
+rm -rf index_select_for_rank1_backward/op_host/*.h
+rm -rf index_select_for_rank1_backward/op_host/*.cpp
 cp -rf op_kernel index_select_for_rank1_backward/
 cp -rf op_host index_select_for_rank1_backward/
 

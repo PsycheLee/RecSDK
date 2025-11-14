@@ -51,8 +51,8 @@ rm -rf ./gather_for_rank1
 python3 $msopgen_path gen -i ../v220/gather_for_rank1.json -f tf -c ${ai_core} -lan cpp -out ./gather_for_rank1 -m 0 -op GatherForRank1
 rm -rf gather_for_rank1/op_kernel/*.h
 rm -rf gather_for_rank1/op_kernel/*.cpp
-rm -rf gather_for_rank1/host/*.h
-rm -rf gather_for_rank1/host/*.cpp
+rm -rf gather_for_rank1/op_host/*.h
+rm -rf gather_for_rank1/op_host/*.cpp
 cp -rf ../v220/op_kernel gather_for_rank1/
 cp -rf ../v220/op_host gather_for_rank1/
 
