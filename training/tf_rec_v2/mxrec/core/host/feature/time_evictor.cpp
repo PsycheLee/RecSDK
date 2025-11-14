@@ -79,7 +79,7 @@ vector<emb_key_t> TimeEvictor::Evict()
 
 void TimeEvictor::Save(const string& filePath)
 {
-    auto result = feature::SaveFlatHashMapToBinaryFile(lastVisitedTimes_, filePath);
+    auto result = SaveFlatHashMapToBinaryFile(lastVisitedTimes_, filePath);
     if (!result) {
         spdlog::error("Failed to save time evictor data for table ==> {} <== to path ==> {} <==.", tableName_,
                       filePath);
@@ -89,7 +89,7 @@ void TimeEvictor::Save(const string& filePath)
 
 void TimeEvictor::Load(const string& filePath)
 {
-    auto result = feature::LoadFlatHashMapFromBinaryFile(lastVisitedTimes_, filePath);
+    auto result = LoadFlatHashMapFromBinaryFile(lastVisitedTimes_, filePath);
     if (!result) {
         spdlog::error("Failed to load time evictor data for table ==> {} <== from path ==> {} <==.", tableName_,
                       filePath);

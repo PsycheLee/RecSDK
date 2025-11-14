@@ -71,7 +71,7 @@ void CountFilter::Start()
 
 void CountFilter::Save(const string& filePath)
 {
-    auto result = feature::SaveFlatHashMapToBinaryFileAnyKV(histVisitedCnts_, filePath);
+    auto result = SaveBinaryFileWithTensorKV(histVisitedCnts_, filePath);
     if (!result) {
         spdlog::error("Failed to save count filter data for table ==> {} <== to path ==> {} <==.", tableName_,
                       filePath);
@@ -81,7 +81,7 @@ void CountFilter::Save(const string& filePath)
 
 void CountFilter::Load(const string& filePath)
 {
-    auto result = feature::LoadFlatHashMapFromBinaryFileAnyKV(histVisitedCnts_, filePath);
+    auto result = LoadBinaryFileWithTensorKV(histVisitedCnts_, filePath);
     if (!result) {
         spdlog::error("Failed to load count filter data for table ==> {} <== from path ==> {} <==.", tableName_,
                       filePath);
