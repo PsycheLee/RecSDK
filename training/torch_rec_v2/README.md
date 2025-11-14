@@ -1,4 +1,4 @@
-# torchrec适配npu说明
+# dynamicemb适配npu说明
 
 ## 代码结构
 ```shell
