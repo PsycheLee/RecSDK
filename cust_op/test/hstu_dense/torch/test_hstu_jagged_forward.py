@@ -40,6 +40,8 @@ def jagged_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enable
     seq_offset = torch.concat((torch.zeros((1,)), torch.cumsum(seq_lens, dim=0))).to(int_type)
     if repeat_offset:
         seq_offset = torch.cat((seq_offset, seq_offset[-1:]), dim=0)
+        num_context = torch.cat((num_context, num_context[-1:]), dim=0)
+        num_target = torch.cat((num_target, num_target[-1:]), dim=0)
     max_seq_len, total_seqs = max(seq_lens.tolist()), sum(seq_lens.tolist())
 
     num_heads, attention_dim = qkv_shape_info.num_heads, qkv_shape_info.attention_dim
