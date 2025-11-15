@@ -367,8 +367,8 @@ Tensor split_embedding_codegen_lookup_adam_function(
     Tensor momentum2_uvm,
     Tensor momentum2_placements,
     Tensor momentum2_offsets,
-    const tensor_list& grad_accumulate,
-    const Tensor& grad_accumulate_offsets,
+    const c10::optional<tensor_list>& grad_accumulate = std::nullopt,
+    const c10::optional<at::Tensor>& grad_accumulate_offsets = std::nullopt,
     const c10::optional<Tensor>& hash_indices = c10::optional<Tensor>(),
     const c10::optional<at::Tensor>& unique_ids = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& unique_offsets = c10::optional<at::Tensor>(),
@@ -611,6 +611,8 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    bool stochastic_rounding, "
           "    Tensor momentum1_dev, Tensor momentum1_uvm, Tensor momentum1_placements, Tensor momentum1_offsets, "
           "    Tensor momentum2_dev, Tensor momentum2_uvm, Tensor momentum2_placements, Tensor momentum2_offsets, "
+          "    Tensor[]? grad_accumulate = None, "
+          "    Tensor? grad_accumulate_offsets = None, "
           "    Tensor? hash_indices = None, Tensor? unique_ids = None, Tensor? unique_offsets = None, "
           "    Tensor? unique_inverse = None, "
           "    Tensor? table_grad_accumulate_offsets = None, "

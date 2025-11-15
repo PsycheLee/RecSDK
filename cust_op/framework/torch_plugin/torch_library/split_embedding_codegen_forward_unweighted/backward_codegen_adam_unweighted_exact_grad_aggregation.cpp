@@ -59,8 +59,8 @@ Tensor split_embedding_backward_codegen_adam_unweighted_exact_cuda_grad_aggregat
         Tensor momentum2_uvm,
         Tensor momentum2_placements,
         Tensor momentum2_offsets,
-        const tensor_list& grad_accumulate,
-        const Tensor& grad_accumulate_offsets,
+        const c10::optional<tensor_list>& grad_accumulate = std::nullopt,
+        const c10::optional<at::Tensor>& grad_accumulate_offsets = std::nullopt,
         const Tensor& hash_indices,
         const Tensor& unique_ids,
         const Tensor& unique_offsets,
@@ -754,6 +754,8 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    Tensor momentum2_uvm, "
           "    Tensor momentum2_placements, "
           "    Tensor momentum2_offsets, "
+          "    Tensor[] grad_accumulate, "
+          "    Tensor grad_accumulate_offsets, "
           "    Tensor hash_indices = None, "
           "    Tensor unique_ids = None, "
           "    Tensor unique_offsets = None, "
