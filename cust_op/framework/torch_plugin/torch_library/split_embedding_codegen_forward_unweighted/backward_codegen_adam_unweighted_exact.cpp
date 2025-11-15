@@ -580,7 +580,7 @@ Tensor split_embedding_codegen_lookup_adam_function_pt2(
         use_uniq_cache_locations_bwd, use_homogeneous_placements,
         momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
         momentum2_dev, momentum2_uvm, momentum2_placements, momentum2_offsets,
-        grad_accumulate, grad_accumulate_offsets
+        grad_accumulate, grad_accumulate_offsets,
         eps, learning_rate, beta1, beta2, iter, use_optimize)[0];
 }
 
