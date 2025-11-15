@@ -60,7 +60,7 @@ public:
         float minusLearningRate = -this->learning_rate;
 
         // p[:] -= learning_rate * g[:]
-        Muls<float>(outLt[thisGradIndex], outLt[thisGradIndex], minusLearningRate, totalLen);
+        Muls<float>(outLt[thisGradIndex], inputLt[thisGradIndex], minusLearningRate, totalLen);
     }
 
     __aicore__ inline void CopyInNormal(int64_t *updateArgs, int thisLen, int embedDim)
