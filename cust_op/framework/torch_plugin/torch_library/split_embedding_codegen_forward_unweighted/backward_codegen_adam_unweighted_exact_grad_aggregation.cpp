@@ -82,59 +82,60 @@ class SplitLookupAdamGradAgggregation : public torch::autograd::Function<SplitLo
 public:
     static constexpr bool isTraceable = true;
 
-    static torch::autograd::variable_list forward(torch::autograd::AutogradContext* ctx,
-                                                  const Tensor& placeholder_autograd_tensor,
-                                                  const int64_t output_dtype,
-                                                  const Tensor& dev_weights,
-                                                  const Tensor& uvm_weights,
-                                                  const Tensor& lxu_cache_weights,
-                                                  const Tensor& weights_placements,
-                                                  const Tensor& weights_offsets,
-                                                  const Tensor& D_offsets,
-                                                  const c10::SymInt total_D,
-                                                  const c10::SymInt max_D,
-                                                  const Tensor& hash_size_cumsum,
-                                                  const int64_t total_hash_size_bits,
-                                                  const Tensor& indices,
-                                                  const c10::optional<Tensor>& hash_indices,
-                                                  const c10::optional<at::Tensor>& unique_ids,
-                                                  const c10::optional<at::Tensor>& unique_offsets,
-                                                  const c10::optional<at::Tensor>& unique_inverse,
-                                                  const c10::optional<at::Tensor>& table_grad_accumulate_offsets,
-                                                  const c10::optional<at::Tensor>& table_offsets_multi,
-                                                  const Tensor& offsets,
-                                                  const Tensor& indices_multi_step,
-                                                  const Tensor& offsets_multi_step,
-                                                  const c10::optional<at::Tensor>& unique_multi_step,
-                                                  const c10::optional<at::Tensor>& unique_offset_multi_step,
-                                                  const c10::optional<at::Tensor>& unique_inverse_multi_step,
-                                                  const int64_t pooling_mode,
-                                                  const std::optional<Tensor>& indice_weights,
-                                                  const std::optional<Tensor>& feature_requires_grad,
-                                                  const Tensor& lxu_cache_locations,
-                                                  std::optional<Tensor> uvm_cache_stats,
-                                                  const bool gradient_clipping,
-                                                  const double max_gradient,
-                                                  const bool stochastic_rounding,
-                                                  const bool is_experimental,
-                                                  const bool use_uniq_cache_locations_bwd,
-                                                  const bool use_homogeneous_placements,
-                                                  Tensor momentum1_dev,
-                                                  Tensor momentum1_uvm,
-                                                  Tensor momentum1_placements,
-                                                  Tensor momentum1_offsets,
-                                                  Tensor momentum2_dev,
-                                                  Tensor momentum2_uvm,
-                                                  Tensor momentum2_placements,
-                                                  Tensor momentum2_offsets,
-                                                  const tensor_list& grad_accumulate,
-                                                  const Tensor& grad_accumulate_offsets,
-                                                  double eps = 0,
-                                                  double learning_rate = 0,
-                                                  double beta1 = 0,
-                                                  double beta2 = 0,
-                                                  int64_t iter = 0,
-                                                  bool use_optimize = true)
+    static torch::autograd::variable_list forward(
+        torch::autograd::AutogradContext* ctx,
+        const Tensor& placeholder_autograd_tensor,
+        const int64_t output_dtype,
+        const Tensor& dev_weights,
+        const Tensor& uvm_weights,
+        const Tensor& lxu_cache_weights,
+        const Tensor& weights_placements,
+        const Tensor& weights_offsets,
+        const Tensor& D_offsets,
+        const c10::SymInt total_D,
+        const c10::SymInt max_D,
+        const Tensor& hash_size_cumsum,
+        const int64_t total_hash_size_bits,
+        const Tensor& indices,
+        const c10::optional<Tensor>& hash_indices,
+        const c10::optional<at::Tensor>& unique_ids,
+        const c10::optional<at::Tensor>& unique_offsets,
+        const c10::optional<at::Tensor>& unique_inverse,
+        const c10::optional<at::Tensor>& table_grad_accumulate_offsets,
+        const c10::optional<at::Tensor>& table_offsets_multi,
+        const Tensor& offsets,
+        const Tensor& indices_multi_step,
+        const Tensor& offsets_multi_step,
+        const c10::optional<at::Tensor>& unique_multi_step,
+        const c10::optional<at::Tensor>& unique_offset_multi_step,
+        const c10::optional<at::Tensor>& unique_inverse_multi_step,
+        const int64_t pooling_mode,
+        const std::optional<Tensor>& indice_weights,
+        const std::optional<Tensor>& feature_requires_grad,
+        const Tensor& lxu_cache_locations,
+        std::optional<Tensor> uvm_cache_stats,
+        const bool gradient_clipping,
+        const double max_gradient,
+        const bool stochastic_rounding,
+        const bool is_experimental,
+        const bool use_uniq_cache_locations_bwd,
+        const bool use_homogeneous_placements,
+        Tensor momentum1_dev,
+        Tensor momentum1_uvm,
+        Tensor momentum1_placements,
+        Tensor momentum1_offsets,
+        Tensor momentum2_dev,
+        Tensor momentum2_uvm,
+        Tensor momentum2_placements,
+        Tensor momentum2_offsets,
+        const std::optional<tensor_list>& grad_accumulate = std::nullopt,
+        const std::optional<at::Tensor>& grad_accumulate_offsets =  std::nullopt,
+        double eps = 0,
+        double learning_rate = 0,
+        double beta1 = 0,
+        double beta2 = 0,
+        int64_t iter = 0,
+        bool use_optimize = true)
     {
         check_tensor_non_empty(weights_offsets, "weights_offsets");
         check_tensor_non_empty(offsets, "offsets");
@@ -302,7 +303,7 @@ public:
             torch::Dispatcher::singleton()
                 .findSchemaOrThrow(
                 "fbgemm::split_embedding_backward_codegen_adam_unweighted_exact_cuda_grad_aggregation", "")
-                .typed<decltype(split_embedding_backward_codegen_adam_unweighted_exact_cuda)>();
+                .typed<decltype(split_embedding_backward_codegen_adam_unweighted_exact_cuda_grad_aggregation)>();
 
         const auto grad_dev_weights = embedding_codegen_unweighted_backward_op.call(
             grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
@@ -719,7 +720,7 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
 
 TORCH_LIBRARY_FRAGMENT(fbgemm, m)
 {
-    m.def("split_embedding_backward_codegen_adam_unweighted_exact_cuda("
+    m.def("split_embedding_backward_codegen_adam_unweighted_exact_cuda_grad_aggregation("
           "    Tensor grad_output, "
           "    Tensor(a!) dev_weights, "
           "    Tensor(b!) uvm_weights, "
@@ -758,9 +759,13 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    float eps = 0, float learning_rate = 0, float beta1 = 0, float beta2 = 0, int iter = 0, "
           "    bool use_optimize = True"
           ") -> Tensor");
-    m.impl("split_embedding_backward_codegen_adam_unweighted_exact_cuda",
-           torch::dispatch(c10::DispatchKey::Autograd,
-                           TORCH_FN(fbgemm_npu_lookups::split_embedding_backward_codegen_adam_unweighted_exact_npu)));
+    m.impl("split_embedding_backward_codegen_adam_unweighted_exact_cuda_grad_aggregation",
+           torch::dispatch(
+                c10::DispatchKey::Autograd,
+                TORCH_FN(
+                fbgemm_npu_lookups::split_embedding_backward_codegen_adam_unweighted_exact_npu_grad_aggregation
+                )
+           ));
 }
 
 // dispatch for FBGEMM 1.2.0 interface to NPU op
