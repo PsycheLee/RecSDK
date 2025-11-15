@@ -29,7 +29,8 @@ def jagged_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enable
     batch_size = qkv_shape_info.batch_size
     max_num_context, max_num_target = mask_info.max_num_context, mask_info.max_num_target
     min_num_context, min_num_target = mask_info.max_num_context, mask_info.max_num_target
-    num_context = torch.randint(min_num_context, max_num_context + 1, (batch_size + int(repeat_offset),), dtype=int_type)
+    num_context = torch.randint(min_num_context, max_num_context + 1, (batch_size + int(repeat_offset),),
+                                dtype=int_type)
     num_target = torch.randint(min_num_target, max_num_target + 1, (batch_size + int(repeat_offset),), dtype=int_type)
 
     float_type = qkv_shape_info.float_type

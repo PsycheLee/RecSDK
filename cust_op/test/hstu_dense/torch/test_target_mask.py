@@ -47,6 +47,7 @@ def _check_int_valid(num: int):
         return False
     return True
 
+
 class GPUSmit:
     @staticmethod
     def is_this_point_in_context(row_on_score, num_context, col_on_score, num_history):

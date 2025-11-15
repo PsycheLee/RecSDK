@@ -51,7 +51,7 @@ bool TilingPolicyNormalv200::GeneralShapeCheck(int64_t batchSize, int64_t seqLen
 }
 
 bool TilingPolicyNormalv200::TilingHighLevelApi(gert::TilingContext* context,
-                                                 optiling::HstuDenseForwardTilingData& tiling)
+                                                optiling::HstuDenseForwardTilingData& tiling)
 {
     int64_t dim = tiling.get_dim();
 
