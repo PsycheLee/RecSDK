@@ -101,12 +101,12 @@ class TestHstuJaggedDemo:
         return output.cpu()
 
     @staticmethod
-    def golden_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_len):
+    def golden_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_len, repeat_offset):
         q, k, v, seq_offset = qkv_tensors
         mask_type, mask, _, _, _ = mask_tensors
 
         (_, head_nums, head_dim), data_type = q.shape, q.dtype
-        batch_size = seq_offset.shape[0] - 1
+        batch_size = seq_offset.shape[0] - 1 - int(repeat_offset)
 
         seq_lens = np.zeros((batch_size,)).astype(np.int64)
         for batch_id in range(batch_size):
@@ -147,7 +147,7 @@ class TestHstuJaggedDemo:
                                                                                 repeat_offset)
 
         output = self.custom_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_len)
-        golden = self.golden_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_len)
+        golden = self.golden_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_len, repeat_offset)
 
         data_type = qkv_shape_info.float_type
         if data_type == torch.bfloat16:
