@@ -94,8 +94,8 @@ public:
                                                   const bool is_experimental,
                                                   const bool use_uniq_cache_locations_bwd,
                                                   const bool use_homogeneous_placements,
-                                                  const std::optional<tensor_list>& grad_accumulate,
-                                                  const std::optional<at::Tensor>& grad_accumulate_offsets,
+                                                  const std::optional<tensor_list>& grad_accumulate = std::nullopt,
+                                                  const std::optional<Tensor>& grad_accumulate_offsets = std::nullopt,
                                                   double learning_rate = 0,
                                                   bool use_optimize = true)
     {

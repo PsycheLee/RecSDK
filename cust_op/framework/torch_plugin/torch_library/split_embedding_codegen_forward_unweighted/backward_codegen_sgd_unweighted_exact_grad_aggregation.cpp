@@ -104,11 +104,9 @@ public:
                                                   const bool is_experimental,
                                                   const bool use_uniq_cache_locations_bwd,
                                                   const bool use_homogeneous_placements,
-                                                  const tensor_list& grad_accumulate,
-                                                  const Tensor& grad_accumulate_offsets,
-                                                  double eps = 0,
+                                                  const std::optional<tensor_list>& grad_accumulate = std::nullopt,
+                                                  const std::optional<Tensor>& grad_accumulate_offsets = std::nullopt,
                                                   double learning_rate = 0,
-                                                  bool is_dynamic = false,
                                                   bool use_optimize = true)
     {
         check_tensor_non_empty(weights_offsets, "weights_offsets");
@@ -365,7 +363,7 @@ Tensor split_embedding_codegen_lookup_sgd_function_grad_aggregation(
     // Set to experimental if either the feature is enabled in JK, or the user specifies to use TBEv2
     const auto is_experimental = is_experimental_tbe;
 
-    return SplitLookupSGD::apply(
+    return SplitLookupSGD_grad_aggregation::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
         unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets, table_offsets_multi, 
@@ -487,7 +485,7 @@ at::Tensor split_embedding_backward_codegen_sgd_unweighted_exact_npu_grad_aggreg
         hash_indices, unique_multi_step, unique_offset_multi_step, unique_inverse_multi_step, table_offsets_multi,
         t_max_D_last, total_hash_size_bits, pooling_mode, BT_block_size, max_segment_length_per_warp,
         stochastic_rounding, info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements,
-        optim_type_last, eps, learning_rate, beta, beta, iter, is_dynamic, use_optimize_last_step,
+        optim_type_last, beta, learning_rate, beta, beta, iter, use_optimize_last_step,
         output_last, _unused_last, _unused_last, dev_weights);
     return at::Tensor();
 }
@@ -603,7 +601,7 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
            torch::dispatch(
               c10::DispatchKey::PrivateUse1,
               TORCH_FN(
-                fbgemm_npu_lookups::split_embedding_backward_codegen_sgd_unweighted_exact_cuda_grad_aggregation
+                fbgemm_npu_lookups::split_embedding_backward_codegen_sgd_unweighted_exact_npu_grad_aggregation
               )
            ));
 }
