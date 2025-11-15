@@ -343,8 +343,10 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::FillTaskInfo(
     computeTaskInfo[taskId].headId = headId;
     computeTaskInfo[taskId].qSeqId =
         (batchInnerOffset - computeTaskInfo[taskId].headId * computeTaskInfo[taskId].actualSeqLen) / this->blockHeight;
-    computeTaskInfo[taskId].kSeqNum = CeilDiv(computeTaskInfo[taskId].actualSeqLenK, this->blockHeight);
-    computeTaskInfo[taskId].qSeqNum = CeilDiv(computeTaskInfo[taskId].actualSeqLen, this->blockHeight);
+    computeTaskInfo[taskId].kSeqNum =
+        CeilDiv(static_cast<int64_t>(computeTaskInfo[taskId].actualSeqLenK), this->blockHeight);
+    computeTaskInfo[taskId].qSeqNum =
+        CeilDiv(static_cast<int64_t>(computeTaskInfo[taskId].actualSeqLen), this->blockHeight);
 
     computeTaskInfo[taskId].ioOffset =
         computeTaskInfo[taskId].batchOffset * this->headDim * this->headNum +

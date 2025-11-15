@@ -28,14 +28,6 @@ See the License for the specific language governing permissions and
 using namespace AscendC;
 
 namespace HstuDenseForward {
-template <typename T>
-__aicore__ inline T CeilDiv(T dividend, T divisor)
-{
-    if (divisor == 0) {
-        return 0;
-    }
-    return (dividend + divisor - 1) / divisor;
-}
 
 class SeqTask {
 public:

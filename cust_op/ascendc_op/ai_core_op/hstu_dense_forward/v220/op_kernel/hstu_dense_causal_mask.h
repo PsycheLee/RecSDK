@@ -117,7 +117,7 @@ public:
 
     __aicore__ inline bool NeedContextMask()
     {
-        if (numContext <= 0) {
+        if (numContext <= 0 || kSeqId < qSeqId) {
             return false;
         }
         int64_t qBlks = CeilDiv(numContext, blockHeight);
@@ -203,15 +203,16 @@ private:
 
     __aicore__ inline void GenContextMask(LocalTensor<float>& inMaskLt, int64_t line, int64_t height, int64_t width)
     {
-        if (line >= numContext) {
-            return
+        auto lineInScore = line + qSeqId * blockHeight;
+        if (lineInScore >= numContext) {
+            return;
         }
         int cmaskWidth = (kSeqLen - numTarget);
         int validWidth = cmaskWidth - kSeqId * blockHeight;
         if (validWidth > blockHeight) {
             validWidth = blockHeight;
         }
-        int heightLeft = numContext - line;
+        int heightLeft = numContext - lineInScore;
         int validHeight = (height > heightLeft) ? heightLeft : height;
         for (int i = 0; i < validHeight; i++) {
             Duplicate<float>(inMaskLt[i * width], value, validWidth);
