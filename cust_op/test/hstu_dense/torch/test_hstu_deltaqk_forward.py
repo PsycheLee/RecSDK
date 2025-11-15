@@ -27,7 +27,7 @@ def deltaqk_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enabl
     batch_size = qkv_shape_info.batch_size
     min_seq_len, max_seq_len = qkv_shape_info.min_seq_len, qkv_shape_info.max_seq_len
     seq_lens = np.random.randint(min_seq_len, max_seq_len + 1, batch_size)
-    seq_lens_k = seq_lens + np.random.randint(min_seq_len, max_seq_len - seq_lens + 1)
+    seq_lens_k = seq_lens + np.random.randint(0, max_seq_len - seq_lens + 1)
 
     seq_offset = torch.concat((torch.zeros((1,)), torch.cumsum(torch.from_numpy(seq_lens), axis=0))).to(int_type)
     seq_offset_k = torch.concat((torch.zeros((1,)), torch.cumsum(torch.from_numpy(seq_lens_k), axis=0))).to(int_type)
@@ -42,28 +42,30 @@ def deltaqk_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enabl
     k = torch.rand(total_seqs_k, num_heads, attention_dim).to(float_type).uniform_(-1, 1)
     v = torch.rand(total_seqs_k, num_heads, attention_dim).to(float_type).uniform_(-1, 1)
 
-    rel_attn_bias = torch.rand(batch_size, num_heads, max_seq_len, max_seq_len).to(float_type) \
+    bias = torch.rand(batch_size, num_heads, max_seq_len, max_seq_len_k).to(float_type) \
         if enable_bias else None
 
     if mask_info.mask_type == MaskType.TRIL:
-        invalid_attn_mask = torch.zeros(size=(batch_size, num_heads, max_seq_len, max_seq_len_k))
+        mask = torch.zeros(size=(batch_size, num_heads, max_seq_len, max_seq_len_k))
         for i, (seq_len, seq_len_k) in enumerate(zip(seq_lens, seq_lens_k)):
             delta_qk = seq_len_k - seq_len
-            invalid_attn_mask[i, :, :, :] = torch.tril(torch.ones(1, num_heads, max_seq_len, max_seq_len_k),
-                                                       diagonal=delta_qk)
+            mask[i, :, :, :] = torch.tril(torch.ones(1, num_heads, max_seq_len, max_seq_len_k),
+                                          diagonal=delta_qk)
+    elif mask_info.mask_type == MaskType.CUSTOM:
+        mask = torch.randint(0, 2, dtype=float_type,
+                             size=(batch_size, num_heads, max_seq_len, max_seq_len_k))
     else:
-        invalid_attn_mask = torch.randint(0, 2, size=(batch_size, num_heads, max_seq_len, max_seq_len_k))
-    invalid_attn_mask = invalid_attn_mask.cpu().to(float_type)
+        mask = None
 
     qkv_tensors = (q, k, v, seq_offset, seq_offset_k)
-    mask_tensors = (mask_info.mask_type, invalid_attn_mask)
+    mask_tensors = (mask_info.mask_type, mask)
     max_seq_lens = (max_seq_len, max_seq_len_k)
-    return qkv_tensors, mask_tensors, rel_attn_bias, max_seq_lens
+    return qkv_tensors, mask_tensors, bias, max_seq_lens
 
 
 class TestHstuDeltaqkDemo:
     @staticmethod
-    def custom_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_lens):
+    def custom_op_exec(qkv_tensors, mask_tensors, bias, silu_scale, max_seq_lens):
         q, k, v, seq_offset, seq_offset_k = qkv_tensors
         max_seq_len_q, max_seq_len_k = max_seq_lens
         mask_type, invalid_attn_mask = mask_tensors
@@ -71,7 +73,7 @@ class TestHstuDeltaqkDemo:
         q_npu = q.to("npu")
         k_npu = k.to("npu")
         v_npu = v.to("npu")
-        bias_npu = rel_attn_bias.to("npu") if isinstance(rel_attn_bias, torch.Tensor) else None
+        bias_npu = bias.to("npu") if isinstance(bias, torch.Tensor) else None
         mask_npu = invalid_attn_mask.to("npu") if mask_type is MaskType.CUSTOM else None
         seq_offset = seq_offset.to("npu")
         seq_offset_k = seq_offset_k.to("npu")
@@ -84,7 +86,7 @@ class TestHstuDeltaqkDemo:
         return output.cpu().reshape(-1)
 
     @staticmethod
-    def golden_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_lens):
+    def golden_op_exec(qkv_tensors, mask_tensors, bias, silu_scale, max_seq_lens):
         q, k, v, seq_offset, seq_offset_k = qkv_tensors
         max_seq_len_q, max_seq_len_k = max_seq_lens
         mask_type, mask = mask_tensors
@@ -103,22 +105,21 @@ class TestHstuDeltaqkDemo:
         q_dens = jagged_to_dense(q, seq_lens, head_nums, head_dim).to(data_type).to("npu")
         k_dens = jagged_to_dense(k, seq_lens_k, head_nums, head_dim).to(data_type).to("npu")
         v_dens = jagged_to_dense(v, seq_lens_k, head_nums, head_dim).to(data_type).to("npu")
-        mask = mask.to(data_type).to("npu") if mask_type is MaskType.CUSTOM else None
-        rel_attn_bias = rel_attn_bias.to(data_type).to("npu") if isinstance(rel_attn_bias, torch.Tensor) else None
+        mask = mask.to(data_type).to("npu") if isinstance(mask, torch.Tensor) else None
+        bias = bias.to(data_type).to("npu") if isinstance(bias, torch.Tensor) else None
 
         q_dens = q_dens.permute(0, 2, 1, 3)
         k_dens = k_dens.permute(0, 2, 3, 1)
-        qk_attn = torch.matmul(q_dens, k_dens)
+        qk_attn = torch.matmul(q_dens, k_dens).to(torch.float32)
 
-        qk_attn = qk_attn.to(torch.float32)
-        rel_attn_bias = rel_attn_bias.to(torch.float32)
-        mask = mask.to(torch.float32)
-        if isinstance(rel_attn_bias, torch.Tensor):
-            qk_attn = qk_attn + rel_attn_bias
+        if isinstance(bias, torch.Tensor):
+            bias = bias.to(torch.float32)
+            qk_attn = qk_attn + bias
 
         qk_attn = F.silu(qk_attn) * silu_scale
 
-        if mask_type != MaskType.NONE:
+        if isinstance(mask_type, torch.Tensor):
+            mask = mask.to(torch.float32)
             qk_attn = qk_attn * mask
 
         v_dens = v_dens.permute(0, 2, 1, 3)
@@ -132,10 +133,9 @@ class TestHstuDeltaqkDemo:
         return attn_output.to(data_type).reshape(-1)
 
     def execute(self, qkv_shape_info, mask_info, enable_bias, silu_scale):
-        qkv_tensors, mask_tensors, rel_attn_bias, max_seq_lens = deltaqk_data_gen(qkv_shape_info, mask_info,
-                                                                                  enable_bias)
-        output = self.custom_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_lens)
-        golden = self.golden_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_lens)
+        qkv_tensors, mask_tensors, bias, max_seq_lens = deltaqk_data_gen(qkv_shape_info, mask_info, enable_bias)
+        output = self.custom_op_exec(qkv_tensors, mask_tensors, bias, silu_scale, max_seq_lens)
+        golden = self.golden_op_exec(qkv_tensors, mask_tensors, bias, silu_scale, max_seq_lens)
 
         if qkv_shape_info.float_type == torch.bfloat16:
             res = allclose(output, golden, 1e-2, 1e-2)
