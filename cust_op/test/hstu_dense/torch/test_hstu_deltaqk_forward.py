@@ -118,7 +118,7 @@ class TestHstuDeltaqkDemo:
 
         qk_attn = F.silu(qk_attn) * silu_scale
 
-        if isinstance(mask_type, torch.Tensor):
+        if isinstance(mask, torch.Tensor):
             mask = mask.to(torch.float32)
             qk_attn = qk_attn * mask
 
