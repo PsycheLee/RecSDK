@@ -195,11 +195,13 @@ public:
                                 : at::Tensor());
 
         saved_tensors.push_back(grad_accumulate_offsets.has_value() ? grad_accumulate_offsets.value() : at::Tensor());
-        saved_tensors.insert(
-            saved_tensors.end(),
-            grad_accumulate.begin(),
-            grad_accumulate.end()
-        );
+        if (grad_accumulate.has_value()) {
+            saved_tensors.insert(
+                saved_tensors.end(),
+                grad_accumulate.value().begin(),
+                grad_accumulate.value().end()
+                );
+        }
         ctx->save_for_backward(saved_tensors);
         ctx->saved_data["max_D"] = max_D;
         ctx->saved_data["pooling_mode"] = pooling_mode;
@@ -446,7 +448,7 @@ Tensor split_embedding_codegen_lookup_adam_function_grad_aggregation(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
         unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets, table_offsets_multi, offsets,
-        indices_multi_step, offsets_multi_step, unique_multi_step, unique_offset_multi_step, unique_inverse_multi_step
+        indices_multi_step, offsets_multi_step, unique_multi_step, unique_offset_multi_step, unique_inverse_multi_step,
         pooling_mode, indice_weights, feature_requires_grad, lxu_cache_locations, uvm_cache_stats, gradient_clipping,
         max_gradient, stochastic_rounding, is_experimental, use_uniq_cache_locations_bwd, use_homogeneous_placements,
         momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets, momentum2_dev, momentum2_uvm,
@@ -497,7 +499,7 @@ at::Tensor split_embedding_backward_codegen_adam_unweighted_exact_npu_grad_aggre
     const at::Tensor& table_offsets_multi,
     const at::Tensor& unique_multi_step,
     const at::Tensor& unique_offset_multi_step,
-    const at::Tensor& unique_inverse_multi_step
+    const at::Tensor& unique_inverse_multi_step,
     double eps = 0,
     double learning_rate = 0,
     double beta1 = 0.9,
