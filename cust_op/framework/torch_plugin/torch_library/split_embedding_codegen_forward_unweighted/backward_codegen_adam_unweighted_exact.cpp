@@ -172,11 +172,13 @@ public:
              ? table_grad_accumulate_offsets.value()
              : at::Tensor());
         saved_tensors.push_back(grad_accumulate_offsets.has_value() ? grad_accumulate_offsets.value() : at::Tensor());
-        saved_tensors.insert(
-            saved_tensors.end(),
-            grad_accumulate.begin(),
-            grad_accumulate.end()
-        );
+        if (grad_accumulate.has_value()) {
+            saved_tensors.insert(
+                saved_tensors.end(),
+                grad_accumulate.value().begin(),
+                grad_accumulate.value().end()
+                );
+        }
         ctx->save_for_backward(saved_tensors);
 
         ctx->saved_data["max_D"] = max_D;
