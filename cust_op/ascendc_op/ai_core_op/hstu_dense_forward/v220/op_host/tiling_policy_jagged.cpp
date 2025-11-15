@@ -55,6 +55,8 @@ bool TilingPolicyJagged::TilingShape(gert::TilingContext* context, optiling::Hst
     OPS_CHECK((batchSize == 0 || batchSize > MAX_BATCH_SIZE),
               OPS_LOG_E("", "batchSize limit (0, %d], but get %lld\n", MAX_BATCH_SIZE, batchSize), return false);
 
+    OPS_CHECK_PTR_NULL(context->GetInputShape(INPUT_INDEX_T::Q_INDEX), return false);
+
     auto qShape = context->GetInputShape(INPUT_INDEX_T::Q_INDEX)->GetStorageShape();
     auto kShape = context->GetInputShape(INPUT_INDEX_T::K_INDEX)->GetStorageShape();
     auto vShape = context->GetInputShape(INPUT_INDEX_T::V_INDEX)->GetStorageShape();
