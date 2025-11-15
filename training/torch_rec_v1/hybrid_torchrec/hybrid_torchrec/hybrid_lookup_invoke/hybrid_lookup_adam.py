@@ -14,7 +14,7 @@ from fbgemm_gpu.split_embedding_codegen_lookup_invokers.lookup_adagrad import (
 )
 
 from hybrid_torchrec import IS_TORCH_REC_120
-from hybrid_torchrec.hybrid_lookup_invoke.hybrid_lookup_args import HybridCommonArgs
+from hybrid_torchrec.hybrid_lookup_invoke.hybrid_lookup_args import HybridCommonArgs, HybridCommonArgsAggregation
 
 
 def invoke(
