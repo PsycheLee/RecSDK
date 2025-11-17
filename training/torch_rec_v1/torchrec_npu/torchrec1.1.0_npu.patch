@@ -57,7 +57,7 @@ index 29258f6f..07f37d41 100644
 +
 +split_table_batched_embeddings_ops_training.ComputeDevice = ComputeDevice
 diff --git a/torchrec/distributed/batched_embedding_kernel.py b/torchrec/distributed/batched_embedding_kernel.py
-index c24b912d..883a353d 100644
+index c24b912d..eaba4c80 100644
 --- a/torchrec/distributed/batched_embedding_kernel.py
 +++ b/torchrec/distributed/batched_embedding_kernel.py
 @@ -15,6 +15,7 @@ import logging
@@ -106,6 +106,15 @@ index c24b912d..883a353d 100644
              else:
                  compute_devices.append(ComputeDevice.CPU)
                  managed.append(EmbeddingLocation.HOST)
+@@ -1629,7 +1647,7 @@ class BatchedDenseEmbeddingBag(BaseBatchedEmbeddingBag[torch.Tensor]):
+         use_cpu: bool = (
+             device is None
+             or device.type == "cpu"
+-            or (not (torch.cuda.is_available() or torch.mtia.is_available()))
++            or (not (torch.cuda.is_available() or torch.mtia.is_available() or torch.npu.is_available()))
+         )
+         self._emb_module: DenseTableBatchedEmbeddingBagsCodegen = (
+             DenseTableBatchedEmbeddingBagsCodegen(
 diff --git a/torchrec/distributed/embedding_types.py b/torchrec/distributed/embedding_types.py
 index a4bdc11b..e40f6c70 100644
 --- a/torchrec/distributed/embedding_types.py
@@ -380,10 +389,18 @@ index 52909970..fad9df2d 100644
      )
  
 diff --git a/torchrec/distributed/planner/types.py b/torchrec/distributed/planner/types.py
-index 4bb0a4f4..d662b720 100644
+index 4bb0a4f4..041afeee 100644
 --- a/torchrec/distributed/planner/types.py
 +++ b/torchrec/distributed/planner/types.py
-@@ -38,8 +38,10 @@ from torchrec.distributed.types import (
+@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
+ from enum import Enum
+ from typing import cast, Dict, List, Optional, Tuple, Union
+ 
++from networkx import dense_gnm_random_graph
+ import torch
+ from torch import nn
+ from torchrec.distributed.planner.constants import (
+@@ -38,8 +39,10 @@ from torchrec.distributed.types import (
  from torchrec.modules.embedding_configs import DataType
  from torchrec.modules.embedding_modules import EmbeddingCollectionInterface
  from torchrec.modules.mc_embedding_modules import ManagedCollisionEmbeddingCollection
@@ -394,7 +411,7 @@ index 4bb0a4f4..d662b720 100644
  
  
  @dataclass(repr=True, eq=True)
-@@ -197,17 +199,28 @@ class Topology:
+@@ -197,17 +200,28 @@ class Topology:
          Representation of a network of devices in a cluster.
          """
          # validate input
@@ -430,7 +447,7 @@ index 4bb0a4f4..d662b720 100644
              hbm_per_device = [hbm_cap if hbm_cap else HBM_CAP] * world_size
          ddr_cap_per_rank = [ddr_cap if ddr_cap else DDR_CAP] * world_size
  
-@@ -616,6 +629,30 @@ class ParameterConstraints:
+@@ -616,6 +630,30 @@ class ParameterConstraints:
      device_group: Optional[str] = None
      key_value_params: Optional[KeyValueParams] = None
  
@@ -440,10 +457,10 @@ index 4bb0a4f4..d662b720 100644
 +        check(len(self.sharding_types) <= MAX_MODULE_LOOP_TIMES, "sharding_types should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
 +        check(len(self.compute_kernels) <= MAX_MODULE_LOOP_TIMES, "compute_kernels should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
 +        for sharding_type in self.sharding_types:
-+            if sharding_type != "row_wise":
-+                raise ValueError(f"sharing_type only support row_wise, but got {sharding_type}")
++            if sharding_type not in ("row_wise", "data_parallel"):
++                raise ValueError(f"sharing_type only support row_wise, data_parallel, but got {sharding_type}")
 +        for compute_kernel in self.compute_kernels:
-+            if compute_kernel != "fused":
++            if compute_kernel not in ("fused", "dense"):
 +                raise ValueError(f"compute_kernel only support fused, but got {compute_kernel}")
 +        check(self.min_partition is None , "min_partition should be None")
 +        check(self.pooling_factors == [POOLING_FACTOR] , f"pooling_factors should be [{POOLING_FACTOR}]")
@@ -555,7 +572,7 @@ index 69edabf9..bddd7c1c 100644
          )
  
 diff --git a/torchrec/distributed/types.py b/torchrec/distributed/types.py
-index 8085c415..e55a7d03 100644
+index 8085c415..79660324 100644
 --- a/torchrec/distributed/types.py
 +++ b/torchrec/distributed/types.py
 @@ -78,6 +78,7 @@ from torch.distributed._shard.sharding_spec import (  # noqa
@@ -581,15 +598,6 @@ index 8085c415..e55a7d03 100644
          self.world_size = world_size
          self.rank = rank
          self.process_group: Optional[dist.ProcessGroup] = pg
-@@ -831,6 +840,8 @@ class ShardingEnv:
-         )
-         self.output_dtensor: bool = output_dtensor
- 
-+        
-+
-     @classmethod
-     def from_process_group(cls, pg: dist.ProcessGroup) -> "ShardingEnv":
-         """
 diff --git a/torchrec/distributed/utils.py b/torchrec/distributed/utils.py
 index 9e19a736..8add180f 100644
 --- a/torchrec/distributed/utils.py
@@ -601,6 +609,19 @@ index 9e19a736..8add180f 100644
 -    return size, (size[1], 1) if size else (torch.Size([0, 0]), (0, 1))
 +    return size, (size[1], 1) if size else (torch.Size([0, 0]), (0, 1))
 \ No newline at end of file
+diff --git a/torchrec/modules/embedding_configs.py b/torchrec/modules/embedding_configs.py
+index 0c41220e..06aca353 100644
+--- a/torchrec/modules/embedding_configs.py
++++ b/torchrec/modules/embedding_configs.py
+@@ -116,6 +116,8 @@ def pooling_type_to_str(pooling_type: PoolingType) -> str:
+         return "sum"
+     elif pooling_type.value == PoolingType.MEAN.value:
+         return "mean"
++    elif pooling_type.value == PoolingType.NONE.value:
++        return "none"
+     else:
+         raise ValueError(f"Unsupported pooling type {pooling_type}")
+ 
 diff --git a/torchrec/optim/apply_optimizer_in_backward.py b/torchrec/optim/apply_optimizer_in_backward.py
 index 99ba72df..423cabd7 100644
 --- a/torchrec/optim/apply_optimizer_in_backward.py
