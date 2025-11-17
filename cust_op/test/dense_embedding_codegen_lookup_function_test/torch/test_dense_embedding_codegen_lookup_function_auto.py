@@ -16,6 +16,7 @@
 # ==============================================================================
 
 import logging
+import os
 from math import log
 from multiprocessing import pool
 import random
@@ -25,10 +26,7 @@ import pytest
 import torch.nn as nn
 import fbgemm_gpu
 from torchrec.distributed.batched_embedding_kernel import DenseTableBatchedEmbeddingBagsCodegen
-from training.torch_rec_v1.hybrid_torchrec.hybrid_torchrec.distributed.sharding.post_input_dist import F
-from fbgemm_gpu.split_table_batched_embeddings_ops_common import (
-    PoolingMode,
-)
+from fbgemm_gpu.split_table_batched_embeddings_ops_common import PoolingMode
 # 确保日志配置使用英文输出
 logging.basicConfig(
     level=logging.INFO,
@@ -84,12 +82,8 @@ def create_batched_embedding_model(weights, num_embeddings, embedding_dim):
     return embedding_table
   
 def create_nn_embedding_model(weights, num_embeddings, embedding_dim):
-    embedding_table = nn.Embedding(
-        [(num_embeddings, embedding_dim)],
-        use_cpu=False,
-        pooling_mode=PoolingMode.NONE,
-    )
-    embedding_table.weight.data.copy_(weights.reshape(-1))
+    embedding_table = nn.Embedding(num_embeddings, embedding_dim)
+    embedding_table.weight.data.copy_(weights.reshape(-1, embedding_dim))
     embedding_table.weight.requires_grad = True
     embedding_table.weight.retain_grad()
     return embedding_table
@@ -133,7 +127,7 @@ def compare_outputs(cpu_output, npu_output, name):
         raise AssertionError(f"{name} shape mismatch: CPU {cpu_output.shape} vs NPU {npu_output.shape}")
 
     # 验证输出结果一致
-    if not torch.allclose(cpu_output, npu_output, rtol=1e-4, atol=1e-4):
+    if not torch.allclose(cpu_output.cpu(), npu_output.cpu(), rtol=1e-4, atol=1e-4):
         raise AssertionError(f"{name} CPU and NPU outputs are inconsistent")
     
     return True
@@ -141,7 +135,7 @@ def compare_outputs(cpu_output, npu_output, name):
 
 @pytest.mark.parametrize("num_embeddings", [51, 10001])
 @pytest.mark.parametrize("embedding_dim", [16, 128])
-@pytest.mark.parametrize("indices_num", [1, 5])
+@pytest.mark.parametrize("indices_num", [1000, 5000])
 def test_dense_embedding_codegen_lookup_function_auto(num_embeddings, embedding_dim, indices_num):
     indices, offsets, weights = prepare_data_and_weights(num_embeddings, embedding_dim, indices_num)
     embedding_table = create_batched_embedding_model(weights, num_embeddings, embedding_dim)
