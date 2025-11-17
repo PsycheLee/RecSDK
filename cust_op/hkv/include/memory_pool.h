@@ -110,8 +110,8 @@ struct HostAllocator final : AllocatorBase<T, HostAllocator<T>> {
 };
 
 /**
- * Claim/release buffers in the active CUDA device. Will not test if the correct
- * device was used, and throw if CUDA runtime API response is negative.
+ * Claim/release buffers in the active NPU device. Will not test if the correct
+ * device was used, and throw if NPU runtime API response is negative.
  */
 template <class T>
 struct DeviceAllocator final : AllocatorBase<T, DeviceAllocator<T>> {
@@ -153,7 +153,7 @@ template <class Allocator>
 std::ostream& operator<<(std::ostream&, const MemoryPool<Allocator>&);
 
 /**
- * CUDA deferred execution aware memory pool implementation. As for every memory
+ * NPU deferred execution aware memory pool implementation. As for every memory
  * pool, the general idea is to have resuable buffers. All buffers have the same
  * size.
  *
@@ -533,7 +533,7 @@ class MemoryPool final {
     // where it was created, it could happen that the stream was destroyed when
     // we return the buffer ownership. This will prevent that.
     //
-    // Note that `cudaStreamQuery` isn't designed to track stream destruction.
+    // Note that `aclrtStreamQuery` isn't designed to track stream destruction.
     // This check is a last resort, and may not work reliably. The recommended
     // best practice is to simply ensure streams you use are alive and well.
     aclrtStreamStatus status;
