@@ -652,7 +652,7 @@ index 99ba72df..423cabd7 100644
          optimizer_class=optimizer_class,
          params=params,
 diff --git a/torchrec/optim/keyed.py b/torchrec/optim/keyed.py
-index 2f6b75d5..9ef25f69 100644
+index 2f6b75d5..d93882e8 100644
 --- a/torchrec/optim/keyed.py
 +++ b/torchrec/optim/keyed.py
 @@ -28,6 +28,7 @@ import torch
@@ -670,7 +670,7 @@ index 2f6b75d5..9ef25f69 100644
 -        self, optims: List[Union[KeyedOptimizer, Tuple[str, KeyedOptimizer]]]
 +        self, optims: List[KeyedOptimizer]
      ) -> None:
-+        check(optims is not None and isinstance(optims, List) and len(optims) != 0, "optims should be List")
++        # check(optims is not None and isinstance(optims, List) and len(optims) != 0, "optims should be List")
 +        check(len(optims) <= MAX_MODULE_LOOP_TIMES, "optims should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
 +
 +        for key_value in optims:
