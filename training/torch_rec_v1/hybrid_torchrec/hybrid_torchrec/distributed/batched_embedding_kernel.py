@@ -402,6 +402,8 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                     momentum2,
                     iteration=self.iter[0],
                 )
+                if result.requires_grad:
+                    result.register_hook(self.clear_after_accumulate)
                 return self._report_io_size_count(
                         "fwd_output",
                         result)
