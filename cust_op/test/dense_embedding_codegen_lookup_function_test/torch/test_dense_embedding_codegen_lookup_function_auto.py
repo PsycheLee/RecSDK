@@ -155,8 +155,8 @@ def compare_outputs(cpu_output, npu_output, name):
 @pytest.mark.parametrize("indices_num", [1000, 5000])
 def test_dense_embedding_codegen_lookup_function_auto(num_embeddings, embedding_dim, indices_num):
     indices, offsets, weights = prepare_data_and_weights(num_embeddings, embedding_dim, indices_num)
-    
-    loss, grad = compute_nn_embedding_model(indices, offsets, weights, DEVICE_ID)
+
+    loss, grad = compute_nn_embedding_model(indices, weights, DEVICE_ID)
     loss_gold, grad_gold = compute_batched_embedding_model(indices, offsets, weights, "cpu")
  
     assert compare_outputs(loss, loss_gold, "loss")
