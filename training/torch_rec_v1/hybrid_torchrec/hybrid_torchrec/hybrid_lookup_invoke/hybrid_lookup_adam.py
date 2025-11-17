@@ -63,13 +63,16 @@ def invoke(
         gwd_lower_bound=0.0,
         use_optimize=common_args.use_optimize,
         # grad_accumulate
-        table_grad_accumulate_offsets=common_args.table_grad_accumulate_offsets
+        grad_accumulate=common_args.grad_accumulate,
+        grad_accumulate_offsets=common_args.grad_accumulate_offsets,
+        table_grad_accumulate_offsets=common_args.table_grad_accumulate_offsets,
     )
 
 def invoke_grad_aggregation(
         common_args: HybridCommonArgsAggregation,
         optimizer_args: OptimizerArgs,
         momentum1: Momentum,
+        momentum2: Momentum,
         iteration: int = 0,
         # apply_global_weight_decay: bool = False,
         # # only pass prev_iter_dev since prev_iter is never created on UVM
@@ -127,6 +130,11 @@ def invoke_grad_aggregation(
         momentum1_uvm=momentum1.uvm,
         momentum1_offsets=momentum1.offsets,
         momentum1_placements=momentum1.placements,
+        # momentum2
+        momentum2_dev=momentum2.dev,
+        momentum2_uvm=momentum2.uvm,
+        momentum2_offsets=momentum2.offsets,
+        momentum2_placements=momentum2.placements,
         # prev_iter
         prev_iter_dev=None,
         # iter
