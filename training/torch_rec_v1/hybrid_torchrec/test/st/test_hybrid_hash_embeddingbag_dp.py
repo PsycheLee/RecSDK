@@ -227,7 +227,8 @@ class TestModel:
         )
         logging.debug(ddp_model)
         # Optimizer
-        optimizer = CombinedOptimizer([ddp_model.fused_optimizer])
+        # optimizer = CombinedOptimizer([ddp_model.fused_optimizer])
+        optimizer = torch.optim.Adagrad(ebc.parameters(), lr=0.02, eps=1e-8)
         results = []
         batch: Batch
         iter_ = iter(dataloader)
