@@ -227,7 +227,7 @@ class TestModel:
         )
         logging.debug(ddp_model)
         # Optimizer
-        optimizer = optim(ebc.parameters(), **OPTIMIZER_PARAM[optim])
+        optimizer = CombinedOptimizer([ddp_model.fused_optimizer])
         results = []
         batch: Batch
         iter_ = iter(dataloader)
