@@ -124,7 +124,7 @@ class TestGradientAccumulator(unittest.TestCase):
     def test_do_multi_step_unique(self):
         # 测试多步唯一值处理的方法
         values = [torch.tensor([1, 2, 3]), torch.tensor([4, 5, 6]), torch.tensor([7, 8, 9])]
-        self.grad_accumulator.current_accumulate_step(values)
+        self.grad_accumulator.concat_multi_step(values)
         unique, unique_inverse, unique_offset = self.grad_accumulator.do_multi_step_unique()
         self.assertIs(unique, torch.Tensor)
         self.assertIs(unique_inverse, torch.Tensor)
