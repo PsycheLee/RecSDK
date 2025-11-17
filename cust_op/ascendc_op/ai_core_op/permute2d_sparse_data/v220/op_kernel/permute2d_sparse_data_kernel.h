@@ -29,7 +29,6 @@ constexpr int QUEUE_SIZE = 64;
 constexpr int UB_ALIGN = 8;
 constexpr int DATA_ALIGN_BYTES = 32;
 
-
 struct Args {
     GM_ADDR permute;
     GM_ADDR lengths;
@@ -147,7 +146,6 @@ public:
         }
     }
 
-    
     __aicore__ void PermuteLengths()
     {
         permutePtr = (__gm__ int32_t*)permute;
@@ -189,7 +187,6 @@ public:
             currentT = *(permutePtr + i);
             int64_t startIndex = static_cast<int64_t>(*(totalOffsetPtr + currentT));
             int64_t endIndex = static_cast<int64_t>(*(totalOffsetPtr + currentT + 1));
-            
             int64_t tLen = endIndex - startIndex;
             int64_t baseCoreLen = tLen / coreNum;
             int64_t tailLen = tLen % coreNum;
@@ -227,8 +224,7 @@ public:
         }
     }
 
-    // 在PermuteData函数中，不再有外层循环，直接处理分配给当前core的行
-
+    // 在PermuteDataLine函数中，不再有外层循环，直接处理分配给当前core的行
     __aicore__ void PermuteDataLine(GlobalTensor<uint8_t> dstGT, GlobalTensor<uint8_t> srcGT, uint8_t datasize)
     {
         // 初始化指针
@@ -245,7 +241,7 @@ public:
             int64_t ToffsetThisIndex = *(permutePtr + i);
             // 计算输入数据的起始和结束位置
             int64_t startIndex = static_cast<int64_t>(*(lengthsOffsetPtr + ToffsetThisIndex));
-            int64_t endIndex = static_cast<int64_t>(*(lengthsOffsetPtr + ToffsetThisIndex + 1));          
+            int64_t endIndex = static_cast<int64_t>(*(lengthsOffsetPtr + ToffsetThisIndex + 1));
             int64_t tLen = endIndex - startIndex;
             
             // 将数据长度转换为字节数
@@ -298,7 +294,6 @@ public:
             PermuteDataLine(outWeightsGT, weightsGT, sizeof(float));
         }
     }
-
 
 private:
     // GM_ADDR
@@ -361,6 +356,5 @@ private:
     __gm__ LType* lengthsOffsetPtr;
     __gm__ LType* permutedLengthsOffsetPtr;
 };
-
 }  // namespace Permute2dSparseData
 #endif

@@ -7,7 +7,6 @@
  */
 #include <torch/csrc/autograd/custom_function.h>
 #include <torch/library.h>
-
 #include "../common/pytorch_npu_helper.hpp"
 #include "../common/common_utils.h"
 
@@ -161,10 +160,10 @@ tuple<Tensor, Tensor, c10::optional<Tensor>> permute1d_sparse_data_impl_npu(
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
     m.def("permute_1D_sparse_data(Tensor permute, "
-        "                         Tensor lengths, "
-        "                         Tensor values, "
-        "                         Tensor? weights=None, "
-        "                         SymInt? permuted_lengths_sum=None) -> (Tensor, Tensor, Tensor?)");
+          "                       Tensor lengths, "
+          "                       Tensor values, "
+          "                       Tensor? weights=None, "
+          "                       SymInt? permuted_lengths_sum=None) -> (Tensor, Tensor, Tensor?)");
 }
 
 // 这里表示该算子的 NPU 实现由 permute1d_sparse_data_impl_npu 函数提供
