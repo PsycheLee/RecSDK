@@ -329,9 +329,7 @@ def run(args):
             "weight_decay": args.weight_decay,
             "eps": args.eps,
         }
-        if args.optimizer_type == "sgd":
-            embedding_optimizer = torch.optim.SGD
-        elif args.optimizer_type == "adam":
+        if args.optimizer_type == "adam":
             embedding_optimizer = torch.optim.Adam
         else:
             raise ValueError("unknown optimizer type")
@@ -342,16 +340,8 @@ def run(args):
             "weight_decay": args.weight_decay,
             "eps": args.eps,
         }
-        if args.optimizer_type == "sgd":
-            optimizer_kwargs["optimizer"] = EmbOptimType.EXACT_SGD
-        elif args.optimizer_type == "exact_sgd":
-            optimizer_kwargs["optimizer"] = EmbOptimType.EXACT_SGD
-        elif args.optimizer_type == "adam":
+        if args.optimizer_type == "adam":
             optimizer_kwargs["optimizer"] = EmbOptimType.ADAM
-        elif args.optimizer_type == "exact_adagrad":
-            optimizer_kwargs["optimizer"] = EmbOptimType.EXACT_ADAGRAD
-        elif args.optimizer_type == "exact_row_wise_adagrad":
-            optimizer_kwargs["optimizer"] = EmbOptimType.EXACT_ROWWISE_ADAGRAD
         else:
             raise ValueError("unknown optimizer type")
 
