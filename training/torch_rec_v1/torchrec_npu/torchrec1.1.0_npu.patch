@@ -514,18 +514,10 @@ index 52909970..fad9df2d 100644
      )
  
 diff --git a/torchrec/distributed/planner/types.py b/torchrec/distributed/planner/types.py
-index 4bb0a4f4..827ec623 100644
+index 4bb0a4f4..de32722a 100644
 --- a/torchrec/distributed/planner/types.py
 +++ b/torchrec/distributed/planner/types.py
-@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
- from enum import Enum
- from typing import cast, Dict, List, Optional, Tuple, Union
- 
-+from networkx import dense_gnm_random_graph
- import torch
- from torch import nn
- from torchrec.distributed.planner.constants import (
-@@ -38,8 +39,10 @@ from torchrec.distributed.types import (
+@@ -38,8 +38,10 @@ from torchrec.distributed.types import (
  from torchrec.modules.embedding_configs import DataType
  from torchrec.modules.embedding_modules import EmbeddingCollectionInterface
  from torchrec.modules.mc_embedding_modules import ManagedCollisionEmbeddingCollection
@@ -536,7 +528,7 @@ index 4bb0a4f4..827ec623 100644
  
  
  @dataclass(repr=True, eq=True)
-@@ -197,17 +200,28 @@ class Topology:
+@@ -197,17 +199,28 @@ class Topology:
          Representation of a network of devices in a cluster.
          """
          # validate input
@@ -545,6 +537,7 @@ index 4bb0a4f4..827ec623 100644
 -            "cuda",
 -            "mtia",
 -        ], f"unsupported compute device {compute_device}"
+-
 +        if world_size < 1 or world_size > MAX_WORLD_SIZE:
 +            raise ValueError(f"world_size must be in range [0, {MAX_WORLD_SIZE}], but got {world_size}")
 +        check(compute_device == "npu", "compute_device should be npu")
@@ -558,10 +551,10 @@ index 4bb0a4f4..827ec623 100644
 +        check(inter_host_bw == CROSS_NODE_BANDWIDTH, f"hbm_cap should be {CROSS_NODE_BANDWIDTH}")
 +        check(bwd_compute_multiplier == BWD_COMPUTE_MULTIPLIER, f"hbm_cap should be {BWD_COMPUTE_MULTIPLIER}")
 +        check(custom_topology_data is None, "hbm_cap should be None")
-+        check(weighted_feature_bwd_compute_multiplier == WEIGHTED_FEATURE_BWD_COMPUTE_MULTIPLIER,
++        check(weighted_feature_bwd_compute_multiplier == WEIGHTED_FEATURE_BWD_COMPUTE_MULTIPLIER, 
 +              f"weighted_feature_bwd_compute_multiplier should be {WEIGHTED_FEATURE_BWD_COMPUTE_MULTIPLIER}")
 +        check(uneven_sharding_perf_multiplier == 1.0, "uneven_sharding_perf_multiplier should be 1.0")
- 
++       
          self._compute_device = compute_device
          self._world_size = world_size
  
@@ -571,7 +564,7 @@ index 4bb0a4f4..827ec623 100644
              hbm_per_device = [hbm_cap if hbm_cap else HBM_CAP] * world_size
          ddr_cap_per_rank = [ddr_cap if ddr_cap else DDR_CAP] * world_size
  
-@@ -616,6 +630,30 @@ class ParameterConstraints:
+@@ -616,6 +629,30 @@ class ParameterConstraints:
      device_group: Optional[str] = None
      key_value_params: Optional[KeyValueParams] = None
  
@@ -696,7 +689,7 @@ index 69edabf9..bddd7c1c 100644
          )
  
 diff --git a/torchrec/distributed/types.py b/torchrec/distributed/types.py
-index 8085c415..7aacc33f 100644
+index 8085c415..24cdde9b 100644
 --- a/torchrec/distributed/types.py
 +++ b/torchrec/distributed/types.py
 @@ -78,6 +78,7 @@ from torch.distributed._shard.sharding_spec import (  # noqa
@@ -722,6 +715,14 @@ index 8085c415..7aacc33f 100644
          self.world_size = world_size
          self.rank = rank
          self.process_group: Optional[dist.ProcessGroup] = pg
+@@ -831,6 +840,7 @@ class ShardingEnv:
+         )
+         self.output_dtensor: bool = output_dtensor
+ 
++
+     @classmethod
+     def from_process_group(cls, pg: dist.ProcessGroup) -> "ShardingEnv":
+         """
 diff --git a/torchrec/distributed/utils.py b/torchrec/distributed/utils.py
 index 9e19a736..8add180f 100644
 --- a/torchrec/distributed/utils.py
