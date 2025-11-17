@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <torch/csrc/autograd/custom_function.h>
 #include <torch/library.h>
-
 #include "../common/pytorch_npu_helper.hpp"
 #include "../common/common_utils.h"
 using torch::autograd::AutogradContext;
@@ -98,7 +97,7 @@ tuple<Tensor, Tensor, c10::optional<Tensor>> permute2d_sparse_data_impl_npu(
         outValuesLen = static_cast<int>(permuted_lengths_sum_value);
     } else {
         int64_t sum_value;
-        if (use_totalOffset) {    
+        if (use_totalOffset) {
             sum_value = lengthsConti.index_select(0, permuteConti).sum().item<int64_t>();
         } else {
             sum_value = permutedLengthsOffset[-1].item<int64_t>();
@@ -108,14 +107,13 @@ tuple<Tensor, Tensor, c10::optional<Tensor>> permute2d_sparse_data_impl_npu(
         outValuesLen = static_cast<int>(sum_value);
     }
 
-
     at::Tensor outLengths = at::empty({T, B}, lengthsConti.options());
     at::Tensor outValues = at::empty({outValuesLen}, valuesConti.options());
     at::Tensor outWeights = weights.has_value() ? at::empty({outValuesLen}, weightsConti.options()) : at::Tensor();
 
     EXEC_NPU_CMD(aclnnPermute2dSparseData, permuteConti, lengthsConti, valuesConti, weightsConti,
-                totalOffset, lengthsOffset, permutedLengthsOffset, outValuesLen,
-                outLengths, outValues, outWeights);    
+                 totalOffset, lengthsOffset, permutedLengthsOffset, outValuesLen,
+                 outLengths, outValues, outWeights);
 
     if (use_totalOffset) {
         return make_tuple(outLengths, outValues, outWeights);
@@ -127,10 +125,10 @@ tuple<Tensor, Tensor, c10::optional<Tensor>> permute2d_sparse_data_impl_npu(
 TORCH_LIBRARY(mxrec, m)
 {
     m.def("permute_2D_sparse_data(Tensor permute, "
-        "                         Tensor lengths, "
-        "                         Tensor values, "
-        "                         Tensor? weights=None, "
-        "                         SymInt? permuted_lengths_sum=None) -> (Tensor, Tensor, Tensor?)");
+          "                       Tensor lengths, "
+          "                       Tensor values, "
+          "                       Tensor? weights=None, "
+          "                       SymInt? permuted_lengths_sum=None) -> (Tensor, Tensor, Tensor?)");
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
