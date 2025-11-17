@@ -68,26 +68,6 @@ def prepare_data_and_weights(num_embeddings, dim, indices_num):
     return indices, offsets, weights
 
 
-def create_batched_embedding_model(weights, num_embeddings, embedding_dim):
-    embedding_table = DenseTableBatchedEmbeddingBagsCodegen(
-        [(num_embeddings, embedding_dim)],
-        use_cpu=False,
-        pooling_mode=PoolingMode.NONE,
-    )
-    embedding_table.weights.data.copy_(weights.reshape(-1))
-    embedding_table.weights.requires_grad = True
-    embedding_table.weights.retain_grad()
-    return embedding_table
-
-
-def create_nn_embedding_model(weights, num_embeddings, embedding_dim):
-    embedding_table = nn.Embedding(num_embeddings, embedding_dim)
-    embedding_table.weight.data.copy_(weights.reshape(-1, embedding_dim))
-    embedding_table.weight.requires_grad = True
-    embedding_table.weight.retain_grad()
-    return embedding_table
-
-
 def compute_batched_embedding_model(indices, offsets, weights, device):
     num_embeddings, embedding_dim = weights.shape
     embedding_table = DenseTableBatchedEmbeddingBagsCodegen(
