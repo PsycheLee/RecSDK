@@ -84,10 +84,10 @@ def execute(
 ):
     setup_logging(rank)
     logging.info("this test %s", os.path.basename(__file__))
-    embeding_config = generate_hash_config(embedding_dims, num_embeddings, pool_type)
+    embedding_conf = generate_hash_config(embedding_dims, num_embeddings, pool_type)
 
     dataset = RandomRecDataset(BATCH_NUM, lockup_len, num_embeddings, table_num)
-    gloden_dataset_loader = DataLoader(
+    golden_dataset_loader = DataLoader(
         dataset,
         batch_size=None,
         num_workers=1,
@@ -102,20 +102,20 @@ def execute(
 
     test_model = TestModel(rank, world_size, device)
 
-    gloden_results = test_model.cpu_gloden_loss(
-        embeding_config, gloden_dataset_loader, optim
+    golden_results = test_model.cpu_golden_loss(
+        embedding_conf, golden_dataset_loader, optim
     )
     test_results = test_model.test_loss(
-        embeding_config, data_loader, sharding_type, optim
+        embedding_conf, data_loader, sharding_type, optim
     )
-    for gloden, result in zip(gloden_results, test_results):
+    for golden, result in zip(golden_results, test_results):
         logging.debug("")
         logging.debug("===========================")
-        logging.debug("result test %s", gloden)
-        logging.debug("gloden test %s", result)
+        logging.debug("result test %s", result)
+        logging.debug("golden test %s", golden)
         assert torch.allclose(
-            gloden, result, rtol=1e-04, atol=1e-04
-        ), "gloden and result is not closed"
+            golden, result, rtol=1e-04, atol=1e-04
+        ), "golden and result is not closed"
 
 
 def weight_init(param: torch.nn.Parameter):
@@ -137,19 +137,19 @@ class TestModel:
         self.setup(rank=rank, world_size=world_size)
 
     @staticmethod
-    def cpu_gloden_loss(
-        embeding_config: List[EmbeddingBagConfig], dataloader: DataLoader[Batch], optim
+    def cpu_golden_loss(
+        embedding_conf: List[EmbeddingBagConfig], dataloader: DataLoader[Batch], optim
     ):
         pg = dist.new_group(backend="gloo")      
-        assert len(embeding_config) == 1
-        num_embendings = embeding_config[0].num_embeddings
-        embedding_dim = embeding_config[0].embedding_dim
+        assert len(embedding_conf) == 1
+        num_embendings = embedding_conf[0].num_embeddings
+        embedding_dim = embedding_conf[0].embedding_dim
         
         weight = torch.nn.Parameter(torch.randn(num_embendings, embedding_dim))
         weight_init(weight)
         ebc = torch.nn.Embedding(num_embendings, embedding_dim, _weight=weight.data, device="cpu")
 
-        num_features = sum([c.num_features() for c in embeding_config])
+        num_features = sum([c.num_features() for c in embedding_conf])
         ebc = Model(ebc, num_features)
         model = DDP(ebc, device_ids=None, process_group=pg)
         opt = optim(ebc.parameters(), **OPTIMIZER_PARAM[optim])
@@ -178,19 +178,19 @@ class TestModel:
 
     def test_loss(
         self,
-        embeding_config: List[EmbeddingBagConfig],
+        embedding_conf: List[EmbeddingBagConfig],
         dataloader: DataLoader[Batch],
         sharding_type: str,
         optim,
     ):
-        num_features = sum([c.num_features() for c in embeding_config])
+        num_features = sum([c.num_features() for c in embedding_conf])
         rank, world_size = self.rank, self.world_size
         host_gp = dist.new_group(backend="gloo")
         host_env = ShardingEnv(world_size=world_size, rank=rank, pg=host_gp)
         # Shard
-        table_num = len(embeding_config)
+        table_num = len(embedding_conf)
         ebc = HashEmbeddingBagCollection(
-            device=torch.device("meta"), tables=embeding_config
+            device=torch.device("meta"), tables=embedding_conf
         )
         ebc = Model(ebc, num_features)
         # Shard
