@@ -57,7 +57,7 @@ index 29258f6f..07f37d41 100644
 +
 +split_table_batched_embeddings_ops_training.ComputeDevice = ComputeDevice
 diff --git a/torchrec/distributed/batched_embedding_kernel.py b/torchrec/distributed/batched_embedding_kernel.py
-index c24b912d..eaba4c80 100644
+index c24b912d..4b476c0e 100644
 --- a/torchrec/distributed/batched_embedding_kernel.py
 +++ b/torchrec/distributed/batched_embedding_kernel.py
 @@ -15,6 +15,7 @@ import logging
@@ -68,21 +68,143 @@ index c24b912d..eaba4c80 100644
  from typing import (
      Any,
      cast,
-@@ -81,6 +82,13 @@ from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
+@@ -80,6 +81,135 @@ from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
+ 
  logger: logging.Logger = logging.getLogger(__name__)
-
-
+ 
++def custom_init(
++        self,
++        embedding_specs: List[Tuple[int, int]],  # tuple of (rows, dims)
++        feature_table_map: Optional[List[int]] = None,  # [T]
++        weights_precision: SparseType = SparseType.FP32,
++        pooling_mode: PoolingMode = PoolingMode.SUM,
++        use_cpu: bool = False,
++        output_dtype: SparseType = SparseType.FP32,
++        use_mtia: bool = False,
++    ) -> None:  # noqa C901  # tuple of (rows, dims,)
++        super(DenseTableBatchedEmbeddingBagsCodegen, self).__init__()
++
++        self.pooling_mode = pooling_mode
++        self.weights_precision = weights_precision
++        self.output_dtype: int = output_dtype.as_int()
++        table_embedding_dtype = weights_precision.as_dtype()
++
++        self.use_cpu: bool = use_cpu
++        self.use_mtia: bool = use_mtia
++
++        assert not (use_cpu and use_mtia), "Cannot use CPU and MTIA at the same time"
++
++        if self.use_cpu or self.pooling_mode == PoolingMode.NONE:
++            assert output_dtype in [
++                SparseType.FP32,
++                SparseType.FP16,
++                SparseType.BF16,
++            ], "Fused pooled embedding quantization only supported for cuda."
++
++        # pyre-fixme[8]: Attribute has type `device`; used as `Union[int, device]`.
++        self.current_device: torch.device = (
++            torch.device("cpu")
++            if self.use_cpu
++            else (
++                torch.device(f"mtia:{torch.mtia.current_device()}")
++                if self.use_mtia
++                else torch.cuda.current_device()
++            )
++        )
++
++        self.embedding_specs = embedding_specs
++        (rows, dims) = zip(*embedding_specs)
++        T_ = len(self.embedding_specs)
++        assert T_ > 0
++
++        feature_table_map = (
++            feature_table_map if feature_table_map is not None else list(range(T_))
++        )
++        T = len(feature_table_map)
++        assert T_ <= T
++
++        feature_dims = [dims[t] for t in feature_table_map]
++        D_offsets = [0] + list(accumulate(feature_dims))
++        self.total_D = D_offsets[-1]
++        self.max_D = max(dims)
++        self.register_buffer(
++            "D_offsets",
++            torch.tensor(D_offsets, device=self.current_device, dtype=torch.int32),
++        )
++        assert self.D_offsets.numel() == T + 1
++
++        # Required for VBE
++        self.register_buffer(
++            "feature_dims",
++            torch.tensor(feature_dims, device="cpu", dtype=torch.int64),
++        )
++
++        hash_size_cumsum = [0] + list(accumulate(rows))
++        if hash_size_cumsum[-1] == 0:
++            self.total_hash_size_bits: int = 0
++        else:
++            self.total_hash_size_bits: int = int(log2(float(hash_size_cumsum[-1])) + 1)
++        # The last element is to easily access # of rows of each table by
++        # hash_size_cumsum[t + 1] - hash_size_cumsum[t]
++        hash_size_cumsum = [hash_size_cumsum[t] for t in feature_table_map] + [
++            hash_size_cumsum[-1]
++        ]
++        self.register_buffer(
++            "hash_size_cumsum",
++            torch.tensor(
++                hash_size_cumsum, device=self.current_device, dtype=torch.int64
++            ),
++        )
++        weights_offsets = [0] + list(
++            accumulate([row * dim for (row, dim) in embedding_specs])
++        )
++        self.weights = nn.Parameter(
++            torch.randn(
++                weights_offsets[-1],
++                device=self.current_device,
++                dtype=table_embedding_dtype,
++            )
++        )
++        for feature in range(T):
++            t = feature_table_map[feature]
++            row, dim = embedding_specs[t]
++            if (
++                self.weights[weights_offsets[t] : weights_offsets[t + 1]].numel()
++                != row * dim
++            ):
++                logging.info(
++                    f"row {row} dim {dim} feature {feature} t {t} {self.weights[weights_offsets[t] : weights_offsets[t + 1]].numel()}"
++                )
++            assert (
++                self.weights[weights_offsets[t] : weights_offsets[t + 1]].numel()
++                == row * dim
++            )
++            assert self.hash_size_cumsum[feature] == sum(
++                row for (row, _) in embedding_specs[:t]
++            )
++
++        self.weights_physical_offsets: List[int] = weights_offsets
++        weights_offsets = [weights_offsets[t] for t in feature_table_map]
++        self.register_buffer(
++            "weights_offsets",
++            torch.tensor(
++                weights_offsets, device=self.current_device, dtype=torch.int64
++            ),
++        )
++
++
++DenseTableBatchedEmbeddingBagsCodegen.__init__ = custom_init
++
 +class ComputeDevice(enum.IntEnum):
 +    CPU = 0
 +    CUDA = 1
 +    MTIA = 2
 +    NPU = 3
 +
-+
+ 
  def _populate_ssd_tbe_params(config: GroupedEmbeddingConfig) -> Dict[str, Any]:
      """
-     Construct SSD TBE params dict from config and fused params dict.
-@@ -1051,6 +1059,11 @@ class BatchedFusedEmbedding(BaseBatchedEmbedding[torch.Tensor], FusedOptimizerMo
+@@ -1051,6 +1181,11 @@ class BatchedFusedEmbedding(BaseBatchedEmbedding[torch.Tensor], FusedOptimizerMo
                  # Set EmbeddingLocation.HOST to make embedding op in FBGEMM choose CPU path.
                  # But the tensor will still be created on MTIA with device type "mtia".
                  managed.append(EmbeddingLocation.HOST)
@@ -94,7 +216,7 @@ index c24b912d..eaba4c80 100644
              else:
                  compute_devices.append(ComputeDevice.CPU)
                  managed.append(EmbeddingLocation.HOST)
-@@ -1537,6 +1550,11 @@ class BatchedFusedEmbeddingBag(
+@@ -1537,6 +1672,11 @@ class BatchedFusedEmbeddingBag(
                  # Set EmbeddingLocation.HOST to make embedding op in FBGEMM choose CPU path.
                  # But the tensor will still be created on MTIA with device type "mtia".
                  managed.append(EmbeddingLocation.HOST)
@@ -106,7 +228,7 @@ index c24b912d..eaba4c80 100644
              else:
                  compute_devices.append(ComputeDevice.CPU)
                  managed.append(EmbeddingLocation.HOST)
-@@ -1629,7 +1647,7 @@ class BatchedDenseEmbeddingBag(BaseBatchedEmbeddingBag[torch.Tensor]):
+@@ -1629,7 +1769,7 @@ class BatchedDenseEmbeddingBag(BaseBatchedEmbeddingBag[torch.Tensor]):
          use_cpu: bool = (
              device is None
              or device.type == "cpu"
@@ -227,7 +349,7 @@ index 5cbd2429..e9eb375d 100644
  from torchrec.optim.fused import FusedOptimizerModule
  from torchrec.optim.keyed import CombinedOptimizer, KeyedOptimizer
 +from torchrec.tensor_types import check, MAX_MODULE_LOOP_TIMES
-
+ 
  try:
      torch.ops.load_library("//deeplearning/fbgemm/fbgemm_gpu:sparse_ops")
 @@ -233,6 +234,19 @@ class DistributedModelParallel(nn.Module, FusedOptimizerModule):
@@ -249,15 +371,15 @@ index 5cbd2429..e9eb375d 100644
 +
          super().__init__()
          torch._C._log_api_usage_once(f"torchrec.distributed.{self.__class__.__name__}")
-
+ 
 diff --git a/torchrec/distributed/planner/constants.py b/torchrec/distributed/planner/constants.py
 index 7dd86b06..43b0a37a 100644
 --- a/torchrec/distributed/planner/constants.py
 +++ b/torchrec/distributed/planner/constants.py
 @@ -22,7 +22,7 @@ NUM_POOLINGS: float = 1.0
-
+ 
  BIGINT_DTYPE: int = 8
-
+ 
 -HBM_CAP: int = 32 * 1024 * 1024 * 1024  # 32 GB
 +HBM_CAP: int = 64 * 1024 * 1024 * 1024  # 32 GB
  DDR_CAP: int = 128 * 1024 * 1024 * 1024  # 128 GB
@@ -283,7 +405,7 @@ index 7dd86b06..43b0a37a 100644
 +        / 10,
 +        ("npu", EmbeddingComputeKernel.KEY_VALUE.value): ddr_mem_bw,
      }
-
+ 
      if (
 @@ -102,5 +117,11 @@ def kernel_bw_lookup(
          and compute_kernel == EmbeddingComputeKernel.FUSED_UVM_CACHING.value
@@ -295,7 +417,7 @@ index 7dd86b06..43b0a37a 100644
 +        and compute_kernel == EmbeddingComputeKernel.FUSED_UVM_CACHING.value
 +    ):
 +        return lookup.get(("npu", EmbeddingComputeKernel.FUSED.value))
-
+ 
      return lookup.get((compute_device, compute_kernel))
 diff --git a/torchrec/distributed/planner/planners.py b/torchrec/distributed/planner/planners.py
 index 101240d6..4c33a337 100644
@@ -306,8 +428,8 @@ index 101240d6..4c33a337 100644
  )
  from torchrec.distributed.utils import none_throws
 +from torchrec.tensor_types import check
-
-
+ 
+ 
  def to_sharding_plan(
 @@ -182,6 +183,17 @@ class EmbeddingShardingPlanner(ShardingPlanner):
              List[Callable[[List[ShardingOption]], List[ShardingOption]]]
@@ -372,30 +494,30 @@ index 52909970..fad9df2d 100644
 +++ b/torchrec/distributed/planner/storage_reservations.py
 @@ -73,7 +73,7 @@ def _reserve_dense_storage(
          dense_tensor_size = dense_tensor_estimate
-
+ 
      dense_tensor_storage = Storage(
 -        hbm=dense_tensor_size if topology.compute_device == "cuda" else 0,
 +        hbm=dense_tensor_size if (topology.compute_device == "cuda" or topology.compute_device == "npu") else 0,
          ddr=dense_tensor_size if topology.compute_device in {"cpu", "mtia"} else 0,
      )
-
+ 
 @@ -93,7 +93,7 @@ def _reserve_kjt_storage(
      kjt_size = math.ceil(sum(batch_inputs) * float(input_data_type_size)) * multiplier
-
+ 
      kjt_storage = Storage(
 -        hbm=kjt_size if topology.compute_device == "cuda" else 0,
 +        hbm=kjt_size if (topology.compute_device == "cuda" or topology.compute_device == "npu") else 0,
          ddr=kjt_size if topology.compute_device in {"cpu", "mtia"} else 0,
      )
-
+ 
 diff --git a/torchrec/distributed/planner/types.py b/torchrec/distributed/planner/types.py
-index 4bb0a4f4..041afeee 100644
+index 4bb0a4f4..827ec623 100644
 --- a/torchrec/distributed/planner/types.py
 +++ b/torchrec/distributed/planner/types.py
 @@ -13,6 +13,7 @@ from dataclasses import dataclass, field
  from enum import Enum
  from typing import cast, Dict, List, Optional, Tuple, Union
-
+ 
 +from networkx import dense_gnm_random_graph
  import torch
  from torch import nn
@@ -405,11 +527,11 @@ index 4bb0a4f4..041afeee 100644
  from torchrec.modules.embedding_modules import EmbeddingCollectionInterface
  from torchrec.modules.mc_embedding_modules import ManagedCollisionEmbeddingCollection
 +from torchrec.tensor_types import check, MAX_MODULE_LOOP_TIMES
-
+ 
  # ---- Perf ---- #
 +MAX_WORLD_SIZE = 8
-
-
+ 
+ 
  @dataclass(repr=True, eq=True)
 @@ -197,17 +200,28 @@ class Topology:
          Representation of a network of devices in a cluster.
@@ -420,7 +542,6 @@ index 4bb0a4f4..041afeee 100644
 -            "cuda",
 -            "mtia",
 -        ], f"unsupported compute device {compute_device}"
--
 +        if world_size < 1 or world_size > MAX_WORLD_SIZE:
 +            raise ValueError(f"world_size must be in range [0, {MAX_WORLD_SIZE}], but got {world_size}")
 +        check(compute_device == "npu", "compute_device should be npu")
@@ -437,20 +558,20 @@ index 4bb0a4f4..041afeee 100644
 +        check(weighted_feature_bwd_compute_multiplier == WEIGHTED_FEATURE_BWD_COMPUTE_MULTIPLIER,
 +              f"weighted_feature_bwd_compute_multiplier should be {WEIGHTED_FEATURE_BWD_COMPUTE_MULTIPLIER}")
 +        check(uneven_sharding_perf_multiplier == 1.0, "uneven_sharding_perf_multiplier should be 1.0")
-+
+ 
          self._compute_device = compute_device
          self._world_size = world_size
-
+ 
          hbm_per_device = [0] * world_size
 -        if self._compute_device == "cuda":
 +        if self._compute_device == "cuda" or self._compute_device == "npu":
              hbm_per_device = [hbm_cap if hbm_cap else HBM_CAP] * world_size
          ddr_cap_per_rank = [ddr_cap if ddr_cap else DDR_CAP] * world_size
-
+ 
 @@ -616,6 +630,30 @@ class ParameterConstraints:
      device_group: Optional[str] = None
      key_value_params: Optional[KeyValueParams] = None
-
+ 
 +    def __post_init__(self):
 +        check(self.sharding_types is not None and isinstance(self.sharding_types, List), "sharding_types should be List")
 +        check(self.compute_kernels is not None and isinstance(self.compute_kernels, List), "compute_kernels should be List")
@@ -475,7 +596,7 @@ index 4bb0a4f4..041afeee 100644
 +        check(self.output_dtype == None , "output_dtype should be None")
 +        check(self.device_group == None , "device_group should be None")
 +        check(self.key_value_params == None , "key_value_params should be None")
-
+ 
  class PlannerErrorType(Enum):
      """
 diff --git a/torchrec/distributed/planner/utils.py b/torchrec/distributed/planner/utils.py
@@ -484,15 +605,15 @@ index 5d0a03a2..770f3c14 100644
 +++ b/torchrec/distributed/planner/utils.py
 @@ -48,7 +48,7 @@ def placement(
      """
-
+ 
      param_device = compute_device
 -    if compute_device in {"cuda", "mtia"}:
 +    if compute_device in {"cuda", "mtia", "npu"}:
          param_device = torch.device(compute_device, rank % local_size)
      return f"rank:{rank}/{param_device}"
-
+ 
 @@ -260,4 +260,4 @@ class LuusJaakolaSearch:
-
+ 
      def best(self) -> Tuple[float, float]:
          "Return the best position so far, and its associated cost."
 -        return self.x, self.fx
@@ -510,7 +631,7 @@ index 27b01130..e8b506db 100644
 +    if compute_device in {"cuda", "mtia", "npu"}:
          param_device = torch.device(compute_device, rank % local_size)
      return f"rank:{rank}/{param_device}"
-
+ 
 @@ -325,7 +325,7 @@ def _get_compute_kernel(
          compute_kernels += [
              EmbeddingComputeKernel.FUSED.value,
@@ -532,7 +653,7 @@ index 69edabf9..bddd7c1c 100644
 +            if device.type in ["cuda", "mtia", "npu"]
              else None
          )
-
+ 
          # pyre-ignore
          self._stream_context = (
              torch.get_device_module(self._device).stream
@@ -557,7 +678,7 @@ index 69edabf9..bddd7c1c 100644
 +            if self._device.type in ["cuda", "mtia", "npu"]
              else torch.cuda.stream
          )
-
+ 
          self._memcpy_stream: Optional[torch.Stream] = (
              (torch.get_device_module(device).Stream(priority=-1))
 -            if device.type in ["cuda", "mtia"]
@@ -570,17 +691,17 @@ index 69edabf9..bddd7c1c 100644
 +            if device.type in ["cuda", "mtia", "npu"]
              else None
          )
-
+ 
 diff --git a/torchrec/distributed/types.py b/torchrec/distributed/types.py
-index 8085c415..79660324 100644
+index 8085c415..7aacc33f 100644
 --- a/torchrec/distributed/types.py
 +++ b/torchrec/distributed/types.py
 @@ -78,6 +78,7 @@ from torch.distributed._shard.sharding_spec import (  # noqa
  )
  from torchrec.streamable import Multistreamable
-
+ 
 +MAX_WORLD_SIZE = 8
-
+ 
  def _tabulate(
      table: List[List[Union[str, int]]], headers: Optional[List[str]] = None
 @@ -818,6 +819,14 @@ class ShardingEnv:
@@ -621,19 +742,19 @@ index 0c41220e..06aca353 100644
 +        return "none"
      else:
          raise ValueError(f"Unsupported pooling type {pooling_type}")
-
+ 
 diff --git a/torchrec/optim/apply_optimizer_in_backward.py b/torchrec/optim/apply_optimizer_in_backward.py
 index 99ba72df..423cabd7 100644
 --- a/torchrec/optim/apply_optimizer_in_backward.py
 +++ b/torchrec/optim/apply_optimizer_in_backward.py
 @@ -11,8 +11,12 @@ from typing import Any, Dict, Iterable, Type
  from warnings import warn
-
+ 
  import torch
 +from torchrec.tensor_types import check
 +from torchrec.optim.optimizers import SGD, Adam, Adagrad
-
-
+ 
+ 
 +SUPPORT_OPTIM_TYPE_LIST = [torch.optim.SGD, torch.optim.Adam, torch.optim.Adagrad, SGD, Adam, Adagrad]
 +
  def apply_optimizer_in_backward(
@@ -660,12 +781,12 @@ index 2f6b75d5..d93882e8 100644
  from torch.distributed._shard.sharded_tensor import ShardedTensor
  from torch.distributed.tensor import DTensor
 +from torchrec.tensor_types import check, MAX_MODULE_LOOP_TIMES
-
+ 
  OptimizerFactory = Callable[[List[Union[torch.Tensor, ShardedTensor]]], optim.Optimizer]
-
+ 
 @@ -315,8 +316,15 @@ class CombinedOptimizer(KeyedOptimizer):
      """
-
+ 
      def __init__(
 -        self, optims: List[Union[KeyedOptimizer, Tuple[str, KeyedOptimizer]]]
 +        self, optims: List[KeyedOptimizer]
