@@ -24,34 +24,14 @@
 #include <exception>
 #include <string>
 #include "cuda2npu.h"
+#if (!defined(__CCE__))
+#include "debug.h"
+#endif
 
 namespace npu {
 namespace hkv {
 
-inline void __npuCheckError(const char* file, const int line) {
-#ifdef NPU_ERROR_CHECK
-  char* err = aclGetRecentErrMsg();
-  if (nullptr != err) {
-    fprintf(stderr, "aclGetRecentErrMsg() failed at %s:%i : %s\n", file, line,
-            (err));
-    exit(-1);
-  }
-
-  // More careful checking. However, this will affect performance.
-  // Comment away if needed.
-  aclError val = aclrtSynchronizeDevice();
-  if (ACL_SUCCESS != val) {
-    fprintf(stderr, "aclGetRecentErrMsg() with sync failed at %s:%i : %s\n",
-            file, line, aclGetRecentErrMsg());
-    exit(-1);
-  }
-#endif
-
-  return;
-}
-#define NpuCheckError() npu::hkv::__npuCheckError(__FILE__, __LINE__)
-
-#if (!defined(__CCE__))  //&& (!defined (__DAV_VEC__))
+#if (!defined(__CCE__))
 static inline size_t SAFE_GET_GRID_SIZE(size_t N, int block_size) {
   return ((N) > std::numeric_limits<int>::max())
              ? (((1 << 30) - 1) / block_size + 1)
@@ -92,6 +72,36 @@ static inline size_t MB(size_t n) { return n << 20; }
 static inline size_t KB(size_t n) { return n << 10; }
 
 constexpr inline bool ispow2(unsigned x) { return x && (!(x & (x - 1))); }
+
+#if (!defined(__CCE__))
+template <class S>
+S host_nano(aclrtStream stream = 0) {
+  static_assert(
+      (std::is_same<S, int64_t>::value || std::is_same<S, uint64_t>::value),
+      "The S must be int64_t or uint64_t.");
+  S h_clk = 0;
+  S* d_clk;
+
+  NPU_CHECK(aclrtMalloc((void**)&d_clk, sizeof(S), ACL_MEM_MALLOC_HUGE_FIRST));
+
+  ACLRT_LAUNCH_KERNEL(host_nano_kernel)
+  (1, 0, d_clk);
+
+  NPU_CHECK(aclrtSynchronizeStream(stream));
+
+  NPU_CHECK(aclrtMemcpy(&h_clk, sizeof(S), d_clk, sizeof(S),
+                        ACL_MEMCPY_DEVICE_TO_HOST));
+  NPU_CHECK(aclrtFree(d_clk));
+  return h_clk;
+}
+
+static inline bool is_on_device(const void* ptr) {
+  aclrtPtrAttributes attr;
+  NPU_CHECK(aclrtPointerGetAttributes(ptr, &attr));
+
+  return (attr.location.type == ACL_MEM_LOCATION_TYPE_DEVICE);
+}
+#endif
 
 }  // namespace hkv
 }  // namespace npu

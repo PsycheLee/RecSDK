@@ -22,4 +22,5 @@
 #define __gm__
 #define __forceinline__ inline
 #define __device__
+#include "acl/acl.h"
 #endif

@@ -71,5 +71,27 @@ inline void hkv_check_(bool cond, const Msg& msg, const char* file, int line) {
     npu::hkv::hkv_check_((cond), (msg), __FILE__, __LINE__); \
   } while (0)
 
+inline void __npuCheckError(const char* file, const int line) {
+#ifdef NPU_ERROR_CHECK
+  char* err = aclGetRecentErrMsg();
+  if (nullptr != err) {
+    fprintf(stderr, "aclGetRecentErrMsg() failed at %s:%i : %s\n", file, line,
+            (err));
+    exit(-1);
+  }
+
+  // More careful checking. However, this will affect performance.
+  // Comment away if needed.
+  aclError val = aclrtSynchronizeDevice();
+  if (ACL_SUCCESS != val) {
+    fprintf(stderr, "aclGetRecentErrMsg() with sync failed at %s:%i : %s\n",
+            file, line, aclGetRecentErrMsg());
+    exit(-1);
+  }
+#endif
+  return;
+}
+#define NpuCheckError() npu::hkv::__npuCheckError(__FILE__, __LINE__)
+
 }  // namespace hkv
 }  // namespace npu
