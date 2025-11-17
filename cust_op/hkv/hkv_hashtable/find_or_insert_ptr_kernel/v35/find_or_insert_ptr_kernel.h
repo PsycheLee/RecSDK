@@ -24,7 +24,7 @@
 
 #include <kernel_operator.h>
 #include <cstdint>
-#include "../../../include/bucket_type.h"
+#include "../../../include/types.h"
 #include "../../../include/utils.h"
 
 namespace npu {
@@ -43,13 +43,24 @@ LAUNCH_BOUND(BLOCK_SIZE) inline void find_or_insert_ptr_kernel_vf(
   uint32_t tx = threadIdx.x;
   uint32_t kv_idx = blockIdx * blockDim.x + tx;
 
-  if (kv_idx >= n) return;
-  if (!buckets_gm) return;
-  if (!buckets_size_gm) return;
-  if (!keys_gm) return;
-  if (!value_ptrs_gm) return;
-  // if (!key_ptrs_gm) return;
-  if (!founds_gm) return;
+  if (kv_idx >= n) {
+    return;
+  }
+  if (!buckets_gm) {
+    return;
+  }
+  if (!buckets_size_gm) {
+    return;
+  }
+  if (!keys_gm) {
+    return;
+  }
+  if (!value_ptrs_gm) {
+    return;
+  }
+  if (!founds_gm) {
+    return;
+  }
 
   __gm__ Bucket<K, V, S>* __restrict__ buckets =
       (__gm__ Bucket<K, V, S>*)buckets_gm;
@@ -64,7 +75,6 @@ LAUNCH_BOUND(BLOCK_SIZE) inline void find_or_insert_ptr_kernel_vf(
   // S score = scores[kv_idx]; // 简化评分计算
 
   if (IS_RESERVED_KEY<K>(key)) {
-    // key_ptrs[kv_idx] = 0;//nullptr;
     return;
   }
 

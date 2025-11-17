@@ -5,36 +5,39 @@ set(CMAKE_CXX_STANDARD 17)
 set(RUN_MODE "npu" CACHE STRING "cpu/sim/npu")
 set(SOC_VERSION "Ascend910_9589" CACHE STRING "system on chip type")
 set(ASCEND_CANN_PACKAGE_PATH "/usr/local/Ascend/ascend-toolkit/latest"
-    CACHE STRING "ASCEND CANN package installation directory"
+  CACHE STRING "ASCEND CANN package installation directory"
 )
 if(NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Build type Release/Debug (default Debug)" FORCE)
+  set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Build type Release/Debug (default Debug)" FORCE)
 endif()
 if(CMAKE_INSTALL_PREFIX STREQUAL /usr/local)
-    set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_LIST_DIR}/out" CACHE STRING "path for install()" FORCE)
+  set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_LIST_DIR}/out" CACHE STRING "path for install()" FORCE)
 endif()
 
 file(GLOB KERNEL_FILES
-    ${CMAKE_CURRENT_SOURCE_DIR}/addn_custom.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/init_table_kernel.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/allocate_bucket_others_kernel.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/create_atomic_keys_kernel.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_or_insert_ptr_kernel/find_or_insert_ptr_kernel.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_ptr_kernel/find_ptr_kernel.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/utils_kernel/read_from_ptr_kernel.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/insert_or_assign_kernel/insert_or_assign_kernel.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/clear_kernel/clear_kernel.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/init_embedding_hash_table/init_embedding_hash_table.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/embedding_hash_table_lookup_or_insert/embedding_hash_table_lookup_or_insert.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/tlp_lookup_ptr_kernel_with_filter/tlp_lookup_ptr_kernel_with_filter.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/addn_custom.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/init_table_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/allocate_bucket_others_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/get_bucket_others_address_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/create_atomic_keys_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/create_atomic_scores_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_or_insert_ptr_kernel/find_or_insert_ptr_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_ptr_kernel/find_ptr_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/utils_kernel/read_from_ptr_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/utils_kernel/host_nano_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/insert_or_assign_kernel/insert_or_assign_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/clear_kernel/clear_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/init_embedding_hash_table/init_embedding_hash_table.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/embedding_hash_table_lookup_or_insert/embedding_hash_table_lookup_or_insert.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/tlp_lookup_ptr_kernel_with_filter/tlp_lookup_ptr_kernel_with_filter.cpp
 )
 
 if("${RUN_MODE}" STREQUAL "cpu")
-    include(cmake/cpu_lib.cmake)
+  include(cmake/cpu_lib.cmake)
 elseif("${RUN_MODE}" STREQUAL "sim" OR "${RUN_MODE}" STREQUAL "npu")
-    include(cmake/npu_lib.cmake)
+  include(cmake/npu_lib.cmake)
 else()
-    message("invalid RUN_MODE: ${RUN_MODE}")
+  message("invalid RUN_MODE: ${RUN_MODE}")
 endif()
 
 add_executable(hkv_demo ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
@@ -42,79 +45,76 @@ add_executable(hkv_benchmark ${CMAKE_CURRENT_SOURCE_DIR}/benchmark/hkv_hashtable
 
 add_library(hkv_includes INTERFACE)
 target_include_directories(hkv_includes INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+  ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
 add_compile_options(-std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0)
 
 target_include_directories(hkv_demo PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+  ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 target_include_directories(hkv_benchmark PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+  ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
 target_compile_options(hkv_demo PRIVATE
-    $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
-    -O2 -Wall -Werror -DSOC_VERSION="${SOC_VERSION}"
-    -Wno-error=unused-variable # TODO del later
+  $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
+  -O2 -Wall -Werror -DSOC_VERSION="${SOC_VERSION}"
+  #-Wno-error=unused-variable # TODO del later
 )
 target_compile_options(hkv_benchmark PRIVATE
-    $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
-    -O2 -Wall -Werror -DSOC_VERSION="${SOC_VERSION}"
-    -Wno-error=unused-variable # TODO del later
+  $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
+  -O2 -Wall -Werror -DSOC_VERSION="${SOC_VERSION}"
+  #-Wno-error=unused-variable # TODO del later
 )
 
 get_target_property(dep_options host_intf_pub INTERFACE_COMPILE_OPTIONS)
 if (dep_options)
-    # message(STATUS "host_intf_pub INTERFACE_COMPILE_OPTIONS:${dep_options}")
-    list(FILTER dep_options EXCLUDE REGEX ".*std=.*")
-    list(FILTER dep_options EXCLUDE REGEX "-fvisibility-inlines-hidden")
-    list(APPEND dep_options -std=c++17 -fvisibility-inlines-hidden)
-    set_target_properties(host_intf_pub PROPERTIES INTERFACE_COMPILE_OPTIONS "${dep_options}")
-    # message(STATUS "host_intf_pub INTERFACE_COMPILE_OPTIONS:${dep_options}")
+  list(FILTER dep_options EXCLUDE REGEX ".*std=.*")
+  list(FILTER dep_options EXCLUDE REGEX "-fvisibility-inlines-hidden")
+  list(APPEND dep_options -std=c++17 -fvisibility-inlines-hidden)
+  set_target_properties(host_intf_pub PROPERTIES INTERFACE_COMPILE_OPTIONS "${dep_options}")
 endif()
 
-
 target_link_libraries(hkv_demo PRIVATE
-    $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
-    $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
-    ascendc_kernels_${RUN_MODE}
-    tiling_api
-    register
-    platform
-    ascendalog
-    dl
-    hkv_includes
-    opapi
-    nnopbase
+  $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
+  $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
+  ascendc_kernels_${RUN_MODE}
+  tiling_api
+  register
+  platform
+  ascendalog
+  dl
+  hkv_includes
+  opapi
+  nnopbase
 )
 target_link_libraries(hkv_benchmark PRIVATE
-    $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
-    $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
-    ascendc_kernels_${RUN_MODE}
-    tiling_api
-    register
-    platform
-    ascendalog
-    dl
-    hkv_includes
-    opapi
-    nnopbase
+  $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
+  $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
+  ascendc_kernels_${RUN_MODE}
+  tiling_api
+  register
+  platform
+  ascendalog
+  dl
+  hkv_includes
+  opapi
+  nnopbase
 )
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    enable_testing()
-    add_subdirectory(tests)
+  enable_testing()
+  add_subdirectory(tests)
 endif()
 
 install(TARGETS hkv_demo
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 install(TARGETS hkv_benchmark
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
