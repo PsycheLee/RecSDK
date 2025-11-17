@@ -5,8 +5,6 @@ set -e
 
 # 依赖torchrec v1.2.0源码固定版本，参考README下载源码至当前目录。
 VERSION="1.2.0"
-# git clone -b release/v1.2.0 https://gitcode.com/gh_mirrors/to/torchrec.git
-# git clone -b release/v1.2.0 https://github.com/pytorch/torchrec.git
 cd torchrec
 # apply patch
 cp ../torchrec${VERSION}_npu.patch ./ && dos2unix torchrec${VERSION}_npu.patch
