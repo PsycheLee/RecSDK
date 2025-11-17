@@ -78,7 +78,7 @@ Tensor split_embedding_backward_codegen_adam_unweighted_exact_cuda_grad_aggregat
     int64_t iter = 0,
     bool use_optimize = true);
 
-class SplitLookupAdamGradAgggregation : public torch::autograd::Function<SplitLookupAdamGradAgggregation> {
+class SplitLookupAdamGradAggregation : public torch::autograd::Function<SplitLookupAdamGradAggregation> {
 public:
     static constexpr bool isTraceable = true;
 
@@ -141,7 +141,7 @@ public:
         check_tensor_non_empty(offsets, "offsets");
         check_tensor_non_empty(D_offsets, "D_offsets");
         const auto T = weights_offsets.size(0);
-        TORCH_CHECK(T > 0, "Weights_offsets size must be great than 0.");
+        TORCH_CHECK(T > 0, "Weights_offsets size must be greater than 0.");
         const auto max_B_ = offsets.size(0) / T;
         // NOTE: The `local_uvm_cache_stats` variable held by the nn.Module has dtype int32_t
         const auto uvm_cache_stats_ = uvm_cache_stats.value_or(at::empty({0}, uvm_weights.options().dtype(at::kInt)));
@@ -444,7 +444,7 @@ Tensor split_embedding_codegen_lookup_adam_function_grad_aggregation(
     // Set to experimental if either the feature is enabled in JK, or the user specifies to use TBEv2
     const auto is_experimental = is_experimental_tbe;
 
-    return SplitLookupAdamGradAgggregation::apply(
+    return SplitLookupAdamGradAggregation::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
         unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets, table_offsets_multi, offsets,
@@ -623,12 +623,12 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
            torch::dispatch(
                c10::DispatchKey::Autograd,
                TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_adam_function_grad_aggregation))
-           );
+    );
     m.impl("split_embedding_codegen_lookup_adam_function_grad_aggregation",
            torch::dispatch(
                c10::DispatchKey::PrivateUse1,
                TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_adam_function_grad_aggregation))
-           );
+    );
 }
 
 TORCH_LIBRARY_FRAGMENT(fbgemm, m)

@@ -415,7 +415,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                         self.optimizer_args,
                         momentum1,
                         momentum2,
-                        self.iter.item(),
+                        iteration=self.iter[0],
                     ),
                 )
         elif self.optimizer == OptimType.EXACT_SGD:

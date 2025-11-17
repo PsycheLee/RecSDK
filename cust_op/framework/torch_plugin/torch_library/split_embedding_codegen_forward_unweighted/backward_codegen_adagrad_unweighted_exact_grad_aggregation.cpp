@@ -549,5 +549,6 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
             TORCH_FN(
             fbgemm_npu_lookups::split_embedding_backward_codegen_adagrad_unweighted_exact_npu_grad_aggregation
             )
-        ));
+        )
+    );
 }

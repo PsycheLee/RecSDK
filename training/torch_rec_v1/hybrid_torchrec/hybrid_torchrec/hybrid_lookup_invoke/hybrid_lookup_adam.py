@@ -68,6 +68,7 @@ def invoke(
         table_grad_accumulate_offsets=common_args.table_grad_accumulate_offsets,
     )
 
+
 def invoke_grad_aggregation(
         common_args: HybridCommonArgsAggregation,
         optimizer_args: OptimizerArgs,
