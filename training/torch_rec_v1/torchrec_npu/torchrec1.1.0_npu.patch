@@ -108,7 +108,7 @@ index c24b912d..4b476c0e 100644
 +            else (
 +                torch.device(f"mtia:{torch.mtia.current_device()}")
 +                if self.use_mtia
-+                else torch.cuda.current_device()
++                else (torch.npu.current_device if torch.npu.is_available else torch.cuda.current_device())
 +            )
 +        )
 +
