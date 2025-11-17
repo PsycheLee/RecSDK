@@ -395,7 +395,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                                                unique_inverse_multi_step)
                 )
                 self.grad_accum.current_accumulate_step = 0
-                result = invokers.lookup_adagrad.invoke_grad_aggregation(
+                result = invokers.lookup_adam.invoke_grad_aggregation(
                     common_args_multi_step,
                     self.optimizer_args,
                     momentum1,

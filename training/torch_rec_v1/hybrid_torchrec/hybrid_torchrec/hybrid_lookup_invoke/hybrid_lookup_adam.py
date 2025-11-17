@@ -80,7 +80,7 @@ def invoke_grad_aggregation(
         # gwd_lower_bound: float = 0.0,
 ) -> torch.Tensor:
     vbe_metadata = common_args.vbe_metadata
-    result = torch.ops.fbgemm.split_embedding_codegen_lookup_adagrad_function_grad_aggregation(
+    result = torch.ops.fbgemm.split_embedding_codegen_lookup_adam_function_grad_aggregation(
         # common_args
         placeholder_autograd_tensor=common_args.placeholder_autograd_tensor,
         dev_weights=common_args.dev_weights,
