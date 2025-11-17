@@ -144,7 +144,7 @@ class TestModel:
         num_embendings = embeding_config[0].num_embeddings
         embedding_dim = embeding_config[0].embedding_dim
         
-        weight = torch.nn.Parameter(torch.randn(1, num_embendings, embedding_dim))
+        weight = torch.nn.Parameter(torch.randn(num_embendings, embedding_dim))
         weight_init(weight)
         ebc = torch.nn.Embedding(num_embendings, embedding_dim, _weight=weight.data, device="cpu")
 
@@ -165,12 +165,12 @@ class TestModel:
             loss.backward()
             opt.step()
 
-        for i in range(table_num):
-            logging.debug(
-                "single table%d weight %s",
-                i,
-                ebc.ebc.embedding_bags[f"table{i}"].weight,
-            )
+        # for i in range(table_num):
+        #     logging.debug(
+        #         "single table%d weight %s",
+        #         i,
+        #         ebc.ebc.embedding_bags[f"table{i}"].weight,
+        #     )
         return results
 
     def setup(self, rank: int, world_size: int):
