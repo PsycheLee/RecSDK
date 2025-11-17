@@ -585,7 +585,7 @@ index 4bb0a4f4..827ec623 100644
 +                raise ValueError(f"sharing_type only support row_wise, data_parallel, but got {sharding_type}")
 +        for compute_kernel in self.compute_kernels:
 +            if compute_kernel not in ("fused", "dense"):
-+                raise ValueError(f"compute_kernel only support fused, but got {compute_kernel}")
++                raise ValueError(f"compute_kernel only support fused, dense, but got {compute_kernel}")
 +        check(self.min_partition is None , "min_partition should be None")
 +        check(self.pooling_factors == [POOLING_FACTOR] , f"pooling_factors should be [{POOLING_FACTOR}]")
 +        check(self.num_poolings == None , "num_poolings should be None")
