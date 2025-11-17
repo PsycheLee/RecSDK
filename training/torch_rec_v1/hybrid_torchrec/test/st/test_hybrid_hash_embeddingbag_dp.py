@@ -16,19 +16,19 @@ import torch.distributed as dist
 import torch.multiprocessing as mp
 import torch_npu
 from torch.nn.parallel import DistributedDataParallel as DDP
+from torch.optim import Adam, Adagrad, SGD
 from torch.utils.data import DataLoader
 
 from dataset import RandomRecDataset, Batch
+from hybrid_torchrec import HashEmbeddingBagCollection, HashEmbeddingBagConfig
 from hybrid_torchrec.distributed.sharding_plan import get_default_hybrid_sharders
 from model import Model
 from util import setup_logging
 
 import torchrec
 import torchrec.distributed
-import torchrec.distributed.shard
 from torchrec import (
     EmbeddingBagConfig,
-    EmbeddingBagCollection,
 )
 from torchrec.distributed.planner import (
     EmbeddingShardingPlanner,
@@ -45,13 +45,19 @@ LOOP_TIMES = 8
 BATCH_NUM = 32
 WORLD_SIZE = 2
 
+OPTIMIZER_PARAM = {
+    Adam: dict(lr=0.02),
+    Adagrad: dict(lr=0.02, eps=1.0e-8),
+    SGD: dict(lr=0.02),
+}
 
-def generate_base_config(
+
+def generate_hash_config(
     embedding_dims, num_embeddings, pool_type
-) -> List[EmbeddingBagConfig]:
-    test_table_configs: List[EmbeddingBagConfig] = []
+) -> List[HashEmbeddingBagConfig]:
+    test_table_configs: List[HashEmbeddingBagCollection] = []
     for i, (table_dim, num_embedding) in enumerate(zip(embedding_dims, num_embeddings)):
-        config = EmbeddingBagConfig(
+        config = HashEmbeddingBagConfig(
             name=f"table{i}",
             embedding_dim=table_dim,
             num_embeddings=num_embedding,
@@ -73,10 +79,11 @@ def execute(
     sharding_type,
     lockup_len,
     device,
+    optim,
 ):
     setup_logging(rank)
     logging.info("this test %s", os.path.basename(__file__))
-    embeding_config = generate_base_config(embedding_dims, num_embeddings, pool_type)
+    embeding_config = generate_hash_config(embedding_dims, num_embeddings, pool_type)
 
     dataset = RandomRecDataset(BATCH_NUM, lockup_len, num_embeddings, table_num)
     gloden_dataset_loader = DataLoader(
@@ -95,9 +102,11 @@ def execute(
     test_model = TestModel(rank, world_size, device)
 
     gloden_results = test_model.cpu_gloden_loss(
-        embeding_config, gloden_dataset_loader, sharding_type
+        embeding_config, gloden_dataset_loader, optim
     )
-    test_results = test_model.test_loss(embeding_config, data_loader, sharding_type)
+    test_results = test_model.test_loss(
+        embeding_config, data_loader, sharding_type, optim
+    )
     for gloden, result in zip(gloden_results, test_results):
         logging.debug("")
         logging.debug("===========================")
@@ -128,13 +137,10 @@ class TestModel:
 
     @staticmethod
     def cpu_gloden_loss(
-        embeding_config: List[EmbeddingBagConfig],
-        dataloader: DataLoader[Batch],
-        sharding_type: str,
+        embeding_config: List[EmbeddingBagConfig], dataloader: DataLoader[Batch], optim
     ):
-        pg = dist.new_group(backend="gloo")
-        table_num = len(embeding_config)
-        assert table_num == 1
+        pg = dist.new_group(backend="gloo")      
+        assert len(embeding_config) == 1
         num_embendings = embeding_config[0].num_embeddings
         embedding_dim = embeding_config[0].embedding_dim
         
@@ -145,17 +151,19 @@ class TestModel:
         num_features = sum([c.num_features() for c in embeding_config])
         ebc = Model(ebc, num_features)
         model = DDP(ebc, device_ids=None, process_group=pg)
+        opt = optim(ebc.parameters(), **OPTIMIZER_PARAM[optim])
 
-        opt = torch.optim.Adagrad(ebc.parameters(), lr=0.02, eps=1e-8)
         results = []
         batch: Batch
         iter_ = iter(dataloader)
         for _ in range(LOOP_TIMES):
             batch = next(iter_)
             opt.zero_grad()
-            loss, output = model(batch)
+            loss, out = model(batch)
             results.append(loss.detach().cpu())
-            results.append(output.detach().cpu())
+            results.append(out.detach().cpu())
+            loss.backward()
+            opt.step()
 
         for i in range(table_num):
             logging.debug(
@@ -171,12 +179,13 @@ class TestModel:
         os.environ["GLOO_SOCKET_IFNAME"] = "lo"
         dist.init_process_group(self.pg_method, rank=rank, world_size=world_size)
         os.environ["LOCAL_RANK"] = f"{rank}"
-        
+
     def test_loss(
         self,
         embeding_config: List[EmbeddingBagConfig],
         dataloader: DataLoader[Batch],
         sharding_type: str,
+        optim,
     ):
         num_features = sum([c.num_features() for c in embeding_config])
         rank, world_size = self.rank, self.world_size
@@ -184,12 +193,14 @@ class TestModel:
         host_env = ShardingEnv(world_size=world_size, rank=rank, pg=host_gp)
         # Shard
         table_num = len(embeding_config)
-        ebc = EmbeddingBagCollection(device="meta", tables=embeding_config)
+        ebc = HashEmbeddingBagCollection(
+            device=torch.device("meta"), tables=embeding_config
+        )
         ebc = Model(ebc, num_features)
         apply_optimizer_in_backward(
-            optimizer_class=torch.optim.Adagrad,
+            optimizer_class=optim,
             params=ebc.parameters(),
-            optimizer_kwargs={"lr": 0.02},
+            optimizer_kwargs=OPTIMIZER_PARAM[optim],
         )
         # Shard
         constrans = {
@@ -216,16 +227,18 @@ class TestModel:
         )
         logging.debug(ddp_model)
         # Optimizer
-        optimizer = torch.optim.Adagrad(ebc.parameters(), lr=0.02, eps=1e-8)
+        optimizer = optim(ebc.parameters(), lr=0.02, eps=1e-8)
         results = []
         batch: Batch
         iter_ = iter(dataloader)
         for _ in range(LOOP_TIMES):
             batch = next(iter_).to(self.device)
             optimizer.zero_grad()
-            loss, output = ebc(batch)
+            loss, out = ebc(batch)
             results.append(loss.detach().cpu())
-            results.append(output.detach().cpu())
+            results.append(out.detach().cpu())
+            loss.backward()
+            optimizer.step()
 
         for i in range(table_num):
             logging.debug(
@@ -243,6 +256,7 @@ class TestModel:
 @pytest.mark.parametrize("sharding_type", ["data_parallel"])
 @pytest.mark.parametrize("lockup_len", [1024])
 @pytest.mark.parametrize("device", ["npu"])
+@pytest.mark.parametrize("optim", [Adagrad, SGD])
 def test_hstu_dens_normal(
     table_num,
     embedding_dims,
@@ -251,6 +265,7 @@ def test_hstu_dens_normal(
     sharding_type,
     lockup_len,
     device,
+    optim,
 ):
     mp.spawn(
         execute,
@@ -263,6 +278,7 @@ def test_hstu_dens_normal(
             sharding_type,
             lockup_len,
             device,
+            optim,
         ),
         nprocs=WORLD_SIZE,
         join=True,
