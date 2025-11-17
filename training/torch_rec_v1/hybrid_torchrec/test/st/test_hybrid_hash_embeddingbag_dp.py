@@ -6,6 +6,7 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 import logging
+from math import log
 import os
 import sysconfig
 from typing import List
@@ -165,12 +166,7 @@ class TestModel:
             loss.backward()
             opt.step()
 
-        # for i in range(table_num):
-        #     logging.debug(
-        #         "single table%d weight %s",
-        #         i,
-        #         ebc.ebc.embedding_bags[f"table{i}"].weight,
-        #     )
+        logging.debug("table weight.shape {ebc.ebc.weight.shape}, weight {ebc.ebc.weight}")
         return results
 
     def setup(self, rank: int, world_size: int):
@@ -197,11 +193,6 @@ class TestModel:
             device=torch.device("meta"), tables=embeding_config
         )
         ebc = Model(ebc, num_features)
-        apply_optimizer_in_backward(
-            optimizer_class=optim,
-            params=ebc.parameters(),
-            optimizer_kwargs=OPTIMIZER_PARAM[optim],
-        )
         # Shard
         constrans = {
             f"table{i}": ParameterConstraints(
@@ -227,9 +218,7 @@ class TestModel:
         )
         logging.debug(ddp_model)
         # Optimizer
-        # opt = optim(ebc.parameters(), **OPTIMIZER_PARAM[optim])
-        # optimizer = CombinedOptimizer([ddp_model.fused_optimizer])
-        optimizer = torch.optim.Adagrad(ebc.parameters(), lr=0.02, eps=1e-8)
+        optimizer = optim(ebc.parameters(), **OPTIMIZER_PARAM[optim])
         results = []
         batch: Batch
         iter_ = iter(dataloader)
@@ -258,7 +247,7 @@ class TestModel:
 @pytest.mark.parametrize("sharding_type", ["data_parallel"])
 @pytest.mark.parametrize("lockup_len", [1024])
 @pytest.mark.parametrize("device", ["npu"])
-@pytest.mark.parametrize("optim", [Adagrad, SGD])
+@pytest.mark.parametrize("optim", [Adagrad, SGD, Adam])
 def test_hstu_dens_normal(
     table_num,
     embedding_dims,
