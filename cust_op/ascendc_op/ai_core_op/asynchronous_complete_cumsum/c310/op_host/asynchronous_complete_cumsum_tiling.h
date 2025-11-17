@@ -21,8 +21,8 @@ namespace optiling {
     BEGIN_TILING_DATA_DEF(AsynchronousCompleteCumsumTilingData)
     TILING_DATA_FIELD_DEF(int32_t, totalLength);
     TILING_DATA_FIELD_DEF(int32_t, totalBlocks);
-    TILING_DATA_FIELD_DEF(int32_t, blocksPerCore);         // 每核处理的块数k
-    TILING_DATA_FIELD_DEF(int32_t, remainderBlocks);       // 余数块数l
+    TILING_DATA_FIELD_DEF(int32_t, blocksPerCore);
+    TILING_DATA_FIELD_DEF(int32_t, remainderBlocks);
     TILING_DATA_FIELD_DEF(bool, isInt32);
     TILING_DATA_FIELD_DEF(bool, isSmall);
     END_TILING_DATA_DEF;
