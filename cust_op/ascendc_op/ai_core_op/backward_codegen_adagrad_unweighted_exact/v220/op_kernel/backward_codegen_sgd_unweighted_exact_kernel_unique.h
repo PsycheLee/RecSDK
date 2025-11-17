@@ -30,10 +30,6 @@ namespace BackwardCodegenUnweightedSgdExactUnique {
 class BackwardCodegenSgdUnweightedExactKernelUnique : public BackwardCodegenUnweightedExactKernelUnique {
 public:
     __aicore__ inline BackwardCodegenSgdUnweightedExactKernelUnique() {}
-    __aicore__ inline void InitSgd(Args args)
-    {
-        GET_TILING_DATA(tilingData, args.tiling);
-    }
     
     __aicore__ inline void SgdScheduler()
     {
@@ -135,7 +131,6 @@ public:
     {
         this->Init(args);
         this->InitUnique(args);
-        // InitSgd(args);
         this->ClearGrad();
         pipe_barrier(PIPE_ALL);
         SyncAll();
