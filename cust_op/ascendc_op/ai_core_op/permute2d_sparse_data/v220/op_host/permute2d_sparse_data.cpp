@@ -54,8 +54,10 @@ namespace optiling {
         if (enableTotalOffset) {
             OPS_LOG_E_IF_NULL("totalOffsetShape", context->GetInputShape(TOTAL_OFFSET_INDEX), return ge::GRAPH_FAILED);
         } else {
-            OPS_LOG_E_IF_NULL("lengthsOffsetShape", context->GetInputShape(LENGTHS_OFFSET_INDEX), return ge::GRAPH_FAILED);
-            OPS_LOG_E_IF_NULL("permutedLengthsOffsetShape", context->GetInputShape(PERMUTED_LENGTHS_OFFSET_INDEX), return ge::GRAPH_FAILED);
+            OPS_LOG_E_IF_NULL("lengthsOffsetShape", context->GetInputShape(LENGTHS_OFFSET_INDEX),
+                              return ge::GRAPH_FAILED);
+            OPS_LOG_E_IF_NULL("permutedLengthsOffsetShape", context->GetInputShape(PERMUTED_LENGTHS_OFFSET_INDEX),
+                              return ge::GRAPH_FAILED);
         }
 
         auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
@@ -87,7 +89,7 @@ namespace optiling {
                       valuesShape.GetDim(0), weightsShape.GetDim(0));
             return ge::GRAPH_FAILED;
         }
-        bool totalOffsetDimValid = (totalOffsetShape.GetDim(0) == lengthsShape.GetDim(0) + 1);
+        bool totalOffsetDimValid = (totalOffsetShape.GetDim(0) == (lengthsShape.GetDim(0) + 1));
         if (enableTotalOffset && (!totalOffsetDimValid || totalOffsetShape.GetDimNum() != 1)) {
             OPS_LOG_E("", "[ERROR]totalOffsetShape length(%d) must match lengthsShape dim0(%d)\n",
                       totalOffsetShape.GetDim(0), lengthsShape.GetDim(0));
@@ -105,6 +107,7 @@ namespace optiling {
         tiling.set_valuesDim(valuesDim);
         int64_t valuesOutDim = *context->GetAttrs()->GetInt(0);
         tiling.set_valuesOutDim(valuesOutDim);
+
         // set coreNUm
         size_t coreNum = 0;
         coreNum = ascendPlatform.GetCoreNumAiv();
@@ -112,7 +115,8 @@ namespace optiling {
             return ge::GRAPH_FAILED;
         }
         tiling.set_coreNum(coreNum);
-        
+
+        // set totalBatch, baseBatchLen, tailSplitIndex
         int64_t totalBatch = permuteDim0;
         tiling.set_totalBatch(totalBatch);
         int64_t baseBatchLen = permuteDim0 / coreNum;
@@ -130,23 +134,18 @@ namespace optiling {
         size_t* currentWorkspace = context->GetWorkspaceSizes(1);
         size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
         OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
-
-        // 使用workspace共享lengths.sum(dim=1) + 各core计算的offsets结果
-        // 为保证workspace同步成功需要保证首地址的32位对齐,因此乘以64
         currentWorkspace[0] = systemWorkspacesSize;
 
         context->SetBlockDim(coreNum);
 
         OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
-
         tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
         context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
         if (enableTotalOffset) {
-            context->SetTilingKey(1);  //传入totalOffset，采用行内分核方案
+            context->SetTilingKey(1);  // 传入totalOffset，采用行内分核方案
         } else {
-            context->SetTilingKey(2);  //传入lengthsOffset和permutedLengthsOffset，采用行间分核方案
+            context->SetTilingKey(2);  // 传入lengthsOffset和permutedLengthsOffset，采用行间分核方案
         }
-
         return ge::GRAPH_SUCCESS;
     }
 }  // namespace optiling
