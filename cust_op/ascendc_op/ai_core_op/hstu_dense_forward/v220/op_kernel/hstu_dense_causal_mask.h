@@ -38,8 +38,8 @@ enum class CausalMaskT {
 };
 
 struct BlockMaskParams {
-    int64_t qSeqId;          // 该基本块所属Query 输入的第几个seq block 一个block是256条seq
-    int64_t kSeqId;          // 该基本块所属Key 输入的第几个seq block 一个block是256条seq
+    int64_t qSeqId;           // 该基本块所属Query 输入的第几个seq block 一个block是256条seq
+    int64_t kSeqId;           // 该基本块所属Key 输入的第几个seq block 一个block是256条seq
     int64_t qSeqLen;          // Q序列总长度
     int64_t kSeqLen;          // K序列总长度
     int64_t blockHeight;      // 基本块高度
@@ -49,7 +49,7 @@ struct BlockMaskParams {
     float value;              // 掩码值
     int64_t maskOffset1;      // causal mask第一个块内偏移
     int64_t maskOffset2;      // causal mask第二个块内偏移
-    int64_t nblk;            // DeltaQK/blockHeight
+    int64_t nblk;             // DeltaQK/blockHeight
     bool isDeltaQK;           // 是否存在块内偏移
 
     __aicore__ inline BlockMaskParams() {}

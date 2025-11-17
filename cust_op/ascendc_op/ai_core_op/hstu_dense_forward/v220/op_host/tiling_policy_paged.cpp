@@ -158,6 +158,7 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
     tiling.set_pageSize(pageSize);
     return true;
 }
+
 bool TilingPolicyPaged::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     context->SetTilingKey(PAGED_TILING_KEY);

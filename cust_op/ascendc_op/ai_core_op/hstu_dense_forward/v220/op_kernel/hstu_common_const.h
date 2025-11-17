@@ -41,3 +41,4 @@ __aicore__ inline T CeilDiv(T dividend, T divisor)
 }  // namespace HstuDenseForward
 
 #endif  // MXREC_HSTU_COMMON_CONST_H
+
