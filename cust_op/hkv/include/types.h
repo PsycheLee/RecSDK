@@ -19,7 +19,8 @@
 
 #include <stddef.h>
 #include <cstdint>
-#include "debug.h"
+#include <limits>
+#include "cuda2npu.h"
 
 namespace npu {
 namespace hkv {
@@ -54,7 +55,7 @@ constexpr uint64_t MAX_SCORE = UINT64_C(0xFFFFFFFFFFFFFFFF);
 constexpr uint64_t EMPTY_SCORE = UINT64_C(0);
 constexpr uint64_t IGNORED_GLOBAL_EPOCH = UINT64_C(0xFFFFFFFFFFFFFFFF);
 
-static uint64_t EMPTY_KEY_CPU = DEFAULT_EMPTY_KEY;
+constexpr uint64_t EMPTY_KEY_CPU = DEFAULT_EMPTY_KEY;
 constexpr uint64_t EMPTY_KEY = DEFAULT_EMPTY_KEY;
 constexpr uint64_t RECLAIM_KEY = DEFAULT_RECLAIM_KEY;
 constexpr uint64_t LOCKED_KEY = DEFAULT_LOCKED_KEY;
@@ -64,96 +65,100 @@ constexpr uint64_t RESERVED_KEY_MASK_2 = DEFAULT_RESERVED_KEY_MASK;
 constexpr uint64_t VACANT_KEY_MASK_1 = DEFAULT_VACANT_KEY_MASK;
 constexpr uint64_t VACANT_KEY_MASK_2 = DEFAULT_VACANT_KEY_MASK;
 
+constexpr uint32_t INVALID_KEY_POS = std::numeric_limits<uint32_t>::max();
+
 constexpr int MAX_RESERVED_KEY_BIT = 62;
 
+#if defined(__CCE__)
 template <class K>
-bool IS_RESERVED_KEY(K key) {
+__aicore__ inline bool IS_RESERVED_KEY(K key) {
   return (RESERVED_KEY_MASK_1 & key) == RESERVED_KEY_MASK_2;
 }
+#endif
 
 template <class K>
 bool IS_VACANT_KEY(K key) {
   return (VACANT_KEY_MASK_1 & key) == VACANT_KEY_MASK_2;
 }
 
+#if !defined(__CCE__)
 static aclError init_reserved_keys(int index) {
   if (index < 1 || index > MAX_RESERVED_KEY_BIT) {
     // index = 0 is the default,
     // index = 62 is the maximum index can be set for reserved keys.
     return ACL_SUCCESS;
   }
-  uint64_t reservedKeyMask1 = ~(UINT64_C(3) << index);
-  uint64_t reservedKeyMask2 = reservedKeyMask1 & ~UINT64_C(1);
-  // uint64_t vacantKeyMask1 = ~(UINT64_C(1) << index);
-  // uint64_t vacantKeyMask2 = vacantKeyMask1 & ~UINT64_C(1);
-
-  uint64_t emptyKey = reservedKeyMask2 | (UINT64_C(3) << index);
-  // uint64_t reclaimKey = vacantKeyMask2;
-  // uint64_t lockedKey = emptyKey & ~(UINT64_C(2) << index);
-  EMPTY_KEY_CPU = emptyKey;
-
   return ACL_SUCCESS;
 }
+#endif
 
-template <class K, class S>
-using EraseIfPredictInternal =
-    bool (*)(const K& key,       ///< iterated key in table
-             S& score,           ///< iterated score in table
-             const K& pattern,   ///< input key from caller
-             const S& threshold  ///< input score from caller
-    );
-
-/**
- * An abstract class provides interface between the nv::merlin::HashTable
- * and a file, which enables the table to save to the file or load from
- * the file, by overriding the `read` and `write` method.
- *
- * @tparam K The data type of the key.
- * @tparam V The data type of the vector's elements.
- *         The item data type should be a basic data type of C++/CUDA.
- * @tparam S The data type for `score`.
- *           The currently supported data type is only `uint64_t`.
- *
- */
 template <class K, class V, class S>
-class BaseKVFile {
+struct Bucket {
+  __gm__ K* keys_;
+  __gm__ S* scores_;
+  /// @brief not visible to users
+  __gm__ D* digests_;
+  __gm__ V* vectors;  // Pinned memory or HBM
+
+  D* digests(int index) const { return digests_ + index; }
+
+  __gm__ __forceinline__ __device__ K* keys(int index) const {
+    return keys_ + index;
+  }
+
+  __gm__ __forceinline__ __device__ S* scores(int index) const {
+    return scores_ + index;
+  }
+
+  K** keys_addr() { return reinterpret_cast<K**>(&keys_); }
+
+  static __forceinline__ __device__ K* keys(K* keys, uint32_t offset) {
+    return reinterpret_cast<K*>(keys) + offset;
+  }
+
+  static D* digests(K* keys, uint32_t bucket_capacity, uint32_t offset) {
+    bucket_capacity = bucket_capacity > 128U ? bucket_capacity : 128U;
+    return reinterpret_cast<D*>(keys) - bucket_capacity + offset;
+  }
+
+  static S* scores(K* keys, uint32_t bucket_capacity, uint32_t offset) {
+    return reinterpret_cast<S*>(keys + bucket_capacity) + offset;
+  }
+};
+
+template <class T = int>
+class Lock {
+  mutable T _lock;
+
  public:
-  virtual ~BaseKVFile() {}
+  __device__ Lock() : _lock{1} {}
+};
 
-  /**
-   * Read from file and fill into the keys, values, and scores buffer.
-   * When calling save/load method from table, it can assume that the
-   * received buffer of keys, vectors, and scores are automatically
-   * pre-allocated.
-   *
-   * @param n The number of KV pairs expect to read. `int64_t` was used
-   *          here to adapt to various filesytem and formats.
-   * @param dim The dimension of the `vectors`.
-   * @param keys The pointer to received buffer for keys.
-   * @param vectors The pointer to received buffer for vectors.
-   * @param scores The pointer to received buffer for scores.
-   *
-   * @return Number of KV pairs have been successfully read.
-   */
-  virtual size_t read(const size_t n, const size_t dim, K* keys, V* vectors,
-                      S* scores) = 0;
+using Mutex = Lock<>;
 
-  /**
-   * Write keys, values, scores from table to the file. It defines
-   * an abstract method to get batch of KV pairs and write them into
-   * file.
-   *
-   * @param n The number of KV pairs to be written. `int64_t` was used
-   *          here to adapt to various filesytem and formats.
-   * @param dim The dimension of the `vectors`.
-   * @param keys The keys will be written to file.
-   * @param vectors The vectors of values will be written to file.
-   * @param scores The scores will be written to file.
-   *
-   * @return Number of KV pairs have been successfully written.
-   */
-  virtual size_t write(const size_t n, const size_t dim, const K* keys,
-                       const V* vectors, const S* scores) = 0;
+template <class K, class V, class S>
+struct Table {
+  Bucket<K, V, S>* buckets;
+  Mutex* locks;                          // mutex for write buckets
+  int* buckets_size;                     // size of each buckets.
+  V** slices;                            // Handles of the HBM/ HMEM slices.
+  size_t dim;                            // Dimension of the `vectors`.
+  size_t bytes_per_slice;                // Size by byte of one slice.
+  size_t num_of_memory_slices;           // Number of vectors memory slices.
+  size_t capacity = 134217728;           // Initial capacity.
+  size_t max_size = 0xFFFFFFFFFFFFFFFF;  // Up limit of the table capacity.
+  size_t buckets_num;                    // Number of the buckets.
+  size_t bucket_max_size = 128;          // Volume of each buckets.
+  size_t max_hbm_for_vectors = 0;        // Max HBM allocated for vectors
+  size_t remaining_hbm_for_vectors = 0;  // Remaining HBM allocated for vectors
+  size_t num_of_buckets_per_alloc = 1;   // Number of buckets allocated in each
+                                         // HBM allocation, must be power of 2.
+  bool is_pure_hbm = true;               // unused
+  bool primary = true;                   // unused
+  int slots_offset = 0;                  // unused
+  int slots_number = 0;                  // unused
+  int device_id = 0;                     // Device id
+  int tile_size;
 };
 
 enum class OccupyResult {

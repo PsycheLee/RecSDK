@@ -17,62 +17,15 @@
 
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <vector>
-#include "data_utils.h"
+#include "debug.h"
 #include "utils.h"
 
 namespace npu {
 namespace hkv {
-
-template <class K, class V, class S>
-void create_atomic_keys(Bucket<K, V, S>* __restrict buckets, const size_t start,
-                        const size_t end, const size_t bucket_max_size) {
-  // size_t tid = (blockIdx.x * blockDim.x) + threadIdx.x;
-  // if (start + tid < end) {
-  //   for (size_t i = 0; i < bucket_max_size; i++)
-  //     buckets[start + tid].digests(i)[0] = empty_digest<K>();
-  //   for (size_t i = 0; i < bucket_max_size; i++)
-  //     new (buckets[start + tid].keys(i))
-  //         AtomicKey<K>{static_cast<K>(EMPTY_KEY)};
-  // }
-}
-
-template <class K, class V, class S>
-void create_atomic_scores(Bucket<K, V, S>* __restrict buckets,
-                          const size_t start, const size_t end,
-                          const size_t bucket_max_size) {
-  // size_t tid = (blockIdx.x * blockDim.x) + threadIdx.x;
-  // if (start + tid < end) {
-  //   for (size_t i = 0; i < bucket_max_size; i++) {
-  //     new (buckets[start + tid].scores(i))
-  //         AtomicScore<S>{static_cast<S>(EMPTY_SCORE)};
-  //   }
-  // }
-}
-
-template <class K, class V, class S>
-void allocate_bucket_vectors(Bucket<K, V, S>* __restrict buckets,
-                             const size_t index, V* address) {
-  buckets[index].vectors = address;
-}
-
-template <class K, class V, class S>
-void allocate_bucket_others(Bucket<K, V, S>* __restrict buckets,
-                            size_t total_size_per_bucket, size_t num_of_buckets,
-                            const int start_index, uint8_t* address,
-                            const uint32_t reserve_size,
-                            const size_t bucket_max_size) {
-  for (size_t step = 0; step < num_of_buckets; step++) {
-    size_t index = start_index + step;
-    buckets[index].digests_ = address;
-    buckets[index].keys_ =
-        reinterpret_cast<AtomicKey<K>*>(buckets[index].digests_ + reserve_size);
-    buckets[index].scores_ = reinterpret_cast<AtomicScore<S>*>(
-        buckets[index].keys_ + bucket_max_size);
-    address += total_size_per_bucket;
-  }
-}
 
 template <class P>
 void realloc_host(P* ptr, size_t old_size, size_t new_size,
@@ -100,7 +53,8 @@ void realloc_host(P* ptr, size_t old_size, size_t new_size,
 /* Initialize the buckets with index from start to end. */
 template <class K, class V, class S>
 void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
-                        const size_t start, const size_t end) {
+                        const size_t start, const size_t end,
+                        const uint32_t block_dim) {
   /* As testing results show us, when the number of buckets is greater than
    * the 4 million the performance will drop significantly, we believe the
    * to many pinned memory allocation causes this issue, so we change the
@@ -143,36 +97,30 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
     } else {
       (*table)->is_pure_hbm = false;
       allocator->alloc(MemoryType::Pinned, (void**)&((*table)->slices[i]),
-                       slice_real_size/*, cudaHostAllocMapped*/);
+                       slice_real_size);
     }
     for (size_t j = 0; j < num_of_buckets_in_one_slice; j++) {
       if ((*table)->is_pure_hbm || mixed_hbm) {
         size_t index = start + num_of_allocated_buckets + j;
         V* address =
             (*table)->slices[i] + j * (*table)->bucket_max_size * (*table)->dim;
-        // allocate_bucket_vectors<K, V, S>
-        //     <<<1, 1>>>((*table)->buckets, index, address);
         ACLRT_LAUNCH_KERNEL(allocate_bucket_vectors_kernel)(1, 0, (*table)->buckets, index, address);
       } else {
         V* h_ptr =
             (*table)->slices[i] + j * (*table)->bucket_max_size * (*table)->dim;
         V* address = nullptr;
-        //CHECK_ACL(cudaHostGetDevicePointer(&address, h_ptr, 0));
-        // aclError aclrtHostRegister(void *ptr, uint64_t size, aclrtHostRegisterType type, void **devPtr)
+        NPU_CHECK(aclrtHostRegister(h_ptr, slice_real_size, ACL_HOST_REGISTER_MAPPED, (void**)&address));
         size_t index = start + num_of_allocated_buckets + j;
-        // allocate_bucket_vectors<K, V, S>
-        //     <<<1, 1>>>((*table)->buckets, index, address);
         ACLRT_LAUNCH_KERNEL(allocate_bucket_vectors_kernel)(1, 0, (*table)->buckets, index, address);
       }
     }
-    CHECK_ACL(aclrtSynchronizeDevice());
+    NPU_CHECK(aclrtSynchronizeDevice());
     num_of_allocated_buckets += num_of_buckets_in_one_slice;
   }
 
   (*table)->num_of_memory_slices += num_of_memory_slices;
   uint32_t bucket_max_size = static_cast<uint32_t>((*table)->bucket_max_size);
-  size_t bucket_memory_size =
-      bucket_max_size * (sizeof(AtomicKey<K>) + sizeof(AtomicScore<S>));
+  size_t bucket_memory_size = bucket_max_size * (sizeof(K) + sizeof(S));
   // Align to the cache line size.
   constexpr uint32_t CACHE_LINE_SIZE = 128U / sizeof(uint8_t);
   uint32_t reserve_size =
@@ -192,39 +140,24 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
         std::min(end - i, (*table)->num_of_buckets_per_alloc);
     allocator->alloc(MemoryType::Device, (void**)&(address),
                      bucket_memory_size * num_of_buckets);
-    // allocate_bucket_others<K, V, S>
-    //     <<<1, 1>>>((*table)->buckets, bucket_memory_size, num_of_buckets, i,
-    //                address, reserve_size, bucket_max_size);
     ACLRT_LAUNCH_KERNEL(allocate_bucket_others_kernel)(1, 0, (*table)->buckets, bucket_memory_size, num_of_buckets, i,
                         address, reserve_size, bucket_max_size);
   }
-  CHECK_ACL(aclrtSynchronizeDevice());
+  NPU_CHECK(aclrtSynchronizeDevice());
 
   {
     const size_t block_size = 512;
     const size_t N = end - start + 1;
     const int grid_size = SAFE_GET_GRID_SIZE(N, block_size);
-    // create_locks<Mutex><<<grid_size, block_size>>>((*table)->locks, start, end);
-  }
-
-  {
-    const size_t block_size = 512;
-    const size_t N = end - start + 1;
-    const int grid_size = SAFE_GET_GRID_SIZE(N, block_size);
-    // create_atomic_keys<K, V, S><<<grid_size, block_size>>>(
-    //     (*table)->buckets, start, end, (*table)->bucket_max_size);
     ACLRT_LAUNCH_KERNEL(create_atomic_keys_kernel)
         (grid_size, 0, (*table)->buckets, start, end, (*table)->bucket_max_size);
   }
 
   {
-    const size_t block_size = 512;
-    const size_t N = end - start + 1;
-    const int grid_size = SAFE_GET_GRID_SIZE(N, block_size);
-    // create_atomic_scores<K, V, S><<<grid_size, block_size>>>(
-    //     (*table)->buckets, start, end, (*table)->bucket_max_size);
+    ACLRT_LAUNCH_KERNEL(create_atomic_scores_kernel)
+    (block_dim, 0, (*table)->buckets, start, end, (*table)->bucket_max_size);
   }
-  CHECK_ACL(aclrtSynchronizeDevice());
+  NPU_CHECK(aclrtSynchronizeDevice());
   NpuCheckError();
 }
 
@@ -263,6 +196,7 @@ size_t get_slice_size(Table<K, V, S>** table) {
 */
 template <class K, class V, class S>
 void create_table(Table<K, V, S>** table, BaseAllocator* allocator,
+                  const uint32_t block_dim,
                   const size_t dim, const size_t init_size = 134217728,
                   const size_t max_size = std::numeric_limits<size_t>::max(),
                   const size_t max_hbm_for_vectors = 0,
@@ -296,65 +230,61 @@ void create_table(Table<K, V, S>** table, BaseAllocator* allocator,
   (*table)->remaining_hbm_for_vectors = max_hbm_for_vectors;
   (*table)->primary = primary;
 
-  // allocator->alloc(MemoryType::Device, (void**)&((*table)->locks),
-  //                  (*table)->buckets_num * sizeof(Mutex));
-  // CHECK_ACL(
-  //     aclrtMemset((*table)->locks, (*table)->buckets_num * sizeof(Mutex), 0, (*table)->buckets_num * sizeof(Mutex)));
+  allocator->alloc(MemoryType::Device, (void**)&((*table)->locks),
+                   (*table)->buckets_num * sizeof(Mutex));
+  NPU_CHECK(aclrtMemset((*table)->locks, (*table)->buckets_num * sizeof(Mutex),
+                        0, (*table)->buckets_num * sizeof(Mutex)));
 
   allocator->alloc(MemoryType::Device, (void**)&((*table)->buckets_size),
                    (*table)->buckets_num * sizeof(int));
-  CHECK_ACL(aclrtMemset((*table)->buckets_size, (*table)->buckets_num * sizeof(int), 0,
+  NPU_CHECK(aclrtMemset((*table)->buckets_size, (*table)->buckets_num * sizeof(int), 0,
                         (*table)->buckets_num * sizeof(int)));
 
   allocator->alloc(MemoryType::Device, (void**)&((*table)->buckets),
                    (*table)->buckets_num * sizeof(Bucket<K, V, S>));
-  CHECK_ACL(aclrtMemset((*table)->buckets, (*table)->buckets_num * sizeof(Bucket<K, V, S>), 0,
+  NPU_CHECK(aclrtMemset((*table)->buckets, (*table)->buckets_num * sizeof(Bucket<K, V, S>), 0,
                         (*table)->buckets_num * sizeof(Bucket<K, V, S>)));
 
-  initialize_buckets<K, V, S>(table, allocator, 0, (*table)->buckets_num);
+  initialize_buckets<K, V, S>(table, allocator, 0, (*table)->buckets_num, block_dim);
   NpuCheckError();
 }
 
 /* free all of the resource of a Table. */
 template <class K, class V, class S>
 void destroy_table(Table<K, V, S>** table, BaseAllocator* allocator) {
-  // uint8_t** d_address = nullptr;
-  // CUDA_CHECK(cudaMalloc((void**)&d_address, sizeof(uint8_t*)));
-  // /* NOTICE: Only the buckets which index is the times of
-  //  * `num_of_buckets_per_alloc` will hold a real address, and need to be freed
-  //  */
-  // for (int i = 0; i < (*table)->buckets_num;
-  //      i += (*table)->num_of_buckets_per_alloc) {
-  //   uint8_t* h_address;
-  //   get_bucket_others_address<K, V, S>
-  //       <<<1, 1>>>((*table)->buckets, i, d_address);
-  //   CUDA_CHECK(cudaMemcpy(&h_address, d_address, sizeof(uint8_t*),
-  //                         cudaMemcpyDeviceToHost));
-  //   allocator->free(MemoryType::Device, h_address);
-  // }
-  // CUDA_CHECK(cudaFree(d_address));
+  uint8_t** d_address = nullptr;
+  NPU_CHECK(aclrtMalloc((void**)&d_address, sizeof(uint8_t*),
+                        ACL_MEM_MALLOC_HUGE_FIRST));
+  /* NOTICE: Only the buckets which index is the times of
+   * `num_of_buckets_per_alloc` will hold a real address, and need to be freed
+   */
+  for (size_t i = 0; i < (*table)->buckets_num;
+       i += (*table)->num_of_buckets_per_alloc) {
+    uint8_t* h_address;
+    ACLRT_LAUNCH_KERNEL(get_bucket_others_address_kernel)
+    (1, 0, (*table)->buckets, i, d_address);
+    NPU_CHECK(aclrtSynchronizeDevice());
+    NPU_CHECK(aclrtMemcpy(&h_address, sizeof(uint8_t*), d_address,
+                          sizeof(uint8_t*), ACL_MEMCPY_DEVICE_TO_HOST));
+    allocator->free(MemoryType::Device, h_address);
+  }
+  NPU_CHECK(aclrtFree(d_address));
 
-  // for (int i = 0; i < (*table)->num_of_memory_slices; i++) {
-  //   if (is_on_device((*table)->slices[i])) {
-  //     allocator->free(MemoryType::Device, (*table)->slices[i]);
-  //   } else {
-  //     allocator->free(MemoryType::Pinned, (*table)->slices[i]);
-  //   }
-  // }
-  // {
-  //   const size_t block_size = 512;
-  //   const size_t N = (*table)->buckets_num;
-  //   const int grid_size = SAFE_GET_GRID_SIZE(N, block_size);
-  //   release_locks<Mutex>
-  //       <<<grid_size, block_size>>>((*table)->locks, 0, (*table)->buckets_num);
-  // }
-  // allocator->free(MemoryType::Host, (*table)->slices);
-  // allocator->free(MemoryType::Device, (*table)->buckets_size);
-  // allocator->free(MemoryType::Device, (*table)->buckets);
-  // allocator->free(MemoryType::Device, (*table)->locks);
-  // allocator->free(MemoryType::Host, *table);
-  // CUDA_CHECK(cudaDeviceSynchronize());
-  // CudaCheckError();
+  for (size_t i = 0; i < (*table)->num_of_memory_slices; i++) {
+    if (is_on_device((*table)->slices[i])) {
+      allocator->free(MemoryType::Device, (*table)->slices[i]);
+    } else {
+      allocator->free(MemoryType::Pinned, (*table)->slices[i]);
+    }
+  }
+
+  allocator->free(MemoryType::Host, (*table)->slices);
+  allocator->free(MemoryType::Device, (*table)->buckets_size);
+  allocator->free(MemoryType::Device, (*table)->buckets);
+  allocator->free(MemoryType::Device, (*table)->locks);
+  allocator->free(MemoryType::Host, *table);
+  NPU_CHECK(aclrtSynchronizeDevice());
+  NpuCheckError();
 }
 
 }  // namespace hkv
