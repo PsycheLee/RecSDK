@@ -71,7 +71,7 @@ else
   cp -rf op_host/tiling_policy_jagged.cpp hstu_dense_forward/op_host/
   cp -rf op_host/tiling_policy_paged.cpp hstu_dense_forward/op_host/
 fi
-#
+
 #onnx适配层
 if [ "$ai_core" = "ai_core-Ascend310P3" ]; then
   bash $onnx_path/build_onnx.sh
