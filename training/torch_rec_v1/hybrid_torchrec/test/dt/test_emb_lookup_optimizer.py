@@ -6,12 +6,13 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 
-
+from dataclasses import replace
 import unittest
 import pytest
 
 import torch
 
+import hybrid_torchrec
 from hybrid_torchrec.hybrid_lookup_invoke.hybrid_lookup_args import HybridCommonArgs
 
 from hybrid_torchrec.hybrid_lookup_invoke.hybrid_lookup_adagrad import (
@@ -47,6 +48,9 @@ class TestHybridOps(unittest.TestCase):
         self.unique_offset = torch.tensor([0, len(self.unique_indices)], dtype=torch.long)
         self.hash_indices2address = torch.zeros_like(self.hash_indices)
         self.lxu_cache_locations = torch.randint(0, 5, (10,), dtype=torch.long)
+        self.table_grad_accumulate_offsets = torch.tensor([0, 1024], dtype=torch.long)
+        self.grad_accumulate = [torch.tensor([0, 1, 2], dtype=torch.long) for _ in range(2)]
+        self.grad_accumulate_offsets = torch.tensor([0, 1, 2, 3, 4, 5, 6], dtype=torch.long)
 
         self.vbe_metadata = VBEMetadata(
             B_offsets=None,
@@ -83,36 +87,47 @@ class TestHybridOps(unittest.TestCase):
             vbe_metadata=self.vbe_metadata,
             is_experimental=False,
             use_uniq_cache_locations_bwd=False,
-            use_homogeneous_placements=True
+            use_homogeneous_placements=True,
+            table_grad_accumulate_offsets=None,
+            grad_accumulate=None,
+            grad_accumulate_offsets=None,
+            use_optimize=True,
+            learning_rate=0.02
         )
 
     def create_optimizer_args(self):
-        optimizer_args = OptimizerArgs(
-            gradient_clipping=False,
-            max_gradient=1.0,
-            stochastic_rounding=False,
-            learning_rate=0.01,
-            eps=1e-8,
+        kw_args = {
+            "gradient_clipping": False,
+            "max_gradient": 1.0,
+            "stochastic_rounding": False,
+            "eps": 1e-8,
             # 必填参数默认值
-            max_norm=None,
-            beta1=0.9,
-            beta2=0.999,
-            weight_decay=0.0,
-            weight_decay_mode="l2",
-            eta=0.0,
-            momentum=0.0,
-            counter_halflife=None,
-            adjustment_iter=0,
-            adjustment_ub=None,
-            learning_rate_mode="fixed",
-            grad_sum_decay=0.99,
-            tail_id_threshold=0,
-            is_tail_id_thresh_ratio=False,
-            total_hash_size=None,
-            weight_norm_coefficient=0.0,
-            lower_bound=None,
-            regularization_mode="l2"
-        )
+            "max_norm": None,
+            "beta1": 0.9,
+            "beta2": 0.999,
+            "weight_decay": 0.0,
+            "weight_decay_mode": "l2",
+            "eta": 0.0,
+            "momentum": 0.0,
+            "counter_halflife": None,
+            "adjustment_iter": 0,
+            "adjustment_ub": None,
+            "learning_rate_mode": "fixed",
+            "grad_sum_decay": 0.99,
+            "tail_id_threshold": 0,
+            "is_tail_id_thresh_ratio": False,
+            "total_hash_size": None,
+            "weight_norm_coefficient": 0.0,
+            "lower_bound": None,
+            "regularization_mode": "l2",
+        }
+        # fbgemm 1.1.0版本和fbgemm 1.2.0版本参数差异处理
+        if hybrid_torchrec.IS_TORCH_REC_120:
+            kw_args["use_rowwise_bias_correction"] = False
+        else:
+            kw_args["learning_rate"] = 0.01
+
+        optimizer_args = OptimizerArgs(**kw_args)
         momentum1 = Momentum(
             host=torch.zeros_like(self.args.dev_weights),
             offsets=torch.tensor([0], dtype=torch.long),
@@ -133,7 +148,7 @@ class TestHybridOps(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             check_unique_valid(self.args)
         # 验证分支
-        new_args = self.args._replace(hash_indices=None)
+        new_args = replace(self.args, hash_indices=None)
         assert check_unique_valid(new_args) is None
 
     def test_invoke(self):
@@ -144,7 +159,7 @@ class TestHybridOps(unittest.TestCase):
         self.assertEqual(output.shape, (3, 10))
 
         # 测试npu分支
-        new_args2 = self.args._replace(host_weights=torch.empty(0))
+        new_args2 = replace(self.args, host_weights=torch.empty(0))
 
         # 抛出异常: 走到NPU分支, 执行报错
         #   在有NPU的环境，调用到NPU算子，抛出RuntimeError
@@ -163,7 +178,7 @@ class TestHybridOps(unittest.TestCase):
         )
 
         # 测试vbe分支
-        new_args = self.args._replace(vbe_metadata=vbe_metadata)
+        new_args = replace(self.args, vbe_metadata=vbe_metadata)
 
         # 执行被测试代码会抛出异常
         with pytest.raises(ValueError):
