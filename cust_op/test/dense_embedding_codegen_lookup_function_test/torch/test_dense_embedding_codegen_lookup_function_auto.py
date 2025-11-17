@@ -24,7 +24,7 @@ import torch
 import pytest
 import torch.nn as nn
 import fbgemm_gpu
-from torchrec.distriubuted.batched_embedding_kernel import DenseTableBatchedEmbeddingBagsCodegen
+from torchrec.distributed.batched_embedding_kernel import DenseTableBatchedEmbeddingBagsCodegen
 from training.torch_rec_v1.hybrid_torchrec.hybrid_torchrec.distributed.sharding.post_input_dist import F
 from fbgemm_gpu.split_table_batched_embeddings_ops_common import (
     PoolingMode,
