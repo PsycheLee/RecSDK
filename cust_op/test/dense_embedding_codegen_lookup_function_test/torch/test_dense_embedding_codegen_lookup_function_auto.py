@@ -89,8 +89,16 @@ def create_nn_embedding_model(weights, num_embeddings, embedding_dim):
     return embedding_table
 
 
-def compute(embedding_table, indices, offsets, weights, device):
+def compute_batched_embedding_model(indices, offsets, weights, device):
     num_embeddings, embedding_dim = weights.shape
+    embedding_table = DenseTableBatchedEmbeddingBagsCodegen(
+        [(num_embeddings, embedding_dim)],
+        use_cpu=False,
+        pooling_mode=PoolingMode.NONE,
+    )
+    embedding_table.weights.data.copy_(weights.reshape(-1))
+    embedding_table.weights.requires_grad = True
+    embedding_table.weights.retain_grad()
     logger.info(f"Device: {device}")
     embedding_table = embedding_table.to(device)
     weights = weights.to(device)
@@ -99,26 +107,35 @@ def compute(embedding_table, indices, offsets, weights, device):
     torch.npu.synchronize()
 
     run_iters = RUN_ITERS
-
     for _ in range(run_iters):
-        if isinstance(embedding_table, nn.Embedding):
-            fwd_out = embedding_table(indices)
-        elif isinstance(embedding_table, DenseTableBatchedEmbeddingBagsCodegen):
-            fwd_out = embedding_table(indices, offsets)
-        else:
-            raise ValueError(f"Unsupported embedding table type: {type(embedding_table)}")  
-        
+        fwd_out = embedding_table(indices, offsets)
         loss = fwd_out.sum()
         loss.backward()
         torch.npu.synchronize()
-        if isinstance(embedding_table, nn.Embedding):
-            grad = embedding_table.weight.grad.view(-1, embedding_dim)
-        elif isinstance(embedding_table, DenseTableBatchedEmbeddingBagsCodegen):
-            grad = embedding_table.weights.grad.view(-1, embedding_dim)
-        else:
-            raise ValueError(f"Unsupported embedding table type: {type(embedding_table)}")
 
-    return loss, grad
+    return loss, embedding_table.weights.grad.view(-1, embedding_dim)
+
+
+def compute_nn_embedding_model(indices, weights, device):
+    num_embeddings, embedding_dim = weights.shape
+    embedding_table = nn.Embedding(num_embeddings, embedding_dim)
+    embedding_table.weight.data.copy_(weights.reshape(-1, embedding_dim))
+    embedding_table.weight.requires_grad = True
+    embedding_table.weight.retain_grad()
+    logger.info(f"Device: {device}")
+    embedding_table = embedding_table.to(device)
+    weights = weights.to(device)
+    indices = indices.to(device)
+    torch.npu.synchronize()
+
+    run_iters = RUN_ITERS
+    for _ in range(run_iters):
+        fwd_out = embedding_table(indices)
+        loss = fwd_out.sum()
+        loss.backward()
+        torch.npu.synchronize()
+
+    return loss, embedding_table.weight.grad.view(-1, embedding_dim)
 
 
 def compare_outputs(cpu_output, npu_output, name):
@@ -138,11 +155,9 @@ def compare_outputs(cpu_output, npu_output, name):
 @pytest.mark.parametrize("indices_num", [1000, 5000])
 def test_dense_embedding_codegen_lookup_function_auto(num_embeddings, embedding_dim, indices_num):
     indices, offsets, weights = prepare_data_and_weights(num_embeddings, embedding_dim, indices_num)
-    embedding_table = create_batched_embedding_model(weights, num_embeddings, embedding_dim)
-    loss, grad = compute(embedding_table, indices, offsets, weights, DEVICE_ID)
-
-    embedding_table_golden = create_nn_embedding_model(weights, num_embeddings, embedding_dim)
-    loss_gold, grad_gold = compute(embedding_table_golden, indices, offsets, weights, "cpu")
+    
+    loss, grad = compute_nn_embedding_model(indices, offsets, weights, DEVICE_ID)
+    loss_gold, grad_gold = compute_batched_embedding_model(indices, offsets, weights, "cpu")
  
     assert compare_outputs(loss, loss_gold, "loss")
     assert compare_outputs(grad, grad_gold, "grad")
