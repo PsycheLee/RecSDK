@@ -585,7 +585,7 @@ index 4bb0a4f4..827ec623 100644
 +                raise ValueError(f"sharing_type only support row_wise, data_parallel, but got {sharding_type}")
 +        for compute_kernel in self.compute_kernels:
 +            if compute_kernel not in ("fused", "dense"):
-+                raise ValueError(f"compute_kernel only support fused, dense, but got {compute_kernel}")
++                raise ValueError(f"compute_kernel only support fused, but got {compute_kernel}")
 +        check(self.min_partition is None , "min_partition should be None")
 +        check(self.pooling_factors == [POOLING_FACTOR] , f"pooling_factors should be [{POOLING_FACTOR}]")
 +        check(self.num_poolings == None , "num_poolings should be None")
@@ -776,7 +776,7 @@ index 99ba72df..423cabd7 100644
          optimizer_class=optimizer_class,
          params=params,
 diff --git a/torchrec/optim/keyed.py b/torchrec/optim/keyed.py
-index 2f6b75d5..d93882e8 100644
+index 2f6b75d5..5f970321 100644
 --- a/torchrec/optim/keyed.py
 +++ b/torchrec/optim/keyed.py
 @@ -28,6 +28,7 @@ import torch
@@ -794,7 +794,7 @@ index 2f6b75d5..d93882e8 100644
 -        self, optims: List[Union[KeyedOptimizer, Tuple[str, KeyedOptimizer]]]
 +        self, optims: List[KeyedOptimizer]
      ) -> None:
-+        # check(optims is not None and isinstance(optims, List) and len(optims) != 0, "optims should be List")
++        check(isinstance(optims, List), "optims should be List")
 +        check(len(optims) <= MAX_MODULE_LOOP_TIMES, "optims should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
 +
 +        for key_value in optims:
