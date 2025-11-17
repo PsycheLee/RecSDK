@@ -35,13 +35,12 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 DEVICE_ID = "npu:0"
+RANDOM_SEED = 42
+RUN_ITERS = 100
 
 # 加载NPU库
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
-
-RANDOM_SEED = 42
-RUN_ITERS = 100
 
 def set_random_seed(seed):
     """
@@ -60,7 +59,6 @@ def set_random_seed(seed):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
 
-set_random_seed(RANDOM_SEED)
 
 def prepare_data_and_weights(num_embeddings, dim, indices_num):
     indices = torch.randint(0, num_embeddings, (indices_num,))
@@ -80,7 +78,8 @@ def create_batched_embedding_model(weights, num_embeddings, embedding_dim):
     embedding_table.weights.requires_grad = True
     embedding_table.weights.retain_grad()
     return embedding_table
-  
+
+
 def create_nn_embedding_model(weights, num_embeddings, embedding_dim):
     embedding_table = nn.Embedding(num_embeddings, embedding_dim)
     embedding_table.weight.data.copy_(weights.reshape(-1, embedding_dim))
@@ -154,6 +153,7 @@ def compare_outputs(cpu_output, npu_output, name):
 @pytest.mark.parametrize("embedding_dim", [16, 128])
 @pytest.mark.parametrize("indices_num", [1000, 5000])
 def test_dense_embedding_codegen_lookup_function_auto(num_embeddings, embedding_dim, indices_num):
+    set_random_seed(RANDOM_SEED)
     indices, offsets, weights = prepare_data_and_weights(num_embeddings, embedding_dim, indices_num)
 
     loss, grad = compute_batched_embedding_model(indices, offsets, weights, DEVICE_ID)
