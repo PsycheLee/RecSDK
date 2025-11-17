@@ -764,7 +764,7 @@ index 99ba72df..4d50cecb 100644
          optimizer_class=optimizer_class,
          params=params,
 diff --git a/torchrec/optim/keyed.py b/torchrec/optim/keyed.py
-index 2f6b75d5..3b49dea5 100644
+index 2f6b75d5..ec6b2ff1 100644
 --- a/torchrec/optim/keyed.py
 +++ b/torchrec/optim/keyed.py
 @@ -28,6 +28,7 @@ import torch
@@ -775,10 +775,11 @@ index 2f6b75d5..3b49dea5 100644
  
  OptimizerFactory = Callable[[List[Union[torch.Tensor, ShardedTensor]]], optim.Optimizer]
  
-@@ -317,6 +318,12 @@ class CombinedOptimizer(KeyedOptimizer):
+@@ -317,6 +318,13 @@ class CombinedOptimizer(KeyedOptimizer):
      def __init__(
          self, optims: List[Union[KeyedOptimizer, Tuple[str, KeyedOptimizer]]]
      ) -> None:
++        check(isinstance(optims, List), "optims should be List")
 +        check(len(optims) <= MAX_MODULE_LOOP_TIMES, "optims should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
 +        for key_value in optims:
 +            check_optim = isinstance(key_value, KeyedOptimizer)
@@ -788,7 +789,7 @@ index 2f6b75d5..3b49dea5 100644
          self.defaults: Dict[str, Any] = {}
          # Append empty optimizer key if not passed.
          self._optims: List[Tuple[str, KeyedOptimizer]] = []
-@@ -432,7 +439,12 @@ class KeyedOptimizerWrapper(KeyedOptimizer):
+@@ -432,7 +440,12 @@ class KeyedOptimizerWrapper(KeyedOptimizer):
          params: Mapping[str, Union[torch.Tensor, ShardedTensor]],
          optim_factory: OptimizerFactory,
      ) -> None:
