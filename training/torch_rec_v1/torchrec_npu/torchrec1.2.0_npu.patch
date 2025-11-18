@@ -729,7 +729,7 @@ index 45300f73..5d5b2eb9 100644
 +            raise ValueError(f"world_size must be in range [1, {MAX_WORLD_SIZE}], but got {world_size}")
 +        if rank < 0 or rank >= world_size:
 +            raise ValueError(f"rank must be in range [0, {world_size} - 1]")
-+        if not (isinstance(pg, dist.ProcessGroup) and pg._get_backend_name() in ["gloo", "custom"]):
++        if pg is not None and not (isinstance(pg, dist.ProcessGroup) and pg._get_backend_name() in ["gloo", "custom"]):
 +            raise ValueError(f"ProcessGroup backend only support [gloo, hccl], but got {pg._get_backend_name()}")
 +        if output_dtensor:
 +            raise ValueError("output_dtensor is not supported yet")
