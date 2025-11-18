@@ -11,6 +11,8 @@
 #include <torch/library.h>
 #include "../common/pytorch_npu_helper.hpp"
 #include "../common/common_utils.h"
+#include "../asynchronous_complete_cumsum/asynchronous_complete_cumsum.h"
+
 using torch::autograd::AutogradContext;
 using torch::autograd::Function;
 using tensor_list = std::vector<at::Tensor>;
@@ -20,8 +22,6 @@ constexpr int EXPECTED_DIM_2D = 2;
 constexpr int threshold_mean_lengths = 30000;
 constexpr int threshold_mean_lengths_large = 750000;
 constexpr int threshold_T = 56;
-
-extern at::Tensor asynchronous_complete_cumsum_npu(const at::Tensor &offset);
 /**
 * 验证permute2d_sparse_data的输入参数
 * @param permute 排列索引张量
