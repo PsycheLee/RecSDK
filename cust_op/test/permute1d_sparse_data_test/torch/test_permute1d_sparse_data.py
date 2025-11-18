@@ -84,7 +84,7 @@ def test_permute1d_sparse_data(types, shapes, enable_permuted_sum, is_mxrec):
     permute = np.random.choice(t + extra_t, t).astype(dtype=np.int32)
     lengths = np.random.randint(200, 2000, size=t + extra_t, dtype=ltype)
     total_length = int(lengths.sum())
-    values = np.arange(0, total_length, dtype=vtype)  # 注意总长度为lengths.sum(),此处特殊，为len(lengths)
+    values = np.arange(0, total_length, dtype=vtype)
     weights = np.arange(0, total_length, dtype=wtype) if wtype else None
     permuted_lengths_sum = lengths[permute].sum() if enable_permuted_sum else None
 
