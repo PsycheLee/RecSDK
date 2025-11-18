@@ -35,6 +35,10 @@ while :; do
         INSTALL_PREFIX="$2"
         shift 2
         ;;
+    -d | --device)
+        export HKV_TEST_DEVICE="$2"
+        shift 2
+        ;;
     --)
         shift
         break
@@ -96,6 +100,13 @@ cmake -B build \
     -DASCEND_CANN_PACKAGE_PATH=${_ASCEND_INSTALL_PATH}
 cmake --build build -j --verbose
 cmake --install build
+
+echo "======================ctest======================"
+if [ "$BUILD_TYPE" = "Debug" ]; then
+    export LD_LIBRARY_PATH=$(pwd)/3rdparty/googletest/lib:$LD_LIBRARY_PATH
+    pushd build && ctest -V
+    popd
+fi
 
 rm -f hkv_demo hkv_benchmark
 cp ./out/bin/* ./
