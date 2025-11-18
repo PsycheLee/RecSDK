@@ -164,17 +164,14 @@ def check_embedding_config_valid(config: Union[EmbeddingBagConfig, EmbeddingConf
         raise ValueError(
             f"The config.init_fn should be callable, but is {config.init_fn}"
         )
-    if (
-        hasattr(config, "pooling")
-        and config.pooling is not None
-        and config.pooling
-        not in [
-            PoolingType.SUM,
-            PoolingType.MEAN,
-        ]
-    ):
+    if hasattr(config, "pooling") and config.pooling not in [
+        PoolingType.SUM,
+        PoolingType.MEAN,
+        PoolingType.NONE,
+    ]:
         raise ValueError(
-            f"The config.pooling should be in [PoolingType.SUM, PoolingType.MEAN], but is {config.pooling}"
+            f"The config.pooling should be in [PoolingType.SUM, PoolingType.MEAN, PoolingType.NONE], "
+            f"but is {config.pooling}"
         )
 
 
