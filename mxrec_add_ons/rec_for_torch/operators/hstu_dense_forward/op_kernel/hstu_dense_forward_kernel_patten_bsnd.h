@@ -40,10 +40,10 @@ constexpr int ALIGN_16 = 16;
 
 constexpr int VCORE_NUM_IN_ONE_AIC = 2;
 constexpr int COMPUTE_PIPE_NUM = 3;
-constexpr int TRANS_PIPE_NUM = 4;
 constexpr int INT_ALIGN_NUM = 8;
 constexpr int QK_UB_PIPE_NUM = 2;
-constexpr int BASIC_BLOCKS_DISPACH_COUNT = 2;
+constexpr int BASIC_BLOCK_PATCH = 2;
+constexpr int TRANS_PIPE_NUM = (COMPUTE_PIPE_NUM + 1) * BASIC_BLOCK_PATCH;
 
 struct Args {
     // hstu normal
@@ -210,16 +210,17 @@ public:
 
         attnOutputGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(attnOutput));
 
-        int64_t oneBlockMidElem = blockHeight * blockHeight * COMPUTE_PIPE_NUM * BASIC_BLOCKS_DISPACH_COUNT;
+        int64_t oneBlockMidElem = blockHeight * blockHeight * COMPUTE_PIPE_NUM;
         int64_t oneCoreMidElem = GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidElem;
 
         int64_t oneBlockMidTransElem = blockHeight * MAX_BLOCK_DIM * TRANS_PIPE_NUM;
         int64_t oneCoreTransMidElem = GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
-        int64_t kvOffset = oneCoreMidElem + oneCoreTransMidElem * 3; // svResultGt midkGt midvGt
+        // int64_t kvOffset = oneCoreMidElem + oneCoreTransMidElem * 3; // svResultGt midkGt midvGt
 
-        attnScoreGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(workspace) + GetBlockIdx() * oneBlockMidElem);
+        attnScoreGt1.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(workspace) + GetBlockIdx() * oneBlockMidElem);
+        attnScoreGt2.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidElem);
         svResultGt.SetGlobalBuffer(
-            reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
+            reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem * BASIC_BLOCK_PATCH + GetBlockIdx() * oneBlockMidTransElem,
             oneBlockMidTransElem);
 
         if constexpr (!isQkUseUb) {
@@ -240,7 +241,7 @@ public:
             pipe->InitBuffer(qkQueInA, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
             pipe->InitBuffer(qkQueInB, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
         }
-        
+        //AscendC::printf("finish pip\n");
     }
 
     __aicore__ inline void CastQtype2Float(LocalTensor<float> distTensor, LocalTensor<qType> srcTensor,
@@ -277,16 +278,30 @@ public:
         }
     }
 
+    template<bool is_first>
     __aicore__ inline void WaitQkMatmul()
     {
-        qkMatmul.WaitIterateAll();
-        qkMatmul.End();
+        if constexpr (is_first) {
+            qkMatmul.WaitIterateAll();
+            qkMatmul.End();
+        }
+        else {
+            qkMatmul2.WaitIterateAll();
+            qkMatmul2.End();
+        }
     }
 
+    template<bool is_first>
     __aicore__ inline void WaitSvMatmul()
     {
-        svMatmul.WaitIterateAll();
-        svMatmul.End();
+        if constexpr (is_first) {
+            svMatmul.WaitIterateAll();
+            svMatmul.End();
+        }
+        else {
+            svMatmul2.WaitIterateAll();
+            svMatmul2.End();
+        }
     }
 
     __aicore__ inline void DoMaskOptional(
@@ -366,7 +381,13 @@ public:
             Silu<float>(outLt, inLt, thisLen);
             queIn.FreeTensor(inLt);
 
-            DoMaskOptional(inMaskLt, inMaskLtFp32, tmpLt, outLt, thisLen, needMask, scale);
+            if constexpr (maskType == CausalMaskT::MASK_NONE) {
+                Muls<float>(outLt, outLt, scale, thisLen);
+            }
+            else {  
+                DoMaskOptional(inMaskLt, inMaskLtFp32, tmpLt, outLt, thisLen, needMask, scale);
+            }
+            
             queOut.EnQue(outLt);
         }
     }
@@ -497,7 +518,93 @@ public:
         }
     }
 
-    template<typename MaskInfoType>
+    template<typename MaskInfoType,bool is_first>
+    __aicore__ inline void VecScoreImpl(
+        int64_t taskId,
+        int64_t biasOffset,
+        int64_t maskOffset,
+        float scale,
+        uint32_t m,
+        uint32_t n)
+    {
+        
+        int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
+        int64_t total = m * blockHeight;
+        int64_t offset = midResultIdx * blockHeight * blockHeight;
+
+        auto tmpLt = tmpBuff.AllocTensor<qType>();
+        auto tmpLtFp32 = tmpLt.template ReinterpretCast<float>();
+        LocalTensor<qType> biasLt;
+        LocalTensor<qType> inMaskLt;
+        LocalTensor<float> inMaskLtFp32;
+
+        if constexpr (!enableBias) {
+            biasLt = biasIn.AllocTensor<qType>();
+        }
+
+        //AscendC::printf("VecScoreImpl\n");
+        //AscendC::printf("m:%d n:%d\n",m,n);
+        //AscendC::printf("midResultIdx:%d biasOffset:%d total:%d\n",midResultIdx,biasOffset,total);
+
+        if constexpr (is_first) {
+                //AscendC::Dumptensor(attnScoreGt1[offset],5,32);
+            }
+            else {
+                //AscendC::Dumptensor(attnScoreGt2[offset],5,32);
+            }
+        int64_t remain = total;
+        while (remain > 0) {
+            int64_t thisLen = vectorScoreUbBlockElem;
+            if (remain < thisLen) {
+                thisLen = remain;
+            }
+
+            int64_t thisOffset = offset + (total - remain);
+            auto inLt = queIn.AllocTensor<qType>();
+            if constexpr (is_first) {
+                DataCopy(inLt, attnScoreGt1[thisOffset], thisLen);
+            }
+            else {
+                DataCopy(inLt, attnScoreGt2[thisOffset], thisLen);
+            }
+            
+
+            queIn.EnQue(inLt);
+
+            int64_t blockOffset = (total - remain) / blockHeight;
+            DoBiasCopyOptional(biasLt, biasOffset, thisLen, blockOffset, n);
+
+            bool needMask = false;
+
+            if constexpr (enableBias) {
+                CalcuScoreWithFloat32(inLt, biasLt, inMaskLt, inMaskLtFp32, tmpLt, tmpLtFp32,
+                    needMask, thisLen, scale);
+            } else {
+                CalcuScoreWithFloat32NoRab(inLt, biasLt, inMaskLt, inMaskLtFp32, tmpLt, tmpLtFp32,
+                    needMask, thisLen, scale);
+            }
+
+            auto outLt = queOut.DeQue<qType>();
+            if constexpr (is_first) {
+                DataCopy(attnScoreGt1[thisOffset], outLt, thisLen);
+            }
+            else {
+                DataCopy(attnScoreGt2[thisOffset], outLt, thisLen);
+            }
+            queOut.FreeTensor(outLt);
+
+            remain = remain - thisLen;
+        }
+
+        if constexpr (!enableBias) {
+            biasIn.FreeTensor(biasLt);
+        }
+
+        tmpBuff.FreeTensor(tmpLt);
+        
+    }
+
+    template<typename MaskInfoType,bool is_first>
     __aicore__ inline void VecScoreImpl(
         int64_t taskId,
         int64_t biasOffset,
@@ -505,12 +612,12 @@ public:
         float scale,
         MaskInfoType& maskinfo,
         uint32_t m,
-        uint32_t n,
-        int64_t deltaOffset = 0)
+        uint32_t n)
     {
+        
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t total = m * blockHeight;
-        int64_t offset = midResultIdx * blockHeight * blockHeight * BASIC_BLOCKS_DISPACH_COUNT + deltaOffset * blockHeight * blockHeight;
+        int64_t offset = midResultIdx * blockHeight * blockHeight;
 
         auto tmpLt = tmpBuff.AllocTensor<qType>();
         auto tmpLtFp32 = tmpLt.template ReinterpretCast<float>();
@@ -531,8 +638,13 @@ public:
 
             int64_t thisOffset = offset + (total - remain);
             auto inLt = queIn.AllocTensor<qType>();
-
-            DataCopy(inLt, attnScoreGt[thisOffset], thisLen);
+            if constexpr (is_first) {
+                DataCopy(inLt, attnScoreGt1[thisOffset], thisLen);
+            }
+            else {
+                DataCopy(inLt, attnScoreGt2[thisOffset], thisLen);
+            }
+            
 
             queIn.EnQue(inLt);
 
@@ -551,7 +663,12 @@ public:
             }
             
             auto outLt = queOut.DeQue<qType>();
-            DataCopy(attnScoreGt[thisOffset], outLt, thisLen);
+            if constexpr (is_first) {
+                DataCopy(attnScoreGt1[thisOffset], outLt, thisLen);
+            }
+            else {
+                DataCopy(attnScoreGt2[thisOffset], outLt, thisLen);
+            }
             queOut.FreeTensor(outLt);
 
             remain = remain - thisLen;
@@ -562,55 +679,108 @@ public:
         }
 
         tmpBuff.FreeTensor(tmpLt);
+        
     }
 
+    template<bool is_first>
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
-                                          uint32_t k, uint32_t delta = 0)
+                                          uint32_t k)
     {
+        //AscendC::printf("&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&\nDoQkMatmulImpl\nTaskId:%d\n",taskId);
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
-        int64_t outOffset = midResultIdx * blockHeight * blockHeight * BASIC_BLOCKS_DISPACH_COUNT + delta * blockHeight * blockHeight;
+        int64_t outOffset = midResultIdx * blockHeight * blockHeight;
+        //AscendC::printf("midResultIdx:%d qOffset:%d outOffset:%d kOffset:%d is_first:%d\n",midResultIdx,qOffset,outOffset,kOffset,is_first);
+        //AscendC::printf("m:%d n:%d k:%d\n",m,n,k);
+        //AscendC::Dumptensor(qGt[qOffset],5,32);
+        //AscendC::Dumptensor(kGt[kOffset],5,32);
+        //AscendC::printf("--------------------\n");
+        // //AscendC::Dumptensor(attnScoreGt1[outOffset],5,32);
+        // //AscendC::Dumptensor(attnScoreGt2[outOffset],5,32);
+        //AscendC::printf("=====================\n");
+        ////AscendC::Dumptensor(attnScoreGt1[0],5,32);
+        ////AscendC::Dumptensor(attnScoreGt2[m * n],5,32);
+        ////AscendC::Dumptensor(svResultGt[0],5,32);
 
-        qkMatmul.SetTensorA(qGt[qOffset]);
-        qkMatmul.SetTensorB(kGt[kOffset], true);
-        qkMatmul.SetTail(m, n, k);
-        qkMatmul.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
-
-        qkMatmul.template IterateAll<false>(attnScoreGt[outOffset], 0, false, true);
+        if constexpr (is_first) {
+            qkMatmul.SetTensorA(qGt[qOffset]);
+            qkMatmul.SetTensorB(kGt[kOffset], true);
+            qkMatmul.SetTail(m, n, k);
+            qkMatmul.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
+            qkMatmul.template IterateAll<false>(attnScoreGt1[outOffset], 0, false, true);
+        }
+        else {
+            qkMatmul2.SetTensorA(qGt[qOffset]);
+            qkMatmul2.SetTensorB(kGt[kOffset], true);
+            qkMatmul2.SetTail(m, n, k);
+            qkMatmul2.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
+            qkMatmul2.template IterateAll<false>(attnScoreGt2[outOffset], 0, false, true);
+        }
+        ////AscendC::printf("=======end=QkMatmul===========\n");
     }
 
+    
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k, const GlobalTensor<qType>& midkGt)
     {
-        int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
+        int64_t midResultIdx = taskId;
         int64_t outOffset = midResultIdx * blockHeight * blockHeight;
-
         qkMatmul.SetTensorA(qGt[qOffset]);
         qkMatmul.SetTensorB(midkGt[kOffset], true);
         qkMatmul.SetTail(m, n, k);
         qkMatmul.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
-
-        qkMatmul.template IterateAll<false>(attnScoreGt[outOffset], 0, false, true);
+        qkMatmul.template IterateAll<false>(attnScoreGt1[outOffset], 0, false, true);
     }
 
+    template<bool is_first>
     __aicore__ inline void DoSvMatmulImpl(int64_t vOffset, uint32_t taskId, uint32_t transTaskId, int isAtomicAdd,
-                                          uint32_t m, uint32_t n, uint32_t k, uint32_t delta = 0)
+                                          uint32_t m, uint32_t n, uint32_t k)
     {
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
         int64_t outOffset = outMidIndex * blockHeight * MAX_BLOCK_DIM;
-        int64_t sOffset = midResultIdx * blockHeight * blockHeight * BASIC_BLOCKS_DISPACH_COUNT + delta * blockHeight * blockHeight;
+        int64_t sOffset = midResultIdx * blockHeight * blockHeight;
 
-        svMatmul.SetTensorA(attnScoreGt[sOffset]);
-        svMatmul.SetTensorB(vGt[vOffset]);
-        svMatmul.SetTail(m, n, k);
-        svMatmul.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
+        //AscendC::printf("########################################################\nSvMatmulImpl\nTaskId:%d\n",taskId);
+        //AscendC::printf("transTaskId:%d TRANS_PIPE_NUM:%d\n",transTaskId,TRANS_PIPE_NUM);
+        //AscendC::printf("midResultIdx:%d outMidIndex:%d outOffset:%d sOffset:%d is_first:%d\n",midResultIdx,outMidIndex,outOffset,sOffset,is_first);
+        //AscendC::printf("m:%d n:%d k:%d\n",m,n,k);
+        if constexpr (is_first) {
+            //AscendC::Dumptensor(attnScoreGt1[sOffset],5,32);
+        }
+        else {
+            //AscendC::Dumptensor(attnScoreGt2[sOffset],5,32);
+        }
+        //AscendC::Dumptensor(vGt[vOffset],5,32);
 
-        if (isAtomicAdd == 0) {
-            // Override
-            svMatmul.template IterateAll<false>(svResultGt[outOffset], 0, false, true);
-        } else {
-            // Automic Add
-            svMatmul.template IterateAll<false>(svResultGt[outOffset], 1, false, true);
+         if constexpr (is_first) {
+            svMatmul.SetTensorA(attnScoreGt1[sOffset]);
+            svMatmul.SetTensorB(vGt[vOffset]);
+            svMatmul.SetTail(m, n, k);
+            svMatmul.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
+
+            if (isAtomicAdd == 0) {
+                // Override
+                svMatmul.template IterateAll<false>(svResultGt[outOffset], 0, false, true);
+            } else {
+                // Automic Add
+                svMatmul.template IterateAll<false>(svResultGt[outOffset], 1, false, true);
+            }
+            // svMatmul.WaitIterateAll();
+            // svMatmul.End();
+        }
+        else {
+            svMatmul2.SetTensorA(attnScoreGt2[sOffset]);
+            svMatmul2.SetTensorB(vGt[vOffset]);
+            svMatmul2.SetTail(m, n, k);
+            svMatmul2.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
+
+            if (isAtomicAdd == 0) {
+                // Override
+                svMatmul2.template IterateAll<false>(svResultGt[outOffset], 0, false, true);
+            } else {
+                // Automic Add
+                svMatmul2.template IterateAll<false>(svResultGt[outOffset], 1, false, true);
+            }
         }
     }
 
@@ -622,7 +792,7 @@ public:
         int64_t outOffset = outMidIndex * blockHeight * MAX_BLOCK_DIM;
         int64_t sOffset = midResultIdx * blockHeight * blockHeight;
 
-        svMatmul.SetTensorA(attnScoreGt[sOffset]);
+        svMatmul.SetTensorA(attnScoreGt1[sOffset]);
         svMatmul.SetTensorB(midvGt[vOffset]);
         svMatmul.SetTail(m, n, k);
         svMatmul.SetSelfDefineData(copyHeadNum); // 设置拷贝v矩阵的自定义headNum数据
@@ -654,6 +824,10 @@ public:
         dstCopyParams.srcStride = 0;
         dstCopyParams.dstStride = (xDim2 * xDim3 - xDim3) * sizeof(qType) / DATA_ALIGN_BYTES;
 
+        //AscendC::printf("^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nDoTransSvImpl\n");
+        //AscendC::printf("transTaskId:%d outStartOffset:%d m:%d\noutMidIndex:%d inOffset:%d total:%d\n",  transTaskId,outStartOffset,m,outMidIndex,inOffset,total);
+        //AscendC::printf("xDim3:%d MAX_BLOCK_DIM:%d\n",xDim3,MAX_BLOCK_DIM);
+        //AscendC::Dumptensor(svResultGt[inOffset],5,32);
         while (remain > 0) {
             int64_t thisLen = transUbBlockElem;
             if (remain < thisLen) {
@@ -687,6 +861,7 @@ public:
 
             queOut.FreeTensor(newOutLt);
             remain = remain - thisLen;
+            ////AscendC::printf("outOffset:%d\n",outOffset);
         }
     }
 
@@ -705,6 +880,8 @@ public:
     GM_ADDR attnOutput;
     GM_ADDR workspace;
     GM_ADDR tiling;
+
+    
 
     // Shape
     int64_t xDim0;
@@ -749,7 +926,8 @@ public:
     GlobalTensor<qType> kGt;
     GlobalTensor<qType> vGt;
     GlobalTensor<qType> attnOutputGt;
-    GlobalTensor<qType> attnScoreGt;
+    GlobalTensor<qType> attnScoreGt1;
+    GlobalTensor<qType> attnScoreGt2;
     GlobalTensor<qType> attnBiasGt;
     GlobalTensor<qType> attnMaskGt;
     GlobalTensor<float> svResultGt;
@@ -766,7 +944,7 @@ public:
 
     static constexpr auto staticQkTilingCfg = GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(qkMMConfig, 524288);
     matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T> qkMatmul;
-        
+    matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T> qkMatmul2;
 
     using SV_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
     using SV_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
@@ -776,6 +954,7 @@ public:
 
     static constexpr auto staticSvTilingCfg = GetMatmulApiTiling<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T>(svMMConfig, 524288);
     matmul::Matmul<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T, staticSvTilingCfg, SV_MM_CB_T> svMatmul;
+    matmul::Matmul<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T, staticSvTilingCfg, SV_MM_CB_T> svMatmul2;
 };
 }  // namespace HstuDenseForward
 #endif

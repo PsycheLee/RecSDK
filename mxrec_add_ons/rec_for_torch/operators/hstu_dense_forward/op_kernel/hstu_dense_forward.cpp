@@ -32,6 +32,8 @@ __aicore__ inline void InvokeHstuOpImpl(const HstuDenseForward::Args& args)
 
 #else
 #include "hstu_dense_forward_jagged_kernel.h"
+// #include "hstu_paged_forward_kernel.h"
+// #include "hstu_dense_forward_kernel.h"
 
 template <typename T>
 __aicore__ inline void InvokeHstuOpImpl(const HstuDenseForward::Args& args)
@@ -40,11 +42,15 @@ __aicore__ inline void InvokeHstuOpImpl(const HstuDenseForward::Args& args)
     T op;
     GET_TILING_DATA(tilingData, args.tiling);
     const HstuDenseForwardTilingData* __restrict tilingDataPtr = &tilingData;
-    REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.qkMatmul, (TCubeTiling*)nullptr, op.svMatmul,
-        (TCubeTiling*)nullptr);
+    REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.qkMatmul, (TCubeTiling*)nullptr, op.qkMatmul2, (TCubeTiling*)nullptr, op.svMatmul,
+        (TCubeTiling*)nullptr, op.svMatmul2, (TCubeTiling*)nullptr);
+    // REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), op.qkMatmul, (TCubeTiling*)nullptr, op.svMatmul,
+    //     (TCubeTiling*)nullptr);
     uint64_t tilingPtr = reinterpret_cast<uint64_t>(args.tiling);
     op.qkMatmul.SetUserDefInfo(tilingPtr);
     op.svMatmul.SetUserDefInfo(tilingPtr);
+    op.qkMatmul2.SetUserDefInfo(tilingPtr);
+    op.svMatmul2.SetUserDefInfo(tilingPtr);
     op.Init(args, tilingDataPtr, &tPipe);
     op.Compute(tilingDataPtr);
 }
@@ -79,7 +85,7 @@ extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernelv200<half>>(args);
     }
 #else
-    if(TILING_KEY_IS(JAGGED_QK_WS_NO_BIAS_CAUSAL_MASK)) {  // jagged
+    if (TILING_KEY_IS(JAGGED_QK_WS_NO_BIAS_CAUSAL_MASK)) {  // jagged
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<DTYPE_Q, DTYPE_SEQ_OFFSET_Q, false, false, HstuDenseForward::CausalMaskT::MASK_TRIL>>(args);
     } else if (TILING_KEY_IS(JAGGED_QK_WS_BIAS_CAUSAL_MASK)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<DTYPE_Q, DTYPE_SEQ_OFFSET_Q, true, false, HstuDenseForward::CausalMaskT::MASK_TRIL>>(args);
@@ -92,5 +98,6 @@ extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
     } else if (TILING_KEY_IS(JAGGED_QK_WS_BIAS_CUSTOM_MASK)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<DTYPE_Q, DTYPE_SEQ_OFFSET_Q, true, false, HstuDenseForward::CausalMaskT::MASK_CUSTOME>>(args);
     }
+
 #endif
 }
