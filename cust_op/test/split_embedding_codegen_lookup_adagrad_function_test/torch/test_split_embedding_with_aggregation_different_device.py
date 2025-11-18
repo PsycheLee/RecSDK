@@ -326,7 +326,7 @@ def execute(params):
 @pytest.mark.parametrize("batch_size", [2341, 1])
 @pytest.mark.parametrize("optim", [Adagrad, SparseAdam, SGD])
 def test_lookup_backward_one_table(tables, mutile_hots, batch_size, optim):
-    params = LookupParams(tables, mutile_hots, batch_size)
+    params = LookupParams(tables, mutile_hots, batch_size, optim)
     execute(params)
 
 
