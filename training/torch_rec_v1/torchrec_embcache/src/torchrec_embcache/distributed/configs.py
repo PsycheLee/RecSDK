@@ -63,7 +63,7 @@ class AdmitAndEvictConfig:
 
         # 校验not_admitted_default_value类型和值
         if self.not_admitted_default_value is not None:
-            if not isinstance(self.not_admitted_default_value, (int, float)):
+            if not isinstance(self.not_admitted_default_value, float):
                 raise TypeError(
                     f"not_admitted_default_value must be float or None, but got {type(self.not_admitted_default_value)}"
                 )

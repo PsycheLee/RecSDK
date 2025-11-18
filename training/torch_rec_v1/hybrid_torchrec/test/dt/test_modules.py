@@ -88,6 +88,7 @@ class TestCheckNameFormat:
         _check_name_format("FEATURE2")
         _check_name_format("_private_feat")
         _check_name_format("a" * 100)  # 长字符串测试
+        _check_name_format(".feat")
 
     @staticmethod
     def test_invalid_feature_names():
