@@ -31,7 +31,11 @@
 #include "aclrtlaunch_allocate_bucket_vectors_kernel.h"
 #include "aclrtlaunch_create_atomic_keys_kernel.h"
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
+<<<<<<< HEAD
 #include "aclrtlaunch_insert_or_assign_kernel.h"
+=======
+#include "aclrtlaunch_tlp_lookup_ptr_kernel_with_filter.h"
+>>>>>>> c9314477 ([fix]增加头文件)
 #include "bucket_type.h"
 #include "memory_pool.h"
 #include "table.h"

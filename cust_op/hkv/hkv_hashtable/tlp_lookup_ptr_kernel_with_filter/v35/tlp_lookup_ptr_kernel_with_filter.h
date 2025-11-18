@@ -64,7 +64,7 @@ LAUNCH_BOUND(BLOCK_SIZE) inline void tlp_lookup_ptr_kernel_with_filter_vf(
   __gm__ K* bucket_keys_ptr = (bucket->keys_ + 0);
   __gm__ V* bucket_values_ptr = bucket->vectors;
 
-  // 查找或插入逻辑（简化版）
+  // 查找并更新逻辑（简化版）
   bool found = false;
   uint32_t target_pos = key_pos;
 
