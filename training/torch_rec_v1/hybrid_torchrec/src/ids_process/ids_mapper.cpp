@@ -238,6 +238,14 @@ torch::Tensor IdsMapper::ExportIdsAndIndices() const
     return originalIds;
 }
 
+void IdsMapper::SetMaxIndex(int64_t newMaxIndex)
+{
+    // sharder 分表后需重新设置表maxIndex大小，否则hash映射时使用分表前的表大小作判断
+    TORCH_CHECK(newMaxIndex <= maxIndex,
+                "newMaxIndex:", newMaxIndex, " must be less or equal to current maxIndex:", maxIndex)
+    maxIndex += newMaxIndex;
+}
+
 void IdsMapper::LoadOriginalIds(const torch::Tensor originalIds)
 {
     TORCH_CHECK(originalIds.dim() == 1, "originalIds dimension must be 1D.")
