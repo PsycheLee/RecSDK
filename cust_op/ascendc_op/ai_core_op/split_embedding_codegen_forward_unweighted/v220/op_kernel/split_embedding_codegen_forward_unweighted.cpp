@@ -36,7 +36,7 @@ extern "C" __global__ __aicore__ void split_embedding_codegen_forward_unweighted
     } else if (TILING_KEY_IS(NONE_POOL)) {
         SplitEmbeddingCodegenForwardUnweighted::SplitEmbeddingNobagKernel kernel(args, &pipe);
         kernel.Compute();
-    } else if (TILING_KEY_IS(3)) {
+    } else if (TILING_KEY_IS(DEFAULT)) {
         SplitEmbeddingCodegenForwardUnweighted::SplitEmbeddingCodegenForwardUnweightedKernel kernel(args, &pipe);
         kernel.Compute();
     }
