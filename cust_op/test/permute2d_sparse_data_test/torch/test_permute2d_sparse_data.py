@@ -94,6 +94,7 @@ def test_permute2d_sparse_data(types, shapes, enable_permuted_sum, is_mxrec):
         if isinstance(gt, torch.Tensor) and isinstance(pred, torch.Tensor):
             assert torch.allclose(gt, pred, atol=1e-5)
 
+
 @pytest.mark.parametrize("types", TYPE_LIST)
 def test_small_permuted_dim_large_values_length(types):
     """
@@ -124,6 +125,7 @@ def test_small_permuted_dim_large_values_length(types):
         assert type(gt) is type(pred)
         if isinstance(gt, torch.Tensor) and isinstance(pred, torch.Tensor):
             assert torch.allclose(gt, pred, atol=1e-5)
+
 
 @pytest.mark.parametrize("types", TYPE_LIST)
 def test_large_permuted_dim_small_values_length(types):

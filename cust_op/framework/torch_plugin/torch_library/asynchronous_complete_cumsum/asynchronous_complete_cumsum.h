@@ -7,9 +7,7 @@
  */
 #pragma once
 
-namespace at {
-class Tensor;
-}
+#include <ATen/Tensor.h>
 
 /**
  * @brief 异步完成累积求和操作
