@@ -27,16 +27,16 @@ extern "C" __global__ __aicore__ void split_embedding_codegen_forward_unweighted
     Args args{
         devWeights, weightsPlacements, weightsOffsets, dOffsets, indices, offsets, hashIndices, indiceSizeCumsum,
         rowsPerTable, out, tiling, workspace};
-    if (TILING_KEY_IS(SUM_POOL)) {
+    if (TILING_KEY_IS(0)) { // SUM
         SplitEmbeddingCodegenForwardUnweighted::SplitEmbeddingKernel<PoolingMode::SUM> kernel(args, &pipe);
         kernel.Compute();
-    } else if (TILING_KEY_IS(MEAN_POOL)) {
+    } else if (TILING_KEY_IS(1)) { // MEAN
         SplitEmbeddingCodegenForwardUnweighted::SplitEmbeddingKernel<PoolingMode::MEAN> kernel(args, &pipe);
         kernel.Compute();
-    } else if (TILING_KEY_IS(NONE_POOL)) {
+    } else if (TILING_KEY_IS(2)) { // NONE
         SplitEmbeddingCodegenForwardUnweighted::SplitEmbeddingNobagKernel kernel(args, &pipe);
         kernel.Compute();
-    } else if (TILING_KEY_IS(DEFAULT)) {
+    } else if (TILING_KEY_IS(3)) {
         SplitEmbeddingCodegenForwardUnweighted::SplitEmbeddingCodegenForwardUnweightedKernel kernel(args, &pipe);
         kernel.Compute();
     }

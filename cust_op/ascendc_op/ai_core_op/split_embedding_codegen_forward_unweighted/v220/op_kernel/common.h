@@ -20,11 +20,6 @@ See the License for the specific language governing permissions and
 
 using namespace AscendC;
 
-#define SUM_POOL 0
-#define MEAN_POOL 1
-#define NONE_POOL 2
-#define DEFAULT 3
-
 constexpr int USE_QUEUE_NUM = 2;
 constexpr int DATA_ALIGN_BYTES = 32;
 constexpr int DATA_TYPE_INT64 = 1;

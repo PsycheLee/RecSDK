@@ -290,11 +290,11 @@ Tensor split_embedding_codegen_lookup_sgd_function(
 
     return SplitLookupSGD::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
-        weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, rows_per_table, total_hash_size_bits, indices, hash_indices,
-        unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets, offsets, pooling_mode,
+        weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, rows_per_table, total_hash_size_bits, indices,
+        hash_indices, unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets, offsets, pooling_mode,
         indice_weights, feature_requires_grad, lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient,
-        stochastic_rounding, is_experimental, use_uniq_cache_locations_bwd, use_homogeneous_placements,
-        learning_rate, use_optimize)[0];
+        stochastic_rounding, is_experimental, use_uniq_cache_locations_bwd, use_homogeneous_placements, learning_rate,
+        use_optimize)[0];
 }
 
 at::Tensor split_embedding_backward_codegen_sgd_unweighted_exact_npu(const Tensor& grad_output,

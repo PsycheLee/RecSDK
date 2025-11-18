@@ -105,9 +105,8 @@ protected:
         }
         outGT.SetGlobalBuffer((__gm__ float*)args.out, outDim0 * outDim1);
 
-        assert(offsetGT.GetValue(offsetsDim0 - 1) == indicesDim0,
-               "The last element in offsets %d must be equal to indices size %d",
-               offsetGT.GetValue(offsetsDim0 - 1), indicesDim0);
+        ASCENDC_ASSERT(offsetGT.GetValue(offsetsDim0 - 1) == indicesDim0,
+                       "The last element in offsets must be equal to indices size");
     }
 
     __aicore__ inline void InitUbParams(const SplitEmbeddingCodegenForwardUnweightedTilingData &tilingData)
