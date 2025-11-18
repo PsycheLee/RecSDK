@@ -208,7 +208,9 @@ void create_continuous_keys(K* h_keys, S* h_scores, V* h_vectors, int KEY_NUM,
                             K start = 1) {
   for (K i = 0; i < KEY_NUM; i++) {
     h_keys[i] = start + static_cast<K>(i);
-    h_scores[i] = h_keys[i];
+    if (h_scores != nullptr) {
+      h_scores[i] = h_keys[i];
+    }
     if (h_vectors != nullptr) {
       for (size_t j = 0; j < DIM; j++) {
         h_vectors[i * DIM + j] = static_cast<V>(h_keys[i] * 0.00001);
@@ -311,4 +313,23 @@ void read_from_ptr(V** __restrict src, V* __restrict dst, const size_t dim,
   (grid_size, stream, src, dst, dim, N);
 }
 
+void init_env(int32_t device_id = 0) {
+  static bool init_flag = false;
+  if (!init_flag) {
+    HKV_EXPECT_TRUE((aclInit(nullptr) == ACL_ERROR_NONE), "aclInit failed!");
+    auto device_id_env = std::getenv("HKV_TEST_DEVICE");
+    int32_t device_id = device_id_env != nullptr ? std::stoi(device_id_env) : 0;
+    HKV_EXPECT_TRUE((aclrtSetDevice(device_id) == ACL_ERROR_NONE),
+                    "aclrtSetDevice failed");
+    init_flag = true;
+  }
+}
+
+inline uint32_t round_up8(const uint32_t x) {
+  constexpr uint32_t round_size = 8;
+  if (x % round_size != 0) {
+    return (x / round_size + 1) * round_size;
+  }
+  return x;
+}
 }  // namespace test_util

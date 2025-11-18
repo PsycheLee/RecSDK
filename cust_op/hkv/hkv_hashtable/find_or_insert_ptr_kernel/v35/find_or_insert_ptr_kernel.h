@@ -41,7 +41,7 @@ LAUNCH_BOUND(BLOCK_SIZE) inline void find_or_insert_ptr_kernel_vf(
     GM_ADDR founds_gm, uint64_t global_epoch, uint32_t blockIdx) {
   using BUCKET = Bucket<K, V, S>;
   uint32_t tx = threadIdx.x;
-  uint32_t kv_idx = blockIdx * blockDim.x + tx;
+  uint32_t kv_idx = blockIdx * block_dim.x + tx;
 
   if (kv_idx >= n) return;
   if (!buckets_gm) return;

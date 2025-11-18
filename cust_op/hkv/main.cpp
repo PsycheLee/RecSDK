@@ -44,7 +44,7 @@ using TableOptions = npu::hkv::HashTableOptions;
 
 static uint32_t core_num_aiv = 0;
 
-void demo_hkv_hashtable(uint32_t blockDim) {
+void demo_hkv_hashtable(uint32_t block_dim) {
   try {
     size_t key_num_per_op = 1 * 1 * 128UL;
     const size_t hbm4values = 16;
@@ -204,14 +204,14 @@ void query_memory() {
 }
 
 int32_t main(int32_t argc, char* argv[]) {
-  uint32_t blockDim = 8;
+  uint32_t block_dim = 8;
   const char* socVersion = SOC_VERSION;
-  auto ascendcPlatform =
+  auto ascendc_platform =
       platform_ascendc::PlatformAscendCManager::GetInstance(socVersion);
-  blockDim = ascendcPlatform->GetCoreNumAiv();
-  core_num_aiv = blockDim;
+  block_dim = ascendc_platform->GetCoreNumAiv();
+  core_num_aiv = block_dim;
   std::cout << "Soc version: " << socVersion
-            << " blockDim(aiv_num): " << blockDim << std::endl;
+            << " block_dim(aiv_num): " << block_dim << std::endl;
 
   NPU_CHECK(aclInit(nullptr));
   int32_t deviceId = 0;
@@ -219,7 +219,7 @@ int32_t main(int32_t argc, char* argv[]) {
   std::cout << "aclrtGetSocName:" << aclrtGetSocName() << std::endl;
   query_memory();
 
-  demo_hkv_hashtable(blockDim);
+  demo_hkv_hashtable(block_dim);
 
   NPU_CHECK(aclrtResetDevice(deviceId));
   NPU_CHECK(aclFinalize());

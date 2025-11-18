@@ -62,7 +62,7 @@ template <class K, class V, class S>
 __simt_vf__ __aicore__ LAUNCH_BOUND(512) inline void create_atomic_keys_vf(
     __gm__ Bucket<K, V, S>* __restrict buckets, const size_t start,
     const size_t end, const size_t bucket_max_size, uint32_t blockIdx) {
-  size_t tid = (blockIdx * blockDim.x) + threadIdx.x;
+  size_t tid = (blockIdx * block_dim.x) + threadIdx.x;
   if (start + tid < end) {
     for (size_t i = 0; i < bucket_max_size; i++)
       buckets[start + tid].keys_[i] = static_cast<K>(EMPTY_KEY);

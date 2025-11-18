@@ -36,9 +36,9 @@ __simt_vf__ __aicore__
 LAUNCH_BOUND(BLOCK_SIZE) inline void read_from_ptr_kernel_vf(
     const __gm__ V* const __gm__* __restrict src, __gm__ V* __restrict dst,
     const size_t dim, size_t N, uint32_t blockIdx, uint32_t blockNums) {
-  size_t tid = (blockIdx * blockDim.x) + threadIdx.x;
+  size_t tid = (blockIdx * block_dim.x) + threadIdx.x;
 
-  for (size_t t = tid; t < N; t += blockDim.x * blockNums) {
+  for (size_t t = tid; t < N; t += block_dim.x * blockNums) {
     int vec_index = int(t / dim);
     int dim_index = t % dim;
     if (src[vec_index]) {
