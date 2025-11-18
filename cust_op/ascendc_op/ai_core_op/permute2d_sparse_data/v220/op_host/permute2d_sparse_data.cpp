@@ -109,8 +109,7 @@ namespace optiling {
         tiling.set_valuesOutDim(valuesOutDim);
 
         // set coreNUm
-        size_t coreNum = 0;
-        coreNum = ascendPlatform.GetCoreNumAiv();
+        size_t coreNum = ascendPlatform.GetCoreNumAiv();
         if (coreNum == 0) {
             return ge::GRAPH_FAILED;
         }
