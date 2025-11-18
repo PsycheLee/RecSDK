@@ -54,6 +54,7 @@ TORCH_OPTIMIZER_TO_FBGEMM = {
     SGD: EmbOptimType.EXACT_SGD
 }
 
+
 class TestGradientAccumulator(unittest.TestCase):
 
     def setUp(self):
@@ -71,7 +72,7 @@ class TestGradientAccumulator(unittest.TestCase):
 
     def test_zero_grad(self):
         # 测试重置缓冲区方法
-        for i ,shape in enumerate(self.table_shapes):
+        for i, shape in enumerate(self.table_shapes):
             buffer_name = f"grad_acc_{i}"
             getattr(self.grad_accumulator, buffer_name).fill_(1.0)
         # 调用zero_grad方法
@@ -126,9 +127,9 @@ class TestGradientAccumulator(unittest.TestCase):
         values = [torch.tensor([1, 2, 3]), torch.tensor([4, 5, 6]), torch.tensor([7, 8, 9])]
         self.grad_accumulator.concat_multi_step(values)
         unique, unique_inverse, unique_offset = self.grad_accumulator.do_multi_step_unique()
-        self.assertIs(unique, torch.Tensor)
-        self.assertIs(unique_inverse, torch.Tensor)
-        self.assertIs(unique_offset, torch.Tensor)
+        self.assertIsInstance(unique, torch.Tensor)
+        self.assertIsInstance(unique_inverse, torch.Tensor)
+        self.assertIsInstance(unique_offset, torch.Tensor)
 
         # 测试表偏移量计算方法
         offsets = torch.tensor([0, 3, 6, 9])
