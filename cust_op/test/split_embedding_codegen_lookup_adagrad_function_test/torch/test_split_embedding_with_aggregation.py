@@ -233,7 +233,7 @@ params = {
     "batch_size": [4],
     "pooling_model": [PoolingType.NONE],               # ec
     "unique": [True],                                  # must True
-    "optim": [Adagrad, SparseAdam],
+    "optim": [Adagrad, SparseAdam, SGD],
     "feature_map": [[0, 1, 2]]
 }
 

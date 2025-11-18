@@ -292,8 +292,6 @@ def generate_unique(jt_lst, feature_map):
 
 
 def execute(params):
-    if params.unique and (params.optim == SGD):
-        return  # 暂未适配SGD unique算子
     if params.feature_map is None:
         params.feature_map = list(range(len(params.tables)))
     indices_test, offsets_test, weights_test, jt_lst = create_data(params)
@@ -326,13 +324,13 @@ def execute(params):
 @pytest.mark.parametrize("tables", [[(10240, 1024)], [(1234, 1536)], [(1, 8)]])
 @pytest.mark.parametrize("mutile_hots", [[1], [4], [11], [69]])
 @pytest.mark.parametrize("batch_size", [2341, 1])
-@pytest.mark.parametrize("optim", [Adagrad, SparseAdam])
+@pytest.mark.parametrize("optim", [Adagrad, SparseAdam, SGD])
 def test_lookup_backward_one_table(tables, mutile_hots, batch_size, optim):
     params = LookupParams(tables, mutile_hots, batch_size)
     execute(params)
 
 
-@pytest.mark.parametrize("optim", [Adagrad, SparseAdam])
+@pytest.mark.parametrize("optim", [Adagrad, SparseAdam, SGD])
 def test_lookup_multi_tables(optim):
     # 随机测试多表
     for i in range(10):
