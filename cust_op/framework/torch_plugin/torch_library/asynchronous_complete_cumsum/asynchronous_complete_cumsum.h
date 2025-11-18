@@ -15,4 +15,3 @@
  * @return 累积求和结果张量
  */
 at::Tensor asynchronous_complete_cumsum_npu(const at::Tensor &offset);
-
