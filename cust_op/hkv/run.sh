@@ -35,6 +35,10 @@ while :; do
         INSTALL_PREFIX="$2"
         shift 2
         ;;
+    -d | --device)
+        export HKV_TEST_DEVICE="$2"
+        shift 2
+        ;;
     --)
         shift
         break
@@ -49,12 +53,6 @@ done
 RUN_MODE_LIST="cpu sim npu"
 if [[ " $RUN_MODE_LIST " != *" $RUN_MODE "* ]]; then
     echo "[ERROR]: RUN_MODE error, This sample only support specify cpu, sim or npu!"
-    exit -1
-fi
-
-VERSION_LIST="Ascend910_9589 Ascend910A Ascend910B Ascend310B1 Ascend310B2 Ascend310B3 Ascend310B4 Ascend310P1 Ascend310P3 Ascend910B1 Ascend910B2 Ascend910B3 Ascend910B4"
-if [[ " $VERSION_LIST " != *" $SOC_VERSION "* ]]; then
-    echo "[ERROR]: SOC_VERSION should be in [$VERSION_LIST]"
     exit -1
 fi
 
@@ -96,6 +94,13 @@ cmake -B build \
     -DASCEND_CANN_PACKAGE_PATH=${_ASCEND_INSTALL_PATH}
 cmake --build build -j --verbose
 cmake --install build
+
+echo "======================ctest======================"
+if [ "$BUILD_TYPE" = "Debug" ]; then
+    export LD_LIBRARY_PATH=$(pwd)/3rdparty/googletest/lib:$LD_LIBRARY_PATH
+    pushd build && ctest -V
+    popd
+fi
 
 rm -f hkv_demo hkv_benchmark
 cp ./out/bin/* ./
