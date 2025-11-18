@@ -17,11 +17,15 @@ from torchrec_embcache.distributed.sharding.embedding_sharder import (
 class TestSharderData:
     @staticmethod
     def get_valid_params():
+        # 创建一个mock的ProcessGroup对象，满足torchrec_npu补丁中的检查要求
+        mock_pg = Mock()
+        mock_pg._get_backend_name.return_value = "gloo"
+        
         return SharderParams(
             cpu_device=torch.device("cpu"),
-            cpu_env=ShardingEnv(world_size=2, rank=0),
+            cpu_env=ShardingEnv(world_size=2, rank=0, pg=mock_pg),
             npu_device=torch.device("npu"),
-            npu_env=ShardingEnv(world_size=2, rank=0),
+            npu_env=ShardingEnv(world_size=2, rank=0, pg=mock_pg),
             fused_params={"param1": "value1"},
             qcomm_codecs_registry={"codec1": Mock(spec=QuantizedCommCodecs)}
         )
@@ -48,11 +52,14 @@ def test_validate_sharder_params_with_valid_inputs():
 ])
 def test_validate_sharder_params_invalid_params(field_name, invalid_value, error_pattern):
     # 创建有效参数
+    mock_pg = Mock()
+    mock_pg._get_backend_name.return_value = "gloo"
+    
     params_dict = {
         "cpu_device": torch.device("cpu"),
-        "cpu_env": ShardingEnv(world_size=2, rank=0),
+        "cpu_env": ShardingEnv(world_size=2, rank=0, pg=mock_pg),
         "npu_device": torch.device("npu"),
-        "npu_env": ShardingEnv(world_size=2, rank=0),
+        "npu_env": ShardingEnv(world_size=2, rank=0, pg=mock_pg),
         "fused_params": {"param1": "value1"},
         "qcomm_codecs_registry": {"codec1": Mock(spec=QuantizedCommCodecs)}
     }
