@@ -19,6 +19,7 @@
 
 #include <stddef.h>
 #include <cstdint>
+#include <limits>
 #include "cuda2npu.h"
 
 namespace npu {
@@ -63,6 +64,8 @@ constexpr uint64_t RESERVED_KEY_MASK_1 = DEFAULT_RESERVED_KEY_MASK;
 constexpr uint64_t RESERVED_KEY_MASK_2 = DEFAULT_RESERVED_KEY_MASK;
 constexpr uint64_t VACANT_KEY_MASK_1 = DEFAULT_VACANT_KEY_MASK;
 constexpr uint64_t VACANT_KEY_MASK_2 = DEFAULT_VACANT_KEY_MASK;
+
+constexpr uint32_t INVALID_KEY_POS = std::numeric_limits<uint32_t>::max();
 
 constexpr int MAX_RESERVED_KEY_BIT = 62;
 

@@ -20,6 +20,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include "acl/acl.h"
 
 namespace npu {
 namespace hkv {
