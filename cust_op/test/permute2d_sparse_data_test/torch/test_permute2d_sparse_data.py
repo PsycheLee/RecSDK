@@ -157,4 +157,3 @@ def test_large_permuted_dim_small_values_length(types):
         assert type(gt) is type(pred)
         if isinstance(gt, torch.Tensor) and isinstance(pred, torch.Tensor):
             assert torch.allclose(gt, pred, atol=1e-5)
-            
