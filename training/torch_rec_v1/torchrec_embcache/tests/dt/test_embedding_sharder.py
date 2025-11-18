@@ -18,21 +18,7 @@ from torchrec_embcache.distributed.sharding.embedding_sharder import (
 class TestSharderData:
     @staticmethod
     def get_valid_params():
-        # 实际创建ProcessGroup对象
-        if not dist.is_initialized():
-            # 初始化分布式环境（如果尚未初始化）
-            try:
-                dist.init_process_group(backend="gloo", rank=0, world_size=1)
-            except RuntimeError:
-                # 如果无法初始化，创建一个fake的ProcessGroup对象
-                class FakeProcessGroup:
-                    def _get_backend_name(self):
-                        return "gloo"
-                
-                pg = FakeProcessGroup()
-        else:
-            pg = dist.group.WORLD
-            
+        pg = dist.new_group(backend="gloo")
         return SharderParams(
             cpu_device=torch.device("cpu"),
             cpu_env=ShardingEnv(world_size=2, rank=0, pg=pg),
@@ -63,12 +49,7 @@ def test_validate_sharder_params_with_valid_inputs():
     ("npu_env", 123, r"npu_env must be ShardingEnv"),
 ])
 def test_validate_sharder_params_invalid_params(field_name, invalid_value, error_pattern):
-    # 实际创建ProcessGroup对象
-    class FakeProcessGroup:
-        def _get_backend_name(self):
-            return "gloo"
-    
-    pg = FakeProcessGroup()
+    pg = dist.new_group(backend="gloo")
     
     params_dict = {
         "cpu_device": torch.device("cpu"),
