@@ -128,25 +128,10 @@ class KeyedJaggedTensorWithTimestamp(
             ):
                 raise TypeError("All elements in stride_per_key_per_rank inner lists must be integers")
         
-        if stride_per_key is not None and not isinstance(stride_per_key, list):
-            raise TypeError(f"stride_per_key must be List[int] or None, but got {type(stride_per_key)}")
-        if stride_per_key is not None and not all(isinstance(item, int) for item in stride_per_key):
-            raise TypeError("All elements in stride_per_key must be integers")
-        
-        if length_per_key is not None and not isinstance(length_per_key, list):
-            raise TypeError(f"length_per_key must be List[int] or None, but got {type(length_per_key)}")
-        if length_per_key is not None and not all(isinstance(item, int) for item in length_per_key):
-            raise TypeError("All elements in length_per_key must be integers")
-        
-        if lengths_offset_per_key is not None and not isinstance(lengths_offset_per_key, list):
-            raise TypeError(f"lengths_offset_per_key must be List[int] or None, but got {type(lengths_offset_per_key)}")
-        if lengths_offset_per_key is not None and not all(isinstance(item, int) for item in lengths_offset_per_key):
-            raise TypeError("All elements in lengths_offset_per_key must be integers")
-        
-        if offset_per_key is not None and not isinstance(offset_per_key, list):
-            raise TypeError(f"offset_per_key must be List[int] or None, but got {type(offset_per_key)}")
-        if offset_per_key is not None and not all(isinstance(item, int) for item in offset_per_key):
-            raise TypeError("All elements in offset_per_key must be integers")
+        self.check_list(stride_per_key)
+        self.check_list(length_per_key)
+        self.check_list(lengths_offset_per_key)
+        self.check_list(offset_per_key)
         
         if index_per_key is not None and not isinstance(index_per_key, dict):
             raise TypeError(
@@ -209,6 +194,12 @@ class KeyedJaggedTensorWithTimestamp(
             field_tensors={"_timestamps": timestamps} if timestamps is not None else {},
         )
         self._timestamps: Optional[torch.Tensor] = timestamps
+
+    def check_list(self, key_list):
+        if key_list is not None and not isinstance(key_list, list):
+            raise TypeError(f"stride_per_key must be List[int] or None, but got {type(key_list)}")
+        if key_list is not None and not all(isinstance(item, int) for item in key_list):
+            raise TypeError("All elements in stride_per_key must be integers")
 
     @property
     def timestamps(self) -> Optional[torch.Tensor]:
