@@ -39,7 +39,7 @@ TYPE_LIST = list(itertools.product(PERMUTE_TYPE, LENGTHS_TYPE, VALUES_TYPE, WEIG
 # permute shape为[BASE_T]
 # lengths shape为[1 ~ (2T - 1)]
 # extra_t用于测试permute和lengths不等长的情况，lengths[BASE_T + extra_T]
-BASE_T = np.random.randint(2, 500, 5)       # 随机生成4个介于2到30之间的整数，代表稀疏数据的原始维度
+BASE_T = np.random.randint(2, 500, 5)       # 随机生成5个介于2到500之间的整数，代表稀疏数据的原始维度
 EXTRA_T = [1, 0, -1]
 SHAPE_LIST = list(itertools.product(BASE_T, EXTRA_T))
 
