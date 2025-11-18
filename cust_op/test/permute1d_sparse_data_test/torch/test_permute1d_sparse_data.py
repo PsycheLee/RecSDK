@@ -39,7 +39,7 @@ TYPE_LIST = list(itertools.product(PERMUTE_TYPE, LENGTHS_TYPE, VALUES_TYPE, WEIG
 # permute shape为[BASE_T]
 # lengths shape为[1 ~ (2T - 1)]
 # extra_t用于测试permute和lengths不等长的情况，lengths[BASE_T + extra_T]
-BASE_T = np.random.randint(2, 500, 5)       # 随机生成4个介于2到30之间的整数，代表稀疏数据的原始维度
+BASE_T = np.random.randint(2, 500, 5)       # 随机生成5个介于2到500之间的整数，代表稀疏数据的原始维度
 EXTRA_T = [1, 0, -1]
 SHAPE_LIST = list(itertools.product(BASE_T, EXTRA_T))
 
@@ -84,7 +84,7 @@ def test_permute1d_sparse_data(types, shapes, enable_permuted_sum, is_mxrec):
     permute = np.random.choice(t + extra_t, t).astype(dtype=np.int32)
     lengths = np.random.randint(200, 2000, size=t + extra_t, dtype=ltype)
     total_length = int(lengths.sum())
-    values = np.arange(0, total_length, dtype=vtype)  # 注意总长度为lengths.sum(),此处特殊，为len(lengths)
+    values = np.arange(0, total_length, dtype=vtype)
     weights = np.arange(0, total_length, dtype=wtype) if wtype else None
     permuted_lengths_sum = lengths[permute].sum() if enable_permuted_sum else None
 
