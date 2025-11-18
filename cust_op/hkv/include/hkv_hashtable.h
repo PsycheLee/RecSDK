@@ -1662,7 +1662,25 @@ class HashTable : public HashTableBase<K, V, S> {
       return;
     }
 
-    std::cout << "[Unsupport find_and_update yet]\n";
+    // std::unique_ptr<read_shared_lock> lock_ptr;
+    // if (options_.api_lock) {
+    //   lock_ptr = std::make_unique<read_shared_lock>(mutex_, stream);
+    // }
+
+    // check_evict_strategy(scores);
+
+    constexpr uint32_t MinBucketCapacityFilter = sizeof(VecD_Load) / sizeof(D);
+    if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
+      constexpr uint32_t BLOCK_SIZE = 128U;
+      const size_t grid_size = (n + BLOCK_SIZE - 1) / BLOCK_SIZE;
+      ACLRT_LAUNCH_KERNEL(tlp_lookup_ptr_kernel_with_filter)
+      (grid_size, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
+        options_.dim, keys, values, scores, founds, n, true, global_epoch_);
+    } else {
+      throw std::runtime_error(
+          "Not support update score when keys are not unique or bucket "
+          "capacity is small.");
+    }
 
     NpuCheckError();
   }

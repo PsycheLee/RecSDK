@@ -82,6 +82,9 @@ if [ "$ai_core" = "ai_core-Ascend310P3" ]; then
     sed -i "1i #define SUPPORT_V200" ./op_kernel/jagged_to_padded_dense_kernel.h
 fi
 
+# 老平台Duplicate接口不支持int64_t, int64_t类型使用copy接口对UB Padding段进行填充
+sed -i "1i #define INT64_TYPE_USED_COPY_PADDING_UB" ./op_kernel/jagged_to_padded_dense_kernel.h
+
 line=`awk '/ENABLE_SOURCE_PACKAGE/{print NR}' CMakePresets.json`
 line=`expr ${line} + 2`
 sed -i "${line}s/True/False/g" CMakePresets.json
@@ -111,5 +114,17 @@ if [ -z "${arch}" ]; then
     exit 1
 fi
 
+# 只允许字母/数字/点/下划线/连字符（覆盖常见 os_id 与 arch）
+SAFE_REGEX='^[A-Za-z0-9._-]+$'
+if ! [[ "$os_id" =~ $SAFE_REGEX ]]; then
+    echo "ERROR: invalid os_id: $os_id" >&2
+    exit 1
+fi
+if ! [[ "$arch" =~ $SAFE_REGEX ]]; then
+    echo "ERROR: invalid arch: $arch" >&2
+    exit 1
+fi
+
 # 安装编译成功的算子包
-bash ./build_out/custom_opp_${os_id}_${arch}.run
+installer="./build_out/custom_opp_${os_id}_${arch}.run"
+bash -- "$installer"
