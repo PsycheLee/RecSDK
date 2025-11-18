@@ -27,15 +27,16 @@
 #include <ostream>
 #include <shared_mutex>
 #include <type_traits>
-#include "memory_pool.h"
-//#include "types.h"
-#include "utils.h"
 #include "aclrtlaunch_allocate_bucket_others_kernel.h"
 #include "aclrtlaunch_allocate_bucket_vectors_kernel.h"
 #include "aclrtlaunch_create_atomic_keys_kernel.h"
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
+#include "aclrtlaunch_insert_or_assign_kernel.h"
 #include "bucket_type.h"
+#include "memory_pool.h"
 #include "table.h"
+#include "tiling/platform/platform_ascendc.h"
+#include "utils.h"
 
 namespace npu {
 namespace hkv {
@@ -929,15 +930,12 @@ class HashTable : public HashTableBase<K, V, S> {
    */
   ~HashTable() {
     if (initialized_) {
-      CHECK_ACL(aclrtSynchronizeDevice());
-
       initialized_ = false;
       destroy_table<key_type, value_type, score_type>(&table_, allocator_);
       allocator_->free(MemoryType::Device, d_table_);
       dev_mem_pool_.reset();
       host_mem_pool_.reset();
 
-      CHECK_ACL(aclrtSynchronizeDevice());
       if (default_allocator_ && allocator_ != nullptr) {
         delete allocator_;
       }
@@ -961,6 +959,9 @@ class HashTable : public HashTableBase<K, V, S> {
     if (initialized_) {
       return;
     }
+    auto platform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    HKV_CHECK(platform != nullptr, "get platform failed.");
+    block_dim_ = platform->GetCoreNumAiv();
     options_ = options;
     HKV_CHECK(options.reserved_key_start_bit >= 0 &&
                   options.reserved_key_start_bit <= MAX_RESERVED_KEY_BIT,
@@ -1020,8 +1021,6 @@ class HashTable : public HashTableBase<K, V, S> {
         options_.device_memory_pool, allocator_);
     host_mem_pool_ = std::make_unique<MemoryPool<HostAllocator<char>>>(
         options_.host_memory_pool, allocator_);
-
-    CHECK_ACL(aclrtSynchronizeDevice());
 
     initialized_ = true;
     NpuCheckError();
@@ -1095,7 +1094,11 @@ class HashTable : public HashTableBase<K, V, S> {
       check_evict_strategy(scores);
     }
 
-    std::cout << "[Unsupport insert_or_assign_impl yet]\n";
+    ACLRT_LAUNCH_KERNEL(insert_or_assign_kernel)(
+      block_dim_, stream, table_->buckets, table_->buckets_size,
+      table_->buckets_num, options_.max_bucket_size, options_.dim,
+      const_cast<key_type*>(keys), const_cast<value_type*>(values),
+      const_cast<score_type*>(scores), n, global_epoch_);
 
     NpuCheckError();
   }
@@ -2221,7 +2224,7 @@ class HashTable : public HashTableBase<K, V, S> {
   TableCore* table_ = nullptr;
   TableCore* d_table_ = nullptr;
   size_t shared_mem_size_ = 0;
-  uint32_t blockDim_ = 64;
+  uint32_t block_dim_ = 0;
   int sm_cnt_ = 0;
   int max_threads_per_block_ = 0;
   std::atomic_bool reach_max_capacity_{false};
