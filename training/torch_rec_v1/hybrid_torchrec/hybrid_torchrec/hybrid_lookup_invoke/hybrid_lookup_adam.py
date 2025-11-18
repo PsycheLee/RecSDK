@@ -75,10 +75,6 @@ def invoke_grad_aggregation(
         momentum1: Momentum,
         momentum2: Momentum,
         iteration: int = 0,
-        # apply_global_weight_decay: bool = False,
-        # # only pass prev_iter_dev since prev_iter is never created on UVM
-        # prev_iter_dev: Optional[torch.Tensor] = None,
-        # gwd_lower_bound: float = 0.0,
 ) -> torch.Tensor:
     vbe_metadata = common_args.vbe_metadata
     result = torch.ops.fbgemm.split_embedding_codegen_lookup_adam_function_grad_aggregation(
