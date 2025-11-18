@@ -1,0 +1,55 @@
+# DeviceTimestamp算子及样例说明
+本算子仅支持NPU调用
+
+## DeviceTimestamp算子文件结构
+
+```shell
+├── device_timestamp.json    # 算子原型配置
+├── op_host    # DeviceTimestamp算子Host侧实现
+├── op_kernel  # DeviceTimestamp算子Kernel侧实现
+├── README.md  # DeviceTimestamp算子说明文档
+└── run.sh     # DeviceTimestamp算子安装脚本
+```
+
+## DeviceTimestamp算子介绍  
+
+1. 算子分析
+
+a) 算子的主要功能是获取NPU设备的时间戳；  
+b) 算子输入说明：无输入参数
+
+c) 算子输出说明：
+* y：NPU设备的时间戳，int64类型
+
+d) 算子约束说明：
+* 支持的型号：Atlas A2系列产品;
+* 支持的CANN版本：8.2.RC1.alpha001及之后版本；
+
+2. Host侧算子实现
+
+Host侧算子实现在目录 op_host下
+
+a) Tiling实现
+
+namespace optiling域中的Tiling函数，主要实现设置BlockDim。
+
+b) Shape推导
+
+推导输出的rShape和DataType函数体。
+
+c) 原型注册
+
+定义了算子原型，并将算子注册到GE。
+
+3. Kernel侧算子实现
+
+Kernel侧算子实现在目录op_kernel下，其中包括：device_timestamp.cpp。
+
+a) 核函数的入口：`extern "C" __global__ __aicore__ void device_timestamp`
+
+b) 通过GetSystemCycle接口获取NPU Cycle作为时间戳返回
+
+c) 实现获取NPU设备时间戳
+
+## 算子使用说明
+请参考:[RecSDK-Torch 自定义算子说明](https://gitcode.com/Ascend/RecSDK/blob/develop/cust_op/README.md)
