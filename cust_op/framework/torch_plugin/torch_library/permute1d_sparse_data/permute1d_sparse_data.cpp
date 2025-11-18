@@ -80,14 +80,14 @@ void validate_permute1d_sparse_data_inputs(
 }
 
 /**
-* permute1d_sparse_data算子的NPU实现
-* @param permute 排列索引张量
-* @param lengths 长度张量
-* @param values 值张量
-* @param weights 可选权重张量
-* @param permuted_lengths_sum 可选排列后长度和
-* @return 元组包含(输出长度, 输出值, 输出权重)
-*/
+ * permute1d_sparse_data算子的NPU实现
+ * @param permute 排列索引张量
+ * @param lengths 长度张量
+ * @param values 值张量
+ * @param weights 可选权重张量
+ * @param permuted_lengths_sum 可选排列后长度和
+ * @return 元组包含(输出长度, 输出值, 输出权重)
+ */
 tuple<Tensor, Tensor, c10::optional<Tensor>> permute1d_sparse_data_impl_npu(
     const Tensor &permute,
     const Tensor &lengths,
