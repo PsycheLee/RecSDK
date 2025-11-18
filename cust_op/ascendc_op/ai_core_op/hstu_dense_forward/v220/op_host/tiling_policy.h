@@ -57,7 +57,7 @@ private:
 
     virtual bool TilingCore(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling);
 
-    virtual bool TilingHighLevelApi(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling);
+    virtual bool TilingHeighLevelApi(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling);
 
     virtual bool TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling);
 

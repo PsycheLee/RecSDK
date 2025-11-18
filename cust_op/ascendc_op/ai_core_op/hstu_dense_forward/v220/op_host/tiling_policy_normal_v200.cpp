@@ -50,10 +50,17 @@ bool TilingPolicyNormalv200::GeneralShapeCheck(int64_t batchSize, int64_t seqLen
     return true;
 }
 
-bool TilingPolicyNormalv200::TilingHighLevelApi(gert::TilingContext* context,
-                                                optiling::HstuDenseForwardTilingData& tiling)
+bool TilingPolicyNormalv200::TilingHeighLevelApi(gert::TilingContext* context,
+                                                 optiling::HstuDenseForwardTilingData& tiling)
 {
     int64_t dim = tiling.get_dim();
+
+    matmul_tiling::DataType dataType;
+    OPS_LOG_E_IF_NULL("query", context->GetInputTensor(0), return false);
+    ge::DataType qTypeGe = context->GetInputTensor(0)->GetDataType();
+    if (qTypeGe == ge::DataType::DT_FLOAT16) {
+        dataType = matmul_tiling::DataType::DT_FLOAT16;
+    }
 
     matmul_tiling::DataType dataType;
     OPS_LOG_E_IF_NULL("query", context->GetInputTensor(0), return false);

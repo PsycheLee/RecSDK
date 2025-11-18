@@ -65,4 +65,3 @@ class HybridCommonArgsAggregation(HybridCommonArgs):
     unique_multi_step: torch.Tensor
     unique_offset_multi_step: torch.Tensor
     unique_inverse_multi_step: torch.Tensor
-

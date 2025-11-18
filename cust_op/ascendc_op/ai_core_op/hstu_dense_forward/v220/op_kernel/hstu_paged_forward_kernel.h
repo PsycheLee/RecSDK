@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -233,7 +233,6 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::FetchKvMayFrom
     auto computeLen = this->computeTaskInfo[taskId].computeBSeqLen;
     auto seqLenStart = this->computeTaskInfo[taskId].kSeqId * this->blockHeight;
     auto seqLenEnd = seqLenStart + computeLen;
-   
     if (seqLenEnd <= this->computeTaskInfo[taskId].actualHistLen) { // 当前计算结尾小于历史序列
         uint32_t kvPageNum = (computeLen + pageSize - 1) / pageSize;
         int32_t pageSid = seqLenStart / pageSize + pageOffsetGt.GetValue(batchId);

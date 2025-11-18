@@ -513,7 +513,7 @@ Tensor split_embedding_codegen_lookup_adam_function_pt2(
     int64_t iter = aux_int[0];
     check_param_len(learning_rate_tensor.numel(), 1, "learning_rate_tensor");
     double learning_rate = static_cast<double>(learning_rate_tensor.data_ptr<float>()[0]);
-    bool use_optimize = true;  // true表示直接更新，不做梯度累积
+    bool use_optimize = true; // true表示直接更新，不做梯度累积
 
     return SplitLookupAdam::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
@@ -524,7 +524,7 @@ Tensor split_embedding_codegen_lookup_adam_function_pt2(
         use_uniq_cache_locations_bwd, use_homogeneous_placements,
         momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
         momentum2_dev, momentum2_uvm, momentum2_placements, momentum2_offsets,
-        eps, learning_rate, beta1, beta2, iter, use_optimize)[0];
+        eps, learning_rate, beta1, beta2, iter)[0];
 }
 
 }; // namespace fbgemm_npu_lookups

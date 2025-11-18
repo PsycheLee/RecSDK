@@ -200,7 +200,7 @@ bool TilingPolicy::TilingWorkSpace(gert::TilingContext* context, optiling::HstuD
     return true;
 }
 
-bool TilingPolicy::TilingHighLevelApi(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
+bool TilingPolicy::TilingHeighLevelApi(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
     int64_t dim = tiling.get_dim();
 
@@ -214,6 +214,7 @@ bool TilingPolicy::TilingHighLevelApi(gert::TilingContext* context, optiling::Hs
     } else {
         dataType = matmul_tiling::DataType::DT_BFLOAT16;
     }
+
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
 
     // apply qk

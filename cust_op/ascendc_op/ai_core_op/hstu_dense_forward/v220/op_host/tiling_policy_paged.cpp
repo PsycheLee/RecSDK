@@ -36,9 +36,8 @@ bool TilingPolicyPaged::TilingWorkSpace(gert::TilingContext* context, optiling::
 
     int64_t oneBlockMidTransElem = BLOCK_HEIGHT * tiling.get_dim() * TRANS_PIPE_NUM;
     int64_t oneCoreTransMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
-    int64_t blockNumberSize = tiling.get_batchSize() * tiling.get_headNum();
     // 3: midk midv attnscore
-    int64_t workspaceSize = (oneCoreMidElem + oneCoreTransMidElem * 3 + blockNumberSize) * sizeof(float);
+    int64_t workspaceSize = (oneCoreMidElem + oneCoreTransMidElem * 3) * sizeof(float);
     currentWorkspace[0] = workspaceSize + systemWorkspacesSize;
     return true;
 }
@@ -133,15 +132,11 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
     auto pagedIds = context->GetOptionalInputTensor(INPUT_INDEX_T::PAGE_IDS_INDEX);
     auto pagedOffset = context->GetOptionalInputTensor(INPUT_INDEX_T::PAGE_OFFSETS_INDEX);
     auto lastPageLen = context->GetOptionalInputTensor(INPUT_INDEX_T::LAST_PAGE_LEN_INDEX);
-    OPS_CHECK(pagedIds == nullptr || pagedOffset == nullptr || lastPageLen == nullptr,
-        OPS_LOG_E("Tiling Debug", "pagedIds, pagedOffset and lastPageLen should not be nullptr."),
-        return false);
-    
     auto kvCache = context->GetOptionalInputTensor(INPUT_INDEX_T::KV_CACHE_INDEX);
-    OPS_CHECK(kvCache == nullptr,
-        OPS_LOG_E("Tiling Debug", "kvCache should not be nullptr."),
-        return false);
-    
+    OPS_CHECK(pagedIds == nullptr || pagedOffset == nullptr || lastPageLen == nullptr || kvCache == nullptr,
+              OPS_LOG_E("Tiling Debug", "pagedIds, pagedOffset, lastPageLen and kvCache should not be nullptr."),
+              return false);
+
     OPS_LOG_E_IF_NULL("kvCache shape", context->GetInputShape(INPUT_INDEX_T::KV_CACHE_INDEX), return false);
     OPS_LOG_E_IF_NULL("q_offsets shape", context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX), return false);
     OPS_LOG_E_IF_NULL("k_offsets shape", context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_K_INDEX), return false);

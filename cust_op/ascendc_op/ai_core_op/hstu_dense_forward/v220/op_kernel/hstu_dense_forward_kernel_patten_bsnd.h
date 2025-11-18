@@ -437,7 +437,7 @@ public:
             }
 
             queMaskIn.EnQue(inMaskLtFp32);
-        } else if (maskType == CausalMaskT::MASK_CUSTOM) {
+        } else if (maskType == CausalMaskT::MASK_CUSTOME) {
             int64_t thisMaskOffset = maskOffset + blockOffset * maxSeqLenK;
             inMaskLt = queMaskIn.AllocTensor<qType>();
             DataCopyMayPad(inMaskLt, attnMaskGt,

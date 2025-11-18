@@ -30,7 +30,7 @@ torch.npu.config.allow_internal_format = False
 
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
-DEVICEID = "npu:1"
+DEVICEID = "npu:0"
 torch.npu.set_device(DEVICEID)
 
 

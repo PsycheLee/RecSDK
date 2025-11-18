@@ -232,8 +232,6 @@ class GradientAccumulator(nn.Module):
         return torch.Tensor(table_offsets)
 
 
-
-
 class HybridSplitTableBatchedEmbeddingBagsCodegen(
     SplitTableBatchedEmbeddingBagsCodegen
 ):
@@ -299,7 +297,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
 
 
         table_grad_accumulate_offsets = self.grad_accum.do_table_offsets(False, offsets)
-        table_grad_accumulate_offsets = table_grad_accumulate_offsets.to(DEVICE, dtype=torch.int64)
+        table_grad_accumulate_offsets = table_grad_accumulate_offsets.to(DEVICE).to(torch.int64)
 
         if self.use_accumulate and self.training:
             self.grad_accum.current_accumulate_step += 1
@@ -459,7 +457,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             table_grad_accumulate_offsets=args_input.table_grad_accumulate_offsets,
             grad_accumulate=args_input.grad_accumulate,
             grad_accumulate_offsets=args_input.grad_accumulate_offsets,
-            use_optimize=args_input.use_optimize
+            use_optimize=args_input.use_optimize,
         )
         return common_args
 
