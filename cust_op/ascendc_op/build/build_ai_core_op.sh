@@ -79,6 +79,7 @@ function compile_ops() {
         cd "$ops_path"
         if [ -d "$dir" ]; then
             dir_name=$(basename "$dir")
+<<<<<<< HEAD
             # Skip dense_embedding_codegen_lookup_function and dense_embedding_codegen_lookup_function_grad
             if [[ "$dir_name" == "dense_embedding_codegen_lookup_function" || 
                 "$dir_name" == "dense_embedding_codegen_lookup_function_grad" ]]; then
@@ -86,6 +87,9 @@ function compile_ops() {
                 continue
             fi
             if [[ "$dir_name" == "cmake" || "$dir_name" == "common" ]]; then
+=======
+            if [[ "$dir_name" == "cmake" || "$dir_name" == "common" || "$dir_name" == "hstu_dense_forward" ]]; then
+>>>>>>> 5d7e39f06bb7d464a79a98748eb43efdfa23f485
                 continue
             fi
             cur_ver_op_dir=${dir_name}/${BUILD_VER}
