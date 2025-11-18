@@ -824,7 +824,7 @@ index 10ffcdb2..3e199497 100644
  from torch import nn
  
  from torch.optim.optimizer import Optimizer
-+from torchrec.tensor_types import check
++from torchrec.tensor_types import check, MAX_MODULE_LOOP_TIMES
  
  
  def in_backward_optimizer_filter(
