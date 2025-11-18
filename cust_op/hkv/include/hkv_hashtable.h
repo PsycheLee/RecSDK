@@ -1023,8 +1023,6 @@ class HashTable : public HashTableBase<K, V, S> {
     host_mem_pool_ = std::make_unique<MemoryPool<HostAllocator<char>>>(
         options_.host_memory_pool, allocator_);
 
-    CHECK_ACL(aclrtSynchronizeDevice());
-
     initialized_ = true;
     NpuCheckError();
   }
