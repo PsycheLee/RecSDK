@@ -1,0 +1,19 @@
+[
+  {
+    "op": "DeviceTimestamp",
+    "language": "cpp",
+    "input_desc": [],
+    "output_desc": [
+      {
+        "name": "timestamp",
+        "param_type": "required",
+        "format": [
+          "ND"
+        ],
+        "type": [
+          "int64"
+        ]
+      }
+    ]
+  }
+]
