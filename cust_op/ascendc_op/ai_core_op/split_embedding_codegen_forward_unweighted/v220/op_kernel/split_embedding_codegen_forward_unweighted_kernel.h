@@ -203,7 +203,7 @@ public:
             Add(outLt, outLt, inputLt[i * alignMaxD], embedDim);
         }
 
-        if (poolMode == PoolingMode::MEAN) {
+        if (poolMode == static_cast<int64_t>(PoolingMode::MEAN)) {
             Muls<float>(outLt, outLt, meanLen, embedDim);
         }
         queIn.FreeTensor(inputLt);
@@ -319,7 +319,7 @@ public:
         if (indicesNumOneBlock >= MAX_INDICES_ONE_BLOCK) {
             indicesNumOneBlock = MAX_INDICES_ONE_BLOCK;
         }
-        if (poolMode == PoolingMode::NONE) {
+        if (poolMode == static_cast<int64_t>(PoolingMode::NONE)) {
             ComputeNoPooling();
         } else {
             ComputeWithPooling();
