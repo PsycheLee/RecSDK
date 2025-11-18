@@ -9,9 +9,8 @@
 #include <torch/library.h>
 #include "../common/pytorch_npu_helper.hpp"
 #include "../common/common_utils.h"
+#include "../asynchronous_complete_cumsum/asynchronous_complete_cumsum.h"
 
-// 使用 extern 声明外部函数
-extern at::Tensor asynchronous_complete_cumsum_npu(const at::Tensor &offset);
 using namespace at;
 using namespace std;
 
