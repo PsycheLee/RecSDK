@@ -230,7 +230,9 @@ private:
     __aicore__ inline void CopyOut(int64_t outOffset, int64_t embedDim)
     {
         auto outLt = queOut.DeQue<float>();
+        SetAtomicAdd<float>();
         CpLocal2Gm(outGT[outOffset], outLt, embedDim);
+        SetAtomicNone();
         queOut.FreeTensor(outLt);
     }
 
