@@ -18,6 +18,7 @@ from torchrec_embcache.distributed.sharding.embedding_sharder import (
 class TestSharderData:
     @staticmethod
     def get_valid_params():
+        dist.init_process_group("gloo", rank=1, world_size=2)
         pg = dist.new_group(backend="gloo")
         return SharderParams(
             cpu_device=torch.device("cpu"),
@@ -49,6 +50,7 @@ def test_validate_sharder_params_with_valid_inputs():
     ("npu_env", 123, r"npu_env must be ShardingEnv"),
 ])
 def test_validate_sharder_params_invalid_params(field_name, invalid_value, error_pattern):
+    dist.init_process_group("gloo", rank=1, world_size=2)
     pg = dist.new_group(backend="gloo")
     
     params_dict = {
