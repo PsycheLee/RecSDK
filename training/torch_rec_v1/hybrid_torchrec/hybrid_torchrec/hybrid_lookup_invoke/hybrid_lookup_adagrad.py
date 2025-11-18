@@ -155,6 +155,11 @@ def invoke(
         grad_accumulate_offsets=common_args.grad_accumulate_offsets,
         table_grad_accumulate_offsets=common_args.table_grad_accumulate_offsets,
     )
+    return result
+
+
+def _get_lr_param(common_args, optimizer_args):
+    return common_args.learning_rate if IS_TORCH_REC_120 else optimizer_args.learning_rate
 
 
 def invoke_grad_aggregation(
