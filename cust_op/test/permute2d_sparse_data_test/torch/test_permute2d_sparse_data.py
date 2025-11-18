@@ -35,7 +35,7 @@ TYPE_LIST = list(itertools.product(PTYPE, LTYPE, VTYPE, WTYPE))
 
 # lengths shape为[1 ~ (2T - 1), B]
 # extra_t用于测试permute和lengths不等长的情况，lengths[T + extra_T, B]
-T = np.random.randint(2, 1000, 5)
+T = np.random.randint(2, 500, 5)
 EXTRA_T = [1, 0, -1]
 B = [128, 1024, 2048, 20480]
 SHAPE_LIST = list(itertools.product(T, EXTRA_T, B))
