@@ -3,6 +3,7 @@
 
 import pytest
 import torch
+import os
 import torch.distributed as dist
 from unittest.mock import Mock
 
@@ -18,6 +19,8 @@ from torchrec_embcache.distributed.sharding.embedding_sharder import (
 class TestSharderData:
     @staticmethod
     def get_valid_params():
+        os.environ["MASTER_ADDR"] = "127.0.0.1"
+        os.environ["MASTER_PORT"] = "6000"
         dist.init_process_group("gloo", rank=1, world_size=2)
         pg = dist.new_group(backend="gloo")
         return SharderParams(
@@ -50,6 +53,8 @@ def test_validate_sharder_params_with_valid_inputs():
     ("npu_env", 123, r"npu_env must be ShardingEnv"),
 ])
 def test_validate_sharder_params_invalid_params(field_name, invalid_value, error_pattern):
+    os.environ["MASTER_ADDR"] = "127.0.0.1"
+    os.environ["MASTER_PORT"] = "60001"
     dist.init_process_group("gloo", rank=1, world_size=2)
     pg = dist.new_group(backend="gloo")
     
