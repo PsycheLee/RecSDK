@@ -54,7 +54,7 @@ def test_validate_sharder_params_with_valid_inputs():
 ])
 def test_validate_sharder_params_invalid_params(field_name, invalid_value, error_pattern):
     os.environ["MASTER_ADDR"] = "127.0.0.1"
-    os.environ["MASTER_PORT"] = "60001"
+    os.environ["MASTER_PORT"] = "6001"
     dist.init_process_group("gloo", rank=1, world_size=2)
     pg = dist.new_group(backend="gloo")
     
