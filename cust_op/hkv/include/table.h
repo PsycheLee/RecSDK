@@ -18,14 +18,16 @@
 #pragma once
 
 #include <cstring>
+#include <vector>
+#include "data_utils.h"
+#include "utils.h"
 
 namespace npu {
 namespace hkv {
 
 template <class K, class V, class S>
-void create_atomic_keys(Bucket<K, V, S>* __restrict buckets,
-                                   const size_t start, const size_t end,
-                                   const size_t bucket_max_size) {
+void create_atomic_keys(Bucket<K, V, S>* __restrict buckets, const size_t start,
+                        const size_t end, const size_t bucket_max_size) {
   // size_t tid = (blockIdx.x * blockDim.x) + threadIdx.x;
   // if (start + tid < end) {
   //   for (size_t i = 0; i < bucket_max_size; i++)
@@ -38,8 +40,8 @@ void create_atomic_keys(Bucket<K, V, S>* __restrict buckets,
 
 template <class K, class V, class S>
 void create_atomic_scores(Bucket<K, V, S>* __restrict buckets,
-                                     const size_t start, const size_t end,
-                                     const size_t bucket_max_size) {
+                          const size_t start, const size_t end,
+                          const size_t bucket_max_size) {
   // size_t tid = (blockIdx.x * blockDim.x) + threadIdx.x;
   // if (start + tid < end) {
   //   for (size_t i = 0; i < bucket_max_size; i++) {
@@ -51,17 +53,16 @@ void create_atomic_scores(Bucket<K, V, S>* __restrict buckets,
 
 template <class K, class V, class S>
 void allocate_bucket_vectors(Bucket<K, V, S>* __restrict buckets,
-                                        const size_t index, V* address) {
+                             const size_t index, V* address) {
   buckets[index].vectors = address;
 }
 
 template <class K, class V, class S>
 void allocate_bucket_others(Bucket<K, V, S>* __restrict buckets,
-                                       size_t total_size_per_bucket,
-                                       size_t num_of_buckets,
-                                       const int start_index, uint8_t* address,
-                                       const uint32_t reserve_size,
-                                       const size_t bucket_max_size) {
+                            size_t total_size_per_bucket, size_t num_of_buckets,
+                            const int start_index, uint8_t* address,
+                            const uint32_t reserve_size,
+                            const size_t bucket_max_size) {
   for (size_t step = 0; step < num_of_buckets; step++) {
     size_t index = start_index + step;
     buckets[index].digests_ = address;
@@ -152,7 +153,6 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
         // allocate_bucket_vectors<K, V, S>
         //     <<<1, 1>>>((*table)->buckets, index, address);
         ACLRT_LAUNCH_KERNEL(allocate_bucket_vectors_kernel)(1, 0, (*table)->buckets, index, address);
-        CHECK_ACL(aclrtSynchronizeDevice());
       } else {
         V* h_ptr =
             (*table)->slices[i] + j * (*table)->bucket_max_size * (*table)->dim;
