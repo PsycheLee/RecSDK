@@ -34,7 +34,7 @@ extern "C" __global__ __aicore__ void init_embedding_hash_table(GM_ADDR tableHan
     op.Process();
 }
 
-void init_embedding_hash_table_do(uint32_t blockDim, void *stream, uint8_t *d_tableHandle,void *sampledValues,void* workspace, InitEmbeddingHashTableTilingData *init_tiling)
+void init_embedding_hash_table_do(uint32_t block_dim, void *stream, uint8_t *d_tableHandle,void *sampledValues,void* workspace, InitEmbeddingHashTableTilingData *init_tiling)
 {
-  init_embedding_hash_table<<<blockDim, nullptr, stream>>>(d_tableHandle, sampledValues, workspace, init_tiling);
+  init_embedding_hash_table<<<block_dim, nullptr, stream>>>(d_tableHandle, sampledValues, workspace, init_tiling);
 }
