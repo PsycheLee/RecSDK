@@ -20,7 +20,7 @@ See the License for the specific language governing permissions and
 
 namespace LnMulKernel {
 struct VecTiling {
-    LayerNormTiling layernormTilingData;
+    LayerNormSeparateTiling layernormTilingData;
     float epsilon = 0;
 };
 
@@ -37,6 +37,7 @@ public:
         this->rLengthWithPadding = tiling_.rLength;
 
         arLength = aLength * rLength;
+        para_ = {aLength, rLength, rLengthWithPadding};
 
         inputXGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(inputXGm), arLength);
         gammGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gammGm), rLengthWithPadding);
@@ -85,8 +86,13 @@ private:
         AscendC::LocalTensor<float> meanLocal = outQueueMean.AllocTensor<float>();
         AscendC::LocalTensor<float> rstdLocal = outQueueRstd.AllocTensor<float>();
 
-        AscendC::LayerNorm<float, isReuseSource>(outputLocal, meanLocal, rstdLocal, inputXLocal, gammaLocal, betaLocal,
-                                                 (float)epsilon, tiling_);
+        static constexpr AscendC::LayerNormConfig config{
+            .isNoBeta = false,
+            .isNoGamma = false,
+            .isOnlyOutput = false
+        };
+        AscendC::LayerNorm<float, float, isReuseSource, config>(outputLocal, meanLocal, rstdLocal, inputXLocal,
+                                                                gammaLocal, betaLocal, (float)epsilon, para_, tiling_);
 
         outQueue.EnQue<float>(outputLocal);
         outQueueMean.EnQue<float>(meanLocal);
@@ -131,8 +137,9 @@ private:
     uint32_t rLength;
     uint32_t rLengthWithPadding;
     float epsilon;
-    LayerNormTiling tiling_;
+    LayerNormSeparateTiling tiling_;
     uint32_t arLength;
+    AscendC::LayerNormPara para_;
 };
 }
 
