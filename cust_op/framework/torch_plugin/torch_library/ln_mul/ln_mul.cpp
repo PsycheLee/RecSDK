@@ -19,7 +19,8 @@ using tensor_list = std::vector<at::Tensor>;
 using namespace at;
 
 // 为NPU设备注册前向实现
-at::Tensor ln_mul_impl_npu(const at::Tensor& x, const at::Tensor& gamma, const at::Tensor& beta)
+std::tuple<at::Tensor, at::Tensor, at::Tensor> ln_mul_impl_npu(const at::Tensor& x, const at::Tensor& gamma,
+                                                               const at::Tensor& beta)
 {
    check_tensor_non_empty(x, "x");
    check_tensor_non_empty(gamma, "gamma");
@@ -46,12 +47,13 @@ at::Tensor ln_mul_impl_npu(const at::Tensor& x, const at::Tensor& gamma, const a
 // 通过继承torch::autograd::Function类实现前向绑定
 class LnMul : public torch::autograd::Function<LnMul> {
 public:
-   static at::Tensor forward(AutogradContext* ctx, at::Tensor x, at::Tensor gamma, at::Tensor beta)
+   static std::tuple<at::Tensor, at::Tensor, at::Tensor> forward(AutogradContext* ctx, at::Tensor x, at::Tensor gamma,
+                                                                  at::Tensor beta)
    {
        at::AutoDispatchBelowADInplaceOrView guard;
        auto [y, mean, rstd] = ln_mul_impl_npu(x, gamma, beta);
        ctx->save_for_backward({x, gamma, beta, mean, rstd});
-       return {y, mean, rstd};
+       return std::make_tuple(y, mean, rstd);
    }
 };
 
