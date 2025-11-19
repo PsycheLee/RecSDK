@@ -132,7 +132,7 @@ private:
     uint32_t rLengthWithPadding;
     float epsilon;
     LayerNormTiling tiling_;
-    uint32_t = arLength;
+    uint32_t arLength;
 };
 }
 
