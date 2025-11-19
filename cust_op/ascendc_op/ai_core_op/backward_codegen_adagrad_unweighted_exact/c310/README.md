@@ -217,7 +217,6 @@ def backward_codegen_adam_unweighted_exact(grad_output,
 ```python3
 import numpy as np
 
-
 def backward_codegen_sgd_unweighted_exact(grad_output,
                                           dev_weights,
                                           weights_offsets,
