@@ -29,7 +29,7 @@ namespace BackwardCodegenUnweightedAdamExactUnique {
 constexpr int NUM_OUTPUTS = 3; // grad, momentum1, momentum2
 
 template <typename T>
-static __aicore__ inline void AdamCompute(__local_mem__ T* dstG, __local_mem__ T* dstM1, __local_mem__ T* dstM2,
+__aicore__ inline void AdamCompute(__local_mem__ T* dstG, __local_mem__ T* dstM1, __local_mem__ T* dstM2,
                                           __local_mem__ T* srcG, __local_mem__ T* srcM1, __local_mem__ T* srcM2,
                                           uint32_t calCount, uint16_t repeatCount, uint32_t oneRepeat,
                                           float eps, float beta1, float oneMinusBeta1, float beta2, float oneMinusBeta2,
