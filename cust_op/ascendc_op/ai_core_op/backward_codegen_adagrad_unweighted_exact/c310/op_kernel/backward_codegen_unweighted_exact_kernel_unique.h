@@ -37,7 +37,7 @@ struct ComputeUniqueArgs {
     int64_t m1Addr;
     int64_t m2Addr;
 };
-
+  
 struct DynamicArgs {
     int64_t weightsAddr;
     int64_t m1Addr;
@@ -69,9 +69,9 @@ public:
         uniqueInverse = args.uniqueInverse;
         uniqueHashSize = args.uniqueHashSize;
         indiceSizeCumsum = args.indiceSizeCumsum;
-
+        
         uniqueHashDim0 = tilingData.uniqueHashDim0;
-
+        
         uniqueHashSizeGT.SetGlobalBuffer((__gm__ int64_t*)uniqueHashSize, uniqueHashDim0);
         uniqueInverseGT.SetGlobalBuffer((__gm__ int64_t*)uniqueInverse, indicesDim0);
 
@@ -133,7 +133,7 @@ public:
         } else {
             DataCopy(outputLt, inputLt, args.embedDim);
         }
-
+    
         queOut.template EnQue(outputLt);
         LocalTensor<float> newOutLt = queOut.template DeQue<float>();
         SetAtomicAdd<float>();
