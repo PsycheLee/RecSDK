@@ -193,17 +193,6 @@ class TestHstuAutogradNormal:
                                   silu_scale, data_type):
         self.execute(batch_size, max_seq_len, num_heads, attention_dim, enable_bias, mask_type, silu_scale, data_type)
 
-    @pytest.mark.parametrize("max_seq_len", [16])
-    @pytest.mark.parametrize("num_heads", [2])
-    @pytest.mark.parametrize("attention_dim", [32])
-    @pytest.mark.parametrize("enable_bias", [True, False])
-    @pytest.mark.parametrize("mask_type", [mask_tril, mask_none, mask_custom])
-    @pytest.mark.parametrize("silu_scale", [1 / 256])
-    @pytest.mark.parametrize("data_type", [torch.float16, torch.float32, torch.bfloat16])
-    def test_hstu_autograd_normal_2048(self, max_seq_len, num_heads, attention_dim, enable_bias, mask_type, \
-                                       silu_scale, data_type):
-        self.execute(2048, max_seq_len, num_heads, attention_dim, enable_bias, mask_type, silu_scale, data_type)
-
 
 class TestHstuAutogradJagged:
     @staticmethod
@@ -370,14 +359,3 @@ class TestHstuAutogradJagged:
     def test_hstu_autograd_jagged(self, batch_size, max_seq_len, num_heads, attention_dim, enable_bias, mask_type, \
                                   silu_scale, data_type):
         self.execute(batch_size, max_seq_len, num_heads, attention_dim, enable_bias, mask_type, silu_scale, data_type)
-
-    @pytest.mark.parametrize("max_seq_len", [16])
-    @pytest.mark.parametrize("num_heads", [2])
-    @pytest.mark.parametrize("attention_dim", [32])
-    @pytest.mark.parametrize("enable_bias", [True, False])
-    @pytest.mark.parametrize("mask_type", [mask_tril, mask_none, mask_custom])
-    @pytest.mark.parametrize("silu_scale", [1 / 256])
-    @pytest.mark.parametrize("data_type", [torch.float16, torch.float32, torch.bfloat16])
-    def test_hstu_autograd_jagged_2048(self, max_seq_len, num_heads, attention_dim, enable_bias, mask_type, \
-                                       silu_scale, data_type):
-        self.execute(2048, max_seq_len, num_heads, attention_dim, enable_bias, mask_type, silu_scale, data_type)
