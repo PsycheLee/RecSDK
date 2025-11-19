@@ -23,7 +23,12 @@ export PATH=$parent_dir:$PATH
 
 
 VALID_AI_CORES=(
-    "ai_core-Ascend910_95"
+    "ai_core-Ascend910B1"
+    "ai_core-Ascend910B2"
+    "ai_core-Ascend910B3"
+    "ai_core-Ascend910B4"
+    "ai_core-Ascend910_93"
+    "ai_core-Ascend310P3"
 )
 
 validate_ai_core() {
@@ -36,26 +41,25 @@ validate_ai_core() {
     done
     echo "ai core must in : [${VALID_AI_CORES[*]}]" >&2
     exit 1
-    return 1
 }
 
-ai_core="ai_core-Ascend910_95"
+ai_core="ai_core-Ascend910B1"
 if [ "$#" -eq 1 ]; then
   ai_core="$1"
   validate_ai_core $ai_core
 fi
 
 # 利用msopgen生成可编译文件
-rm -rf ./layernorm_mul
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i layernorm_mul.json -f tf -c ${ai_core} -lan cpp -out ./layernorm_mul -m 0 -op LayerNormMul
-rm -rf layernorm_mul/op_kernel/*.h
-rm -rf layernorm_mul/op_kernel/*.cpp
-rm -rf layernorm_mul/op_host/*.h
-rm -rf layernorm_mul/op_host/*.cpp
-cp -rf op_kernel layernorm_mul/
-cp -rf op_host layernorm_mul/
+rm -rf ./ln_mul
+python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i ln_mul.json -f tf -c ${ai_core} -lan cpp -out ./ln_mul -m 0 -op LnMul
+rm -rf ln_mul/op_kernel/*.h
+rm -rf ln_mul/op_kernel/*.cpp
+rm -rf ln_mul/op_host/*.h
+rm -rf ln_mul/op_host/*.cpp
+cp -rf op_kernel ln_mul/
+cp -rf op_host ln_mul/
 
-cd layernorm_mul
+cd ln_mul
 
 # 判断当前目录下是否存在CMakePresets.json文件
 if [ ! -f "CMakePresets.json" ]; then
@@ -71,7 +75,7 @@ sed -i 's:"/usr/local/Ascend/latest":"/usr/local/Ascend/ascend-toolkit/latest":g
 # 修改vendor_name 防止覆盖之前vendor_name为customize的算子;
 # vendor_name需要和aclnn中的CMakeLists.txt中的CUST_PKG_PATH值同步，不同步aclnn会调用失败;
 # vendor_name字段值不能包含customize；包含会导致多算子部署场景CANN的vendors路径下config.ini文件内容截取错误
-sed -i 's:"customize":"layernorm_mul":g' CMakePresets.json
+sed -i 's:"customize":"ln_mul":g' CMakePresets.json
 
 line=`awk '/ENABLE_SOURCE_PACKAGE/{print NR}' CMakePresets.json`
 line=`expr ${line} + 2`

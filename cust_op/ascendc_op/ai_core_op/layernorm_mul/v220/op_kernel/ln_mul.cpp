@@ -13,22 +13,21 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
-#include "layernorm_mul.h"
+#include "ln_mul_kernel.h"
 
 #include "kernel_operator.h"
 
-extern "C" __global__ __aicore__ void layernorm_mul(GM_ADDR x, GM_ADDR u, GM_ADDR y, GM_ADDR workspace,
-                                                           GM_ADDR tiling)
+extern "C" __global__ __aicore__ void ln_mul(GM_ADDR x, GM_ADDR u, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling)
 {
     GET_TILING_DATA(tilingData, tiling);
 
-    LayerNormMul::Args args{x, u, y, workspace, tiling};
+    LnMul::Args args{x, u, y, workspace, tiling};
 
     if (TILING_KEY_IS(0)) {
-        LayerNormMul::LayerNormMulKernel<float> kernel(args);
+        LnMul::LnMulKernel<float> kernel(args);
         kernel.Compute();
     } else if (TILING_KEY_IS(1)) {
-        LayerNormMul::LayerNormMulKernel<half> kernel(args);
+        LnMul::LnMulKernel<half> kernel(args);
         kernel.Compute();
     }
 }

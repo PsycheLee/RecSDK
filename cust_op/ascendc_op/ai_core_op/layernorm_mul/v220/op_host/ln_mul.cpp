@@ -13,7 +13,7 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
-#include "layernorm_mul_tiling.h"
+#include "ln_mul_tiling.h"
 #include "register/op_def_registry.h"
 #include "tiling/platform/platform_ascendc.h"
 #include "ops_log.h"
@@ -24,7 +24,7 @@ constexpr int MAX_HIDDEN = 40960;
 
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
-    LayerNormMulTilingData tiling;
+    LnMulTilingData tiling;
 
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
     OPS_LOG_E_IF_NULL("xShape", context->GetInputShape(0), return ge::GRAPH_FAILED);

@@ -21,7 +21,7 @@ See the License for the specific language governing permissions and
 
 namespace optiling {
 
-BEGIN_TILING_DATA_DEF(LayerNormMulTilingData)
+BEGIN_TILING_DATA_DEF(LnMulTilingData)
 TILING_DATA_FIELD_DEF(uint32_t, A);              // token 数
 TILING_DATA_FIELD_DEF(uint32_t, R);              // hidden 大小
 TILING_DATA_FIELD_DEF(uint32_t, Rp);             // 对齐后 hidden
@@ -30,6 +30,6 @@ TILING_DATA_FIELD_DEF(uint32_t, rowsPerCore);    // 每核行数
 TILING_DATA_FIELD_DEF(uint32_t, tmpBufSize);     // UB 临时空间（字节）
 END_TILING_DATA_DEF;
 
-REGISTER_TILING_DATA_CLASS(LayerNormMul, LayerNormMulTilingData)
+REGISTER_TILING_DATA_CLASS(LnMul, LnMulTilingData)
 
 #endif  // MXREC_LAYERNORM_MUL_TILING_H
