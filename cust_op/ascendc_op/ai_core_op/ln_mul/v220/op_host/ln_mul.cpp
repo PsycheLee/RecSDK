@@ -25,7 +25,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     LnMulTilingData tiling;
     const gert::StorageShape *x1_shape = context->GetInputShape(0);
     const gert::Shape shape = x1_shape->GetStorageShape();
-    // aLength , rLength, rLengthWithPadding
+    // aLength, rLength, rLengthWithPadding
     ComputeTiling(shape[0], shape[1], shape[1], tiling);
 
     context->SetBlockDim(BLOCK_DIM);

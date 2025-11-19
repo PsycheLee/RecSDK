@@ -28,31 +28,30 @@ template <bool isReuseSource = false> class KernelLayernorm {
 public:
     __aicore__ inline KernelLayernorm() {}
     __aicore__ inline void Init(GM_ADDR inputXGm, GM_ADDR gammGm, GM_ADDR betaGm, GM_ADDR outputGm,
-                                GM_ADDR outputMeanGm, GM_ADDR outputVarianceGm, VecTiling tilingData)
+                                GM_ADDR outputMeanGm, GM_ADDR outputRstdGm, VecTiling tilingData)
     {
         this->epsilon = tilingData.epsilon;
         tiling_ = tilingData.layernormTilingData;
-        this->bLength = tiling_.bLength;
-        this->sLength = tiling_.sLength;
-        this->hLength = tiling_.hLength;
+        this->aLength = tiling_.aLength;
+        this->rLength = tiling_.rLength;
+        this->rLengthWithPadding = tiling_.rLength;
 
-        bshLength = bLength * sLength * hLength;
-        bsLength = bLength * sLength;
+        arLength = aLength * rLength;
 
-        inputXGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(inputXGm), bshLength);
-        gammGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gammGm), hLength);
-        betaGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(betaGm), hLength);
+        inputXGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(inputXGm), arLength);
+        gammGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gammGm), rLengthWithPadding);
+        betaGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(betaGm), rLengthWithPadding);
 
-        outputGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputGm), bshLength);
-        outputMeanGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputMeanGm), bsLength);
-        outputVarianceGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputVarianceGm), bsLength);
+        outputGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputGm), arLength);
+        outputMeanGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputMeanGm), aLength);
+        outputRstdGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputRstdGm), aLength);
 
-        pipe.InitBuffer(inQueueX, 1, sizeof(float) * bshLength);
-        pipe.InitBuffer(inQueueGamma, 1, sizeof(float) * hLength);
-        pipe.InitBuffer(inQueueBeta, 1, sizeof(float) * hLength);
-        pipe.InitBuffer(outQueue, 1, sizeof(float) * bshLength);
-        pipe.InitBuffer(outQueueMean, 1, sizeof(float) * bsLength);
-        pipe.InitBuffer(outQueueVariance, 1, sizeof(float) * bsLength);
+        pipe.InitBuffer(inQueueX, 1, sizeof(float) * arLength);
+        pipe.InitBuffer(inQueueGamma, 1, sizeof(float) * rLengthWithPadding);
+        pipe.InitBuffer(inQueueBeta, 1, sizeof(float) * rLengthWithPadding);
+        pipe.InitBuffer(outQueue, 1, sizeof(float) * arLength);
+        pipe.InitBuffer(outQueueMean, 1, sizeof(float) * aLength);
+        pipe.InitBuffer(outQueueRstd, 1, sizeof(float) * aLength);
     }
     __aicore__ inline void Process()
     {
@@ -68,9 +67,9 @@ private:
         AscendC::LocalTensor<float> gammaLocal = inQueueGamma.AllocTensor<float>();
         AscendC::LocalTensor<float> betaLocal = inQueueBeta.AllocTensor<float>();
 
-        AscendC::DataCopy(inputXLocal, inputXGlobal, bshLength);
-        AscendC::DataCopy(gammaLocal, gammGlobal, hLength);
-        AscendC::DataCopy(betaLocal, betaGlobal, hLength);
+        AscendC::DataCopy(inputXLocal, inputXGlobal, arLength);
+        AscendC::DataCopy(gammaLocal, gammGlobal, rLengthWithPadding);
+        AscendC::DataCopy(betaLocal, betaGlobal, rLengthWithPadding);
 
         inQueueX.EnQue(inputXLocal);
         inQueueGamma.EnQue(gammaLocal);
@@ -84,14 +83,14 @@ private:
 
         AscendC::LocalTensor<float> outputLocal = outQueue.AllocTensor<float>();
         AscendC::LocalTensor<float> meanLocal = outQueueMean.AllocTensor<float>();
-        AscendC::LocalTensor<float> varianceLocal = outQueueVariance.AllocTensor<float>();
+        AscendC::LocalTensor<float> rstdLocal = outQueueRstd.AllocTensor<float>();
 
-        AscendC::LayerNorm<float, isReuseSource>(outputLocal, meanLocal, varianceLocal, inputXLocal, gammaLocal, betaLocal,
+        AscendC::LayerNorm<float, isReuseSource>(outputLocal, meanLocal, rstdLocal, inputXLocal, gammaLocal, betaLocal,
                                                  (float)epsilon, tiling_);
 
         outQueue.EnQue<float>(outputLocal);
         outQueueMean.EnQue<float>(meanLocal);
-        outQueueVariance.EnQue<float>(varianceLocal);
+        outQueueRstd.EnQue<float>(rstdLocal);
 
         inQueueX.FreeTensor(inputXLocal);
         inQueueGamma.FreeTensor(gammaLocal);
@@ -101,15 +100,15 @@ private:
     {
         AscendC::LocalTensor<float> outputLocal = outQueue.DeQue<float>();
         AscendC::LocalTensor<float> meanLocal = outQueueMean.DeQue<float>();
-        AscendC::LocalTensor<float> varianceLocal = outQueueVariance.DeQue<float>();
+        AscendC::LocalTensor<float> rstdLocal = outQueueRstd.DeQue<float>();
 
-        AscendC::DataCopy(outputGlobal, outputLocal, bshLength);
-        AscendC::DataCopy(outputMeanGlobal, meanLocal, bsLength);
-        AscendC::DataCopy(outputVarianceGlobal, varianceLocal, bsLength);
+        AscendC::DataCopy(outputGlobal, outputLocal, arLength);
+        AscendC::DataCopy(outputMeanGlobal, meanLocal, aLength);
+        AscendC::DataCopy(outputRstdGlobal, rstdLocal, aLength);
 
         outQueue.FreeTensor(outputLocal);
         outQueueMean.FreeTensor(meanLocal);
-        outQueueVariance.FreeTensor(varianceLocal);
+        outQueueRstd.FreeTensor(rstdLocal);
     }
 
 private:
@@ -118,7 +117,7 @@ private:
     AscendC::GlobalTensor<float> betaGlobal;
     AscendC::GlobalTensor<float> outputGlobal;
     AscendC::GlobalTensor<float> outputMeanGlobal;
-    AscendC::GlobalTensor<float> outputVarianceGlobal;
+    AscendC::GlobalTensor<float> outputRstdGlobal;
 
     AscendC::TPipe pipe;
     AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueX;
@@ -126,16 +125,14 @@ private:
     AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueBeta;
     AscendC::TQue<AscendC::TPosition::VECOUT, 1> outQueue;
     AscendC::TQue<AscendC::TPosition::VECOUT, 1> outQueueMean;
-    AscendC::TQue<AscendC::TPosition::VECOUT, 1> outQueueVariance;
+    AscendC::TQue<AscendC::TPosition::VECOUT, 1> outQueueRstd;
 
-    uint32_t bLength;
-    uint32_t sLength;
-    uint32_t hLength;
+    uint32_t aLength;
+    uint32_t rLength;
+    uint32_t rLengthWithPadding;
     float epsilon;
     LayerNormTiling tiling_;
-
-    uint32_t bshLength;
-    uint32_t bsLength;
+    uint32_t = arLength;
 };
 }
 
