@@ -78,7 +78,6 @@ public:
         offsetsGT.SetGlobalBuffer((__gm__ int64_t*)offsets, offsetsDim0);
         dOffsetsGT.SetGlobalBuffer((__gm__ int32_t*)dOffsets, dOffsetsDim0);
 
-        // len(uniqueId) = uniqueHash[-1]
         uniqueIdDim0 = uniqueHashSizeGT.GetValue(uniqueHashDim0 - 1);
         uniqueIdGT.SetGlobalBuffer((__gm__ int64_t*)uniqueId, uniqueIdDim0);
 
