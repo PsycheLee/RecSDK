@@ -26,12 +26,19 @@ namespace optiling {
 
 constexpr int DATA_TYPE_FLOAT32 = 0;
 constexpr int DATA_TYPE_INT64 = 1;
+
 constexpr size_t MAX_BLOCKS = 65535;
 constexpr int64_t BagsPerBlock = 1;
 constexpr int64_t BagsPerBlock0 = 2;
 constexpr int64_t BagsPerBlock1 = 4;
 constexpr int64_t BagsPerBlock2 = 8;
 constexpr int64_t BagsPerBlock3 = 16;
+
+constexpr int64_t EMBED_DIM_8 = 8;
+constexpr int64_t EMBED_DIM_16 = 16;
+constexpr int64_t THREADS_PER_EMBED_DIM_8 = 1;
+constexpr int64_t THREADS_PER_EMBED_DIM_16 = 2;
+constexpr int64_t WARP_SIZE = 32;
 
 constexpr int RESERVER_UB_SIZE = 20 * 1024;
 constexpr int UB_ALIGN = 32;
@@ -74,7 +81,7 @@ static ge::graphStatus ShapeTilingFunc(gert::TilingContext* context,
     if (ShapeTilingCheckFunc(context) != ge::GRAPH_SUCCESS) {
         return ge::GRAPH_FAILED;
     }
-
+  
     int64_t devWeightsDim0 = context->GetInputShape(DEV_WEIGHTS_INDEX)->GetStorageShape().GetDim(0);
     int64_t weightsOffsetsDim0 = context->GetInputShape(WEIGHTS_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
     int64_t dOffsetsDim0 = context->GetInputShape(D_OFFSETS_INDEX)->GetStorageShape().GetDim(0);
@@ -132,7 +139,7 @@ static ge::graphStatus ShapeTilingFunc(gert::TilingContext* context,
     int64_t bytesOfDataType = sizeof(float);
     int64_t offsetDataType = DATA_TYPE_INT64;
     int64_t maxD = *attrs->GetInt(MAX_D_INDEX);
-
+    
     tilingData.set_maxD(maxD);
     tilingData.set_poolMode(poolMode);
     tilingData.set_devWeightsDim0(devWeightsDim0);
@@ -168,9 +175,9 @@ static void CalculateSimtBlockConfig(bool isNoBagMode, int64_t maxD, size_t thre
 
     if (!isNoBagMode) {
         // 非 NOBAG 模式
-        int64_t threadsPerBag = (maxD == 8) ? 32 : 32 * 2;
+        int64_t threadsPerBag = (maxD == EMBED_DIM_8) ? WARP_SIZE : (WARP_SIZE * THREADS_PER_EMBED_DIM_16);
 
-        if (maxD == 8) {
+        if (maxD == EMBED_DIM_8) {
             if (threshold < BagsPerBlock0) {
                 blockNum = (bagNum + BagsPerBlock0 - 1) / BagsPerBlock0;
                 simtBlockDim = threadsPerBag * BagsPerBlock0;
@@ -198,10 +205,10 @@ static void CalculateSimtBlockConfig(bool isNoBagMode, int64_t maxD, size_t thre
         }
     } else {
         // NOBAG 模式
-        int64_t threadsPerIndice = (maxD == 8) ? 1 : 2;
-        int64_t multiplier = (maxD == 8) ? 64 : 32;
+        int64_t threadsPerIndice = (maxD == EMBED_DIM_8) ? THREADS_PER_EMBED_DIM_8 : THREADS_PER_EMBED_DIM_16;
+        int64_t multiplier = (maxD == EMBED_DIM_8) ? (WARP_SIZE * THREADS_PER_EMBED_DIM_16) : WARP_SIZE;
 
-        if (maxD == 8) {
+        if (maxD == EMBED_DIM_8) {
             if (threshold < BagsPerBlock) {
                 simtBlockDim = threadsPerIndice * multiplier * BagsPerBlock;
             } else if (threshold < BagsPerBlock0) {
@@ -256,8 +263,8 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int64_t poolMode = tiling.get_poolMode();
     int64_t maxD = tiling.get_maxD();
 
-    bool unEven = (maxD == 16 && indicesDim0 <= bagNum && poolMode != POOL_MODE_NOBAG);
-    bool useSimt = (maxD <= 16 && !unEven);
+    bool unEven = (maxD == EMBED_DIM_16 && indicesDim0 <= bagNum && poolMode != POOL_MODE_NOBAG);
+    bool useSimt = (maxD <= EMBED_DIM_16 && !unEven);
     bool isNoBagMode = (tiling.get_poolMode() == POOL_MODE_NOBAG);
 
     if (useSimt) {
