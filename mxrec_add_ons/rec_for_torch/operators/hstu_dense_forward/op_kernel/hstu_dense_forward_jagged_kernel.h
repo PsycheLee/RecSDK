@@ -199,6 +199,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType>::ComputeAllBlo
                 taskinfo.qSeqId,
                 static_cast<uint32_t> (kSeqId),
                 taskinfo.actualSeqLen,
+                taskinfo.actualSeqLenK,
                 this->blockHeight,
                 taskinfo.numContext,
                 taskinfo.numTarget,
@@ -434,8 +435,8 @@ template <typename qType, typename oType>
 __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType>::PreInit(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
-    seqOffsetsQGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetQ), this->batchSize + 1);
-    seqOffsetsKGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetK), this->batchSize + 1);
+    seqOffsetsQGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetQ), this->xDim0 + 1);
+    seqOffsetsKGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetK), this->xDim0 + 1);
     auto validBatchSize = GetBatchSizeFromJaggedOffset(seqOffsetsQGt, this->xDim0 + 1);
     ASCENDC_ASSERT((validBatchSize > 0 && validBatchSize <= MAX_BATCH_SIZE), "batchSize exceed limit of (0, 20480]\n");
 
@@ -450,10 +451,14 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType>::PreInit(
     numContextGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->numContext), this->batchSize);
     numTargetGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->numTarget), this->batchSize);
 
+    bool fastMode = false;
+    if (this->maxSeqLenK <= BLOCK_M && this->maxSeqLenQ * this->maxSeqLenK <= BLOCK_MN) {
+        fastMode = true;
+    }
     int blocks[2] = {0}; // start block id, end block id
     auto taskAssigner =
         BlockTaskAssign(this->maskType, coreNum, this->blockHeight, this->batchSize, this->headNum,
-                        this->targetGroupSize, seqOffsetsQGt, seqOffsetsKGt, numContextGt, numTargetGt);
+                        this->targetGroupSize, seqOffsetsQGt, seqOffsetsKGt, numContextGt, numTargetGt, fastMode);
     taskAssigner.Compute(blocks, blockId);
 
     this->sBlkId = blocks[0];

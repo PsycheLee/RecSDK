@@ -54,6 +54,7 @@ at::Tensor hstu_dense_forward_impl_npu(
 
     const char *layout = "normal";
     const int64_t isDeltaQK = 0;
+    double realAlpha = 1.0;
     EXEC_NPU_CMD(aclnnHstuDenseForward,
                  denseQ,
                  denseK,
@@ -76,6 +77,7 @@ at::Tensor hstu_dense_forward_impl_npu(
                  layout,
                  _acTargetGroupSize,
                  isDeltaQK,
+                 realAlpha,
                  attnOutput);
     return attnOutput;
 }
@@ -130,6 +132,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
     auto _denseNumContext = at::Tensor();
     auto _denseNumTarget = at::Tensor();
     auto _acTargetGroupSize = int();
+    double realAlpha = 1.0;
 
     const char *layout = "normal";
     EXEC_NPU_CMD(aclnnHstuDenseBackward,
@@ -147,6 +150,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
                  maxSeqLen,
                  realSiluScale,
                  _acTargetGroupSize,
+                 realAlpha,
                  qGradOutput,
                  kGradOutput,
                  vGradOutput,

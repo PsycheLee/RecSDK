@@ -380,10 +380,6 @@ at::Tensor split_embedding_backward_codegen_adam_unweighted_exact_npu_grad_aggre
     std::vector<torch::Tensor> reshaped_tensors;
     Tensor unique_offset_slice = unique_offsets * t_max_D;
 
-//    for (size_t i = 0; i < grad_accumulate.size(); ++i) {
-//        auto pre_grad_ptr = grad_accumulate[i].data_ptr();
-//        at::Tensor cpu_tensor = grad_accumulate[i].cpu().contiguous();
-//    }
     for (size_t i = 0; i < grad_accumulate.size(); ++i) {
         auto slice_size = unique_offset_slice[i+1].item<int64_t>() -
                           unique_offset_slice[i].item<int64_t>() +

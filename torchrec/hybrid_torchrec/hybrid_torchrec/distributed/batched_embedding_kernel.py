@@ -315,7 +315,6 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
 
         if not self.iter.is_cpu:
             self.iter = self.iter.cpu()
-        self.iter[0] += 1
 
         momentum2 = invokers.lookup_args.Momentum(
             dev=self.momentum2_dev,
@@ -334,10 +333,14 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             grad_accumulate = self.grad_accum.get_buffer()
             grad_accumulate_offsets = self.grad_accum.total_index_size_pre
             use_optimize = False
+            if self.grad_accum.current_accumulate_step == self.accumulate_step:
+                self.iter[0] += 1
         else:
             grad_accumulate = [torch.tensor([0]).to('npu')]
             grad_accumulate_offsets = torch.tensor([0])
             use_optimize = True
+            if self.training:
+                self.iter[0] += 1
 
         common_args = invokers.lookup_args.HybridCommonArgs(
             placeholder_autograd_tensor=self.placeholder_autograd_tensor,
