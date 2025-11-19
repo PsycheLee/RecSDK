@@ -1,6 +1,6 @@
 [
   {
-    "op": "LayerNormMul",
+    "op": "LnMul",
     "language": "cpp",
     "input_desc": [
       {

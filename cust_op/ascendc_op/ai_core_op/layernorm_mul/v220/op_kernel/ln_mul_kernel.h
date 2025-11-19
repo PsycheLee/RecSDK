@@ -21,7 +21,7 @@ See the License for the specific language governing permissions and
 
 using namespace AscendC;
 
-namespace LayerNormMul {
+namespace LnMul {
 
 constexpr int USE_QUEUE_NUM = 3;
 constexpr int DATA_ALIGN_BYTES = 32;
@@ -42,9 +42,9 @@ struct Args {
 };
 
 template <typename T>
-class LayerNormMulKernel {
+class LnMulKernel {
 public:
-    __aicore__ inline LayerNormMulKernel(const Args& args)
+    __aicore__ inline LnMulKernel(const Args& args)
     {
         GET_TILING_DATA(tilingData, args.tiling);
 
@@ -160,7 +160,7 @@ private:
         LocalTensor<float> mean, rstd;
         const LayerNormPara para{1, R, Rp};
         static constexpr LayerNormConfig LN_CONFIG{
-            .isNoGamma = true, .isNoBeta = true, .isOnlyOutput = false};
+            .isNoBeta = true, .isNoGamma = true, .isOnlyOutput = false};
         LayerNorm<float, T, false, LN_CONFIG>(
             zLocal, mean, rstd, xLocal,
             nullptr, nullptr,        // 无 gamma/beta
@@ -202,6 +202,6 @@ private:
     LayerNormSeparateTiling lnTiling;
 };
 
-}  // namespace LayerNormMul
+}  // namespace LnMul
 
 #endif  // MXREC_LAYERNORM_MUL_H
