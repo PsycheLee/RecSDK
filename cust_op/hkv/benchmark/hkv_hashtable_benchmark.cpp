@@ -497,6 +497,20 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
         NPU_CHECK(aclrtSynchronizeStream(stream));
         break;
       }
+      case API_Select::find_and_update: {
+        V** d_vectors_ptr = nullptr;
+        bool* d_found = nullptr;
+        NPU_CHECK(aclrtMalloc((void**)&d_vectors_ptr, key_num_per_op_warmup * sizeof(V*),
+                              ACL_MEM_MALLOC_HUGE_FIRST));
+        NPU_CHECK(aclrtMalloc((void**)&d_found, key_num_per_op_warmup * sizeof(bool),
+                              ACL_MEM_MALLOC_HUGE_FIRST));
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        table->find_and_update(key_num_per_op_warmup, d_keys, d_vectors_ptr, d_found, d_scores, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        NPU_CHECK(aclrtFree(d_vectors_ptr));
+        NPU_CHECK(aclrtFree(d_found));
+        break;
+      }
       default: {
         std::cout << "[Unsupport API]\n";
       }
@@ -634,6 +648,25 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
       timer.end();
       break;
     }
+    case API_Select::find_and_update: {
+      V** d_vectors_ptr = nullptr;
+      bool* d_found = nullptr;
+      NPU_CHECK(aclrtMalloc((void**)&d_vectors_ptr, key_num_per_op * sizeof(V*),
+                            ACL_MEM_MALLOC_HUGE_FIRST));
+      NPU_CHECK(aclrtMalloc((void**)&d_found, key_num_per_op * sizeof(bool),
+                            ACL_MEM_MALLOC_HUGE_FIRST));
+      // benchmark::array2ptr(d_vectors_ptr, d_vectors, dim, key_num_per_op, stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.start();
+      table->find_and_update(key_num_per_op, d_keys, d_vectors_ptr, d_found, d_scores, stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      // benchmark::read_from_ptr(d_vectors_ptr, d_vectors, dim, key_num_per_op, stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      NPU_CHECK(aclrtFree(d_vectors_ptr));
+      NPU_CHECK(aclrtFree(d_found));
+      break;
+    }
     default: {
       std::cout << "[Unsupport API]\n";
     }
@@ -708,7 +741,8 @@ void print_title_b() {
        << "|    \u03BB "
        << "| export_batch "
        << "| export_batch_if "
-       << "|  contains ";
+       << "|  contains "
+       << "| find_and_update ";
   cout << "|\n";
 
   //<< "| load_factor "
@@ -718,7 +752,9 @@ void print_title_b() {
        //<< "| export_batch_if "
        << "|----------------:"
        //<< "|  contains "
-       << "|----------:";
+       << "|----------:"
+       //<< "| find_and_update "
+       << "|----------------:";
   cout << "|\n";
 }
 
@@ -935,6 +971,10 @@ void test_main(std::vector<API_Select>& apis, const size_t dim,
           std::cout << rep(4);
           break;
         }
+        case API_Select::find_and_update: {
+          std::cout << rep(8);
+          break;
+        }
         default: {
           std::cout << "[Unsupport API]";
         }
@@ -982,7 +1022,7 @@ void benchmark_hkv_hashtable(uint32_t blockDim) {
     {
       std::vector<API_Select> apis_a{API_Select::find_or_insert};
 
-      std::vector<API_Select> apis_b{API_Select::export_batch};
+      std::vector<API_Select> apis_b{API_Select::export_batch, API_Select::find_and_update};
       test_mode = Test_Mode::pure_hbm;
 
       cout << "### On pure HBM mode: " << endl;
@@ -990,8 +1030,8 @@ void benchmark_hkv_hashtable(uint32_t blockDim) {
       print_title_a();
       test_main(apis_a, 8, 128 * 1024 * 1024UL, key_num_per_op, 4);
 
-      // print_title_b();
-      // test_main(apis_b, 8, 128 * 1024 * 1024UL, key_num_per_op, 4);
+      print_title_b();
+      test_main(apis_b, 8, 128 * 1024 * 1024UL, key_num_per_op, 4);
 
       // print_configuration(32, 128 * 1024 * 1024UL, 16);
       // print_title_a();
