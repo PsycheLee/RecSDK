@@ -85,7 +85,7 @@ function compile_ops_v220() {
                 echo "Skipping $dir_name"
                 continue
             fi
-            if [[ "$dir_name" == "cmake" || "$dir_name" == "common" ]]; then
+            if [[ "$dir_name" == "cmake" || "$dir_name" == "common" || "$dir_name" == "backward_codegen_adagrad_unweighted_exact" ]]; then
                 continue
             fi
             cur_ver_op_dir=${dir_name}/${BUILD_VER}
