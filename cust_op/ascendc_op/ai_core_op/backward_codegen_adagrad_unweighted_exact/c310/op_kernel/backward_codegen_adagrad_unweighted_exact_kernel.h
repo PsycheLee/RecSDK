@@ -27,10 +27,10 @@ using namespace BackwardCodegenUnweightedExact;
 namespace BackwardCodegenAdagradUnweightedExact {
 
 template <typename T>
-static __aicore__ inline void AdagradCompute(__local_mem__ T* dstGrad, __local_mem__ T* dstMoment,
-                                            __local_mem__ T* srcGrad, __local_mem__ T* srcMoment,
-                                             uint32_t calCount, uint16_t repeatCount, uint32_t oneRepeat,
-                                            float eps, float learning_rate)
+__aicore__ inline void AdagradCompute(__local_mem__ T* dstGrad, __local_mem__ T* dstMoment,
+                                      __local_mem__ T* srcGrad, __local_mem__ T* srcMoment,
+                                      uint32_t calCount, uint16_t repeatCount, uint32_t oneRepeat,
+                                      float eps, float learning_rate)
 {
     AscendC::MicroAPI::RegTensor<T> dstVregG;
     AscendC::MicroAPI::RegTensor<T> dstVregM;
@@ -55,8 +55,8 @@ static __aicore__ inline void AdagradCompute(__local_mem__ T* dstGrad, __local_m
         AscendC::MicroAPI::Muls(dstVregG, dstVregG, -1, mask);
         AscendC::MicroAPI::Mul(dstVregM, srcVregG, srcVregG, mask);
 
-        AscendC::MicroAPI::DataCopy(dstGrad + i * oneRepeat, dstVregG , mask);
-        AscendC::MicroAPI::DataCopy(dstMoment + i * oneRepeat, dstVregM , mask);
+        AscendC::MicroAPI::DataCopy(dstGrad + i * oneRepeat, dstVregG, mask);
+        AscendC::MicroAPI::DataCopy(dstMoment + i * oneRepeat, dstVregM, mask);
     }
 }
 
@@ -162,11 +162,13 @@ public:
                     constexpr uint32_t oneRepeat = vecLen / static_cast<uint32_t>(sizeof(float));
                     uint16_t repeatCount = (theArgs.embedDim + oneRepeat - 1) / oneRepeat;
 
-                    VF_CALL<AdagradCompute<float>>(dstGrad, dstMoment, srcGrad, srcMoment, theArgs.embedDim, repeatCount, oneRepeat, eps, learning_rate);
+                    VF_CALL<AdagradCompute<float>>(dstGrad, dstMoment, srcGrad, srcMoment, theArgs.embedDim,
+                                                   repeatCount, oneRepeat, eps, learning_rate);
                 } else {
                     Mul<float>(outLt[thisGradIndex], newInputLt[thisGradIndex], newInputLt[thisGradIndex],
                                theArgs.embedDim);
-                    Add<float>(outLt[thisGradIndex], newInputLt[thisMomentIndex], outLt[thisGradIndex], theArgs.embedDim);
+                    Add<float>(outLt[thisGradIndex], newInputLt[thisMomentIndex], outLt[thisGradIndex],
+                               theArgs.embedDim);
 
                     Sqrt<float>(outLt[thisGradIndex], outLt[thisGradIndex], theArgs.embedDim);
                     Adds<float>(outLt[thisGradIndex], outLt[thisGradIndex], eps, theArgs.embedDim);
