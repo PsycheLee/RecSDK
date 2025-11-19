@@ -36,7 +36,8 @@ template <typename K = uint64_t, typename V = float, typename S = uint64_t,
 __simt_vf__ __aicore__
 LAUNCH_BOUND(BLOCK_SIZE) inline void tlp_lookup_ptr_kernel_with_filter_vf(
     GM_ADDR buckets_gm, uint64_t buckets_num, uint32_t bucket_capacity, uint32_t dim, GM_ADDR keys_gm,
-    GM_ADDR value_ptrs_gm, GM_ADDR scores, GM_ADDR founds_gm, uint64_t n, bool update_score, uint64_t global_epoch, uint32_t blockIdx) {
+    GM_ADDR value_ptrs_gm, GM_ADDR scores_gm, GM_ADDR founds_gm, uint64_t n, bool update_score,
+    uint64_t global_epoch, int64_t system_cycle,uint32_t blockIdx) {
   using BUCKET = Bucket<K, V, S>;
   uint32_t tx = threadIdx.x;
   uint32_t kv_idx = blockIdx * blockDim.x + tx;
@@ -50,6 +51,7 @@ LAUNCH_BOUND(BLOCK_SIZE) inline void tlp_lookup_ptr_kernel_with_filter_vf(
   __gm__ Bucket<K, V, S>* __restrict__ buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
   __gm__ const K* __restrict__ keys = (__gm__ const K*)keys_gm;
   __gm__ V* __gm__* __restrict__ value_ptrs = (__gm__ V * __gm__*)value_ptrs_gm;
+  __gm__ S* __gm__* __restrict__ scores = (__gm__ S * __gm__*)scores_gm;
   __gm__ bool* __restrict__ founds = (__gm__ bool*)founds_gm;
 
   K key = keys[kv_idx];
@@ -63,6 +65,7 @@ LAUNCH_BOUND(BLOCK_SIZE) inline void tlp_lookup_ptr_kernel_with_filter_vf(
   __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
   __gm__ K* bucket_keys_ptr = (bucket->keys_ + 0);
   __gm__ V* bucket_values_ptr = bucket->vectors;
+  __gm__ S* bucket_scores_ptr = bucket->scores;
 
   // 查找并更新逻辑（简化版）
   bool found = false;
@@ -84,6 +87,10 @@ LAUNCH_BOUND(BLOCK_SIZE) inline void tlp_lookup_ptr_kernel_with_filter_vf(
   // 设置输出
   if (found) {
     value_ptrs[kv_idx] = bucket_values_ptr + target_pos * dim;
+    bucket_scores_ptr[target_pos] = system_cycle;
+    if (scores) {
+      scores[kv_idx] = system_cycle;
+    }
   } else {
     value_ptrs[kv_idx] = nullptr;
   }
