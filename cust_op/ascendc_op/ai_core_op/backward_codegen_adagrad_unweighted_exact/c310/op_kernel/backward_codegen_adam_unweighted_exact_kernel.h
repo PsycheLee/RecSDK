@@ -32,10 +32,11 @@ constexpr int MOMENTUM1_OFFSET_IDX = 1;
 constexpr int MOMENTUM2_OFFSET_IDX = 2;
 
 template <typename T>
-static __aicore__ inline void AdamCompute(__local_mem__ T* dstG, __local_mem__ T* dstM1, __local_mem__ T* dstM2,
-                                             __local_mem__ T* srcG, __local_mem__ T* srcM1, __local_mem__ T* srcM2,
-                                             uint32_t calCount, uint16_t repeatCount, uint32_t oneRepeat,
-                                             float eps, float beta1, float oneMinusBeta1, float beta2, float oneMinusBeta2, float stepSize)
+__aicore__ inline void AdamCompute(__local_mem__ T* dstG, __local_mem__ T* dstM1, __local_mem__ T* dstM2,
+                                   __local_mem__ T* srcG, __local_mem__ T* srcM1, __local_mem__ T* srcM2,
+                                   uint32_t calCount, uint16_t repeatCount, uint32_t oneRepeat,
+                                   float eps, float beta1, float oneMinusBeta1, float beta2, float oneMinusBeta2,
+                                   float stepSize)
 {
     AscendC::MicroAPI::RegTensor<T> dstVregG;
     AscendC::MicroAPI::RegTensor<T> dstVregM1;
@@ -65,12 +66,12 @@ static __aicore__ inline void AdamCompute(__local_mem__ T* dstG, __local_mem__ T
         AscendC::MicroAPI::Div(dstVregG, dstVregM1, srcVregM2, mask);
         AscendC::MicroAPI::Muls(dstVregG, dstVregG, stepSize, mask);
 
-        AscendC::MicroAPI::DataCopy(dstG + i * oneRepeat, dstVregG , mask);
-        AscendC::MicroAPI::DataCopy(dstM1 + i * oneRepeat, dstVregM1 , mask);
-        AscendC::MicroAPI::DataCopy(dstM2 + i * oneRepeat, dstVregM2 , mask);
+        AscendC::MicroAPI::DataCopy(dstG + i * oneRepeat, dstVregG, mask);
+        AscendC::MicroAPI::DataCopy(dstM1 + i * oneRepeat, dstVregM1, mask);
+        AscendC::MicroAPI::DataCopy(dstM2 + i * oneRepeat, dstVregM2, mask);
     }
 }
-
+    
 class BackwardCodegenAdamUnweightedExactKernel : public BackwardCodegenUnweightedExactKernel {
 public:
     __aicore__ inline BackwardCodegenAdamUnweightedExactKernel() {}
