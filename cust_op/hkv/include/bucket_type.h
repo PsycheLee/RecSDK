@@ -42,6 +42,7 @@ using byte2 = uint16_t;
 using byte = uint8_t;
 
 // Digest.
+using VecD_Load = sizeof(byte) * 64;
 using D = byte;
 constexpr uint64_t DEFAULT_EMPTY_KEY = UINT64_C(0xFFFFFFFFFFFFFFFF);
 constexpr uint64_t DEFAULT_RECLAIM_KEY = UINT64_C(0xFFFFFFFFFFFFFFFE);
