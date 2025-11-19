@@ -79,13 +79,8 @@ function compile_ops_v220() {
         cd "$ops_path"
         if [ -d "$dir" ]; then
             dir_name=$(basename "$dir")
-            # Skip dense_embedding_codegen_lookup_function and dense_embedding_codegen_lookup_function_grad
-            if [[ "$dir_name" == "dense_embedding_codegen_lookup_function" || 
-                "$dir_name" == "dense_embedding_codegen_lookup_function_grad" ]]; then
-                echo "Skipping $dir_name"
-                continue
-            fi
-            if [[ "$dir_name" == "cmake" || "$dir_name" == "common" ]]; then
+            if [[ "$dir_name" == "cmake" || "$dir_name" == "common" ||
+            "$dir_name" == "backward_codegen_adagrad_unweighted_exact" ]]; then
                 continue
             fi
             cur_ver_op_dir=${dir_name}/${BUILD_VER}
