@@ -17,17 +17,15 @@ See the License for the specific language governing permissions and
 
 #include "kernel_operator.h"
 
-extern "C" __global__ __aicore__ void ln_mul(GM_ADDR x, GM_ADDR u, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling)
+extern "C" __global__ __aicore__ void ln_mul(GM_ADDR inputXGm, GM_ADDR gammaGm, GM_ADDR betaGm, GM_ADDR outputGm,
+                                             GM_ADDR outputMeanGm, GM_ADDR outputRstdGm, GM_ADDR workspace,
+                                             GM_ADDR tiling)
 {
     GET_TILING_DATA(tilingData, tiling);
-
-    LnMul::Args args{x, u, y, workspace, tiling};
-
-    if (TILING_KEY_IS(0)) {
-        LnMul::LnMulKernel<float> kernel(args);
-        kernel.Compute();
-    } else if (TILING_KEY_IS(1)) {
-        LnMul::LnMulKernel<half> kernel(args);
-        kernel.Compute();
+    LnMulKernel::VecTiling vecTiling = *reinterpret_cast<LnMulKernel::VecTiling*>(&tilingData);
+    if (TILING_KEY_IS(1)) {
+        LnMulKernel::KernelLayernorm<false> op;
+        op.Init(inputXGm, gammaGm, betaGm, outputGm, outputMeanGm, outputRstdGm, vecTiling);
+        op.Process();
     }
 }
