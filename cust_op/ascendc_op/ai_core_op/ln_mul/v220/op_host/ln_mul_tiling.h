@@ -33,7 +33,7 @@ REGISTER_TILING_DATA_CLASS(LnMul, LnMulTilingData)
 
 
 void ComputeTiling(const uint32_t aLength, const uint32_t rLength, const uint32_t rLengthWithPadding,
-                   optiling::LayernormCustomTilingData& tiling)
+                   optiling::LnMulTilingData& tiling)
 {
     ge::Shape geShape({ aLength, rLength });
 
