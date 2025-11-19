@@ -32,7 +32,8 @@ template <typename T>
 static __aicore__ inline void AdamCompute(__local_mem__ T* dstG, __local_mem__ T* dstM1, __local_mem__ T* dstM2,
                                           __local_mem__ T* srcG, __local_mem__ T* srcM1, __local_mem__ T* srcM2,
                                           uint32_t calCount, uint16_t repeatCount, uint32_t oneRepeat,
-                                          float eps, float beta1, float oneMinusBeta1, float beta2, float oneMinusBeta2, float stepSize)
+                                          float eps, float beta1, float oneMinusBeta1, float beta2, float oneMinusBeta2,
+                                          float stepSize)
 {
     AscendC::MicroAPI::RegTensor<T> dstVregG;
     AscendC::MicroAPI::RegTensor<T> dstVregM1;
@@ -62,9 +63,9 @@ static __aicore__ inline void AdamCompute(__local_mem__ T* dstG, __local_mem__ T
         AscendC::MicroAPI::Div(dstVregG, dstVregM1, srcVregM2, mask);
         AscendC::MicroAPI::Muls(dstVregG, dstVregG, stepSize, mask);
 
-        AscendC::MicroAPI::DataCopy(dstG + i * oneRepeat, dstVregG , mask);
-        AscendC::MicroAPI::DataCopy(dstM1 + i * oneRepeat, dstVregM1 , mask);
-        AscendC::MicroAPI::DataCopy(dstM2 + i * oneRepeat, dstVregM2 , mask);
+        AscendC::MicroAPI::DataCopy(dstG + i * oneRepeat, dstVregG, mask);
+        AscendC::MicroAPI::DataCopy(dstM1 + i * oneRepeat, dstVregM1, mask);
+        AscendC::MicroAPI::DataCopy(dstM2 + i * oneRepeat, dstVregM2, mask);
     }
 }
 
@@ -78,7 +79,7 @@ public:
         momentum2DevOut = args.momentum2DevOut;
         momentum2DevGT.SetGlobalBuffer((__gm__ float*)momentum2Dev, outDim0);
         momentum2DevOutGT.SetGlobalBuffer((__gm__ float*)momentum2DevOut, outDim0);
-
+        
         beta1 = tilingData.beta1;
         beta2 = tilingData.beta2;
         iter = tilingData.iter;
@@ -92,7 +93,7 @@ public:
             indicesNumOneBlock = MAX_ARGS_PIPE_LEN;
         }
     }
-
+    
     __aicore__ inline void AdamScheduler()
     {
         int64_t lastIndices = 0;
@@ -217,13 +218,13 @@ public:
             CopyInNormal(updateArgs, thisLen, embedDim, weightOffsetBase);
             // compute
             inputLt = queIn.template DeQue<float>();
-
+            
             ComputeAdam(inputLt, outputLt, calcLen);
             queOut.template EnQue(outputLt);
 
             // copyOut
             CopyOutNormal(updateArgs, thisLen, embedDim);
-
+            
             queIn.template FreeTensor(inputLt);
             thisTableOffset += thisLen;
             thisLen = remain;
