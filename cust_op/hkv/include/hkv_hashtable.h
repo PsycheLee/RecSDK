@@ -1684,7 +1684,7 @@ class HashTable : public HashTableBase<K, V, S> {
       const size_t grid_size = (n + BLOCK_SIZE - 1) / BLOCK_SIZE;
       ACLRT_LAUNCH_KERNEL(tlp_lookup_ptr_kernel_with_filter)
       (grid_size, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
-        options_.dim, keys, values, scores, founds, n, true, global_epoch_);
+        options_.dim, (void*)keys, values, scores, founds, n, true, global_epoch_);
     } else {
       throw std::runtime_error(
           "Not support update score when keys are not unique or bucket "
