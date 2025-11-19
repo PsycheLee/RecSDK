@@ -74,11 +74,6 @@ fi
 # vendor_name字段值不能包含customize；包含会导致多算子部署场景CANN的vendors路径下config.ini文件内容截取错误
 sed -i 's:"customize":"dense_to_jagged":g' CMakePresets.json
 
-if [ "$ai_core" = "ai_core-Ascend310P3" ]; then
-    sed -i "1i #define SUPPORT_V200" ./op_kernel/dense_to_jagged.cpp
-    sed -i "1i #define SUPPORT_V200" ./op_host/dense_to_jagged.cpp
-fi
-
 line=`awk '/ENABLE_SOURCE_PACKAGE/{print NR}' CMakePresets.json`
 line=`expr ${line} + 2`
 sed -i "${line}s/True/False/g" CMakePresets.json
