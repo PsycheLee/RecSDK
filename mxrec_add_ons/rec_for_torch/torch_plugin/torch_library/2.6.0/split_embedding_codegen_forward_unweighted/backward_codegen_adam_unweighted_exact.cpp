@@ -69,7 +69,6 @@ Tensor split_embedding_backward_codegen_adam_unweighted_exact_cuda(const Tensor&
 class SplitLookupAdam : public torch::autograd::Function<SplitLookupAdam> {
 public:
     static constexpr bool isTraceable = true;
-
     static torch::autograd::variable_list forward(
         torch::autograd::AutogradContext* ctx,
         const Tensor& placeholder_autograd_tensor,
@@ -158,6 +157,7 @@ public:
         saved_tensors.push_back(unique_offsets.has_value() ? unique_offsets.value() : at::Tensor());
         saved_tensors.push_back(unique_inverse.has_value() ? unique_inverse.value() : at::Tensor());
         saved_tensors.push_back(table_offsets.has_value() ? table_offsets.value() : at::Tensor());
+
         saved_tensors.push_back(grad_accumulate_offsets.has_value() ? grad_accumulate_offsets.value() : at::Tensor());
         if (grad_accumulate.has_value()) {
             saved_tensors.insert(
@@ -166,7 +166,6 @@ public:
                 grad_accumulate.value().end()
                 );
         }
-
         ctx->save_for_backward(saved_tensors);
         ctx->saved_data["max_D"] = max_D;
         ctx->saved_data["pooling_mode"] = pooling_mode;
@@ -519,6 +518,8 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    Tensor momentum2_uvm, "
           "    Tensor momentum2_placements, "
           "    Tensor momentum2_offsets, "
+          "    Tensor[] grad_accumulate, "
+          "    Tensor grad_accumulate_offsets, "
           "    Tensor[]? grad_accumulate = None, "
           "    Tensor? grad_accumulate_offsets = None, "
           "    Tensor? hash_indices = None, "

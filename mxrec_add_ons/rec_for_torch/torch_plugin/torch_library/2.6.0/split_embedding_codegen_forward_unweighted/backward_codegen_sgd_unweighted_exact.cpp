@@ -58,7 +58,6 @@ Tensor split_embedding_backward_codegen_sgd_unweighted_exact_cuda(const Tensor& 
 class SplitLookupSGD : public torch::autograd::Function<SplitLookupSGD> {
 public:
     static constexpr bool isTraceable = true;
-
     static torch::autograd::variable_list forward(
         torch::autograd::AutogradContext* ctx,
         const Tensor& placeholder_autograd_tensor,
