@@ -566,11 +566,11 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    Tensor unique_ids = None, "
           "    Tensor unique_offsets = None, "
           "    Tensor unique_inverse = None, "
-          "    Tensor? table_offsets = None, "
-          "    Tensor? table_offsets_multi = None, "
-          "    Tensor? unique_multi_step = None, "
-          "    Tensor? unique_offset_multi_step = None, "
-          "    Tensor? unique_inverse_multi_step = None, "
+          "    Tensor table_offsets = None, "
+          "    Tensor table_offsets_multi = None, "
+          "    Tensor unique_multi_step = None, "
+          "    Tensor unique_offset_multi_step = None, "
+          "    Tensor unique_inverse_multi_step = None, "
           "    float eps = 0, float learning_rate = 0, "
 		  "    bool is_dynamic = False, "
           "    bool use_optimize = True"
@@ -578,5 +578,5 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
 
     m.impl("split_embedding_backward_codegen_sgd_unweighted_exact_cuda_grad_aggregation",
            torch::dispatch(c10::DispatchKey::PrivateUse1,
-                           TORCH_FN(fbgemm_npu_lookups::split_embedding_backward_codegen_sgd_unweighted_exact_cuda_grad_aggregation)));
+                           TORCH_FN(fbgemm_npu_lookups::split_embedding_backward_codegen_sgd_unweighted_exact_npu_grad_aggregation)));
 }

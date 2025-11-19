@@ -97,6 +97,7 @@ public:
         saved_tensors.push_back(unique_offsets.has_value() ? unique_offsets.value() : at::Tensor());
         saved_tensors.push_back(unique_inverse.has_value() ? unique_inverse.value() : at::Tensor());
         saved_tensors.push_back(table_offsets.has_value() ? table_offsets.value() : at::Tensor());
+
         saved_tensors.push_back(table_offsets_multi.has_value() ? table_offsets_multi.value() : at::Tensor());
         saved_tensors.push_back(indices_multi_step);
         saved_tensors.push_back(offsets_multi_step);
@@ -415,7 +416,7 @@ at::Tensor split_embedding_backward_codegen_adam_unweighted_exact_npu_grad_aggre
 
 TORCH_LIBRARY_FRAGMENT(fbgemm, m)
 {
-    m.def("split_embedding_codegen_lookup_adagrad_function_grad_aggregation("
+    m.def("split_embedding_codegen_lookup_adam_function_grad_aggregation("
           "    Tensor placeholder_autograd_tensor, "
           "    Tensor(a!) dev_weights, "
           "    Tensor(b!) uvm_weights, "
