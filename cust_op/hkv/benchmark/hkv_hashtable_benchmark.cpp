@@ -994,9 +994,6 @@ void benchmark_hkv_hashtable(uint32_t block_dim) {
         API_Select::find_or_insert_ptr,
         API_Select::find_and_update
       };
-      std::vector<API_Select> apis_b{API_Select::export_batch};
-      test_mode = Test_Mode::pure_hbm;
-
       cout << "### On pure HBM mode: " << endl;
       print_configuration(8, 128 * 1024 * 1024UL, 4);
       print_title_a();
