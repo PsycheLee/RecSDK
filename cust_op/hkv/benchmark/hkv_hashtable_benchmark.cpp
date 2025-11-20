@@ -1020,17 +1020,11 @@ void benchmark_hkv_hashtable(uint32_t block_dim) {
   };
   try {
     {
-<<<<<<< HEAD
-      std::vector<API_Select> apis_a{API_Select::find_or_insert};
-
-      std::vector<API_Select> apis_b{API_Select::find_and_update};
-=======
       std::vector<API_Select> apis_a{
         API_Select::insert_or_assign,
         API_Select::find_or_insert_ptr,
       };
-      std::vector<API_Select> apis_b{API_Select::export_batch};
->>>>>>> c0f7138524fce1d29c23a4634439bb0c12670362
+      std::vector<API_Select> apis_b{API_Select::export_batch, API_Select::find_and_update};
       test_mode = Test_Mode::pure_hbm;
 
       cout << "### On pure HBM mode: " << endl;

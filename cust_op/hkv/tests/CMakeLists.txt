@@ -43,3 +43,14 @@ target_link_libraries(test_insert_or_assign PRIVATE
   platform
 )
 add_test(NAME test_insert_or_assign COMMAND test_insert_or_assign)
+
+add_executable(test_find_and_update test_find_and_update.cpp)
+target_link_libraries(test_find_and_update PRIVATE
+  $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
+  $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
+  ascendc_kernels_${RUN_MODE}
+  hkv_includes
+  tiling_api
+  platform
+)
+add_test(NAME test_find_and_update COMMAND test_find_and_update)
