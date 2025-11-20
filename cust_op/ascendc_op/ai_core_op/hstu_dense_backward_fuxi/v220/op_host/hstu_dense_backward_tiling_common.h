@@ -31,7 +31,7 @@ constexpr int JAGGED_FLOAT16_TILING_KEY = 3;
 constexpr int FLOAT_TILING_KEY = 2;
 constexpr int BF16_TILING_KEY = 1;
 constexpr int FLOAT16_TILING_KEY = 0;
-#ifdef SUPPORT_C310
+#if defined(__DAV_C310_VEC__)
     constexpr int MAX_AIV_NUM = 64;
 #else
     constexpr int MAX_AIV_NUM = 48;
