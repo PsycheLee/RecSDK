@@ -105,7 +105,7 @@ def execute(
     count = 0
     for golden, result in zip(golden_results, test_results):
         batch_id = count // 2
-        logging.debug(f"=============rank:{rank}, batch_id:{batch_id}==============")
+        logging.debug("=============rank:%d, batch_id:%d==============", rank, batch_id)
         logging.debug("rank:%d, batch_id:%d, golden test %s", rank, batch_id, golden)
         logging.debug("rank:%d, batch_id:%d, result test %s", rank, batch_id, result)
         assert torch.allclose(
