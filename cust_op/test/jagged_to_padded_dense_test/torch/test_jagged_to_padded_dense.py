@@ -130,9 +130,9 @@ def run_case(params):
     attention_dim = params.get("attention_dim", 16)
     padding_value = float(params.get("padding_value", 0.0))
     case_tag = params.get("case_tag", "case")
-
+    data_types = (dtype, torch.int64)
     jagged_tensor, seq_offsets, _ = generate_jagged_tensor(
-        batch_size, max_seq_len, num_heads, attention_dim, data_types=dtype)
+        batch_size, max_seq_len, num_heads, attention_dim, data_types=data_types)
     input_flat = jagged_tensor.reshape(jagged_tensor.shape[0], -1)
     offsets_tensor = torch.from_numpy(seq_offsets)
 
