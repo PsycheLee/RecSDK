@@ -2236,7 +2236,7 @@ class HashTable : public HashTableBase<K, V, S> {
    * its replicas in constant memory and device memory when it's changed.
    */
   inline void sync_table_configuration() {
-    print_table();
+    // print_table();
     CHECK_ACL(aclrtMemcpy(d_table_, sizeof(TableCore), table_,
                           sizeof(TableCore), ACL_MEMCPY_HOST_TO_DEVICE));
   }
