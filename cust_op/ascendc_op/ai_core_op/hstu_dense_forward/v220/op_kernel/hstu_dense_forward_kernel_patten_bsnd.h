@@ -146,7 +146,7 @@ class HstuDenseForwardKernelPattenBsnd {
 public:
     static constexpr int ElementOfBlock = DATA_ALIGN_BYTES / sizeof(qType);
     static constexpr int blockHeight = isQkUseUb ? BLOCK_HEIGHT_128 : BLOCK_HEIGHT_256;
-    static constexpr int vectorScoreUbBlockElem = 
+    static constexpr int vectorScoreUbBlockElem =
         (isQkUseUb ? (blockHeight * blockHeight) : (VEC_PER_PROCESS * blockHeight)) / USE_QUEUE_NUM;
     static constexpr auto qkMMCPos = isQkUseUb ? TPosition::VECIN : TPosition::GM;
     static constexpr MatmulConfig qkMMConfig = std::is_same<qType, float>::value ?
@@ -775,7 +775,6 @@ public:
     static constexpr auto staticQkTilingCfg = GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(
         qkMMConfig, MATMUL_L1_SIZE);
     matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T> qkMatmul;
-
 
     using SV_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
     using SV_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;

@@ -80,14 +80,14 @@ constexpr MatmulBatchParams batchParams = {false, BatchMode::NONE};
 constexpr MatmulFuncParams qkFuncParams = {false, false};
 constexpr MatmulFuncParams svFuncParams = {false, false};
 
-constexpr MatmulConfig mmStaticConfigQKFp16 = 
+constexpr MatmulConfig mmStaticConfigQKFp16 =
     GetMMConfig<configMode>(qkShapeFp16Params, quantParams, batchParams, qkFuncParams);
-constexpr MatmulConfig mmStaticConfigSVFp16 = 
+constexpr MatmulConfig mmStaticConfigSVFp16 =
     GetMMConfig<configMode>(svShapeFp16Params, quantParams, batchParams, svFuncParams);
 
-constexpr MatmulConfig mmStaticConfigQKFp32 = 
+constexpr MatmulConfig mmStaticConfigQKFp32 =
     GetMMConfig<configMode>(qkShapeFp32Params, quantParams, batchParams, qkFuncParams);
-constexpr MatmulConfig mmStaticConfigSVFp32 = 
+constexpr MatmulConfig mmStaticConfigSVFp32 =
     GetMMConfig<configMode>(svShapeFp32Params, quantParams, batchParams, svFuncParams);
 
 #endif
