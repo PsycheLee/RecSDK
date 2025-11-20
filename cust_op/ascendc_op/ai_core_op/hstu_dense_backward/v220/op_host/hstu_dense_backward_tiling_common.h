@@ -35,9 +35,10 @@ constexpr int BF16_TILING_KEY = 1;
 constexpr int FLOAT16_TILING_KEY = 0;
 
 #if defined(__DAV_C310_VEC__)
-    constexpr int MAX_AIV_NUM = 64;
+/* A5规格编译兼容 */
+constexpr int MAX_AIV_NUM = 64;
 #else
-    constexpr int MAX_AIV_NUM = 48;
+constexpr int MAX_AIV_NUM = 48;
 #endif
 
 constexpr int GRAD_DIM_NUM = 4;
