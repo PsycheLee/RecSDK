@@ -31,7 +31,11 @@
 #include "aclrtlaunch_allocate_bucket_vectors_kernel.h"
 #include "aclrtlaunch_create_atomic_keys_kernel.h"
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
+<<<<<<< HEAD
 #include "aclrtlaunch_insert_or_assign_kernel.h"
+=======
+#include "aclrtlaunch_tlp_lookup_ptr_kernel_with_filter.h"
+>>>>>>> c9314477 ([fix]增加头文件)
 #include "bucket_type.h"
 #include "memory_pool.h"
 #include "table.h"
@@ -1667,7 +1671,26 @@ class HashTable : public HashTableBase<K, V, S> {
       return;
     }
 
-    std::cout << "[Unsupport find_and_update yet]\n";
+    /* api_lock暂不支持，先注释标注下，后续支持后放开
+    std::unique_ptr<read_shared_lock> lock_ptr;
+    if (options_.api_lock) {
+      lock_ptr = std::make_unique<read_shared_lock>(mutex_, stream);
+    }
+    */
+    check_evict_strategy(scores);
+    // 最小桶容量为16，先与NV保持一致，后续digist支持后再修改
+    constexpr uint32_t MinBucketCapacityFilter = 16; 
+    if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
+      constexpr uint32_t BLOCK_SIZE = 128U;
+      const size_t grid_size = (n + BLOCK_SIZE - 1) / BLOCK_SIZE;
+      ACLRT_LAUNCH_KERNEL(tlp_lookup_ptr_kernel_with_filter)
+      (grid_size, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
+        options_.dim, (void*)keys, values, scores, founds, n, true, global_epoch_);
+    } else {
+      throw std::runtime_error(
+          "Not support update score when keys are not unique or bucket "
+          "capacity is small.");
+    }
 
     NpuCheckError();
   }
@@ -2216,7 +2239,7 @@ class HashTable : public HashTableBase<K, V, S> {
    * its replicas in constant memory and device memory when it's changed.
    */
   inline void sync_table_configuration() {
-    print_table();
+    // print_table();
     CHECK_ACL(aclrtMemcpy(d_table_, sizeof(TableCore), table_,
                           sizeof(TableCore), ACL_MEMCPY_HOST_TO_DEVICE));
   }
