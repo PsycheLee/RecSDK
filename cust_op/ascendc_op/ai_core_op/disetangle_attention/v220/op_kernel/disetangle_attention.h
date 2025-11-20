@@ -123,7 +123,7 @@ public:
     __aicore__ inline void init_ub_buffer()
     {
         pipe->InitBuffer(this->ub_in_a_que, UB_BUFFER_NUM, UB_BUFFER_SIZE);  // 48K
-        pipe->InitBuffer(this->ub_in_b_que, UB_BUFFER_NUM, UB_BUFFER_SIZE);  // 48K
+        pipe->InitBuffer(this->ub_in_b_que, UB_BUFFER_NUM, UB_BUFFER_SIZE + 4096);  // 48K
         pipe->InitBuffer(this->ub_out_que, UB_BUFFER_NUM, UB_BUFFER_SIZE);   // 48K
         pipe->InitBuffer(this->ub_tmp_que, UB_BUFFER_NUM, UB_REV_PROC_N * KBYTES / UB_BUFFER_NUM);
     }
