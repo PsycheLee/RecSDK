@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -14,7 +16,6 @@
 # ==============================================================================
 
 from typing import Dict, List, Optional
-
 import pytest
 import torch
 import unittest
@@ -195,7 +196,7 @@ class TestRwSparseFeaturesDist(unittest.TestCase):
                     bucketized_indices,
                     bucketized_weights,
                     pos,
-                    unbucketize_permute
+                    unbucketize_permute,
                 )
                 MockKJTAllToAll.return_value = mock_kjt_all_to_all_instance
                 rw_dist = DynamicEmbRwSparseFeaturesDist(

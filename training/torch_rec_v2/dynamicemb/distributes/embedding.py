@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 # Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
@@ -35,7 +37,6 @@ from torchrec.distributed.embedding_types import (
     KJTList,
     ShardingType,
 )
-
 from torchrec.distributed.types import (
     Awaitable,
     ParameterSharding,
@@ -44,7 +45,8 @@ from torchrec.distributed.types import (
 )
 from torchrec.modules.embedding_modules import EmbeddingCollection
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
-from torch_rec.distributes.sharding.sequence_sharding import SequenceShardingContext
+from torchrec.distributes.sharding.sequence_sharding import SequenceShardingContext
+
 from torch_rec_v2.distributes.dynamicemb_config import DynamicEmbKernel
 from torch_rec_v2.distributes.sharding.rw_sharding import RwSequenceDynamicEmbeddingSharding
 

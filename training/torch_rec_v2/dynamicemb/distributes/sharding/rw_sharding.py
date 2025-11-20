@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 # Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
@@ -18,6 +20,7 @@ from typing import Dict, List, Optional, Tuple, Union, Any
 
 import torch
 from torch import distributed as dist
+
 from torchrec.distributed.embedding_kernel import BaseEmbedding
 from torchrec.distributed.dist_data import KJTAllToAll
 from torchrec.distributed.embedding_lookup import (
@@ -27,7 +30,6 @@ from torchrec.distributed.embedding_sharding import (
     BaseSparseFeaturesDist,
     EmbeddingShardingInfo,
 )
-
 from torchrec.distributed.types import Awaitable
 from torchrec.fx.utils import assert_fx_safe
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
@@ -116,6 +118,7 @@ def bucketize_kjt_before_all2all(
     `KJTAllToAll`. use the custom AscendC Operator 'block_bucketize_sparse_features'
 
     Args:
+        kjt(KeyedJaggedTensor): input KeyedJaggedTensor tensor.
         num_buckets (int): number of buckets to bucketize the values into.
         block_sizes: (torch.Tensor): bucket sizes for the keyed dimension.
         total_num_blocks: (Optional[torch.Tensor]): number of blocks per feature, useful for two-level bucketization
@@ -204,6 +207,7 @@ class DynamicEmbRwSparseFeaturesDist(BaseSparseFeaturesDist[KeyedJaggedTensor]):
         is_sequence (bool): if this is for a sequence embedding.
         has_feature_processor (bool): existence of feature processor (ie. position
             weighted features).
+        need_pos(bool): if need position for features.
         dist_type_per_feature (Dict[str, str])：the Dict of distributor type for feature
     """
 
@@ -319,6 +323,6 @@ class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
             device=device if device is not None else self._device,
             is_sequence=True,
             has_feature_processor=self._has_feature_processor,
-            need_pos = False,
+            need_pos=False,
             dist_type_per_feature=self._dist_type_per_feature,
         )
