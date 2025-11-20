@@ -132,7 +132,7 @@ def run_case(params):
     case_tag = params.get("case_tag", "case")
 
     jagged_tensor, seq_offsets, _ = generate_jagged_tensor(
-        batch_size, max_seq_len, num_heads, attention_dim, dtype=dtype)
+        batch_size, max_seq_len, num_heads, attention_dim, data_types=dtype)
     input_flat = jagged_tensor.reshape(jagged_tensor.shape[0], -1)
     offsets_tensor = torch.from_numpy(seq_offsets)
 
