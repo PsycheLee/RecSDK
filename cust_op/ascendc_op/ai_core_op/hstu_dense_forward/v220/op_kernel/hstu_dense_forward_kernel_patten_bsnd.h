@@ -708,6 +708,10 @@ public:
     // copyQKV
     uint64_t copyHeadNum;
 
+    // GQA
+    uint64_t headNumK;
+    uint64_t headRatio;
+
     // Tpipe
     TPipe *pipe;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> queIn;

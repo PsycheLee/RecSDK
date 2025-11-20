@@ -23,7 +23,8 @@ from test_common_utils import allclose, jagged_to_dense, dense_to_jagged, MaskTy
 from test_target_mask import cached_create_causal_mask, ScoreShapeParam
 
 
-def jagged_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enable_bias: bool):
+def jagged_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enable_bias: bool,
+                    repeat_offset: bool = False):
     int_type = qkv_shape_info.int_type
     batch_size = qkv_shape_info.batch_size
     max_num_context, max_num_target = mask_info.max_num_context, mask_info.max_num_target
@@ -37,6 +38,10 @@ def jagged_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enable
     if mask_info.mask_type == MaskType.TRIL:
         seq_lens += num_context + num_target
     seq_offset = torch.concat((torch.zeros((1,)), torch.cumsum(seq_lens, dim=0))).to(int_type)
+    if repeat_offset:
+        seq_offset = torch.cat((seq_offset, seq_offset[-1:]), dim=0)
+        num_context = torch.cat((num_context, num_context[-1:]), dim=0)
+        num_target = torch.cat((num_target, num_target[-1:]), dim=0)
     max_seq_len, total_seqs = max(seq_lens.tolist()), sum(seq_lens.tolist())
 
     num_heads_q, num_heads_k, attention_dim = (qkv_shape_info.num_heads_q, qkv_shape_info.num_heads_k,
@@ -73,7 +78,6 @@ def jagged_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enable
     mask_tensors = (mask_info.mask_type, mask, num_context, num_target, mask_info.target_group_size)
     return qkv_tensors, mask_tensors, rel_attn_bias, max_seq_len
 
-
 class TestHstuJaggedDemo:
     @staticmethod
     def custom_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_len):
@@ -97,13 +101,13 @@ class TestHstuJaggedDemo:
         return output.cpu()
 
     @staticmethod
-    def golden_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_len):
+    def golden_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_len, repeat_offset):
         q, k, v, seq_offset = qkv_tensors
         mask_type, mask, _, _, _ = mask_tensors
 
         (_, head_nums_q, head_dim), data_type = q.shape, q.dtype
         (_, head_nums_k, head_dim) = k.shape
-        batch_size = seq_offset.shape[0] - 1
+        batch_size = seq_offset.shape[0] - 1 - int(repeat_offset)
 
         if head_nums_q != head_nums_k:
             assert head_nums_q % head_nums_k == 0, (f"head_num_q ({head_nums_q}) must be divisible by "
@@ -147,11 +151,12 @@ class TestHstuJaggedDemo:
         torch.npu.synchronize()
         return attn_output.to(data_type)
 
-    def execute(self, qkv_shape_info, mask_info, enable_bias, silu_scale):
-        qkv_tensors, mask_tensors, rel_attn_bias, max_seq_len = jagged_data_gen(qkv_shape_info, mask_info, enable_bias)
+    def execute(self, qkv_shape_info, mask_info, enable_bias, silu_scale, repeat_offset=False):
+        qkv_tensors, mask_tensors, rel_attn_bias, max_seq_len = jagged_data_gen(qkv_shape_info, mask_info, enable_bias,
+                                                                                repeat_offset)
 
         output = self.custom_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_len)
-        golden = self.golden_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_len)
+        golden = self.golden_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_len, repeat_offset)
 
         data_type = qkv_shape_info.float_type
         if data_type == torch.bfloat16:
@@ -161,7 +166,6 @@ class TestHstuJaggedDemo:
         else:
             res = allclose(output, golden, 1e-4, 1e-4)
         assert res
-
 
     @pytest.mark.parametrize("batch_size", [1, 16])
     @pytest.mark.parametrize("head_num_q, head_num_k", [
@@ -184,13 +188,14 @@ class TestHstuJaggedDemo:
         (MaskType.TRIL, 1, 6, 30),
         (MaskType.TRIL, 3, 6, 30),
     ])
-    def test_hstu_jagged_forward(self, batch_size, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
+    def test_hstu_jagged_forward(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
                                  float_data_type, int_data_type, target_group_size, max_num_context, max_num_target):
         qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
                                       int_type=int_data_type,
                                       batch_size=batch_size,
                                       max_seq_len=max_seq_len,
-                                      num_heads=head_num,
+                                      num_heads_q=head_num_q,
+                                      num_heads_k=head_num_k,
                                       attention_dim=head_dim)
         mask_info = MaskGenInfo(mask_type=mask_type,
                                 max_num_context=max_num_context,
@@ -212,13 +217,14 @@ class TestHstuJaggedDemo:
     @pytest.mark.parametrize("float_data_type", [torch.float32, torch.float16, torch.bfloat16])
     @pytest.mark.parametrize("int_data_type", [torch.int64])
     @pytest.mark.parametrize("repeat_offset", [False, True])
-    def test_hstu_jagged_forward_head16(self, batch_size, head_num, max_seq_len, head_dim, enable_bias, mask_type,
-                                        silu_scale, float_data_type, int_data_type, repeat_offset):
+    def test_hstu_jagged_forward_head16(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias,
+                                        mask_type, silu_scale, float_data_type, int_data_type, repeat_offset):
         qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
                                       int_type=int_data_type,
                                       batch_size=batch_size,
                                       max_seq_len=max_seq_len,
-                                      num_heads=head_num,
+                                      num_heads_q=head_num_q,
+                                      num_heads_k=head_num_k,
                                       attention_dim=head_dim)
         mask_info = MaskGenInfo(mask_type=mask_type,
                                 max_num_context=0,
@@ -226,7 +232,7 @@ class TestHstuJaggedDemo:
                                 target_group_size=0)
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale, repeat_offset)
 
-    @pytest.mark.parametrize("head_num_q, head_num_k", (2, 2))
+    @pytest.mark.parametrize("head_num_q, head_num_k", [(2, 2)])
     @pytest.mark.parametrize("max_seq_len", [2570])
     @pytest.mark.parametrize("head_dim", [256])
     @pytest.mark.parametrize("enable_bias", [True, False])
@@ -243,14 +249,15 @@ class TestHstuJaggedDemo:
         (MaskType.TRIL, 1, 6, 30),
         (MaskType.TRIL, 3, 6, 30),
     ])
-    def test_hstu_jagged_forward_128bs(self, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
-                                       float_data_type, int_data_type, target_group_size, max_num_context,
+    def test_hstu_jagged_forward_128bs(self, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type,
+                                       silu_scale, float_data_type, int_data_type, target_group_size, max_num_context,
                                        max_num_target):
         qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
                                       int_type=int_data_type,
                                       batch_size=128,
                                       max_seq_len=max_seq_len,
-                                      num_heads=head_num,
+                                      num_heads_q=head_num_q,
+                                      num_heads_k=head_num_k,
                                       attention_dim=head_dim)
         mask_info = MaskGenInfo(mask_type=mask_type,
                                 max_num_context=max_num_context,
@@ -258,7 +265,7 @@ class TestHstuJaggedDemo:
                                 target_group_size=target_group_size)
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale)
 
-    @pytest.mark.parametrize("head_num_q, head_num_k", (2, 2))
+    @pytest.mark.parametrize("head_num_q, head_num_k", [(2, 2)])
     @pytest.mark.parametrize("max_seq_len", [16])
     @pytest.mark.parametrize("head_dim", [256])
     @pytest.mark.parametrize("enable_bias", [True, False])
@@ -269,14 +276,15 @@ class TestHstuJaggedDemo:
         (MaskType.TRIL, 3, 6, 30),
     ])
     @pytest.mark.parametrize("float_data_type", [torch.float32, torch.float16, torch.bfloat16])
-    def test_hstu_jagged_forward_2048bs(self, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
-                                        float_data_type, target_group_size, max_num_context,
+    def test_hstu_jagged_forward_2048bs(self, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type,
+                                        silu_scale, float_data_type, target_group_size, max_num_context,
                                         max_num_target):
         qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
                                       int_type=torch.int64,
                                       batch_size=2048,
                                       max_seq_len=max_seq_len,
-                                      num_heads=head_num,
+                                      num_heads_q=head_num_q,
+                                      num_heads_k=head_num_k,
                                       attention_dim=head_dim)
         mask_info = MaskGenInfo(mask_type=mask_type,
                                 max_num_context=max_num_context,
@@ -306,7 +314,7 @@ class TestHstuJaggedDemo:
     ])
     def test_hstu_jagged_forward_GQA(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
                                      float_data_type, int_data_type, target_group_size, max_num_context, max_num_target):
-        qkv_shape_info = QKVShapeInfo_GQA(float_type=float_data_type,
+        qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
                                           int_type=int_data_type,
                                           batch_size=batch_size,
                                           max_seq_len=max_seq_len,
@@ -337,14 +345,15 @@ class TestHstuJaggedDemo:
         (MaskType.TRIL, 1, 6, 30),
         (MaskType.TRIL, 3, 6, 30),
     ])
-    def test_hstu_jagged_forward_128bs_GQA(self, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
+    def test_hstu_jagged_forward_128bs_GQA(self, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
                                            float_data_type, int_data_type, target_group_size, max_num_context,
                                            max_num_target):
         qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
                                       int_type=int_data_type,
                                       batch_size=128,
                                       max_seq_len=max_seq_len,
-                                      num_heads=head_num,
+                                      num_heads_q=head_num_q,
+                                      num_heads_k=head_num_k,
                                       attention_dim=head_dim)
         mask_info = MaskGenInfo(mask_type=mask_type,
                                 max_num_context=max_num_context,
@@ -366,7 +375,7 @@ class TestHstuJaggedDemo:
     def test_hstu_jagged_forward_2048bs_GQA(self, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
                                             float_data_type, target_group_size, max_num_context,
                                             max_num_target):
-        qkv_shape_info = QKVShapeInfo_GQA(float_type=float_data_type,
+        qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
                                           int_type=torch.int64,
                                           batch_size=2048,
                                           max_seq_len=max_seq_len,
