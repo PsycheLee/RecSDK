@@ -86,6 +86,11 @@ export ENABLE_PROF=1
 rm -rf ./profiler
 
 #---------------------------------------------
+# glog related
+#---------------------------------------------
+export GLOG_stderrthreshold=2
+
+#---------------------------------------------
 # train job related
 #---------------------------------------------
 py_file=pretrain_gr_ranking.py
@@ -93,7 +98,7 @@ config_file=kuairand_pure_ranking.gin
 
 # 根据实际情况修改
 export WORLD_SIZE=4
-export ASCEND_RT_VISIBLE_DEVICE=4,5,6,7
+export ASCEND_RT_VISIBLE_DEVICES=4,5,6,7
 
 MICRO_BATCH_SIZE=8
 GLOBAL_BATCH_SIZE=$((MICRO_BATCH_SIZE * WORLD_SIZE))

@@ -42,7 +42,7 @@ cd ./examples/hstu
 -- gr_nv
    |-- Mindspeed
    |-- Megatron-LM
-   |-- Megatron-LM
+   |-- recsys-examples
 
 ```
 
