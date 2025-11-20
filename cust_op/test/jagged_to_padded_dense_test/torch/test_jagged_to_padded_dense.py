@@ -18,6 +18,7 @@
 import sysconfig
 import itertools
 from dataclasses import dataclass
+from typing import Union
 
 import pytest
 import fbgemm_gpu
