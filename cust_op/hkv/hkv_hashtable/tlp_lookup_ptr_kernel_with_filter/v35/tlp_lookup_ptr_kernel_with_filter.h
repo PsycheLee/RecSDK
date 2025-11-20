@@ -38,14 +38,12 @@ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kernel_with_filter_vf(
     GM_ADDR buckets_gm, uint64_t buckets_num, uint32_t bucket_capacity, uint32_t dim, GM_ADDR keys_gm,
     GM_ADDR value_ptrs_gm, GM_ADDR scores_gm, GM_ADDR founds_gm, uint64_t n, bool update_score,
     uint64_t global_epoch, const uint64_t total_thread_num, uint64_t system_cycle,uint32_t blockIdx) {
-  using BUCKET = Bucket<K, V, S>;
   uint64_t kv_idx = blockIdx * blockDim.x + threadIdx.x;
 
   if (kv_idx >= n) return;
   if (!buckets_gm) return;
   if (!keys_gm) return;
   if (!value_ptrs_gm) return;
-  if (!founds_gm) return;
   
   for (; kv_idx < n; kv_idx += total_thread_num) {
     __gm__ Bucket<K, V, S>* __restrict__ buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
@@ -63,7 +61,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kernel_with_filter_vf(
     uint64_t bkt_idx = global_idx / bucket_capacity;
 
     __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
-    __gm__ K* bucket_keys_ptr = (bucket->keys_ + 0);
+    __gm__ K* bucket_keys_ptr = bucket->keys_;
     __gm__ V* bucket_values_ptr = bucket->vectors;
     __gm__ S* bucket_scores_ptr = bucket->scores_;
 
@@ -71,31 +69,35 @@ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kernel_with_filter_vf(
     bool found = false;
     uint32_t target_pos = key_pos;
 
-    int offset = 0;
+    uint32_t offset = 0;
     for (; offset < bucket_capacity; offset++) {
       uint32_t current_pos = (key_pos + offset) % bucket_capacity;
-      auto current_key = bucket_keys_ptr + current_pos;
-      K key_val = *current_key;
-      if (key_val == key) {
-        // 找到现有键
-        found = true;
-        target_pos = current_pos;
-        break;
+      auto current_key_ptr = bucket_keys_ptr + current_pos;
+      auto current_key = *current_key_ptr;
+      if (current_key == key) {
+        auto try_key = Simt::AtomicCas(current_key_ptr, current_key, LOCKED_KEY);
+        // 抢占成功
+        if (try_key == current_key) {
+          target_pos = current_pos;
+          found = true;
+          bucket_scores_ptr[target_pos] = system_cycle;
+          if (scores) {
+            scores[kv_idx] = system_cycle;
+          }
+          break;
+        }
       }
     }
 
     // 设置输出
     if (found) {
       value_ptrs[kv_idx] = bucket_values_ptr + target_pos * dim;
-      bucket_scores_ptr[target_pos] = system_cycle;
-      if (scores) {
-        scores[kv_idx] = system_cycle;
-      }
     } else {
       value_ptrs[kv_idx] = nullptr;
     }
-
-    founds[kv_idx] = found;
+    if (founds) {
+      founds[kv_idx] = found;
+    }
   }
 }
 
