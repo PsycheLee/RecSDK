@@ -31,7 +31,11 @@ constexpr int JAGGED_FLOAT16_TILING_KEY = 3;
 constexpr int FLOAT_TILING_KEY = 2;
 constexpr int BF16_TILING_KEY = 1;
 constexpr int FLOAT16_TILING_KEY = 0;
-constexpr int MAX_AIV_NUM = 48;
+#ifdef SUPPORT_C310
+    constexpr int MAX_AIV_NUM = 64;
+#else
+    constexpr int MAX_AIV_NUM = 48;
+#endif
 
 constexpr int GRAD_DIM_NUM = 4;
 constexpr int JAGGED_GRAD_DIM_NUM = 3;
