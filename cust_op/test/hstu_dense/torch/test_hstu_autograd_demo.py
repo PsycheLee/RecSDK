@@ -20,17 +20,15 @@ import numpy as np
 import pytest
 import torch
 import torch.nn.functional as F
+from test_common_utils import MaskType
 
 torch.npu.config.allow_internal_format = False
+
 
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
 device_id: int = 0
 
-mask_tril: int = 0
-mask_triu: int = 1
-mask_none: int = 2
-mask_custom: int = 3
 
 torch.npu.set_device(device_id)
 
@@ -43,7 +41,7 @@ def generate_tensor(batch_size, max_seq_len, num_heads, attention_dim, data_type
     v = torch.rand(total_num).reshape(batch_size, max_seq_len, num_heads, attention_dim).to(data_type)
     rel_attn_bias = torch.rand(batch_size, num_heads, max_seq_len, max_seq_len).to(data_type)
 
-    if mask_type == mask_tril:
+    if mask_type == MaskType.TRIL:
         mask = 1 - torch.triu(torch.ones(batch_size, num_heads, max_seq_len, max_seq_len), \
                               diagonal=1).to(data_type)
     else:
@@ -69,7 +67,7 @@ def jagged_data_gen(batch_size, max_seq_len, num_heads, attention_dim, mask_type
         seq_len = seq_lens[batch_id]
         rel_attn_bias[batch_id, :, 0:seq_len, 0:seq_len] = torch.rand(seq_len, seq_len).to(torch.float32)
 
-    if mask_type == mask_tril:
+    if mask_type == MaskType.TRIL:
         mask = 1 - torch.triu(torch.ones(batch_size, num_heads, max_seq_len, max_seq_len), diagonal=1)
     else:
         mask = torch.randint(0, 2, size=(batch_size, num_heads, max_seq_len, max_seq_len))
@@ -99,7 +97,7 @@ class TestHstuAutogradNormal:
 
         qk_attn = F.silu(qk_attn) * real_silu_scale
 
-        if mask_type != mask_none:
+        if mask_type != MaskType.NONE:
             qk_attn = qk_attn * mask
 
         attn_output = torch.einsum(
@@ -186,7 +184,7 @@ class TestHstuAutogradNormal:
     @pytest.mark.parametrize("num_heads", [2])
     @pytest.mark.parametrize("attention_dim", [32])
     @pytest.mark.parametrize("enable_bias", [True, False])
-    @pytest.mark.parametrize("mask_type", [mask_tril, mask_none, mask_custom])
+    @pytest.mark.parametrize("mask_type", [MaskType.TRIL, MaskType.NONE, MaskType.CUSTOM])
     @pytest.mark.parametrize("silu_scale", [1 / 256])
     @pytest.mark.parametrize("data_type", [torch.float16, torch.float32, torch.bfloat16])
     def test_hstu_autograd_normal(self, batch_size, max_seq_len, num_heads, attention_dim, enable_bias, mask_type, \
@@ -295,7 +293,7 @@ class TestHstuAutogradJagged:
 
         qk_attn = F.silu(qk_attn) * real_silu_scale
 
-        if mask_type != mask_none:
+        if mask_type != MaskType.NONE:
             qk_attn = qk_attn * mask
 
         attn_output = torch.einsum(
@@ -353,7 +351,7 @@ class TestHstuAutogradJagged:
     @pytest.mark.parametrize("num_heads", [2])
     @pytest.mark.parametrize("attention_dim", [32])
     @pytest.mark.parametrize("enable_bias", [True, False])
-    @pytest.mark.parametrize("mask_type", [mask_tril, mask_none, mask_custom])
+    @pytest.mark.parametrize("mask_type", [MaskType.TRIL, MaskType.NONE, MaskType.CUSTOM])
     @pytest.mark.parametrize("silu_scale", [1 / 256])
     @pytest.mark.parametrize("data_type", [torch.float16, torch.float32, torch.bfloat16])
     def test_hstu_autograd_jagged(self, batch_size, max_seq_len, num_heads, attention_dim, enable_bias, mask_type, \
