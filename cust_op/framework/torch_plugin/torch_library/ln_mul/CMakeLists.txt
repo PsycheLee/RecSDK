@@ -3,6 +3,8 @@ cmake_minimum_required(VERSION 3.10)
 project(ln_mul)
 
 include("${CMAKE_CURRENT_LIST_DIR}/../common/CommonTorchOpConfig.cmake")
+# 暂时硬编码python路径，后续通过参数配置
+include_directories(/usr/local/python3.11.0/include/python3.11)
 
 add_library(ln_mul SHARED ln_mul.cpp)
 

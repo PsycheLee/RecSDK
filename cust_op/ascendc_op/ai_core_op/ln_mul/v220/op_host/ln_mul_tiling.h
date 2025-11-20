@@ -49,7 +49,7 @@ void ComputeTiling(const uint32_t aLength, const uint32_t rLength, const uint32_
     tiling.set_aLength(aLength);
     tiling.set_rLength(rLength);
     tiling.set_rLengthWithPadding(rLengthWithPadding);
-    tiling.set_epsilon(0.0001);
+    tiling.set_epsilon(0.00001);
 }
 
 #endif  // MXREC_LAYERNORM_MUL_TILING_H
