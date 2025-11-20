@@ -272,8 +272,8 @@ def test_dense_to_jagged_empty_offsets():
     offsets = np.array([])  # 空偏移量
     types = (torch.float32, torch.int64)
 
-    assert len(denses) == 0 and len(offsets) == 0, "Expected empty tensors"
-    run_test(denses, offsets, types)
+    with pytest.raises(RuntimeError, match="offset tensor must be non-empty"):
+        run_test(denses, offsets, types)
 
 
 def test_dense_to_jagged_large_offsets():
