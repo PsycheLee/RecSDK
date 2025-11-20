@@ -88,7 +88,8 @@ rm -rf ./profiler
 #---------------------------------------------
 # glog related
 #---------------------------------------------
-export GLOG_stderrthreshold=2
+#  -2: TRACE, -1: DEBUG, 0: INFO, 1: WARNING, 2: ERROR, 3: FATAL, 默认为INFO
+export GLOG_stderrthreshold=0
 
 #---------------------------------------------
 # train job related
