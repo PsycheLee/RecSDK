@@ -39,44 +39,48 @@ __aicore__ inline T CeilDiv(T dividend, T divisor)
 }
 
 // (maskedType << 4) | (enableBias << 3) | (isQkUseUb << 2) | typeTilingKey
-#define NORMAL_QK_WS_NO_BIAS_CAUSAL_MASK 0UL
-#define JAGGED_QK_WS_NO_BIAS_CAUSAL_MASK 1UL
-#define PAGED_QK_WS_NO_BIAS_CAUSAL_MASK 2UL
-#define NORMAL_QK_UB_NO_BIAS_CAUSAL_MASK 4UL
-#define JAGGED_QK_UB_NO_BIAS_CAUSAL_MASK 5UL
-#define PAGED_QK_UB_NO_BIAS_CAUSAL_MASK 6UL
-#define NORMAL_QK_WS_BIAS_CAUSAL_MASK 8UL
-#define JAGGED_QK_WS_BIAS_CAUSAL_MASK 9UL
-#define PAGED_QK_WS_BIAS_CAUSAL_MASK 10UL
-#define NORMAL_QK_UB_BIAS_CAUSAL_MASK 12UL
-#define JAGGED_QK_UB_BIAS_CAUSAL_MASK 13UL
-#define PAGED_QK_UB_BIAS_CAUSAL_MASK 14UL
+// maskedType: { 0:mask_tril, 2:mask_none, 3:mask_custom }
+// enableBias: { 0:no_bias, 1:bias }
+// isQkUseUb: { 0:no_ub, 1:ub }
+// typeTilingKey: { 0:normal, 1:jagged, 2:paged }
+#define NORMAL_QK_WS_NO_BIAS_CAUSAL_MASK 0UL  // (0 << 4 | 0 << 3 | 0 << 2 | 0)
+#define JAGGED_QK_WS_NO_BIAS_CAUSAL_MASK 1UL  // (0 << 4 | 0 << 3 | 0 << 2 | 1)
+#define PAGED_QK_WS_NO_BIAS_CAUSAL_MASK 2UL  // (0 << 4 | 0 << 3 | 0 << 2 | 2)
+#define NORMAL_QK_UB_NO_BIAS_CAUSAL_MASK 4UL  // (0 << 4 | 0 << 3 | 1 << 2 | 0)
+#define JAGGED_QK_UB_NO_BIAS_CAUSAL_MASK 5UL  // (0 << 4 | 0 << 3 | 1 << 2 | 1)
+#define PAGED_QK_UB_NO_BIAS_CAUSAL_MASK 6UL  // (0 << 4 | 0 << 3 | 1 << 2 | 2)
+#define NORMAL_QK_WS_BIAS_CAUSAL_MASK 8UL  // (0 << 4 | 1 << 3 | 0 << 2 | 0)
+#define JAGGED_QK_WS_BIAS_CAUSAL_MASK 9UL  // (0 << 4 | 1 << 3 | 0 << 2 | 1)
+#define PAGED_QK_WS_BIAS_CAUSAL_MASK 10UL  // (0 << 4 | 1 << 3 | 0 << 2 | 2)
+#define NORMAL_QK_UB_BIAS_CAUSAL_MASK 12UL  // (0 << 4 | 1 << 3 | 1 << 2 | 0)
+#define JAGGED_QK_UB_BIAS_CAUSAL_MASK 13UL  // (0 << 4 | 1 << 3 | 1 << 2 | 1)
+#define PAGED_QK_UB_BIAS_CAUSAL_MASK 14UL  // (0 << 4 | 1 << 3 | 1 << 2 | 2)
 
-#define NORMAL_QK_WS_NO_BIAS_NO_MASK 32UL
-#define JAGGED_QK_WS_NO_BIAS_NO_MASK 33UL
-#define PAGED_QK_WS_NO_BIAS_NO_MASK 34UL
-#define NORMAL_QK_UB_NO_BIAS_NO_MASK 36UL
-#define JAGGED_QK_UB_NO_BIAS_NO_MASK 37UL
-#define PAGED_QK_UB_NO_BIAS_NO_MASK 38UL
-#define NORMAL_QK_WS_BIAS_NO_MASK 40UL
-#define JAGGED_QK_WS_BIAS_NO_MASK 41UL
-#define PAGED_QK_WS_BIAS_NO_MASK 42UL
-#define NORMAL_QK_UB_BIAS_NO_MASK 44UL
-#define JAGGED_QK_UB_BIAS_NO_MASK 45UL
-#define PAGED_QK_UB_BIAS_NO_MASK 46UL
+#define NORMAL_QK_WS_NO_BIAS_NO_MASK 32UL  // (2 << 4 | 0 << 3 | 0 << 2 | 0)
+#define JAGGED_QK_WS_NO_BIAS_NO_MASK 33UL  // (2 << 4 | 0 << 3 | 0 << 2 | 1)
+#define PAGED_QK_WS_NO_BIAS_NO_MASK 34UL  // (2 << 4 | 0 << 3 | 0 << 2 | 2)
+#define NORMAL_QK_UB_NO_BIAS_NO_MASK 36UL  // (2 << 4 | 0 << 3 | 1 << 2 | 0)
+#define JAGGED_QK_UB_NO_BIAS_NO_MASK 37UL  // (2 << 4 | 0 << 3 | 1 << 2 | 1)
+#define PAGED_QK_UB_NO_BIAS_NO_MASK 38UL  // (2 << 4 | 0 << 3 | 1 << 2 | 2)
+#define NORMAL_QK_WS_BIAS_NO_MASK 40UL  // (2 << 4 | 1 << 3 | 0 << 2 | 0)
+#define JAGGED_QK_WS_BIAS_NO_MASK 41UL  // (2 << 4 | 1 << 3 | 0 << 2 | 1)
+#define PAGED_QK_WS_BIAS_NO_MASK 42UL  // (2 << 4 | 1 << 3 | 0 << 2 | 2)
+#define NORMAL_QK_UB_BIAS_NO_MASK 44UL  // (2 << 4 | 1 << 3 | 1 << 2 | 0)
+#define JAGGED_QK_UB_BIAS_NO_MASK 45UL  // (2 << 4 | 1 << 3 | 1 << 2 | 1)
+#define PAGED_QK_UB_BIAS_NO_MASK 46UL  // (2 << 4 | 1 << 3 | 1 << 2 | 2)
 
-#define NORMAL_QK_WS_NO_BIAS_CUSTOM_MASK 48UL
-#define JAGGED_QK_WS_NO_BIAS_CUSTOM_MASK 49UL
-#define PAGED_QK_WS_NO_BIAS_CUSTOM_MASK 50UL
-#define NORMAL_QK_UB_NO_BIAS_CUSTOM_MASK 52UL
-#define JAGGED_QK_UB_NO_BIAS_CUSTOM_MASK 53UL
-#define PAGED_QK_UB_NO_BIAS_CUSTOM_MASK 54UL
-#define NORMAL_QK_WS_BIAS_CUSTOM_MASK 56UL
-#define JAGGED_QK_WS_BIAS_CUSTOM_MASK 57UL
-#define PAGED_QK_WS_BIAS_CUSTOM_MASK 58UL
-#define NORMAL_QK_UB_BIAS_CUSTOM_MASK 60UL
-#define JAGGED_QK_UB_BIAS_CUSTOM_MASK 61UL
-#define PAGED_QK_UB_BIAS_CUSTOM_MASK 62UL
+#define NORMAL_QK_WS_NO_BIAS_CUSTOM_MASK 48UL  // (3 << 4 | 0 << 3 | 0 << 2 | 0)
+#define JAGGED_QK_WS_NO_BIAS_CUSTOM_MASK 49UL  // (3 << 4 | 0 << 3 | 0 << 2 | 1)
+#define PAGED_QK_WS_NO_BIAS_CUSTOM_MASK 50UL  // (3 << 4 | 0 << 3 | 0 << 2 | 2)
+#define NORMAL_QK_UB_NO_BIAS_CUSTOM_MASK 52UL  // (3 << 4 | 0 << 3 | 1 << 2 | 0)
+#define JAGGED_QK_UB_NO_BIAS_CUSTOM_MASK 53UL  // (3 << 4 | 0 << 3 | 1 << 2 | 1)
+#define PAGED_QK_UB_NO_BIAS_CUSTOM_MASK 54UL  // (3 << 4 | 0 << 3 | 1 << 2 | 2)
+#define NORMAL_QK_WS_BIAS_CUSTOM_MASK 56UL  // (3 << 4 | 1 << 3 | 0 << 2 | 0)
+#define JAGGED_QK_WS_BIAS_CUSTOM_MASK 57UL  // (3 << 4 | 1 << 3 | 0 << 2 | 1)
+#define PAGED_QK_WS_BIAS_CUSTOM_MASK 58UL  // (3 << 4 | 1 << 3 | 0 << 2 | 2)
+#define NORMAL_QK_UB_BIAS_CUSTOM_MASK 60UL  // (3 << 4 | 1 << 3 | 1 << 2 | 0)
+#define JAGGED_QK_UB_BIAS_CUSTOM_MASK 61UL  // (3 << 4 | 1 << 3 | 1 << 2 | 1)
+#define PAGED_QK_UB_BIAS_CUSTOM_MASK 62UL  // (3 << 4 | 1 << 3 | 1 << 2 | 2)
 
 }  // namespace HstuDenseForward
 
