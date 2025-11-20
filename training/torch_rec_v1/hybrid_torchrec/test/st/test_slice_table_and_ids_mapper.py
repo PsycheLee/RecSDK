@@ -110,8 +110,7 @@ def exe_slice_table(rank, num_embeddings, expect_error):
         lookup(rank, WORLD_SIZE, num_embeddings)
 
 
-@pytest.mark.parametrize("num_embeddings", [4, 6])
-@pytest.mark.parametrize("expect_error", [True, False])
+@pytest.mark.parametrize("num_embeddings, expect_error", [(4, True), (6, False)])
 def test_hybrid_save_and_load(num_embeddings, expect_error):
     mp.spawn(
         exe_slice_table,
