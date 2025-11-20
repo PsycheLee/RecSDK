@@ -115,6 +115,7 @@ std::vector<int64_t> EmbcacheManager::GetNewOffsetPerKey(const std::vector<int64
     int64_t start = 0;
     for (size_t i = 0; i < featureSplitByTable.size(); ++i) {
         int64_t end = start + featureSplitByTable[i];
+        TORCH_CHECK(end < offsetPerKey.size(), "end must less than offsetPerKey size");
         newOffsetPerKey[i + 1] = offsetPerKey[end];
         start = end;
     }
