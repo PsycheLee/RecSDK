@@ -45,10 +45,10 @@ from torchrec.distributed.types import (
 )
 from torchrec.modules.embedding_modules import EmbeddingCollection
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
-from torchrec.distributes.sharding.sequence_sharding import SequenceShardingContext
+from torchrec.distributed.sharding.sequence_sharding import SequenceShardingContext
 
-from torch_rec_v2.distributes.dynamicemb_config import DynamicEmbKernel
-from torch_rec_v2.distributes.sharding.rw_sharding import RwSequenceDynamicEmbeddingSharding
+from torch_rec_v2.distributed.dynamicemb_config import DynamicEmbKernel
+from torch_rec_v2.distributed.sharding.rw_sharding import RwSequenceDynamicEmbeddingSharding
 
 
 class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):

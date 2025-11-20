@@ -44,8 +44,8 @@ from torchrec.distributed.embedding_types import (
 )
 from torchrec.distributed.types import QuantizedCommCodecs, ShardingEnv
 
-from torch_rec_v2.distributes.dynamicemb_extensions import block_bucketize_sparse_features
-from torch_rec_v2.distributes.batched_dynamicemb_compute_kernel import (
+from torch_rec_v2.distributed.dynamicemb_extensions import block_bucketize_sparse_features
+from torch_rec_v2.distributed.batched_dynamicemb_compute_kernel import (
     BatchedDynamicEmbedding,
 )
 
