@@ -63,6 +63,9 @@ aclError copy_gm_to_gm(void* source_memory_ptr, // output
             continue;
         }
 
+        if (size_bytes == 0) {
+            continue;
+        }
         aclError ret = aclrtMemcpy(
             tensor_ptr + grad_accumulate_offset,
             size_bytes,
