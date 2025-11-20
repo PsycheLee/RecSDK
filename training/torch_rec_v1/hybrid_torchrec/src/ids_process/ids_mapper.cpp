@@ -240,8 +240,8 @@ torch::Tensor IdsMapper::ExportIdsAndIndices() const
 
 void IdsMapper::SetMaxIndex(int64_t newMaxIndex)
 {
-    TORCH_CHECK(newMaxIndex >= memStartIndex,
-                "newMaxIndex:", newMaxIndex, " must be grater or equal to memStartIndex:", memStartIndex)
+    TORCH_CHECK(newMaxIndex >= 0,
+                "newMaxIndex:", newMaxIndex, " must be grater or equal to 0")
     // sharder 分表后需重新设置表initMaxIndex大小，否则hash映射时使用分表前的表大小作判断
     initMaxIndex = memStartIndex + newMaxIndex;
 }

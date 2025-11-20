@@ -31,8 +31,6 @@ from util import setup_logging
 WORLD_SIZE = 2
 
 
-# torchrun --nnodes=1 --nproc_per_node=2 --master_addr=127.0.0.1 --master_port=56789 test.py
-
 def setup(rank: int, world_size: int):
     os.environ["MASTER_ADDR"] = "127.0.0.1"
     os.environ["MASTER_PORT"] = "6000"
@@ -59,7 +57,8 @@ def lookup(rank, world_size, num_embeddings):
             )
         }
     )
-    ret = ddp_ebc(kjt).wait()['product']
+    ret = ddp_ebc(kjt)
+    ret = ret.wait().values()[0].to("cpu")
     logging.info("Call ddp EmbeddingBagCollection Forward rank: %d, ret: %s", rank, ret)
 
 
