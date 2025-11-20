@@ -139,8 +139,6 @@ static ge::graphStatus TilingSoftmax(gert::TilingContext *context, DisetangleAtt
 
     uint32_t min_value = AscendC::GetSoftMaxMinTmpSize(src_shape, sizeof(int16_t), false);
 
-    OPS_LOG_E_IF(min_value > local_workspace_byte_size, context, return ge::GRAPH_FAILED, "softmax need more ub size");
-
     AscendC::SoftMaxTilingFunc(src_shape, sizeof(int16_t), min_value, tiling.SFT);
 
     return ge::GRAPH_SUCCESS;
