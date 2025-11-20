@@ -28,6 +28,9 @@ constexpr int DATA_TYPE_FLOAT32 = 4;
 constexpr int NUM_QUEUE = 4;
 constexpr int UB_ALIGN = 32;
 constexpr int SUPPORT_EMBEDDING_DIM_NUM = 2;
+constexpr size_t MAX_LENGTH_ATTR_IDX = 0;
+constexpr size_t PADDING_VALUE_FP32_ATTR_IDX = 1;
+constexpr size_t PADDING_VALUE_INT64_ATTR_IDX = 2;
 
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
