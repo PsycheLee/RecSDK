@@ -22,11 +22,7 @@ parent_dir=$(dirname "$msopgen_path")
 export PATH=$parent_dir:$PATH
 
 VALID_AI_CORES=(
-    "ai_core-Ascend910B1"
-    "ai_core-Ascend910B2"
-    "ai_core-Ascend910B3"
-    "ai_core-Ascend910B4"
-    "ai_core-Ascend910_93"
+    "ai_core-Ascend910_95"
 )
 
 validate_ai_core() {
@@ -41,7 +37,7 @@ validate_ai_core() {
     exit 1
 }
 
-ai_core="ai_core-Ascend910B1"
+ai_core="ai_core-Ascend910_95"
 if [ "$#" -eq 1 ]; then
   ai_core="$1"
   validate_ai_core $ai_core
