@@ -56,8 +56,8 @@ rm -rf ./hstu_dense_forward_fuxi
 python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i hstu_dense_forward_fuxi.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_forward_fuxi -m 0 -op HstuDenseForwardFuxi
 rm -rf hstu_dense_forward_fuxi/op_kernel/*.h
 rm -rf hstu_dense_forward_fuxi/op_kernel/*.cpp
-rm -rf hstu_dense_forward_fuxi/host/*.h
-rm -rf hstu_dense_forward_fuxi/host/*.cpp
+rm -rf hstu_dense_forward_fuxi/op_host/*.h
+rm -rf hstu_dense_forward_fuxi/op_host/*.cpp
 cp -rf op_kernel hstu_dense_forward_fuxi/
 cp -rf op_host/*.h hstu_dense_forward_fuxi/op_host/
 cp -rf op_host/hstu_*.cpp hstu_dense_forward_fuxi/op_host/
