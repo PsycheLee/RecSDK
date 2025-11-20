@@ -60,7 +60,7 @@ using V = float;
 using EvictStrategy = npu::hkv::EvictStrategy;
 using TableOptions = npu::hkv::HashTableOptions;
 
-static uint32_t core_num_aiv = 0;
+static uint32_t g_core_num_aiv = 0;
 
 constexpr uint32_t FLOAT_TYPR_BYTES = 4;
 constexpr int64_t RANDOM_MOD = 0;
@@ -85,7 +85,7 @@ float test_one_api_static(const API_Select api, const size_t dim,
                           const size_t init_capacity,
                           const size_t key_num_per_op, const float load_factor,
                           const float hitrate = 0.6f) {
-  uint32_t blockDim = core_num_aiv;
+  uint32_t block_dim = g_core_num_aiv;
 
   K* h_keys;
   S* h_scores;
@@ -166,7 +166,7 @@ float test_one_api_static(const API_Select api, const size_t dim,
                         tableHandleSize, ACL_MEMCPY_HOST_TO_DEVICE));
 
   ACLRT_LAUNCH_KERNEL(init_embedding_hash_table)
-  (blockDim, stream, d_tableHandle, sampledValues, workspace, &init_tiling);
+  (block_dim, stream, d_tableHandle, sampledValues, workspace, &init_tiling);
   NPU_CHECK(aclrtSynchronizeStream(stream));
 
   // initialize insert
@@ -201,7 +201,7 @@ float test_one_api_static(const API_Select api, const size_t dim,
     lookup_or_insert_tiling.filterKey = 0;
     lookup_or_insert_tiling.usedThread = 512;
     ACLRT_LAUNCH_KERNEL(embedding_hash_table_lookup_or_insert)
-    (blockDim, stream, d_tableHandle, d_keys, d_vectors, workspace,
+    (block_dim, stream, d_tableHandle, d_keys, d_vectors, workspace,
      &lookup_or_insert_tiling);
     NPU_CHECK(aclrtSynchronizeStream(stream));
 
@@ -215,7 +215,7 @@ float test_one_api_static(const API_Select api, const size_t dim,
     switch (api) {
       case API_Select::find_or_insert: {
         ACLRT_LAUNCH_KERNEL(embedding_hash_table_lookup_or_insert)
-        (blockDim, stream, d_tableHandle, d_keys, d_vectors, workspace,
+        (block_dim, stream, d_tableHandle, d_keys, d_vectors, workspace,
          &lookup_or_insert_tiling);
         NPU_CHECK(aclrtSynchronizeStream(stream));
         break;
@@ -239,7 +239,7 @@ float test_one_api_static(const API_Select api, const size_t dim,
     case API_Select::find_or_insert: {
       timer.start();
       ACLRT_LAUNCH_KERNEL(embedding_hash_table_lookup_or_insert)
-      (blockDim, stream, d_tableHandle, d_keys, d_vectors, workspace,
+      (block_dim, stream, d_tableHandle, d_keys, d_vectors, workspace,
        &lookup_or_insert_tiling);
       NPU_CHECK(aclrtSynchronizeStream(stream));
       timer.end();
@@ -272,7 +272,7 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
                    const size_t dim, const size_t init_capacity,
                    const size_t key_num_per_op, const float load_factor,
                    const float hitrate = 0.6f) {
-  uint32_t blockDim = core_num_aiv;
+  uint32_t block_dim = g_core_num_aiv;
 
   K* h_keys;
   S* h_scores;
@@ -818,12 +818,12 @@ void test_main_static_hashtable(std::vector<API_Select>& apis, const size_t dim,
   }
 }
 
-void benchmark_static_hashtable(uint32_t blockDim) {
+void benchmark_static_hashtable(uint32_t block_dim) {
   size_t key_num_per_op = 1 * 1024 * 1024UL;
   cout << endl
        << "## Benchmark for static_hashtable" << endl
        << endl
-       << "* blockDim: " << blockDim << endl
+       << "* block_dim: " << block_dim << endl
        << "* Key Type = uint64_t" << endl
        << "* Value Type = float32 * {dim}" << endl
        << "* Key-Values per OP = " << key_num_per_op << endl
@@ -986,12 +986,12 @@ void test_main(std::vector<API_Select>& apis, const size_t dim,
   }
 }
 
-void benchmark_hkv_hashtable(uint32_t blockDim) {
+void benchmark_hkv_hashtable(uint32_t block_dim) {
   size_t key_num_per_op = 1 * 1024 * 1024UL;
   cout << endl
        << "## Benchmark for hkv_hashtable" << endl
        << endl
-       << "* blockDim: " << blockDim << endl
+       << "* block_dim: " << block_dim << endl
        << "* Key Type = uint64_t" << endl
        << "* Value Type = float32 * {dim}" << endl
        << "* Key-Values per OP = " << key_num_per_op << endl
@@ -1020,9 +1020,17 @@ void benchmark_hkv_hashtable(uint32_t blockDim) {
   };
   try {
     {
+<<<<<<< HEAD
       std::vector<API_Select> apis_a{API_Select::find_or_insert};
 
       std::vector<API_Select> apis_b{API_Select::find_and_update};
+=======
+      std::vector<API_Select> apis_a{
+        API_Select::insert_or_assign,
+        API_Select::find_or_insert_ptr,
+      };
+      std::vector<API_Select> apis_b{API_Select::export_batch};
+>>>>>>> c0f7138524fce1d29c23a4634439bb0c12670362
       test_mode = Test_Mode::pure_hbm;
 
       cout << "### On pure HBM mode: " << endl;
@@ -1072,25 +1080,30 @@ void query_memory() {
 }
 
 int32_t main(int32_t argc, char* argv[]) {
-  uint32_t blockDim = 8;
   const char* socVersion = SOC_VERSION;
-  auto ascendcPlatform =
+  auto ascendc_platform =
       platform_ascendc::PlatformAscendCManager::GetInstance(socVersion);
-  blockDim = ascendcPlatform->GetCoreNumAiv();
-  core_num_aiv = blockDim;
+  g_core_num_aiv = ascendc_platform->GetCoreNumAiv();
   std::cout << "Soc version: " << socVersion
-            << " blockDim(aiv_num): " << blockDim << std::endl;
+            << " aiv_num: " << g_core_num_aiv << std::endl;
 
   NPU_CHECK(aclInit(nullptr));
-  int32_t deviceId = 0;
-  NPU_CHECK(aclrtSetDevice(deviceId));
-  std::cout << "aclrtGetSocName:" << aclrtGetSocName() << std::endl;
+  auto device_id_env = std::getenv("HKV_TEST_DEVICE");
+  int32_t device_id = 0;
+  try {
+    device_id = (device_id_env != nullptr) ? std::stoi(device_id_env) : 0;
+  } catch (...) {
+    device_id = 0;
+    std::cout << "set env HKV_TEST_DEVICE error, using default device_id 0" << std::endl;
+  }
+  NPU_CHECK(aclrtSetDevice(device_id));
+  std::cout << "aclrtGetSocName:" << aclrtGetSocName() << " device_id:" << device_id << std::endl;
   query_memory();
 
-  benchmark_hkv_hashtable(blockDim);
-  // benchmark_static_hashtable(blockDim);
+  benchmark_hkv_hashtable(g_core_num_aiv);
+  // benchmark_static_hashtable(g_core_num_aiv);
 
-  NPU_CHECK(aclrtResetDevice(deviceId));
+  NPU_CHECK(aclrtResetDevice(device_id));
   NPU_CHECK(aclFinalize());
   return 0;
 }

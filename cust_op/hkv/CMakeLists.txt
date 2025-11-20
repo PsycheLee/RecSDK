@@ -21,6 +21,7 @@ file(GLOB KERNEL_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/create_atomic_keys_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_or_insert_ptr_kernel/find_or_insert_ptr_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/utils_kernel/read_from_ptr_kernel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/insert_or_assign_kernel/insert_or_assign_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/init_embedding_hash_table/init_embedding_hash_table.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/embedding_hash_table_lookup_or_insert/embedding_hash_table_lookup_or_insert.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/tlp_lookup_ptr_kernel_with_filter/tlp_lookup_ptr_kernel_with_filter.cpp
@@ -37,6 +38,13 @@ endif()
 add_executable(hkv_demo ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 add_executable(hkv_benchmark ${CMAKE_CURRENT_SOURCE_DIR}/benchmark/hkv_hashtable_benchmark.cpp)
 
+add_library(hkv_includes INTERFACE)
+target_include_directories(hkv_includes INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+add_compile_options(-std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0)
+
 target_include_directories(hkv_demo PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
@@ -46,14 +54,12 @@ target_include_directories(hkv_benchmark PRIVATE
 
 target_compile_options(hkv_demo PRIVATE
     $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
-    -O2 -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0 -Wall -Werror
-    -DSOC_VERSION="${SOC_VERSION}"
+    -O2 -Wall -Werror -DSOC_VERSION="${SOC_VERSION}"
     -Wno-error=unused-variable # TODO del later
 )
 target_compile_options(hkv_benchmark PRIVATE
     $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
-    -O2 -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0 -Wall -Werror
-    -DSOC_VERSION="${SOC_VERSION}"
+    -O2 -Wall -Werror -DSOC_VERSION="${SOC_VERSION}"
     -Wno-error=unused-variable # TODO del later
 )
 
@@ -77,6 +83,7 @@ target_link_libraries(hkv_demo PRIVATE
     platform
     ascendalog
     dl
+    hkv_includes
 )
 target_link_libraries(hkv_benchmark PRIVATE
     $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
@@ -87,7 +94,13 @@ target_link_libraries(hkv_benchmark PRIVATE
     platform
     ascendalog
     dl
+    hkv_includes
 )
+
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    enable_testing()
+    add_subdirectory(tests)
+endif()
 
 install(TARGETS hkv_demo
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
