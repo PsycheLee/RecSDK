@@ -1671,14 +1671,15 @@ class HashTable : public HashTableBase<K, V, S> {
       return;
     }
 
-    // std::unique_ptr<read_shared_lock> lock_ptr;
-    // if (options_.api_lock) {
-    //   lock_ptr = std::make_unique<read_shared_lock>(mutex_, stream);
-    // }
-
-    // check_evict_strategy(scores);
-
-    constexpr uint32_t MinBucketCapacityFilter = sizeof(VecD_Load) / sizeof(D);
+    /* api_lock暂不支持，先注释标注下，后续支持后放开
+    std::unique_ptr<read_shared_lock> lock_ptr;
+    if (options_.api_lock) {
+      lock_ptr = std::make_unique<read_shared_lock>(mutex_, stream);
+    }
+    */
+    check_evict_strategy(scores);
+    // 最小桶容量为16，先与NV保持一致，后续digist支持后再修改
+    constexpr uint32_t MinBucketCapacityFilter = 16; 
     if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
       constexpr uint32_t BLOCK_SIZE = 128U;
       const size_t grid_size = (n + BLOCK_SIZE - 1) / BLOCK_SIZE;

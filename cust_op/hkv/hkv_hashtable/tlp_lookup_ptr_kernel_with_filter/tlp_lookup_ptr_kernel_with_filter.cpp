@@ -31,10 +31,11 @@ extern "C" __global__ __aicore__ void tlp_lookup_ptr_kernel_with_filter(
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   const int Strategy = npu::hkv::EvictStrategyInternal::kLru;
-  int64_t system_cycle = AscendC::GetSystemCycle();
+  uint64_t system_cycle = static_cast<uint64_t>(AscendC::GetSystemCycle());
   const uint64_t total_thread_num = THREAD_NUM * GetBlockNum();
 
   Simt::VF_CALL<tlp_lookup_ptr_kernel_with_filter_vf<uint64_t, float, uint64_t, Strategy>>(
       Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, buckets, buckets_num,
-      bucket_capacity, dim, keys, value_ptrs, scores, founds, n, update_score, global_epoch, total_thread_num, system_cycle, GetBlockIdx());
+      bucket_capacity, dim, keys, value_ptrs, scores, founds, n, update_score, global_epoch,
+      total_thread_num, system_cycle, GetBlockIdx());
 }
