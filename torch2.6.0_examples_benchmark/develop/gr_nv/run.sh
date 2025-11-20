@@ -89,7 +89,7 @@ rm -rf ./profiler
 # train job related
 #---------------------------------------------
 py_file=pretrain_gr_ranking.py
-config_file=movielen_ranking.gin
+config_file=kuairand_pure_ranking.gin
 
 # 根据实际情况修改
 export WORLD_SIZE=4
