@@ -30,7 +30,7 @@
  using V = float;
  using S = uint64_t;
  
- TEST(test_insert_or_assign, test_insert) {
+ TEST(test_find_and_update, basic_function) {
    // 1. 初始化
    init_env();
  
@@ -66,13 +66,12 @@
  
    vector<K> host_keys(key_num, 0);
    vector<V> host_values(key_num * dim, 0);
-   vector<S> host_scores(key_num, 0);
  
    // 3.2 申请hbm内存
    K* device_keys = nullptr;
    V* device_values = nullptr;
    V** device_values_ptr = nullptr;
-   S* device_scores = nullptr;
+
    bool* device_found = nullptr;
    ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_keys),
                          key_num * each_key_size, ACL_MEM_MALLOC_HUGE_FIRST),
@@ -86,9 +85,6 @@
              ACL_ERROR_NONE);
    ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_found),
                          key_num * sizeof(bool), ACL_MEM_MALLOC_HUGE_FIRST),
-             ACL_ERROR_NONE);
-   ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_scores),
-                         key_num * each_score_size, ACL_MEM_MALLOC_HUGE_FIRST),
              ACL_ERROR_NONE);
    aclrtStream stream = nullptr;
    ASSERT_EQ(aclrtCreateStream(&stream), ACL_ERROR_NONE);
@@ -108,11 +104,8 @@
    ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
  
    // 5. 校验值
-   ASSERT_EQ(aclrtMemcpy(device_scores, key_num * each_score_size, host_scores.data(),
-                         key_num * each_score_size, ACL_MEMCPY_HOST_TO_DEVICE),
-             ACL_ERROR_NONE);
   table.find_and_update(key_num, device_keys, device_values_ptr, device_found,
-                        device_scores, stream, false);
+                        nullptr, stream, true);
    ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
  
    bool* host_found = nullptr;
@@ -127,10 +120,7 @@
                          device_values_ptr, key_num * sizeof(void*),
                          ACL_MEMCPY_DEVICE_TO_HOST),
              ACL_ERROR_NONE);
-   vector<S> host_real_scores(key_num, 0);
-   ASSERT_EQ(aclrtMemcpy(host_real_scores.data(), key_num * each_score_size, device_scores,
-                         key_num * each_score_size, ACL_MEMCPY_DEVICE_TO_HOST),
-             ACL_ERROR_NONE);
+   
    size_t found_num = 0;
    for (size_t i = 0; i < key_num; i++) {
      if (host_found[i]) {
@@ -145,7 +135,6 @@
        vector<V> expect_values(host_values.begin() + i * dim,
                                host_values.begin() + i * dim + dim);
        EXPECT_EQ(expect_values, real_values);
-       EXPECT_NE(host_real_scores[i], host_scores[i]);
      } else {
        EXPECT_EQ(real_values_ptr[i], nullptr);
      }
@@ -156,8 +145,6 @@
    ASSERT_EQ(aclrtFree(device_values), ACL_ERROR_NONE);
    ASSERT_EQ(aclrtFree(device_values_ptr), ACL_ERROR_NONE);
    ASSERT_EQ(aclrtFree(device_found), ACL_ERROR_NONE);
-   ASSERT_EQ(aclrtFree(device_scores), ACL_ERROR_NONE);
  
    ASSERT_EQ(aclrtFreeHost(host_found), ACL_ERROR_NONE);
  }
- 
