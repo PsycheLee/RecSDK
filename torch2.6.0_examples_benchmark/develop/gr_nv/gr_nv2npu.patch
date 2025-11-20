@@ -710,7 +710,7 @@ index 2cfd36a..fa19a95 100644
  from torchrec.distributed.embedding_sharding import EmbeddingShardingInfo
  from torchrec.distributed.embedding_types import EmbeddingComputeKernel
 diff --git a/examples/hstu/modules/hstu_attention.py b/examples/hstu/modules/hstu_attention.py
-index 8aa6894..3d73761 100644
+index 8aa6894..199e7f4 100644
 --- a/examples/hstu/modules/hstu_attention.py
 +++ b/examples/hstu/modules/hstu_attention.py
 @@ -13,12 +13,14 @@
@@ -729,7 +729,7 @@ index 8aa6894..3d73761 100644
  
  class HSTUAttention(torch.nn.Module):
      """
-@@ -132,6 +134,71 @@ class TorchHSTUAttention(HSTUAttention):
+@@ -132,6 +134,73 @@ class TorchHSTUAttention(HSTUAttention):
              target_group_size=target_group_size,
          ).view(-1, self.num_heads * self.linear_dim)
  
@@ -785,6 +785,7 @@ index 8aa6894..3d73761 100644
 +        Returns:
 +            torch.Tensor: Output tensor of shape (T, d).
 +        """
++
 +        return torch.ops.mxrec.hstu_jagged(tq.view(-1, self.num_heads, self.attention_dim), 
 +                                          tk.view(-1, self.num_heads, self.attention_dim), 
 +                                          tv.view(-1, self.num_heads, self.attention_dim),
@@ -796,12 +797,13 @@ index 8aa6894..3d73761 100644
 +                                          offsets.long(),
 +                                          num_contextuals,
 +                                          num_candidates,
-+                                          target_group_size).view(-1, self.num_heads * self.attention_dim)
++                                          target_group_size
++                                          ).view(-1, self.num_heads * self.attention_dim)
 +
  
  class TritonHSTUAttention(HSTUAttention):
      """
-@@ -414,7 +481,14 @@ def create_hstu_attention(
+@@ -414,7 +483,14 @@ def create_hstu_attention(
      Raises:
          ValueError: If the kernel backend is not supported.
      """
@@ -1158,6 +1160,1211 @@ index 314a4e5..d10f5a8 100644
  
  # ratings 0-5
  RankingArgs.prediction_head_arch = [512, 10]
+diff --git a/examples/hstu/new_utils.py b/examples/hstu/new_utils.py
+new file mode 100644
+index 0000000..a789d64
+--- /dev/null
++++ b/examples/hstu/new_utils.py
+@@ -0,0 +1,589 @@
++
++
++
++from dataclasses import dataclass
++
++import configs
++import dataset
++import gin
++import torch  # pylint: disable-unused-import
++import torch.distributed as dist
++import os
++import sys
++from functools import partial
++from itertools import islice
++from typing import Dict, List, Optional, Tuple, Union
++from configs import (
++    HSTULayerType,
++    KernelBackend,
++    OptimizerParam,
++    PositionEncodingConfig,
++    get_hstu_config,
++)
++
++
++@dataclass
++class BaseEmbeddingArgs:
++    # for dynamic emb, it serves as capacity, while for static emb, it serves as vocab size
++    feature_names: List[str]
++    table_name: str
++    item_vocab_size_or_capacity: int
++
++
++@gin.configurable
++@dataclass
++class EmbeddingArgs(BaseEmbeddingArgs):
++    sharding_type: str = "None"
++
++    def __post_init__(self):
++        assert self.sharding_type.lower() in [
++            "data_parallel",
++            "model_parallel",
++        ]
++
++
++@gin.configurable
++@dataclass
++class DynamicEmbeddingArgs(EmbeddingArgs):
++    # the precedence is global_hbm_for_values > item_vocab_gpu_capacity > item_vocab_gpu_capacity_ratio
++    # without optimizer consideration
++    global_hbm_for_values: Optional[int] = None
++    item_vocab_gpu_capacity: Optional[float] = None
++    item_vocab_gpu_capacity_ratio: Optional[float] = None
++
++    evict_strategy: str = "lru"
++
++    def __post_init__(self):
++        assert self.evict_strategy.lower() in ["lru", "lfu"]
++
++    def calculate_and_reset_global_hbm_for_values(self, hidden_size):
++        if self.global_hbm_for_values is not None:
++            return
++        assert (
++            self.item_vocab_gpu_capacity_ratio is not None
++            or self.item_vocab_gpu_capacity is not None
++        ), "Please provide either item_vocab_gpu_capacity_ratio or item_vocab_gpu_capacity"
++        if self.item_vocab_gpu_capacity is None:
++            self.item_vocab_gpu_capacity = int(
++                self.item_vocab_size_or_capacity * self.item_vocab_gpu_capacity_ratio
++            )
++        self.global_hbm_for_values = self.item_vocab_gpu_capacity * hidden_size * 4
++
++
++@gin.configurable
++@dataclass
++class TrainerArgs:
++    # below batchsize is batchsize_per_gpu
++    train_batch_size: int
++    eval_batch_size: int
++
++    eval_interval: int = 100
++    log_interval: int = 100
++
++    seed: int = 1234
++    # ==nsys args==
++    profile: bool = False
++    profile_step_start: int = 100
++    profile_step_end: int = 200
++    # ==nsys args==
++    max_train_iters: Optional[int] = None
++    max_eval_iters: Optional[int] = None
++
++    # ckpt args
++    ckpt_save_interval: int = -1  # -1 means not save ckpt
++    ckpt_save_dir: str = "./checkpoints"
++    ckpt_load_dir: str = ""
++
++    def __post_init__(self):
++        if isinstance(self.max_train_iters, str):
++            self.max_train_iters = int(self.max_train_iters)
++
++
++@gin.configurable
++@dataclass
++class DatasetArgs:
++    dataset_name: str
++    max_sequence_length: int
++    max_num_candidates: int = 0
++    shuffle: bool = False
++
++
++@gin.configurable
++@dataclass
++class FeatureArgs:
++    feature_names: List[str]
++    max_sequence_length: int
++    is_jagged: bool = False
++
++
++@gin.configurable
++@dataclass
++class BenchmarkDatasetArgs:
++    feature_args: List[FeatureArgs]
++    embedding_args: List[Union[EmbeddingArgs, DynamicEmbeddingArgs]]
++    item_feature_name: str
++    contextual_feature_names: List[str]
++    action_feature_name: Optional[str] = None
++    max_num_candidates: int = 0
++
++
++@gin.configurable
++@dataclass
++class NetworkArgs:
++    num_layers: int
++    hidden_size: int
++    num_attention_heads: int
++    kv_channels: int
++
++    hidden_dropout: float = 0.2
++    norm_epsilon: float = 1e-5
++    is_causal: bool = True
++
++    dtype_str: str = "bfloat16"
++
++    kernel_backend: str = "cutlass"
++    layer_type: str = "fused"
++    target_group_size: int = 1
++
++    num_position_buckets: int = 8192
++
++    def __post_init__(self):
++        assert self.dtype_str in [
++            "bfloat16",
++            "float16",
++        ], "Only support bfloat16 and float16 precision for Network."
++
++        assert self.kernel_backend.lower() in ["cutlass", "triton", "pytorch"]
++        assert self.layer_type.lower() in ["fused", "native"]
++
++
++@gin.configurable
++@dataclass
++class OptimizerArgs:
++    optimizer_str: str
++    learning_rate: float
++    adam_beta1: float = 0.9
++    adam_beta2: float = 0.999
++    adam_eps: float = 1e-8
++
++
++@gin.configurable
++@dataclass
++class TensorModelParallelArgs:
++    tensor_model_parallel_size: int = 1
++
++@dataclass
++class ShardedEmbeddingConfig:
++    """
++    Configuration for sharded embeddings with sharding type. Inherits from BaseShardedEmbeddingConfig.
++
++    Args:
++        config (EmbeddingConfig): The embedding configuration.
++        sharding_type (str): The type of sharding, ``'data_parallel'`` | ``'model_parallel'``.
++    """
++
++    """
++    Base configuration for sharded embeddings.
++
++    Args:
++        feature_names (List[str]): The name of the features in this embedding.
++        table_name (str): The name of the table.
++        vocab_size (int): The size of the vocabulary.
++        dim (int): The dimension size of the embeddings.
++        sharding_type (str): The type of sharding, ``'data_parallel'`` | ``'model_parallel'``.
++    """
++
++    feature_names: List[str]
++    table_name: str
++    vocab_size: int
++    dim: int
++    sharding_type: str
++
++    def __post_init__(self):
++        assert self.sharding_type in [
++            "data_parallel",
++            "model_parallel",
++        ], "sharding type should be data_parallel or model_parallel"
++
++def create_embedding_config(
++    hidden_size: int, embedding_args: EmbeddingArgs
++) -> ShardedEmbeddingConfig:
++    if isinstance(embedding_args, DynamicEmbeddingArgs):
++        return configs.ShardedEmbeddingConfig(
++            feature_names=embedding_args.feature_names,
++            table_name=embedding_args.table_name,
++            vocab_size=embedding_args.item_vocab_size_or_capacity,
++            dim=hidden_size,
++            sharding_type="model_parallel",
++        )
++    return configs.ShardedEmbeddingConfig(
++        feature_names=embedding_args.feature_names,
++        table_name=embedding_args.table_name,
++        vocab_size=embedding_args.item_vocab_size_or_capacity,
++        dim=hidden_size,
++        sharding_type=embedding_args.sharding_type,
++    )
++
++def get_dataset_and_embedding_args() -> (
++    Tuple[
++        Union[DatasetArgs, BenchmarkDatasetArgs],
++        List[Union[DynamicEmbeddingArgs, EmbeddingArgs]],
++    ]
++):
++    try:
++        dataset_args = DatasetArgs()  # type: ignore[call-arg]
++    except:
++        benchmark_dataset_args = BenchmarkDatasetArgs()  # type: ignore[call-arg]
++        return benchmark_dataset_args, benchmark_dataset_args.embedding_args
++    assert isinstance(dataset_args, DatasetArgs)
++    HASH_SIZE = 10_000_000
++    if dataset_args.dataset_name == "kuairand-pure":
++        return dataset_args, [
++            EmbeddingArgs(
++                feature_names=["user_active_degree"],
++                table_name="user_active_degree",
++                item_vocab_size_or_capacity=10,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["follow_user_num_range"],
++                table_name="follow_user_num_range",
++                item_vocab_size_or_capacity=9,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["fans_user_num_range"],
++                table_name="fans_user_num_range",
++                item_vocab_size_or_capacity=10,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["friend_user_num_range"],
++                table_name="friend_user_num_range",
++                item_vocab_size_or_capacity=8,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["register_days_range"],
++                table_name="register_days_range",
++                item_vocab_size_or_capacity=8,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["action_weights"],
++                table_name="action_weights",
++                item_vocab_size_or_capacity=226,
++                sharding_type="data_parallel",
++            ),
++            DynamicEmbeddingArgs(
++                feature_names=["video_id"],
++                table_name="video_id",
++                item_vocab_size_or_capacity=HASH_SIZE,
++                item_vocab_gpu_capacity_ratio=1.0,
++            ),
++            DynamicEmbeddingArgs(
++                feature_names=["user_id"],
++                table_name="user_id",
++                item_vocab_size_or_capacity=HASH_SIZE,
++                item_vocab_gpu_capacity_ratio=1.0,
++            ),
++        ]
++    elif dataset_args.dataset_name == "kuairand-1k":
++        return dataset_args, [
++            EmbeddingArgs(
++                feature_names=["user_active_degree"],
++                table_name="user_active_degree",
++                item_vocab_size_or_capacity=8,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["follow_user_num_range"],
++                table_name="follow_user_num_range",
++                item_vocab_size_or_capacity=9,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["fans_user_num_range"],
++                table_name="fans_user_num_range",
++                item_vocab_size_or_capacity=9,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["friend_user_num_range"],
++                table_name="friend_user_num_range",
++                item_vocab_size_or_capacity=8,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["register_days_range"],
++                table_name="register_days_range",
++                item_vocab_size_or_capacity=8,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["action_weights"],
++                table_name="action_weights",
++                item_vocab_size_or_capacity=233,
++                sharding_type="data_parallel",
++            ),
++            DynamicEmbeddingArgs(
++                feature_names=["video_id"],
++                table_name="video_id",
++                item_vocab_size_or_capacity=HASH_SIZE,
++                item_vocab_gpu_capacity_ratio=0.5,
++            ),
++            DynamicEmbeddingArgs(
++                feature_names=["user_id"],
++                table_name="user_id",
++                item_vocab_size_or_capacity=HASH_SIZE,
++                item_vocab_gpu_capacity_ratio=0.5,
++            ),
++        ]
++    elif dataset_args.dataset_name == "kuairand-27k":
++        return dataset_args, [
++            EmbeddingArgs(
++                feature_names=["user_active_degree"],
++                table_name="user_active_degree",
++                item_vocab_size_or_capacity=10,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["follow_user_num_range"],
++                table_name="follow_user_num_range",
++                item_vocab_size_or_capacity=9,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["fans_user_num_range"],
++                table_name="fans_user_num_range",
++                item_vocab_size_or_capacity=10,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["friend_user_num_range"],
++                table_name="friend_user_num_range",
++                item_vocab_size_or_capacity=8,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["register_days_range"],
++                table_name="register_days_range",
++                item_vocab_size_or_capacity=8,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["action_weights"],
++                table_name="action_weights",
++                item_vocab_size_or_capacity=246,
++                sharding_type="data_parallel",
++            ),
++            DynamicEmbeddingArgs(
++                feature_names=["video_id"],
++                table_name="video_id",
++                item_vocab_size_or_capacity=32038725,
++                item_vocab_gpu_capacity_ratio=1.0,
++            ),
++            DynamicEmbeddingArgs(
++                feature_names=["user_id"],
++                table_name="user_id",
++                item_vocab_size_or_capacity=HASH_SIZE,
++                item_vocab_gpu_capacity_ratio=1.0,
++            ),
++        ]
++    elif dataset_args.dataset_name == "ml-1m":
++        return dataset_args, [
++            EmbeddingArgs(
++                feature_names=["sex"],
++                table_name="sex",
++                item_vocab_size_or_capacity=3,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["age_group"],
++                table_name="age_group",
++                item_vocab_size_or_capacity=8,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["occupation"],
++                table_name="occupation",
++                item_vocab_size_or_capacity=22,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["zip_code"],
++                table_name="zip_code",
++                item_vocab_size_or_capacity=3440,
++                sharding_type="data_parallel",
++            ),
++            EmbeddingArgs(
++                feature_names=["rating"],
++                table_name="action_weights",
++                item_vocab_size_or_capacity=11,
++                sharding_type="data_parallel",
++            ),
++            DynamicEmbeddingArgs(
++                feature_names=["movie_id"],
++                table_name="movie_id",
++                item_vocab_size_or_capacity=HASH_SIZE,
++                item_vocab_gpu_capacity_ratio=1.0,
++            ),
++            DynamicEmbeddingArgs(
++                feature_names=["user_id"],
++                table_name="user_id",
++                item_vocab_size_or_capacity=HASH_SIZE,
++                item_vocab_gpu_capacity_ratio=1.0,
++            ),
++        ]
++    elif dataset_args.dataset_name == "ml-20m":
++        return dataset_args, [
++            EmbeddingArgs(
++                feature_names=["rating"],
++                table_name="action_weights",
++                item_vocab_size_or_capacity=11,
++                sharding_type="data_parallel",
++            ),
++            DynamicEmbeddingArgs(
++                feature_names=["movie_id"],
++                table_name="movie_id",
++                item_vocab_size_or_capacity=HASH_SIZE,
++                item_vocab_gpu_capacity_ratio=1.0,
++            ),
++            DynamicEmbeddingArgs(
++                feature_names=["user_id"],
++                table_name="user_id",
++                item_vocab_size_or_capacity=HASH_SIZE,
++                item_vocab_gpu_capacity_ratio=1.0,
++            ),
++        ]
++    else:
++        raise ValueError(f"dataset {dataset_args.dataset_name} is not supported")
++
++def create_hstu_config(network_args: NetworkArgs):
++    dtype = None
++    if network_args.dtype_str == "bfloat16":
++        dtype = torch.bfloat16
++    if network_args.dtype_str == "float16":
++        dtype = torch.float16
++    assert dtype is not None, "dtype not selected. Check your input."
++
++    kernel_backend = None
++    if network_args.kernel_backend == "cutlass":
++        kernel_backend = KernelBackend.CUTLASS
++    elif network_args.kernel_backend == "triton":
++        kernel_backend = KernelBackend.TRITON
++    elif network_args.kernel_backend == "pytorch":
++        kernel_backend = KernelBackend.PYTORCH
++    else:
++        raise ValueError(
++            f"Kernel backend {network_args.kernel_backend} is not supported."
++        )
++    layer_type = None
++    if network_args.layer_type == "fused":
++        layer_type = HSTULayerType.FUSED
++    elif network_args.layer_type == "native":
++        layer_type = HSTULayerType.NATIVE
++    else:
++        raise ValueError(f"Layer type {network_args.layer_type} is not supported.")
++    position_encoding_config = PositionEncodingConfig(
++        num_position_buckets=network_args.num_position_buckets,
++        num_time_buckets=2048,
++        use_time_encoding=False,
++    )
++    return get_hstu_config(
++        hidden_size=network_args.hidden_size,
++        kv_channels=network_args.kv_channels,
++        num_attention_heads=network_args.num_attention_heads,
++        num_layers=network_args.num_layers,
++        hidden_dropout=network_args.hidden_dropout,
++        norm_epsilon=network_args.norm_epsilon,
++        is_causal=network_args.is_causal,
++        dtype=dtype,
++        kernel_backend=kernel_backend,
++        position_encoding_config=position_encoding_config,
++        target_group_size=network_args.target_group_size,
++        hstu_layer_type=layer_type,
++    )
++
++
++def create_optimizer_params(optimizer_args: OptimizerArgs):
++    return OptimizerParam(
++        optimizer_str=optimizer_args.optimizer_str,
++        learning_rate=optimizer_args.learning_rate,
++        adam_beta1=optimizer_args.adam_beta1,
++        adam_beta2=optimizer_args.adam_beta2,
++        adam_eps=optimizer_args.adam_eps,
++    )
++
++
++def get_data_loader(
++    task_type: str,
++    dataset_args: Union[DatasetArgs, BenchmarkDatasetArgs],
++    trainer_args: TrainerArgs,
++    num_tasks: int,
++):
++    assert task_type in [
++        "ranking",
++        "retrieval",
++    ], f"task type should be ranking or retrieval not {task_type}"
++    if isinstance(dataset_args, BenchmarkDatasetArgs):
++        from dataset.utils import FeatureConfig
++
++        assert (
++            trainer_args.max_train_iters is not None
++            and trainer_args.max_eval_iters is not None
++        ), "Benchmark dataset expects max_train_iters and max_eval_iters as num_batches"
++        feature_name_to_max_item_id = {}
++        for e in dataset_args.embedding_args:
++            for feature_name in e.feature_names:
++                feature_name_to_max_item_id[feature_name] = (
++                    sys.maxsize
++                    if isinstance(e, DynamicEmbeddingArgs)
++                    else e.item_vocab_size_or_capacity
++                )
++        feature_configs = []
++        for f in dataset_args.feature_args:
++            feature_configs.append(
++                FeatureConfig(
++                    feature_names=f.feature_names,
++                    max_item_ids=[
++                        feature_name_to_max_item_id[n] for n in f.feature_names
++                    ],
++                    max_sequence_length=f.max_sequence_length,
++                    is_jagged=f.is_jagged,
++                )
++            )
++
++        kwargs = dict(
++            feature_configs=feature_configs,
++            item_feature_name=dataset_args.item_feature_name,
++            contextual_feature_names=dataset_args.contextual_feature_names,
++            action_feature_name=dataset_args.action_feature_name,
++            max_num_candidates=dataset_args.max_num_candidates,
++            num_generated_batches=100,
++            num_tasks=num_tasks,
++        )
++        train_dataset = dataset.dummy_dataset.DummySequenceDataset(
++            batch_size=trainer_args.train_batch_size, **kwargs
++        )
++        test_dataset = dataset.dummy_dataset.DummySequenceDataset(
++            batch_size=trainer_args.eval_batch_size, **kwargs
++        )
++    else:
++        assert isinstance(dataset_args, DatasetArgs)
++        (
++            train_dataset,
++            test_dataset,
++        ) = dataset.sequence_dataset.get_dataset(
++            dataset_name=dataset_args.dataset_name,
++            max_sequence_length=dataset_args.max_sequence_length,
++            max_num_candidates=dataset_args.max_num_candidates,
++            num_tasks=num_tasks,
++            batch_size=trainer_args.train_batch_size,
++            rank=dist.get_rank(),
++            world_size=dist.get_world_size(),
++            shuffle=dataset_args.shuffle,
++            random_seed=trainer_args.seed,
++            eval_batch_size=trainer_args.eval_batch_size,
++        )
++    return dataset.get_data_loader(train_dataset), dataset.get_data_loader(test_dataset)  # type: ignore[attr-defined]
+diff --git a/examples/hstu/ops/pt_ops/pt_add_position_embeddings.py b/examples/hstu/ops/pt_ops/pt_add_position_embeddings.py
+new file mode 100644
+index 0000000..5ef151b
+--- /dev/null
++++ b/examples/hstu/ops/pt_ops/pt_add_position_embeddings.py
+@@ -0,0 +1,31 @@
++# -*- coding: utf-8 -*-
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#    http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++import torch
++
++
++def add_position_embeddings(jagged, jagged_offsets, high_inds, max_seq_len, dense, scale=1.0):
++    L, D = jagged.shape
++    B = high_inds.shape[0]
++    out = torch.empty_like(jagged)
++    for b in range(B):
++        start = jagged_offsets[b].item()
++        end = jagged_offsets[b + 1].item()
++        seq_len = end - start
++
++        pos_ids = torch.arange(seq_len, device=jagged.device) + high_inds[b].item()
++        pos_emb = dense[pos_ids]
++        out[start:end, :] = jagged[start:end, :] + pos_emb * scale
++    return out
+\ No newline at end of file
+diff --git a/examples/hstu/ops/pt_ops/pt_concat_2d_jagged.py b/examples/hstu/ops/pt_ops/pt_concat_2d_jagged.py
+new file mode 100644
+index 0000000..27f82b8
+--- /dev/null
++++ b/examples/hstu/ops/pt_ops/pt_concat_2d_jagged.py
+@@ -0,0 +1,38 @@
++# -*- coding: utf-8 -*-
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#    http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++from typing import Optional, Tuple
++
++
++def concat_2D_jagged(values_a: torch.Tensor,
++                     offsets_a: torch.Tensor,
++                     values_b: torch.Tensor,
++                     offsets_b: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
++    B = offsets_a.shape[0] - 1
++    D = values_a.shape[1]
++    out_values = []
++    out_offsets = [0]
++    for i in range(B):
++        a_start, a_end = offsets_a[i].item(), offsets_a[i + 1].item()
++        b_start, b_end = offsets_b[i].item(), offsets_b[i + 1].item()
++        a_slice = values_a[a_start:a_end]
++        b_slice = values_b[b_start:b_end]
++        out_slice = torch.cat([a_slice, b_slice], dim=0)
++        out_values.append(out_slice)
++        out_offsets.append(out_offsets[-1] + out_slice.shape[0])
++    out_values = torch.cat(out_values, dim=0)
++    out_offsets = torch.tensor(out_offsets, device=values_a.device, dtype=offsets_a.dtype)
++    return out_values, out_offsets
++
+diff --git a/examples/hstu/ops/pt_ops/pt_jagged_dense_convert.py b/examples/hstu/ops/pt_ops/pt_jagged_dense_convert.py
+new file mode 100644
+index 0000000..2215235
+--- /dev/null
++++ b/examples/hstu/ops/pt_ops/pt_jagged_dense_convert.py
+@@ -0,0 +1,72 @@
++# -*- coding: utf-8 -*-
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#    http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++import torch
++
++
++def jagged_to_padded_dense(values, offsets, max_lengths, padding_value) -> torch.Tensor:
++    return torch.ops.mxrec.jagged_to_padded_dense(
++        values=values.to(torch.float32),
++        offsets=offsets,
++        max_lengths=max(max_lengths),
++        padding_value=padding_value,
++    ).to(torch.bfloat16)
++
++
++def dense_to_jagged(dense, offsets, total_L=None):
++    if total_L is None:
++        total_L = offsets[0][-1].item()
++
++    out0, out1 = torch.ops.mxrec.dense_to_jagged(dense.to(torch.float32), offsets, total_L)
++    return out0.to(torch.bfloat16), out1
++
++
++class JaggedToPaddedDense(torch.autograd.Function):
++    @staticmethod
++    def forward(ctx, values, offsets, max_lengths, padding_value):
++        ctx.save_for_backward(*offsets)
++        ctx.total_L = values.shape[0]
++        return jagged_to_padded_dense(values, offsets, max_lengths, padding_value)
++
++    @staticmethod
++    def backward(ctx, grad_output):
++        offsets = list(ctx.saved_tensors)
++        total_L = ctx.total_L
++        grad_values, _ = dense_to_jagged(grad_output, offsets, total_L)
++        return grad_values, None, None, None
++
++
++class DenseToJagged(torch.autograd.Function):
++    @staticmethod
++    def forward(ctx, dense, offsets, total_L=None):
++        ctx.save_for_backward(*offsets)
++        out0, out1 = dense_to_jagged(dense, offsets, total_L)
++        ctx.dense_shape = dense.shape
++        return out0, out1
++
++    @staticmethod
++    def backward(ctx, grad_out0, grad_out1):
++        offsets = list(ctx.saved_tensors)
++        max_len = ctx.dense_shape[1]
++        grad_dense = jagged_to_padded_dense(grad_out0, offsets, [max_len], 0.0)
++        return grad_dense, None, None
++
++
++def jagged_to_padded_dense_wrapper(values, offsets, max_lengths, padding_value):
++    return JaggedToPaddedDense.apply(values, offsets, max_lengths, padding_value)
++
++
++def dense_to_jagged_wrapper(dense, offsets, total_L=None):
++    return DenseToJagged.apply(dense, offsets, total_L)
+diff --git a/examples/hstu/ops/pt_ops/pt_jagged_tensors.py b/examples/hstu/ops/pt_ops/pt_jagged_tensors.py
+new file mode 100644
+index 0000000..bca95d4
+--- /dev/null
++++ b/examples/hstu/ops/pt_ops/pt_jagged_tensors.py
+@@ -0,0 +1,240 @@
++# -*- coding: utf-8 -*-
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#    http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++
++from typing import Optional, Tuple
++
++import torch
++
++
++@torch.fx.wrap
++def fx_arange(len: int, device: torch.device) -> torch.Tensor:
++    return torch.arange(len, device=device)
++
++def _concat_2D_jagged_jagged(
++    values_left: torch.Tensor,
++    values_right: torch.Tensor,
++    max_len_left: int,
++    max_len_right: int,
++    offsets_left: torch.Tensor,
++    offsets_right: torch.Tensor,
++) -> torch.Tensor:
++    max_seq_len = max_len_left + max_len_right
++    lengths_left = offsets_left[1:] - offsets_left[:-1]
++    lengths_right = offsets_right[1:] - offsets_right[:-1]
++    padded_left = torch.ops.fbgemm.jagged_to_padded_dense(
++        values=values_left,
++        offsets=[offsets_left],
++        max_lengths=[max_len_left],
++        padding_value=0.0,
++    )
++    padded_right = torch.ops.fbgemm.jagged_to_padded_dense(
++        values=values_right,
++        offsets=[offsets_right],
++        max_lengths=[max_len_right],
++        padding_value=0.0,
++    )
++    concatted_dense = torch.cat([padded_left, padded_right], dim=1)
++    mask = fx_arange(max_seq_len, device=offsets_left.device).view(1, -1)
++    mask = torch.logical_or(
++        mask < lengths_left.view(-1, 1),
++        torch.logical_and(
++            mask >= max_len_left,
++            mask < max_len_left + lengths_right.view(-1, 1),
++        ),
++    )
++    return concatted_dense.flatten(0, 1)[mask.view(-1), :]
++
++
++@torch.fx.wrap
++def pytorch_concat_2D_jagged(
++    values_left: torch.Tensor,
++    values_right: torch.Tensor,
++    max_len_left: Optional[int],
++    max_len_right: Optional[int],
++    offsets_left: Optional[torch.Tensor],
++    offsets_right: Optional[torch.Tensor],
++) -> torch.Tensor:
++    if offsets_left is None:
++        assert max_len_left is not None
++        B = values_left.shape[0] // max_len_left
++        offsets_left_non_optional = max_len_left * torch.arange(
++            B + 1, device=values_left.device
++        )
++    else:
++        offsets_left_non_optional = offsets_left
++    if offsets_right is None:
++        assert max_len_right is not None
++        B = values_right.shape[0] // max_len_right
++        offsets_right_non_optional = max_len_right * torch.arange(
++            B + 1, device=values_left.device
++        )
++    else:
++        offsets_right_non_optional = offsets_right
++    max_len_left = (
++        int(
++            (offsets_left_non_optional[1:] - offsets_left_non_optional[:-1])
++            .max()
++            .item()
++        )
++        if max_len_left is None
++        else max_len_left
++    )
++    max_len_right = (
++        int(
++            (offsets_right_non_optional[1:] - offsets_right_non_optional[:-1])
++            .max()
++            .item()
++        )
++        if max_len_right is None
++        else max_len_right
++    )
++    return _concat_2D_jagged_jagged(
++        values_left=values_left,
++        values_right=values_right,
++        max_len_left=max_len_left,
++        max_len_right=max_len_right,
++        offsets_left=offsets_left_non_optional,
++        offsets_right=offsets_right_non_optional,
++    )
++
++def _split_2D_jagged_jagged(
++    max_seq_len: int,
++    values: torch.Tensor,
++    offsets_left: torch.Tensor,
++    offsets_right: torch.Tensor,
++) -> Tuple[torch.Tensor, torch.Tensor]:
++    offsets = offsets_left + offsets_right
++    padded_values = torch.ops.fbgemm.jagged_to_padded_dense(
++        values=values,
++        offsets=[offsets],
++        max_lengths=[max_seq_len],
++        padding_value=0.0,
++    ).flatten(0, 1)
++    lengths_left = offsets_left[1:] - offsets_left[:-1]
++    lengths_right = offsets_right[1:] - offsets_right[:-1]
++    mask = fx_arange(max_seq_len, device=values.device).view(1, -1)
++    mask_left = mask < lengths_left.view(-1, 1)
++    mask_right = torch.logical_and(
++        mask >= lengths_left.view(-1, 1),
++        mask < (lengths_left + lengths_right).view(-1, 1),
++    )
++    return padded_values[mask_left.view(-1), :], padded_values[mask_right.view(-1), :]
++
++
++@torch.fx.wrap
++def pytorch_split_2D_jagged(
++    max_seq_len: int,
++    values: torch.Tensor,
++    max_len_left: Optional[int],
++    max_len_right: Optional[int],
++    offsets_left: Optional[torch.Tensor],
++    offsets_right: Optional[torch.Tensor],
++) -> Tuple[torch.Tensor, torch.Tensor]:
++    if offsets_left is None:
++        assert max_len_left is not None
++        assert offsets_right is not None
++        offsets_left_non_optional = max_len_left * torch.arange(
++            offsets_right.shape[0], device=values.device
++        )
++    else:
++        offsets_left_non_optional = offsets_left
++    if offsets_right is None:
++        assert max_len_right is not None
++        assert offsets_left is not None
++        offsets_right_non_optional = max_len_right * torch.arange(
++            offsets_left.shape[0], device=values.device
++        )
++    else:
++        offsets_right_non_optional = offsets_right
++    return _split_2D_jagged_jagged(
++        max_seq_len=max_seq_len,
++        values=values,
++        offsets_left=offsets_left_non_optional,
++        offsets_right=offsets_right_non_optional,
++    )
++
++
++def pytorch_hstu_split_l2_embeddings(
++    max_seq_len: int,
++    x: torch.Tensor,
++    prefix_offsets: torch.Tensor,
++    l2_offsets: torch.Tensor,
++    contextual_seq_len: int,
++) -> Tuple[torch.Tensor, torch.Tensor]:
++    x_offsets = prefix_offsets + l2_offsets
++    x_lengths = x_offsets[1:] - x_offsets[:-1]
++    padded_x = torch.ops.fbgemm.jagged_to_padded_dense(
++        values=x,
++        offsets=[x_offsets],
++        max_lengths=[max_seq_len],
++        padding_value=0.0,
++    ).flatten(0, 1)
++    prefix_lengths = prefix_offsets[1:] - prefix_offsets[:-1]
++    mask = fx_arange(max_seq_len, device=x_offsets.device).view(1, -1)
++    mask_prefix = torch.logical_and(
++        mask >= contextual_seq_len,
++        mask < prefix_lengths.view(-1, 1) + contextual_seq_len,
++    )
++    mask_l2 = torch.logical_or(
++        mask < contextual_seq_len,
++        torch.logical_and(
++            mask >= prefix_lengths.view(-1, 1) + contextual_seq_len,
++            mask < x_lengths.view(-1, 1),
++        ),
++    )
++    return padded_x[mask_prefix.view(-1), :], padded_x[mask_l2.view(-1), :]
++
++
++def pytorch_hstu_concat_l2_embeddings(
++    max_prefix_len: int,
++    prefix_x: torch.Tensor,
++    prefix_offsets: torch.Tensor,
++    max_l2_len: int,
++    l2_x: torch.Tensor,
++    l2_offsets: torch.Tensor,
++    contextual_seq_len: int,
++) -> torch.Tensor:
++    padded_prefix_x = torch.ops.fbgemm.jagged_to_padded_dense(
++        values=prefix_x,
++        offsets=[prefix_offsets],
++        max_lengths=[max_prefix_len],
++        padding_value=0.0,
++    )
++    padded_l2_x = torch.ops.fbgemm.jagged_to_padded_dense(
++        values=l2_x,
++        offsets=[l2_offsets],
++        max_lengths=[max_l2_len],
++        padding_value=0.0,
++    )
++    padded_x = torch.cat(
++        [
++            padded_l2_x[:, 0:contextual_seq_len, :],
++            padded_prefix_x,
++            padded_l2_x[:, contextual_seq_len:, :],
++        ],
++        dim=1,
++    )
++    mask = fx_arange(max_prefix_len + max_l2_len, device=prefix_x.device).view(1, -1)
++    prefix_lengths = prefix_offsets[1:] - prefix_offsets[:-1]
++    l2_lengths = l2_offsets[1:] - l2_offsets[:-1]
++    mask = torch.logical_or(
++        mask < prefix_lengths.view(-1, 1) + contextual_seq_len,
++        torch.logical_and(
++            mask >= max_prefix_len + contextual_seq_len,
++            mask < max_prefix_len + l2_lengths.view(-1, 1),
++        ),
++    )
++    return padded_x.flatten(0, 1)[mask.view(-1), :]
+diff --git a/examples/hstu/ops/pt_ops/pt_position.py b/examples/hstu/ops/pt_ops/pt_position.py
+new file mode 100644
+index 0000000..b6a89af
+--- /dev/null
++++ b/examples/hstu/ops/pt_ops/pt_position.py
+@@ -0,0 +1,152 @@
++# -*- coding: utf-8 -*-
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#    http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++
++from typing import Optional
++
++import torch
++
++@torch.fx.wrap
++def fx_unwrap_optional_tensor(optional: Optional[torch.Tensor]) -> torch.Tensor:
++    assert optional is not None, "Expected optional to be non-None Tensor"
++    return optional
++
++@torch.fx.wrap
++def torch_arange(end: int, device: torch.device) -> torch.Tensor:
++    return torch.arange(end, device=device)
++
++def pytorch_add_position_embeddings(
++    jagged: torch.Tensor,
++    jagged_offsets: torch.Tensor,
++    high_inds: torch.Tensor,
++    max_seq_len: int,
++    dense: torch.Tensor,
++    scale: float=1.0,
++) -> torch.Tensor:
++    jagged = jagged * scale
++    B = high_inds.size(0)
++    col_indices = torch_arange(max_seq_len, device=high_inds.device).expand(
++        B, max_seq_len
++    )
++    col_indices = torch.clamp(col_indices, max=high_inds.view(-1, 1))
++    dense_values = torch.index_select(dense, 0, col_indices.reshape(-1)).view(
++        B, max_seq_len, -1
++    )
++    padded_left = torch.ops.fbgemm.jagged_to_padded_dense(
++        values=jagged,
++        offsets=[jagged_offsets],
++        max_lengths=[max_seq_len],
++        padding_value=0.0,
++    )
++    dense_result = padded_left + dense_values
++    jagged_result = torch.ops.fbgemm.dense_to_jagged(
++        dense_result,
++        [jagged_offsets],
++    )[0]
++    return jagged_result
++
++
++@torch.fx.wrap
++def _get_col_indices(
++    max_seq_len: int,
++    max_contextual_seq_len: int,
++    max_pos_ind: int,
++    seq_lengths: torch.Tensor,
++    num_targets: Optional[torch.Tensor],
++    interleave_targets: bool,
++) -> torch.Tensor:
++    B = seq_lengths.size(0)
++    col_indices = torch.arange(max_seq_len, device=seq_lengths.device).expand(
++        B, max_seq_len
++    )
++    if num_targets is not None:
++        high_inds = seq_lengths
++        if interleave_targets:
++            high_inds = seq_lengths - fx_unwrap_optional_tensor(num_targets) * 2
++        else:
++            high_inds = seq_lengths - fx_unwrap_optional_tensor(num_targets)
++        col_indices = torch.clamp(col_indices, max=high_inds.view(-1, 1))
++        col_indices = high_inds.view(-1, 1) - col_indices
++    else:
++        col_indices = seq_lengths.view(-1, 1) - col_indices
++    col_indices = col_indices + max_contextual_seq_len
++    col_indices = torch.clamp(col_indices, max=max_pos_ind - 1)
++    if max_contextual_seq_len > 0:
++        col_indices[:, :max_contextual_seq_len] = torch.arange(
++            0,
++            max_contextual_seq_len,
++            device=col_indices.device,
++            dtype=col_indices.dtype,
++        ).view(1, -1)
++    return col_indices
++
++
++def pytorch_add_timestamp_positional_embeddings(
++    seq_embeddings: torch.Tensor,
++    seq_offsets: torch.Tensor,
++    pos_embeddings: torch.Tensor,
++    ts_embeddings: torch.Tensor,
++    timestamps: torch.Tensor,
++    max_seq_len: int,
++    max_contextual_seq_len: int,
++    seq_lengths: torch.Tensor,
++    num_targets: Optional[torch.Tensor],
++    interleave_targets: bool,
++    time_bucket_fn: str,
++) -> torch.Tensor:
++    max_pos_ind = pos_embeddings.size(0)
++    # position encoding
++    pos_inds = _get_col_indices(
++        max_seq_len=max_seq_len,
++        max_contextual_seq_len=max_contextual_seq_len,
++        max_pos_ind=max_pos_ind,
++        seq_lengths=seq_lengths,
++        num_targets=num_targets,
++        interleave_targets=interleave_targets,
++    )
++    B, _ = pos_inds.shape
++    # timestamp encoding
++    num_time_buckets = 2048
++    time_bucket_increments = 60.0
++    time_bucket_divisor = 1.0
++    time_delta = 0
++    timestamps = timestamps[:, :max_seq_len]
++    query_time = torch.gather(
++        timestamps, dim=1, index=(seq_lengths - 1).unsqueeze(1).clamp(min=0)
++    )
++    ts = query_time - timestamps
++    ts = ts + time_delta
++    ts = ts.clamp(min=1e-6) / time_bucket_increments
++    if time_bucket_fn == "log":
++        ts = torch.log(ts)
++    else:
++        ts = torch.sqrt(ts)
++    ts = (ts / time_bucket_divisor).clamp(min=0).int()
++    ts = torch.clamp(
++        ts,
++        min=0,
++        max=num_time_buckets,
++    )
++    position_embeddings = torch.index_select(
++        pos_embeddings, 0, pos_inds.reshape(-1)
++    ).view(B, max_seq_len, -1)
++    time_embeddings = torch.index_select(ts_embeddings, 0, ts.reshape(-1)).view(
++        B, max_seq_len, -1
++    )
++    return torch.ops.fbgemm.jagged_dense_elementwise_add_jagged_output(
++        seq_embeddings,
++        [seq_offsets],
++        (time_embeddings + position_embeddings).to(seq_embeddings.dtype),
++    )[0]
+diff --git a/examples/hstu/ops/pt_ops/pt_split_2d_jagged.py b/examples/hstu/ops/pt_ops/pt_split_2d_jagged.py
+new file mode 100644
+index 0000000..c978430
+--- /dev/null
++++ b/examples/hstu/ops/pt_ops/pt_split_2d_jagged.py
+@@ -0,0 +1,40 @@
++# -*- coding: utf-8 -*-
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#    http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++from typing import Tuple
++
++import torch
++
++
++def split_2D_jagged(
++        values: torch.Tensor,
++        offsets_a: torch.Tensor,
++        offsets_b: torch.Tensor
++) -> Tuple[torch.Tensor, torch.Tensor]:
++    L, D = values.shape
++    B = offsets_a.shape[0] - 1
++    values_a_list = []
++    values_b_list = []
++
++    for i in range(B):
++        a_start = offsets_a[i].item()
++        a_end = offsets_a[i + 1].item()
++        b_start = offsets_b[i].item()
++        b_end = offsets_b[i + 1].item()
++        values_a_list.append(values[a_start:a_end])
++        values_b_list.append(values[b_start:b_end])
++    values_a = torch.cat(values_a_list, dim=0) if values_a_list else torch.empty(0, D, device=values.device)
++    values_b = torch.cat(values_b_list, dim=0) if values_b_list else torch.empty(0, D, device=values.device)
++    return values_a, values_b
 diff --git a/examples/hstu/pretrain_gr_ranking.py b/examples/hstu/pretrain_gr_ranking.py
 index 1715109..1385aaa 100644
 --- a/examples/hstu/pretrain_gr_ranking.py

@@ -37,7 +37,14 @@ cp ../run.sh ./examples/hstu/
 cd ./examples/hstu
 ```
 2. 参考 https://gitcode.com/Ascend/MindSpeed/tree/core_r0.8.0 安装 MindSpeed 和 Megatron-LM
-在recsys-examples目录下载Mindspeed文件夹和Megatron-LM文件夹
+在gr_nv目录下载Mindspeed文件夹和Megatron-LM文件夹
+```shell
+-- gr_nv
+   |-- Mindspeed
+   |-- Megatron-LM
+   |-- Megatron-LM
+
+```
 
 2. 参考 https://github.com/NVIDIA/recsys-examples/blob/v25.05/examples/hstu/README.md#dataset-preprocessing 准备数据集(示例为ml-20m数据集)。
 
