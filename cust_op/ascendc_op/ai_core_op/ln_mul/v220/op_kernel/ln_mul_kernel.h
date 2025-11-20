@@ -87,8 +87,8 @@ private:
         AscendC::LocalTensor<float> rstdLocal = outQueueRstd.AllocTensor<float>();
 
         static constexpr AscendC::LayerNormConfig config{
-            .isNoBeta = false,
-            .isNoGamma = false,
+            .isNoBeta = true,   // true-计算时忽略公式中与beta相关的计算
+            .isNoGamma = true,  // true-计算时忽略公式中与gamma相关的计算
             .isOnlyOutput = false
         };
         AscendC::LayerNorm<float, float, isReuseSource, config>(outputLocal, meanLocal, rstdLocal, inputXLocal,
