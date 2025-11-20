@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 # ==============================================================================
 
 set -e
@@ -29,7 +29,7 @@ validate_ai_core() {
 ai_core="ai_core-Ascend910_95"
 if [ "$#" -eq 1 ]; then
   ai_core="$1"
-  validate_ai_core $ai_core
+  validate_ai_core "$ai_core"
 fi
 
 # 利用msopgen生成可编译文件
@@ -69,10 +69,10 @@ sed -i "${line}s/True/False/g" CMakePresets.json
 # 增加LOG_CPP编译选项支持错误日志打印
 sed -i "1 i include(../../../../cmake/func.cmake)" ./op_host/CMakeLists.txt
 
-line1=`awk '/tartet_compile_definitions(cust_optiling PRIVATE OP_TILING_LIB)/{print NR}' ./op_host/CMakeLists.txt`
+line1=`awk '/target_compile_definitions(cust_optiling PRIVATE OP_TILING_LIB)/{print NR}' ./op_host/CMakeLists.txt`
 sed -i "${line1}s/OP_TILING_LIB/OP_TILING_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
 
-line2=`awk '/tartet_compile_definitions(cust_op_proto PRIVATE OP_PROTO_LIB)/{print NR}' ./op_host/CMakeLists.txt`
+line2=`awk '/target_compile_definitions(cust_op_proto PRIVATE OP_PROTO_LIB)/{print NR}' ./op_host/CMakeLists.txt`
 sed -i "${line2}s/OP_PROTO_LIB/OP_PROTO_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
 
 bash build.sh
@@ -91,5 +91,18 @@ if [ -z "${arch}" ]; then
     exit 1
 fi
 
+# 只允许字母/数字/点/下划线/连字符（覆盖常见 os_id 与 arch）
+SAFE_REGEX='^[A-Za-z0-9._-]+$'
+if ! [[ "$os_id" =~ $SAFE_REGEX ]]; then
+    echo "ERROR: invalid os_id: $os_id" >&2
+    exit 1
+fi
+if ! [[ "$arch" =~ $SAFE_REGEX ]]; then
+    echo "ERROR: invalid arch: $arch" >&2
+    exit 1
+fi
+
 # 安装编译成功的算子包
-bash ./build_out/custom_opp_${os_id}_${arch}.run
+installer="./build_out/custom_opp_${os_id}_${arch}.run"
+bash -- "$installer"
+
