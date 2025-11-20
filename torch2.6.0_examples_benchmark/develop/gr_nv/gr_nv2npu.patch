@@ -710,7 +710,7 @@ index 2cfd36a..fa19a95 100644
  from torchrec.distributed.embedding_sharding import EmbeddingShardingInfo
  from torchrec.distributed.embedding_types import EmbeddingComputeKernel
 diff --git a/examples/hstu/modules/hstu_attention.py b/examples/hstu/modules/hstu_attention.py
-index 8aa6894..199e7f4 100644
+index 8aa6894..ab83c97 100644
 --- a/examples/hstu/modules/hstu_attention.py
 +++ b/examples/hstu/modules/hstu_attention.py
 @@ -13,12 +13,14 @@
@@ -729,7 +729,7 @@ index 8aa6894..199e7f4 100644
  
  class HSTUAttention(torch.nn.Module):
      """
-@@ -132,6 +134,73 @@ class TorchHSTUAttention(HSTUAttention):
+@@ -132,6 +134,74 @@ class TorchHSTUAttention(HSTUAttention):
              target_group_size=target_group_size,
          ).view(-1, self.num_heads * self.linear_dim)
  
@@ -793,17 +793,18 @@ index 8aa6894..199e7f4 100644
 +                                          None,
 +                                          0,  # 0默认为下三角，跟TorchHSTUAttention的mask实现不一致
 +                                          max_seqlen,
-+                                          1.0 / (self.attention_dim**0.5),
++                                          1.0 / max_seqlen,
 +                                          offsets.long(),
 +                                          num_contextuals,
 +                                          num_candidates,
-+                                          target_group_size
++                                          target_group_size,
++                                          1.0 / (self.attention_dim**0.5),
 +                                          ).view(-1, self.num_heads * self.attention_dim)
 +
  
  class TritonHSTUAttention(HSTUAttention):
      """
-@@ -414,7 +483,14 @@ def create_hstu_attention(
+@@ -414,7 +484,14 @@ def create_hstu_attention(
      Raises:
          ValueError: If the kernel backend is not supported.
      """
