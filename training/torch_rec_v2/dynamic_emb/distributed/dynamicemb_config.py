@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -22,12 +23,11 @@ from typing import Optional
 
 import torch
 
-from training.torch_rec_v2.distributed.dynamicemb_extensions import (
+from training.torch_rec_v2.dynamic_emb.distributed.dynamicemb_extensions import (
     InitializerArgs,
     OptimizerType,
     EvictStrategy,
 )
-from training.torch_rec_v2.distributed.types import Storage
 
 
 DynamicEmbKernel = "DynamicEmb"
@@ -260,7 +260,8 @@ class DynamicEmbTableOptions(_ContextOptions):
     bucket_capacity: int = 128
     safe_check_mode: DynamicEmbCheckMode = DynamicEmbCheckMode.IGNORE
     global_hbm_for_values: int = 0  # in bytes
-    external_storage: Storage = None
+    # Type is 'Storage'.
+    external_storage = None
     index_type: Optional[torch.dtype] = None
 
     def __post_init__(self):

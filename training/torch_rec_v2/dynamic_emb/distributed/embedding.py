@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -43,9 +44,9 @@ from torchrec.distributed.types import (
 from torchrec.modules.embedding_modules import EmbeddingCollection
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 
-from training.torch_rec_v2.distributed.dynamicemb_config import DynamicEmbKernel, DynamicEmbScoreStrategy
-from training.torch_rec_v2.distributed.planner.planners import DynamicEmbParameterSharding
-from training.torch_rec_v2.distributed.sharding.rw_sequence_sharding import RwSequenceDynamicEmbeddingSharding
+from training.torch_rec_v2.dynamic_emb.distributed.dynamicemb_config import DynamicEmbKernel, DynamicEmbScoreStrategy
+from training.torch_rec_v2.dynamic_emb.distributed.planner.planners import DynamicEmbParameterSharding
+from training.torch_rec_v2.dynamic_emb.distributed.sharding.rw_sequence_sharding import RwSequenceDynamicEmbeddingSharding
 
 
 class DynamicEmbeddingCollectionSharder(EmbeddingCollectionSharder):
