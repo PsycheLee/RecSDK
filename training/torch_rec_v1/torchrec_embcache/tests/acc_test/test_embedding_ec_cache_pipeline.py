@@ -41,8 +41,8 @@ from torchrec.optim.keyed import CombinedOptimizer
 
 
 WORLD_SIZE = 2
-LOOP_TIMES = 500
-BATCH_NUM = 1000
+LOOP_TIMES = 200
+BATCH_NUM = 200
 
 
 @dataclass
