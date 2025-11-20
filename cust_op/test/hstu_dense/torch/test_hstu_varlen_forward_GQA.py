@@ -170,8 +170,47 @@ class TestHstuVarlenDemo:
             res = allclose(output, golden, 1e-4, 1e-4)
         assert res
 
+    @pytest.mark.parametrize("batch_size", [1, 16])
+    @pytest.mark.parametrize("head_num_q, head_num_k", [
+        (2, 2),
+        (4, 4),
+    ])
+    @pytest.mark.parametrize("max_seq_len", [15, 1024])
+    @pytest.mark.parametrize("head_dim", [16, 128])
+    @pytest.mark.parametrize("enable_bias", [True, False])
+    @pytest.mark.parametrize("mask_type", [MaskType.TRIL, MaskType.NONE, MaskType.CUSTOM])
+    @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
+    @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
+    @pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P.")
+    def test_hstu_varlen_forward(self, batch_size, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
+                                 data_type):
+        self.execute(batch_size, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type)
 
-    ## 泛化测试
+    @pytest.mark.parametrize("head_num_q, head_num_k", (2, 2))
+    @pytest.mark.parametrize("max_seq_len", [2570])
+    @pytest.mark.parametrize("head_dim", [256])
+    @pytest.mark.parametrize("enable_bias", [True, False])
+    @pytest.mark.parametrize("mask_type", [MaskType.TRIL, MaskType.NONE, MaskType.CUSTOM])
+    @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
+    @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
+    @pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P.")
+    def test_hstu_varlen_forward_128bs(self, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
+                                       data_type):
+        self.execute(128, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type)
+
+    @pytest.mark.parametrize("head_num_q, head_num_k", (2, 2))
+    @pytest.mark.parametrize("max_seq_len", [16])
+    @pytest.mark.parametrize("head_dim", [256])
+    @pytest.mark.parametrize("enable_bias", [True, False])
+    @pytest.mark.parametrize("mask_type", [MaskType.TRIL, MaskType.NONE, MaskType.CUSTOM])
+    @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
+    @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
+    @pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P.")
+    def test_hstu_varlen_forward_2048bs(self, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
+                                        data_type):
+        self.execute(2048, max_seq_len, head_num, head_dim, enable_bias, mask_type, silu_scale, data_type)
+
+    ## GQA
     @pytest.mark.parametrize("batch_size", [4, 16])
     @pytest.mark.parametrize("head_num_q", [8])
     @pytest.mark.parametrize("head_num_k", [8, 4, 2, 1])
@@ -182,12 +221,12 @@ class TestHstuVarlenDemo:
     @pytest.mark.parametrize("silu_scale", [0, 1/1024])
     @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
     @pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P.")
-    def test_hstu_varlen_forward(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
+    def test_hstu_varlen_forward_GQA(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
                                  data_type):
         set_seed(1234)
         self.execute(batch_size, max_seq_len, head_num_q, head_num_k, head_dim, enable_bias, mask_type, silu_scale, data_type)
 
-    ## 泛化测试
+    ## GQA
     @pytest.mark.parametrize("batch_size", [128])
     @pytest.mark.parametrize("head_num_q", [4])
     @pytest.mark.parametrize("head_num_k", [4, 2, 1])
@@ -198,7 +237,7 @@ class TestHstuVarlenDemo:
     @pytest.mark.parametrize("silu_scale", [0])
     @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
     @pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P.")
-    def test_hstu_varlen_forward_128bs(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
+    def test_hstu_varlen_forward_128bs_GQA(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
                                        data_type):
         set_seed(1234)
         self.execute(batch_size, max_seq_len, head_num_q, head_num_k, head_dim, enable_bias, mask_type, silu_scale, data_type)

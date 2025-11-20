@@ -70,19 +70,8 @@ def dense_to_jagged(q, dense_tensor, seq_lens):
 
     return tensor
 
-
 @dataclasses.dataclass
 class QKVShapeInfo:
-    float_type: torch.dtype
-    int_type: torch.dtype
-    batch_size: int
-    num_heads: int
-    attention_dim: int
-    max_seq_len: int
-    min_seq_len: int = 1
-
-@dataclasses.dataclass
-class QKVShapeInfo_GQA:
     float_type: torch.dtype
     int_type: torch.dtype
     batch_size: int
