@@ -226,7 +226,7 @@ class TestHstuVarlenDemo:
         set_seed(1234)
         self.execute(batch_size, max_seq_len, head_num_q, head_num_k, head_dim, enable_bias, mask_type, silu_scale, data_type)
 
-    ## GQA
+    ## GQA1
     @pytest.mark.parametrize("batch_size", [128])
     @pytest.mark.parametrize("head_num_q", [4])
     @pytest.mark.parametrize("head_num_k", [4, 2, 1])
