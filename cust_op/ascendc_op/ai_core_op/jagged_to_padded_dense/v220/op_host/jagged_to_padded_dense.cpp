@@ -105,7 +105,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int64_t padValInt64 = *context->GetAttrs()->GetInt(PADDING_VALUE_INT64_ATTR_IDX);
     tiling.set_paddingValueInt64(padValInt64);
 
-
     size_t blockDim = (totalBatch < coreNum) ? totalBatch : coreNum;
     context->SetBlockDim(blockDim);
 

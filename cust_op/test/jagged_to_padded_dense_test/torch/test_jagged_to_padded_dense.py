@@ -193,6 +193,7 @@ test_params = {
     "offsets_data_type": [torch.int32, torch.int64],
 }
 
+
 @pytest.mark.parametrize("config", [
     ExecuteConfig(*v) for v in itertools.product(*test_params.values())
 ])

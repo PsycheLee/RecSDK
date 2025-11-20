@@ -95,7 +95,7 @@ class DenseToJagged(torch.autograd.Function):
         return grad_dense, None, None, None
 
 
-def get_result(device, denses, offsets, types, use_output_size, is_mxrec=False):
+def get_result(device, denses, offsets, types, use_output_size=False, is_mxrec=False):
     """获取指定设备上的算子执行结果"""
     dense_datatype, offset_datatype = types
     dense_torch = torch.from_numpy(denses).to(dense_datatype).to(device)
