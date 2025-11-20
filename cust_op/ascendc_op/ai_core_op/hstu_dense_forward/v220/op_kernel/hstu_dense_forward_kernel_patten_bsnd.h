@@ -26,7 +26,7 @@ See the License for the specific language governing permissions and
 
 #include "hstu_dense_causal_mask.h"
 #include "hstu_common_const.h"
-#include "constexpr/matmul_constexpr.h"
+#include "matmul_constexpr.h"
 
 using namespace AscendC;
 
