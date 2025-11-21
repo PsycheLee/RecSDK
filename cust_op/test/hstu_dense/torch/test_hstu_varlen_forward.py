@@ -14,10 +14,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import random
+
 import numpy as np
 import pytest
 import torch
-import random
 import torch.nn.functional as F
 
 from test_common_utils import get_chip, allclose, MaskType, jagged_to_dense, dense_to_jagged
