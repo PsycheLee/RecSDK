@@ -14,6 +14,16 @@
         ]
       },
       {
+        "name": "inputUGm",
+        "param_type": "required",
+        "format": [
+          "ND", "ND"
+        ],
+        "type": [
+          "fp32"
+        ]
+      },
+      {
         "name": "gammaGm",
         "param_type": "required",
         "format": [
