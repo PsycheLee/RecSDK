@@ -27,7 +27,7 @@ struct VecTiling {
 template <bool isReuseSource = false> class KernelLayernorm {
 public:
     __aicore__ inline KernelLayernorm() {}
-    __aicore__ inline void Init(GM_ADDR inputXGm, GM_ADDR gammGm, GM_ADDR betaGm, GM_ADDR outputGm,
+    __aicore__ inline void Init(GM_ADDR inputXGm, GM_ADDR inputUGm, GM_ADDR gammGm, GM_ADDR betaGm, GM_ADDR outputGm,
                                 GM_ADDR outputMeanGm, GM_ADDR outputRstdGm, VecTiling tilingData)
     {
         this->epsilon = tilingData.epsilon;
@@ -40,6 +40,7 @@ public:
         para_ = {aLength, rLength, rLengthWithPadding};
 
         inputXGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(inputXGm), arLength);
+        inputUGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(inputUGm), arLength);
         gammGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gammGm), rLengthWithPadding);
         betaGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(betaGm), rLengthWithPadding);
 
@@ -48,6 +49,7 @@ public:
         outputRstdGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputRstdGm), aLength);
 
         pipe.InitBuffer(inQueueX, 1, sizeof(float) * arLength);
+        pipe.InitBuffer(inQueueU, 1, sizeof(float) * arLength);
         pipe.InitBuffer(inQueueGamma, 1, sizeof(float) * rLengthWithPadding);
         pipe.InitBuffer(inQueueBeta, 1, sizeof(float) * rLengthWithPadding);
         pipe.InitBuffer(outQueue, 1, sizeof(float) * arLength);
@@ -65,20 +67,24 @@ private:
     __aicore__ inline void CopyIn()
     {
         AscendC::LocalTensor<float> inputXLocal = inQueueX.AllocTensor<float>();
+        AscendC::LocalTensor<float> inputULocal = inQueueU.AllocTensor<float>();
         AscendC::LocalTensor<float> gammaLocal = inQueueGamma.AllocTensor<float>();
         AscendC::LocalTensor<float> betaLocal = inQueueBeta.AllocTensor<float>();
 
         AscendC::DataCopy(inputXLocal, inputXGlobal, arLength);
+        AscendC::DataCopy(inputULocal, inputUGlobal, arLength);
         AscendC::DataCopy(gammaLocal, gammGlobal, rLengthWithPadding);
         AscendC::DataCopy(betaLocal, betaGlobal, rLengthWithPadding);
 
         inQueueX.EnQue(inputXLocal);
+        inQueueU.EnQue(inputULocal);
         inQueueGamma.EnQue(gammaLocal);
         inQueueBeta.EnQue(betaLocal);
     }
     __aicore__ inline void Compute()
     {
         AscendC::LocalTensor<float> inputXLocal = inQueueX.DeQue<float>();
+        AscendC::LocalTensor<float> inputULocal = inQueueU.DeQue<float>();
         AscendC::LocalTensor<float> gammaLocal = inQueueGamma.DeQue<float>();
         AscendC::LocalTensor<float> betaLocal = inQueueBeta.DeQue<float>();
 
@@ -94,11 +100,14 @@ private:
         AscendC::LayerNorm<float, float, isReuseSource, config>(outputLocal, meanLocal, rstdLocal, inputXLocal,
                                                                 gammaLocal, betaLocal, (float)epsilon, para_, tiling_);
 
+        AscendC::Mul<float>(outputLocal, ouputLocal, inputULocal, arLength);
+
         outQueue.EnQue<float>(outputLocal);
         outQueueMean.EnQue<float>(meanLocal);
         outQueueRstd.EnQue<float>(rstdLocal);
 
         inQueueX.FreeTensor(inputXLocal);
+        inQueueU.FreeTensor(inputULocal);
         inQueueGamma.FreeTensor(gammaLocal);
         inQueueBeta.FreeTensor(betaLocal);
     }
@@ -119,6 +128,7 @@ private:
 
 private:
     AscendC::GlobalTensor<float> inputXGlobal;
+    AscendC::GlobalTensor<float> inputUGlobal;
     AscendC::GlobalTensor<float> gammGlobal;
     AscendC::GlobalTensor<float> betaGlobal;
     AscendC::GlobalTensor<float> outputGlobal;
@@ -127,6 +137,7 @@ private:
 
     AscendC::TPipe pipe;
     AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueX;
+    AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueU;
     AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueGamma;
     AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueBeta;
     AscendC::TQue<AscendC::TPosition::VECOUT, 1> outQueue;
