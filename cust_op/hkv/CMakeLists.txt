@@ -20,6 +20,7 @@ file(GLOB KERNEL_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/allocate_bucket_others_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/create_atomic_keys_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_or_insert_ptr_kernel/find_or_insert_ptr_kernel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_ptr_kernel/find_ptr_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/utils_kernel/read_from_ptr_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/insert_or_assign_kernel/insert_or_assign_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/init_embedding_hash_table/init_embedding_hash_table.cpp

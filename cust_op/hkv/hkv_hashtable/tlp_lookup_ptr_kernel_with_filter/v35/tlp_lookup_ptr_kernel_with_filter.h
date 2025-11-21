@@ -100,6 +100,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kernel_with_filter_vf(
             if (scores) {
               scores[kv_idx] = system_cycle;
             }
+            *current_key_ptr = key;
             break;
           }
         }
