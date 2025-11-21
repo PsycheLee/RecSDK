@@ -32,6 +32,7 @@
 #include "aclrtlaunch_create_atomic_keys_kernel.h"
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
 #include "aclrtlaunch_insert_or_assign_kernel.h"
+#include "aclrtlaunch_find_ptr_kernel.h"
 #include "aclrtlaunch_tlp_lookup_ptr_kernel_with_filter.h"
 #include "bucket_type.h"
 #include "memory_pool.h"
@@ -1633,7 +1634,9 @@ class HashTable : public HashTableBase<K, V, S> {
     if (n == 0) {
       return;
     }
-    std::cout << "[Unsupport find yet]\n";
+    ACLRT_LAUNCH_KERNEL(find_ptr_kernel)(
+      block_dim_, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
+      options_.dim, const_cast<key_type*>(keys), values, scores, founds, n, global_epoch_);
     NpuCheckError();
   }
 
