@@ -100,7 +100,7 @@ private:
         AscendC::LayerNorm<float, float, isReuseSource, config>(outputLocal, meanLocal, rstdLocal, inputXLocal,
                                                                 gammaLocal, betaLocal, (float)epsilon, para_, tiling_);
 
-        AscendC::Mul<float>(outputLocal, ouputLocal, inputULocal, arLength);
+        AscendC::Mul<float>(outputLocal, outputLocal, inputULocal, arLength);
 
         outQueue.EnQue<float>(outputLocal);
         outQueueMean.EnQue<float>(meanLocal);
