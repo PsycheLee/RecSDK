@@ -431,19 +431,24 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
       }
       case API_Select::find_ptr: {
         V** d_vectors_ptr = nullptr;
+        bool* d_found = nullptr;
         NPU_CHECK(aclrtMalloc((void**)&d_vectors_ptr,
                               key_num_per_op_warmup * sizeof(V*),
+                              ACL_MEM_MALLOC_HUGE_FIRST));
+        NPU_CHECK(aclrtMalloc((void**)&d_found,
+                              key_num_per_op_warmup * sizeof(bool),
                               ACL_MEM_MALLOC_HUGE_FIRST));
         // benchmark::array2ptr(d_vectors_ptr, d_vectors, dim,
         //                      key_num_per_op_warmup, stream);
 
         NPU_CHECK(aclrtSynchronizeStream(stream));
-        table->find(1, d_keys, d_vectors_ptr, d_found, d_scores, stream);
+        table->find(key_num_per_op_warmup, d_keys, d_vectors_ptr, d_found, d_scores, stream);
         NPU_CHECK(aclrtSynchronizeStream(stream));
         // benchmark::read_from_ptr(d_vectors_ptr, d_vectors, dim,
         //                          key_num_per_op_warmup, stream);
         NPU_CHECK(aclrtSynchronizeStream(stream));
         NPU_CHECK(aclrtFree(d_vectors_ptr));
+        NPU_CHECK(aclrtFree(d_found));
         break;
       }
       case API_Select::find_or_insert_ptr: {
@@ -552,7 +557,10 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
     }
     case API_Select::find_ptr: {
       V** d_vectors_ptr = nullptr;
+      bool* d_found = nullptr;
       NPU_CHECK(aclrtMalloc((void**)&d_vectors_ptr, key_num_per_op * sizeof(V*),
+                            ACL_MEM_MALLOC_HUGE_FIRST));
+      NPU_CHECK(aclrtMalloc((void**)&d_found, key_num_per_op * sizeof(bool),
                             ACL_MEM_MALLOC_HUGE_FIRST));
       // benchmark::array2ptr(d_vectors_ptr, d_vectors, dim, key_num_per_op,
       //                      stream);
@@ -567,6 +575,7 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
       //                          stream);
       NPU_CHECK(aclrtSynchronizeStream(stream));
       NPU_CHECK(aclrtFree(d_vectors_ptr));
+      NPU_CHECK(aclrtFree(d_found));
       break;
     }
     case API_Select::find_or_insert_ptr: {
@@ -983,6 +992,7 @@ void benchmark_hkv_hashtable(uint32_t block_dim) {
       std::vector<API_Select> apis_a{
         API_Select::insert_or_assign,
         API_Select::find_or_insert_ptr,
+        API_Select::find_ptr,
       };
       std::vector<API_Select> apis_b{API_Select::export_batch};
       test_mode = Test_Mode::pure_hbm;
