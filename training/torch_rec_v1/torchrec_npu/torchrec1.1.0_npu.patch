@@ -522,7 +522,6 @@ index 4bb0a4f4..f1925bc3 100644
  from torchrec.modules.embedding_modules import EmbeddingCollectionInterface
  from torchrec.modules.mc_embedding_modules import ManagedCollisionEmbeddingCollection
 +from torchrec.tensor_types import check, MAX_MODULE_LOOP_TIMES
-+from training.torch_rec_v1.torchrec_npu.torchrec.torchrec.distributed.tests.test_cache_prefetch import SHARDING_TYPES
  
  # ---- Perf ---- #
 +MAX_WORLD_SIZE = 8
