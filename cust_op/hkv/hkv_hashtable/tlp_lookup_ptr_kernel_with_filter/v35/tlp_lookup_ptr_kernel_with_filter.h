@@ -59,9 +59,14 @@ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kernel_with_filter_vf(
   __gm__ S* __restrict__ scores = (__gm__ S *)scores_gm;
   __gm__ bool* __restrict__ founds = (__gm__ bool*)founds_gm;
 
+  __gm__ K* bucket_keys_ptr = buckets->keys_;
+  __gm__ V* bucket_values_ptr = buckets->vectors;
+  __gm__ S* bucket_scores_ptr = buckets->scores_;
+
+  uint32_t target_pos = INVALID_KEY_POS;
+  bool found = false;
   for (; kv_idx < n; kv_idx += total_thread_num) {
     K key = keys[kv_idx];
-    bool found = false;
     if (!IS_RESERVED_KEY<K>(key)) {
       // 计算哈希和桶位置
       const K hashed_key = Murmur3HashDevice(key);
@@ -71,12 +76,12 @@ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kernel_with_filter_vf(
       uint64_t bkt_idx = global_idx / bucket_capacity;
 
       __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
-      __gm__ K* bucket_keys_ptr = bucket->keys_;
-      __gm__ V* bucket_values_ptr = bucket->vectors;
-      __gm__ S* bucket_scores_ptr = bucket->scores_;
+      bucket_keys_ptr = bucket->keys_;
+      bucket_values_ptr = bucket->vectors;
+      bucket_scores_ptr = bucket->scores_;
 
       // 查找并更新逻辑（简化版）
-      uint32_t target_pos = key_pos;
+      target_pos = key_pos;
       uint32_t offset = 0;
       for (; offset < bucket_capacity; offset++) {
         uint32_t current_pos = (key_pos + offset) % bucket_capacity;
