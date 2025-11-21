@@ -74,6 +74,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kernel_with_filter_vf(
       uint32_t current_pos = (key_pos + offset) % bucket_capacity;
       auto current_key_ptr = bucket_keys_ptr + current_pos;
       auto current_key = *current_key_ptr;
+      if (current_key == static_cast<K>(EMPTY_KEY)) {
+        break;
+      }
       if (current_key == key) {
         auto try_key = Simt::AtomicCas(current_key_ptr, current_key, LOCKED_KEY);
         // 抢占成功
