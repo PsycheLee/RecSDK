@@ -25,7 +25,7 @@
 #include <kernel_operator.h>
 #include <cstddef>
 #include <cstdint>
-#include "../../../include/bucket_type.h"
+#include "../../../include/types.h"
 #include "../../../include/utils.h"
 
 namespace npu {
@@ -59,6 +59,13 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_others_vf(
 }
 
 template <class K, class V, class S>
+__simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void get_bucket_others_address_vf(
+    __gm__ Bucket<K, V, S>* __restrict buckets, const int index,
+    __gm__ uint8_t*__gm__* address) {
+  *address = (__gm__ uint8_t*)buckets[index].keys_;
+}
+
+template <class K, class V, class S>
 __simt_vf__ __aicore__ LAUNCH_BOUND(512) inline void create_atomic_keys_vf(
     __gm__ Bucket<K, V, S>* __restrict buckets, const size_t start,
     const size_t end, const size_t bucket_max_size, uint32_t blockIdx) {
@@ -66,6 +73,22 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(512) inline void create_atomic_keys_vf(
   if (start + tid < end) {
     for (size_t i = 0; i < bucket_max_size; i++)
       buckets[start + tid].keys_[i] = static_cast<K>(EMPTY_KEY);
+  }
+}
+
+constexpr uint32_t SCORES_THREAD_NUM = 2048;
+
+template <class K, class V, class S>
+__simt_vf__ __aicore__
+LAUNCH_BOUND(SCORES_THREAD_NUM) inline void create_atomic_scores_vf(
+    __gm__ Bucket<K, V, S>* __restrict buckets, const size_t start,
+    const size_t end, const size_t bucket_max_size, uint32_t blockIdx,
+    uint64_t thread_all) {
+  size_t tid = (block_idx * blockDim.x) + threadIdx.x;
+  if (start + tid < end) {
+    for (size_t i = 0; i < bucket_max_size; i++) {
+      buckets[start + tid].scores_[i] = static_cast<S>(EMPTY_SCORE);
+    }
   }
 }
 

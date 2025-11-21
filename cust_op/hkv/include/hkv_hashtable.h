@@ -28,11 +28,14 @@
 #include <shared_mutex>
 #include <type_traits>
 #include "aclrtlaunch_allocate_bucket_others_kernel.h"
+#include "aclrtlaunch_get_bucket_others_address_kernel.h"
 #include "aclrtlaunch_allocate_bucket_vectors_kernel.h"
 #include "aclrtlaunch_create_atomic_keys_kernel.h"
+#include "aclrtlaunch_create_atomic_scores_kernel.h"
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
 #include "aclrtlaunch_insert_or_assign_kernel.h"
-#include "bucket_type.h"
+#include "aclrtlaunch_host_nano_kernel.h"
+#include "types.h"
 #include "memory_pool.h"
 #include "table.h"
 #include "tiling/platform/platform_ascendc.h"
@@ -966,7 +969,7 @@ class HashTable : public HashTableBase<K, V, S> {
     HKV_CHECK(options.reserved_key_start_bit >= 0 &&
                   options.reserved_key_start_bit <= MAX_RESERVED_KEY_BIT,
               "options.reserved_key_start_bit should >= 0 and <= 62.");
-    CHECK_ACL(init_reserved_keys(options.reserved_key_start_bit));
+    NPU_CHECK(init_reserved_keys(options.reserved_key_start_bit));
 
     default_allocator_ = (allocator == nullptr);
     allocator_ = (allocator == nullptr) ? (new DefaultAllocator()) : allocator;
@@ -974,9 +977,9 @@ class HashTable : public HashTableBase<K, V, S> {
     // thrust_allocator_.set_allocator(allocator_);
 
     if (options_.device_id >= 0) {
-      CHECK_ACL(aclrtSetDevice(options_.device_id));
+      NPU_CHECK(aclrtSetDevice(options_.device_id));
     } else {
-      CHECK_ACL(aclrtGetDevice(&(options_.device_id)));
+      NPU_CHECK(aclrtGetDevice(&(options_.device_id)));
     }
 
     HKV_CHECK(ispow2(static_cast<uint32_t>(options_.max_bucket_size)),
@@ -998,12 +1001,12 @@ class HashTable : public HashTableBase<K, V, S> {
 
     // Construct table.
     // cudaDeviceProp deviceProp;
-    // CHECK_ACL(cudaGetDeviceProperties(&deviceProp, options_.device_id));
+    // NPU_CHECK(cudaGetDeviceProperties(&deviceProp, options_.device_id));
     // shared_mem_size_ = deviceProp.sharedMemPerBlock;
     // sm_cnt_ = deviceProp.multiProcessorCount;
     // max_threads_per_block_ = deviceProp.maxThreadsPerBlock;
     create_table<key_type, value_type, score_type>(
-        &table_, allocator_, options_.dim, options_.init_capacity,
+        &table_, allocator_, block_dim_, options_.dim, options_.init_capacity,
         options_.max_capacity, options_.max_hbm_for_vectors,
         options_.max_bucket_size, options_.num_of_buckets_per_alloc);
     options_.block_size = SAFE_GET_BLOCK_SIZE(options_.block_size);
@@ -1022,7 +1025,7 @@ class HashTable : public HashTableBase<K, V, S> {
     host_mem_pool_ = std::make_unique<MemoryPool<HostAllocator<char>>>(
         options_.host_memory_pool, allocator_);
 
-    CHECK_ACL(aclrtSynchronizeDevice());
+    NPU_CHECK(aclrtSynchronizeDevice());
 
     initialized_ = true;
     NpuCheckError();
@@ -2217,7 +2220,7 @@ class HashTable : public HashTableBase<K, V, S> {
    */
   inline void sync_table_configuration() {
     print_table();
-    CHECK_ACL(aclrtMemcpy(d_table_, sizeof(TableCore), table_,
+    NPU_CHECK(aclrtMemcpy(d_table_, sizeof(TableCore), table_,
                           sizeof(TableCore), ACL_MEMCPY_HOST_TO_DEVICE));
   }
 
