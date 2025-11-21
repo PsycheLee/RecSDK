@@ -1633,7 +1633,9 @@ class HashTable : public HashTableBase<K, V, S> {
     if (n == 0) {
       return;
     }
-    std::cout << "[Unsupport find yet]\n";
+    ACLRT_LAUNCH_KERNEL(find_ptr_kernel)(
+      block_dim_, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
+      options_.dim, const_cast<key_type*>(keys), values, scores, founds, n, global_epoch_);
     NpuCheckError();
   }
 
