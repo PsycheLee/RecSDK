@@ -246,8 +246,8 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::FetchKvMayFrom
         auto inputkvStart = seqLenStart - diffHistLen;
         uint64_t kvHeadId = this->computeTaskInfo[taskId].headId / this->headRatio;
         int64_t offset = this->computeTaskInfo[taskId].batchOffset * this->headDim * this->headNumK + \
-                          inputkvStart * this->headNumK * this->headDim + \
-                          kvHeadId * this->headDim;
+                         inputkvStart * this->headNumK * this->headDim + \
+                         kvHeadId * this->headDim;
         CopySeqFromGT(midkGt[taskOffset], this->kGt[offset], computeLen);
         CopySeqFromGT(midvGt[taskOffset], this->vGt[offset], computeLen);
         this->computeTaskInfo[taskId].kvOffset = taskOffset;
