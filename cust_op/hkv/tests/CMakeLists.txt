@@ -11,9 +11,7 @@ set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g -ggdb -Wl,-rpath=${GTEST_HOME}/lib:${CMAKE_CUR
 # 所有用例都依赖gtest
 link_libraries(gtest_module)
 
-file(GLOB TEST_SRC_FILES
-    "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
-)
+file(GLOB TEST_SRC_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 
 add_executable(test_main ${TEST_SRC_FILES})
 target_link_libraries(test_main PRIVATE

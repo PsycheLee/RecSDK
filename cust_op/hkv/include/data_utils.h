@@ -139,7 +139,7 @@ void DoPrintData(const T* data, size_t count, size_t elementsPerRow) {
   }
 }
 
-inlinevoid DoPrintHalfData(const aclFloat16* data, size_t count,
+inline void DoPrintHalfData(const aclFloat16* data, size_t count,
                      size_t elementsPerRow) {
   assert(elementsPerRow != 0);
   for (size_t i = 0; i < count; ++i) {
