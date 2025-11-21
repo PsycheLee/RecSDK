@@ -514,21 +514,22 @@ index 52909970..fad9df2d 100644
      )
  
 diff --git a/torchrec/distributed/planner/types.py b/torchrec/distributed/planner/types.py
-index 4bb0a4f4..de32722a 100644
+index 4bb0a4f4..4ed057a4 100644
 --- a/torchrec/distributed/planner/types.py
 +++ b/torchrec/distributed/planner/types.py
-@@ -38,8 +38,10 @@ from torchrec.distributed.types import (
+@@ -38,8 +38,11 @@ from torchrec.distributed.types import (
  from torchrec.modules.embedding_configs import DataType
  from torchrec.modules.embedding_modules import EmbeddingCollectionInterface
  from torchrec.modules.mc_embedding_modules import ManagedCollisionEmbeddingCollection
 +from torchrec.tensor_types import check, MAX_MODULE_LOOP_TIMES
++from training.torch_rec_v1.torchrec_npu.torchrec.torchrec.distributed.tests.test_cache_prefetch import SHARDING_TYPES
  
  # ---- Perf ---- #
 +MAX_WORLD_SIZE = 8
  
  
  @dataclass(repr=True, eq=True)
-@@ -197,17 +199,28 @@ class Topology:
+@@ -197,17 +200,28 @@ class Topology:
          Representation of a network of devices in a cluster.
          """
          # validate input
@@ -564,7 +565,7 @@ index 4bb0a4f4..de32722a 100644
              hbm_per_device = [hbm_cap if hbm_cap else HBM_CAP] * world_size
          ddr_cap_per_rank = [ddr_cap if ddr_cap else DDR_CAP] * world_size
  
-@@ -616,6 +629,30 @@ class ParameterConstraints:
+@@ -616,6 +630,41 @@ class ParameterConstraints:
      device_group: Optional[str] = None
      key_value_params: Optional[KeyValueParams] = None
  
@@ -573,6 +574,17 @@ index 4bb0a4f4..de32722a 100644
 +        check(self.compute_kernels is not None and isinstance(self.compute_kernels, List), "compute_kernels should be List")
 +        check(len(self.sharding_types) <= MAX_MODULE_LOOP_TIMES, "sharding_types should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
 +        check(len(self.compute_kernels) <= MAX_MODULE_LOOP_TIMES, "compute_kernels should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
++        sharding_types = set(self.sharding_types)
++        check(sharding_types == 1, "sharding_types should be unique")
++        compute_kernels = set(self.compute_kernels)
++        check(compute_kernels == 1, "compute_kernels should be unique")
++        sharding_type = next(iter(sharding_types))
++        compute_kernel = next(iter(compute_kernels))
++        supported = (("row_wise", "fused"), ("data_parallel", "dense"))
++        if (sharding_type, compute_kernel) not in supported:
++            raise ValueError(f"sharding_type {sharding_type} and compute_kernel {compute_kernel} are not supported, supported are {supported}")
++
++        check(sharding_type)
 +        for sharding_type in self.sharding_types:
 +            if sharding_type not in ("row_wise", "data_parallel"):
 +                raise ValueError(f"sharing_type only support row_wise, data_parallel, but got {sharding_type}")
@@ -689,7 +701,7 @@ index 69edabf9..bddd7c1c 100644
          )
  
 diff --git a/torchrec/distributed/types.py b/torchrec/distributed/types.py
-index 8085c415..24cdde9b 100644
+index 8085c415..3a1e915a 100644
 --- a/torchrec/distributed/types.py
 +++ b/torchrec/distributed/types.py
 @@ -78,6 +78,7 @@ from torch.distributed._shard.sharding_spec import (  # noqa
@@ -716,7 +728,7 @@ index 8085c415..24cdde9b 100644
          self.world_size = world_size
          self.rank = rank
          self.process_group: Optional[dist.ProcessGroup] = pg
-@@ -831,6 +840,7 @@ class ShardingEnv:
+@@ -831,6 +841,7 @@ class ShardingEnv:
          )
          self.output_dtensor: bool = output_dtensor
  
