@@ -514,7 +514,7 @@ index 52909970..fad9df2d 100644
      )
  
 diff --git a/torchrec/distributed/planner/types.py b/torchrec/distributed/planner/types.py
-index 4bb0a4f4..4ed057a4 100644
+index 4bb0a4f4..f1925bc3 100644
 --- a/torchrec/distributed/planner/types.py
 +++ b/torchrec/distributed/planner/types.py
 @@ -38,8 +38,11 @@ from torchrec.distributed.types import (
@@ -565,7 +565,7 @@ index 4bb0a4f4..4ed057a4 100644
              hbm_per_device = [hbm_cap if hbm_cap else HBM_CAP] * world_size
          ddr_cap_per_rank = [ddr_cap if ddr_cap else DDR_CAP] * world_size
  
-@@ -616,6 +630,41 @@ class ParameterConstraints:
+@@ -616,6 +630,34 @@ class ParameterConstraints:
      device_group: Optional[str] = None
      key_value_params: Optional[KeyValueParams] = None
  
@@ -575,22 +575,15 @@ index 4bb0a4f4..4ed057a4 100644
 +        check(len(self.sharding_types) <= MAX_MODULE_LOOP_TIMES, "sharding_types should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
 +        check(len(self.compute_kernels) <= MAX_MODULE_LOOP_TIMES, "compute_kernels should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
 +        sharding_types = set(self.sharding_types)
-+        check(sharding_types == 1, "sharding_types should be unique")
++        check(len(sharding_types) == 1, "sharding_types should be unique")
 +        compute_kernels = set(self.compute_kernels)
-+        check(compute_kernels == 1, "compute_kernels should be unique")
++        check(len(compute_kernels) == 1, "compute_kernels should be unique")
 +        sharding_type = next(iter(sharding_types))
 +        compute_kernel = next(iter(compute_kernels))
 +        supported = (("row_wise", "fused"), ("data_parallel", "dense"))
 +        if (sharding_type, compute_kernel) not in supported:
 +            raise ValueError(f"sharding_type {sharding_type} and compute_kernel {compute_kernel} are not supported, supported are {supported}")
 +
-+        check(sharding_type)
-+        for sharding_type in self.sharding_types:
-+            if sharding_type not in ("row_wise", "data_parallel"):
-+                raise ValueError(f"sharing_type only support row_wise, data_parallel, but got {sharding_type}")
-+        for compute_kernel in self.compute_kernels:
-+            if compute_kernel not in ("fused", "dense"):
-+                raise ValueError(f"compute_kernel only support fused, dense, but got {compute_kernel}")
 +        check(self.min_partition is None , "min_partition should be None")
 +        check(self.pooling_factors == [POOLING_FACTOR] , f"pooling_factors should be [{POOLING_FACTOR}]")
 +        check(self.num_poolings == None , "num_poolings should be None")
