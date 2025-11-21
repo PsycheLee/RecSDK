@@ -162,8 +162,8 @@ def _hstu_attention_maybe_from_cache(
         assert num_heads_q % num_heads_k == 0, (f"head_num_q ({num_heads_q}) must be divisible by "
                                                 f"head_num_k({num_heads_k}) ")
     h_qk_ratio = num_heads_q // num_heads_k
-    padded_k = padded_k.repeat_interleave(h_qk_ratio,dim=2)
-    padded_v = padded_v.repeat_interleave(h_qk_ratio,dim=2)
+    padded_k = padded_k.repeat_interleave(h_qk_ratio, dim=2)
+    padded_v = padded_v.repeat_interleave(h_qk_ratio, dim=2)
 
     if upcast:
         padded_q, padded_k, padded_v = (

@@ -70,6 +70,7 @@ def dense_to_jagged(q, dense_tensor, seq_lens):
 
     return tensor
 
+
 @dataclasses.dataclass
 class QKVShapeInfo:
     float_type: torch.dtype

@@ -17,9 +17,11 @@
 import numpy as np
 import pytest
 import torch
-import torch.nn.functional as F
 import random
+import torch.nn.functional as F
+
 from test_common_utils import get_chip, allclose, MaskType, jagged_to_dense, dense_to_jagged
+
 
 def set_seed(seed):
     random.seed(seed)
@@ -120,8 +122,8 @@ class TestHstuVarlenDemo:
         k_dens = jagged_to_dense(k, seq_lens_k, head_nums_k, head_dim).to(data_type).to("npu")
         v_dens = jagged_to_dense(v, seq_lens_k, head_nums_k, head_dim).to(data_type).to("npu")
 
-        k_dens_expanded = k_dens.repeat_interleave(h_qk_ratio,dim=2)
-        v_dens_expanded = v_dens.repeat_interleave(h_qk_ratio,dim=2)
+        k_dens_expanded = k_dens.repeat_interleave(h_qk_ratio, dim=2)
+        v_dens_expanded = v_dens.repeat_interleave(h_qk_ratio, dim=2)
 
         mask = mask.to(data_type).to("npu")
         attn_bias = bias.to(data_type).to("npu")
@@ -153,7 +155,8 @@ class TestHstuVarlenDemo:
         return attn_output.to(data_type).reshape(-1)
 
 
-    def execute(self, batch_size, max_seq_len, head_num_q, head_num_k, head_dim, enable_bias, mask_type, silu_scale, data_type):
+    def execute(self, batch_size, max_seq_len, head_num_q, head_num_k, head_dim, enable_bias, mask_type, silu_scale,
+                data_type):
         q, k, v, seq_offset, seq_offset_k, bias, mask, max_seq_len, max_seq_len_k = valen_data_gen(
             batch_size, max_seq_len, head_num_q, head_num_k, head_dim, data_type, mask_type
         )
@@ -224,10 +227,11 @@ class TestHstuVarlenDemo:
     @pytest.mark.parametrize("silu_scale", [0, 1/1024])
     @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
     @pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P.")
-    def test_hstu_varlen_forward_GQA(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
-                                     data_type):
+    def test_hstu_varlen_forward_GQA(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias,
+                                     mask_type, silu_scale, data_type):
         set_seed(1234)
-        self.execute(batch_size, max_seq_len, head_num_q, head_num_k, head_dim, enable_bias, mask_type, silu_scale, data_type)
+        self.execute(batch_size, max_seq_len, head_num_q, head_num_k, head_dim, enable_bias, mask_type, silu_scale,
+                     data_type)
 
     ## GQA
     @pytest.mark.parametrize("batch_size", [128])
@@ -240,7 +244,8 @@ class TestHstuVarlenDemo:
     @pytest.mark.parametrize("silu_scale", [0])
     @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
     @pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P.")
-    def test_hstu_varlen_forward_128bs_GQA(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
-                                           data_type):
+    def test_hstu_varlen_forward_128bs_GQA(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias,
+                                           mask_type, silu_scale, data_type):
         set_seed(1234)
-        self.execute(batch_size, max_seq_len, head_num_q, head_num_k, head_dim, enable_bias, mask_type, silu_scale, data_type)
+        self.execute(batch_size, max_seq_len, head_num_q, head_num_k, head_dim, enable_bias, mask_type, silu_scale,
+                     data_type)
