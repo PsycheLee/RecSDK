@@ -27,14 +27,15 @@ torch.ops.load_library(str(CURR_DIR.parent.parent.parent /
                            "framework/torch_plugin/torch_library/ln_mul/build/libln_mul.so"))
 
 
-def get_golden(x: np.ndarray, gamma: np.ndarray, beta: np.ndarray, eps: float = 1e-5):
+def get_golden(x: np.ndarray, u: np.ndarray, gamma: np.ndarray, beta: np.ndarray, eps: float = 1e-5):
     """
-    x     : [A, R]  float32/float16
+    x,u   : [A, R]  float32/float16
     gamma : [R]     同一 dtype
     beta  : [R]     同一 dtype
     return: y, mean, rstd  均为 float32（便于比较）
     """
     x_f = x.astype(np.float32)          # 提升精度计算
+    u_f = x.astype(np.float32)          # 提升精度计算
     gamma_f = gamma.astype(np.float32)
     beta_f = beta.astype(np.float32)
 
@@ -45,13 +46,14 @@ def get_golden(x: np.ndarray, gamma: np.ndarray, beta: np.ndarray, eps: float = 
     # y = (x_f - mean) * rstd * gamma_f + beta_f      # broadcasting [A, R]
     # 忽略beta和gamma的计算
     y = (x_f - mean) * rstd
+    y = y * u_f
     return y.astype(x.dtype), mean.squeeze(axis=1).astype(x.dtype), rstd.squeeze(axis=1).astype(x.dtype)
 
 
 # 3. 调用自定义算子
-def get_op(x: torch.Tensor, gamma: torch.Tensor, beta: torch.Tensor):
+def get_op(x: torch.Tensor, u: torch.Tensor, gamma: torch.Tensor, beta: torch.Tensor):
     device = x.device
-    y, mean, rstd = torch.ops.mxrec.ln_mul(x, gamma, beta)
+    y, mean, rstd = torch.ops.mxrec.ln_mul(x, u, gamma, beta)
     # DEBUG打印前几个值
     print(f"\n[DEBUG] a={x.shape[0]}, r={x.shape[1]}")
     print(f"mean[0:3] = {mean.flatten()[:3].cpu().numpy()}")
@@ -66,16 +68,18 @@ def test_ln_mul(dtype, a, r):
     torch.npu.set_device(0)
     # 构造随机输入
     x = torch.randn(a, r, device="npu", dtype=dtype)
+    u = torch.randn(a, r, device="npu", dtype=dtype)
     gamma = torch.randn(r, device="npu", dtype=dtype)
     beta = torch.randn(r, device="npu", dtype=dtype)
 
     # golden
     y_golden, mean_golden, rstd_golden = get_golden(x.cpu().numpy(),
+                                                    u.cpu().numpy(),
                                                     gamma.cpu().numpy(),
                                                     beta.cpu().numpy())
 
     # 自定义算子
-    y_op, mean_op, rstd_op = get_op(x, gamma, beta)
+    y_op, mean_op, rstd_op = get_op(x, u, gamma, beta)
 
     # 断言
     rtol = 1e-3 if dtype == torch.float16 else 1e-4
