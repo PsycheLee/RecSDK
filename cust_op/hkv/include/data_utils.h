@@ -59,7 +59,7 @@ typedef enum {
  * @param [out] fileSize: file size
  * @return read result
  */
-bool ReadFile(const std::string& filePath, size_t& fileSize, void* buffer,
+inline bool ReadFile(const std::string& filePath, size_t& fileSize, void* buffer,
               size_t bufferSize) {
   struct stat sBuf;
   int fileStatus = stat(filePath.data(), &sBuf);
@@ -105,7 +105,7 @@ bool ReadFile(const std::string& filePath, size_t& fileSize, void* buffer,
  * @param [in] size: size to write
  * @return write result
  */
-bool WriteFile(const std::string& filePath, const void* buffer, size_t size) {
+inline bool WriteFile(const std::string& filePath, const void* buffer, size_t size) {
   if (buffer == nullptr) {
     ERROR_LOG("Write file failed. buffer is nullptr");
     return false;
@@ -139,7 +139,7 @@ void DoPrintData(const T* data, size_t count, size_t elementsPerRow) {
   }
 }
 
-void DoPrintHalfData(const aclFloat16* data, size_t count,
+inlinevoid DoPrintHalfData(const aclFloat16* data, size_t count,
                      size_t elementsPerRow) {
   assert(elementsPerRow != 0);
   for (size_t i = 0; i < count; ++i) {
@@ -151,7 +151,7 @@ void DoPrintHalfData(const aclFloat16* data, size_t count,
   }
 }
 
-void PrintData(const void* data, size_t count, printDataType dataType,
+inline void PrintData(const void* data, size_t count, printDataType dataType,
                size_t elementsPerRow = 16) {
   if (data == nullptr) {
     ERROR_LOG("Print data failed. data is nullptr");

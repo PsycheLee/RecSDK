@@ -313,7 +313,7 @@ void read_from_ptr(V** __restrict src, V* __restrict dst, const size_t dim,
   (grid_size, stream, src, dst, dim, N);
 }
 
-void init_env() {
+inline void init_env() {
   static bool init_flag = false;
   if (!init_flag) {
     HKV_EXPECT_TRUE((aclInit(nullptr) == ACL_ERROR_NONE), "aclInit failed!");
