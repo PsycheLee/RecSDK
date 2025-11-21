@@ -62,7 +62,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> ln_mul_impl_npu(const at::Tensor&
        auto var_cpu = x_cpu.var(-1, false, false);
        auto rstd_cpu = 1.0 / at::sqrt(var_cpu + 1e-5);
        auto y_cpu = (x_cpu - mean_cpu.unsqueeze(-1)) * rstd_cpu.unsqueeze(-1);
-       auto y_cpu = y_cpu * u_cpu;
+       y_cpu = y_cpu * u_cpu;
 
        auto npu_device = at::Device(at::DeviceType::PrivateUse1, 0);  // PrivateUse1 = NPU
        return std::make_tuple(
