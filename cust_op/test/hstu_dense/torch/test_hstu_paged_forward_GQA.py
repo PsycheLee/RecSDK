@@ -101,9 +101,8 @@ def generate_attn_mask(batch_size, num_heads, max_seq_len, max_seq_len_k, dtype,
     )
     for seq_idx in range(batch_size):
         qlen = seqlen[seq_idx].item()
-        cachelen = (
-                           kv_raw_metadata[1][seq_idx + 1] - kv_raw_metadata[1][seq_idx] - 1
-                   ) * kvcache_page_size + kv_raw_metadata[2][seq_idx] # (pageNum - 1) * pageSize + lastPageLen
+        cachelen = ((kv_raw_metadata[1][seq_idx + 1] - kv_raw_metadata[1][seq_idx] - 1) * kvcache_page_size +
+                    kv_raw_metadata[2][seq_idx]) # (pageNum - 1) * pageSize + lastPageLen
         num_cand = num_candidates[seq_idx].item()
         if mask_type == MaskType.TRIL:
             seq_mask = torch.cat(

@@ -111,8 +111,8 @@ class TestHstuJaggedDemo:
         batch_size = seq_offset.shape[0] - 1 - int(repeat_offset)
 
         if head_nums_q != head_nums_k:
-            assert head_nums_q % head_nums_k == 0, (f"head_num_q ({head_nums_q}) must be divisible by "
-                                                    f"head_num_k({head_nums_k}) ")
+            assert head_nums_q % head_nums_k == 0, (f"head_nums_q ({head_nums_q}) must be divisible by "
+                                                    f"head_nums_k({head_nums_k}) ")
         h_qk_ratio = head_nums_q // head_nums_k
 
         seq_lens = np.zeros((batch_size,)).astype(np.int64)
