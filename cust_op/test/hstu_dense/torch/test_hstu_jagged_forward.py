@@ -189,9 +189,9 @@ class TestHstuJaggedDemo:
         (MaskType.TRIL, 1, 6, 30),
         (MaskType.TRIL, 3, 6, 30),
     ])
-    def test_hstu_jagged_forward(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias, mask_type,
-                                 silu_scale, float_data_type, int_data_type, target_group_size, max_num_context,
-                                 max_num_target):
+    def test_hstu_jagged_forward(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias,
+                                 mask_type, silu_scale, float_data_type, int_data_type, target_group_size,
+                                 max_num_context, max_num_target):
         qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
                                       int_type=int_data_type,
                                       batch_size=batch_size,
