@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 import torch
 import torch.nn.functional as F
+import torch_npu
 
 from test_common_utils import get_chip, allclose, MaskType, jagged_to_dense, dense_to_jagged
 
@@ -28,7 +29,7 @@ def set_seed(seed):
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)  # 如果使用多GPU
+    torch_npu.npu.manual_seed_all(seed)  # 如果使用多GPU
     torch.backends.cudnn.deterministic = True   # 确保CuDNN使用确定性算法
     torch.backends.cudnn.benchmark = False      # 关闭CuDNN自动优化
 
