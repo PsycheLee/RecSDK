@@ -40,54 +40,63 @@ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kernel_with_filter_vf(
     uint64_t global_epoch, const uint64_t total_thread_num, uint64_t system_cycle,uint32_t blockIdx) {
   uint64_t kv_idx = blockIdx * blockDim.x + threadIdx.x;
 
-  if (kv_idx >= n) return;
-  if (!buckets_gm) return;
-  if (!keys_gm) return;
-  if (!value_ptrs_gm) return;
+  if (kv_idx >= n) {
+    return;
+  }
+  if (!buckets_gm) {
+    return;
+  }
+  if (!keys_gm) {
+    return;
+  }
+  if (!value_ptrs_gm) {
+    return;
+  }
   
+  __gm__ Bucket<K, V, S>* __restrict__ buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
+  __gm__ const K* __restrict__ keys = (__gm__ const K*)keys_gm;
+  __gm__ V* __gm__* __restrict__ value_ptrs = (__gm__ V * __gm__*)value_ptrs_gm;
+  __gm__ S* __restrict__ scores = (__gm__ S *)scores_gm;
+  __gm__ bool* __restrict__ founds = (__gm__ bool*)founds_gm;
+
   for (; kv_idx < n; kv_idx += total_thread_num) {
-    __gm__ Bucket<K, V, S>* __restrict__ buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
-    __gm__ const K* __restrict__ keys = (__gm__ const K*)keys_gm;
-    __gm__ V* __gm__* __restrict__ value_ptrs = (__gm__ V * __gm__*)value_ptrs_gm;
-    __gm__ S* __restrict__ scores = (__gm__ S *)scores_gm;
-    __gm__ bool* __restrict__ founds = (__gm__ bool*)founds_gm;
-
     K key = keys[kv_idx];
-    // 计算哈希和桶位置
-    const K hashed_key = Murmur3HashDevice(key);
-    uint64_t global_idx =
-        static_cast<uint64_t>(hashed_key % (buckets_num * bucket_capacity));
-    uint32_t key_pos = global_idx % bucket_capacity;
-    uint64_t bkt_idx = global_idx / bucket_capacity;
-
-    __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
-    __gm__ K* bucket_keys_ptr = bucket->keys_;
-    __gm__ V* bucket_values_ptr = bucket->vectors;
-    __gm__ S* bucket_scores_ptr = bucket->scores_;
-
-    // 查找并更新逻辑（简化版）
     bool found = false;
-    uint32_t target_pos = key_pos;
+    if (!IS_RESERVED_KEY<K>(key)) {
+      // 计算哈希和桶位置
+      const K hashed_key = Murmur3HashDevice(key);
+      uint64_t global_idx =
+          static_cast<uint64_t>(hashed_key % (buckets_num * bucket_capacity));
+      uint32_t key_pos = global_idx % bucket_capacity;
+      uint64_t bkt_idx = global_idx / bucket_capacity;
 
-    uint32_t offset = 0;
-    for (; offset < bucket_capacity; offset++) {
-      uint32_t current_pos = (key_pos + offset) % bucket_capacity;
-      auto current_key_ptr = bucket_keys_ptr + current_pos;
-      auto current_key = *current_key_ptr;
-      if (current_key == static_cast<K>(EMPTY_KEY)) {
-        break;
-      }
-      if (current_key == key) {
-        auto try_key = Simt::AtomicCas(current_key_ptr, current_key, LOCKED_KEY);
-        // 抢占成功
-        if (try_key == current_key) {
-          target_pos = current_pos;
-          found = true;
-          bucket_scores_ptr[target_pos] = system_cycle;
-          if (scores) {
-            scores[kv_idx] = system_cycle;
-          }
+      __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
+      __gm__ K* bucket_keys_ptr = bucket->keys_;
+      __gm__ V* bucket_values_ptr = bucket->vectors;
+      __gm__ S* bucket_scores_ptr = bucket->scores_;
+
+      // 查找并更新逻辑（简化版）
+      uint32_t target_pos = key_pos;
+      uint32_t offset = 0;
+      for (; offset < bucket_capacity; offset++) {
+        uint32_t current_pos = (key_pos + offset) % bucket_capacity;
+        auto current_key_ptr = bucket_keys_ptr + current_pos;
+        auto current_key = *current_key_ptr;
+        if (current_key == static_cast<K>(EMPTY_KEY)) {
           break;
+        }
+        if (current_key == key) {
+          auto try_key = Simt::AtomicCas(current_key_ptr, current_key, LOCKED_KEY);
+          // 抢占成功
+          if (try_key == current_key) {
+            target_pos = current_pos;
+            found = true;
+            bucket_scores_ptr[target_pos] = system_cycle;
+            if (scores) {
+              scores[kv_idx] = system_cycle;
+            }
+            break;
+          }
         }
       }
     }
