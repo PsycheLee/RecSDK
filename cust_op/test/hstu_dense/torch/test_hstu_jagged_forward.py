@@ -360,6 +360,7 @@ class TestHstuJaggedDemo:
                                 max_num_target=max_num_target,
                                 target_group_size=target_group_size)
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale)
+
     @pytest.mark.parametrize("head_num_q", [4])
     @pytest.mark.parametrize("head_num_k", [4,2,1])
     @pytest.mark.parametrize("max_seq_len", [16])
