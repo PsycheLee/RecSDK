@@ -19,7 +19,7 @@
 
 #include <cstdint>
 #include "kernel_operator.h"
-#include "../../../include/bucket_type.h"
+#include "../../../include/types.h"
 #include "../../../include/utils.h"
 
 #define LAUNCH_BOUND(N) __attribute__((cce_launch_bounds(N)))
