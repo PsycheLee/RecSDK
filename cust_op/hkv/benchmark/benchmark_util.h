@@ -41,6 +41,7 @@ enum class API_Select {
   export_batch = 7,
   export_batch_if = 8,
   contains = 9,
+  find_and_update = 10,
 };
 
 enum class Hit_Mode {
