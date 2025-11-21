@@ -95,14 +95,7 @@ public:
         aicore_config.DynamicCompileStaticFlag(true)
             .ExtendCfgInfo("jitCompile.flag", "static_false,dynamic_false")
             .ExtendCfgInfo("coreType.value", "AiCore")
-            .ExtendCfgInfo("prebuildPattern.value", "Opaque")
-            .SetWorkspaceSize([](const ge::Operator& op) {
-                // 复用 ComputeTiling 里算出的 minTmpSize
-                optiling::LnMulTilingData t;
-                auto shape = op.GetInputDesc(0).GetShape();
-                ComputeTiling(shape.GetDim(0), shape.GetDim(1), shape.GetDim(1), t);
-                return t.layernormTilingData.workspaceSize;
-            });
+            .ExtendCfgInfo("prebuildPattern.value", "Opaque");
 
         this->AICore().SetTiling(optiling::TilingFunc);
         this->AICore().AddConfig("ascend910b", aicore_config);
