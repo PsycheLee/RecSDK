@@ -16,7 +16,7 @@ index b4322972..0bf7ece1 100644
  )
 +INDUCTOR_FLAG = os.getenv("INDUCTOR_FLAG", "0")
 +if INDUCTOR_FLAG == "1":
-+    model = torch.compile(model, backend="inductor")
++    model = torch.compile(model, dynamic=False, backend="inductor")
  
  steps = 10
  with torch_npu.profiler.profile(

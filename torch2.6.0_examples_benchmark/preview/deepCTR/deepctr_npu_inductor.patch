@@ -63,7 +63,7 @@ index cd36340..0de9eb8 100644
 +            'experimental_config': experimental_config
 +        }
 +        if os.environ.get("INDUCTOR_FLAG", "0") == "1":
-+            model = torch.compile(model, backend="inductor")
++            model = torch.compile(model, dynamic=False, backend="inductor")
 +        steps = 10
 +        with torch_npu.profiler.profile(**profiler_config) as prof:
 +            for step in range(steps):

@@ -141,7 +141,7 @@ index b305b2a1..4eaed2dc 100644
 +    elif args.task_type == "eval":
 +        model.load_state_dict(torch.load("dffm.pth"))
 +        if INDUCTOR_FLAG == "1":
-+            model = torch.compile(model, backend="inductor")
++            model = torch.compile(model, dynamic=False, backend="inductor")
 +        test_dataset = TorchDataSet(test_files)
 +        test_loader = DataLoader(dataset=test_dataset,
 +                                 batch_size=args.batch_size,
