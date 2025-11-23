@@ -86,14 +86,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     AscendC::GetLayerNormMaxMinTmpSize(srcShape, sizeof(float), false, maxTmpSize, minTmpSize);
     const uint32_t stackBufferSize = minTmpSize;
     AscendC::GetLayerNormNDTilingInfo(srcShape, stackBufferSize, sizeof(float), false, tilingData.layernormTilingData);
-    // confusionTransposeTilingInfo
-    std::vector<int64_t> shapeVec1 = {xShape.GetDim(DIM1), xShape.GetDim(DIM2)};
-    ge::Shape srcShape1(shapeVec1);
-    uint32_t maxValue = 0;
-    uint32_t minValue = 0;
-    AscendC::GetConfusionTransposeMaxMinTmpSize(srcShape1, sizeof(float), 4, maxValue, minValue);
-    const uint32_t stackBufferSize1 = minValue;
-    AscendC::GetConfusionTransposeTilingInfo(srcShape1, stackBufferSize1, sizeof(float), 4, tilingData.confusionTransposeTilingData);
     context->SetBlockDim(coreNum);
 
     // 保存分片数据
