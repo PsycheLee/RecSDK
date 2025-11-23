@@ -23,12 +23,17 @@ See the License for the specific language governing permissions and
 
 namespace optiling {
 constexpr int32_t INPUT_X_INDEX = 0;
-constexpr int32_t DIM0 = 0;
-constexpr int32_t DIM1 = 1;
-constexpr int32_t DIM2 = 2;
-constexpr int32_t DIM3 = 3;
+constexpr uint32_t DIM0 = 0;
+constexpr uint32_t DIM1 = 1;
+constexpr uint32_t DIM2 = 2;
+constexpr uint32_t DIM3 = 3;
 constexpr int32_t EPSILON_INDEX = 0;
+constexpr int BLOCK_SIZE = 32;
 constexpr int32_t RESERVERD_UB_SIZE = 20 * 1024;  // UB保留空间
+
+static uint32_t AlignUp(uint32_t size, uint32_t alignment = 16) {
+    return (size + alignment - 1) / alignment * alignment;
+}
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
@@ -74,28 +79,19 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     // 设置分片数据
     TokenMixingTilingData tilingData;
-    tilingData.set_xDim0(xShape.GetDim(DIM0));
-    tilingData.set_xDim1(xShape.GetDim(DIM1));
-    tilingData.set_xDim2(xShape.GetDim(DIM2));
+    tilingData.set_xDim0(xShape[DIM0]);
+    tilingData.set_xDim1(xShape[DIM1]);
+    tilingData.set_xDim2(xShape[DIM2]);
+    tilingData.set_xDim2WithPadding(AlignUp(xShape.GetDim(DIM2), (inputDataType == ge::DT_FLOAT ? 8 : 16)));
     tilingData.set_epsilon(*epsilon);
-    // layernormNdTilingInfo
-    std::vector<int64_t> shapeVec = {xShape.GetDim(DIM0), xShape.GetDim(DIM1), xShape.GetDim(DIM2), xShape.GetDim(DIM2)};
-    ge::Shape srcShape(shapeVec);
-    uint32_t maxTmpSize = 0;
-    uint32_t minTmpSize = 0;
-    AscendC::GetLayerNormMaxMinTmpSize(srcShape, sizeof(float), false, maxTmpSize, minTmpSize);
-    const uint32_t stackBufferSize = minTmpSize;
-    AscendC::GetLayerNormNDTilingInfo(srcShape, stackBufferSize, sizeof(float), false, tilingData.layernormTilingData);
-    // confusionTransposeTilingInfo
-    std::vector<int64_t> shapeVec1 = {xShape.GetDim(DIM1), xShape.GetDim(DIM2)};
-    ge::Shape srcShape1(shapeVec1);
-    uint32_t maxValue = 0;
-    uint32_t minValue = 0;
-    AscendC::GetConfusionTransposeMaxMinTmpSize(srcShape1, sizeof(float), 4, maxValue, minValue);
-    const uint32_t stackBufferSize1 = minValue;
-    AscendC::GetConfusionTransposeTilingInfo(srcShape1, stackBufferSize1, sizeof(float), 4, tilingData.confusionTransposeTilingData);
     context->SetBlockDim(coreNum);
-
+    // layernormSeparateTilingInfo
+    std::vector<int64_t> shapeVec1 = {xShape.GetDim(DIM0) * xShape.GetDim(DIM1), xShape.GetDim(DIM2)};
+    ge::Shape srcShape1(shapeVec1);
+    uint32_t maxSize = 0;
+    uint32_t minSize = 0;
+    AscendC::GetLayerNormMaxMinTmpSize(srcShape1, sizeof(float), false, true, false, maxSize, minSize);
+    AscendC::GetLayerNormNDTilingInfo(srcShape1, minSize, sizeof(float), false, true, tilingData.layernormSeparateTilingData);
     // 保存分片数据
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
@@ -116,7 +112,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     const gert::Shape* xShape = context->GetInputShape(0);
     gert::Shape* yShape = context->GetOutputShape(0);
     gert::Shape* meanShape = context->GetOutputShape(1);
-    gert::Shape* varianceShape = context->GetOutputShape(2);
+    gert::Shape* rstdShape = context->GetOutputShape(2);
 
     OPS_LOG_E_IF_NULL("xShape", xShape, return ge::GRAPH_FAILED);
     OPS_LOG_E_IF_NULL("yShape", yShape, return ge::GRAPH_FAILED);
@@ -128,9 +124,9 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     meanShape->SetDimNum(DIM2);
     meanShape->SetDim(DIM0, xShape->GetDim(DIM0));
     meanShape->SetDim(DIM1, xShape->GetDim(DIM1));
-    varianceShape->SetDimNum(DIM2);
-    varianceShape->SetDim(DIM0, xShape->GetDim(DIM0));
-    varianceShape->SetDim(DIM1, xShape->GetDim(DIM1));
+    rstdShape->SetDimNum(DIM2);
+    rstdShape->SetDim(DIM0, xShape->GetDim(DIM0));
+    rstdShape->SetDim(DIM1, xShape->GetDim(DIM1));
     return GRAPH_SUCCESS;
 }
 
@@ -175,7 +171,7 @@ public:
             .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
             .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
-        this->Output("variance")
+        this->Output("rstd")
             .ParamType(REQUIRED)
             .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
             .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})

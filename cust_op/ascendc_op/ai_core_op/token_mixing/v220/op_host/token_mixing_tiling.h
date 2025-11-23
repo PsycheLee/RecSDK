@@ -21,12 +21,12 @@ See the License for the specific language governing permissions and
 
 namespace optiling {
 BEGIN_TILING_DATA_DEF(TokenMixingTilingData)
-TILING_DATA_FIELD_DEF(int32_t, xDim0);
-TILING_DATA_FIELD_DEF(int32_t, xDim1);
-TILING_DATA_FIELD_DEF(int32_t, xDim2);
+TILING_DATA_FIELD_DEF(uint32_t, xDim0);
+TILING_DATA_FIELD_DEF(uint32_t, xDim1);
+TILING_DATA_FIELD_DEF(uint32_t, xDim2);
+TILING_DATA_FIELD_DEF(uint32_t, xDim2WithPadding);
 TILING_DATA_FIELD_DEF(float, epsilon);
-TILING_DATA_FIELD_DEF_STRUCT(LayerNormTiling, layernormTilingData);
-TILING_DATA_FIELD_DEF_STRUCT(ConfusionTransposeTiling, confusionTransposeTilingData);
+TILING_DATA_FIELD_DEF_STRUCT(LayerNormSeparateTiling, layernormSeparateTilingData);
 END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(TokenMixing, TokenMixingTilingData)
