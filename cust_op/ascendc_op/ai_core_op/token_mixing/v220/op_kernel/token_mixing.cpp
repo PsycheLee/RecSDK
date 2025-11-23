@@ -18,7 +18,7 @@ See the License for the specific language governing permissions and
 using namespace AscendC;
 
 namespace TokenMixing_Kernel {
-constexpr int32_t ALIGN_32 = 32;
+constexpr int ALIGN_32 = 32;
 struct TokenMixingArgs {
     GM_ADDR x;
     GM_ADDR gamma;
@@ -32,45 +32,83 @@ struct TokenMixingArgs {
     int32_t xDim2;
 };
 
+// template <typename T>
+// __aicore__ inline void CpGm2Local(const LocalTensor<T>& lt, const GlobalTensor<T>& gt, int64_t len)
+// {
+//     uint32_t alignLen = len * sizeof(T) / ALIGN_32 * ALIGN_32;
+//     uint32_t unAlignLen = len * sizeof(T) - alignLen;
+//     printf("alignLen %d, unAlignLen %d\n", alignLen, unAlignLen);
+//     if (unAlignLen == 0) {
+//         DataCopy(lt, gt, alignLen / sizeof(T));
+//     } else {
+//         printf("un align CpGm2Local\n");
+//         const DataCopyExtParams dataCopyExtParams{1, static_cast<uint32_t>(len * sizeof(T)) , 0, 0, 0};
+//         const DataCopyPadExtParams<T> dataCopyPadExtParams{true, 0, unAlignLen, 0};
+//         DataCopyPad(lt, gt, dataCopyExtParams, dataCopyPadExtParams);
+//     }
+// }
+
 template <typename T>
 __aicore__ inline void CpGm2Local(const LocalTensor<T>& lt, const GlobalTensor<T>& gt, int64_t len)
 {
-    // DataCopy(lt, gt, len);
     uint32_t alignLen = len * sizeof(T) / ALIGN_32 * ALIGN_32;
     uint32_t unAlignLen = len * sizeof(T) - alignLen;
 
-    DataCopy(lt, gt, alignLen / sizeof(T));
+    GlobalTensor<uint16_t> uint16Gt;
+    uint16Gt.SetGlobalBuffer((__gm__ uint16_t*)gt.GetPhyAddr(), len * sizeof(T) / 2);
+    LocalTensor<uint16_t> uint16Lt = lt.template ReinterpretCast<uint16_t>();
+
+    if (alignLen != 0) {
+        DataCopy(uint16Lt, uint16Gt, alignLen / 2);
+    }
     if (unAlignLen != 0) {
         const DataCopyExtParams dataCopyExtParams{1, unAlignLen, 0, 0, 0};
-        const DataCopyPadExtParams<T> dataCopyPadExtParams{false, 0, 0, 0};
-        DataCopyPad(lt[alignLen / sizeof(T)], gt[alignLen / sizeof(T)], dataCopyExtParams, dataCopyPadExtParams);
+        const DataCopyPadExtParams<uint16_t> dataCopyPadExtParams{false, 0, 0, 0};
+        DataCopyPad(uint16Lt[alignLen / 2], uint16Gt[alignLen / 2], dataCopyExtParams, dataCopyPadExtParams);
     }
 }
+
+// template <typename T>
+// __aicore__ inline void CpLocal2Gm(const GlobalTensor<T>& gt, const LocalTensor<T>& lt, int64_t len)
+// {
+//     uint32_t alignLen = len * sizeof(T) / ALIGN_32 * ALIGN_32;
+//     uint32_t unAlignLen = len * sizeof(T) - alignLen;
+//     if (unAlignLen == 0) {
+//         DataCopy(gt, lt, alignLen/ sizeof(T));
+//     } else {
+//         printf("un align CpLocal2Gm");
+//         const DataCopyExtParams dataCopyExtParams{1, static_cast<uint32_t>(len * sizeof(T)) , 0, 0, 0};
+//         DataCopyPad(gt, lt, dataCopyExtParams);
+//     }
+// }
 
 template <typename T>
 __aicore__ inline void CpLocal2Gm(const GlobalTensor<T>& gt, const LocalTensor<T>& lt, int64_t len)
 {
-    // DataCopy(gt, lt, len);
     uint32_t alignLen = len * sizeof(T) / ALIGN_32 * ALIGN_32;
     uint32_t unAlignLen = len * sizeof(T) - alignLen;
 
-    GlobalTensor<uint8_t> uint8Gt;
-    uint8Gt.SetGlobalBuffer((__gm__ uint8_t*)gt.GetPhyAddr(), len * sizeof(T));
-    LocalTensor<uint8_t> uint8Lt = lt.template ReinterpretCast<uint8_t>();
+    GlobalTensor<uint16_t> uint16Gt;
+    uint16Gt.SetGlobalBuffer((__gm__ uint16_t*)gt.GetPhyAddr(), len * sizeof(T) / 2);
+    LocalTensor<uint16_t> uint16Lt = lt.template ReinterpretCast<uint16_t>();
 
-    DataCopy(uint8Gt, uint8Lt, alignLen);
+    if (alignLen != 0) {
+        DataCopy(uint16Gt, uint16Lt, alignLen / 2);
+    }
     if (unAlignLen != 0) {
         const DataCopyExtParams dataCopyExtParams{1, unAlignLen, 0, 0, 0};
-        DataCopyPad(uint8Gt[alignLen], uint8Lt[alignLen], dataCopyExtParams);
+        const DataCopyPadExtParams<uint16_t> dataCopyPadExtParams{false, 0, 0, 0};
+        DataCopyPad(uint16Gt[alignLen / 2], uint16Lt[alignLen / 2], dataCopyExtParams);
     }
 }
+
 template <typename T>
 class TokenMixing {
 public:
     __aicore__ inline TokenMixing(){};
 
     // 初始化函数，完成内存初始化相关操作
-    __aicore__ inline void Init(TokenMixingArgs* args, LayerNormTiling tiling, ConfusionTransposeTiling tTiling, TPipe* pipe)
+    __aicore__ inline void Init(TokenMixingArgs* args, LayerNormTiling tiling, TPipe* pipe)
     {
         this->args = args;
         this->pipe = pipe;
@@ -88,11 +126,8 @@ public:
         pipe->InitBuffer(outQueue, 1, bshLength_ * sizeof(T));
         pipe->InitBuffer(outQueueMean, 1, bsLength_ * sizeof(T));
         pipe->InitBuffer(outQueueVari, 1, bsLength_ * sizeof(T));
-        pipe->InitBuffer(tmpQueue, 1, (args->xDim1 + 2) * 16 * 16);
-        pipe->InitBuffer(transposeTmpQueue, 1, bshLength_ * sizeof(T));
         pipe->InitBuffer(addTmpQueue, 1, bshLength_ * sizeof(T));
         tiling_ = tiling;
-        transposeTiling_ = tTiling;
     }
 
     __aicore__ inline void Process()
@@ -110,7 +145,7 @@ private:
         // }
 
         LocalTensor<T> xLocal = inQueue.AllocTensor<T>();
-        CpGm2Local(xLocal, xGT, (args->xDim0) * (args->xDim1) * (args->xDim2));
+        CpGm2Local(xLocal, xGT, bshLength_);
         inQueue.EnQue(xLocal);
         LocalTensor<T> gammaLocal = inQueueGamma.AllocTensor<T>();
         CpGm2Local(gammaLocal, gammaGT, args->xDim2);
@@ -128,22 +163,12 @@ private:
         LocalTensor<T> yLocal = outQueue.AllocTensor<T>();
         LocalTensor<T> meanLocal = outQueueMean.AllocTensor<T>();
         LocalTensor<T> varianceLocal = outQueueVari.AllocTensor<T>();
-        LocalTensor<T> transposeTmpLocal = transposeTmpQueue.AllocTensor<T>();
         LocalTensor<T> addTmpLocal = addTmpQueue.AllocTensor<T>();
-        LocalTensor<uint8_t> stackBuffer = tmpQueue.AllocTensor<uint8_t>();
-        TransposeParamsExt transposeParams;
-        transposeParams.nSize = args->xDim0;
-        transposeParams.cSize = args->xDim1;
-        transposeParams.hSize = 1;
-        transposeParams.wSize = args->xDim2;
-        transposeParams.transposeType = TransposeType::TRANSPOSE_NCHW2NHWC;
-        // Transpose(yLocal, xLocal, stackBuffer, transposeParams);
-        // ConfusionTranspose(yLocal, xLocal, AscendC::TransposeType::TRANSPOSE_ND2ND_ONLY, this->transposeTiling_);
         // printf("local tensor yLocal, %f, %f\n", yLocal.GetValue(0), yLocal.GetValue(1));
         // printf("local tensor xLocal, %f, %f\n", xLocal.GetValue(0), xLocal.GetValue(1));
-        // printf("local tensor transposeTmpLocal, %f, %f\n", transposeTmpLocal.GetValue(0), transposeTmpLocal.GetValue(1));
-        Add(yLocal, xLocal, xLocal, bshLength_);
-        // LayerNorm<T, false>(yLocal, meanLocal, varianceLocal, yLocal, gammaLocal, betaLocal, static_cast<T>(args->epsilon), tiling_);
+        Add(addTmpLocal, xLocal, xLocal, bshLength_);
+        // printf("local tensor yLocal, %f, %f\n", addTmpLocal.GetValue(0), addTmpLocal.GetValue(1));
+        LayerNorm<T, false>(yLocal, meanLocal, varianceLocal, addTmpLocal, gammaLocal, betaLocal, static_cast<T>(args->epsilon), tiling_);
 
         // printf("local tensor yLocal, %f, %f\n", yLocal.GetValue(0), yLocal.GetValue(1));
         outQueue.EnQue<T>(yLocal);
@@ -152,12 +177,14 @@ private:
 
         LocalTensor<T> yNewLocal = outQueue.DeQue<T>();
         CpLocal2Gm(yGT, yNewLocal, bshLength_);
+        LocalTensor<T> meanNewLocal = outQueueMean.DeQue<T>();
+        CpLocal2Gm(meanGT, meanNewLocal, bsLength_);
+        LocalTensor<T> varianceNewLocal = outQueueVari.DeQue<T>();
+        CpLocal2Gm(variGT, varianceNewLocal, bsLength_);
         // printf("global tensor yGT, %f, %f\n", yGT.GetValue(0), yGT.GetValue(1));
-        transposeTmpQueue.FreeTensor(transposeTmpLocal);
         addTmpQueue.FreeTensor(addTmpLocal);
         inQueue.FreeTensor(xLocal);
         outQueue.FreeTensor(yNewLocal);
-        tmpQueue.FreeTensor(stackBuffer);
     }
 
     TPipe* pipe;
@@ -168,15 +195,12 @@ private:
     TQue<TPosition::VECOUT, 1> outQueue;
     TQue<TPosition::VECOUT, 1> outQueueMean;
     TQue<TPosition::VECOUT, 1> outQueueVari;
-    TQue<TPosition::VECCALC, 1> tmpQueue;
-    TQue<TPosition::VECCALC, 1> transposeTmpQueue;
     TQue<TPosition::VECCALC, 1> addTmpQueue;
 
     TokenMixingArgs* args;
     uint32_t bshLength_;
     uint32_t bsLength_;
     LayerNormTiling tiling_;
-    ConfusionTransposeTiling transposeTiling_;
 
     static constexpr uint32_t T_DATA_BLOCK = AscendC::ONE_BLK_SIZE / sizeof(T);
 };
@@ -190,11 +214,11 @@ extern "C" __global__ __aicore__ void token_mixing(GM_ADDR x, GM_ADDR gamma, GM_
     TPipe pipe;
     if (TILING_KEY_IS(0)) {
         TokenMixing_Kernel::TokenMixing<float> kernel;
-        kernel.Init(&args, tiling_data.layernormTilingData, tiling_data.confusionTransposeTilingData, &pipe);
+        kernel.Init(&args, tiling_data.layernormTilingData, &pipe);
         kernel.Process();
     } else if (TILING_KEY_IS(1)) {
         TokenMixing_Kernel::TokenMixing<half> kernel;
-        kernel.Init(&args, tiling_data.layernormTilingData, tiling_data.confusionTransposeTilingData, &pipe);
+        kernel.Init(&args, tiling_data.layernormTilingData, &pipe);
         kernel.Process();
     }
     // else if (TILING_KEY_IS(2)) {
