@@ -56,7 +56,7 @@ class ExecuteConfig:
     sharding_type: str
     lookup_len: int
     device: str
-    keys_per_table: List[int] = None,
+    keys_per_table: List[int]
     err_pattern: str = ''
 
 
@@ -303,6 +303,7 @@ params_invalid_num_embeddings = {
     "sharding_type": ["row_wise"],
     "lookup_len": [128],  # batchsize
     "device": ["npu"],
+    "keys_per_table": [[1, 1]],
     "err_pattern": ["The num_embeddings should be in"],
 }
 
@@ -317,6 +318,7 @@ params_invalid_embedding_dim = {
     "sharding_type": ["row_wise"],
     "lookup_len": [128],  # batchsize
     "device": ["npu"],
+    "keys_per_table": [[1, 1]],
     "err_pattern": ["The embedding dim should be a multiple of"],
 }
 
