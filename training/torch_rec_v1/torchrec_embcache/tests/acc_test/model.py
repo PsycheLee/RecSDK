@@ -42,10 +42,11 @@ def permute_values_ec(result: Dict, feature_num, feature_names_all_table) -> tor
 
 
 class Model(torch.nn.Module):
-    def __init__(self, ebc, feature_num):
+    def __init__(self, ebc, feature_num, feature_names_all_table=None):
         super().__init__()
         self._ebc = ebc
         self.feature_num = feature_num
+        self.feature_names_all_table = feature_names_all_table
 
     @property
     def ebc(self):
