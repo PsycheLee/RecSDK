@@ -12,6 +12,7 @@ set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g -ggdb -Wl,-rpath=${GTEST_HOME}/lib:${CMAKE_CUR
 link_libraries(gtest_module)
 
 file(GLOB TEST_SRC_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+list(REMOVE_ITEM TEST_SRC_FILES ${CMAKE_CURRENT_SOURCE_DIR}/test_aclnn_helper.cpp)
 
 add_executable(test_main ${TEST_SRC_FILES})
 target_link_libraries(test_main PRIVATE
@@ -21,5 +22,22 @@ target_link_libraries(test_main PRIVATE
   hkv_includes
   tiling_api
   platform
+  opapi
+  nnopbase
 )
 add_test(NAME test_main COMMAND test_main)
+
+# 开启测试宏会影响其他用例
+add_executable(test_aclnn_helper ${CMAKE_CURRENT_SOURCE_DIR}/test_aclnn_helper.cpp)
+target_link_libraries(test_aclnn_helper PRIVATE
+  $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
+  $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
+  ascendc_kernels_${RUN_MODE}
+  hkv_includes
+  tiling_api
+  platform
+  opapi
+  nnopbase
+  graph_base
+)
+add_test(NAME test_aclnn_helper COMMAND test_aclnn_helper)
