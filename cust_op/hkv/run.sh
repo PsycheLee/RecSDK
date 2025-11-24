@@ -7,11 +7,12 @@ CURRENT_DIR=$(
 BUILD_TYPE="Debug"
 INSTALL_PREFIX="${CURRENT_DIR}/out"
 
-SHORT=r:,v:,i:,b:,p:,
-LONG=run-mode:,soc-version:,install-path:,build-type:,install-prefix:,
+SHORT=r:,v:,i:,b:,p:,d:,c
+LONG=run-mode:,soc-version:,install-path:,build-type:,install-prefix:,device:,compile-only
 OPTS=$(getopt -a --options $SHORT --longoptions $LONG -- "$@")
 eval set -- "$OPTS"
 SOC_VERSION="Ascend910_9589"
+COMPILE_ONLY=0
 
 while :; do
     case "$1" in
@@ -38,6 +39,10 @@ while :; do
     -d | --device)
         export HKV_TEST_DEVICE="$2"
         shift 2
+        ;;
+    -c | --compile-only)
+        COMPILE_ONLY=1
+        shift
         ;;
     --)
         shift
@@ -94,6 +99,10 @@ cmake -B build \
     -DASCEND_CANN_PACKAGE_PATH=${_ASCEND_INSTALL_PATH}
 cmake --build build -j --verbose
 cmake --install build
+
+if [ $COMPILE_ONLY -eq 1 ]; then
+    exit 0
+fi
 
 echo "======================ctest======================"
 if [ "$BUILD_TYPE" = "Debug" ]; then

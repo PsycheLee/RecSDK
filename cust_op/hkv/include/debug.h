@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <queue>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -70,6 +71,43 @@ inline void hkv_check_(bool cond, const Msg& msg, const char* file, int line) {
   do {                                                       \
     npu::hkv::hkv_check_((cond), (msg), __FILE__, __LINE__); \
   } while (0)
+
+inline void log_unpack(std::queue<std::string>& fmt, std::stringstream& ss) {
+  while (!fmt.empty()) {
+    ss << fmt.front();
+    fmt.pop();
+  }
+  return;
+}
+
+template <typename head, typename... tail>
+inline void log_unpack(std::queue<std::string>& fmt, std::stringstream& ss,
+                       head& h, tail&&... tails) {
+  if (!fmt.empty()) {  // LCOV_EXCL_BR_LINE
+    ss << fmt.front();
+    fmt.pop();
+  }
+  ss << h;
+  log_unpack(fmt, ss, tails...);
+};
+
+template <typename... Args>
+inline std::string log_format(const char* fmt, Args&&... args) {
+  static constexpr std::string_view DELIM = "{}";
+  static constexpr size_t DELIM_LEN = DELIM.length();
+  std::stringstream ss;
+  std::queue<std::string> formats;
+  std::string fmt_str(fmt);
+  for (size_t pos = fmt_str.find_first_of(DELIM); pos != std::string::npos;
+       pos = fmt_str.find_first_of(DELIM)) {
+    std::string x = fmt_str.substr(0, pos);
+    formats.push(x);
+    fmt_str = fmt_str.substr(pos + DELIM_LEN);
+  }
+  formats.push(fmt_str);
+  log_unpack(formats, ss, args...);
+  return ss.str();
+}
 
 }  // namespace hkv
 }  // namespace npu

@@ -61,6 +61,7 @@ TEST(test_find_or_insert, basic_function) {
 
   Table table;
   table.init(options);
+  EXPECT_EQ(table.size(), 0);
 
   // 3. 数据准备
   // 3.1 host数据
@@ -96,6 +97,7 @@ TEST(test_find_or_insert, basic_function) {
   table.find_or_insert(key_num, device_keys, device_values_ptr, device_found,
                        nullptr, stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(stream), key_num);
 
   // 4.3 写值
   bool* host_found = nullptr;
@@ -133,6 +135,7 @@ TEST(test_find_or_insert, basic_function) {
   table.find_or_insert(key_num, device_keys, device_values_ptr, device_found,
                        nullptr, stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(stream), key_num);
 
   vector<void*> real_values_ptr(key_num, nullptr);
   ASSERT_EQ(

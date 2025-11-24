@@ -63,6 +63,7 @@ TEST(test_insert_or_assign, test_insert) {
 
   Table table;
   table.init(options);
+  EXPECT_EQ(table.size(), 0);
 
   vector<K> host_keys(key_num, 0);
   vector<V> host_values(key_num * dim, 0);
@@ -103,6 +104,7 @@ TEST(test_insert_or_assign, test_insert) {
   // 4.2 插值
   table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(stream), key_num);
 
   // 5. 校验值
   table.find_or_insert(key_num, device_keys, device_values_ptr, device_found,
@@ -140,6 +142,9 @@ TEST(test_insert_or_assign, test_insert) {
     }
   }
   EXPECT_EQ(found_num, key_num);
+
+  table.clear(stream);
+  EXPECT_EQ(table.size(stream), 0);
 
   ASSERT_EQ(aclrtFree(device_keys), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_values), ACL_ERROR_NONE);

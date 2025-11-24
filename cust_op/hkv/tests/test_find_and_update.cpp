@@ -63,6 +63,7 @@
 
   Table table;
   table.init(options);
+  EXPECT_EQ(table.size(), 0);
 
   vector<K> host_keys(key_num, 0);
   vector<V> host_values(key_num * dim, 0);
@@ -102,11 +103,13 @@
   // 4.2 插值
   table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(), key_num);
 
   // 5. 校验值
   table.find_and_update(key_num, device_keys, device_values_ptr, device_found,
                       nullptr, stream, true);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(stream), key_num);
 
   bool* host_found = nullptr;
   ASSERT_EQ(aclrtMallocHost(reinterpret_cast<void**>(&host_found),
