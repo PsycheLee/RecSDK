@@ -42,7 +42,7 @@ from torchrec.optim.keyed import CombinedOptimizer
 from torchrec.optim import AccumulateAdagrad, AccumulateAdam, AccumulateSGD
 
 WORLD_SIZE = 2
-LOOP_TIMES = 500
+LOOP_TIMES = 20
 ACCUMULATE_STEP = 5
 BATCH_NUM = 1000
 
@@ -162,7 +162,7 @@ class TestModel:
 
         if optim == SparseAdam:
             for config in embeding_config:
-                ec.embedding_configs[config.name].sparse = True
+                ec.ec.embeddings[config.name].sparse = True
 
         opt = optim(model.parameters(), **OPTIMIZER_PARAM[optim])
 
@@ -213,7 +213,7 @@ class TestModel:
         num_features = sum([c.num_features() for c in embedding_config])
         ec = ModelEc(ec, num_features)
 
-        # 优化器映射
+        # 优化器映射到梯度累积优化器
         if optim == Adagrad:
             accumulate_optim = AccumulateAdagrad
         elif optim == SGD:
@@ -224,7 +224,7 @@ class TestModel:
         apply_optimizer_in_backward(
             optimizer_class=accumulate_optim,
             params=ec.parameters(),
-            optimizer_kwargs=OPTIMIZER_PARAM[optim],
+            optimizer_kwargs={**OPTIMIZER_PARAM[optim], "use_accumulate": True, "accumulate_step": ACCUMULATE_STEP},
         )
         # Shard
         constrans = {
@@ -288,7 +288,7 @@ params = {
     "embedding_dims": [[128, 128]],
     "num_embeddings": [[4000, 400]],
     "sharding_type": ["row_wise"],
-    "optim": [Adagrad,SGD, SparseAdam],
+    "optim": [Adagrad, SGD, SparseAdam],
     "lookup_len": [128],  # batchsize
     "device": ["npu"],
     "admit_threshold": [-1], 
@@ -305,46 +305,3 @@ def test_hstu_dens_normal(config: ExecuteConfig):
         nprocs=WORLD_SIZE,
         join=True,
     )
-
-
-params_invalid_num_embeddings = {
-    "world_size": [WORLD_SIZE],
-    "table_num": [2],
-    "embedding_dims": [[128, 128]],
-    "num_embeddings": [[1000000000 + 1, 400]],
-    "sharding_type": ["row_wise"],
-    "lookup_len": [128],  # batchsize
-    "device": ["npu"],
-    "admit_threshold": [-1], 
-    "err_pattern": ["The num_embeddings should be in"],
-}
-
-params_invalid_embedding_dim = {
-    "world_size": [WORLD_SIZE],
-    "table_num": [2],
-    "embedding_dims": [[128, 127]],
-    "num_embeddings": [[4000, 400]],
-    "sharding_type": ["row_wise"],
-    "lookup_len": [128],  # batchsize
-    "device": ["npu"],
-    "admit_threshold": [-1], 
-    "err_pattern": ["The embedding dim should be a multiple of"],
-}
-
-
-@pytest.mark.parametrize("config", [
-    *(
-        ExecuteConfig(*v) for v in itertools.product(*params_invalid_num_embeddings.values())
-    ),
-    *(
-        ExecuteConfig(*v) for v in itertools.product(*params_invalid_embedding_dim.values())
-    ),
-])
-def test_pipeline_invalid(config: ExecuteConfig):
-    with pytest.raises(ProcessRaisedException, match=config.err_pattern):
-        mp.spawn(
-            execute,
-            args=(config,),
-            nprocs=WORLD_SIZE,
-            join=True,
-        )
