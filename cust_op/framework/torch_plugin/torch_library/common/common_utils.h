@@ -13,7 +13,8 @@
 
 #include <ATen/ATen.h>
 #include <string>
-
+#include <vector>
+#include <algorithm>
 /**
  * @file common_utils.h
  * @brief 常用张量检查工具函数

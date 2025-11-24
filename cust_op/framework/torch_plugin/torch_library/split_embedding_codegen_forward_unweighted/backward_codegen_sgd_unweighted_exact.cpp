@@ -48,6 +48,8 @@ Tensor split_embedding_backward_codegen_sgd_unweighted_exact_cuda(const Tensor& 
                                                                   const int64_t info_B_mask_int64,
                                                                   const bool use_uniq_cache_locations,
                                                                   const bool use_homogeneous_placements,
+                                                                  const tensor_list& grad_accumulate,
+                                                                  const Tensor& grad_accumulate_offsets,
                                                                   const Tensor& hash_indices,
                                                                   const Tensor& unique_ids,
                                                                   const Tensor& unique_offsets,
@@ -228,6 +230,8 @@ public:
             Variable(),       // is_experimental
             Variable(),       // use_uniq_cache_locations_bwd
             Variable(),       // use_homogeneous_placements
+            Variable(),       // grad_accumulate
+            Variable(),       // grad_accumulate_offsets
             Variable(),       // hash_indices
             Variable(),       // unique_ids
             Variable(),       // unique_offsets
@@ -261,6 +265,8 @@ Tensor split_embedding_codegen_lookup_sgd_function(
     const bool gradient_clipping,
     const double max_gradient,
     const bool stochastic_rounding,
+    const c10::optional<tensor_list>& grad_accumulate = std::nullopt,
+    const c10::optional<at::Tensor>& grad_accumulate_offsets = std::nullopt,
     const c10::optional<Tensor>& hash_indices = c10::optional<Tensor>(),
     const c10::optional<at::Tensor>& unique_ids = c10::optional<at::Tensor>(),
     const c10::optional<at::Tensor>& unique_offsets = c10::optional<at::Tensor>(),
@@ -318,6 +324,8 @@ at::Tensor split_embedding_backward_codegen_sgd_unweighted_exact_npu(const Tenso
                                                                      const int64_t info_B_mask_int64,
                                                                      const bool use_uniq_cache_locations,
                                                                      const bool use_homogeneous_placements,
+                                                                     const tensor_list& grad_accumulate,
+                                                                     const Tensor& grad_accumulate_offsets,
                                                                      const Tensor& hash_indices,
                                                                      const at::Tensor& unique_ids,
                                                                      const at::Tensor& unique_offsets,
@@ -336,7 +344,9 @@ at::Tensor split_embedding_backward_codegen_sgd_unweighted_exact_npu(const Tenso
                                   offsets, _unused, _unused, hash_indices, unique_ids, unique_offsets,
                                   unique_inverse, offset_per_key, 0);
 
-    auto output = at::empty({dev_weights.size(0)}, dev_weights.options());
+    // unique查表，则需要将output的形状设置为(unique_ids.numel() * t_max_D)
+    int64_t totalEmbed = unique_ids.numel() == 0 ? dev_weights.size(0) : unique_ids.numel() * t_max_D;
+    auto output = at::empty({totalEmbed}, dev_weights.options().dtype(at::kFloat));
 
     int optim_type = static_cast<int>(OptimizerType::SGD);
 
@@ -352,6 +362,13 @@ at::Tensor split_embedding_backward_codegen_sgd_unweighted_exact_npu(const Tenso
         use_uniq_cache_locations, use_homogeneous_placements, optim_type, beta, learning_rate, beta, beta, iter,
         use_optimize, output, _unused, _unused, dev_weights);
 
+    // 拷贝输出至grad_accumulate
+    if (!use_optimize) {
+        Tensor unique_offsets_size = unique_offsets * t_max_D * output.element_size();
+        Tensor grad_accumulate_offsets_size = grad_accumulate_offsets * output.element_size();
+        void* new_tensor_device_ptr = output.data_ptr();
+        copy_gm_to_gm(new_tensor_device_ptr, grad_accumulate, unique_offsets_size, grad_accumulate_offsets_size);
+    }
     return at::Tensor();
 }
 
@@ -439,6 +456,8 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    bool gradient_clipping, "
           "    float max_gradient, "
           "    bool stochastic_rounding, "
+          "    Tensor[]? grad_accumulate = None, "
+          "    Tensor? grad_accumulate_offsets = None, "
           "    Tensor? hash_indices = None, "
           "    Tensor? unique_ids = None, "
           "    Tensor? unique_offsets = None, "
@@ -496,6 +515,8 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    int info_B_mask_int64, "
           "    bool use_uniq_cache_locations, "
           "    bool use_homogeneous_placements, "
+          "    Tensor[] grad_accumulate, "
+          "    Tensor grad_accumulate_offsets, "
           "    Tensor hash_indices = None, "
           "    Tensor unique_ids = None, "
           "    Tensor unique_offsets = None, "

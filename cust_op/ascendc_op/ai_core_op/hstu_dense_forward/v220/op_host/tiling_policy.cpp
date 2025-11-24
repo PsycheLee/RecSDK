@@ -79,7 +79,7 @@ ge::graphStatus TilingPolicy::TilingProcess(gert::TilingContext* context)
     OPS_CHECK(!TilingCore(context, tiling), OPS_LOG_E("", "TilingCore is failed.\n"), return ge::GRAPH_FAILED);
 
     // step4: hight level api tiling
-    OPS_CHECK(!TilingHeighLevelApi(context, tiling), OPS_LOG_E("", "TilingHeight is failed.\n"),
+    OPS_CHECK(!TilingHighLevelApi(context, tiling), OPS_LOG_E("", "TilingHighLevelApi is failed.\n"),
               return ge::GRAPH_FAILED);
 
     // step5: set tiling key
