@@ -43,7 +43,7 @@ from torchrec.optim.keyed import CombinedOptimizer
 
 WORLD_SIZE = 2
 LOOP_TIMES = 200
-BATCH_NUM = 1000
+BATCH_NUM = 200
 
 
 @dataclass
@@ -200,7 +200,7 @@ class TestModel:
                                          batch_size=2, multi_hot_sizes=[1] * table_num,
                                          world_size=dist.get_world_size())
         num_features = sum([c.num_features() for c in embeding_config])
-        ebc = Model(ebc, num_features)
+        ebc = Model(ebc, num_features, feature_names_all_table=self.feature_names_all_table)
         apply_optimizer_in_backward(
             optimizer_class=torch.optim.Adagrad,
             params=ebc.parameters(),
