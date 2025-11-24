@@ -744,7 +744,7 @@ class EmbCacheShardedEmbeddingCollection(ShardedEmbeddingCollection):
                     optim_num = 1
                 elif sharding_info.fused_params["optimizer"] == EmbOptimType.ADAM:
                     optim_num = 2
-                elif sharding_info.fused_params["optimizer"] == EmbOptimType.SGD:
+                elif sharding_info.fused_params["optimizer"] == EmbOptimType.EXACT_SGD:
                     optim_num = 0
                 else:
                     raise NotImplementedError(

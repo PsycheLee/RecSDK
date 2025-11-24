@@ -156,13 +156,13 @@ class TestModel:
         table_num = len(embeding_config)
         ec = EmbeddingCollection(device=torch.device("cpu"), tables=embeding_config)
 
+        if optim == SparseAdam:
+            for config in embeding_config:
+                ec.embeddings[config.name].sparse = True
+
         num_features = sum([c.num_features() for c in embeding_config])
         ec = ModelEc(ec, num_features)
         model = DDP(ec, device_ids=None, process_group=pg)
-
-        if optim == SparseAdam:
-            for config in embeding_config:
-                ec.ec.embeddings[config.name].sparse = True
 
         opt = optim(model.parameters(), **OPTIMIZER_PARAM[optim])
 
