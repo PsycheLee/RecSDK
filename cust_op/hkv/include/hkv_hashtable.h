@@ -32,6 +32,7 @@
 #include "aclrtlaunch_create_atomic_keys_kernel.h"
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
 #include "aclrtlaunch_insert_or_assign_kernel.h"
+#include "aclrtlaunch_tlp_lookup_ptr_kernel_with_filter.h"
 #include "bucket_type.h"
 #include "memory_pool.h"
 #include "table.h"
@@ -1667,7 +1668,24 @@ class HashTable : public HashTableBase<K, V, S> {
       return;
     }
 
-    std::cout << "[Unsupport find_and_update yet]\n";
+    /* api_lock暂不支持，先注释标注下，后续支持后放开
+    std::unique_ptr<read_shared_lock> lock_ptr;
+    if (options_.api_lock) {
+      lock_ptr = std::make_unique<read_shared_lock>(mutex_, stream);
+    }
+    */
+    check_evict_strategy(scores);
+    // 最小桶容量为16，先与NV保持一致，后续digist支持后再修改
+    constexpr uint32_t MinBucketCapacityFilter = 16; 
+    if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
+      ACLRT_LAUNCH_KERNEL(tlp_lookup_ptr_kernel_with_filter)
+      (block_dim_, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
+        options_.dim, (void*)keys, values, scores, founds, n, true, global_epoch_);
+    } else {
+      throw std::runtime_error(
+          "Not support update score when keys are not unique or bucket "
+          "capacity is small.");
+    }
 
     NpuCheckError();
   }
@@ -2186,28 +2204,6 @@ class HashTable : public HashTableBase<K, V, S> {
                 "Epoch LRU or Epoch LFU mode.");
     }
   }
-  void print_table() {
-    std::cout << "table config:" << std::endl;
-    std::cout << "buckets:" << table_->buckets << std::endl
-              << "buckets_size:" << table_->buckets_size << std::endl
-              << "slices:" << table_->slices << std::endl
-              << "dim:" << table_->dim << std::endl
-              << "bytes_per_slice:" << table_->bytes_per_slice << std::endl
-              << "num_of_memory_slices:" << table_->num_of_memory_slices
-              << std::endl
-              << "capacity:" << table_->capacity << std::endl
-              << "max_size:" << table_->max_size << std::endl
-              << "buckets_num:" << table_->buckets_num << std::endl
-              << "bucket_max_size:" << table_->bucket_max_size << std::endl
-              << "max_hbm_for_vectors:" << table_->max_hbm_for_vectors
-              << std::endl
-              << "remaining_hbm_for_vectors:"
-              << table_->remaining_hbm_for_vectors << std::endl
-              << "num_of_buckets_per_alloc:" << table_->num_of_buckets_per_alloc
-              << std::endl
-              << "is_pure_hbm:" << table_->is_pure_hbm << std::endl
-              << "tile_size:" << table_->tile_size << std::endl;
-  }
 
   /**
    * @brief Synchronize the TableCore struct to replicas.
@@ -2216,7 +2212,6 @@ class HashTable : public HashTableBase<K, V, S> {
    * its replicas in constant memory and device memory when it's changed.
    */
   inline void sync_table_configuration() {
-    print_table();
     CHECK_ACL(aclrtMemcpy(d_table_, sizeof(TableCore), table_,
                           sizeof(TableCore), ACL_MEMCPY_HOST_TO_DEVICE));
   }
