@@ -203,7 +203,7 @@ def verify_grad_aggregation(lookup_params):
         all_idx = concat_tensors_by_category(all_idx)
 
         all_offsets = concat_tensors_by_category(all_offsets)
-        for index in range(len(lookup_params.tables)):
+        for index in range(len(lookup_params.feature_map)):
             all_jt_lst.append(JaggedTensor(values=all_idx[index], lengths=all_offsets[index]))
 
         all_idx = torch.cat(all_idx)
