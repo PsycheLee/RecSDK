@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.10)
 
+# 生成 compile_commands.json 用于代码补全和静态分析
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 project(hstu_dense_ops)
 
 include("${CMAKE_CURRENT_LIST_DIR}/../common/CommonTorchOpConfig.cmake")
