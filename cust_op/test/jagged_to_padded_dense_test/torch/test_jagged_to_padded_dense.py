@@ -322,7 +322,7 @@ SCENARIOS = [
             "batch_size": [2, 4],
             "max_seq_len": [64, 128],
             "padding_value": [0.0, -1.0, 1.0, -0.5, 0.5, 1e-6, -1e-6, 100.0, -100.0],
-            "dtype":  [torch.float32, torch.int64, torch.float16, torch.bfloat16, torch.int32]
+            "dtype": [torch.float32, torch.int64, torch.float16, torch.bfloat16, torch.int32]
         },
     ),
     # 浮点边界场景：小/大 batch 与极端 padding
