@@ -162,7 +162,7 @@ class TestModel:
 
         if optim == SparseAdam:
             for config in embeding_config:
-                ec.embeddings[config.name].sparse = True
+                ec.embedding_configs[config.name].sparse = True
 
         opt = optim(model.parameters(), **OPTIMIZER_PARAM[optim])
 
@@ -215,14 +215,14 @@ class TestModel:
 
         # 优化器映射
         if optim == Adagrad:
-            optim = AccumulateAdagrad
+            accumulate_optim = AccumulateAdagrad
         elif optim == SGD:
-            optim = AccumulateSGD
+            accumulate_optim = AccumulateSGD
         elif optim == SparseAdam:
-            optim = AccumulateAdam
+            accumulate_optim = AccumulateAdam
 
         apply_optimizer_in_backward(
-            optimizer_class=optim,
+            optimizer_class=accumulate_optim,
             params=ec.parameters(),
             optimizer_kwargs=OPTIMIZER_PARAM[optim],
         )
