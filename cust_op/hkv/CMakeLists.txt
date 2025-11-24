@@ -60,12 +60,10 @@ target_include_directories(hkv_benchmark PRIVATE
 target_compile_options(hkv_demo PRIVATE
   $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
   -O2 -Wall -Werror -DSOC_VERSION="${SOC_VERSION}"
-  #-Wno-error=unused-variable # TODO del later
 )
 target_compile_options(hkv_benchmark PRIVATE
   $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
   -O2 -Wall -Werror -DSOC_VERSION="${SOC_VERSION}"
-  #-Wno-error=unused-variable # TODO del later
 )
 
 get_target_property(dep_options host_intf_pub INTERFACE_COMPILE_OPTIONS)

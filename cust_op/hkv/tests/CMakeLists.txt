@@ -39,5 +39,6 @@ target_link_libraries(test_aclnn_helper PRIVATE
   opapi
   nnopbase
   graph_base
+  -lpthread
 )
 add_test(NAME test_aclnn_helper COMMAND test_aclnn_helper)
