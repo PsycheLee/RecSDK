@@ -102,17 +102,17 @@ __aicore__ inline void CopyQKB1(const LocalTensor<int8_t>& bMatrix, const __gm__
 
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
     int64_t dim = tilingP->dim;
-    int32_t headNum = static_cast<int32_t>(dataPtr);
+    int32_t headNumK = static_cast<int32_t>(dataPtr);
     int32_t baseN = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicN : mmStaticConfigQKFp16.basicN;
     int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK : mmStaticConfigQKFp16.basicK;
 
     auto alignOfN = AlignUp(useN, ALIGN_16);
     Nd2NzParams param = {
         1, static_cast<uint16_t>(useN), static_cast<uint16_t>(useK), 0,
-        static_cast<uint16_t>(dim * headNum), static_cast<uint16_t>(alignOfN), 1, 0
+        static_cast<uint16_t>(dim * headNumK), static_cast<uint16_t>(alignOfN), 1, 0
     };
 
-    int64_t offsetOfGt = static_cast<int64_t>(col) * dim * headNum * static_cast<int64_t>(baseN) +
+    int64_t offsetOfGt = static_cast<int64_t>(col) * dim * headNumK * static_cast<int64_t>(baseN) +
                          static_cast<int64_t>(row) * static_cast<int64_t>(baseK);
     DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[offsetOfGt], param);
 };
@@ -126,17 +126,17 @@ __aicore__ inline void CopySVB1(const LocalTensor<int8_t>& bMatrix, const __gm__
 
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
     int64_t dim = tilingP->dim;
-    int32_t headNum = static_cast<int32_t>(dataPtr);
+    int32_t headNumK = static_cast<int32_t>(dataPtr);
     int32_t baseN = std::is_same<qType, float>::value ? mmStaticConfigSVFp32.basicN : mmStaticConfigSVFp16.basicN;
     int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigSVFp32.basicK : mmStaticConfigSVFp16.basicK;
     auto alignOfK = AlignUp(useK, ALIGN_16);
 
     Nd2NzParams param = {
         1, static_cast<uint16_t>(useK), static_cast<uint16_t>(useN), 0,
-        static_cast<uint16_t>(dim * headNum), static_cast<uint16_t>(alignOfK), 1, 0
+        static_cast<uint16_t>(dim * headNumK), static_cast<uint16_t>(alignOfK), 1, 0
     };
 
-    int64_t offsetOfGt = static_cast<int64_t>(row) * dim * headNum * static_cast<int64_t>(baseK) +
+    int64_t offsetOfGt = static_cast<int64_t>(row) * dim * headNumK * static_cast<int64_t>(baseK) +
                          static_cast<int64_t>(col) * static_cast<int64_t>(baseN);
     DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[offsetOfGt], param);
 };
@@ -196,7 +196,11 @@ public:
         enableNumTarget = tilingDataPtr->enableNumTarget;
 
         // copyKV
-        copyHeadNum = xDim2;
+        copyHeadNum = tilingDataPtr->headNumK;
+
+        // GQA
+        headNumK = tilingDataPtr->headNumK;
+        headRatio = tilingDataPtr->headRatio;
     }
 
     __aicore__ inline void InitPipe(TPipe* pipePtr)
@@ -660,8 +664,10 @@ public:
         dstCopyParams.srcStride = 0;
         dstCopyParams.dstStride = (xDim2 * xDim3 - xDim3) * sizeof(qType) / DATA_ALIGN_BYTES;
 
+        int64_t copyLenEachLoopAlignHeadDim = transUbBlockElem / xDim3 * xDim3;
+
         while (remain > 0) {
-            int64_t thisLen = transUbBlockElem;
+            int64_t thisLen = copyLenEachLoopAlignHeadDim;
             if (remain < thisLen) {
                 thisLen = remain;
             }
@@ -741,6 +747,10 @@ public:
 
     // copyQKV
     uint64_t copyHeadNum;
+
+    // GQA
+    uint64_t headNumK;
+    uint64_t headRatio;
 
     // Tpipe
     TPipe *pipe;
