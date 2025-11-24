@@ -52,8 +52,11 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_others_vf(
       (__gm__ Bucket<K, V, S>*)buckets_gm;
   for (size_t step = 0; step < num_of_buckets; step++) {
     size_t index = start_index + step;
-    buckets[index].keys_ = (__gm__ K*)address;
-    buckets[index].scores_ = (__gm__ S*)(address + bucket_max_size);
+    buckets[index].digests_ = reinterpret_cast<__gm__ D*>(address);
+    buckets[index].keys_ =
+        reinterpret_cast<__gm__ K*>(buckets[index].digests_ + reserve_size);
+    buckets[index].scores_ =
+        reinterpret_cast<__gm__ S*>(buckets[index].keys_ + bucket_max_size);
     address += total_size_per_bucket;
   }
 }
@@ -84,8 +87,8 @@ LAUNCH_BOUND(SCORES_THREAD_NUM) inline void create_atomic_scores_vf(
     __gm__ Bucket<K, V, S>* __restrict buckets, const size_t start,
     const size_t end, const size_t bucket_max_size, uint32_t blockIdx,
     uint64_t thread_all) {
-  size_t tid = (block_idx * blockDim.x) + threadIdx.x;
-  if (start + tid < end) {
+  for (size_t tid = (block_idx * blockDim.x) + threadIdx.x; start + tid < end;
+       tid += thread_all) {
     for (size_t i = 0; i < bucket_max_size; i++) {
       buckets[start + tid].scores_[i] = static_cast<S>(EMPTY_SCORE);
     }

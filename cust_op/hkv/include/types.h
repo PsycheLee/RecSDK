@@ -92,31 +92,16 @@ static aclError init_reserved_keys(int index) {
 }
 #endif
 
-template <class K>
-using AtomicKey = K;  // cuda::atomic<K, cuda::thread_scope_device>;
-
-template <class S>
-using AtomicScore = S;  // cuda::atomic<S, cuda::thread_scope_device>;
-
-template <class T>
-using AtomicPos = T;  // cuda::atomic<T, cuda::thread_scope_device>;
-
 template <class K, class V, class S>
 struct Bucket {
-  // AtomicKey<K>* keys_;
   __gm__ K* keys_;
-  /// TODO: compute the pointer of scores and digests using bucket_max_size
-  // AtomicScore<S>* scores_;
   __gm__ S* scores_;
   /// @brief not visible to users
-  D* digests_;
+  __gm__ D* digests_;
   __gm__ V* vectors;  // Pinned memory or HBM
 
   D* digests(int index) const { return digests_ + index; }
 
-  // __forceinline__ __device__ AtomicKey<K>* keys(int index) const {
-  //   return keys_ + index;
-  // }
   __gm__ __forceinline__ __device__ K* keys(int index) const {
     return keys_ + index;
   }
