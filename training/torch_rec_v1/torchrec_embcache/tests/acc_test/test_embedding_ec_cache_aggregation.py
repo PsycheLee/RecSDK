@@ -17,6 +17,7 @@ import torch_npu
 import torch.multiprocessing as mp
 import torch.distributed as dist
 from torch.multiprocessing.spawn import ProcessRaisedException
+from torch.optim import Adagrad, SGD, SparseAdam
 from dataset import RandomRecDataset, Batch
 from model import ModelEc
 from torch.nn.parallel import DistributedDataParallel as DDP
@@ -45,6 +46,12 @@ LOOP_TIMES = 500
 ACCUMULATE_STEP = 5
 BATCH_NUM = 1000
 
+OPTIMIZER_PARAM = {
+    # 注: Rec SDK Torch中Adam优化器融合算子使用的更新算法为sparse 更新，和SparseAdam算法对应,和torch原生Adam优化器更新算法有差异
+    Adagrad: dict(lr=0.02, eps=1.0e-8),
+    SGD: dict(lr=0.02),
+    SparseAdam: dict(lr=0.02),
+}
 
 @dataclass
 class ExecuteConfig:
@@ -53,6 +60,7 @@ class ExecuteConfig:
     embedding_dims: List[int]
     num_embeddings: List[int]
     sharding_type: str
+    optim: torch.optim
     lookup_len: int
     device: str
     admit_threshold: float
@@ -64,6 +72,7 @@ def execute(rank: int, config: ExecuteConfig):
     embedding_dims = config.embedding_dims
     num_embeddings = config.num_embeddings
     sharding_type = config.sharding_type
+    optim = config.optim
     lookup_len = config.lookup_len
     device = config.device
     table_num = config.table_num
@@ -102,8 +111,8 @@ def execute(rank: int, config: ExecuteConfig):
         num_workers=1,
     )
     test_model = TestModel(rank, world_size, device)
-    golden_results = test_model.cpu_golden_loss(embedding_configs, dataset_loader_golden)
-    test_results = test_model.test_loss(embedding_configs, data_loader, sharding_type)
+    golden_results = test_model.cpu_golden_loss(embedding_configs, dataset_loader_golden, optim)
+    test_results = test_model.test_loss(embedding_configs, data_loader, sharding_type, optim)
     i = 0
     for golden, result in zip(golden_results, test_results):
         logging.debug("")
@@ -141,7 +150,7 @@ class TestModel:
 
     @staticmethod
     def cpu_golden_loss(
-        embeding_config: List[EmbCacheEmbeddingConfig], dataloader: DataLoader[Batch]
+        embeding_config: List[EmbCacheEmbeddingConfig], dataloader: DataLoader[Batch], optim
     ):
         pg = dist.new_group(backend="gloo")
         table_num = len(embeding_config)
@@ -151,7 +160,12 @@ class TestModel:
         ec = ModelEc(ec, num_features)
         model = DDP(ec, device_ids=None, process_group=pg)
 
-        opt = torch.optim.Adagrad(model.parameters(), lr=0.02, eps=1e-8)
+        if optim == SparseAdam:
+            for config in embeding_config:
+                ec.embeddings[config.name].sparse = True
+
+        opt = optim(model.parameters(), **OPTIMIZER_PARAM[optim])
+
         results = []
         batch: Batch
         iter_ = iter(dataloader)
@@ -186,6 +200,7 @@ class TestModel:
         embedding_config: List[EmbCacheEmbeddingConfig],
         dataloader: DataLoader[Batch],
         sharding_type: str,
+        optim,
     ):
         rank, world_size = self.rank, self.world_size
         host_gp = dist.new_group(backend="gloo")
@@ -197,10 +212,19 @@ class TestModel:
                                          world_size=dist.get_world_size())
         num_features = sum([c.num_features() for c in embedding_config])
         ec = ModelEc(ec, num_features)
+
+        # 优化器映射
+        if optim == Adagrad:
+            optim = AccumulateAdagrad
+        elif optim == SGD:
+            optim = AccumulateSGD
+        elif optim == SparseAdam:
+            optim = AccumulateAdam
+
         apply_optimizer_in_backward(
-            optimizer_class=AccumulateAdagrad,
+            optimizer_class=optim,
             params=ec.parameters(),
-            optimizer_kwargs={"lr": 0.02, "use_accumulate": True, "accumulate_step": ACCUMULATE_STEP},
+            optimizer_kwargs=OPTIMIZER_PARAM[optim],
         )
         # Shard
         constrans = {
@@ -254,7 +278,7 @@ class TestModel:
             if (step + 1) % ACCUMULATE_STEP == 0:
                 optimizer.step()
                 optimizer.zero_grad()
-                
+
         return results
 
 
@@ -264,6 +288,7 @@ params = {
     "embedding_dims": [[128, 128]],
     "num_embeddings": [[4000, 400]],
     "sharding_type": ["row_wise"],
+    "optim": [Adagrad,SGD, SparseAdam],
     "lookup_len": [128],  # batchsize
     "device": ["npu"],
     "admit_threshold": [-1], 
