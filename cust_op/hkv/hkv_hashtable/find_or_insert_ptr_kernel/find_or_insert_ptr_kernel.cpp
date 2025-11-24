@@ -32,12 +32,15 @@ extern "C" __global__ __aicore__ void find_or_insert_ptr_kernel(
     uint64_t global_epoch) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
-  const uint32_t BLOCK_SIZE = 128;
   const int Strategy = npu::hkv::EvictStrategyInternal::kLru;
+  const uint64_t thread_all = THREAD_NUM * GetBlockNum();
+  uint64_t cur_score = (Strategy == npu::hkv::EvictStrategyInternal::kLru)
+                           ? static_cast<uint64_t>(GetSystemCycle())
+                           : 0;
 
-  Simt::VF_CALL<find_or_insert_ptr_kernel_vf<uint64_t, float, uint64_t,
-                                             BLOCK_SIZE, Strategy>>(
-      Simt::Dim3{static_cast<uint32_t>(BLOCK_SIZE)}, buckets, buckets_size,
+  Simt::VF_CALL<
+      find_or_insert_ptr_kernel_vf<uint64_t, float, uint64_t, Strategy>>(
+      Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, buckets, buckets_size,
       buckets_num, bucket_capacity, dim, keys, value_ptrs, scores, key_ptrs, n,
-      founds, global_epoch, GetBlockIdx());
+      founds, global_epoch, cur_score, GetBlockIdx(), thread_all);
 }
