@@ -22,6 +22,7 @@ file(GLOB KERNEL_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_or_insert_ptr_kernel/find_or_insert_ptr_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/utils_kernel/read_from_ptr_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/insert_or_assign_kernel/insert_or_assign_kernel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/clear_kernel/clear_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/init_embedding_hash_table/init_embedding_hash_table.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/embedding_hash_table_lookup_or_insert/embedding_hash_table_lookup_or_insert.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/tlp_lookup_ptr_kernel_with_filter/tlp_lookup_ptr_kernel_with_filter.cpp
@@ -84,6 +85,8 @@ target_link_libraries(hkv_demo PRIVATE
     ascendalog
     dl
     hkv_includes
+    opapi
+    nnopbase
 )
 target_link_libraries(hkv_benchmark PRIVATE
     $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
@@ -95,6 +98,8 @@ target_link_libraries(hkv_benchmark PRIVATE
     ascendalog
     dl
     hkv_includes
+    opapi
+    nnopbase
 )
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
