@@ -30,8 +30,9 @@ extern "C" __global__ __aicore__ void get_bucket_others_address_kernel(
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   __gm__ Bucket<uint64_t, float, uint64_t>* __restrict buckets =
-      (__gm__ Bucket<uint64_t, float, uint64_t>*)buckets_gm;
-  __gm__ uint8_t* __gm__* address = (__gm__ uint8_t * __gm__*)address_gm;
+      reinterpret_cast<__gm__ Bucket<uint64_t, float, uint64_t>*>(buckets_gm);
+  __gm__ uint8_t* __gm__* address =
+      reinterpret_cast<__gm__ uint8_t * __gm__*>(address_gm);
   Simt::VF_CALL<get_bucket_others_address_vf<uint64_t, float, uint64_t>>(
       Simt::Dim3{static_cast<uint32_t>(1)}, buckets, index, address);
 }
