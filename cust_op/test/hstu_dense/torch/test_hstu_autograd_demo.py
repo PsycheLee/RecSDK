@@ -24,6 +24,7 @@ bfloat16_pre: float = 5e-3
 float16_pre: float = 1e-3
 float32_pre: float = 1e-4
 
+
 def generate_tensor(batch_size, max_seq_len, num_heads, attention_dim, data_type, mask_type):
     total_num = batch_size * max_seq_len * num_heads * attention_dim
 

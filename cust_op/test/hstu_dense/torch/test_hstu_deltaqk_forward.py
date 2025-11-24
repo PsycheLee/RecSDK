@@ -276,8 +276,8 @@ class TestHstuDeltaqkDemo:
     @pytest.mark.parametrize("silu_scale", [0])
     @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
     @pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P.")
-    def test_hstu_deltaqk_forward_128bs_GQA(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim, enable_bias,
-                                            mask_type, silu_scale, data_type):
+    def test_hstu_deltaqk_forward_128bs_GQA(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim,
+                                            enable_bias, mask_type, silu_scale, data_type):
         set_seed(1234)
         qkv_shape_info = QKVShapeInfo(float_type=data_type,
                                       int_type=torch.int64,
