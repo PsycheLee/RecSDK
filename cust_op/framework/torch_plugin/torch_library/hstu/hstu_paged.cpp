@@ -14,6 +14,8 @@ See the License for the specific language governing permissions and
 ==============================================================================*/
 
 #include "hstu_common.h"
+#include "torch/types.h"
+#include "../common/common_utils.h"
 
 namespace hstu {
 at::Tensor hstu_paged_forward_impl_npu(
