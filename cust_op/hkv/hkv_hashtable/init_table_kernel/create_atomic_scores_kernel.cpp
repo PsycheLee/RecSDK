@@ -35,7 +35,7 @@ extern "C" __global__ __aicore__ void create_atomic_scores_kernel(
     const size_t bucket_max_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
   __gm__ Bucket<K, V, S>* __restrict buckets =
-      (__gm__ Bucket<K, V, S>*)buckets_gm;
+      reinterpret_cast<__gm__ Bucket<K, V, S>*>(buckets_gm);
 
   const uint64_t thread_all = SCORES_THREAD_NUM * GetBlockNum();
   Simt::VF_CALL<create_atomic_scores_vf<K, V, S>>(

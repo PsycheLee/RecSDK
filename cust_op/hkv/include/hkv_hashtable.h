@@ -174,12 +174,6 @@ using EraseIfPredict = bool (*)(
     const S& threshold  ///< The threshold to compare with the `score` argument.
 );
 
-// #if THRUST_VERSION >= 101600
-// static constexpr auto& thrust_par = thrust::cuda::par_nosync;
-// #else
-// static constexpr auto& thrust_par = thrust::cuda::par;
-// #endif
-
 template <typename K, typename V, typename S = uint64_t>
 class HashTableBase {
  public:
@@ -209,11 +203,11 @@ class HashTableBase {
    * minimum score of the target bucket.
    *
    * @param n Number of key-value-score tuples to insert or assign.
-   * @param keys The keys to insert on GPU-accessible memory with shape
+   * @param keys The keys to insert on NPU-accessible memory with shape
    * (n).
-   * @param values The values to insert on GPU-accessible memory with
+   * @param values The values to insert on NPU-accessible memory with
    * shape (n, DIM).
-   * @param scores The scores to insert on GPU-accessible memory with shape
+   * @param scores The scores to insert on NPU-accessible memory with shape
    * (n).
    * @parblock
    * The scores should be a `uint64_t` value. You can specify a value that
@@ -251,13 +245,13 @@ class HashTableBase {
    * evicted_values, evcted_scores seperately in compact format.
    *
    * @param n Number of key-value-score tuples to insert or assign.
-   * @param keys The keys to insert on GPU-accessible memory with shape
+   * @param keys The keys to insert on NPU-accessible memory with shape
    * (n).
-   * @param values The values to insert on GPU-accessible memory with
+   * @param values The values to insert on NPU-accessible memory with
    * shape (n, DIM).
-   * @param scores The scores to insert on GPU-accessible memory with shape
+   * @param scores The scores to insert on NPU-accessible memory with shape
    * (n).
-   * @param scores The scores to insert on GPU-accessible memory with shape
+   * @param scores The scores to insert on NPU-accessible memory with shape
    * (n).
    * @params evicted_keys The output of keys replaced with minimum score.
    * @params evicted_values The output of values replaced with minimum score on
@@ -273,7 +267,7 @@ class HashTableBase {
    * applied.
    * @endparblock
    *
-   * @param d_evicted_counter The number of elements evicted on GPU-accessible
+   * @param d_evicted_counter The number of elements evicted on NPU-accessible
    * memory. @notice The caller should guarantee it is set to `0` before
    * calling.
    * @param stream The CANN stream that is used to execute the operation.
@@ -307,13 +301,13 @@ class HashTableBase {
    * evicted_values, evcted_scores seperately in compact format.
    *
    * @param n Number of key-value-score tuples to insert or assign.
-   * @param keys The keys to insert on GPU-accessible memory with shape
+   * @param keys The keys to insert on NPU-accessible memory with shape
    * (n).
-   * @param values The values to insert on GPU-accessible memory with
+   * @param values The values to insert on NPU-accessible memory with
    * shape (n, DIM).
-   * @param scores The scores to insert on GPU-accessible memory with shape
+   * @param scores The scores to insert on NPU-accessible memory with shape
    * (n).
-   * @param scores The scores to insert on GPU-accessible memory with shape
+   * @param scores The scores to insert on NPU-accessible memory with shape
    * (n).
    * @params evicted_keys The output of keys replaced with minimum score.
    * @params evicted_values The output of values replaced with minimum score on
@@ -368,12 +362,12 @@ class HashTableBase {
    * removed by other processes just now.
    *
    * @param n The number of key-value-score tuples to process.
-   * @param keys The keys to insert on GPU-accessible memory with shape (n).
-   * @param value_or_deltas The values or deltas to insert on GPU-accessible
+   * @param keys The keys to insert on NPU-accessible memory with shape (n).
+   * @param value_or_deltas The values or deltas to insert on NPU-accessible
    * memory with shape (n, DIM).
    * @param accum_or_assigns The operation type with shape (n). A value of
    * `true` indicates to accum and `false` indicates to assign.
-   * @param scores The scores to insert on GPU-accessible memory with shape (n).
+   * @param scores The scores to insert on NPU-accessible memory with shape (n).
    * @parblock
    * The scores should be a `uint64_t` value. You can specify a value that
    * such as the timestamp of the key insertion, number of the key
@@ -405,10 +399,10 @@ class HashTableBase {
    * inserted.
    *
    * @param n The number of key-value-score tuples to search or insert.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
-   * @param values The values to search on GPU-accessible memory with
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
+   * @param values The values to search on NPU-accessible memory with
    * shape (n, DIM).
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -431,11 +425,11 @@ class HashTableBase {
    * thread-unsafe. The caller is responsible for guaranteeing data consistency.
    *
    * @param n The number of key-value-score tuples to search or insert.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
-   * @param values  The addresses of values to search on GPU-accessible memory
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
+   * @param values  The addresses of values to search on NPU-accessible memory
    * with shape (n).
    * @param founds The status that indicates if the keys are found on
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -462,7 +456,7 @@ class HashTableBase {
    * @param n The number of keys in the table to be locked.
    * @param locked_key_ptrs The pointers of locked keys in the table with shape
    * (n).
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
    * @param succeededs The status that indicates if the lock operation is
    * succeed.
    * @param scores The scores of the input keys will set to scores if provided.
@@ -485,7 +479,7 @@ class HashTableBase {
    * @param n The number of keys in the table to be unlocked.
    * @param locked_key_ptrs The pointers of locked keys in the table with shape
    * (n).
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
    * @param succeededs The status that indicates if the unlock operation is
    * succeed.
    * @param stream The CANN stream that is used to execute the operation.
@@ -502,11 +496,11 @@ class HashTableBase {
    * If the key doesn't exist, the operation on the key will be ignored.
    *
    * @param n Number of key-value-score tuples to insert or assign.
-   * @param keys The keys to insert on GPU-accessible memory with shape
+   * @param keys The keys to insert on NPU-accessible memory with shape
    * (n).
-   * @param values The values to insert on GPU-accessible memory with
+   * @param values The values to insert on NPU-accessible memory with
    * shape (n, DIM).
-   * @param scores The scores to insert on GPU-accessible memory with shape
+   * @param scores The scores to insert on NPU-accessible memory with shape
    * (n).
    * @parblock
    * The scores should be a `uint64_t` value. You can specify a value that
@@ -532,7 +526,7 @@ class HashTableBase {
    * If the key doesn't exist, the operation on the key will be ignored.
    *
    * @param n Number of key-score pairs to assign.
-   * @param keys The keys to insert on GPU-accessible memory with shape
+   * @param keys The keys to insert on NPU-accessible memory with shape
    * (n).
    * @parblock
    * The scores should be a `uint64_t` value. You can specify a value that
@@ -566,10 +560,10 @@ class HashTableBase {
    * If the key doesn't exist, the operation on the key will be ignored.
    *
    * @param n Number of key-value pairs to assign.
-   * @param keys The keys need to be operated, which must be on GPU-accessible
+   * @param keys The keys need to be operated, which must be on NPU-accessible
    * memory with shape (n).
    * @param values The values need to be updated, which must be on
-   * GPU-accessible memory with shape (n, DIM).
+   * NPU-accessible memory with shape (n, DIM).
    *
    * @param stream The CANN stream that is used to execute the operation.
    *
@@ -586,12 +580,12 @@ class HashTableBase {
    * @note When a key is missing, the value in @p values is not changed.
    *
    * @param n The number of key-value-score tuples to search.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
-   * @param values The values to search on GPU-accessible memory with
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
+   * @param values The values to search on NPU-accessible memory with
    * shape (n, DIM).
    * @param founds The status that indicates if the keys are found on
-   * GPU-accessible memory with shape (n).
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * NPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -611,15 +605,15 @@ class HashTableBase {
    * obtained.
    *
    * @param n The number of key-value-score tuples to search.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
-   * @param values The values to search on GPU-accessible memory with
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
+   * @param values The values to search on NPU-accessible memory with
    * shape (n, DIM).
-   * @param missed_keys The missed keys to search on GPU-accessible memory with
+   * @param missed_keys The missed keys to search on NPU-accessible memory with
    * shape (n).
-   * @param missed_indices The missed indices to search on GPU-accessible memory
+   * @param missed_indices The missed indices to search on NPU-accessible memory
    * with shape (n).
    * @param missed_size The size of `missed_keys` and `missed_indices`.
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -642,12 +636,12 @@ class HashTableBase {
    * thread-unsafe. The caller is responsible for guaranteeing data consistency.
    *
    * @param n The number of key-value-score tuples to search.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
-   * @param values The addresses of values to search on GPU-accessible memory
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
+   * @param values The addresses of values to search on NPU-accessible memory
    * with shape (n).
    * @param founds The status that indicates if the keys are found on
-   * GPU-accessible memory with shape (n).
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * NPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -670,12 +664,12 @@ class HashTableBase {
    * thread-unsafe. The caller is responsible for guaranteeing data consistency.
    *
    * @param n The number of key-value-score tuples to search.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
-   * @param values The addresses of values to search on GPU-accessible memory
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
+   * @param values The addresses of values to search on NPU-accessible memory
    * with shape (n).
    * @param founds The status that indicates if the keys are found on
-   * GPU-accessible memory with shape (n).
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * NPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -695,9 +689,9 @@ class HashTableBase {
    * table.
    *
    * @param n The number of `keys` to check.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
    * @param founds The result that indicates if the keys are found, and should
-   * be allocated by caller on GPU-accessible memory with shape (n).
+   * be allocated by caller on NPU-accessible memory with shape (n).
    * @param stream The CANN stream that is used to execute the operation.
    *
    */
@@ -709,7 +703,7 @@ class HashTableBase {
    * @brief Removes specified elements from the hash table.
    *
    * @param n The number of keys to remove.
-   * @param keys The keys to remove on GPU-accessible memory.
+   * @param keys The keys to remove on NPU-accessible memory.
    * @param stream The CANN stream that is used to execute the operation.
    *
    */
@@ -729,10 +723,10 @@ class HashTableBase {
    * @param n The maximum number of exported pairs.
    * @param offset The position of the key to search.
    * @param d_counter Accumulates amount of successfully exported values.
-   * @param keys The keys to dump from GPU-accessible memory with shape (n).
-   * @param values The values to dump from GPU-accessible memory with shape
+   * @param keys The keys to dump from NPU-accessible memory with shape (n).
+   * @param values The values to dump from NPU-accessible memory with shape
    * (n, DIM).
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -741,7 +735,7 @@ class HashTableBase {
    *
    * @return The number of elements dumped.
    *
-   * @throw CudaException If the key-value size is too large for GPU shared
+   * @throw NpuException If the key-value size is too large for NPU
    * memory. Reducing the value for @p n is currently required if this exception
    * occurs.
    */
@@ -876,7 +870,7 @@ class HashTableBase {
 
 /**
  * A HierarchicalKV hash table is a concurrent and hierarchical hash table that
- * is powered by GPUs and can use HBM and host memory as storage for key-value
+ * is powered by NPUs and can use HBM and host memory as storage for key-value
  * pairs. Support for SSD storage is a future consideration.
  *
  * The `score` is introduced to define the importance of each key, the
@@ -1005,11 +999,6 @@ class HashTable : public HashTableBase<K, V, S> {
         "of cache line size");
 
     // Construct table.
-    // cudaDeviceProp deviceProp;
-    // NPU_CHECK(cudaGetDeviceProperties(&deviceProp, options_.device_id));
-    // shared_mem_size_ = deviceProp.sharedMemPerBlock;
-    // sm_cnt_ = deviceProp.multiProcessorCount;
-    // max_threads_per_block_ = deviceProp.maxThreadsPerBlock;
     create_table<key_type, value_type, score_type>(
         &table_, allocator_, block_dim_, options_.dim, options_.init_capacity,
         options_.max_capacity, options_.max_hbm_for_vectors,
@@ -1045,11 +1034,11 @@ class HashTable : public HashTableBase<K, V, S> {
    * minimum score of the target bucket.
    *
    * @param n Number of key-value-score tuples to insert or assign.
-   * @param keys The keys to insert on GPU-accessible memory with shape
+   * @param keys The keys to insert on NPU-accessible memory with shape
    * (n).
-   * @param values The values to insert on GPU-accessible memory with
+   * @param values The values to insert on NPU-accessible memory with
    * shape (n, DIM).
-   * @param scores The scores to insert on GPU-accessible memory with shape
+   * @param scores The scores to insert on NPU-accessible memory with shape
    * (n).
    * @parblock
    * The scores should be a `uint64_t` value. You can specify a value that
@@ -1124,11 +1113,11 @@ class HashTable : public HashTableBase<K, V, S> {
    * evicted_values, evcted_scores seperately in compact format.
    *
    * @param n Number of key-value-score tuples to insert or assign.
-   * @param keys The keys to insert on GPU-accessible memory with shape
+   * @param keys The keys to insert on NPU-accessible memory with shape
    * (n).
-   * @param values The values to insert on GPU-accessible memory with
+   * @param values The values to insert on NPU-accessible memory with
    * shape (n, DIM).
-   * @param scores The scores to insert on GPU-accessible memory with shape
+   * @param scores The scores to insert on NPU-accessible memory with shape
    * (n).
    * @params evicted_keys The output of keys replaced with minimum score.
    * @params evicted_values The output of values replaced with minimum score on
@@ -1144,7 +1133,7 @@ class HashTable : public HashTableBase<K, V, S> {
    * applied.
    * @endparblock
    *
-   * @param d_evicted_counter The number of elements evicted on GPU-accessible
+   * @param d_evicted_counter The number of elements evicted on NPU-accessible
    * memory. @notice The caller should guarantee it is set to `0` before
    * calling.
    * @param stream The CANN stream that is used to execute the operation.
@@ -1194,11 +1183,11 @@ class HashTable : public HashTableBase<K, V, S> {
    * evicted_values, evcted_scores seperately in compact format.
    *
    * @param n Number of key-value-score tuples to insert or assign.
-   * @param keys The keys to insert on GPU-accessible memory with shape
+   * @param keys The keys to insert on NPU-accessible memory with shape
    * (n).
-   * @param values The values to insert on GPU-accessible memory with
+   * @param values The values to insert on NPU-accessible memory with
    * shape (n, DIM).
-   * @param scores The scores to insert on GPU-accessible memory with shape
+   * @param scores The scores to insert on NPU-accessible memory with shape
    * (n).
    * @params evicted_keys The output of keys replaced with minimum score.
    * @params evicted_values The output of values replaced with minimum score on
@@ -1261,12 +1250,12 @@ class HashTable : public HashTableBase<K, V, S> {
    * removed by other processes just now.
    *
    * @param n The number of key-value-score tuples to process.
-   * @param keys The keys to insert on GPU-accessible memory with shape (n).
-   * @param value_or_deltas The values or deltas to insert on GPU-accessible
+   * @param keys The keys to insert on NPU-accessible memory with shape (n).
+   * @param value_or_deltas The values or deltas to insert on NPU-accessible
    * memory with shape (n, DIM).
    * @param accum_or_assigns The operation type with shape (n). A value of
    * `true` indicates to accum and `false` indicates to assign.
-   * @param scores The scores to insert on GPU-accessible memory with shape (n).
+   * @param scores The scores to insert on NPU-accessible memory with shape (n).
    * @parblock
    * The scores should be a `uint64_t` value. You can specify a value that
    * such as the timestamp of the key insertion, number of the key
@@ -1305,10 +1294,10 @@ class HashTable : public HashTableBase<K, V, S> {
    * inserted.
    *
    * @param n The number of key-value-score tuples to search or insert.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
-   * @param values The values to search on GPU-accessible memory with
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
+   * @param values The values to search on NPU-accessible memory with
    * shape (n, DIM).
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -1339,11 +1328,11 @@ class HashTable : public HashTableBase<K, V, S> {
    * thread-unsafe. The caller is responsible for guaranteeing data consistency.
    *
    * @param n The number of key-value-score tuples to search or insert.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
-   * @param values  The addresses of values to search on GPU-accessible memory
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
+   * @param values  The addresses of values to search on NPU-accessible memory
    * with shape (n).
    * @param founds The status that indicates if the keys are found on
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -1365,10 +1354,8 @@ class HashTable : public HashTableBase<K, V, S> {
       return;
     }
 
-    constexpr uint32_t BLOCK_SIZE = 128U;
-    const size_t grid_size = (n + BLOCK_SIZE - 1) / BLOCK_SIZE;
     ACLRT_LAUNCH_KERNEL(find_or_insert_ptr_kernel)
-    (grid_size, stream, table_->buckets, table_->buckets_size,
+    (block_dim_, stream, table_->buckets, table_->buckets_size,
      table_->buckets_num, options_.max_bucket_size, options_.dim, (void*)keys,
      values, scores, locked_key_ptrs, n, founds, global_epoch_);
 
@@ -1383,7 +1370,7 @@ class HashTable : public HashTableBase<K, V, S> {
    * @param n The number of keys in the table to be locked.
    * @param locked_key_ptrs The pointers of locked keys in the table with shape
    * (n).
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
    * @param success The status that indicates if the lock operation is
    * succeed.
    * @param stream The CANN stream that is used to execute the operation.
@@ -1412,7 +1399,7 @@ class HashTable : public HashTableBase<K, V, S> {
    * @param n The number of keys in the table to be unlocked.
    * @param locked_key_ptrs The pointers of locked keys in the table with shape
    * (n).
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
    * @param success The status that indicates if the unlock operation is
    * succeed.
    * @param stream The CANN stream that is used to execute the operation.
@@ -1434,11 +1421,11 @@ class HashTable : public HashTableBase<K, V, S> {
    * If the key doesn't exist, the operation on the key will be ignored.
    *
    * @param n Number of key-value-score tuples to insert or assign.
-   * @param keys The keys to insert on GPU-accessible memory with shape
+   * @param keys The keys to insert on NPU-accessible memory with shape
    * (n).
-   * @param values The values to insert on GPU-accessible memory with
+   * @param values The values to insert on NPU-accessible memory with
    * shape (n, DIM).
-   * @param scores The scores to insert on GPU-accessible memory with shape
+   * @param scores The scores to insert on NPU-accessible memory with shape
    * (n).
    * @parblock
    * The scores should be a `uint64_t` value. You can specify a value that
@@ -1474,7 +1461,7 @@ class HashTable : public HashTableBase<K, V, S> {
    * If the key doesn't exist, the operation on the key will be ignored.
    *
    * @param n Number of key-score pairs to assign.
-   * @param keys The keys to insert on GPU-accessible memory with shape
+   * @param keys The keys to insert on NPU-accessible memory with shape
    * (n).
    * @parblock
    * The scores should be a `uint64_t` value. You can specify a value that
@@ -1519,10 +1506,10 @@ class HashTable : public HashTableBase<K, V, S> {
    * If the key doesn't exist, the operation on the key will be ignored.
    *
    * @param n Number of key-value pairs to assign.
-   * @param keys The keys need to be operated, which must be on GPU-accessible
+   * @param keys The keys need to be operated, which must be on NPU-accessible
    * memory with shape (n).
    * @param values The values need to be updated, which must be on
-   * GPU-accessible memory with shape (n, DIM).
+   * NPU-accessible memory with shape (n, DIM).
    *
    * @param stream The CANN stream that is used to execute the operation.
    *
@@ -1547,12 +1534,12 @@ class HashTable : public HashTableBase<K, V, S> {
    * @note When a key is missing, the value in @p values is not changed.
    *
    * @param n The number of key-value-score tuples to search.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
-   * @param values The values to search on GPU-accessible memory with
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
+   * @param values The values to search on NPU-accessible memory with
    * shape (n, DIM).
    * @param founds The status that indicates if the keys are found on
-   * GPU-accessible memory with shape (n).
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * NPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -1580,15 +1567,15 @@ class HashTable : public HashTableBase<K, V, S> {
    * obtained.
    *
    * @param n The number of key-value-score tuples to search.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
-   * @param values The values to search on GPU-accessible memory with
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
+   * @param values The values to search on NPU-accessible memory with
    * shape (n, DIM).
-   * @param missed_keys The missed keys to search on GPU-accessible memory with
+   * @param missed_keys The missed keys to search on NPU-accessible memory with
    * shape (n).
-   * @param missed_indices The missed indices to search on GPU-accessible memory
+   * @param missed_indices The missed indices to search on NPU-accessible memory
    * with shape (n).
    * @param missed_size The size of `missed_keys` and `missed_indices`.
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -1619,12 +1606,12 @@ class HashTable : public HashTableBase<K, V, S> {
    * thread-unsafe. The caller is responsible for guaranteeing data consistency.
    *
    * @param n The number of key-value-score tuples to search.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
-   * @param values The addresses of values to search on GPU-accessible memory
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
+   * @param values The addresses of values to search on NPU-accessible memory
    * with shape (n).
    * @param founds The status that indicates if the keys are found on
-   * GPU-accessible memory with shape (n).
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * NPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -1655,12 +1642,12 @@ class HashTable : public HashTableBase<K, V, S> {
    * thread-unsafe. The caller is responsible for guaranteeing data consistency.
    *
    * @param n The number of key-value-score tuples to search.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
-   * @param values The addresses of values to search on GPU-accessible memory
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
+   * @param values The addresses of values to search on NPU-accessible memory
    * with shape (n).
    * @param founds The status that indicates if the keys are found on
-   * GPU-accessible memory with shape (n).
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * NPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -1704,9 +1691,9 @@ class HashTable : public HashTableBase<K, V, S> {
    * table.
    *
    * @param n The number of `keys` to check.
-   * @param keys The keys to search on GPU-accessible memory with shape (n).
+   * @param keys The keys to search on NPU-accessible memory with shape (n).
    * @param founds The result that indicates if the keys are found, and should
-   * be allocated by caller on GPU-accessible memory with shape (n).
+   * be allocated by caller on NPU-accessible memory with shape (n).
    * @param stream The CANN stream that is used to execute the operation.
    *
    */
@@ -1725,7 +1712,7 @@ class HashTable : public HashTableBase<K, V, S> {
    * @brief Removes specified elements from the hash table.
    *
    * @param n The number of keys to remove.
-   * @param keys The keys to remove on GPU-accessible memory.
+   * @param keys The keys to remove on NPU-accessible memory.
    * @param stream The CANN stream that is used to execute the operation.
    *
    */
@@ -1816,10 +1803,10 @@ class HashTable : public HashTableBase<K, V, S> {
    * @param n The maximum number of exported pairs.
    * @param offset The position of the key to search.
    * @param d_counter Accumulates amount of successfully exported values.
-   * @param keys The keys to dump from GPU-accessible memory with shape (n).
-   * @param values The values to dump from GPU-accessible memory with shape
+   * @param keys The keys to dump from NPU-accessible memory with shape (n).
+   * @param values The values to dump from NPU-accessible memory with shape
    * (n, DIM).
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -1828,7 +1815,7 @@ class HashTable : public HashTableBase<K, V, S> {
    *
    * @return The number of elements dumped.
    *
-   * @throw CudaException If the key-value size is too large for GPU shared
+   * @throw NpuException If the key-value size is too large for NPU
    * memory. Reducing the value for @p n is currently required if this exception
    * occurs.
    */
@@ -1880,10 +1867,10 @@ class HashTable : public HashTableBase<K, V, S> {
    * @param threshold The fourth user-defined argument to @p pred with
    * score_type type.
    * @param offset The position of the key to search.
-   * @param keys The keys to dump from GPU-accessible memory with shape (n).
-   * @param values The values to dump from GPU-accessible memory with shape
+   * @param keys The keys to dump from NPU-accessible memory with shape (n).
+   * @param values The values to dump from NPU-accessible memory with shape
    * (n, DIM).
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -1892,7 +1879,7 @@ class HashTable : public HashTableBase<K, V, S> {
    *
    * @return The number of elements dumped.
    *
-   * @throw CudaException If the key-value size is too large for GPU shared
+   * @throw NpuException If the key-value size is too large for NPU
    * memory. Reducing the value for @p n is currently required if this exception
    * occurs.
    */
@@ -1923,10 +1910,10 @@ class HashTable : public HashTableBase<K, V, S> {
    * @param n The maximum number of exported pairs.
    * @param offset The position of the key to search.
    * @param d_counter The number of elements dumped which is on device.
-   * @param keys The keys to dump from GPU-accessible memory with shape (n).
-   * @param values The values to dump from GPU-accessible memory with shape (n,
+   * @param keys The keys to dump from NPU-accessible memory with shape (n).
+   * @param values The values to dump from NPU-accessible memory with shape (n,
    * DIM).
-   * @param scores The scores to search on GPU-accessible memory with shape (n).
+   * @param scores The scores to search on NPU-accessible memory with shape (n).
    * @parblock
    * If @p scores is `nullptr`, the score for each key will not be returned.
    * @endparblock
@@ -2250,12 +2237,10 @@ class HashTable : public HashTableBase<K, V, S> {
   int max_threads_per_block_ = 0;
   std::atomic_bool reach_max_capacity_{false};
   bool initialized_ = false;
-  // mutable group_shared_mutex mutex_;
   const unsigned int kernel_select_interval_ = 7;
   std::unique_ptr<DeviceMemoryPool> dev_mem_pool_;
   std::unique_ptr<HostMemoryPool> host_mem_pool_;
   allocator_type* allocator_;
-  // ThrustAllocator<uint8_t> thrust_allocator_;
   bool default_allocator_ = true;
   std::atomic<uint64_t> global_epoch_{
       static_cast<uint64_t>(IGNORED_GLOBAL_EPOCH)};
