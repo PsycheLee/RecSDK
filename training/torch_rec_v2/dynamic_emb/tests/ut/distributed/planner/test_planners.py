@@ -26,18 +26,18 @@ from torchrec.distributed.planner.storage_reservations import HeuristicalStorage
 from torchrec.distributed.types import ShardingType
 from torchrec.modules.embedding_configs import DATA_TYPE_NUM_BITS
 
-from training.torch_rec_v2.dynamic_emb.distributed.dynamicemb_config import (
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbInitializerMode,
     DynamicEmbInitializerArgs,
 )
-from training.torch_rec_v2.dynamic_emb.distributed.embedding import DynamicEmbeddingCollectionSharder
-from training.torch_rec_v2.dynamic_emb.distributed.planner.enumerators import DynamicEmbeddingEnumerator
-from training.torch_rec_v2.dynamic_emb.distributed.planner.planners import (
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.embedding import DynamicEmbeddingCollectionSharder
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.planner.enumerators import DynamicEmbeddingEnumerator
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.planner.planners import (
     DynamicEmbParameterSharding,
     DynamicEmbeddingShardingPlanner,
 )
-from training.torch_rec_v2.dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
 
 
 class TestDynamicEmbParameterSharding:

@@ -19,12 +19,12 @@ from fbgemm_gpu.split_table_batched_embeddings_ops_common import BoundsCheckMode
 from torchrec.distributed.planner import ParameterConstraints
 from torchrec.modules.embedding_configs import ShardingType
 
-from training.torch_rec_v2.dynamic_emb.distributed.dynamicemb_config import (
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbInitializerArgs,
     DynamicEmbInitializerMode,
 )
-from training.torch_rec_v2.dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
 
 
 class TestDynamicEmbParameterConstraints:

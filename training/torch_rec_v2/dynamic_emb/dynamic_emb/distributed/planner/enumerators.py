@@ -50,7 +50,7 @@ from torchrec.distributed.types import (
 from torchrec.modules.embedding_configs import DataType
 from torchrec.modules.embedding_tower import EmbeddingTower, EmbeddingTowerCollection
 
-from training.torch_rec_v2.dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
 
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -62,7 +62,6 @@ class DynamicEmbeddingEnumerator(EmbeddingEnumerator):
         self,
         topology: Topology,
         batch_size: Optional[int] = BATCH_SIZE,
-        # TODO:check the input type is DynamicEmbParameterConstraints or ParameterConstraints
         constraints: Optional[Dict[str, DynamicEmbParameterConstraints]] = None,
         estimator: Optional[Union[ShardEstimator, List[ShardEstimator]]] = None,
         use_exact_enumerate_order: Optional[bool] = False,

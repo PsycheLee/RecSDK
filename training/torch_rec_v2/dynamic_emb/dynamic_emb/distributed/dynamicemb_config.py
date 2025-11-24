@@ -22,7 +22,7 @@ from typing import Optional
 
 import torch
 
-from training.torch_rec_v2.dynamic_emb.distributed.dynamicemb_extensions import (
+from dynamic_emb import (
     InitializerArgs,
     OptimizerType,
     EvictStrategy,
@@ -127,6 +127,8 @@ class DynamicEmbScoreStrategy(enum.IntEnum):
     CUSTOMIZED:
         Each embedding table's score are managed by users.
         Users have to set the score before every forward pass using `set_score` interface.
+    LFU:
+        Least frequently used.
     """
 
     TIMESTAMP = 0

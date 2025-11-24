@@ -47,8 +47,8 @@ from torchrec.distributed.types import (
 )
 from torchrec.modules.embedding_configs import BaseEmbeddingConfig
 
-from training.torch_rec_v2.dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
-from training.torch_rec_v2.dynamic_emb.distributed.dynamicemb_config import (
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbKernel,
     next_power_of_2,

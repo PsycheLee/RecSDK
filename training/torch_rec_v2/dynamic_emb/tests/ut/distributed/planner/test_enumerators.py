@@ -24,14 +24,14 @@ from torchrec.distributed.planner import Topology
 from torchrec.distributed.planner.enumerators import EmbeddingEnumerator
 from torchrec.modules.embedding_configs import ShardingType, EmbeddingConfig
 
-from training.torch_rec_v2.dynamic_emb.distributed.dynamicemb_config import (
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbInitializerArgs,
     DynamicEmbInitializerMode,
 )
-from training.torch_rec_v2.dynamic_emb.distributed.embedding import DynamicEmbeddingCollectionSharder
-from training.torch_rec_v2.dynamic_emb.distributed.planner.enumerators import DynamicEmbeddingEnumerator
-from training.torch_rec_v2.dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.embedding import DynamicEmbeddingCollectionSharder
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.planner.enumerators import DynamicEmbeddingEnumerator
+from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
 
 
 class TestDynamicEmbeddingEnumerator:
