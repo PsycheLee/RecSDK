@@ -33,14 +33,60 @@
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
 #include "aclrtlaunch_insert_or_assign_kernel.h"
 #include "aclrtlaunch_tlp_lookup_ptr_kernel_with_filter.h"
+#include "aclrtlaunch_clear_kernel.h"
+#include "aclnnop/aclnn_reduce_sum.h"
 #include "bucket_type.h"
 #include "memory_pool.h"
 #include "table.h"
 #include "tiling/platform/platform_ascendc.h"
 #include "utils.h"
+#include "aclnn_helper.h"
 
 namespace npu {
 namespace hkv {
+
+#define CHECK_RET(cond, return_expr) \
+  do {                               \
+    if (!(cond)) {                   \
+      return_expr;                   \
+    }                                \
+  } while (0)
+
+#define LOG_PRINT(message, ...)     \
+  do {                              \
+    printf(message, ##__VA_ARGS__); \
+  } while (0)
+
+int64_t GetShapeSize(const std::vector<int64_t>& shape) {
+  int64_t shapeSize = 1;
+  for (auto i : shape) {
+    shapeSize *= i;
+  }
+  return shapeSize;
+}
+
+template <typename T>
+int CreateAclTensor(const std::vector<T>& hostData, const std::vector<int64_t>& shape, void** deviceAddr,
+                    aclDataType dataType, aclTensor** tensor) {
+  auto size = GetShapeSize(shape) * sizeof(T);
+  // 调用aclrtMalloc申请device侧内存
+  auto ret = aclrtMalloc(deviceAddr, size, ACL_MEM_MALLOC_HUGE_FIRST);
+  CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMalloc failed. ERROR: %d\n", ret); return ret);
+  // 调用aclrtMemcpy将host侧数据拷贝到device侧内存上
+  ret = aclrtMemcpy(*deviceAddr, size, hostData.data(), size, ACL_MEMCPY_HOST_TO_DEVICE);
+  CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("aclrtMemcpy failed. ERROR: %d\n", ret); return ret);
+
+  // 计算连续tensor的strides
+  std::vector<int64_t> strides(shape.size(), 1);
+  for (int64_t i = shape.size() - 2; i >= 0; i--) {
+    strides[i] = shape[i + 1] * strides[i + 1];
+  }
+
+  // 调用aclCreateTensor接口创建aclTensor
+  *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, strides.data(), 0, aclFormat::ACL_FORMAT_ND,
+                            shape.data(), shape.size(), *deviceAddr);
+  return 0;
+}
 
 /**
  * @brief The eviction strategies.
@@ -1790,7 +1836,9 @@ class HashTable : public HashTableBase<K, V, S> {
    * object.
    */
   void clear(aclrtStream stream = 0) {
-    std::cout << "[Unsupport clear yet]\n";
+    ACLRT_LAUNCH_KERNEL(clear_kernel)(
+        block_dim_, stream, table_->buckets, table_->buckets_size,
+        options_.max_bucket_size, table_->capacity);
 
     NpuCheckError();
   }
@@ -1981,12 +2029,69 @@ class HashTable : public HashTableBase<K, V, S> {
    * @param stream The CANN stream that is used to execute the operation.
    * @return The table size.
    */
-  size_type size(aclrtStream stream = 0) const {
-    int64_t h_total_size = 0;
-    std::cout << "[Unsupport size yet]\n";
+  // size_type size(aclrtStream stream = 0) const {
+  //   // 1. input tensor
+  //   std::vector<int64_t> shapes { static_cast<int64_t>(table_->buckets_num) };
+  //   std::vector<int64_t> stride { 1 }; // continue memory
+  //   aclTensor *buckets_size_tensor = aclCreateTensor(shapes.data(), shapes.size(),  aclDataType::ACL_INT32, stride.data(), 0, aclFormat::ACL_FORMAT_ND,
+  //     shapes.data(), shapes.size(), table_->buckets_size);
+  //   // 2. dims
+  //   std::vector<int64_t> dims_data = { 0 };
+  //   aclIntArray *dims = aclCreateIntArray(dims_data.data(), dims_data.size());
+  //   // 3. keepDims
+  //   bool keepDims = false;
+  //   // 4. output tensor type
+  //   auto d_type = aclDataType::ACL_INT64;
+  //   // 5. output tensor
+  //   std::vector<int64_t> out_host_data { 0 };
+  //   std::vector<int64_t> out_shapes { 1 };
+  //   void *out_device_addr = nullptr;
+  //   aclTensor *out = nullptr;
+  //   auto ret = CreateAclTensor(out_host_data, out_shapes, &out_device_addr, aclDataType::ACL_INT64, &out);
+  //   CHECK_ACL(ret);
 
-    NpuCheckError();
-    return static_cast<size_type>(h_total_size);
+  //   uint64_t workspaceSize = 0;
+  //   aclOpExecutor* executor;
+  //   ret = aclnnReduceSumGetWorkspaceSize(buckets_size_tensor, dims, keepDims, d_type, out, &workspaceSize, &executor);
+  //   CHECK_ACL(ret);
+  //   void* workspaceAddr = nullptr;
+  //   if (workspaceSize > 0) {
+  //     ret = aclrtMalloc(&workspaceAddr, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);
+  //     CHECK_ACL(ret);
+  //   }
+  //   ret = aclnnReduceSum(workspaceAddr, workspaceSize, executor, stream);
+  //   CHECK_ACL(ret);
+
+  //   ret = aclrtSynchronizeStream(stream);
+  //   CHECK_ACL(ret);
+
+  //   ret = aclrtMemcpy(out_host_data.data(), out_host_data.size() * sizeof(out_host_data[0]), out_device_addr,
+  //     out_host_data.size() * sizeof(out_host_data[0]), ACL_MEMCPY_DEVICE_TO_HOST);
+  //   CHECK_ACL(ret);
+
+  //   NpuCheckError();
+  //   printf("out_host_data[0]: %ld \r\n", out_host_data[0]);
+  //   return static_cast<size_type>(out_host_data[0]);
+  // }
+  size_type size(aclrtStream stream = 0) const {
+    // 1.
+    DeviceTensor input(table_->buckets_size, aclDataType::ACL_INT32, { static_cast<int64_t>(table_->buckets_num) });
+    std::vector<int64_t> dims = { 0 };
+    bool keep_dims = false;
+    auto out_data_type = aclDataType::ACL_INT64;
+    auto out = DeviceTensor::create_device_tensor(out_data_type, { 1 });
+
+    // 2.
+    EXEC_ACLNN_OP(aclnnReduceSum, input, dims, keep_dims, out_data_type, out);
+    auto ret = aclrtSynchronizeStream(stream);
+    CHECK_ACL(ret);
+
+    // 3.
+    int64_t h_total_size = 0;
+    ret = aclrtMemcpy(&h_total_size, sizeof(h_total_size), out.get_data(), out.get_data_size(), ACL_MEMCPY_DEVICE_TO_HOST);
+    CHECK_ACL(ret);
+    int a = 0;
+    return h_total_size;
   }
 
   /**

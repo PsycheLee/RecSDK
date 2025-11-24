@@ -22,6 +22,7 @@ file(GLOB KERNEL_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_or_insert_ptr_kernel/find_or_insert_ptr_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/utils_kernel/read_from_ptr_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/insert_or_assign_kernel/insert_or_assign_kernel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/clear_kernel/clear_kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/init_embedding_hash_table/init_embedding_hash_table.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/embedding_hash_table_lookup_or_insert/embedding_hash_table_lookup_or_insert.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/tlp_lookup_ptr_kernel_with_filter/tlp_lookup_ptr_kernel_with_filter.cpp
@@ -34,6 +35,11 @@ elseif("${RUN_MODE}" STREQUAL "sim" OR "${RUN_MODE}" STREQUAL "npu")
 else()
     message("invalid RUN_MODE: ${RUN_MODE}")
 endif()
+
+link_libraries(
+    opapi
+    nnopbase
+)
 
 add_executable(hkv_demo ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 add_executable(hkv_benchmark ${CMAKE_CURRENT_SOURCE_DIR}/benchmark/hkv_hashtable_benchmark.cpp)
