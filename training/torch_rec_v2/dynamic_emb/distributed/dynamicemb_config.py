@@ -17,7 +17,6 @@
 # ==============================================================================
 
 import enum
-import warnings
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -254,7 +253,7 @@ class DynamicEmbTableOptions(_ContextOptions):
         )
     )
     caching: bool = False
-    init_capacity: Optional[int] = None  # if not set then set to max_capcacity after sharded
+    init_capacity: Optional[int] = None  # if not set then set to max_capacity after sharded
     max_load_factor: float = 0.5  # max load factor before rehash(double capacity)
     score_strategy: DynamicEmbScoreStrategy = DynamicEmbScoreStrategy.TIMESTAMP
     bucket_capacity: int = 128
@@ -265,14 +264,12 @@ class DynamicEmbTableOptions(_ContextOptions):
     index_type: Optional[torch.dtype] = None
 
     def __post_init__(self):
-        assert (
-            self.eval_initializer_args.mode == DynamicEmbInitializerMode.NORMAL
-        ), "eval_initializer_args must be constant initialization"
+        if self.eval_initializer_args.mode != DynamicEmbInitializerMode.NORMAL:
+            raise ValueError("eval_initializer_args must be constant initialization")
 
         if self.init_capacity is not None:
-            target_init_capacity = _next_power_of_2(self.init_capacity)
+            target_init_capacity = next_power_of_2(self.init_capacity)
             if self.init_capacity != target_init_capacity:
-                warnings.warn(f"init_capacity is changed to {target_init_capacity} from {self.init_capacity}")
                 self.init_capacity = target_init_capacity
 
     def __eq__(self, other):
@@ -301,7 +298,7 @@ class DynamicEmbTableOptions(_ContextOptions):
         return hash(tuple(group_keys.items()))
 
 
-def _next_power_of_2(n):
+def next_power_of_2(n):
     # Handle the case where n is 0
     if n == 0:
         return 1

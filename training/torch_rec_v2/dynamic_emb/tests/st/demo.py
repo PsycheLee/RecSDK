@@ -4,6 +4,7 @@ import torch
 import torch.distributed as dist
 import torch_npu
 from fbgemm_gpu.split_table_batched_embeddings_ops_common import BoundsCheckMode
+from torchrec.distributed.model_parallel import DistributedModelParallel, DefaultDataParallelWrapper
 from torchrec.distributed.embedding import EmbeddingCollectionSharder
 from torchrec.distributed.fbgemm_qcomm_codec import (
     CommType,
@@ -17,7 +18,7 @@ from torchrec.modules.embedding_configs import DATA_TYPE_NUM_BITS, ShardingType
 from torchrec.torchrec.distributed.comm import get_local_size
 from torchrec.types import DataType
 from torchrec.modules.embedding_modules import EmbeddingConfig, EmbeddingCollection
-from fbgemm_gpu.split_embedding_configs import EmbOptimType, SparseType
+from fbgemm_gpu.split_embedding_configs import SparseType
 
 from training.torch_rec_v2.dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
@@ -169,8 +170,8 @@ if __name__ == "__main__":
         ),
         EmbeddingConfig(
             name="item_id",
-            embedding_dim=16,
-            num_embeddings=8,
+            embedding_dim=8,
+            num_embeddings=16,
             feature_names=["item_id"],
             data_type=DataType.FP32,
         ),
@@ -196,6 +197,22 @@ if __name__ == "__main__":
         sharders=[ori_sharder],
         pg=dist.GroupMember.WORLD,
     )
+
+    # data_parallel_wrapper = DefaultDataParallelWrapper(allreduce_comm_precision="fp16")
+    # eb_model = DistributedModelParallel(
+    #     module=ec,
+    #     device=device,
+    #     sharders=[eb_sharder],
+    #     plan=eb_plan,
+    #     data_parallel_wrapper=data_parallel_wrapper,
+    # )
+    # ori_model = DistributedModelParallel(
+    #     module=ec,
+    #     device=device,
+    #     sharders=[ori_sharder],
+    #     plan=ori_plan,
+    #     data_parallel_wrapper=data_parallel_wrapper,
+    # )
     print("=========================== eb")
     print(eb_plan)
     print("===========================")

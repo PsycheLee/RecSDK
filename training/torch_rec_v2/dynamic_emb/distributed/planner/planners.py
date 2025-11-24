@@ -51,7 +51,7 @@ from training.torch_rec_v2.dynamic_emb.distributed.planner.types import DynamicE
 from training.torch_rec_v2.dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbKernel,
-    _next_power_of_2,
+    next_power_of_2,
 )
 
 
@@ -104,7 +104,7 @@ def _validate_configs(
         #    tmp_constraint.dynamicemb_options.initializer_args, tmp_config
         # )
         # modify num_embeddings per rank to power of 2
-        num_aligned_embedding_per_rank = int(_next_power_of_2(math.ceil(tmp_config.num_embeddings / world_size)))
+        num_aligned_embedding_per_rank = int(next_power_of_2(math.ceil(tmp_config.num_embeddings / world_size)))
         if num_aligned_embedding_per_rank < constraints[config_name].dynamicemb_options.bucket_capacity:
             num_aligned_embedding_per_rank = constraints[config_name].dynamicemb_options.bucket_capacity
 
@@ -116,7 +116,7 @@ def _validate_configs(
 def _dyn_emb_table_size_per_rank(dyn_emb_table_config: BaseEmbeddingConfig, world_size: int) -> Tuple[int, int]:
     num_embeddings = dyn_emb_table_config.num_embeddings
     # TODO: align num_embedding automatic , maybe need user input , and we don't align it.
-    num_embeddings_per_rank = int(_next_power_of_2(math.ceil(num_embeddings / world_size)))
+    num_embeddings_per_rank = int(next_power_of_2(math.ceil(num_embeddings / world_size)))
 
     embedding_dim = dyn_emb_table_config.embedding_dim
     return embedding_dim, num_embeddings_per_rank

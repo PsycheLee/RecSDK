@@ -60,9 +60,7 @@ class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
 
         self._init_customized_distributor(sharding_infos)
 
-    def _init_customized_distributor(
-        self, sharding_infos: List[EmbeddingShardingInfo]
-    ) -> None:
+    def _init_customized_distributor(self, sharding_infos: List[EmbeddingShardingInfo]) -> None:
         common_dist_type = None
 
         self._dist_type_per_feature: Dict[str, str] = {}
@@ -72,10 +70,9 @@ class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
                 dist_type = fused_params["dist_type"]
                 if common_dist_type is None:
                     common_dist_type = dist_type
-                else:
-                    assert (
-                        dist_type == common_dist_type
-                    ), "Customized distributor type must keep the same."
+                    continue
+                if dist_type != common_dist_type:
+                    raise ValueError("Customized distributor type must keep the same.")
             else:
                 dist_type = "continuous"
             feature_names = sharding_info.embedding_config.feature_names

@@ -46,7 +46,9 @@ from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 
 from training.torch_rec_v2.dynamic_emb.distributed.dynamicemb_config import DynamicEmbKernel, DynamicEmbScoreStrategy
 from training.torch_rec_v2.dynamic_emb.distributed.planner.planners import DynamicEmbParameterSharding
-from training.torch_rec_v2.dynamic_emb.distributed.sharding.rw_sequence_sharding import RwSequenceDynamicEmbeddingSharding
+from training.torch_rec_v2.dynamic_emb.distributed.sharding.rw_sequence_sharding import (
+    RwSequenceDynamicEmbeddingSharding,
+)
 
 
 class DynamicEmbeddingCollectionSharder(EmbeddingCollectionSharder):
@@ -74,13 +76,13 @@ class DynamicEmbeddingCollectionSharder(EmbeddingCollectionSharder):
         global_score_strategy = None
         if global_score_strategy is None:
             for param_name, param_sharding in params.items():
-                if isinstance(param_sharding, DynamicEmbParameterSharding):
-                    if (
-                        param_sharding.dynamicemb_options
-                        and param_sharding.dynamicemb_options.score_strategy is not None
-                    ):
-                        global_score_strategy = param_sharding.dynamicemb_options.score_strategy
-                        break
+                if (
+                    isinstance(param_sharding, DynamicEmbParameterSharding)
+                    and param_sharding.dynamicemb_options
+                    and param_sharding.dynamicemb_options.score_strategy is not None
+                ):
+                    global_score_strategy = param_sharding.dynamicemb_options.score_strategy
+                    break
 
         # Pass score_strategy directly as a parameter to ShardedDynamicEmbeddingCollection
         return ShardedDynamicEmbeddingCollection(
@@ -131,21 +133,15 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
         """
         override this function to provide customized EmbeddingSharding
         """
-        if sharding_type == ShardingType.ROW_WISE.value:
-            return RwSequenceDynamicEmbeddingSharding(
-                sharding_infos=sharding_infos,
-                env=env,
-                device=device,
-                qcomm_codecs_registry=qcomm_codecs_registry,
-            )
-        else:
-            return super().create_embedding_sharding(
-                sharding_type=sharding_type,
-                sharding_infos=sharding_infos,
-                env=env,
-                device=device,
-                qcomm_codecs_registry=qcomm_codecs_registry,
-            )
+        if sharding_type != ShardingType.ROW_WISE.value:
+            raise NotImplementedError("Currently only supports Row Wide sharding.")
+
+        return RwSequenceDynamicEmbeddingSharding(
+            sharding_infos=sharding_infos,
+            env=env,
+            device=device,
+            qcomm_codecs_registry=qcomm_codecs_registry,
+        )
 
     def input_dist(
         self,
