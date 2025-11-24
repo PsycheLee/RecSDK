@@ -88,7 +88,7 @@ index 1ce33aa..ad38fc9 100644
 +                state_dict = torch.load(save_path, map_location=self.device)
 +                model.load_state_dict(state_dict)
 +                model = torch.compile(model, dynamic=False, backend="inductor")
-+                np_path = "./saved_result/inductor.py"
++                np_path = "./saved_result/inductor.npy"
 +            with torch_npu.profiler.profile(**profiler_config) as prof:
 +                for step in range(steps):
 +                    for batch_data in data_generator:
