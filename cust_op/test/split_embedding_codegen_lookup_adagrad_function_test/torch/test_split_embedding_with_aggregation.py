@@ -253,7 +253,7 @@ params_features = {
 ])
 def test_verify_grad_aggregation(config: LookupParams):
     verify_grad_aggregation(config)
-    
+
 
 @pytest.mark.parametrize("config", [
     LookupParams(*v) for v in itertools.product(*params_features.values())
