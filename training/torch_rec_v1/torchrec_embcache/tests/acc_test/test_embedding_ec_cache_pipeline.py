@@ -268,7 +268,6 @@ params = {
     "lookup_len": [128],  # batchsize
     "device": ["npu"],
     "admit_threshold": [-1],
-    "keys_per_table": [[1, 1]],
     "keys_per_table": [[1, 1], [2, 1]]
 }
 
