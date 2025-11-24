@@ -36,8 +36,6 @@ struct KVM {
 };
 
 // Storage size.
-// using byte16 = uint4;
-// using byte8 = uint2;
 using byte4 = uint32_t;
 using byte2 = uint16_t;
 using byte = uint8_t;
