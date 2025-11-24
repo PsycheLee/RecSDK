@@ -32,6 +32,7 @@ __aicore__ inline void InvokeHstuOpImpl(const HstuDenseForward::Args& args)
 
 #else
 #include "hstu_dense_forward_jagged_kernel.h"
+#include "hstu_paged_forward_kernel.h"
 #include "hstu_dense_forward_kernel.h"
 #include "hstu_paged_forward_kernel.h"
 

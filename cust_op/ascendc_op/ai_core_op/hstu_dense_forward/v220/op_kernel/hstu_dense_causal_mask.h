@@ -34,12 +34,12 @@ enum class CausalMaskT {
     MASK_TRIL = 0,  // 下三角
     MASK_TRIU,      // 上三角
     MASK_NONE,      // 不使能mask
-    MASK_CUSTOM,   // 用户自定义mask
+    MASK_CUSTOME,   // 用户自定义mask
 };
 
 struct BlockMaskParams {
-    int64_t qSeqId;          // 该基本块所属Query 输入的第几个seq block 一个block是256条seq
-    int64_t kSeqId;          // 该基本块所属Key 输入的第几个seq block 一个block是256条seq
+    int64_t qSeqId;           // 该基本块所属Query 输入的第几个seq block 一个block是256条seq
+    int64_t kSeqId;           // 该基本块所属Key 输入的第几个seq block 一个block是256条seq
     int64_t qSeqLen;          // Q序列总长度
     int64_t kSeqLen;          // K序列总长度
     int64_t blockHeight;      // 基本块高度
@@ -49,7 +49,7 @@ struct BlockMaskParams {
     float value;              // 掩码值
     int64_t maskOffset1;      // causal mask第一个块内偏移
     int64_t maskOffset2;      // causal mask第二个块内偏移
-    int64_t nblk;            // DeltaQK/blockHeight
+    int64_t nblk;             // DeltaQK/blockHeight
     bool isDeltaQK;           // 是否存在块内偏移
 
     __aicore__ inline BlockMaskParams() {}
@@ -117,7 +117,7 @@ public:
 
     __aicore__ inline bool NeedContextMask()
     {
-        if (numContext <= 0 || kSeqId < qSeqId) {
+        if (numContext <= 0) {
             return false;
         }
         int64_t qBlks = CeilDiv(numContext, blockHeight);
@@ -144,9 +144,9 @@ public:
     }
 
     /**
-     * (Hblock x Hblock)中[line, line+height]行mask生成
+     * (Hblcok x Hblock)中[line, line+height]行mask生成
      * @param inMaskLt mask写入的local tensor
-     * @param line (Hblock x Hblock)中的第几行
+     * @param line (Hblcok x Hblock)中的第几行
      * @param height
      * @param width
      */
@@ -203,18 +203,15 @@ private:
 
     __aicore__ inline void GenContextMask(LocalTensor<float>& inMaskLt, int64_t line, int64_t height, int64_t width)
     {
-        auto lineInScore = line + qSeqId * blockHeight;
-        if (lineInScore >= numContext) {
-            return;
-        }
         int cmaskWidth = (kSeqLen - numTarget);
         int validWidth = cmaskWidth - kSeqId * blockHeight;
         if (validWidth > blockHeight) {
             validWidth = blockHeight;
         }
-        int heightLeft = numContext - lineInScore;
-        int validHeight = (height > heightLeft) ? heightLeft : height;
-        for (int i = 0; i < validHeight; i++) {
+        for (int i = 0; i < height; i++) {
+            if ((line + i) >= numContext) {
+                break;
+            }
             Duplicate<float>(inMaskLt[i * width], value, validWidth);
         }
     }
@@ -240,6 +237,7 @@ private:
         int blkLeft = kSeqId * blockHeight;
         int blkRight = (kSeqId + 1) * blockHeight;
         int blkTop = qSeqId * blockHeight;
+        int blkBottom = (qSeqId + 1) * blockHeight;
 
         for (int i = 0; i < height; i++) {
             // 1.找最近的小三角形

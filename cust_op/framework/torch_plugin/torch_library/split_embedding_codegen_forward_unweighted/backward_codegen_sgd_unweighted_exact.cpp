@@ -75,6 +75,7 @@ public:
                                                   const c10::SymInt total_D,
                                                   const c10::SymInt max_D,
                                                   const Tensor& hash_size_cumsum,
+                                                  const c10::optional<Tensor>& rows_per_table,
                                                   const int64_t total_hash_size_bits,
                                                   const Tensor& indices,
                                                   const c10::optional<Tensor>& hash_indices,
@@ -94,8 +95,6 @@ public:
                                                   const bool is_experimental,
                                                   const bool use_uniq_cache_locations_bwd,
                                                   const bool use_homogeneous_placements,
-                                                  const std::optional<tensor_list>& grad_accumulate = std::nullopt,
-                                                  const std::optional<Tensor>& grad_accumulate_offsets = std::nullopt,
                                                   double learning_rate = 0,
                                                   bool use_optimize = true)
     {
@@ -116,39 +115,12 @@ public:
         at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
         at::Tensor offset_per_key = offsets.index_select(0, table_offsets.to(at::kLong));
 
-        std::vector<at::Tensor> saved_tensors;
-        saved_tensors.push_back(dev_weights);
-        saved_tensors.push_back(uvm_weights);
-        saved_tensors.push_back(lxu_cache_weights);
-        saved_tensors.push_back(weights_placements);
-        saved_tensors.push_back(weights_offsets);
-        saved_tensors.push_back(D_offsets);
-        saved_tensors.push_back(hash_size_cumsum);
-        saved_tensors.push_back(indices);
-        saved_tensors.push_back(offsets);
-        saved_tensors.push_back(indice_weights.has_value() ? indice_weights.value() : at::Tensor());
-        saved_tensors.push_back(feature_requires_grad.has_value() ? feature_requires_grad.value() : at::Tensor());
-        saved_tensors.push_back(lxu_cache_locations);
-        saved_tensors.push_back(hash_indices.has_value() ? hash_indices.value() : at::Tensor());
-        saved_tensors.push_back(unique_ids.has_value() ? unique_ids.value() : at::Tensor());
-        saved_tensors.push_back(unique_offsets.has_value() ? unique_offsets.value() : at::Tensor());
-        saved_tensors.push_back(unique_inverse.has_value() ? unique_inverse.value() : at::Tensor());
-        saved_tensors.push_back(offset_per_key);
-        saved_tensors.push_back(
-            table_grad_accumulate_offsets.has_value()
-             ? table_grad_accumulate_offsets.value()
-             : at::Tensor());
-        saved_tensors.push_back(grad_accumulate_offsets.has_value() ? grad_accumulate_offsets.value() : at::Tensor());
-        if (grad_accumulate.has_value()) {
-            saved_tensors.insert(
-                saved_tensors.end(),
-                grad_accumulate.value().begin(),
-                grad_accumulate.value().end()
-                );
-        }
-
-        // 保存显式创建的 vector
-        ctx->save_for_backward(saved_tensors);
+        ctx->save_for_backward({dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets,
+                                D_offsets, hash_size_cumsum, indices, offsets, indice_weights.value_or(Tensor()),
+                                feature_requires_grad.value_or(Tensor()), lxu_cache_locations,
+                                hash_indices.value_or(Tensor()), unique_ids.value_or(at::Tensor()),
+                                unique_offsets.value_or(at::Tensor()), unique_inverse.value_or(at::Tensor()),
+                                offset_per_key, table_grad_accumulate_offsets.value_or(at::Tensor())});
         ctx->saved_data["max_D"] = max_D;
         ctx->saved_data["pooling_mode"] = pooling_mode;
         ctx->saved_data["total_hash_size_bits"] = total_hash_size_bits;
@@ -173,7 +145,7 @@ public:
         return {embedding_codegen_forward_op.call(
             flatten_dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
             total_D, max_D, indices, offsets, pooling_mode, lxu_cache_locations, uvm_cache_stats_, output_dtype,
-            is_experimental, hash_indices.value_or(Tensor()), offset_per_key)};
+            is_experimental, hash_indices.value_or(Tensor()), offset_per_key, rows_per_table.value_or(Tensor()))};
     }
 
     static torch::autograd::variable_list backward(torch::autograd::AutogradContext* ctx,
@@ -199,8 +171,6 @@ public:
         auto unique_inverse = *savedItr++;
         auto offset_per_key = *savedItr++;
         auto table_grad_accumulate_offsets = *savedItr++;
-        auto grad_accumulate_offsets = *savedItr++;
-        tensor_list grad_accumulate(savedItr, std::end(saved));
         auto max_D = ctx->saved_data["max_D"].toSymInt();
         auto pooling_mode = ctx->saved_data["pooling_mode"].toInt();
         auto total_hash_size_bits = ctx->saved_data["total_hash_size_bits"].toInt();
@@ -231,8 +201,7 @@ public:
             grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
             max_D, hash_size_cumsum, total_hash_size_bits, indices, offsets, pooling_mode, lxu_cache_locations,
             BT_block_size, max_segment_length_per_warp, stochastic_rounding, info_B_num_bits, info_B_mask_int64,
-            use_uniq_cache_locations_bwd, use_homogeneous_placements, grad_accumulate, grad_accumulate_offsets,
-            hash_indices, unique_ids, unique_offsets,
+            use_uniq_cache_locations_bwd, use_homogeneous_placements, hash_indices, unique_ids, unique_offsets,
             unique_inverse, offset_per_key, table_grad_accumulate_offsets, learning_rate, use_optimize);
         return {
             Tensor(),         // placeholder autograd tensor
@@ -246,6 +215,7 @@ public:
             Variable(),       // total_D
             Variable(),       // max_D
             Variable(),       // hash_size_cumsum
+            Variable(),       // rows_per_table
             Variable(),       // total_hash_size_bits
             Variable(),       // indices
             Variable(),       // offsets
@@ -318,19 +288,19 @@ Tensor split_embedding_codegen_lookup_sgd_function(
     const int64_t iter = 0,
     const bool apply_global_weight_decay = false,
     const double gwd_lower_bound = 0,
-    bool use_optimize = true)
+    bool use_optimize = true,
+    const std::optional<Tensor>& rows_per_table = c10::optional<Tensor>())
 {
     // Set to experimental if either the feature is enabled in JK, or the user specifies to use TBEv2
     const auto is_experimental = is_experimental_tbe;
 
     return SplitLookupSGD::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
-        weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
-        unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets, offsets, pooling_mode,
+        weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, rows_per_table, total_hash_size_bits, indices,
+        hash_indices, unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets, offsets, pooling_mode,
         indice_weights, feature_requires_grad, lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient,
-        stochastic_rounding, is_experimental, use_uniq_cache_locations_bwd, use_homogeneous_placements,
-        grad_accumulate, grad_accumulate_offsets,
-        learning_rate, use_optimize)[0];
+        stochastic_rounding, is_experimental, use_uniq_cache_locations_bwd, use_homogeneous_placements, learning_rate,
+        use_optimize)[0];
 }
 
 at::Tensor split_embedding_backward_codegen_sgd_unweighted_exact_npu(const Tensor& grad_output,
@@ -430,9 +400,8 @@ Tensor split_embedding_codegen_lookup_sgd_function_pt2(
     std::optional<at::Tensor> unique_ids;
     std::optional<at::Tensor> unique_offsets;
     std::optional<at::Tensor> unique_inverse;
-    std::optional<tensor_list> grad_accumulate;
-    std::optional<at::Tensor> grad_accumulate_offsets;
     std::optional<at::Tensor> table_grad_accumulate_offsets;
+    std::optional<at::Tensor> rows_per_table;
 
     check_param_len(aux_tensor.size(), AUX_TENSOR_SIZE, "aux_tensor");
     auto lxu_cache_locations = aux_tensor[LXU_CACHE_LOCATIONS_INDEX].value_or(
@@ -452,15 +421,13 @@ Tensor split_embedding_codegen_lookup_sgd_function_pt2(
 
     check_param_len(learning_rate_tensor.numel(), 1, "learning_rate_tensor");
     double learning_rate = static_cast<double>(learning_rate_tensor.data_ptr<float>()[0]);
-    bool use_optimize = true;  // true表示直接更新，不做梯度累积
+    bool use_optimize = true; // true表示直接更新，不做梯度累积
     return SplitLookupSGD::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
-        weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
-        unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets,
-        offsets, pooling_mode, indice_weights, feature_requires_grad,
-        lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient, stochastic_rounding, is_experimental_tbe,
-        use_uniq_cache_locations_bwd, use_homogeneous_placements,
-        grad_accumulate, grad_accumulate_offsets,
+        weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, rows_per_table, total_hash_size_bits, indices,
+        hash_indices, unique_ids, unique_offsets, unique_inverse, table_grad_accumulate_offsets, offsets, pooling_mode,
+        indice_weights, feature_requires_grad, lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient,
+        stochastic_rounding, is_experimental_tbe, use_uniq_cache_locations_bwd, use_homogeneous_placements,
         learning_rate, use_optimize)[0];
 }
 }; // namespace fbgemm_npu_lookups
@@ -512,7 +479,8 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    int iter=0, "
           "    bool apply_global_weight_decay=False, "
           "    float gwd_lower_bound=0, "
-          "    bool use_optimize = True"
+          "    bool use_optimize = True, "
+          "    Tensor? rows_per_table=None "
           ") -> Tensor");
 
     m.impl("split_embedding_codegen_lookup_sgd_function",

@@ -30,6 +30,7 @@ class HybridCommonArgs:
     total_D: int
     max_D: int
     hash_size_cumsum: torch.Tensor
+    rows_per_table: torch.Tensor
     total_hash_size_bits: int
     indices: torch.Tensor
     offsets: torch.Tensor
@@ -65,4 +66,3 @@ class HybridCommonArgsAggregation(HybridCommonArgs):
     unique_multi_step: torch.Tensor
     unique_offset_multi_step: torch.Tensor
     unique_inverse_multi_step: torch.Tensor
-

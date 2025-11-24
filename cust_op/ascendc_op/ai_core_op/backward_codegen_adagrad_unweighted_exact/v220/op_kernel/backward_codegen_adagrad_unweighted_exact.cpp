@@ -94,13 +94,5 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
         } else {
             kernel.Compute(args);
         }
-    } else if (TILING_KEY_IS(6)) {
-        BackwardCodegenUnweightedSgdExactUnique::BackwardCodegenSgdUnweightedExactKernelUnique kernel;
-        if (tiling_data.useOptimize) {
-            kernel.Compute(args);
-            kernel.SgdScheduler();
-        } else {
-            kernel.Compute(args);
-        }
     }
 }

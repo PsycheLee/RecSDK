@@ -13,10 +13,8 @@ from fbgemm_gpu.split_embedding_codegen_lookup_invokers.lookup_adagrad import (
     Momentum,
 )
 
-
 from hybrid_torchrec.hybrid_lookup_invoke.hybrid_lookup_args import HybridCommonArgs, HybridCommonArgsAggregation
 from hybrid_torchrec import IS_TORCH_REC_120
-
 
 
 def check_unique_valid(common_args: HybridCommonArgs):
@@ -111,6 +109,7 @@ def invoke(
         total_D=common_args.total_D,
         max_D=common_args.max_D,
         hash_size_cumsum=common_args.hash_size_cumsum,
+        rows_per_table=common_args.rows_per_table,
         total_hash_size_bits=common_args.total_hash_size_bits,
         indices=indices,
         offsets=common_args.offsets,

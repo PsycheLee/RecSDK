@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -76,7 +76,8 @@ class QKVShapeInfo:
     float_type: torch.dtype
     int_type: torch.dtype
     batch_size: int
-    num_heads: int
+    num_heads_q: int
+    num_heads_k: int
     attention_dim: int
     max_seq_len: int
     min_seq_len: int = 1
@@ -85,8 +86,6 @@ class QKVShapeInfo:
 @dataclasses.dataclass
 class MaskGenInfo:
     mask_type: int | MaskType
-    target_group_size: int
     max_num_context: int
     max_num_target: int
-    min_num_context: int = 0
-    min_num_target: int = 0
+    target_group_size: int

@@ -62,7 +62,7 @@
 | beta1                       | 属性 | float32 | NA | NA                       | 衰减率，通常为0.9                                        |
 | beta2                       | 属性 | float32 | NA | NA                       | 衰减率，通常为0.999                                      |
 | iter                        | 属性 | float32 | NA | NA                       | 迭代次数用于adam优化器                                     |
-| use_optimize                | 属性 | bool    | NA | true or false            | 是否更新参数，默认true                                     |
+| use_optimize                | 属性 | bool    | NA | true or false            | 是否更新参数,默认true                                     |
 | out                         | 输出 | float32 | [len(unique_id), maxD] | NA                       | 查表索引的梯度累加和                                        |
 | momentum1_dev_out           | 输出 | float32 | [total_table_size] | NA                       | 更新后的一阶动量                                          |
 | momentum2_dev_out           | 输出 | float32 | [total_table_size] | NA                       | 更新后的二阶动量                                          |

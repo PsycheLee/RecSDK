@@ -150,8 +150,8 @@ public:
             .Follow("q", FollowType::DTYPE)
             .FormatList({ge::FORMAT_ND});
         this->Attr("mask_type").Int();
-        this->Attr("max_seq_q").Int();
-        this->Attr("max_seq_k").Int();
+        this->Attr("max_seqlen_q").Int();
+        this->Attr("max_seqlen_k").Int();
         this->Attr("silu_scale").Float();
         this->Attr("layout").AttrType(OPTIONAL).String("normal");
         this->Attr("target_group_size").AttrType(OPTIONAL).Int(0);
@@ -172,6 +172,7 @@ public:
         this->AICore().AddConfig("ascend310p", aicore_config);
         this->AICore().AddConfig("ascend910b", aicore_config);
         this->AICore().AddConfig("ascend910_93", aicore_config);
+        this->AICore().AddConfig("ascend910_95", aicore_config);
     }
 };
 
