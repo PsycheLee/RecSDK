@@ -38,5 +38,5 @@ class DynamicEmbParameterConstraints(ParameterConstraints):
         Common choices include "uniform", "normal", etc. Defaults to "uniform".
     """
 
-    use_dynamicemb: Optional[bool] = False
+    use_dynamicemb: Optional[bool] = True
     dynamicemb_options: Optional[DynamicEmbTableOptions] = field(default_factory=DynamicEmbTableOptions)

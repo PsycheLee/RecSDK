@@ -123,6 +123,13 @@ def get_planner(eb_configs, use_dynamic_emb: bool = True):
             topology=topology,
             constraints=dict_const,
         )
+        sharding_options = enumerator.enumerate(ec, [eb_sharder])
+        for i, sharding_option in enumerate(sharding_options):
+            print(f"======== sharding_option.sharding_type: {sharding_option.sharding_type}")
+            print(f"======== [shard.size for shard in sharding_option.shards]: "
+                  f"{[shard.size for shard in sharding_option.shards]}")
+            print(f"======== [shard.offset for shard in sharding_option.shards]: "
+                  f"{[shard.offset for shard in sharding_option.shards]}")
     else:
         enumerator = EmbeddingEnumerator(
             topology=topology,

@@ -156,7 +156,7 @@ class TestDynamicEmbeddingShardingPlanner:
             return 2
 
         monkeypatch.setattr(
-            "training.torch_rec_v2.dynamic_emb.distributed.planner.planners.dist.get_world_size", _mock_get_world_size
+            "dynamic_emb.distributed.planner.planners.dist.get_world_size", _mock_get_world_size
         )
 
         expected_ranks = [0, 1, 0, 1]

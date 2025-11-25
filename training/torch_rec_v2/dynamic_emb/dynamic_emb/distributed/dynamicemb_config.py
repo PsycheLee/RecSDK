@@ -222,7 +222,7 @@ class _ContextOptions:
 
     """
 
-    # Fixed:
+    # Fixed.
     score_type: torch.dtype = torch.int32
 
     # Inferred from the context.
@@ -235,7 +235,7 @@ class _ContextOptions:
     device_id: Optional[int] = None
     optimizer_type: OptimizerType = OptimizerType.Null
 
-    # Will be removed in the future, please ignore them
+    # Will be removed in the future, please ignore them.
     block_size: int = 128
     io_block_size: int = 1024
     io_by_cpu: bool = False  # use cpu to deal with the value copy.
