@@ -55,13 +55,14 @@ SIM (Search-based User Interest Model) 是一种用于处理用户长期行为�
 ### 4.1 模型初始化
 ```python
 model = SIMModel(
-    item_embedding_dim=64,      # 物品嵌入维度
-    user_feature_dim=32,        # 用户特征维度
-    hidden_dim=128,             # 隐藏层维度
-    num_heads=8,                # 注意力头数
-    dropout=0.1,                # dropout比率
-    search_type='hard',         # 搜索类型 ('hard' 或 'soft')
-    num_categories=100          # 类别数量（硬搜索需要）
+    item_embedding_dim=64,       # 物品嵌入维度
+    user_feature_dim=32,         # 用户特征维度
+    hidden_dim=128,              # 隐藏层维度
+    num_heads=8,                 # 注意力头数
+    dropout=0.1,                 # dropout比率
+    max_candidate_behaviors=100, # 最大候选行为数量
+    search_type='hard',          # 搜索类型 ('hard' 或 'soft')
+    num_categories=100           # 类别数量（硬搜索需要）
 )
 ```
 
