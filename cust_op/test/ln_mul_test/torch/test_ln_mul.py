@@ -62,7 +62,7 @@ def get_op(x: torch.Tensor, u: torch.Tensor, gamma: torch.Tensor, beta: torch.Te
 
 
 # 4. pytest 测试用例
-@pytest.mark.parametrize("dtype", [torch.float32])
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float16])
 @pytest.mark.parametrize("a,r", [(4, 4), (1, 128), (7, 256), (32, 576), (128, 1024), (43, 100), (16, 1)])
 def test_ln_mul(dtype, a, r):
     torch.npu.set_device(0)
