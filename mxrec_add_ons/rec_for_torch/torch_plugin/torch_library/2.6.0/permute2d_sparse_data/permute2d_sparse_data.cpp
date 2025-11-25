@@ -73,11 +73,11 @@ TORCH_LIBRARY(mxrec, m)
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
 {
     m.impl("permute_2D_sparse_data", &permute2d_sparse_data_impl_npu);
-    m.impl("permute_sparse_data", &permute2d_sparse_data_impl_npu);    
+    m.impl("permute_sparse_data", &permute2d_sparse_data_impl_npu);
 }
 
 TORCH_LIBRARY_IMPL(fbgemm, PrivateUse1, m)
 {
     m.impl("permute_2D_sparse_data", &permute2d_sparse_data_impl_npu);
-    m.impl("permute_sparse_data", &permute2d_sparse_data_impl_npu);    
+    m.impl("permute_sparse_data", &permute2d_sparse_data_impl_npu);
 }
