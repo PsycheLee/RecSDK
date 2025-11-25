@@ -54,12 +54,12 @@ def get_result(tensors: dict, device: str = 'cpu', is_mxrec: bool = False, d2: b
 
     if is_mxrec:
         if d2:
-            results = torch.ops.mxrec.permute_2D_sparse_data_d2(**tensors)
+            results = torch.ops.mxrec.permute_2D_sparse_data(**tensors)
         else:
             results = torch.ops.mxrec.permute_sparse_data(**tensors)
     else:
         if d2:
-            results = torch.ops.fbgemm.permute_2D_sparse_data_d2(**tensors)
+            results = torch.ops.fbgemm.permute_2D_sparse_data(**tensors)
         else:
             results = torch.ops.fbgemm.permute_sparse_data(**tensors)
     return [x.cpu() if isinstance(x, torch.Tensor) else x for x in results]
