@@ -27,9 +27,13 @@ at::Tensor device_timestamp_npu()
 {
     // 创建输出张量
     at::Tensor output = at::empty({}, at::TensorOptions().dtype(at::kLong).device(at::kPrivateUse1));
+    // 创建输入张量
+    at::Tensor dummyInput = at::empty({}, at::TensorOptions().dtype(at::kLong).device(at::kPrivateUse1));
+    // 填充输入张量
+    dummyInput.fill_(0);
     
     // 调用底层算子
-    EXEC_NPU_CMD(aclnnDeviceTimestamp, output);
+    EXEC_NPU_CMD(aclnnDeviceTimestamp, dummyInput, output);
     
     return output;
 }
