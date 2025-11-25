@@ -86,7 +86,8 @@ export INDUCTOR_FLAG=1   #开启Inductor模式
 
 ### 4.4 运行命令
 ```
-python SIM_train.py
+python SIM_demo.py  #运行demo
+python SIM_train.py #完整运行
 ```
 
 ## 5. 特性
