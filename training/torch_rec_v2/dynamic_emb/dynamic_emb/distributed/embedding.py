@@ -31,7 +31,6 @@ from torchrec.distributed.embedding_sharding import (
     KJTListSplitsAwaitable,
 )
 from torchrec.distributed.embedding_types import (
-    EmbeddingComputeKernel,
     KJTList,
     ShardingType,
 )
@@ -45,11 +44,8 @@ from torchrec.modules.embedding_modules import EmbeddingCollection
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 from torchrec.distributed.sharding.sequence_sharding import SequenceShardingContext
 
-from dynamic_emb.distributed.dynamicemb_config import DynamicEmbKernel
-from dynamic_emb.distributed.sharding.rw_sharding import (
-    RwSequenceDynamicEmbeddingSharding,
-)
 from dynamic_emb.distributed.dynamicemb_config import DynamicEmbScoreStrategy
+from dynamic_emb.distributed.sharding.rw_sequence_sharding import RwSequenceDynamicEmbeddingSharding
 from dynamic_emb.distributed.planner.planners import DynamicEmbParameterSharding
 
 
@@ -73,8 +69,8 @@ class DynamicEmbeddingCollectionSharder(EmbeddingCollectionSharder):
         device: Optional[torch.device] = None,
         module_fqn: Optional[str] = None,
     ) -> ShardedEmbeddingCollection:
-        # Extract global score_strategy from params (only once, as it's a global configuration)
-        # Strategy is expected to be consistent across all tables
+        # Extract global score_strategy from params (only once, as it's a global configuration).
+        # Strategy is expected to be consistent across all tables.
         global_score_strategy = None
         if global_score_strategy is None:
             for param_name, param_sharding in params.items():
@@ -86,7 +82,7 @@ class DynamicEmbeddingCollectionSharder(EmbeddingCollectionSharder):
                     global_score_strategy = param_sharding.dynamicemb_options.score_strategy
                     break
 
-        # Pass score_strategy directly as a parameter to ShardedDynamicEmbeddingCollection
+        # Pass score_strategy directly as a parameter to ShardedDynamicEmbeddingCollection.
         return ShardedDynamicEmbeddingCollection(
             module,
             params,
@@ -115,11 +111,9 @@ class DynamicEmbeddingCollectionContext(EmbeddingCollectionContext):
 
 
 class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
-    supported_compute_kernels: List[str] = [kernel.value for kernel in EmbeddingComputeKernel] + [DynamicEmbKernel]
-
     def __init__(self, *args, score_strategy: Optional[DynamicEmbScoreStrategy] = None, **kwargs):
         super().__init__(*args, **kwargs)
-        # Store the global score strategy
+        # Store the global score strategy.
         self._score_strategy = score_strategy
         self._is_lfu_enabled = (score_strategy == DynamicEmbScoreStrategy.LFU) if score_strategy else False
 
@@ -133,10 +127,10 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
         qcomm_codecs_registry: Optional[Dict[str, QuantizedCommCodecs]] = None,
     ) -> EmbeddingSharding[SequenceShardingContext, KeyedJaggedTensor, torch.Tensor, torch.Tensor]:
         """
-        override this function to provide customized EmbeddingSharding
+        override this function to provide customized EmbeddingSharding.
         """
         if sharding_type != ShardingType.ROW_WISE.value:
-            raise NotImplementedError("Currently only supports Row Wide sharding.")
+            raise NotImplementedError("Currently only supports row wise sharding.")
 
         return RwSequenceDynamicEmbeddingSharding(
             sharding_infos=sharding_infos,

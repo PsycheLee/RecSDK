@@ -32,11 +32,11 @@ class DynamicEmbParameterConstraints(ParameterConstraints):
     Attributes
     ----------
     use_dynamicemb : Optional[bool]
-        A flag indicating whether to use DynamicEmb storage. Defaults to False.
+        A flag indicating whether to use DynamicEmb storage. Defaults to True.
     dynamicemb_options : Optional[DynamicEmbTableOptions]
         Including HKV Configs and Initializer Args. The initialization method for the parameters.
         Common choices include "uniform", "normal", etc. Defaults to "uniform".
     """
 
-    use_dynamicemb: Optional[bool] = False
+    use_dynamicemb: Optional[bool] = True
     dynamicemb_options: Optional[DynamicEmbTableOptions] = field(default_factory=DynamicEmbTableOptions)

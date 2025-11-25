@@ -21,7 +21,7 @@ import torch
 
 # 加载算子库
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
-from dynamic_emb_extensions import(
+from dynamic_emb_extensions import (
     InitializerArgs,
     DynamicEmbTable,
     DynamicEmbDataType,
@@ -30,13 +30,33 @@ from dynamic_emb_extensions import(
     OptimizerType,
 )
 from torch.ops import mxrec
+from dynamic_emb.distributed.dynamicemb_config import (
+    DynamicEmbInitializerMode,
+    DynamicEmbInitializerArgs,
+    DynamicEmbCheckMode,
+    DynamicEmbTableOptions,
+)
+from dynamic_emb.distributed.embedding import DynamicEmbeddingCollectionSharder
+from dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
+from dynamic_emb.distributed.planner.planners import DynamicEmbeddingShardingPlanner
+from dynamic_emb.distributed.planner.enumerators import DynamicEmbeddingEnumerator
 
+
+# Finally, uniformly check the external interfaces.
 __all__ = [
     InitializerArgs,
-    DynamicEmbTable, 
+    DynamicEmbTable,
     DynamicEmbDataType,
     EvictStrategy,
     SafeCheckMode,
     OptimizerType,
     mxrec.device_timestamp,
+    DynamicEmbInitializerMode,
+    DynamicEmbInitializerArgs,
+    DynamicEmbCheckMode,
+    DynamicEmbTableOptions,
+    DynamicEmbeddingCollectionSharder,
+    DynamicEmbParameterConstraints,
+    DynamicEmbeddingShardingPlanner,
+    DynamicEmbeddingEnumerator,
 ]
