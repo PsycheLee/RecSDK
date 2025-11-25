@@ -248,6 +248,7 @@ class SIMModel(nn.Module):
         hidden_dim (int, optional): 隐层维度，默认128
         num_heads (int, optional): 多头注意力头数，默认8
         dropout (float, optional): dropout概率，默认0.1
+        max_candidate_behaviors(int, optional): 最大候选行为数量，默认为100
         search_type (str, optional): 搜索类型，可选"soft"或"hard"，默认"hard"
         num_categories (int, optional): 物品类别数量，仅在硬搜索时使用
     """
