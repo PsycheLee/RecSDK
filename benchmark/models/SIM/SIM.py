@@ -248,7 +248,6 @@ class SIMModel(nn.Module):
         hidden_dim (int, optional): 隐层维度，默认128
         num_heads (int, optional): 多头注意力头数，默认8
         dropout (float, optional): dropout概率，默认0.1
-        max_candidate_behaviors(int, optional): 最大候选行为数量，默认为100
         search_type (str, optional): 搜索类型，可选"soft"或"hard"，默认"hard"
         num_categories (int, optional): 物品类别数量，仅在硬搜索时使用
     """
@@ -258,7 +257,6 @@ class SIMModel(nn.Module):
                 hidden_dim=128,
                 num_heads=8,
                 dropout=0.1,
-                max_candidate_behaviors=100,
                 search_type="hard",
                 num_categories=None):
         super().__init__()
@@ -319,11 +317,11 @@ class SIMModel(nn.Module):
                 target_item_emb,
                 behavior_categories,
                 target_category,
-                k=min(max_candidate_behaviors, seq_len),
+                k=min(100, seq_len), #最大候选行为数量，默认为100
             )
         else:
             sub_behavior_seq, indices, scores = self.gsu(
-                user_behavior_seq, target_item_emb, k=min(max_candidate_behaviors, seq_len)
+                user_behavior_seq, target_item_emb,k=min(100, seq_len) #最大候选行为数量，默认为100
             )
 
         if time_intervals is None:
