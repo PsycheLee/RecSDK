@@ -11,5 +11,5 @@
         "python",
         "SIM_train.py"
     ],
-    "extra_cmd": []
+    "extra_cmd": ["sed -i '155s/num_epochs = 10/num_epochs = 1/' models/SIM/SIM_train.py"]
 }
