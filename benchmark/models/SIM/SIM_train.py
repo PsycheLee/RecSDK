@@ -154,7 +154,7 @@ def main():
     criterion = SIMLoss(search_type='hard')
     
     # 训练参数
-    num_epochs = 10
+    num_epochs = 1
     
     print("开始训练...")
     for epoch in range(1, num_epochs + 1):
