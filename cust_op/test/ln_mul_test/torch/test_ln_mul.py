@@ -56,8 +56,7 @@ def get_op(x: torch.Tensor, u: torch.Tensor, gamma: torch.Tensor, beta: torch.Te
     y, mean, rstd = torch.ops.mxrec.ln_mul(x, u, gamma, beta)
     # DEBUG打印前几个值
     print(f"\n[DEBUG] a={x.shape[0]}, r={x.shape[1]}")
-    print(f"mean[0:3] = {mean.flatten()[:3].cpu().numpy()}")
-    print(f"rstd[0:3] = {rstd.flatten()[:3].cpu().numpy()}")
+    print(f"y[0:3] = {mean.flatten()[:3].cpu().numpy()}")
     return y.cpu().numpy(), mean.cpu().numpy(), rstd.cpu().numpy()
 
 
