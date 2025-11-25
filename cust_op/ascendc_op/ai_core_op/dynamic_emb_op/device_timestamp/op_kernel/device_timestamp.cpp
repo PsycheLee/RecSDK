@@ -15,7 +15,7 @@ See the License for the specific language governing permissions and
 
 #include "kernel_operator.h"
 
-extern "C" __global__ __aicore__ void device_timestamp(GM_ADDR output, GM_ADDR workspace, GM_ADDR tiling)
+extern "C" __global__ __aicore__ void device_timestamp(GM_ADDR dummyInput, GM_ADDR output, GM_ADDR workspace, GM_ADDR tiling)
 {
     // 获取当前系统cycle数
     int64_t systemCycle = AscendC::GetSystemCycle();
