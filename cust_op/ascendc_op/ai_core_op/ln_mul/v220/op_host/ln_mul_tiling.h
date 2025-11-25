@@ -34,6 +34,7 @@ TILING_DATA_FIELD_DEF(uint32_t, loopCountFormer);  // 前核完整迭代次数
 TILING_DATA_FIELD_DEF(uint32_t, formerRowLeft);    // 前核剩余行数
 TILING_DATA_FIELD_DEF(uint32_t, loopCountTail);    // 尾核完整迭代次数
 TILING_DATA_FIELD_DEF(uint32_t, tailRowLeft);      // 尾核剩余行数
+TILING_DATA_FIELD_DEF(uint32_t, inputTypeSize);    // 输入数据类型占用字节数：float-4，half-2
 END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(LnMul, LnMulTilingData)

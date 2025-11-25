@@ -36,12 +36,14 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     ascendPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubCanUsed);
     ubCanUsed = ubCanUsed - RESERVER_UB_SIZE;
 
-    // 输入shape
+    // 输入shape, type
     const gert::StorageShape *x1_shape = context->GetInputShape(0);
     const gert::Shape shape = x1_shape->GetStorageShape();
     auto aLength = shape[0];  // A
     auto rLength = shape[1];  // R
     auto rLengthWithPadding = ((rLength * sizeof(float) + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE / sizeof(float);  // rLengthWithPadding 32位对齐
+    ge::DataType inputType = context->GetInputDesc(0)->GetDataType();
+    auto inputTypeSize = ge::GetSizeByDataType(inputType);
 
     // 计算一行结果需要的字节数，x(R) + gamma(R) + beta(R) + tmp(R) + mean(1) + rstd(1) + u(R) + output(R)
     auto perRowMemory = (rLengthWithPadding * 6 + 2) * sizeof(float);
@@ -75,6 +77,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context)
     tiling.set_formerRowLeft(formerRowLeft);
     tiling.set_loopCountTail(loopCountTail);
     tiling.set_tailRowLeft(tailRowLeft);
+    tiling.set_inputTypeSize(inputTypeSize);
 
     context->SetBlockDim(coreNum);
     context->SetTilingKey(1);
@@ -103,37 +106,37 @@ public:
     {
         this->Input("inputXGm")
             .ParamType(REQUIRED)
-            .DataType({ ge::DT_FLOAT })
+            .DataType({ ge::DT_FLOAT, ge::DT_FLOAT16 })
             .Format({ ge::FORMAT_ND })
             .UnknownShapeFormat({ ge::FORMAT_ND });
         this->Input("inputUGm")
             .ParamType(REQUIRED)
-            .DataType({ ge::DT_FLOAT })
+            .DataType({ ge::DT_FLOAT, ge::DT_FLOAT16 })
             .Format({ ge::FORMAT_ND })
             .UnknownShapeFormat({ ge::FORMAT_ND });
         this->Input("gammaGm")
             .ParamType(REQUIRED)
-            .DataType({ ge::DT_FLOAT })
+            .DataType({ ge::DT_FLOAT, ge::DT_FLOAT16 })
             .Format({ ge::FORMAT_ND })
             .UnknownShapeFormat({ ge::FORMAT_ND });
         this->Input("betaGm")
             .ParamType(REQUIRED)
-            .DataType({ ge::DT_FLOAT })
+            .DataType({ ge::DT_FLOAT, ge::DT_FLOAT16 })
             .Format({ ge::FORMAT_ND })
             .UnknownShapeFormat({ ge::FORMAT_ND });
         this->Output("outputGm")
             .ParamType(REQUIRED)
-            .DataType({ ge::DT_FLOAT })
+            .DataType({ ge::DT_FLOAT, ge::DT_FLOAT16 })
             .Format({ ge::FORMAT_ND })
             .UnknownShapeFormat({ ge::FORMAT_ND });
         this->Output("outputMeanGm")
             .ParamType(REQUIRED)
-            .DataType({ ge::DT_FLOAT })
+            .DataType({ ge::DT_FLOAT, ge::DT_FLOAT16 })
             .Format({ ge::FORMAT_ND })
             .UnknownShapeFormat({ ge::FORMAT_ND });
         this->Output("outputRstdGm")
             .ParamType(REQUIRED)
-            .DataType({ ge::DT_FLOAT })
+            .DataType({ ge::DT_FLOAT, ge::DT_FLOAT16 })
             .Format({ ge::FORMAT_ND })
             .UnknownShapeFormat({ ge::FORMAT_ND });
 

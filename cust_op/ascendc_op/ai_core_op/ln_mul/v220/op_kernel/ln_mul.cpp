@@ -24,8 +24,14 @@ extern "C" __global__ __aicore__ void ln_mul(GM_ADDR inputXGm, GM_ADDR inputUGm,
     GET_TILING_DATA(tilingData, tiling);
     LnMulKernel::LnMulTilingData lnMulTiling = *reinterpret_cast<LnMulKernel::LnMulTilingData*>(&tilingData);
     if (TILING_KEY_IS(1)) {
-        LnMulKernel::KernelLayernorm<false> op;
-        op.Init(inputXGm, inputUGm, gammaGm, betaGm, outputGm, outputMeanGm, outputRstdGm, lnMulTiling);
-        op.Process();
+        if (lnMulTiling.inputTypeSize == 4) {
+            LnMulKernel::KernelLayernorm<float, false> op;
+            op.Init(inputXGm, inputUGm, gammaGm, betaGm, outputGm, outputMeanGm, outputRstdGm, lnMulTiling);
+            op.Process();
+        } else {
+            LnMulKernel::KernelLayernorm<uint16_t, false> op;
+            op.Init(inputXGm, inputUGm, gammaGm, betaGm, outputGm, outputMeanGm, outputRstdGm, lnMulTiling);
+            op.Process();
+        }
     }
 }

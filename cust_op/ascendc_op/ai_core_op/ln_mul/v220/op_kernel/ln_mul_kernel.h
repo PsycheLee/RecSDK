@@ -35,9 +35,10 @@ struct LnMulTilingData {
     uint32_t formerRowLeft;    // 前核剩余行数
     uint32_t loopCountTail;    // 尾核完整迭代次数
     uint32_t tailRowLeft;      // 尾核剩余行数
+    uint32_t inputTypeSize;    // 输入数据类型占用字节数：float-4，half-2
 };
 
-template <bool isReuseSource = false> class KernelLayernorm {
+template <typename T, bool isReuseSource = false> class KernelLayernorm {
 public:
     __aicore__ inline KernelLayernorm() {}
     __aicore__ inline void Init(GM_ADDR inputXGm, GM_ADDR inputUGm, GM_ADDR gammGm, GM_ADDR betaGm, GM_ADDR outputGm,
@@ -69,23 +70,23 @@ public:
         this->arLength = perCoreComputeRows * rLengthWithPadding;
         this->para_ = {perCoreComputeRows, rLength, rLengthWithPadding};
 
-        inputXGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(inputXGm), aLength * rLength);
-        inputUGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(inputUGm), aLength * rLength);
-        gammGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gammGm), rLength);
-        betaGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(betaGm), rLength);
+        inputXGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(inputXGm), aLength * rLength);
+        inputUGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(inputUGm), aLength * rLength);
+        gammGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(gammGm), rLength);
+        betaGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(betaGm), rLength);
 
-        outputGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputGm), aLength * rLength);
-        outputMeanGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputMeanGm), aLength);
-        outputRstdGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputRstdGm), aLength);
+        outputGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(outputGm), aLength * rLength);
+        outputMeanGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(outputMeanGm), aLength);
+        outputRstdGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(outputRstdGm), aLength);
 
-        pipe.InitBuffer(inQueueX, 1, sizeof(float) * arLength);
-        pipe.InitBuffer(inQueueU, 1, sizeof(float) * arLength);
-        pipe.InitBuffer(inQueueGamma, 1, sizeof(float) * rLengthWithPadding);
-        pipe.InitBuffer(inQueueBeta, 1, sizeof(float) * rLengthWithPadding);
-        pipe.InitBuffer(outQueue, 1, sizeof(float) * arLength);
-        pipe.InitBuffer(outQueueMean, 1, sizeof(float) * perCoreComputeRows);
-        pipe.InitBuffer(outQueueRstd, 1, sizeof(float) * perCoreComputeRows);
-        pipe.InitBuffer(tmpQueue, 1, sizeof(float) * arLength);
+        pipe.InitBuffer(inQueueX, 1, sizeof(T) * arLength);
+        pipe.InitBuffer(inQueueU, 1, sizeof(T) * arLength);
+        pipe.InitBuffer(inQueueGamma, 1, sizeof(T) * rLengthWithPadding);
+        pipe.InitBuffer(inQueueBeta, 1, sizeof(T) * rLengthWithPadding);
+        pipe.InitBuffer(outQueue, 1, sizeof(T) * arLength);
+        pipe.InitBuffer(outQueueMean, 1, sizeof(T) * perCoreComputeRows);
+        pipe.InitBuffer(outQueueRstd, 1, sizeof(T) * perCoreComputeRows);
+        pipe.InitBuffer(tmpQueue, 1, sizeof(T) * arLength);
     }
     __aicore__ inline void Process()
     {
@@ -181,15 +182,11 @@ private:
         uint32_t offsetInCore = iterIdx * rowCount * rLength;
         uint32_t copyLen = rowCount * rLength;
 
-        AscendC::LocalTensor<float> inputXLocal = inQueueX.AllocTensor<float>();
-        AscendC::LocalTensor<float> inputULocal = inQueueU.AllocTensor<float>();
-        AscendC::LocalTensor<float> gammaLocal = inQueueGamma.AllocTensor<float>();
-        AscendC::LocalTensor<float> betaLocal = inQueueBeta.AllocTensor<float>();
+        AscendC::LocalTensor<T> inputXLocal = inQueueX.AllocTensor<T>();
+        AscendC::LocalTensor<T> inputULocal = inQueueU.AllocTensor<T>();
+        AscendC::LocalTensor<T> gammaLocal = inQueueGamma.AllocTensor<T>();
+        AscendC::LocalTensor<T> betaLocal = inQueueBeta.AllocTensor<T>();
 
-        //        AscendC::DataCopy(inputXLocal, inputXGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
-        //        AscendC::DataCopy(inputULocal, inputUGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
-        //        AscendC::DataCopy(gammaLocal, gammGlobal, rLength);
-        //        AscendC::DataCopy(betaLocal, betaGlobal, rLength);
         if (rLength == rLengthWithPadding) {
             CpGm2Local(inputXLocal, inputXGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
             CpGm2Local(inputULocal, inputUGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
@@ -199,8 +196,6 @@ private:
                 CpGm2Local(inputULocal[i * rLengthWithPadding], inputUGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength + i * rLength], rLength);
             }
         }
-        //        CpGm2Local(inputXLocal, inputXGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
-        //        CpGm2Local(inputULocal, inputUGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
         CpGm2Local(gammaLocal, gammGlobal, rLength);
         CpGm2Local(betaLocal, betaGlobal, rLength);
 
@@ -211,29 +206,29 @@ private:
     }
     __aicore__ inline void Compute(uint32_t iterIdx, uint32_t rowCount)
     {
-        AscendC::LocalTensor<float> inputXLocal = inQueueX.DeQue<float>();
-        AscendC::LocalTensor<float> inputULocal = inQueueU.DeQue<float>();
-        AscendC::LocalTensor<float> gammaLocal = inQueueGamma.DeQue<float>();
-        AscendC::LocalTensor<float> betaLocal = inQueueBeta.DeQue<float>();
+        AscendC::LocalTensor<T> inputXLocal = inQueueX.DeQue<T>();
+        AscendC::LocalTensor<T> inputULocal = inQueueU.DeQue<T>();
+        AscendC::LocalTensor<T> gammaLocal = inQueueGamma.DeQue<T>();
+        AscendC::LocalTensor<T> betaLocal = inQueueBeta.DeQue<T>();
 
-        AscendC::LocalTensor<float> outputLocal = outQueue.AllocTensor<float>();
-        AscendC::LocalTensor<float> meanLocal = outQueueMean.AllocTensor<float>();
-        AscendC::LocalTensor<float> rstdLocal = outQueueRstd.AllocTensor<float>();
-        AscendC::LocalTensor<float> layernormTemp = tmpQueue.AllocTensor<float>();
+        AscendC::LocalTensor<T> outputLocal = outQueue.AllocTensor<T>();
+        AscendC::LocalTensor<T> meanLocal = outQueueMean.AllocTensor<T>();
+        AscendC::LocalTensor<T> rstdLocal = outQueueRstd.AllocTensor<T>();
+        AscendC::LocalTensor<T> layernormTemp = tmpQueue.AllocTensor<T>();
 
         static constexpr AscendC::LayerNormConfig config{
             .isNoBeta = true,   // true-计算时忽略公式中与beta相关的计算
             .isNoGamma = true,  // true-计算时忽略公式中与gamma相关的计算
             .isOnlyOutput = false
         };
-        AscendC::LayerNorm<float, float, isReuseSource, config>(layernormTemp, meanLocal, rstdLocal, inputXLocal,
+        AscendC::LayerNorm<T, T, isReuseSource, config>(layernormTemp, meanLocal, rstdLocal, inputXLocal,
                                                                 gammaLocal, betaLocal, (float)epsilon, para_, tiling_);
 
-        AscendC::Mul<float>(outputLocal, layernormTemp, inputULocal, arLength);
+        AscendC::Mul<T>(outputLocal, layernormTemp, inputULocal, arLength);
 
-        outQueue.EnQue<float>(outputLocal);
-        outQueueMean.EnQue<float>(meanLocal);
-        outQueueRstd.EnQue<float>(rstdLocal);
+        outQueue.EnQue<T>(outputLocal);
+        outQueueMean.EnQue<T>(meanLocal);
+        outQueueRstd.EnQue<T>(rstdLocal);
 
         inQueueX.FreeTensor(inputXLocal);
         inQueueU.FreeTensor(inputULocal);
@@ -247,13 +242,10 @@ private:
         uint32_t offsetInCore = startRow * rLength + iterIdx * perCoreComputeRows * rLength;
         uint32_t copyLen = rowCount * rLength;
 
-        AscendC::LocalTensor<float> outputLocal = outQueue.DeQue<float>();
-        AscendC::LocalTensor<float> meanLocal = outQueueMean.DeQue<float>();
-        AscendC::LocalTensor<float> rstdLocal = outQueueRstd.DeQue<float>();
+        AscendC::LocalTensor<T> outputLocal = outQueue.DeQue<T>();
+        AscendC::LocalTensor<T> meanLocal = outQueueMean.DeQue<T>();
+        AscendC::LocalTensor<T> rstdLocal = outQueueRstd.DeQue<T>();
 
-        //        AscendC::DataCopy(outputGlobal[offsetInCore], outputLocal, copyLen);
-        //        AscendC::DataCopy(outputMeanGlobal[startRow + iterIdx * perCoreComputeRows], meanLocal, rowCount);
-        //        AscendC::DataCopy(outputRstdGlobal[startRow + iterIdx * perCoreComputeRows], rstdLocal, rowCount);
         if (rLength == rLengthWithPadding) {
             CpLocal2Gm(outputGlobal[offsetInCore], outputLocal, copyLen);
         } else {
@@ -261,7 +253,6 @@ private:
                 CpLocal2Gm(outputGlobal[offsetInCore + i * rLength], outputLocal[i * rLengthWithPadding], rLength);
             }
         }
-        // CpLocal2Gm(outputGlobal[offsetInCore], outputLocal, copyLen);
         CpLocal2Gm(outputMeanGlobal[startRow + iterIdx * perCoreComputeRows], meanLocal, rowCount);
         CpLocal2Gm(outputRstdGlobal[startRow + iterIdx * perCoreComputeRows], rstdLocal, rowCount);
 
@@ -271,13 +262,13 @@ private:
     }
 
 private:
-    AscendC::GlobalTensor<float> inputXGlobal;
-    AscendC::GlobalTensor<float> inputUGlobal;
-    AscendC::GlobalTensor<float> gammGlobal;
-    AscendC::GlobalTensor<float> betaGlobal;
-    AscendC::GlobalTensor<float> outputGlobal;
-    AscendC::GlobalTensor<float> outputMeanGlobal;
-    AscendC::GlobalTensor<float> outputRstdGlobal;
+    AscendC::GlobalTensor<T> inputXGlobal;
+    AscendC::GlobalTensor<T> inputUGlobal;
+    AscendC::GlobalTensor<T> gammGlobal;
+    AscendC::GlobalTensor<T> betaGlobal;
+    AscendC::GlobalTensor<T> outputGlobal;
+    AscendC::GlobalTensor<T> outputMeanGlobal;
+    AscendC::GlobalTensor<T> outputRstdGlobal;
 
     AscendC::TPipe pipe;
     AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueX;
