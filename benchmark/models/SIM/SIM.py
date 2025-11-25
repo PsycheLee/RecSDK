@@ -3,9 +3,20 @@ import torch_npu
 import torch.nn as nn
 import torch.nn.functional as F
 import numpy as np
+
 torch_npu.npu.matmul.allow_hf32=True
 
 class GeneralSearchUnit(nn.Module):
+    """
+    通用搜索单元，用于从用户行为序列中检索与目标物品相关的子序列
+    支持软搜索（soft）和硬搜索（hard）两种模式
+
+    Args:
+        item_embedding_dim (int): 物品嵌入维度
+        hidden_dim (int, optional): 隐层维度，默认128
+        search_type (str, optional): 搜索类型，可选"soft"或"hard"，默认"hard"
+        num_categories (int, optional): 物品类别数量，仅在硬搜索时使用
+    """
     def __init__(self, item_embedding_dim, hidden_dim=128, search_type="hard", num_categories=None):
         super().__init__()
         self.search_type = search_type
@@ -23,21 +34,54 @@ class GeneralSearchUnit(nn.Module):
             self.num_categories = num_categories
 
     def forward(self, user_behavior_seq, target_item, behavior_categories=None, target_category=None, k=100):
+        """
+        前向传播方法
+
+        Args:
+            user_behavior_seq (Tensor): 用户行为序列，形状为[batch_size, seq_len, embedding_dim]
+            target_item (Tensor): 目标物品嵌入，形状为[batch_size, embedding_dim]
+            behavior_categories (Tensor, optional): 用户行为类别，仅在硬搜索时使用
+            target_category (Tensor, optional): 目标物品类别，仅在硬搜索时使用
+            k (int, optional): 返回的top-k数量，默认100
+
+        Returns:
+            tuple: 包含三个元素的元组，分别为
+                - top_k_behavior (Tensor): top-k行为序列
+                - top_k_indices (Tensor): top-k行为索引
+                - top_k_scores (Tensor): top-k行为得分
+        """
         if self.search_type == "soft":
             return self._soft_search(user_behavior_seq, target_item, k)
         elif self.search_type == "hard":
             return self._hard_search(user_behavior_seq, behavior_categories, target_category, k)
 
     def _soft_search(self, user_behavior_seq, target_item, k):
+        """
+        软搜索方法，通过计算相似度得分来选择top-k行为
+
+        Args:
+            user_behavior_seq (Tensor): 用户行为序列
+            target_item (Tensor): 目标物品嵌入
+            k (int): 返回的top-k数量
+
+        Returns:
+            tuple: 包含三个元素的元组，分别为
+                - top_k_behavior (Tensor): top-k行为序列
+                - top_k_indices (Tensor): top-k行为索引
+                - top_k_scores (Tensor): top-k行为得分
+        """
         batch_size, seq_len, embedding_dim = user_behavior_seq.size()
 
         behavior_transformed = self.W_b(user_behavior_seq)
         target_transformed = self.W_a(target_item).unsqueeze(1)
 
+        # 防止除零的微小数值
+        EPSILON = 1e-8
+
         # 计算余弦相似度
         behavior_norm = torch.norm(behavior_transformed, p=2, dim=-1, keepdim=True)
         target_norm = torch.norm(target_transformed, p=2, dim=-1, keepdim=True)
-        similarity = torch.sum(behavior_transformed * target_transformed, dim=-1) / (behavior_norm * target_norm + 1e-8)
+        similarity = torch.sum(behavior_transformed * target_transformed, dim=-1) / (behavior_norm * target_norm + EPSILON)
 
         relevance_scores = self.mlp(similarity.unsqueeze(-1)).squeeze(-1)
 
@@ -49,6 +93,21 @@ class GeneralSearchUnit(nn.Module):
         return top_k_behavior, top_k_indices, top_k_scores
 
     def _hard_search(self, user_behavior_seq, behavior_categories, target_category, k):
+        """
+        硬搜索方法，通过类别匹配选择行为
+
+        Args:
+            user_behavior_seq (Tensor): 用户行为序列
+            behavior_categories (Tensor): 用户行为类别
+            target_category (Tensor): 目标物品类别
+            k (int): 返回的top-k数量
+
+        Returns:
+            tuple: 包含三个元素的元组，分别为
+                - matched_behaviors (Tensor): 匹配的行为序列
+                - matched_indices (Tensor): 匹配的行为索引
+                - matched_scores (Tensor): 匹配的行为得分
+        """
         batch_size, seq_len, embedding_dim = user_behavior_seq.size()
         device = user_behavior_seq.device
 
@@ -95,6 +154,15 @@ class GeneralSearchUnit(nn.Module):
         return matched_behaviors, matched_indices, top_k_scores
 
 class ExactSearchUnit(nn.Module):
+    """
+    精确搜索单元，用于通过注意力机制聚合用户兴趣
+
+    Args:
+        embedding_dim (int): 嵌入维度
+        num_heads (int, optional): 多头注意力头数，默认8
+        hidden_dim (int, optional): 隐层维度，默认256
+        dropout (float, optional): dropout概率，默认0.1
+    """
     def __init__(self, embedding_dim, num_heads=8, hidden_dim=256, dropout=0.1):
         super().__init__()
         assert embedding_dim % num_heads == 0, "embedding_dim must be divisible by num_heads"
@@ -102,6 +170,7 @@ class ExactSearchUnit(nn.Module):
         self.num_heads = num_heads
         self.head_dim = embedding_dim // num_heads
         self.scale = self.head_dim ** -0.5
+        # 500 个时间步（0~499），用于时间嵌入。后续若需支持更长时间，可调整此值
         self.time_embedding = nn.Embedding(500, embedding_dim)
         self.q_proj = nn.Linear(embedding_dim, embedding_dim)
         self.k_proj = nn.Linear(embedding_dim, embedding_dim)
@@ -125,6 +194,19 @@ class ExactSearchUnit(nn.Module):
         )
 
     def forward(self, sub_behavior_seq, target_item_emb, time_intervals):
+        """
+        前向传播方法
+
+        Args:
+            sub_behavior_seq (Tensor): 子行为序列，形状为[batch_size, k, embedding_dim]
+            target_item_emb (Tensor): 目标物品嵌入，形状为[batch_size, embedding_dim]
+            time_intervals (Tensor): 时间间隔信息
+
+        Returns:
+            tuple: 包含两个元素的元组，分别为
+                - user_interest (Tensor): 用户兴趣表示
+                - attention_weights (Tensor): 注意力权重
+        """
         batch_size, k, _ = sub_behavior_seq.size()
         time_emb = self.time_embedding(time_intervals)
         behavior_with_time = sub_behavior_seq + time_emb
@@ -157,7 +239,27 @@ class ExactSearchUnit(nn.Module):
         return output, attention_weights.squeeze(-1)
 
 class SIMModel(nn.Module):
-    def __init__(self, item_embedding_dim, user_feature_dim=32, hidden_dim=128, num_heads=8, dropout=0.1, search_type="hard", num_categories=None):
+    """
+    SIM模型，结合通用搜索单元和精确搜索单元进行点击率预测
+
+    Args:
+        item_embedding_dim (int): 物品嵌入维度
+        user_feature_dim (int, optional): 用户特征维度，默认32
+        hidden_dim (int, optional): 隐层维度，默认128
+        num_heads (int, optional): 多头注意力头数，默认8
+        dropout (float, optional): dropout概率，默认0.1
+        search_type (str, optional): 搜索类型，可选"soft"或"hard"，默认"hard"
+        num_categories (int, optional): 物品类别数量，仅在硬搜索时使用
+    """
+    def __init__(self,
+                item_embedding_dim,
+                user_feature_dim=32,
+                hidden_dim=128,
+                num_heads=8,
+                dropout=0.1,
+                max_candidate_behaviors=100,
+                search_type="hard",
+                num_categories=None):
         super().__init__()
         self.item_embedding_dim = item_embedding_dim
         self.user_feature_dim = user_feature_dim
@@ -184,7 +286,30 @@ class SIMModel(nn.Module):
             nn.Sigmoid(),
         )
 
-    def forward(self, user_behavior_seq, target_item_emb, user_features=None, behavior_categories=None, target_category=None, time_intervals=None):
+    def forward(self,
+                user_behavior_seq,
+                target_item_emb,
+                user_features=None,
+                behavior_categories=None,
+                target_category=None,
+                time_intervals=None):
+        """
+        前向传播方法
+
+        Args:
+            user_behavior_seq (Tensor): 用户行为序列
+            target_item_emb (Tensor): 目标物品嵌入
+            user_features (Tensor, optional): 用户特征
+            behavior_categories (Tensor, optional): 用户行为类别
+            target_category (Tensor, optional): 目标物品类别
+            time_intervals (Tensor, optional): 时间间隔信息
+
+        Returns:
+            tuple: 包含三个元素的元组，分别为
+                - ctr_prediction (Tensor): 点击率预测结果
+                - attention_weights (Tensor): 注意力权重
+                - indices (Tensor): 选择的行为索引
+        """
         batch_size, seq_len, embedding_dim = user_behavior_seq.size()
 
         if self.gsu.search_type == "hard":
@@ -193,11 +318,11 @@ class SIMModel(nn.Module):
                 target_item_emb,
                 behavior_categories,
                 target_category,
-                k=min(100, seq_len),
+                k=min(max_candidate_behaviors, seq_len),
             )
         else:
             sub_behavior_seq, indices, scores = self.gsu(
-                user_behavior_seq, target_item_emb, k=min(100, seq_len)
+                user_behavior_seq, target_item_emb, k=min(max_candidate_behaviors, seq_len)
             )
 
         if time_intervals is None:
