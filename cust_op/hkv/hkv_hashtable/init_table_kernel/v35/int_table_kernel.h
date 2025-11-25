@@ -25,7 +25,7 @@
 #include <kernel_operator.h>
 #include <cstddef>
 #include <cstdint>
-#include "../../../include/bucket_type.h"
+#include "../../../include/types.h"
 #include "../../../include/utils.h"
 
 namespace npu {
@@ -52,10 +52,20 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_others_vf(
       (__gm__ Bucket<K, V, S>*)buckets_gm;
   for (size_t step = 0; step < num_of_buckets; step++) {
     size_t index = start_index + step;
-    buckets[index].keys_ = (__gm__ K*)address;
-    buckets[index].scores_ = (__gm__ S*)(address + bucket_max_size);
+    buckets[index].digests_ = reinterpret_cast<__gm__ D*>(address);
+    buckets[index].keys_ =
+        reinterpret_cast<__gm__ K*>(buckets[index].digests_ + reserve_size);
+    buckets[index].scores_ =
+        reinterpret_cast<__gm__ S*>(buckets[index].keys_ + bucket_max_size);
     address += total_size_per_bucket;
   }
+}
+
+template <class K, class V, class S>
+__simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void get_bucket_others_address_vf(
+    __gm__ Bucket<K, V, S>* __restrict buckets, const int index,
+    __gm__ uint8_t*__gm__* address) {
+  *address = reinterpret_cast<__gm__ uint8_t*>(buckets[index].digests_);
 }
 
 template <class K, class V, class S>
@@ -66,6 +76,22 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(512) inline void create_atomic_keys_vf(
   if (start + tid < end) {
     for (size_t i = 0; i < bucket_max_size; i++)
       buckets[start + tid].keys_[i] = static_cast<K>(EMPTY_KEY);
+  }
+}
+
+constexpr uint32_t SCORES_THREAD_NUM = 2048;
+
+template <class K, class V, class S>
+__simt_vf__ __aicore__
+LAUNCH_BOUND(SCORES_THREAD_NUM) inline void create_atomic_scores_vf(
+    __gm__ Bucket<K, V, S>* __restrict buckets, const size_t start,
+    const size_t end, const size_t bucket_max_size, uint32_t blockIdx,
+    uint64_t thread_all) {
+  for (size_t tid = (block_idx * blockDim.x) + threadIdx.x; start + tid < end;
+       tid += thread_all) {
+    for (size_t i = 0; i < bucket_max_size; i++) {
+      buckets[start + tid].scores_[i] = static_cast<S>(EMPTY_SCORE);
+    }
   }
 }
 

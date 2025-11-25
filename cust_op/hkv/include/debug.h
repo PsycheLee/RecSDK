@@ -80,6 +80,28 @@ inline void log_unpack(std::queue<std::string>& fmt, std::stringstream& ss) {
   return;
 }
 
+inline void __npuCheckError(const char* file, const int line) {
+#ifdef NPU_ERROR_CHECK
+  char* err = aclGetRecentErrMsg();
+  if (nullptr != err) {
+    fprintf(stderr, "aclGetRecentErrMsg() failed at %s:%i : %s\n", file, line,
+            (err));
+    exit(-1);
+  }
+
+  // More careful checking. However, this will affect performance.
+  // Comment away if needed.
+  aclError val = aclrtSynchronizeDevice();
+  if (ACL_SUCCESS != val) {
+    fprintf(stderr, "aclGetRecentErrMsg() with sync failed at %s:%i : %s\n",
+            file, line, aclGetRecentErrMsg());
+    exit(-1);
+  }
+#endif
+  return;
+}
+#define NpuCheckError() npu::hkv::__npuCheckError(__FILE__, __LINE__)
+
 template <typename head, typename... tail>
 inline void log_unpack(std::queue<std::string>& fmt, std::stringstream& ss,
                        head& h, tail&&... tails) {

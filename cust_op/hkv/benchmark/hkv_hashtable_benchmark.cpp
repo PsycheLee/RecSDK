@@ -28,10 +28,9 @@
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
-#include "benchmark_util.h"
-#include "data_utils.h"
-#include "debug.h"
 #include "hkv_hashtable.h"
+#include "benchmark_util.h"
+#include "debug.h"
 #include "tiling/platform/platform_ascendc.h"
 
 using std::cerr;
@@ -272,8 +271,6 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
                    const size_t dim, const size_t init_capacity,
                    const size_t key_num_per_op, const float load_factor,
                    const float hitrate = 0.6f) {
-  uint32_t block_dim = g_core_num_aiv;
-
   K* h_keys;
   S* h_scores;
   V* h_vectors;
@@ -349,7 +346,7 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
 
   K start = 0UL;
 
-  S threshold = 0;  // benchmark::host_nano<S>(); TODO
+  S threshold = host_nano<S>();
   int global_epoch = 0;
   for (; global_epoch < loop_num_init; global_epoch++) {
     table->set_global_epoch(global_epoch);
@@ -490,9 +487,9 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
         NPU_CHECK(
             aclrtMemset(d_dump_counter, sizeof(size_t), 0, sizeof(size_t)));
         K pattern = 0;
-        // table->template export_batch_if<ExportIfPredFunctor>(
-        //     pattern, threshold, key_num_per_op_warmup, 0, d_dump_counter,
-        //     d_keys, d_vectors, d_scores, stream);
+        table->template export_batch_if<ExportIfPredFunctor>(
+            pattern, threshold, key_num_per_op_warmup, 0, d_dump_counter,
+            d_keys, d_vectors, d_scores, stream);
         NPU_CHECK(aclrtSynchronizeStream(stream));
         NPU_CHECK(aclrtFree(d_dump_counter));
         break;
@@ -641,10 +638,10 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
       NPU_CHECK(aclrtMemset(d_dump_counter, sizeof(size_t), 0, sizeof(size_t)));
       timer.start();
       K pattern = 0;
-      // table->template export_batch_if<ExportIfPredFunctor>(
-      //     pattern, threshold, key_num_per_op / target_load_factor *
-      //     safe_ratio, 0, d_dump_counter, d_keys, d_vectors, d_scores,
-      //     stream);
+      table->template export_batch_if<ExportIfPredFunctor>(
+          pattern, threshold, key_num_per_op / target_load_factor *
+          safe_ratio, 0, d_dump_counter, d_keys, d_vectors, d_scores,
+          stream);
       NPU_CHECK(aclrtSynchronizeStream(stream));
       timer.end();
       NPU_CHECK(aclrtFree(d_dump_counter));

@@ -24,7 +24,7 @@
 
 #include <kernel_operator.h>
 #include <cstdint>
-#include "../../../include/bucket_type.h"
+#include "../../../include/types.h"
 #include "../../../include/utils.h"
 
 namespace npu {
