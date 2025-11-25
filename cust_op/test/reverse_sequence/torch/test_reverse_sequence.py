@@ -117,7 +117,9 @@ def compare_results(golden_result, npu_result, tolerance):
 def generate_test_data(dim0, dim1, dim2):
     """生成测试数据"""
     input_data = np.random.randn(dim0, dim1, dim2).astype(np.float32)
-    seq_lengths = np.random.randint(0, dim1, dim0)  # 确保 len(seq_lengths) == input_data.shape[0]
+    # 确保 len(seq_lengths) == input_data.shape[0]
+    # 生成的length值的范围需要包含最大值
+    seq_lengths = np.random.randint(0, dim1 + 1, dim0)
     return input_data, seq_lengths
 
 
