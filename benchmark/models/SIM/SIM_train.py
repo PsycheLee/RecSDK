@@ -64,6 +64,7 @@ def train_model(model, train_loader, optimizer, criterion, device, epoch):
         total_loss += loss.item()
         num_batches += 1
         
+        # 每隔 10 个 batch 输出一次训练进度
         if batch_idx % 10 == 0:
             print(f'训练进度: {epoch}轮 [{batch_idx * len(user_behaviors)}/{len(train_loader.dataset)} '
                   f'({100. * batch_idx / len(train_loader):.0f}%)]\t损失: {loss.item():.6f}')
