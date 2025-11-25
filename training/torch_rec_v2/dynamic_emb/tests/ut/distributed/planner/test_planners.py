@@ -16,6 +16,7 @@
 # ==============================================================================
 
 import math
+
 import torch
 from fbgemm_gpu.split_embedding_configs import SparseType
 from fbgemm_gpu.split_table_batched_embeddings_ops_common import BoundsCheckMode
@@ -155,9 +156,7 @@ class TestDynamicEmbeddingShardingPlanner:
         def _mock_get_world_size():
             return 2
 
-        monkeypatch.setattr(
-            "training.torch_rec_v2.dynamic_emb.distributed.planner.planners.dist.get_world_size", _mock_get_world_size
-        )
+        monkeypatch.setattr("dynamic_emb.distributed.planner.planners.dist.get_world_size", _mock_get_world_size)
 
         expected_ranks = [0, 1, 0, 1]
         ranks = []
