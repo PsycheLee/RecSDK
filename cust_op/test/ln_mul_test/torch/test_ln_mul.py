@@ -35,7 +35,7 @@ def get_golden(x: np.ndarray, u: np.ndarray, gamma: np.ndarray, beta: np.ndarray
     return: y, mean, rstd  均为 float32（便于比较）
     """
     x_f = x.astype(np.float32)          # 提升精度计算
-    u_f = x.astype(np.float32)          # 提升精度计算
+    u_f = u.astype(np.float32)          # 提升精度计算
     gamma_f = gamma.astype(np.float32)
     beta_f = beta.astype(np.float32)
 
