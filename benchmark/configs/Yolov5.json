@@ -18,6 +18,7 @@
         "--batch-size",
         "1"
     ],
+    "pre_cmd": ["pip install ultralytics"],
     "pip_install_self": false,
     "pip_install_requirements": true,
     "extra_cmd": ["cd /dataset/","unrar x bs.rar","cd ..","cp -r /dataset/bs /models/yolov5/data/images/",""]
