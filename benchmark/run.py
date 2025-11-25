@@ -143,6 +143,7 @@ def set_env(config: dict):
     os.environ["MODEL_ACLGRAPH_FLAG"] = str(config.get("aclgraph_flag"))
     os.environ["MODEL_DATA_TYPE"] = config.get("data_type")
     os.environ["MODEL_NAME"] = config.get("name")
+    os.environ["MODEL_E2E_FLAG"] = config.get("e2e_flag")
 
 
 def run_model(config: dict, taget_dir: Path) -> bool:
