@@ -50,6 +50,8 @@ OUT_OF_RANGE_CASE_DIMS = [
     (10, 10, 1025),  # data_dim维度超出范围
 ]
 
+np.random.seed(42)
+
 
 def reverse_sequence_python(input_data, sql_lengths):
     """
@@ -86,14 +88,14 @@ def reverse_sequence_torch(input_data, sql_lengths):
 
 
 def reverse_sequence_npu(input_data, sql_lengths):
-    return torch.ops.mxrec.jagged_to_padded_dense(input_data, sql_lengths)
+    return torch.ops.mxrec.reverse_sequence(input_data, sql_lengths)
 
 
 def get_result(device, input_data, seq_lengths, types):
     """获取指定设备上的算子执行结果"""
     input_dt, seq_lengths_dt = types
-    input_data = torch.from_numpy(input_data).to(input_dt).to(device)
-    seq_lengths = torch.from_numpy(seq_lengths).to(seq_lengths_dt).to(device)
+    input_data = torch.tensor(input_data, dtype=input_dt, device=device)
+    seq_lengths = torch.tensor(seq_lengths, dtype=seq_lengths_dt, device=device)
     if device.type == "cpu":
         output_data = reverse_sequence_torch(input_data, seq_lengths)
     else:
@@ -134,30 +136,30 @@ def run_test_and_compare(input_data, seq_lengths, types):
 @pytest.mark.parametrize("types", TYPE_LIST)
 def test_reverse_sequence(dims, types):
     """基本功能测试"""
-    # 生成数据，算子调用，比较
+    # 生成数据，算子调用，比较结果
     bs, max_seq_len, data_dim = dims
     input_data, seq_lengths = generate_test_data(bs, max_seq_len, data_dim)
     run_test_and_compare(input_data, seq_lengths, types)
 
-    # ===== 反向传播验证 =====
+    # 反向传播
     input_dt, sql_len_dt = types
-    input_data = torch.from_numpy(input_data).to(input_dt).to(DEVICE)
-    seq_lengths = torch.from_numpy(seq_lengths).to(sql_len_dt).to(DEVICE)
+    input_data = torch.tensor(input_data, dtype=input_dt, device=torch.device(DEVICE))
+    seq_lengths = torch.tensor(seq_lengths, dtype=sql_len_dt, device=torch.device(DEVICE))
 
-    # 7. 计算NPU前向传播
-    input_data_npu = input_data.clone().to(torch.float32).to(DEVICE).requires_grad_(True)
+    # 反向传播- reverse sequence算子
+    input_data_npu = input_data.clone().requires_grad_(True)
     npu_op_fw_ret = reverse_sequence_npu(input_data_npu, seq_lengths)
     npu_op_loss = torch.sum(npu_op_fw_ret)
     npu_op_loss.backward()
     npu_op_grad = input_data_npu.grad
 
-    input_data_npu_py = input_data.clone().to(torch.float32).to(DEVICE).requires_grad_(True)
+    # 反向传播-torch原生
+    input_data_npu_py = input_data.clone().requires_grad_(True)
     npu_torch_fw_ret = reverse_sequence_torch(input_data_npu_py, seq_lengths)
     npu_torch_loss = torch.sum(npu_torch_fw_ret)
     npu_torch_loss.backward()
     npu_torch_grad = input_data_npu_py.grad
 
-    # 12. 梯度比对
     assert torch.allclose(
         npu_op_grad.cpu(),
         npu_torch_grad.cpu(),

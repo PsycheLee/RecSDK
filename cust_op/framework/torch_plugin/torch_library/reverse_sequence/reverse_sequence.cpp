@@ -54,9 +54,9 @@ public:
         auto saved = ctx->get_saved_variables();
         auto seq_lengths = saved[0];
         check_tensor_non_empty(seq_lengths, "seq_lengths");
-
-        auto output = grad_output.clone();
-        EXEC_NPU_CMD(aclnnReverseSequence, grad_output, seq_lengths, output);
+        auto grad_output_conti = grad_output.contiguous();
+        auto output = grad_output_conti.clone();
+        EXEC_NPU_CMD(aclnnReverseSequence, grad_output_conti, seq_lengths, output);
         return {output, Variable()};
     }
 };
@@ -75,16 +75,17 @@ Tensor npu_reverse_sequence_impl(const Tensor& input, const Tensor& seq_lengths)
     TORCH_CHECK(emb_dim >= EMB_DIM_MIN && emb_dim <= EMB_DIM_MAX && emb_dim % EMB_DIM_MIN == 0,
                 "emb_dim must be in range:[", EMB_DIM_MIN, ", ", EMB_DIM_MAX, "] and is multiple of ", EMB_DIM_MIN,
                 ", but got ", emb_dim);
-
-    return ReverseSequenceOp::apply(input, seq_lengths)[0];
+    auto input_conti = input.contiguous();
+    auto seq_lengths_conti = seq_lengths.contiguous();
+    return ReverseSequenceOp::apply(input_conti, seq_lengths_conti);
 }
 }
 
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
     m.def("reverse_sequence("
-        "Tensor input, "
-        "Tensor seq_lengths) -> (Tensor)");
+        "                   Tensor input, "
+        "                   Tensor seq_lengths) -> (Tensor)");
 
     m.impl("reverse_sequence",
        torch::dispatch(c10::DispatchKey::Autograd,

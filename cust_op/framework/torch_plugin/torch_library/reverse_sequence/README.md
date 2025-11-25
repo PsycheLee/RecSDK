@@ -2,53 +2,33 @@
 
 该样例基于 PyTorch 2.6.0 和 Python 3.11.0 运行。
 
-**注意：该算子为内部查表接口，不建议直接调用，推荐通过hybrid_torchrec框架进行调用**
-
 ### 算子调用示例
 
 ```python
 import sysconfig
-from collections import defaultdict
 
-import torch
+import pytest
 import fbgemm_gpu
-from fbgemm_gpu.split_table_batched_embeddings_ops_common import PoolingMode
-from torchrec.distributed.batched_embedding_kernel import DenseTableBatchedEmbeddingBagsCodegen
+import numpy as np
+import torch_npu
+import torch
 
+DEVICE = "npu:0"
+logging.getLogger().setLevel(logging.INFO)
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
-DEVICEID = "npu:0"
+np.random.seed(42)
 
-def test_lookup_single_table():
-    # 定义嵌入表参数
-    num_embeddings = 100
-    embedding_dim = 16
-    batch_size = 32
-    indices_num = 200
-    
-    # 创建测试数据
-    indices = torch.randint(0, num_embeddings, (indices_num,)).to(DEVICEID)
-    offsets = torch.tensor([0, indices_num]).to(DEVICEID)
-    weights = torch.randn(num_embeddings, embedding_dim)
+bs = 10
+max_seq_len = 10
+data_dim = 16
+input_data = np.random.randn(bs, max_seq_len, data_dim).astype(np.float32)
+seq_lengths = np.random.randint(0, max_seq_len, bs)
 
-    # 通过torchrec提供的接口调用算子进行查表
-    tbe = DenseTableBatchedEmbeddingBagsCodegen(
-        [(num_embeddings, embedding_dim)],
-        use_cpu=False,
-        pooling_mode=PoolingMode.NONE,
-    )
-    tbe.weights.data.copy_(weights.reshape(-1))
-    tbe.weights.requires_grad = True
-    tbe.weights.retain_grad()
-    
-    # 执行前向传播
-    output = tbe(indices, offsets)
-    loss = torch.sum(output ** 2 / 2)
-    
-    # 执行反向传播
-    loss.backward()
-
-if __name__ == "__main__":
-    test_lookup_single_table()
+input_dt = torch.float32
+seq_lengths_dt = torch.int64
+input_data = torch.from_numpy(input_data).to(input_dt).to(DEVICE)
+seq_lengths = torch.from_numpy(seq_lengths).to(seq_lengths_dt).to(DEVICE)
+output = torch.ops.mxrec.reverse_sequence(input_data, seq_lengths)
 ```
 
 ## 编译与部署
@@ -59,4 +39,4 @@ if __name__ == "__main__":
 
 > **提示**
 > 以上示例仅展示基本用法，如需更全面的精度测试与边界用例，请参考完整测试文件：  
-> - [`RecSDK/cust_op/test/dense_embedding_codegen_lookup_function_test/torch/test_dense_embedding_codegen_lookup_function_auto.py`](../../../../test/dense_embedding_codegen_lookup_function_test/torch/test_dense_embedding_codegen_lookup_function_auto.py)
+> - [test](../../../../test/reverse_sequence/torch/test_reverse_sequence.py)

@@ -75,23 +75,23 @@ public:
         // 拷贝
 
         for (int i = 0; i < args->handleTotalCount; ++i) {
+            int64_t currentDataIndex = offsetStartPos + i;  // 当前是第多少条数据
             LocalTensor<dType> localIn = inQueue.AllocTensor<dType>();
-            DataCopy(localIn, intputGM, args->dataDim);
+            DataCopy(localIn, intputGM[currentDataIndex * args->dataDim], args->dataDim);
             inQueue.EnQue(localIn);
 
             LocalTensor<dType> localOut = outQueue.AllocTensor<dType>();
             LocalTensor<dType> localInCopy = inQueue.DeQue<dType>();
             DataCopy(localOut, localInCopy, args->dataDim);
             outQueue.EnQue(localOut);
+            LocalTensor<dType> localOutCopy = outQueue.DeQue<dType>();
 
-            int64_t currentDataIndex = offsetStartPos + i;  // 当前是第多少条数据
             int64_t bsIndex = currentDataIndex / args->batchSize;  // 当前数据属于第几个sample
             int64_t seqLenValue = seqLengthsGM.GetValue(bsIndex);  // 当前sample对应的seqLen值
             int64_t maxSeqLenIndex = currentDataIndex % args->batchSize;  // 当前数据在当前sample内的索引
-            LocalTensor<dType> localOutCopy = outQueue.DeQue<dType>();
-            if (maxSeqLenIndex + 1 <= seqLenValue) {
+            if (maxSeqLenIndex < seqLenValue) {
                 // 执行逆序拷贝
-                int64_t maxSeqLenReverseIndex = args->maxSeqLen - maxSeqLenIndex - 1;
+                int64_t maxSeqLenReverseIndex = seqLenValue - maxSeqLenIndex - 1;
                 int64_t globalTargetIndex = bsIndex * args->maxSeqLen + maxSeqLenReverseIndex;  // 拷贝到该条数据对应位置
                 DataCopy(outputGM[globalTargetIndex * args->dataDim], localOutCopy, args->dataDim);
             }
