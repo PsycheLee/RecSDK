@@ -164,7 +164,7 @@ def main():
         print(f'测试集损失: {test_loss:.4f}, 准确率: {test_accuracy:.4f}')
     
     #profiling
-    if os.environ.get('PROFILING_FLAG', "0") == "1":
+    if os.environ.get('MODEL_PROFILING_FLAG', "0") == "1":
         experimental_config = torch_npu.profiler._ExperimentalConfig(
             export_type=[
                 torch_npu.profiler.ExportType.Text,
@@ -179,7 +179,7 @@ def main():
             record_op_args=False,
             gc_detect_threshold=None
             )
-        if os.environ.get('INDUCTOR_FLAG', "0") == "1":
+        if os.environ.get('MODEL_INDUCTOR_FLAG', "0") == "1":
             model = torch.compile(model, dynamic=False, backend="inductor")
             print("Inductor MODE YES")
         steps = 10
@@ -203,7 +203,7 @@ def main():
                 prof.step()
 
     #E2E耗时
-    if os.environ.get('E2E_FLAG', "0") == "1":
+    if os.environ.get('MODEL_E2E_FLAG', "0") == "1":
         total_time = 0.0
         count = 0
         with torch.no_grad():
