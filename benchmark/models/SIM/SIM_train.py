@@ -7,6 +7,7 @@ import torch.optim as optim
 from torch.utils.data import DataLoader, TensorDataset
 import numpy as np
 from SIM import SIMModel, SIMLoss
+
 torch_npu.npu.matmul.allow_hf32=True
 
 def generate_training_data(num_samples=1000, seq_len=1000, embedding_dim=64, num_categories=100):
