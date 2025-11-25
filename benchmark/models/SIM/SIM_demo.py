@@ -12,7 +12,6 @@ def test_model_basic_functionality():
         hidden_dim=128,
         num_heads=8,
         dropout=0.1,
-        max_candidate_behaviors=100,
         search_type='hard',
         num_categories=100
     )
@@ -65,7 +64,6 @@ def test_search_modes():
         hidden_dim=64,
         num_heads=4,
         dropout=0.1,
-        max_candidate_behaviors=100,
         search_type='hard',
         num_categories=50
     )
@@ -78,7 +76,6 @@ def test_search_modes():
         hidden_dim=64,
         num_heads=4,
         dropout=0.1,
-        max_candidate_behaviors=100,
         search_type='soft',
         num_categories=50
     )
