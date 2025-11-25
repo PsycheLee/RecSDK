@@ -34,11 +34,14 @@
 #include "aclrtlaunch_insert_or_assign_kernel.h"
 #include "aclrtlaunch_find_ptr_kernel.h"
 #include "aclrtlaunch_tlp_lookup_ptr_kernel_with_filter.h"
+#include "aclrtlaunch_clear_kernel.h"
+#include "aclnnop/aclnn_reduce_sum.h"
 #include "bucket_type.h"
 #include "memory_pool.h"
 #include "table.h"
 #include "tiling/platform/platform_ascendc.h"
 #include "utils.h"
+#include "aclnn_helper.h"
 
 namespace npu {
 namespace hkv {
@@ -1795,7 +1798,9 @@ class HashTable : public HashTableBase<K, V, S> {
    * object.
    */
   void clear(aclrtStream stream = 0) {
-    std::cout << "[Unsupport clear yet]\n";
+    ACLRT_LAUNCH_KERNEL(clear_kernel)(
+        block_dim_, stream, table_->buckets, table_->buckets_size,
+        options_.max_bucket_size, table_->capacity);
 
     NpuCheckError();
   }
@@ -1987,11 +1992,24 @@ class HashTable : public HashTableBase<K, V, S> {
    * @return The table size.
    */
   size_type size(aclrtStream stream = 0) const {
-    int64_t h_total_size = 0;
-    std::cout << "[Unsupport size yet]\n";
+    DeviceTensor input;
+    input.init(table_->buckets_size, aclDataType::ACL_INT32,
+               {static_cast<int64_t>(table_->buckets_num)});
+    std::vector<int64_t> dims = {0};
+    bool keep_dims = false;
+    auto out_data_type = aclDataType::ACL_INT64;
+    DeviceTensor out;
+    out.init(out_data_type, {1});
 
-    NpuCheckError();
-    return static_cast<size_type>(h_total_size);
+    EXEC_ACLNN_OP(aclnnReduceSum, input, dims, keep_dims, out_data_type, out);
+    auto ret = aclrtSynchronizeStream(stream);
+    CHECK_ACL(ret);
+
+    int64_t h_total_size = 0;
+    ret = aclrtMemcpy(&h_total_size, sizeof(h_total_size), out.get_data(),
+                      out.get_data_size(), ACL_MEMCPY_DEVICE_TO_HOST);
+    CHECK_ACL(ret);
+    return h_total_size;
   }
 
   /**
