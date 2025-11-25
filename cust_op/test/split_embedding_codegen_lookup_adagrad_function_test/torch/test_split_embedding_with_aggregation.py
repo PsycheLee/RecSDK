@@ -248,6 +248,7 @@ params_features = {
     "feature_map": [[0, 1, 1, 2], [0, 0, 1, 2], [0, 1, 2, 2]]  # 一表多feature
 }
 
+
 @pytest.mark.parametrize("config", [
     LookupParams(*v) for v in itertools.product(*params.values())
 ])

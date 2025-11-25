@@ -53,6 +53,7 @@ OPTIMIZER_PARAM = {
     SparseAdam: dict(lr=0.02),
 }
 
+
 @dataclass
 class ExecuteConfig:
     world_size: int
