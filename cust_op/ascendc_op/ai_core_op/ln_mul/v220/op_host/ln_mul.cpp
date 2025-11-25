@@ -16,19 +16,67 @@ See the License for the specific language governing permissions and
 #include "ln_mul_tiling.h"
 
 #include "register/op_def_registry.h"
+#include "tiling/platform/platform_ascendc.h"
 
 namespace optiling {
-constexpr uint32_t BLOCK_DIM = 48;
+constexpr int RESERVER_UB_SIZE = 20 * 1024;
+constexpr int BLOCK_SIZE = 32;
 
 static ge::graphStatus TilingFunc(gert::TilingContext *context)
 {
-    LnMulTilingData tiling;
+    // platform info
+    auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
+    size_t* currentWorkspace = context->GetWorkspaceSizes(1);
+    size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
+    currentWorkspace[0] = systemWorkspacesSize;
+    size_t coreNum = ascendPlatform.GetCoreNumAiv();
+
+    // ub
+    uint64_t ubCanUsed;
+    ascendPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubCanUsed);
+    ubCanUsed = ubCanUsed - RESERVER_UB_SIZE;
+
+    // 输入shape
     const gert::StorageShape *x1_shape = context->GetInputShape(0);
     const gert::Shape shape = x1_shape->GetStorageShape();
-    // aLength, rLength, rLengthWithPadding
-    ComputeTiling(shape[0], shape[1], shape[1], tiling);
+    auto aLength = shape[0];  // A
+    auto rLength = shape[1];  // R
+    auto rLengthWithPadding = ((rLength * sizeof(float) + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE / sizeof(float);  // rLengthWithPadding 32位对齐
 
-    context->SetBlockDim(BLOCK_DIM);
+    // 计算一行结果需要的字节数，x(R) + gamma(R) + beta(R) + tmp(R) + mean(1) + rstd(1) + u(R) + output(R)
+    auto perRowMemory = (rLengthWithPadding * 6 + 2) * sizeof(float);
+    // 每个核每次能处理的行数
+    auto perCoreComputeRows = ubCanUsed / perRowMemory;  // perCoreComputeRows = 0需要处理
+
+    // 前coreNum - 1个核分配的数据
+    uint64_t formerCoreRows = aLength / coreNum;  // formerCoreRows = 0需要处理
+    uint64_t loopCountFormer = formerCoreRows / perCoreComputeRows;
+    uint64_t formerRowLeft = formerCoreRows - loopCountFormer * perCoreComputeRows;
+
+    // 最后一个核分配的数据
+    uint64_t tailCoreRows = aLength - (coreNum - 1) * formerCoreRows;
+    uint64_t loopCountTail = tailCoreRows / perCoreComputeRows;
+    uint64_t tailRowLeft = tailCoreRows - loopCountTail * perCoreComputeRows;
+
+    // 获取LayerNorm的tiling
+    LnMulTilingData tiling;
+    // aLength, rLength, rLengthWithPadding
+    ComputeTiling(perCoreComputeRows, rLength, rLengthWithPadding, tiling);
+
+    tiling.set_aLength(aLength);
+    tiling.set_rLength(rLength);
+    tiling.set_rLengthWithPadding(rLengthWithPadding);
+    tiling.set_epsilon(0.00001);
+    tiling.set_coreNum(coreNum);
+    tiling.set_perCoreComputeRows(perCoreComputeRows);
+    tiling.set_formerCoreRows(formerCoreRows);
+    tiling.set_tailCoreRows(tailCoreRows);
+    tiling.set_loopCountFormer(loopCountFormer);
+    tiling.set_formerRowLeft(formerRowLeft);
+    tiling.set_loopCountTail(loopCountTail);
+    tiling.set_tailRowLeft(tailRowLeft);
+
+    context->SetBlockDim(coreNum);
     context->SetTilingKey(1);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());

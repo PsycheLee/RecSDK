@@ -22,10 +22,10 @@ extern "C" __global__ __aicore__ void ln_mul(GM_ADDR inputXGm, GM_ADDR inputUGm,
                                              GM_ADDR tiling)
 {
     GET_TILING_DATA(tilingData, tiling);
-    LnMulKernel::VecTiling vecTiling = *reinterpret_cast<LnMulKernel::VecTiling*>(&tilingData);
+    LnMulKernel::LnMulTilingData lnMulTiling = *reinterpret_cast<LnMulKernel::LnMulTilingData*>(&tilingData);
     if (TILING_KEY_IS(1)) {
         LnMulKernel::KernelLayernorm<false> op;
-        op.Init(inputXGm, inputUGm, gammaGm, betaGm, outputGm, outputMeanGm, outputRstdGm, vecTiling);
+        op.Init(inputXGm, inputUGm, gammaGm, betaGm, outputGm, outputMeanGm, outputRstdGm, lnMulTiling);
         op.Process();
     }
 }

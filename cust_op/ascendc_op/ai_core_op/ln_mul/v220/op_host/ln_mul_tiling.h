@@ -26,6 +26,14 @@ TILING_DATA_FIELD_DEF(uint32_t, aLength);
 TILING_DATA_FIELD_DEF(uint32_t, rLength);
 TILING_DATA_FIELD_DEF(uint32_t, rLengthWithPadding);
 TILING_DATA_FIELD_DEF(float, epsilon);
+TILING_DATA_FIELD_DEF(uint32_t, coreNum);          // 实际使用核数
+TILING_DATA_FIELD_DEF(uint32_t, perCoreComputeRows);  // 每核每次处理的行数
+TILING_DATA_FIELD_DEF(uint32_t, formerCoreRows);   // 前coreNum-1个核分配的行数
+TILING_DATA_FIELD_DEF(uint32_t, tailCoreRows);     // 最后一个核分配的行数
+TILING_DATA_FIELD_DEF(uint32_t, loopCountFormer);  // 前核完整迭代次数
+TILING_DATA_FIELD_DEF(uint32_t, formerRowLeft);    // 前核剩余行数
+TILING_DATA_FIELD_DEF(uint32_t, loopCountTail);    // 尾核完整迭代次数
+TILING_DATA_FIELD_DEF(uint32_t, tailRowLeft);      // 尾核剩余行数
 END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(LnMul, LnMulTilingData)
@@ -46,10 +54,6 @@ void ComputeTiling(const uint32_t aLength, const uint32_t rLength, const uint32_
     // get layernorm Tiling
     AscendC::GetLayerNormNDTilingInfo(geShape, localWorkspaceSize, sizeof(float), isReuseSource, true,
                                       tiling.layernormTilingData);
-    tiling.set_aLength(aLength);
-    tiling.set_rLength(rLength);
-    tiling.set_rLengthWithPadding(rLengthWithPadding);
-    tiling.set_epsilon(0.00001);
 }
 
 #endif  // MXREC_LAYERNORM_MUL_TILING_H
