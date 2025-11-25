@@ -22,5 +22,5 @@
     "pre_cmd": ["pip install ultralytics"],
     "pip_install_self": false,
     "pip_install_requirements": true,
-    "extra_cmd": ["cp -r ../../dataset/bs /data/images/","cp ../../ckpt/yolov5s.pt ."]
+    "extra_cmd": ["cp -r ../../dataset/bs ./data/images/","cp ../../ckpt/yolov5s.pt ."]
 }
