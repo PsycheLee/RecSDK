@@ -33,7 +33,10 @@ class TestDynamicEmbInitializerMode:
     @staticmethod
     def test_ok():
         assert DynamicEmbInitializerMode.NORMAL.value == "normal"
-        assert DynamicEmbInitializerMode.NONE.value == "none"
+        assert DynamicEmbInitializerMode.TRUNCATED_NORMAL.value == "truncated_normal"
+        assert DynamicEmbInitializerMode.UNIFORM.value == "uniform"
+        assert DynamicEmbInitializerMode.CONSTANT.value == "constant"
+        assert DynamicEmbInitializerMode.DEBUG.value == "debug"
 
 
 class TestDynamicEmbEvictStrategy:
