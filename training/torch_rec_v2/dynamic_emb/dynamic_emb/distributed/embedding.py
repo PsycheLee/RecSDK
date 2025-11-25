@@ -47,14 +47,26 @@ from torchrec.modules.embedding_modules import EmbeddingCollection
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 from torchrec.distributed.sharding.sequence_sharding import SequenceShardingContext
 
-from torch_rec_v2.distributed.dynamicemb_config import DynamicEmbKernel
-from torch_rec_v2.distributed.sharding.rw_sharding import RwSequenceDynamicEmbeddingSharding
+from dynamic_emb.distributed.dynamicemb_config import DynamicEmbKernel
+from dynamic_emb.distributed.sharding.rw_sharding import RwSequenceDynamicEmbeddingSharding
 
 
 class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
     supported_compute_kernels: List[str] = [
         kernel.value for kernel in EmbeddingComputeKernel
     ] + [DynamicEmbKernel]
+
+    def _create_lookups(self) -> None:
+        for sharding in self._sharding_type_to_sharding.values():
+            if isinstance(sharding, RwSequenceDynamicEmbeddingSharding):
+                for config in sharding._grouped_embedding_configs:
+                    if (
+                            config.compute_kernel
+                            is EmbeddingComputeKernel.CUSTOMIZED_KERNEL
+                            and config.pooling is not None
+                    ):
+                        config.fused_params["use_index_dedup"] = False
+            self._lookups.append(sharding.create_lookup())
 
     def input_dist(
         self,
