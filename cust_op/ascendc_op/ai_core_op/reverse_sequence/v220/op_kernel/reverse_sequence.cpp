@@ -86,9 +86,9 @@ public:
             outQueue.EnQue(localOut);
             LocalTensor<dType> localOutCopy = outQueue.DeQue<dType>();
 
-            int64_t bsIndex = currentDataIndex / args->batchSize;  // 当前数据属于第几个sample
+            int64_t bsIndex = currentDataIndex / args->maxSeqLen;  // 当前数据属于第几个sample
             int64_t seqLenValue = seqLengthsGM.GetValue(bsIndex);  // 当前sample对应的seqLen值
-            int64_t maxSeqLenIndex = currentDataIndex % args->batchSize;  // 当前数据在当前sample内的索引
+            int64_t maxSeqLenIndex = currentDataIndex % args->maxSeqLen;  // 当前数据在当前sample内的索引
             if (maxSeqLenIndex < seqLenValue) {
                 // 执行逆序拷贝
                 int64_t maxSeqLenReverseIndex = seqLenValue - maxSeqLenIndex - 1;
