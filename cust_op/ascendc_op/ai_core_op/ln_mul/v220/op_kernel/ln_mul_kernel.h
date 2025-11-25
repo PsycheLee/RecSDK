@@ -186,10 +186,6 @@ private:
         AscendC::LocalTensor<float> gammaLocal = inQueueGamma.AllocTensor<float>();
         AscendC::LocalTensor<float> betaLocal = inQueueBeta.AllocTensor<float>();
 
-        //        AscendC::DataCopy(inputXLocal, inputXGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
-        //        AscendC::DataCopy(inputULocal, inputUGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
-        //        AscendC::DataCopy(gammaLocal, gammGlobal, rLength);
-        //        AscendC::DataCopy(betaLocal, betaGlobal, rLength);
         if (rLength == rLengthWithPadding) {
             CpGm2Local(inputXLocal, inputXGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
             CpGm2Local(inputULocal, inputUGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
@@ -199,8 +195,6 @@ private:
                 CpGm2Local(inputULocal[i * rLengthWithPadding], inputUGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength + i * rLength], rLength);
             }
         }
-        //        CpGm2Local(inputXLocal, inputXGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
-        //        CpGm2Local(inputULocal, inputUGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
         CpGm2Local(gammaLocal, gammGlobal, rLength);
         CpGm2Local(betaLocal, betaGlobal, rLength);
 
@@ -226,6 +220,8 @@ private:
             .isNoGamma = true,  // true-计算时忽略公式中与gamma相关的计算
             .isOnlyOutput = false
         };
+        // 当前cann-8.3.RC1无法支持half，与文档中支持half不一致（源码中硬编码为float），后面需要去掉gamma和beta以及支持half需要使用
+        // 其他API实现LayerNorm。
         AscendC::LayerNorm<float, float, isReuseSource, config>(layernormTemp, meanLocal, rstdLocal, inputXLocal,
                                                                 gammaLocal, betaLocal, (float)epsilon, para_, tiling_);
 
@@ -251,9 +247,6 @@ private:
         AscendC::LocalTensor<float> meanLocal = outQueueMean.DeQue<float>();
         AscendC::LocalTensor<float> rstdLocal = outQueueRstd.DeQue<float>();
 
-        //        AscendC::DataCopy(outputGlobal[offsetInCore], outputLocal, copyLen);
-        //        AscendC::DataCopy(outputMeanGlobal[startRow + iterIdx * perCoreComputeRows], meanLocal, rowCount);
-        //        AscendC::DataCopy(outputRstdGlobal[startRow + iterIdx * perCoreComputeRows], rstdLocal, rowCount);
         if (rLength == rLengthWithPadding) {
             CpLocal2Gm(outputGlobal[offsetInCore], outputLocal, copyLen);
         } else {
@@ -261,7 +254,6 @@ private:
                 CpLocal2Gm(outputGlobal[offsetInCore + i * rLength], outputLocal[i * rLengthWithPadding], rLength);
             }
         }
-        // CpLocal2Gm(outputGlobal[offsetInCore], outputLocal, copyLen);
         CpLocal2Gm(outputMeanGlobal[startRow + iterIdx * perCoreComputeRows], meanLocal, rowCount);
         CpLocal2Gm(outputRstdGlobal[startRow + iterIdx * perCoreComputeRows], rstdLocal, rowCount);
 
