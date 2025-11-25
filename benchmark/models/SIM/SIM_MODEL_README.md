@@ -60,7 +60,6 @@ model = SIMModel(
     hidden_dim=128,              # 隐藏层维度
     num_heads=8,                 # 注意力头数
     dropout=0.1,                 # dropout比率
-    max_candidate_behaviors=100, # 最大候选行为数量
     search_type='hard',          # 搜索类型 ('hard' 或 'soft')
     num_categories=100           # 类别数量（硬搜索需要）
 )
