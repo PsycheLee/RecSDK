@@ -1,12 +1,12 @@
 /**
-* @file common_utils.h
-*
-* Copyright (C) 2025. Huawei Technologies Co., Ltd. All rights reserved.
-*
-* This program is distributed in the hope that it will be useful,
-* but WITHOUT ANY WARRANTY; without even the implied warranty of
-* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-*/
+ * @file common_utils.h
+ *
+ * Copyright (C) 2025. Huawei Technologies Co., Ltd. All rights reserved.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
 
 #ifndef COMMON_UTILS_H
 #define COMMON_UTILS_H
@@ -16,17 +16,17 @@
 #include <vector>
 #include <algorithm>
 /**
-* @file common_utils.h
-* @brief 常用张量检查工具函数
-* @note 该头文件需要与PyTorch ATen库一起使用
-*/
+ * @file common_utils.h
+ * @brief 常用张量检查工具函数
+ * @note 该头文件需要与PyTorch ATen库一起使用
+ */
 
 /**
-* 检查张量是否非空
-* @param tensor 要检查的张量
-* @param name 张量名称(用于错误信息)
-* @throw torch::library::Exception 如果张量未定义或为空
-*/
+ * 检查张量是否非空
+ * @param tensor 要检查的张量
+ * @param name 张量名称(用于错误信息)
+ * @throw torch::library::Exception 如果张量未定义或为空
+ */
 inline void check_tensor_non_empty(const at::Tensor& tensor, const std::string& name)
 {
     TORCH_CHECK(tensor.defined(), name, " tensor must be defined");
@@ -35,23 +35,23 @@ inline void check_tensor_non_empty(const at::Tensor& tensor, const std::string& 
 }
 
 /**
-* 检查张量维度是否符合预期
-* @param tensor 要检查的张量
-* @param expectedDim 期望的维度
-* @param name 张量名称(用于错误信息)
-* @throw torch::library::Exception 如果张量维度不符合预期
-*/
+ * 检查张量维度是否符合预期
+ * @param tensor 要检查的张量
+ * @param expectedDim 期望的维度
+ * @param name 张量名称(用于错误信息)
+ * @throw torch::library::Exception 如果张量维度不符合预期
+ */
 inline void check_tensor_dim(const at::Tensor& tensor, int64_t expectedDim, const std::string& name)
 {
     TORCH_CHECK(tensor.dim() == expectedDim, name, " must be ", expectedDim, "D");
 }
 
 /**
-* 检查张量设备是否为NPU且设备ID一致
-* @param tensors 张量列表
-* @param names 张量名称列表(用于错误信息)
-* @throw torch::library::Exception 如果deviceType不是NPU，或deviceId不一致
-*/
+ * 检查张量设备是否为NPU且设备ID一致
+ * @param tensors 张量列表
+ * @param names 张量名称列表(用于错误信息)
+ * @throw torch::library::Exception 如果deviceType不是NPU，或deviceId不一致
+ */
 inline void check_tensor_npu_device(const std::vector<at::Tensor>& tensors,
                                     const std::vector<std::string>& names)
 {
@@ -109,12 +109,12 @@ inline bool CheckInList(int64_t val, const std::vector<int64_t>& validValues)
 
 
 /**
-* 检查参数列表长度是否符合预期
-* @param list_size 列表长度
-* @param expect_size 期望长度
-* @param msg 列表名称/描述
-* @throw torch::library::Exception 长度不符合预期时抛出异常
-*/
+ * 检查参数列表长度是否符合预期
+ * @param list_size 列表长度
+ * @param expect_size 期望长度
+ * @param msg 列表名称/描述
+ * @throw torch::library::Exception 长度不符合预期时抛出异常
+ */
 inline void check_param_len(size_t list_size, size_t expect_size, const std::string& msg)
 {
     TORCH_CHECK(list_size == expect_size, " size of param:", msg, " must be ", expect_size, ", but got ", list_size)

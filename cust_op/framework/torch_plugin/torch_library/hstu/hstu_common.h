@@ -29,19 +29,19 @@ using namespace at;
 
 constexpr size_t MIN_BATCH_SIZE = 1;
 constexpr size_t MAX_BATCH_SIZE = 2048;
-constexpr size_t MUTIPLE_BATCH_SIZE_TIMES = 1;
+constexpr size_t MULTIPLE_BATCH_SIZE_TIMES = 1;
 
 constexpr size_t MIN_SEQ_LEN = 1;
 constexpr size_t MAX_SEQ_LEN = 20480;
-constexpr size_t MUTIPLE_SEQ_LEN_TIMES = 1;
+constexpr size_t MULTIPLE_SEQ_LEN_TIMES = 1;
 
 constexpr size_t MIN_HEAD_NUM = 1;
 constexpr size_t MAX_HEAD_NUM = 16;
-constexpr size_t MUTIPLE_HEAD_NUM_TIMES = 1;
+constexpr size_t MULTIPLE_HEAD_NUM_TIMES = 1;
 
 constexpr size_t MIN_HEAD_DIM = 16;
 constexpr size_t MAX_HEAD_DIM = 512;
-constexpr size_t MUTIPLE_HEAD_DIM_TIMES = 16;
+constexpr size_t MULTIPLE_HEAD_DIM_TIMES = 16;
 
 constexpr uint32_t MASK_TYPE_TRIL = 0;
 constexpr uint32_t MASK_TYPE_TRIU = 1;
