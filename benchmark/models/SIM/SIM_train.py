@@ -152,12 +152,16 @@ def main():
     criterion = SIMLoss(search_type='hard')
     
     # 训练参数
-    num_epochs = 1
+    num_epochs = 10
     
     print("开始训练...")
     for epoch in range(1, num_epochs + 1):
         train_loss = train_model(model, train_loader, optimizer, criterion, device, epoch)
         print(f'第{epoch}轮训练完成，损失: {train_loss:.4f}')
+
+    # 评估模型
+        test_loss, test_accuracy = evaluate_model(model, test_loader, criterion, device)
+        print(f'测试集损失: {test_loss:.4f}, 准确率: {test_accuracy:.4f}')
     
     #profiling
     if os.environ.get('PROFILING_FLAG', "0") == "1":
@@ -216,10 +220,6 @@ def main():
                     count += 1
         avg_time = total_time / count * 1000
         print(f"E2E时间 = {avg_time:.4f}")
-
-    # 评估模型
-        test_loss, test_accuracy = evaluate_model(model, test_loader, criterion, device)
-        print(f'测试集损失: {test_loss:.4f}, 准确率: {test_accuracy:.4f}')
 
 if __name__ == "__main__":
     main()
