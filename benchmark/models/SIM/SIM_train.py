@@ -181,7 +181,7 @@ def main():
             record_op_args=False,
             gc_detect_threshold=None
             )
-        if os.environ.get('MODEL_INDUCTOR_FLAG', "0") == "1":
+        if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
             model = torch.compile(model, dynamic=False, backend="inductor")
             print("Inductor MODE YES")
         steps = 10
@@ -209,7 +209,7 @@ def main():
         total_time = 0.0
         count = 0
         with torch.no_grad():
-            if os.environ.get('INDUCTOR_FLAG', "0") == "1":
+            if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
                 model = torch.compile(model, dynamic=False, backend="inductor")
                 print("Inductor MODE YES")
             for i in range(100):
