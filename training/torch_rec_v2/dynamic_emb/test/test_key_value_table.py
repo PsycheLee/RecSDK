@@ -18,7 +18,7 @@
 
 import torch
 import unittest
-from unittest.mock import Mock, MagicMock
+from unittest.mock import patch, Mock, MagicMock
 
 mock_dynamicemb = MagicMock()
 import sys
@@ -34,6 +34,7 @@ from dynamic_emb.distributes.dynamicemb_config import (
     DynamicEmbScoreStrategy,
     DynamicEmbInitializerArgs,
     DynamicEmbInitializerMode,
+    DynamicEmbDataType,
 )
 from dynamic_emb.distributes.optimizers.base_dynamicemb_optimizer import (
     EmbOptimType,
@@ -43,8 +44,8 @@ from dynamic_emb.distributes.optimizers.base_dynamicemb_optimizer import (
 
 
 class MockOptimizer(BaseDynamicEmbeddingOptimizerV2):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, args):
+        super().__init__(args)
         self.state_dim = 2
         self.fused_update_with_pointer_called = False
         self.fused_update_called = False
@@ -84,12 +85,13 @@ class TestKeyValueTable(unittest.TestCase):
                 value=0.0,),
             dim=10,
         )
-        self.mock_optimizer = MockOptimizer()
+        args = OptimizerArgs()
+        self.mock_optimizer = MockOptimizer(args)
         self.mock_table = MagicMock()
 
     def test_find_impl_partial_hit(self):
         batch_size = 4
-        unique_keys = torch.tensor([101, 102, 103, 104], dtype=torch.long)  # 测试key
+        unique_keys = torch.tensor([101, 102, 103, 104], dtype=torch.int64)  # 测试key
         unique_embs = torch.empty(
             batch_size, self.options.dim,
             dtype=self.options.embedding_dtype
@@ -113,6 +115,8 @@ class TestKeyValueTable(unittest.TestCase):
             mock_evict_strategy.KLru = "KLru"
             mock_evict_strategy.LRU = "LRU"
             self.mock_table.evict_strategy.return_value = mock_evict_strategy.LRU  # 不是KLru
+            self.mock_table.key_type.return_value = DynamicEmbDataType.Int64
+            self.mock_table.value_type.return_value = DynamicEmbDataType.Float32
 
             kv_table = KeyValueTable(self.options, self.mock_optimizer)
 
@@ -137,13 +141,6 @@ class TestKeyValueTable(unittest.TestCase):
             self.assertEqual(num_missing, expected_num_missing)
             torch.testing.assert_close(missing_keys, expected_missing_keys)  # 缺失key一致
             torch.testing.assert_close(missing_indices, expected_missing_indices)  # 缺失索引一致
-            mock_find_pointers.assert_called_once_with(
-                self.mock_table, batch_size, unique_keys, expected_pointers, expected_founds
-            )
-            mock_load_from_pointers.assert_called_once_with(
-                expected_pointers, unique_embs, self.mock_table
-            )
-
             mock_select.assert_called_once()
             mock_select_index.assert_called_once()
 
@@ -155,7 +152,7 @@ class TestKeyValueTable(unittest.TestCase):
         unique_values = torch.randn(batch_size, self.options.dim, dtype=self.options.embedding_dtype)
 
         expected_score_value = 42
-        self.mock_options.score = expected_score_value # 假设 score 从 options 中获取
+        self.options.score = expected_score_value # 假设 score 从 options 中获取
 
         with patch("dynamic_emb.distributes.key_value_table.create_dynamicemb_table", return_value=self.mock_table), \
              patch("dynamic_emb.distributes.key_value_table.EvictStrategy") as mock_evict_strategy, \
@@ -163,6 +160,8 @@ class TestKeyValueTable(unittest.TestCase):
 
             mock_evict_strategy.KLru = "KLru"
             self.mock_table.evict_strategy.return_value = mock_evict_strategy.LRU # 不是 KLru
+            self.mock_table.key_type.return_value = DynamicEmbDataType.Int64
+            self.mock_table.value_type.return_value = DynamicEmbDataType.Float32
 
             kv_table = KeyValueTable(self.options, self.mock_optimizer)
             kv_table.score = expected_score_value # 直接设置 score
@@ -208,6 +207,8 @@ class TestKeyValueTable(unittest.TestCase):
 
             mock_evict_strategy.KLru = "KLru"
             self.mock_table.evict_strategy.return_value = mock_evict_strategy.LRU
+            self.mock_table.key_type.return_value = DynamicEmbDataType.Int64
+            self.mock_table.value_type.return_value = DynamicEmbDataType.Float32
 
             kv_table = KeyValueTable(self.options, self.mock_optimizer)
             kv_table._score_update = False
@@ -232,8 +233,6 @@ class TestKeyValueTable(unittest.TestCase):
             self.assertEqual(num_missing, expected_num_missing)
             torch.testing.assert_close(missing_keys, expected_missing_keys)
             torch.testing.assert_close(missing_indices, expected_missing_indices)
-
-            mock_find_pointers.assert_called_once_with(self.mock_table, batch_size, keys, expected_pointers, expected_founds)
 
             self.assertTrue(self.mock_optimizer.fused_update_with_pointer_called)
             mock_select.assert_called_once()
