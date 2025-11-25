@@ -1,0 +1,24 @@
+{
+    "name": "Yolov5",
+    "url": "https://github.com/ultralytics/yolov5",
+    "commit_id": "",
+    "patch_path": "patches/yolov5_npu.patch",
+    "mode": "infer",
+    "epoch": 10,
+    "profiling_flag": 1,
+    "compile_flag": 0,
+    "aclgraph_flag": 0,
+    "run_cmd": [
+        "python",
+        "detect.py",
+        "--weights",
+        "yolov5s.pt",
+        "--source",
+        "data/images/bs",
+        "--batch-size",
+        "1"
+    ],
+    "pip_install_self": false,
+    "pip_install_requirements": true,
+    "extra_cmd": ["cd /dataset/","unrar x bs.rar","cd ..","cp -r /dataset/bs /models/yolov5/data/images/",""]
+}
