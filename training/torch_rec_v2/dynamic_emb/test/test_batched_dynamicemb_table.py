@@ -1,3 +1,6 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -24,12 +27,12 @@ sys.modules["dynamicemb_extensions"] = mock_dynamicemb
 
 from dynamic_emb.distributes.batched_dynamicemb_table import (
     BatchedDynamicEmbeddingTablesV2,
+    WeightDecayMode,
 )
 from dynamic_emb.distributes.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbPoolingMode,
     DynamicEmbScoreStrategy,
-    WeightDecayMode,
     DynamicEmbInitializerArgs,
     DynamicEmbInitializerMode,
 )
@@ -38,7 +41,9 @@ from dynamic_emb.distributes.optimizers.base_dynamicemb_optimizer import EmbOpti
 
 class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
     def setUp(self):
-        with patch("dynamic_emb.distributes.batched_dynamicemb_table.device_timestamp") as mocked_device_timestamp:
+        self.mock_table = MagicMock()
+        with patch("dynamic_emb.distributes.batched_dynamicemb_table.device_timestamp") as mocked_device_timestamp, \
+        patch("dynamic_emb.distributes.key_value_table.create_dynamicemb_table", return_value=self.mock_table):
             mocked_device_timestamp.return_value = (5)
             dynamicemb_options_list: List[Dict[str, Any]] = []
             dynamicemb_options_list.append(
@@ -49,7 +54,7 @@ class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
                     initializer_args=DynamicEmbInitializerArgs(
                         mode=DynamicEmbInitializerMode.NORMAL,
                         value=0.0,),
-                    dim=10,
+                    dim=10
                 )
             )
             feature_table_map = [0]
@@ -67,7 +72,7 @@ class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
 
     def test_create_initializers(self):
         self.emb_module._create_initializers()
-        self.assertEqual(len(self.emb_module._initializers), 1)
+        self.assertEqual(len(self.emb_module._initializers), 2)
 
     def test_create_optimizer(self):
         optimizer_type = EmbOptimType.ADAM
@@ -120,6 +125,9 @@ class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
             mock_apply.assert_called_once()
 
     def test_set_score(self):
+        self.emb_module._dynamicemb_options = [
+            DynamicEmbTableOptions(score_strategy=DynamicEmbScoreStrategy.CUSTOMIZED)
+        ]
         named_score = {"table1": 100}
         self.emb_module.set_score(named_score)
         self.assertEqual(self.emb_module._scores["table1"], 100)

@@ -1,3 +1,6 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,6 +19,10 @@
 import torch
 import unittest
 from unittest.mock import Mock, MagicMock
+
+mock_dynamicemb = MagicMock()
+import sys
+sys.modules["dynamicemb_extensions"] = mock_dynamicemb
 
 from dynamic_emb.distributes.key_value_table import (
     KeyValueTable,
@@ -40,12 +47,26 @@ class MockOptimizer(BaseDynamicEmbeddingOptimizerV2):
         super().__init__()
         self.state_dim = 2
         self.fused_update_with_pointer_called = False
+        self.fused_update_called = False
+
 
     def get_state_dim(self, emb_dim):
         return self.state_dim
 
+    def get_opt_args(self):
+        pass
+
+    def update(self, grads, embs, states):
+        pass
+
+    def set_opt_args(self, args):
+        pass
+
     def get_initial_optim_states(self):
         return [torch.tensor([0.0, 0.0])]
+
+    def fused_update(self, grads, values):
+        self.fused_update_called = True
 
     def fused_update_with_pointer(self, grads, pointers, dtype, table):
         # 简单的mock实现，用于验证调用

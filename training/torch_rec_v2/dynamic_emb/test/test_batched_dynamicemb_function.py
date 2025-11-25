@@ -1,3 +1,6 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +15,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-
 import unittest
 from unittest.mock import Mock, patch, MagicMock
 import torch
@@ -99,10 +101,10 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
 
         # 创建多个patch上下文
         with patch("dynamic_emb.distributes.key_value_table.KeyValueTableFunction.lookup", side_effect=set_val_fun1), \
-             patch("dynamicemb_extensions.gather_embedding", side_effect=set_val_fun2), \
-             patch("dynamicemb_extensions.get_table_range",
+             patch("dynamic_emb.distributes.batched_dynamicemb_function.gather_embedding", side_effect=set_val_fun2), \
+             patch("dynamic_emb.distributes.batched_dynamicemb_function.get_table_range",
                    return_value=torch.tensor([0, 1], dtype=torch.long)) as mocked_get_table_range, \
-                patch("dynamic_emb.segmented_unique", return_value=(
+                patch("dynamic_emb.distributes.batched_dynamicemb_function.segmented_unique", return_value=(
                         torch.tensor([5], device="cpu"),
                         torch.tensor([0], device="cpu"),
                         torch.tensor([0, 1], device="cpu"),
@@ -168,7 +170,7 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
         grads = torch.tensor([[1.0, 1.0]], device="cpu")
 
         with patch("dynamic_emb.distributes.key_value_table.KeyValueTableFunction.update") as mocked_update, \
-            patch("dynamic_emb.reduce_grads", return_value=(
+            patch("dynamic_emb.distributes.batched_dynamicemb_function.reduce_grads", return_value=(
                 torch.tensor([5], device="cpu"),
                 torch.tensor([[1.0, 1.0]], dtype=torch.float32)
             )) as mocked_reduce_grads:
