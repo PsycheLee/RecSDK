@@ -22,5 +22,5 @@
     "pre_cmd": ["pip install ultralytics"],
     "pip_install_self": false,
     "pip_install_requirements": true,
-    "extra_cmd": ["mv ../../dataset/bs /models/yolov5/data/images/"]
+    "extra_cmd": ["mv ../../dataset/bs /data/images/"]
 }
