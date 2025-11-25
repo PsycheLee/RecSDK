@@ -19,15 +19,15 @@ from torchrec.types import DataType
 from torchrec.modules.embedding_modules import EmbeddingConfig, EmbeddingCollection
 from fbgemm_gpu.split_embedding_configs import SparseType
 
-from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.dynamicemb_config import (
+from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbInitializerArgs,
     DynamicEmbInitializerMode,
 )
-from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.embedding import DynamicEmbeddingCollectionSharder
-from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.planner.enumerators import DynamicEmbeddingEnumerator
-from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.planner.planners import DynamicEmbeddingShardingPlanner
-from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
+from dynamic_emb.distributed.embedding import DynamicEmbeddingCollectionSharder
+from dynamic_emb.distributed.planner.enumerators import DynamicEmbeddingEnumerator
+from dynamic_emb.distributed.planner.planners import DynamicEmbeddingShardingPlanner
+from dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
 
 
 def get_sharder(use_dynamic_emb: bool = True):

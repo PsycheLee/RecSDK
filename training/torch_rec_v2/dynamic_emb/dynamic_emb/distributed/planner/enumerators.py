@@ -50,7 +50,7 @@ from torchrec.distributed.types import (
 from torchrec.modules.embedding_configs import DataType
 from torchrec.modules.embedding_tower import EmbeddingTower, EmbeddingTowerCollection
 
-from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
+from dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
 
 
 logger: logging.Logger = logging.getLogger(__name__)

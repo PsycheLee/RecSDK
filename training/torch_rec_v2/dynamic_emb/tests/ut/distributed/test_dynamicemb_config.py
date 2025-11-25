@@ -17,7 +17,7 @@
 
 import pytest
 
-from training.torch_rec_v2.dynamic_emb.dynamic_emb.distributed.dynamicemb_config import (
+from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbInitializerMode,
     DynamicEmbInitializerArgs,
     DynamicEmbScoreStrategy,
@@ -39,11 +39,11 @@ class TestDynamicEmbInitializerMode:
 class TestDynamicEmbEvictStrategy:
     @staticmethod
     def test_ok():
-        assert DynamicEmbEvictStrategy.LRU.value == 0
-        assert DynamicEmbEvictStrategy.LFU.value == 1
-        assert DynamicEmbEvictStrategy.EPOCH_LRU.value == 2
-        assert DynamicEmbEvictStrategy.EPOCH_LFU.value == 3
-        assert DynamicEmbEvictStrategy.CUSTOMIZED.value == 4
+        assert DynamicEmbEvictStrategy.LRU.value.value == 0
+        assert DynamicEmbEvictStrategy.LFU.value.value == 1
+        assert DynamicEmbEvictStrategy.EPOCH_LRU.value.value == 2
+        assert DynamicEmbEvictStrategy.EPOCH_LFU.value.value == 3
+        assert DynamicEmbEvictStrategy.CUSTOMIZED.value.value == 4
 
 
 class TestDynamicEmbInitializerArgs:

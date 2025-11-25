@@ -48,11 +48,11 @@ class DynamicEmbInitializerMode(enum.Enum):
 
 @enum.unique
 class DynamicEmbEvictStrategy(enum.Enum):
-    LRU = EvictStrategy.KLru
-    LFU = EvictStrategy.KLfu
-    EPOCH_LRU = EvictStrategy.KEpochLru
-    EPOCH_LFU = EvictStrategy.KEpochLfu
-    CUSTOMIZED = EvictStrategy.KCustomized
+    LRU = EvictStrategy.kLru
+    LFU = EvictStrategy.kLfu
+    EPOCH_LRU = EvictStrategy.kEpochLru
+    EPOCH_LFU = EvictStrategy.kEpochLfu
+    CUSTOMIZED = EvictStrategy.kCustomized
 
 
 @dataclass
