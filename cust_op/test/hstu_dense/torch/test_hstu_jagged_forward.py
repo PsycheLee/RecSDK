@@ -331,7 +331,7 @@ class TestHstuJaggedDemo:
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale)
 
     @pytest.mark.parametrize("head_num_q", [2])
-    @pytest.mark.parametrize("head_num_K", [2, 1])
+    @pytest.mark.parametrize("head_num_k", [2, 1])
     @pytest.mark.parametrize("max_seq_len", [2570])
     @pytest.mark.parametrize("head_dim", [256])
     @pytest.mark.parametrize("enable_bias", [True, False])
