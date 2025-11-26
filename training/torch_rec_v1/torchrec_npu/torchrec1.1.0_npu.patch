@@ -537,6 +537,7 @@ index 4bb0a4f4..62ed06ec 100644
 -            "cuda",
 -            "mtia",
 -        ], f"unsupported compute device {compute_device}"
+-
 +        if world_size < 1 or world_size > MAX_WORLD_SIZE:
 +            raise ValueError(f"world_size must be in range [0, {MAX_WORLD_SIZE}], but got {world_size}")
 +        check(compute_device == "npu", "compute_device should be npu")
@@ -553,7 +554,7 @@ index 4bb0a4f4..62ed06ec 100644
 +        check(weighted_feature_bwd_compute_multiplier == WEIGHTED_FEATURE_BWD_COMPUTE_MULTIPLIER, 
 +              f"weighted_feature_bwd_compute_multiplier should be {WEIGHTED_FEATURE_BWD_COMPUTE_MULTIPLIER}")
 +        check(uneven_sharding_perf_multiplier == 1.0, "uneven_sharding_perf_multiplier should be 1.0")
-        
++       
          self._compute_device = compute_device
          self._world_size = world_size
  
@@ -615,6 +616,13 @@ index 5d0a03a2..7681029a 100644
          param_device = torch.device(compute_device, rank % local_size)
      return f"rank:{rank}/{param_device}"
  
+@@ -260,4 +260,4 @@ class LuusJaakolaSearch:
+ 
+     def best(self) -> Tuple[float, float]:
+         "Return the best position so far, and its associated cost."
+-        return self.x, self.fx
++        return self.x, self.fx
+\ No newline at end of file
 diff --git a/torchrec/distributed/sharding_plan.py b/torchrec/distributed/sharding_plan.py
 index 27b01130..e8b506db 100644
 --- a/torchrec/distributed/sharding_plan.py
@@ -725,7 +733,7 @@ index 8085c415..3a1e915a 100644
      def from_process_group(cls, pg: dist.ProcessGroup) -> "ShardingEnv":
          """
 diff --git a/torchrec/distributed/utils.py b/torchrec/distributed/utils.py
-index 9e19a736..6c524ba4 100644
+index 9e19a736..c25b662d 100644
 --- a/torchrec/distributed/utils.py
 +++ b/torchrec/distributed/utils.py
 @@ -320,6 +320,9 @@ def optimizer_type_to_emb_opt_type(
@@ -769,7 +777,7 @@ diff --git a/torchrec/optim/apply_optimizer_in_backward.py b/torchrec/optim/appl
 index 99ba72df..af4e880b 100644
 --- a/torchrec/optim/apply_optimizer_in_backward.py
 +++ b/torchrec/optim/apply_optimizer_in_backward.py
-@@ -11,7 +11,17 @@ from typing import Any, Dict, Iterable, Type
+@@ -11,8 +11,18 @@ from typing import Any, Dict, Iterable, Type
  from warnings import warn
  
  import torch
@@ -780,13 +788,14 @@ index 99ba72df..af4e880b 100644
 +    AccumulateSGD,
 +    AccumulateAdam,
 +)
-+
+ 
  
 +SUPPORT_OPTIM_TYPE_LIST = [torch.optim.SGD, torch.optim.Adam, torch.optim.Adagrad, SGD, Adam, Adagrad,
 +                           AccumulateAdagrad, AccumulateSGD, AccumulateAdam]
- 
++
  def apply_optimizer_in_backward(
      optimizer_class: Type[torch.optim.Optimizer],
+     params: Iterable[torch.nn.Parameter],
 @@ -52,6 +62,13 @@ def apply_optimizer_in_backward(
          "This API is deprecated. Please use Pytorch Distributed's _apply_optimizer_in_backward API instead.",
          DeprecationWarning,
