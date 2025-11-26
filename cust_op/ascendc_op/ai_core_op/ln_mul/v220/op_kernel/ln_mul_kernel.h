@@ -73,19 +73,13 @@ public:
         inputUGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(inputUGm), aLength * rLength);
         gammGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gammGm), rLength);
         betaGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(betaGm), rLength);
-
         outputGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputGm), aLength * rLength);
-        outputMeanGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputMeanGm), aLength);
-        outputRstdGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputRstdGm), aLength);
 
         pipe.InitBuffer(inQueueX, 1, sizeof(float) * arLength);
         pipe.InitBuffer(inQueueU, 1, sizeof(float) * arLength);
         pipe.InitBuffer(inQueueGamma, 1, sizeof(float) * rLengthWithPadding);
         pipe.InitBuffer(inQueueBeta, 1, sizeof(float) * rLengthWithPadding);
         pipe.InitBuffer(outQueue, 1, sizeof(float) * arLength);
-        pipe.InitBuffer(outQueueMean, 1, sizeof(float) * perCoreComputeRows);
-        pipe.InitBuffer(outQueueRstd, 1, sizeof(float) * perCoreComputeRows);
-        pipe.InitBuffer(tmpQueue, 1, sizeof(float) * arLength);
     }
     __aicore__ inline void Process()
     {
@@ -209,33 +203,45 @@ private:
         AscendC::LocalTensor<float> inputULocal = inQueueU.DeQue<float>();
         AscendC::LocalTensor<float> gammaLocal = inQueueGamma.DeQue<float>();
         AscendC::LocalTensor<float> betaLocal = inQueueBeta.DeQue<float>();
-
         AscendC::LocalTensor<float> outputLocal = outQueue.AllocTensor<float>();
-        AscendC::LocalTensor<float> meanLocal = outQueueMean.AllocTensor<float>();
-        AscendC::LocalTensor<float> rstdLocal = outQueueRstd.AllocTensor<float>();
-        AscendC::LocalTensor<float> layernormTemp = tmpQueue.AllocTensor<float>();
 
-        static constexpr AscendC::LayerNormConfig config{
-            .isNoBeta = true,   // true-计算时忽略公式中与beta相关的计算
-            .isNoGamma = true,  // true-计算时忽略公式中与gamma相关的计算
-            .isOnlyOutput = false
-        };
-        // 当前cann-8.3.RC1无法支持half，与文档中支持half不一致（源码中硬编码为float），后面需要去掉gamma和beta以及支持half需要使用
-        // 其他API实现LayerNorm。
-        AscendC::LayerNorm<float, float, isReuseSource, config>(layernormTemp, meanLocal, rstdLocal, inputXLocal,
-                                                                gammaLocal, betaLocal, (float)epsilon, para_, tiling_);
+        // 处理每一行
+        for (uint32_t row = 0; row < rowCount; row++) {
+            uint32_t rowOffset = row * rLengthWithPadding;
 
-        AscendC::Mul<float>(outputLocal, layernormTemp, inputULocal, arLength);
+            // 1. 计算均值
+            float mean = 0.0f;
+            for (uint32_t i = 0; i < rLength; i++) {
+                mean += inputXLocal[rowOffset + i];
+            }
+            mean /= rLength;
 
-        outQueue.EnQue<float>(outputLocal);
-        outQueueMean.EnQue<float>(meanLocal);
-        outQueueRstd.EnQue<float>(rstdLocal);
+            // 2. 计算方差
+            float variance = 0.0f;
+            for (uint32_t i = 0; i < rLength; i++) {
+                float diff = inputXLocal[rowOffset + i] - mean;
+                variance += diff * diff;
+            }
+            variance /= rLength;
 
+            // 3. 计算标准差
+            float std_dev = sqrt(variance) + eps;
+
+            // 4. LayerNorm + Mul融合计算
+            for (uint32_t i = 0; i < rLength; i++) {
+                float normalized = (inputXLocal[rowOffset + i] - mean) / std_dev;
+                float scaled = gammaLocal[i] * normalized + betaLocal[i];
+                outputLocal[rowOffset + i] = scaled * inputULocal[rowOffset + i];
+            }
+        }
+
+        outQueue.EnQue(outputLocal);
+
+        // 释放输入张量
         inQueueX.FreeTensor(inputXLocal);
         inQueueU.FreeTensor(inputULocal);
         inQueueGamma.FreeTensor(gammaLocal);
         inQueueBeta.FreeTensor(betaLocal);
-        tmpQueue.FreeTensor(layernormTemp);
     }
     __aicore__ inline void CopyOut(uint32_t iterIdx, uint32_t rowCount)
     {
@@ -244,8 +250,6 @@ private:
         uint32_t copyLen = rowCount * rLength;
 
         AscendC::LocalTensor<float> outputLocal = outQueue.DeQue<float>();
-        AscendC::LocalTensor<float> meanLocal = outQueueMean.DeQue<float>();
-        AscendC::LocalTensor<float> rstdLocal = outQueueRstd.DeQue<float>();
 
         if (rLength == rLengthWithPadding) {
             CpLocal2Gm(outputGlobal[offsetInCore], outputLocal, copyLen);
@@ -254,12 +258,7 @@ private:
                 CpLocal2Gm(outputGlobal[offsetInCore + i * rLength], outputLocal[i * rLengthWithPadding], rLength);
             }
         }
-        CpLocal2Gm(outputMeanGlobal[startRow + iterIdx * perCoreComputeRows], meanLocal, rowCount);
-        CpLocal2Gm(outputRstdGlobal[startRow + iterIdx * perCoreComputeRows], rstdLocal, rowCount);
-
         outQueue.FreeTensor(outputLocal);
-        outQueueMean.FreeTensor(meanLocal);
-        outQueueRstd.FreeTensor(rstdLocal);
     }
 
 private:
@@ -268,8 +267,6 @@ private:
     AscendC::GlobalTensor<float> gammGlobal;
     AscendC::GlobalTensor<float> betaGlobal;
     AscendC::GlobalTensor<float> outputGlobal;
-    AscendC::GlobalTensor<float> outputMeanGlobal;
-    AscendC::GlobalTensor<float> outputRstdGlobal;
 
     AscendC::TPipe pipe;
     AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueX;
@@ -277,9 +274,6 @@ private:
     AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueGamma;
     AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueBeta;
     AscendC::TQue<AscendC::TPosition::VECOUT, 1> outQueue;
-    AscendC::TQue<AscendC::TPosition::VECOUT, 1> outQueueMean;
-    AscendC::TQue<AscendC::TPosition::VECOUT, 1> outQueueRstd;
-    AscendC::TQue<AscendC::TPosition::VECCALC, 1> tmpQueue;
 
     uint32_t aLength;
     uint32_t rLength;
