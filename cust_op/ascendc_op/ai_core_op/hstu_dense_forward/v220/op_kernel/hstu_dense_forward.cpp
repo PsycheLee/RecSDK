@@ -95,10 +95,10 @@ extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
             DTYPE_Q, true, false, HstuDenseForward::CausalMaskT::MASK_NONE>>(args);
     } else if (TILING_KEY_IS(NORMAL_QK_WS_NO_BIAS_CUSTOM_MASK)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<
-            DTYPE_Q, false, false, HstuDenseForward::CausalMaskT::MASK_CUSTOME>>(args);
+            DTYPE_Q, false, false, HstuDenseForward::CausalMaskT::MASK_CUSTOM>>(args);
     } else if (TILING_KEY_IS(NORMAL_QK_WS_BIAS_CUSTOM_MASK)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<
-            DTYPE_Q, true, false, HstuDenseForward::CausalMaskT::MASK_CUSTOME>>(args);
+            DTYPE_Q, true, false, HstuDenseForward::CausalMaskT::MASK_CUSTOM>>(args);
     } else if (TILING_KEY_IS(JAGGED_QK_WS_NO_BIAS_CAUSAL_MASK)) {  // jagged
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<
             DTYPE_Q, DTYPE_SEQ_OFFSET_Q, false, false, HstuDenseForward::CausalMaskT::MASK_TRIL>>(args);
@@ -113,10 +113,10 @@ extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
             DTYPE_Q, DTYPE_SEQ_OFFSET_Q, true, false, HstuDenseForward::CausalMaskT::MASK_NONE>>(args);
     } else if (TILING_KEY_IS(JAGGED_QK_WS_NO_BIAS_CUSTOM_MASK)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<
-            DTYPE_Q, DTYPE_SEQ_OFFSET_Q, false, false, HstuDenseForward::CausalMaskT::MASK_CUSTOME>>(args);
+            DTYPE_Q, DTYPE_SEQ_OFFSET_Q, false, false, HstuDenseForward::CausalMaskT::MASK_CUSTOM>>(args);
     } else if (TILING_KEY_IS(JAGGED_QK_WS_BIAS_CUSTOM_MASK)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<
-            DTYPE_Q, DTYPE_SEQ_OFFSET_Q, true, false, HstuDenseForward::CausalMaskT::MASK_CUSTOME>>(args);
+            DTYPE_Q, DTYPE_SEQ_OFFSET_Q, true, false, HstuDenseForward::CausalMaskT::MASK_CUSTOM>>(args);
     } else if (TILING_KEY_IS(PAGED_QK_WS_NO_BIAS_CAUSAL_MASK)) {  // paged
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardPagedKernel<
             DTYPE_Q, DTYPE_SEQ_OFFSET_Q, false, false, HstuDenseForward::CausalMaskT::MASK_TRIL>>(args);
@@ -131,10 +131,10 @@ extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
             DTYPE_Q, DTYPE_SEQ_OFFSET_Q, true, false, HstuDenseForward::CausalMaskT::MASK_NONE>>(args);
     } else if (TILING_KEY_IS(PAGED_QK_WS_NO_BIAS_CUSTOM_MASK)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardPagedKernel<
-            DTYPE_Q, DTYPE_SEQ_OFFSET_Q, false, false, HstuDenseForward::CausalMaskT::MASK_CUSTOME>>(args);
+            DTYPE_Q, DTYPE_SEQ_OFFSET_Q, false, false, HstuDenseForward::CausalMaskT::MASK_CUSTOM>>(args);
     } else if (TILING_KEY_IS(PAGED_QK_WS_BIAS_CUSTOM_MASK)) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardPagedKernel<
-            DTYPE_Q, DTYPE_SEQ_OFFSET_Q, true, false, HstuDenseForward::CausalMaskT::MASK_CUSTOME>>(args);
+            DTYPE_Q, DTYPE_SEQ_OFFSET_Q, true, false, HstuDenseForward::CausalMaskT::MASK_CUSTOM>>(args);
     }
 #endif
 }
