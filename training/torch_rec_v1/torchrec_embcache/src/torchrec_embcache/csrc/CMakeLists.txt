@@ -3,13 +3,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(Torch REQUIRED)
 
-# pybind11
-execute_process(
-    COMMAND python3 -m pybind11 --cmakedir
-    OUTPUT_VARIABLE PYBIND11_CMAKE_DIR
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-set(pybind11_DIR "${PYBIND11_CMAKE_DIR}")
+set(pybind11_DIR "${Torch_INCLUDE_DIR}/pybind11" CACHE PATH "")
+
+
+message("pybind11_DIR:  ${pybind11_DIR}")
 find_package(pybind11 REQUIRED)
 
 find_package(Threads REQUIRED)
