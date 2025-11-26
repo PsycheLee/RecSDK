@@ -110,7 +110,8 @@ def get_result(device, input_data, seq_lengths, types):
         output_data = reverse_sequence_torch(input_data, seq_lengths)
     else:
         output_data = reverse_sequence_npu(input_data, seq_lengths)
-    return output_data.cpu()
+        output_data = output_data.cpu()
+    return output_data
 
 
 def compare_results(golden_result, npu_result, tolerance):
@@ -148,6 +149,7 @@ def run_test_and_compare(input_data, seq_lengths, types):
 @pytest.mark.parametrize("types", TYPE_LIST)
 def test_reverse_sequence(dims, types):
     """基本功能测试"""
+    logging.info("=== case info: dims: %s, types:%s ===", dims, types)
     # 生成数据，算子调用，比较结果
     bs, max_seq_len, data_dim = dims
     input_data, seq_lengths = generate_test_data(bs, max_seq_len, data_dim)
@@ -177,7 +179,7 @@ def test_reverse_sequence(dims, types):
         npu_torch_grad.cpu(),
         atol=_PRECISION_ERROR_RANGE[types[0]],
         rtol=_PRECISION_ERROR_RANGE[types[0]]
-    ), f"npu AscendC op grad is not equal to npu torch op grad."
+    ), f"golden and npu op result is not closed. CASE INFO - dims:{dims}, types:{types}"
 
 
 @pytest.mark.parametrize("dims", EDGE_CASE_DIMS)
