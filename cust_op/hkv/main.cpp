@@ -20,7 +20,6 @@
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
-#include "data_utils.h"
 #include "debug.h"
 #include "hkv_hashtable.h"
 #include "tests/test_util.h"
