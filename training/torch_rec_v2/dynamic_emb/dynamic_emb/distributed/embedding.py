@@ -68,6 +68,110 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                         config.fused_params["use_index_dedup"] = False
             self._lookups.append(sharding.create_lookup())
 
+    def _dedup_indices(
+            self,
+            ctx: EmbeddingCollectionContext,
+            input_feature_splits: List[KeyedJaggedTensor],
+    ) -> List[KeyedJaggedTensor]:
+        with record_function("## dedup_ec_indices ##"):
+            features_by_shards = []
+            for i, input_feature in enumerate(input_feature_splits):
+                hash_size_offset = self.get_buffer(f"_hash_size_offset_tensor_{i}")
+                h_table_offset = self.get_buffer(
+                    f"_nonfuse_table_feature_offsets_host_{i}"
+                )
+                d_table_offset = self.get_buffer(
+                    f"_nonfuse_table_feature_offsets_device_{i}"
+                )
+                input_feature._values = input_feature._values.contiguous()
+                table_num = h_table_offset.shape[0] - 1
+                total_B = input_feature.offsets().shape[0] - 1
+                features = hash_size_offset.shape[0] - 1
+                local_batchsize = total_B // features
+
+                indices = input_feature.values()
+                offsets = input_feature.offsets()
+                lengths = input_feature.lengths()
+                dtype_convert = False
+                if indices.dtype != torch.int64:
+                    indices.dtype
+                    indices_input = indices.to(torch.int64)
+                    dtype_convert = True
+                else:
+                    indices_input = indices
+                reverse_idx = torch.empty_like(
+                    indices, dtype=torch.uint64, device=self._device
+                )
+                unique_idx_list = [
+                    torch.empty_like(indices, dtype=torch.int64, device=self._device)
+                    for i in range(table_num)
+                ]
+                h_unique_nums = torch.empty(table_num, dtype=torch.uint64, device="cpu")
+                d_unique_nums = torch.empty(
+                    table_num, dtype=torch.uint64, device=self._device
+                )
+
+                h_unique_offsets = torch.empty(
+                    table_num + 1, dtype=torch.uint64, device="cpu"
+                )
+                d_unique_offsets = torch.zeros(
+                    table_num + 1, dtype=torch.uint64, device=self._device
+                )
+
+                new_offsets = torch.empty_like(offsets, device=self._device)
+                new_lengths = torch.empty_like(lengths, device=self._device)
+                dedup_input_indices(
+                    indices_input,
+                    offsets,
+                    h_table_offset,
+                    d_table_offset,
+                    table_num,
+                    local_batchsize,
+                    reverse_idx,
+                    h_unique_nums,
+                    d_unique_nums,
+                    h_unique_offsets,
+                    d_unique_offsets,
+                    unique_idx_list,
+                    new_offsets,
+                    new_lengths,
+                    self._device_num_sms,
+                    self._unique_op,
+                )
+                unique_num = h_unique_offsets[-1].item()
+                unique_idx = torch.empty(
+                    unique_num, dtype=torch.int64, device=indices.device
+                )
+
+                # TODO: check non_blocking=True is valid for device tensor to device tensor
+                for i in range(table_num):
+                    start_pos = h_unique_offsets[i].item()
+                    end_pos = h_unique_offsets[i + 1].item()
+                    length = end_pos - start_pos
+                    unique_idx[start_pos:end_pos].copy_(
+                        unique_idx_list[i][:length], non_blocking=True
+                    )
+
+                if dtype_convert:
+                    unique_idx_out = torch.empty(
+                        unique_num, dtype=indices.dtype, device=indices.device
+                    )
+                    unique_idx_out.copy_(unique_idx, non_blocking=True)
+                else:
+                    unique_idx_out = unique_idx
+
+                dedup_features = KeyedJaggedTensor(
+                    keys=input_feature.keys(),
+                    lengths=new_lengths,
+                    offsets=new_offsets,
+                    values=unique_idx_out,
+                )
+
+                ctx.input_features.append(input_feature)
+                ctx.reverse_indices.append(reverse_idx)
+                features_by_shards.append(dedup_features)
+        return features_by_shards
+
     def input_dist(
         self,
         ctx: EmbeddingCollectionContext,
@@ -88,6 +192,9 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                     self._features_order_tensor,
                 )
             features_by_shards = features.split(self._feature_splits)
+            if self._use_index_dedup:
+                features_by_shards = self._dedup_indices(ctx, features_by_shards)
+
             awaitables = []
             for input_dist, features in zip(self._input_dists, features_by_shards):
                 awaitables.append(input_dist(features))
