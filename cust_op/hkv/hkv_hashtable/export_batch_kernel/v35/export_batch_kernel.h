@@ -1,0 +1,114 @@
+/* *
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/* !
+ * \file find_or_insert_ptr_kernel.h
+ * \brief find_or_insert_ptr_kernel
+ */
+
+#ifndef ASCENDC_EXPORT_BATCH_KERNEL_H_
+#define ASCENDC_EXPORT_BATCH_KERNEL_H_
+
+#include <kernel_operator.h>
+#include <cstdint>
+#include "../../../include/types.h"
+#include "../../../include/utils.h"
+
+namespace npu {
+namespace hkv {
+using namespace AscendC;
+
+constexpr uint32_t THREAD_NUM = 512;
+/* Dump with score. */
+template <class K, class V, class S>
+std::tuple<size_t, size_t> dump_kernel_shared_memory_size(
+    const size_t available_shared_memory) {
+  const size_t block_size{std::min(
+      available_shared_memory / 2 / sizeof(KVM<K, V, S>), UINT64_C(1024))};
+  HKV_CHECK(
+      block_size > 0,
+      "[HierarchicalKV] block_size <= 0, the K-V-S size may be too large!");
+
+  return std::make_tuple(block_size * sizeof(KVM<K, V, S>), block_size);
+}
+
+template <class K, class V, class S>
+__simt_vf__ __aicore__
+LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
+                            GM_ADDR buckets_gm, GM_ADDR key_gm,
+                            GM_ADDR val_gm, GM_ADDR score_gm,
+                            const size_t offset, const size_t search_length,
+                            GM_ADDR dump_counter_gm) {
+  __gm__ Table<K, V, S>* __restrict__ table = (__gm__ Table<K, V, S>*)table_gm;
+  __gm__ Bucket<K, V, S>* __restrict__ buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
+  __gm__ K* __restrict__ keys = (__gm__ K *)key_gm;
+  __gm__ V* __restrict__ values = (__gm__ V *)val_gm;
+  __gm__ S* __restrict__ scores = (__gm__ S *)score_gm;
+  __gm__ size_t* __restrict__ dump_counter = (__gm__ size_t*)dump_counter_gm;
+  extern __shared__ unsigned char s[];
+  KVM<K, V, S>* const block_tuples{reinterpret_cast<KVM<K, V, S>*>(s)};
+
+  const size_t bucket_max_size{table->bucket_max_size};
+  const size_t dim{table->dim};
+
+  __shared__ size_t block_acc;
+  __shared__ size_t global_acc;
+
+  const size_t tid{blockIdx.x * blockDim.x + threadIdx.x};
+
+  if (threadIdx.x == 0) {
+    block_acc = 0;
+  }
+  __syncthreads();
+
+  if (tid < search_length) {
+    Bucket<K, V, S>* const bucket{&buckets[(tid + offset) / bucket_max_size]};
+
+    const int key_idx{static_cast<int>((tid + offset) % bucket_max_size)};
+    const K key{(bucket->keys(key_idx))->load(cuda::std::memory_order_relaxed)};
+
+    if (!IS_RESERVED_KEY<K>(key)) {
+      size_t local_index{atomicAdd(&block_acc, 1)};
+      block_tuples[local_index] = {
+          key, &bucket->vectors[key_idx * dim],
+          bucket->scores(key_idx)->load(cuda::std::memory_order_relaxed)};
+    }
+  }
+  __syncthreads();
+
+  if (threadIdx.x == 0) {
+    global_acc = atomicAdd(d_dump_counter, block_acc);
+  }
+  __syncthreads();
+
+  if (threadIdx.x < block_acc) {
+    const KVM<K, V, S>& tuple{block_tuples[threadIdx.x]};
+
+    const size_t j{global_acc + threadIdx.x};
+    d_key[j] = tuple.key;
+    for (int i{0}; i < dim; ++i) {
+      d_val[j * dim + i] = tuple.value[i];
+    }
+    if (d_score != nullptr) {
+      d_score[j] = tuple.score;
+    }
+  }
+}
+
+}  // namespace hkv
+}  // namespace npu
+
+#endif  // ASCENDC_FIND_OR_INSERT_PTR_KERNEL_H_
