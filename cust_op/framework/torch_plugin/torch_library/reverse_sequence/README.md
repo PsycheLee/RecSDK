@@ -1,4 +1,4 @@
-# 使用PyTorch框架调用dense_embedding_codegen_lookup_function和dense_embedding_codegen_lookup_function_grad算子
+# 使用PyTorch框架调用reverse_sequence算子
 
 该样例基于 PyTorch 2.6.0 和 Python 3.11.0 运行。
 

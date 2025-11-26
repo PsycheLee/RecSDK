@@ -9,7 +9,7 @@
 | Atlas A3训练系列产品  | 是  |
 | Atlas 推理系列产品    | 是  |
 
-# dense_to_jagged算子目录层级
+# reverse_sequence算子目录层级
 
 ```shell
 -- reverse_sequence
