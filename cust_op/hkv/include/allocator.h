@@ -27,7 +27,6 @@ enum MemoryType {
   Device,  // HBM
   Pinned,  // Pinned Host Memory
   Host,    // Host Memory
-  // Managed,  // Pageable Host Memory(Not required)
 };
 
 /* This abstract class defines the allocator APIs required by HKV.
@@ -80,7 +79,7 @@ class DefaultAllocator : public virtual BaseAllocator {
   void alloc_async(const MemoryType type, void** ptr, size_t size,
                    aclrtStream stream) override {
     if (type == MemoryType::Device) {
-      // NPU_CHECK(cudaMallocAsync(ptr, size, stream));
+      NPU_CHECK(aclrtMalloc(ptr, size, ACL_MEM_MALLOC_HUGE_FIRST));
     } else {
       HKV_CHECK(false,
                 "[DefaultAllocator] alloc_async is only support for "
@@ -114,7 +113,7 @@ class DefaultAllocator : public virtual BaseAllocator {
     }
 
     if (type == MemoryType::Device) {
-      // NPU_CHECK(cudaFreeAsync(ptr, stream));
+      NPU_CHECK(aclrtFree(ptr));
     } else {
       HKV_CHECK(false,
                 "[DefaultAllocator] free_async is only support for "

@@ -18,7 +18,7 @@
 #define ASCENDC_CLEAR_KERNEL_H_
 
 #include "kernel_operator.h"
-#include "../../../include/bucket_type.h"
+#include "../../../include/types.h"
 
 namespace npu {
 namespace hkv {
