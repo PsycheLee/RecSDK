@@ -212,26 +212,26 @@ private:
             // 1. 计算均值
             float mean = 0.0f;
             for (uint32_t i = 0; i < rLength; i++) {
-                mean += inputXLocal[rowOffset + i];
+                mean += inputXLocal.GetValue(rowOffset + i);
             }
             mean /= rLength;
 
             // 2. 计算方差
             float variance = 0.0f;
             for (uint32_t i = 0; i < rLength; i++) {
-                float diff = inputXLocal[rowOffset + i] - mean;
+                float diff = inputXLocal.GetValue(rowOffset + i) - mean;
                 variance += diff * diff;
             }
             variance /= rLength;
 
             // 3. 计算标准差
-            float std_dev = sqrt(variance) + eps;
+            float std_dev = sqrt(variance) + epsilon;
 
             // 4. LayerNorm + Mul融合计算
             for (uint32_t i = 0; i < rLength; i++) {
-                float normalized = (inputXLocal[rowOffset + i] - mean) / std_dev;
-                float scaled = gammaLocal[i] * normalized + betaLocal[i];
-                outputLocal[rowOffset + i] = scaled * inputULocal[rowOffset + i];
+                float normalized = (inputXLocal.GetValue(rowOffset + i) - mean) / std_dev;
+                float scaled = gammaLocal.GetValue(i) * normalized + betaLocal.GetValue(i);
+                outputLocal.SetValue(rowOffset + i, scaled * inputULocal.GetValue(rowOffset + i));
             }
         }
 
