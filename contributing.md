@@ -129,6 +129,7 @@ CI检查项目有：
 * add_ons构建：构建算子及插件。
 * torchrec_DT
 * AccCTR_UT
+
 任意一项失败可以通过详情链接查看具体问题。如果是CI自身故障，请[联系committer](https://gitcode.com/Ascend/community/blob/master/MindSDK/sigs/RecSDK/sig-info.yaml)，或通过评论“rebuild”尝试重新构建。
 
 # Special Interest Group
@@ -143,11 +144,11 @@ CI检查项目有：
 通过代码贡献、技术分享等方式，培养技术人才，推动社区生态建设。
 
 ## 例会
-周期：每1个月举行一次例会，可通过[Ascend开源社区](https://meeting.ascend.osinfra.cn/)搜索、查看sig-RecSDK的会议链接。
-申报议题：通过[sig-RecSDK Etherpad链接](https://etherpad.ascend.osinfra.cn/p/sig-RecSDK)进入共享文档，编辑申报议题。
-参会人员：maintainer、committer、contributor等核心成员，其他对本SIG感兴趣的人员。
-会议内容：讨论遗留问题和进展；当期申报的议题；需求评审、任务和优先级；需求规划和进展（roadmap）；新晋maintainer、committer准入评审。
-会议归档：会议纪要位于[sig-RecSDK Etherpad链接](https://etherpad.ascend.osinfra.cn/p/sig-RecSDK)。
+* 周期：每1个月举行一次例会，可通过[Ascend开源社区](https://meeting.ascend.osinfra.cn/)搜索、查看sig-RecSDK的会议链接。
+* 申报议题：通过[sig-RecSDK Etherpad链接](https://etherpad.ascend.osinfra.cn/p/sig-RecSDK)进入共享文档，编辑申报议题。
+* 参会人员：maintainer、committer、contributor等核心成员，其他对本SIG感兴趣的人员。
+* 会议内容：讨论遗留问题和进展；当期申报的议题；需求评审、任务和优先级；需求规划和进展（roadmap）；新晋maintainer、committer准入评审。
+* 会议归档：会议纪要位于[sig-RecSDK Etherpad链接](https://etherpad.ascend.osinfra.cn/p/sig-RecSDK)。
 
 ## 成员列表
 [SIG成员列表](https://gitcode.com/Ascend/community/blob/master/MindSDK/sigs/RecSDK/sig-info.yaml)。
