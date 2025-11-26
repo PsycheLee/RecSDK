@@ -236,8 +236,6 @@ private:
         uint32_t copyLen = rowCount * rLength;
 
         AscendC::LocalTensor<float> outputLocal = outQueue.DeQue<float>();
-        AscendC::LocalTensor<float> meanLocal = outQueueMean.DeQue<float>();
-        AscendC::LocalTensor<float> rstdLocal = outQueueRstd.DeQue<float>();
 
         if (rLength == rLengthWithPadding) {
             CpLocal2Gm(outputGlobal[offsetInCore], outputLocal, copyLen);
