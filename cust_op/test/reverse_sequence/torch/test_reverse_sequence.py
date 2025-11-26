@@ -158,7 +158,7 @@ def test_reverse_sequence(dims, types):
     input_data = torch.tensor(input_data, dtype=input_dt, device=torch.device(DEVICE))
     seq_lengths = torch.tensor(seq_lengths, dtype=sql_len_dt, device=torch.device(DEVICE))
 
-    # 反向传播- reverse sequence算子
+    # 反向传播-reverse sequence算子
     input_data_npu = input_data.clone().requires_grad_(True)
     npu_op_fw_ret = reverse_sequence_npu(input_data_npu, seq_lengths)
     npu_op_loss = torch.sum(npu_op_fw_ret)
