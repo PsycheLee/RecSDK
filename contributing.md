@@ -143,11 +143,11 @@ CI检查项目有：
 通过代码贡献、技术分享等方式，培养技术人才，推动社区生态建设。
 
 ## 例会
-周期：每1个月举行一次例会，贡献者可通过[Etherpad链接](https://etherpad-ascend.meeting.osinfra.cn/p/RecSDK)中的会议链接加入会议。
-申报议题：通过[Etherpad链接](https://etherpad-ascend.meeting.osinfra.cn/p/RecSDK)进入共享文档，编辑申报议题。
+周期：每1个月举行一次例会，可通过[Ascend开源社区](https://meeting.ascend.osinfra.cn/)搜索、查看sig-RecSDK的会议链接。
+申报议题：通过[sig-RecSDK Etherpad链接](https://etherpad.ascend.osinfra.cn/p/sig-RecSDK)进入共享文档，编辑申报议题。
 参会人员：maintainer、committer、contributor等核心成员，其他对本SIG感兴趣的人员。
 会议内容：讨论遗留问题和进展；当期申报的议题；需求评审、任务和优先级；需求规划和进展（roadmap）；新晋maintainer、committer准入评审。
-文档归档：[归档链接](https://gitcode.com/Ascend/RecSDK/tree/branch_xxx)。
+会议归档：会议纪要位于[sig-RecSDK Etherpad链接](https://etherpad.ascend.osinfra.cn/p/sig-RecSDK)。
 
 ## 成员列表
 [SIG成员列表](https://gitcode.com/Ascend/community/blob/master/MindSDK/sigs/RecSDK/sig-info.yaml)。
