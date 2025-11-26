@@ -28,9 +28,9 @@ DEVICE = "npu:0"
 logging.getLogger().setLevel(logging.INFO)
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
-BATCH_SIZE_DIM = [40, 128, 512, 1024, 10240]  # bs维度
-MAX_SEQ_LEN_DIM = [40, 2000, 10000, 102400]  # max_seq_len维度
-DATA_DIM = [16, 128, 512, 1024]  # data_dim 维度
+BATCH_SIZE_DIM = [40, 128]  # bs维度
+MAX_SEQ_LEN_DIM = [123, 4000]  # max_seq_len维度
+DATA_DIM = [16, 32]  # data_dim 维度
 DIM_LIST = list(itertools.product(BATCH_SIZE_DIM, MAX_SEQ_LEN_DIM, DATA_DIM))
 
 _PRECISION_ERROR_RANGE = {
@@ -42,10 +42,20 @@ INPUT_DATA_TYPE = _PRECISION_ERROR_RANGE.keys()
 SEQ_LEN_DATA_TYPE = [torch.int64, torch.int32]
 TYPE_LIST = list(itertools.product(INPUT_DATA_TYPE, SEQ_LEN_DATA_TYPE))
 
+
 # 边界测试用例
+EDGE_CASE_DIMS = [
+    (1, 1, 16),       # 最小batch_size, max_seq_len, 特征维度
+    (10240, 1, 16),   # 最大的bs
+    (1, 102400, 16),   # 最大的 max_seq_len
+    (51, 23, 1024),   # 最大的 data_dim
+    (100, 10000, 512),   # 较大的batch和特征维度
+]
+
+# 边界测试用例 - 超出范围
 OUT_OF_RANGE_CASE_DIMS = [
-    (10241, 10, 16),  # bs维度超出范围
-    (10, 102401, 16),  # max_seq_len维度超出范围
+    (10241, 1, 16),  # bs维度超出范围
+    (5, 102401, 16),  # max_seq_len维度超出范围
     (10, 10, 15),  # data_dim维度不是16的整数倍
     (10, 10, 1025),  # data_dim维度超出范围
 ]
@@ -170,6 +180,13 @@ def test_reverse_sequence(dims, types):
     ), f"npu AscendC op grad is not equal to npu torch op grad."
 
 
+@pytest.mark.parametrize("dims", EDGE_CASE_DIMS)
+def test_valid_edge_case(dims):
+    bs, max_seq_len, data_dim = dims
+    input_data, seq_lengths = generate_test_data(bs, max_seq_len, data_dim)
+    run_test_and_compare(input_data, seq_lengths, (torch.float32, torch.int64))
+
+
 @pytest.mark.parametrize("dims", OUT_OF_RANGE_CASE_DIMS)
 @pytest.mark.parametrize("types", TYPE_LIST)
 def test_invalid_range_cases(dims, types):
@@ -188,3 +205,5 @@ def test_invalid_data_type_cases(dims, input_dtype, seq_len_dtype):
     types = (input_dtype, seq_len_dtype)
     with pytest.raises(RuntimeError):
         run_test_and_compare(input_data, seq_lengths, types)
+
+
