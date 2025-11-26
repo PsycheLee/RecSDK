@@ -60,20 +60,12 @@ public:
         outputGM.SetGlobalBuffer(reinterpret_cast<__gm__ dType*>(args->output),
                                  args->batchSize * args->maxSeqLen * args->dataDim);
 
-        // 每次处理一条数据
         pipe->InitBuffer(inQueue, 1, args->dataDim * sizeof(dType));
         pipe->InitBuffer(outQueue, 1, args->dataDim * sizeof(dType));
-//        pipe->InitBuffer(seqLenInQueue, 1, args->batchSize * sizeof(tType));
-        // pipe->InitBuffer(inQueue, 1, args->handleNumOneTime * args->maxSeqLen * args->dataDim * sizeof(dType));
-        // pipe->InitBuffer(outQueue, 1, args->batchSize * sizeof(tType));  // outQueue初始化滞后
     }
 
     __aicore__ inline void Compute()
     {
-        // 逆序
-
-        // 拷贝
-
         for (int i = 0; i < args->handleTotalCount; ++i) {
             int64_t currentDataIndex = offsetStartPos + i;  // 当前是第多少条数据
             LocalTensor<dType> localIn = inQueue.AllocTensor<dType>();
@@ -95,11 +87,6 @@ public:
                 int64_t globalTargetIndex = bsIndex * args->maxSeqLen + maxSeqLenReverseIndex;  // 拷贝到该条数据对应位置
                 DataCopy(outputGM[globalTargetIndex * args->dataDim], localOutCopy, args->dataDim);
             }
-//            else {  // 算子pta层已执行拷贝，此处忽略拷贝
-//                // 只执行拷贝
-//                LocalTensor<dType> localOutCopy = outQueue.DeQue<dType>();
-//                DataCopy(outputGM[currentDataIndex * args->dataDim], localOutCopy, args->dataDim);
-//            }
             inQueue.FreeTensor(localInCopy);
             outQueue.FreeTensor(localOutCopy);
         }

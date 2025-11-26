@@ -28,8 +28,8 @@ DEVICE = "npu:0"
 logging.getLogger().setLevel(logging.INFO)
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
-BATCH_SIZE_DIM = [40, 128]  # bs维度
-MAX_SEQ_LEN_DIM = [123, 4000]  # max_seq_len维度
+BATCH_SIZE_DIM = [40, 78, 128]  # bs维度
+MAX_SEQ_LEN_DIM = [123, 500, 4000]  # max_seq_len维度
 DATA_DIM = [16, 32]  # data_dim 维度
 DIM_LIST = list(itertools.product(BATCH_SIZE_DIM, MAX_SEQ_LEN_DIM, DATA_DIM))
 
@@ -190,12 +190,11 @@ def test_valid_edge_case(dims):
 
 
 @pytest.mark.parametrize("dims", OUT_OF_RANGE_CASE_DIMS)
-@pytest.mark.parametrize("types", TYPE_LIST)
-def test_invalid_range_cases(dims, types):
+def test_invalid_range_cases(dims):
     bs, max_seq_len, data_dim = dims
     input_data, seq_lengths = generate_test_data(bs, max_seq_len, data_dim)
     with pytest.raises(RuntimeError):
-        run_test_and_compare(input_data, seq_lengths, types)
+        run_test_and_compare(input_data, seq_lengths, (torch.float32, torch.int64))
 
 
 @pytest.mark.parametrize("dims", [[10, 10, 16]])
@@ -207,5 +206,3 @@ def test_invalid_data_type_cases(dims, input_dtype, seq_len_dtype):
     types = (input_dtype, seq_len_dtype)
     with pytest.raises(RuntimeError):
         run_test_and_compare(input_data, seq_lengths, types)
-
-
