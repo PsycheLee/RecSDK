@@ -108,6 +108,7 @@ def evaluate_model(model, test_loader, criterion, device):
                     model = torch.compile(model, dynamic=False, backend="inductor")
                     print("Inductor MODE YES")
                 steps = 10
+                torch_npu.npu.synchronize()
                 with torch_npu.profiler.profile(
                     activities=[
                         torch_npu.profiler.ProfilerActivity.CPU,
@@ -134,6 +135,7 @@ def evaluate_model(model, test_loader, criterion, device):
                         )
                         # 计算损失
                         loss = criterion(ctr_predictions, targets)
+                        torch_npu.npu.synchronize()
                         prof.step()
                         total_loss += loss.item()
 
@@ -141,10 +143,10 @@ def evaluate_model(model, test_loader, criterion, device):
             if os.environ.get('MODEL_E2E_FLAG', "0") == "1":
                 total_time = 0.0
                 count = 0
+                if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
+                    model = torch.compile(model, dynamic=False, backend="inductor")
+                    print("Inductor MODE YES")
                 with torch.no_grad():
-                    if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
-                        model = torch.compile(model, dynamic=False, backend="inductor")
-                        print("Inductor MODE YES")
                     for i in range(100):
                         start_time = time.time()
                         # 前向传播
