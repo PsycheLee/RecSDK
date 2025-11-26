@@ -88,6 +88,11 @@ def evaluate_model(model, test_loader, criterion, device):
             user_feats = user_feats.to(device)
             targets = targets.to(device)
             
+            #compile
+            if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
+                model = torch.compile(model, dynamic=False, backend="inductor")
+                print("Inductor MODE YES")
+
             #profiling
             if os.environ.get('MODEL_PROFILING_FLAG', "0") == "1":
                 experimental_config = torch_npu.profiler._ExperimentalConfig(
@@ -104,9 +109,6 @@ def evaluate_model(model, test_loader, criterion, device):
                     record_op_args=False,
                     gc_detect_threshold=None
                     )
-                if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
-                    model = torch.compile(model, dynamic=False, backend="inductor")
-                    print("Inductor MODE YES")
                 steps = 10
                 torch_npu.npu.synchronize()
                 with torch_npu.profiler.profile(
@@ -143,9 +145,6 @@ def evaluate_model(model, test_loader, criterion, device):
             if os.environ.get('MODEL_E2E_FLAG', "0") == "1":
                 total_time = 0.0
                 count = 0
-                if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
-                    model = torch.compile(model, dynamic=False, backend="inductor")
-                    print("Inductor MODE YES")
                 with torch.no_grad():
                     for i in range(100):
                         start_time = time.time()
