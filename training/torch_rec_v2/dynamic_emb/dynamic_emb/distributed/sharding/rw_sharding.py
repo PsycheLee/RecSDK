@@ -44,8 +44,8 @@ from torchrec.distributed.embedding_types import (
 )
 from torchrec.distributed.types import QuantizedCommCodecs, ShardingEnv
 
-from torch_rec_v2.distributed.dynamicemb_extensions import block_bucketize_sparse_features
-from torch_rec_v2.distributed.batched_dynamicemb_compute_kernel import (
+from dynamic_emb.distributed.dynamicemb_extensions import block_bucketize_sparse_features
+from dynamic_emb.distributed.batched_dynamicemb_compute_kernel import (
     BatchedDynamicEmbedding,
 )
 
@@ -304,6 +304,26 @@ class DynamicEmbRwSparseFeaturesDist(BaseSparseFeaturesDist[KeyedJaggedTensor]):
 
         return self._dist(bucketized_features)
 
+class GroupedEmbeddingsLookup(_GroupedEmbeddingsLookup):
+    def _create_embedding_kernel(
+            self,
+            config: GroupedEmbeddingConfig,
+            pg: Optional[dist.ProcessGroup],
+            device: Optional[torch.device],
+    ) -> BaseEmbedding:
+        if config.compute_kernel is not EmbeddingComputeKernel.CUSTOMIZED_KERNEL:
+            """
+            fallback to base class
+            """
+            return super()._create_embedding_kernel(config=config, pg=pg, device=device)
+        else:
+            self._need_prefetch = True
+            return BatchedDynamicEmbedding(
+                config=config,
+                pg=pg,
+                device=device,
+            )
+
 class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
     """
     Shards sequence (unpooled) row-wise, i.e.. a given embedding table is evenly
@@ -325,4 +345,16 @@ class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
             has_feature_processor=self._has_feature_processor,
             need_pos=False,
             dist_type_per_feature=self._dist_type_per_feature,
+        )
+
+    def create_lookup(
+            self,
+            device: Optional[torch.device] = None,
+            fused_params: Optional[Dict[str, Any]] = None,
+            feature_processor: Optional[BaseGroupedFeatureProcessor] = None,
+    ) -> BaseEmbeddingLookup:
+        return GroupedEmbeddingsLookup(
+            grouped_configs=self._grouped_embedding_configs,
+            pg=self._pg,
+            device=device if device is not None else self._device,
         )
