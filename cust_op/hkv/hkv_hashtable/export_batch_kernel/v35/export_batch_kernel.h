@@ -51,6 +51,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
                             GM_ADDR buckets_gm, GM_ADDR key_gm,
                             GM_ADDR val_gm, GM_ADDR score_gm,
                             const size_t offset, const size_t search_length,
+                            const uint64_t total_thread_num,
                             GM_ADDR dump_counter_gm) {
   __gm__ Table<K, V, S>* __restrict__ table = (__gm__ Table<K, V, S>*)table_gm;
   __gm__ Bucket<K, V, S>* __restrict__ buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
@@ -78,7 +79,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
     Bucket<K, V, S>* const bucket{&buckets[(tid + offset) / bucket_max_size]};
 
     const int key_idx{static_cast<int>((tid + offset) % bucket_max_size)};
-    const K key{(bucket->keys(key_idx))->load(cuda::std::memory_order_relaxed)};
+    const K key{(bucket->keys(key_idx))->load(cuda::std::memory_order_relaxed)};//
 
     if (!IS_RESERVED_KEY<K>(key)) {
       size_t local_index{atomicAdd(&block_acc, 1)};
