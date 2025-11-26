@@ -228,8 +228,6 @@ private:
         AscendC::Mul<float>(outputLocal, layernormTemp, inputULocal, arLength);
 
         outQueue.EnQue<float>(outputLocal);
-        outQueueMean.EnQue<float>(meanLocal);
-        outQueueRstd.EnQue<float>(rstdLocal);
 
         inQueueX.FreeTensor(inputXLocal);
         inQueueU.FreeTensor(inputULocal);
@@ -244,8 +242,6 @@ private:
         uint32_t copyLen = rowCount * rLength;
 
         AscendC::LocalTensor<float> outputLocal = outQueue.DeQue<float>();
-        AscendC::LocalTensor<float> meanLocal = outQueueMean.DeQue<float>();
-        AscendC::LocalTensor<float> rstdLocal = outQueueRstd.DeQue<float>();
 
         if (rLength == rLengthWithPadding) {
             CpLocal2Gm(outputGlobal[offsetInCore], outputLocal, copyLen);
@@ -254,12 +250,8 @@ private:
                 CpLocal2Gm(outputGlobal[offsetInCore + i * rLength], outputLocal[i * rLengthWithPadding], rLength);
             }
         }
-        CpLocal2Gm(outputMeanGlobal[startRow + iterIdx * perCoreComputeRows], meanLocal, rowCount);
-        CpLocal2Gm(outputRstdGlobal[startRow + iterIdx * perCoreComputeRows], rstdLocal, rowCount);
 
         outQueue.FreeTensor(outputLocal);
-        outQueueMean.FreeTensor(meanLocal);
-        outQueueRstd.FreeTensor(rstdLocal);
     }
 
 private:
