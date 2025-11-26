@@ -81,8 +81,9 @@ function compile_all_pkg()
     archive_target_pkg
 }
 
-# 检查是否有pytorch 2.6.0python虚拟环境。若存在则基于每个虚拟环境编译。适用于流水线构建
+# 检查是否有pytorch 2.6.0/2.7.1 python虚拟环境。若存在则基于每个虚拟环境编译。适用于流水线构建
 [ -e /opt/buildtools/pt260_env/bin/activate ] && source /opt/buildtools/pt260_env/bin/activate && compile_all_pkg && deactivate pt260_env
+[ -e /opt/buildtools/pt271_env/bin/activate ] && source /opt/buildtools/pt271_env/bin/activate && compile_all_pkg && deactivate pt271_env
 
-# 默认构建一次。 在CI环境上是基于python默认环境的 pytorch 2.7.1版本再构建一次包
-compile_all_pkg
+# 不存在虚拟环境时构建一次
+[ ! -d "/opt/buildtools/pt260_env/bin/activate" ] && [ ! -d "/opt/buildtools/pt271_env/bin/activate" ] && compile_all_pkg
