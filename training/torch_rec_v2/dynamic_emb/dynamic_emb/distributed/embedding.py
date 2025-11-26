@@ -49,7 +49,7 @@ from torchrec.distributed.sharding.sequence_sharding import SequenceShardingCont
 
 from dynamic_emb.distributed.dynamicemb_config import DynamicEmbKernel
 from dynamic_emb.distributed.sharding.rw_sharding import RwSequenceDynamicEmbeddingSharding
-
+from dynamic_emb.distributed.dynamicemb_extensions import dedup_input_indices
 
 class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
     supported_compute_kernels: List[str] = [
