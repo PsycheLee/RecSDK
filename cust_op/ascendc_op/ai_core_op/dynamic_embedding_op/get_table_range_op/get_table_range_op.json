@@ -1,0 +1,42 @@
+[
+  {
+    "op": "GetTableRangeOp",
+    "input_desc": [
+      {
+        "name": "offsets",
+        "param_type": "required",
+        "format": [
+          "ND"
+        ],
+        "type": [
+          "int32",
+          "int64"
+        ]
+      },
+      {
+        "name": "featureOffsets",
+        "param_type": "required",
+        "format": [
+          "ND"
+        ],
+        "type": [
+          "int32",
+          "int64"
+        ]
+      }
+    ],
+    "output_desc": [
+      {
+        "name": "tableRange",
+        "param_type": "required",
+        "format": [
+          "ND"
+        ],
+        "type": [
+          "int32",
+          "int64"
+        ]
+      }
+    ]
+  }
+]
