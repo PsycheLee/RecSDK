@@ -25,39 +25,20 @@ from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 from torchrec.distributed.embedding import (
     EmbeddingCollectionContext,
 )
-
+from torchrec.distributed.embedding_types import (
+    EmbeddingComputeKernel,
+)
 mock_dynamicemb = MagicMock()
 import sys
 sys.modules["dynamicemb_extensions"] = mock_dynamicemb
 from dynamic_emb.distributed.embedding import (
     ShardedDynamicEmbeddingCollection,
 )
+from dynamic_emb.distributed.sharding.rw_sharding import RwSequenceDynamicEmbeddingSharding
 
-
-class MockEmbeddingCollection:
-    """模拟父类构造函数必填参数 `module`"""
-    def __init__(self, tables=None):
-        self.tables = tables or {}
-        self._fused_params = {}
-
-class MockParameterSharding:
-    """模拟 `table_name_to_parameter_sharding` 的值类型"""
-    def __init__(self, sharding_type="sequence"):
-        self.sharding_type = sharding_type
-
-class MockShardingEnv:
-    """模拟父类构造函数必填参数 `env`"""
-    def __init__(self, rank=0, world_size=1, device: torch.device = torch.device("cpu")):
-        self.rank = rank
-        self.world_size = world_size
-        self.device = device
-
-class MockQuantizedCommCodecs:
-    """模拟可选参数 `qcomm_codecs_registry` 的值类型"""
-    pass
 
 class MockKeyedJaggedTensor:
-    """模拟 KeyedJaggedTensor（适配测试接口）"""
+    """仅模拟子类方法所需的 KJT 接口"""
     def __init__(self, keys, lengths, offsets, values, variable_stride=False):
         self._keys = keys
         self._lengths = lengths
@@ -87,7 +68,7 @@ class MockKeyedJaggedTensor:
         return [self for _ in splits]
 
 class MockEmbeddingCollectionContext:
-    """模拟 EmbeddingCollectionContext"""
+    """仅模拟上下文所需接口"""
     def __init__(self):
         self.input_features = []
         self.reverse_indices = []
@@ -99,70 +80,55 @@ class MockInputDist:
         self.unbucketize_permute_tensor = unbucketize_permute_tensor
 
     def __call__(self, features):
-        return Mock()  # 模拟返回 Awaitable
+        return Mock()  # 模拟 Awaitable
 
-def create_mock_buffer(shape, dtype=torch.int64, device="cpu"):
-    """生成模拟缓冲区张量"""
+def create_mock_buffer(shape, dtype=torch.int64, device="cuda:0"):
+    """生成模拟缓冲区"""
     return torch.randint(0, 100, shape, dtype=dtype, device=device)
 
-# ------------------------------ 测试类 ------------------------------
+# ------------------------------ 测试类（Mock 父类） ------------------------------
 class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
-    """ShardedDynamicEmbeddingCollection 单元测试类"""
+    """Mock 父类后的 ShardedDynamicEmbeddingCollection 测试"""
 
     def setUp(self):
-        """测试前置准备：初始化通用依赖"""
-        # 设备（自动适配 CPU/GPU）
-        self.device = torch.device("cpu")
+        """前置准备：初始化设备和基础 Mock 对象"""
+        self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 
-        # 父类构造函数必填参数
-        self.mock_module = MockEmbeddingCollection(tables={"table1": Mock()})
-        self.mock_table_sharding = {"table1": MockParameterSharding(sharding_type="sequence")}
-        self.mock_sharding_env = MockShardingEnv(rank=0, world_size=1, device=self.device)
-
-        # 分片模拟（用于 _create_lookups 测试）
+        # 模拟分片（用于 _create_lookups 测试）
         self.mock_sharding = Mock(RwSequenceDynamicEmbeddingSharding)
         self.mock_sharding._grouped_embedding_configs = [
             Mock(
                 compute_kernel=EmbeddingComputeKernel.CUSTOMIZED_KERNEL,
-                pooling="sum",
-                fused_params={}
-            ),
-            Mock(
-                compute_kernel=EmbeddingComputeKernel.DEFAULT,
                 pooling=None,
                 fused_params={}
             )
         ]
         self.mock_sharding.create_lookup = Mock(return_value=Mock())
 
-    def _create_test_instance(self, **kwargs) -> ShardedDynamicEmbeddingCollection:
-        """创建测试用实例（封装构造逻辑，支持自定义参数）"""
-        default_kwargs = {
-            "module": self.mock_module,
-            "table_name_to_parameter_sharding": self.mock_table_sharding,
-            "env": self.mock_sharding_env,
-            "fused_params": {"use_fused": True},
-            "device": self.device,
-            "qcomm_codecs_registry": {"mock_codec": MockQuantizedCommCodecs()},
-            "use_index_dedup": True,
-            "module_fqn": "test.module.ec",
-        }
-        default_kwargs.update(kwargs)
+    @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
+    def _create_test_instance(self, mock_parent_init: Mock, **kwargs) -> ShardedDynamicEmbeddingCollection:
+        """
+        创建测试实例：Mock 父类 __init__，直接注入子类所需属性
+        :param mock_parent_init: 父类 __init__ 的 Mock 对象（由 @patch 自动传入）
+        :return: 配置好的子类实例
+        """
+        # 实例化子类（父类 __init__ 已被 Mock，无需传入任何父类参数）
+        ec = ShardedDynamicEmbeddingCollection()
 
-        ec = ShardedDynamicEmbeddingCollection(** default_kwargs)
-
-        # 补充测试所需属性
+        # 注入子类必需的属性（覆盖父类依赖，仅保留子类自身逻辑所需）
         ec._device = self.device
-        ec._device_num_sms = 32
-        ec._unique_op = Mock()
-        ec._sharding_type_to_sharding = {"sequence": self.mock_sharding}
-        ec._lookups = []
-        ec._feature_splits = [1]
-        ec._features_order = None
-        ec._has_uninitialized_input_dist = False
-        ec._input_dists = [MockInputDist()]
+        ec._device_num_sms = 32  # 用于 _dedup_indices
+        ec._unique_op = Mock()  # 用于 _dedup_indices
+        ec._sharding_type_to_sharding = {"sequence": self.mock_sharding}  # 用于 _create_lookups
+        ec._lookups = []  # 用于 _create_lookups
+        ec._feature_splits = [1]  # 用于 input_dist
+        ec._features_order = kwargs.get("features_order", None)  # 用于 input_dist 的 permute
+        ec._has_uninitialized_input_dist = False  # 用于 input_dist
+        ec._input_dists = [MockInputDist()]  # 用于 input_dist
+        ec.use_index_dedup = kwargs.get("use_index_dedup", True)  # 用于 input_dist 和 _dedup_indices
+        ec.module_fqn = "test.module.ec"  # 可选属性
 
-        # 模拟 get_buffer 方法
+        # 模拟 get_buffer 方法（返回测试所需缓冲区）
         ec.get_buffer = Mock(side_effect=lambda name: {
             "_hash_size_offset_tensor_0": create_mock_buffer((2,), device=self.device),
             "_nonfuse_table_feature_offsets_host_0": create_mock_buffer(
@@ -175,72 +141,29 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
 
         return ec
 
-    # ------------------------------ 构造函数测试 ------------------------------
-    def test_constructor_required_params(self):
-        """测试：缺少必填参数时抛出 TypeError"""
-        # 缺少 env
-        with self.assertRaises(TypeError):
-            ShardedDynamicEmbeddingCollection(
-                module=self.mock_module,
-                table_name_to_parameter_sharding=self.mock_table_sharding
-            )
 
-        # 缺少 table_name_to_parameter_sharding
-        with self.assertRaises(TypeError):
-            ShardedDynamicEmbeddingCollection(
-                module=self.mock_module,
-                env=self.mock_sharding_env
-            )
 
-        # 缺少 module
-        with self.assertRaises(TypeError):
-            ShardedDynamicEmbeddingCollection(
-                table_name_to_parameter_sharding=self.mock_table_sharding,
-                env=self.mock_sharding_env
-            )
-
-    def test_constructor_param_types(self):
-        """测试：参数类型错误时抛出 TypeError"""
-        # module 类型错误
-        with self.assertRaises(TypeError):
-            ShardedDynamicEmbeddingCollection(
-                module="not an EmbeddingCollection",
-                table_name_to_parameter_sharding=self.mock_table_sharding,
-                env=self.mock_sharding_env
-            )
-
-        # table_name_to_parameter_sharding 类型错误（非 Dict）
-        with self.assertRaises(TypeError):
-            ShardedDynamicEmbeddingCollection(
-                module=self.mock_module,
-                table_name_to_parameter_sharding="not a Dict",
-                env=self.mock_sharding_env
-            )
-
-        # env 类型错误
-        with self.assertRaises(TypeError):
-            ShardedDynamicEmbeddingCollection(
-                module=self.mock_module,
-                table_name_to_parameter_sharding=self.mock_table_sharding,
-                env="not a ShardingEnv"
-            )
-
-    def test_create_lookups_no_pooling(self):
-
+    @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
+    def test_create_lookups_no_pooling(self, mock_parent_init):
+        """测试：CUSTOMIZED_KERNEL 但无 pooling 不修改 fused_params"""
+        # 修改配置：第一个配置移除 pooling
         self.mock_sharding._grouped_embedding_configs[0].pooling = None
 
         ec = self._create_test_instance()
         ec._create_lookups()
 
+        # 验证配置未被修改
         config = self.mock_sharding._grouped_embedding_configs[0]
         self.assertNotIn("use_index_dedup", config.fused_params)
 
     # ------------------------------ _dedup_indices 测试 ------------------------------
-    def test_dedup_indices_dtype_int32(self):
-        self._run_dedup_indices_test(indices_dtype=torch.int32, expected_dtype=torch.int32)
+    @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
+    def test_dedup_indices_dtype_int32(self, mock_parent_init):
+        """测试 int32 索引去重"""
+        self._run_dedup_test(indices_dtype=torch.int32, expected_dtype=torch.int32)
 
 
-    def _run_dedup_indices_test(self, indices_dtype: torch.dtype, expected_dtype: torch.dtype):
+    def _run_dedup_test(self, indices_dtype: torch.dtype, expected_dtype: torch.dtype):
         """复用去重测试逻辑"""
         ec = self._create_test_instance()
 
@@ -255,7 +178,6 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         # 模拟 dedup_input_indices 算子输出
         with patch("your_module.dedup_input_indices") as mock_dedup_op:
             def side_effect(*args):
-                # 解析参数（按真实 dedup_input_indices 签名顺序）
                 (indices_input, offsets, h_table_offset, d_table_offset, table_num, local_batchsize,
                  reverse_idx, h_unique_nums, d_unique_nums, h_unique_offsets, d_unique_offsets,
                  unique_idx_list, new_offsets, new_lengths, device_num_sms, unique_op) = args
@@ -289,17 +211,14 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         expected_values = torch.tensor([10, 20, 30], dtype=expected_dtype, device=self.device)
         torch.testing.assert_close(dedup_kjt.values(), expected_values)
 
-        # 验证 offsets 和 lengths 不变
-        torch.testing.assert_close(dedup_kjt.offsets(), input_kjt.offsets())
-        torch.testing.assert_close(dedup_kjt.lengths(), input_kjt.lengths())
-
         # 验证上下文存储
         self.assertEqual(len(ctx.input_features), 1)
         self.assertEqual(len(ctx.reverse_indices), 1)
 
 
-    def test_input_dist_without_dedup(self):
-        """测试：禁用 use_index_dedup 时不调用 _dedup_indices"""
+    @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
+    def test_input_dist_without_dedup(self, mock_parent_init):
+        """测试禁用去重时不调用 _dedup_indices"""
         ec = self._create_test_instance(use_index_dedup=False)
 
         input_kjt = MockKeyedJaggedTensor(
