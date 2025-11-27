@@ -24,6 +24,7 @@ from unittest.mock import patch, MagicMock, Mock
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 from torchrec.distributed.embedding import (
     EmbeddingCollectionContext,
+    ShardedEmbeddingCollection,
 )
 from torchrec.distributed.embedding_types import (
     EmbeddingComputeKernel,
@@ -141,8 +142,6 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
 
         return ec
 
-
-
     @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
     def test_create_lookups_no_pooling(self, mock_parent_init):
         """测试：CUSTOMIZED_KERNEL 但无 pooling 不修改 fused_params"""
@@ -160,37 +159,58 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
     @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
     def test_dedup_indices_dtype_int32(self, mock_parent_init):
         """测试 int32 索引去重"""
-        self._run_dedup_test(indices_dtype=torch.int32, expected_dtype=torch.int32)
+        input_values = torch.tensor([10, 20, 10, 30, 20], dtype=torch.int32, device=self.device)
+        self._run_dedup_test(input_values=input_values,
+            expected_unique_values=torch.tensor([10, 20, 30], dtype=torch.int32, device=self.device)
+    )
 
-
-    def _run_dedup_test(self, indices_dtype: torch.dtype, expected_dtype: torch.dtype):
-        """复用去重测试逻辑"""
+    def _run_dedup_test(
+            self,
+            input_values: torch.Tensor,
+            expected_unique_values: torch.Tensor,
+            input_lengths: Optional[torch.Tensor] = None,
+            input_offsets: Optional[torch.Tensor] = None
+    ):
         ec = self._create_test_instance()
 
-        # 构造输入 KJT（含重复索引）
+        # 构造默认输入 lengths 和 offsets（若未指定）
+        if input_lengths is None:
+            input_lengths = torch.tensor([3, 2], device=self.device)  # 对应 input_values 长度 5
+        if input_offsets is None:
+            input_offsets = torch.tensor([0, 3, 5], device=self.device)  # 对应 lengths [3,2]
+
+        # 构造输入 KJT
         input_kjt = MockKeyedJaggedTensor(
             keys=["feature1"],
-            lengths=torch.tensor([3, 2], device=self.device),
-            offsets=torch.tensor([0, 3, 5], device=self.device),
-            values=torch.tensor([10, 20, 10, 30, 20], dtype=indices_dtype, device=self.device)
+            lengths=input_lengths,
+            offsets=input_offsets,
+            values=input_values
         )
 
-        # 模拟 dedup_input_indices 算子输出
-        with patch("your_module.dedup_input_indices") as mock_dedup_op:
+        # 模拟 dedup_input_indices 算子输出（关键修复：匹配 unique_idx_list 长度）
+        with patch("dynamic_emb.distributed.embeding.dedup_input_indices") as mock_dedup_op:
             def side_effect(*args):
                 (indices_input, offsets, h_table_offset, d_table_offset, table_num, local_batchsize,
                  reverse_idx, h_unique_nums, d_unique_nums, h_unique_offsets, d_unique_offsets,
                  unique_idx_list, new_offsets, new_lengths, device_num_sms, unique_op) = args
 
-                # 模拟 CPU 端去重结果
+                # 1. 模拟 CPU 端去重结果：table_num=2（由 h_table_offset.shape[0]-1 决定）
+                # 有效长度：table0 占 2 个，table1 占 1 个，总有效长度 3
                 h_unique_offsets.copy_(torch.tensor([0, 2, 3], dtype=torch.uint64, device="cpu"))
                 h_unique_nums.copy_(torch.tensor([2, 1], dtype=torch.uint64, device="cpu"))
 
-                # 模拟每个 table 的去重索引
-                unique_idx_list[0].copy_(torch.tensor([10, 20], dtype=torch.int64, device=self.device))
-                unique_idx_list[1].copy_(torch.tensor([30], dtype=torch.int64, device=self.device))
+                # 2. 关键修复：unique_idx_list[i] 长度与 input_values 一致（填充有效数据+无效值）
+                # table0 有效数据：[10,20]，剩余部分填充无效值（后续会被 h_unique_offsets 截断）
+                table0_data = torch.full_like(input_values, fill_value=-1, dtype=torch.int64, device=self.device)
+                table0_data[:2] = torch.tensor([10, 20], dtype=torch.int64, device=self.device)
+                unique_idx_list[0].copy_(table0_data)
 
-                # 模拟新的 offsets 和 lengths
+                # table1 有效数据：[30]，剩余部分填充无效值
+                table1_data = torch.full_like(input_values, fill_value=-1, dtype=torch.int64, device=self.device)
+                table1_data[:1] = torch.tensor([30], dtype=torch.int64, device=self.device)
+                unique_idx_list[1].copy_(table1_data)
+
+                # 3. 模拟新的 offsets 和 lengths（与输入一致）
                 new_offsets.copy_(input_kjt.offsets())
                 new_lengths.copy_(input_kjt.lengths())
 
@@ -205,16 +225,19 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         dedup_kjt = result[0]
 
         # 验证 dtype 正确
-        self.assertEqual(dedup_kjt.values().dtype, expected_dtype)
+        self.assertEqual(dedup_kjt.values().dtype, expected_unique_values.dtype)
 
-        # 验证去重后 values 正确
-        expected_values = torch.tensor([10, 20, 30], dtype=expected_dtype, device=self.device)
-        torch.testing.assert_close(dedup_kjt.values(), expected_values)
+        # 验证去重后 values 正确（有效长度由 h_unique_offsets[-1] 决定）
+        self.assertEqual(dedup_kjt.values().shape, expected_unique_values.shape)
+        torch.testing.assert_close(dedup_kjt.values(), expected_unique_values)
+
+        # 验证 offsets 和 lengths 与输入一致
+        torch.testing.assert_close(dedup_kjt.offsets(), input_kjt.offsets())
+        torch.testing.assert_close(dedup_kjt.lengths(), input_kjt.lengths())
 
         # 验证上下文存储
         self.assertEqual(len(ctx.input_features), 1)
         self.assertEqual(len(ctx.reverse_indices), 1)
-
 
     @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
     def test_input_dist_without_dedup(self, mock_parent_init):
