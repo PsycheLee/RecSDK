@@ -890,7 +890,8 @@ void test_main(std::vector<API_Select>& apis, const size_t dim,
                const size_t key_num_per_op = 1 * 1024 * 1024UL,
                const size_t hbm4values = 16, const float load_factor = 1.0f,
                const bool io_by_cpu = false,
-               const std::vector<float> load_factors = {0.50f, 0.75f, 1.00f}) {
+               const std::vector<float> load_factors = {
+                   0.50f, 0.75f, 0.80f, 0.85f, 0.90f, 0.95f, 1.00f}) {
   size_t free, total;
   NPU_CHECK(aclrtGetMemInfo(ACL_HBM_MEM, &free, &total));
 

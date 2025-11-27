@@ -64,7 +64,7 @@ void demo_hkv_hashtable(uint32_t blockDim) {
     options.dim = dim;
     options.max_hbm_for_vectors = npu::hkv::GB(hbm4values);
     options.io_by_cpu = io_by_cpu;
-    using Table = npu::hkv::HashTable<K, V, S, EvictStrategy::kLru>;
+    using Table = npu::hkv::HashTable<K, V, S, EvictStrategy::kCustomized>;
 
     std::shared_ptr<Table> table = std::make_shared<Table>();
     table->init(options);
