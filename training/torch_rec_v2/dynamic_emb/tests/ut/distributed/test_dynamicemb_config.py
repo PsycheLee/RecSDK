@@ -70,7 +70,7 @@ class TestDynamicEmbInitializerArgs:
     @staticmethod
     def test_eq_not_normal_ok():
         init_args = DynamicEmbInitializerArgs()
-        other_args = DynamicEmbInitializerArgs(mode=DynamicEmbInitializerMode.NONE)
+        other_args = DynamicEmbInitializerArgs(mode=DynamicEmbInitializerMode.CONSTANT)
         assert init_args.__eq__(other_args)
 
     @staticmethod
@@ -112,7 +112,9 @@ class TestDynamicEmbTableOptions:
     @staticmethod
     def test_eval_initializer_args_not_normal_err():
         with pytest.raises(ValueError):
-            DynamicEmbTableOptions(eval_initializer_args=DynamicEmbInitializerArgs(mode=DynamicEmbInitializerMode.NONE))
+            DynamicEmbTableOptions(
+                eval_initializer_args=DynamicEmbInitializerArgs(mode=DynamicEmbInitializerMode.CONSTANT)
+            )
 
     @staticmethod
     def test_eq_isinstance_err():
