@@ -1354,6 +1354,15 @@ class HashTable : public HashTableBase<K, V, S> {
       return;
     }
 
+    while (!reach_max_capacity_ &&
+           fast_load_factor(n, stream) > options_.max_load_factor) {
+      reserve(capacity() * 2, stream);
+    }
+
+    if (!ignore_evict_strategy) {
+      check_evict_strategy(scores);
+    }
+
     ACLRT_LAUNCH_KERNEL(find_or_insert_ptr_kernel)
     (block_dim_, stream, table_->buckets, table_->buckets_size,
      table_->buckets_num, options_.max_bucket_size, options_.dim, (void*)keys,
@@ -2179,8 +2188,24 @@ class HashTable : public HashTableBase<K, V, S> {
                                 aclrtStream stream = 0,
                                 const bool need_lock = true) const {
     size_t N = std::min(table_->buckets_num, 1024UL);
+
+    DeviceTensor input;
+    input.init(table_->buckets_size, aclDataType::ACL_INT32,
+               {static_cast<int64_t>(table_->buckets_num)});
+    std::vector<int64_t> dims = {0};
+    bool keep_dims = false;
+    auto out_data_type = aclDataType::ACL_INT64;
+    DeviceTensor out;
+    out.init(out_data_type, {1});
+
+    EXEC_ACLNN_OP(aclnnReduceSum, input, dims, keep_dims, out_data_type, out);
+
     int64_t h_total_size = 0;
-    std::cout << "[Unsupport fast_load_factor yet]\n";
+    NPU_CHECK(aclrtMemcpyAsync(&h_total_size, sizeof(h_total_size),
+                               out.get_data(), out.get_data_size(),
+                               ACL_MEMCPY_DEVICE_TO_HOST, stream));
+    NPU_CHECK(aclrtSynchronizeStream(stream));
+    NpuCheckError();
     return static_cast<float>((delta * 1.0) / (capacity() * 1.0) +
                               (h_total_size * 1.0) /
                                   (options_.max_bucket_size * N * 1.0));
