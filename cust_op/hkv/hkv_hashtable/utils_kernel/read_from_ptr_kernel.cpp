@@ -25,17 +25,16 @@
 
 using namespace npu::hkv;
 
-extern "C" __global__ __aicore__ void read_from_ptr_kernel(__gm__ uint64_t* src,
-                                                           __gm__ uint64_t* dst,
+extern "C" __global__ __aicore__ void read_from_ptr_kernel(__gm__ float* src,
+                                                           __gm__ float* dst,
                                                            const size_t dim,
                                                            size_t N) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
-  const size_t block_size = 1024;
-  __gm__ uint64_t* __gm__* __restrict__ src_ptrs =
-      (__gm__ uint64_t * __gm__*)src;
+  __gm__ float* __gm__* __restrict__ src_ptrs =
+      reinterpret_cast<__gm__ float * __gm__*>(src);
 
-  Simt::VF_CALL<read_from_ptr_kernel_vf<uint64_t>>(
-      Simt::Dim3{static_cast<uint32_t>(block_size)}, src_ptrs, dst, dim, N,
+  Simt::VF_CALL<read_from_ptr_kernel_vf<float>>(
+      Simt::Dim3{static_cast<uint32_t>(BLOCK_SIZE)}, src_ptrs, dst, dim, N,
       GetBlockIdx(), GetBlockNum());
 }
