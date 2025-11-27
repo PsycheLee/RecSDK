@@ -115,6 +115,10 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         """
         # 实例化子类（父类 __init__ 已被 Mock，无需传入任何父类参数）
         ec = ShardedDynamicEmbeddingCollection()
+        ec._parameters = {}  # 模块参数（空字典即可）
+        ec._modules = {}     # 子模块（空字典即可）
+        ec._buffers = {}     # 缓冲区（空字典即可）
+        ec._hooks = []       # 钩子函数（空列表即可）
 
         # 注入子类必需的属性（覆盖父类依赖，仅保留子类自身逻辑所需）
         ec._device = self.device
@@ -161,16 +165,10 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         """测试 int32 索引去重"""
         input_values = torch.tensor([10, 20, 10, 30, 20], dtype=torch.int32, device=self.device)
         self._run_dedup_test(input_values=input_values,
-            expected_unique_values=torch.tensor([10, 20, 30], dtype=torch.int32, device=self.device)
-    )
+            expected_unique_values=torch.tensor([10, 20, 30], dtype=torch.int32, device=self.device))
 
-    def _run_dedup_test(
-            self,
-            input_values: torch.Tensor,
-            expected_unique_values: torch.Tensor,
-            input_lengths: Optional[torch.Tensor] = None,
-            input_offsets: Optional[torch.Tensor] = None
-    ):
+    def _run_dedup_test(self, input_values: torch.Tensor, expected_unique_values: torch.Tensor,
+        input_lengths: Optional[torch.Tensor] = None, input_offsets: Optional[torch.Tensor] = None):
         ec = self._create_test_instance()
 
         # 构造默认输入 lengths 和 offsets（若未指定）
@@ -188,7 +186,7 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         )
 
         # 模拟 dedup_input_indices 算子输出（关键修复：匹配 unique_idx_list 长度）
-        with patch("dynamic_emb.distributed.embeding.dedup_input_indices") as mock_dedup_op:
+        with patch("dynamic_emb.distributed.embedding.dedup_input_indices") as mock_dedup_op:
             def side_effect(*args):
                 (indices_input, offsets, h_table_offset, d_table_offset, table_num, local_batchsize,
                  reverse_idx, h_unique_nums, d_unique_nums, h_unique_offsets, d_unique_offsets,
