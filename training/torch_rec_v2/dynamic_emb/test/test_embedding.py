@@ -39,7 +39,6 @@ from dynamic_emb.distributed.sharding.rw_sharding import RwSequenceDynamicEmbedd
 
 
 class MockKeyedJaggedTensor:
-    """仅模拟子类方法所需的 KJT 接口"""
     def __init__(self, keys, lengths, offsets, values, variable_stride=False):
         self._keys = keys
         self._lengths = lengths
@@ -81,16 +80,13 @@ class MockInputDist:
         self.unbucketize_permute_tensor = unbucketize_permute_tensor
 
     def __call__(self, features):
-        return Mock()  # 模拟 Awaitable
+        return Mock()
 
 def create_mock_buffer(shape, dtype=torch.int64, device="cuda:0"):
     """生成模拟缓冲区"""
     return torch.randint(0, 100, shape, dtype=dtype, device=device)
 
-# ------------------------------ 测试类（Mock 父类） ------------------------------
 class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
-    """Mock 父类后的 ShardedDynamicEmbeddingCollection 测试"""
-
     def setUp(self):
         """前置准备：初始化设备和基础 Mock 对象"""
         self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
@@ -121,6 +117,7 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         ec._hooks = []       # 钩子函数（空列表即可）
 
         # 注入子类必需的属性（覆盖父类依赖，仅保留子类自身逻辑所需）
+        ec._use_index_dedup = False
         ec._device = self.device
         ec._device_num_sms = 32  # 用于 _dedup_indices
         ec._unique_op = Mock()  # 用于 _dedup_indices
@@ -148,21 +145,15 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
 
     @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
     def test_create_lookups_no_pooling(self, mock_parent_init):
-        """测试：CUSTOMIZED_KERNEL 但无 pooling 不修改 fused_params"""
-        # 修改配置：第一个配置移除 pooling
         self.mock_sharding._grouped_embedding_configs[0].pooling = None
-
         ec = self._create_test_instance()
         ec._create_lookups()
-
         # 验证配置未被修改
         config = self.mock_sharding._grouped_embedding_configs[0]
         self.assertNotIn("use_index_dedup", config.fused_params)
 
-    # ------------------------------ _dedup_indices 测试 ------------------------------
     @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
     def test_dedup_indices_dtype_int32(self, mock_parent_init):
-        """测试 int32 索引去重"""
         input_values = torch.tensor([10, 20, 10, 30, 20], dtype=torch.int32, device=self.device)
         self._run_dedup_test(input_values=input_values,
             expected_unique_values=torch.tensor([10, 20, 30], dtype=torch.int32, device=self.device))
@@ -170,8 +161,6 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
     def _run_dedup_test(self, input_values: torch.Tensor, expected_unique_values: torch.Tensor,
         input_lengths: Optional[torch.Tensor] = None, input_offsets: Optional[torch.Tensor] = None):
         ec = self._create_test_instance()
-
-        # 构造默认输入 lengths 和 offsets（若未指定）
         if input_lengths is None:
             input_lengths = torch.tensor([3, 2], device=self.device)  # 对应 input_values 长度 5
         if input_offsets is None:
@@ -192,12 +181,10 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
                  reverse_idx, h_unique_nums, d_unique_nums, h_unique_offsets, d_unique_offsets,
                  unique_idx_list, new_offsets, new_lengths, device_num_sms, unique_op) = args
 
-                # 1. 模拟 CPU 端去重结果：table_num=2（由 h_table_offset.shape[0]-1 决定）
                 # 有效长度：table0 占 2 个，table1 占 1 个，总有效长度 3
                 h_unique_offsets.copy_(torch.tensor([0, 2, 3], dtype=torch.uint64, device="cpu"))
                 h_unique_nums.copy_(torch.tensor([2, 1], dtype=torch.uint64, device="cpu"))
 
-                # 2. 关键修复：unique_idx_list[i] 长度与 input_values 一致（填充有效数据+无效值）
                 # table0 有效数据：[10,20]，剩余部分填充无效值（后续会被 h_unique_offsets 截断）
                 table0_data = torch.full_like(input_values, fill_value=-1, dtype=torch.int64, device=self.device)
                 table0_data[:2] = torch.tensor([10, 20], dtype=torch.int64, device=self.device)
@@ -239,7 +226,6 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
 
     @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
     def test_input_dist_without_dedup(self, mock_parent_init):
-        """测试禁用去重时不调用 _dedup_indices"""
         ec = self._create_test_instance(use_index_dedup=False)
 
         input_kjt = MockKeyedJaggedTensor(
