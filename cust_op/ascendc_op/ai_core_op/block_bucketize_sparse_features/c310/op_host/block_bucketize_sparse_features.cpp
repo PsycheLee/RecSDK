@@ -166,8 +166,8 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     OPS_LOG_E_IF_NULL("my_size attr NULL", mySizePtr, return ge::GRAPH_FAILED);
     const int64_t mySize = *mySizePtr;
 
-    const int64_t lengthsSize = lengthsStorage->GetDim(0);
-    const int64_t indicesSize = indicesStorage->GetDim(0);
+    const int64_t lengthsSize = lengthsShape->GetDim(0);
+    const int64_t indicesSize = indicesShape->GetDim(0);
 
     newLengthsShape->SetDimNum(EXPECTED_RANK);
     newLengthsShape->SetDim(0, lengthsSize * mySize);
