@@ -45,6 +45,7 @@ struct Args {
     GM_ADDR offsets;
     GM_ADDR hashIndices;
     GM_ADDR rowsPerTable;
+    GM_ADDR rowsPerTable;
     GM_ADDR out;
     GM_ADDR tiling;
     GM_ADDR workspace;

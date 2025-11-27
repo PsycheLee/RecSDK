@@ -136,6 +136,7 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    int output_dtype, "
           "    bool is_experimental, "
           "    Tensor hash_indices = None, "
+          "    Tensor unique_inverse = None, "
           "    Tensor offset_per_key = None, "
           "    Tensor rows_per_table = None, "
           "    bool is_dynamic = False "

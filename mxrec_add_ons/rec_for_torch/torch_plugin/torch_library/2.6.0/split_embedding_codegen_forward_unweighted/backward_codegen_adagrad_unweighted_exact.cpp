@@ -98,8 +98,8 @@ public:
 
         // EC查表，计算每张表的indices个数
         int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
-        at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
-        at::Tensor offset_per_key = offsets.index_select(0, table_offsets.to(at::kLong));
+        at::Tensor _table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
+        at::Tensor offset_per_key = offsets.index_select(0, _table_offsets.to(at::kLong));
 
         std::vector<at::Tensor> saved_tensors;
         saved_tensors.push_back(dev_weights);
@@ -239,6 +239,7 @@ public:
             Variable(),        // total_D
             Variable(),        // max_D
             Variable(),        // hash_size_cumsum
+            Variable(),        // rows_per_table
             Variable(),        // total_hash_size_bits
             Variable(),        // indices
             Variable(),        // offsets
