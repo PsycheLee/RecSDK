@@ -17,8 +17,8 @@ See the License for the specific language governing permissions and
 #include <limits>
 
 #include "block_bucketize_sparse_features_tiling.h"
-#include "ops_log.h"
 #include "register/op_def_registry.h"
+#include "ops_log.h"
 #include "tiling/platform/platform_ascendc.h"
 
 namespace {
@@ -39,11 +39,6 @@ enum AttrIndex : int32_t {
 };
 
 constexpr int32_t EXPECTED_RANK = 1;
-
-inline bool IsIntTypeSupported(ge::DataType dtype)
-{
-    return dtype == ge::DT_INT32 || dtype == ge::DT_INT64;
-}
 
 } // namespace
 
@@ -113,10 +108,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     const auto lengthsType = context->GetInputTensor(LENGTHS_INPUT_INDEX)->GetDataType();
     const auto indicesType = context->GetInputTensor(INDICES_INPUT_INDEX)->GetDataType();
     const auto blockSizesType = context->GetInputTensor(BLOCK_SIZES_INPUT_INDEX)->GetDataType();
-    OPS_CHECK(!IsIntTypeSupported(lengthsType) || !IsIntTypeSupported(indicesType) ||
-                  !IsIntTypeSupported(blockSizesType),
-        OPS_LOG_E("[ERROR]", "Only int32/int64 are supported for block bucketize"),
-        return ge::GRAPH_FAILED);
     OPS_CHECK(lengthsType != indicesType || lengthsType != blockSizesType,
         OPS_LOG_E("[ERROR]", "lengths/indices/block_sizes must share dtype"), return ge::GRAPH_FAILED);
 
@@ -172,14 +163,11 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     OPS_LOG_E_IF_NULL("newIndicesShape", newIndicesShape, return ge::GRAPH_FAILED);
 
     const int64_t* mySizePtr = attrs->GetAttrPointer<int64_t>(MY_SIZE_INDEX);
-    OPS_LOG_E_IF_NULL("my_size attr", mySizePtr, return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("my_size attr NULL", mySizePtr, return ge::GRAPH_FAILED);
     const int64_t mySize = *mySizePtr;
 
-    gert::Shape lengthsStorage = lengthsShape->GetStorageShape();
-    gert::Shape indicesStorage = indicesShape->GetStorageShape();
-
-    const int64_t lengthsSize = lengthsStorage.GetShapeSize();
-    const int64_t indicesSize = indicesStorage.GetShapeSize();
+    const int64_t lengthsSize = lengthsStorage->GetDim(0);
+    const int64_t indicesSize = indicesStorage->GetDim(0);
 
     newLengthsShape->SetDimNum(EXPECTED_RANK);
     newLengthsShape->SetDim(0, lengthsSize * mySize);
@@ -190,15 +178,12 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     return ge::GRAPH_SUCCESS;
 }
 
-static ge::graphStatus InferDtype(gert::InferDataTypeContext* context)
+static ge::graphStatus InferDataType(gert::InferDataTypeContext* context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
 
     auto lengthsDtype = context->GetInputDataType(LENGTHS_INPUT_INDEX);
     auto indicesDtype = context->GetInputDataType(INDICES_INPUT_INDEX);
-
-    OPS_CHECK(!IsIntTypeSupported(lengthsDtype) || !IsIntTypeSupported(indicesDtype),
-        OPS_LOG_E("[ERROR]", "Only int32/int64 are supported"), return ge::GRAPH_FAILED);
 
     context->SetOutputDataType(OUTPUT_NEW_LENGTHS_INDEX, lengthsDtype);
     context->SetOutputDataType(OUTPUT_NEW_INDICES_INDEX, indicesDtype);
@@ -216,45 +201,44 @@ public:
         this->Input("lengths")
             .ParamType(REQUIRED)
             .DataType({ge::DT_INT32, ge::DT_INT64})
-            .FormatList({ge::FORMAT_ND})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
 
         this->Input("indices")
             .ParamType(REQUIRED)
             .DataType({ge::DT_INT32, ge::DT_INT64})
-            .FormatList({ge::FORMAT_ND})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
 
         this->Input("block_sizes")
             .ParamType(REQUIRED)
             .DataType({ge::DT_INT32, ge::DT_INT64})
-            .FormatList({ge::FORMAT_ND})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
 
         this->Output("new_lengths")
             .ParamType(REQUIRED)
             .DataType({ge::DT_INT32, ge::DT_INT64})
-            .FormatList({ge::FORMAT_ND})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
 
         this->Output("new_indices")
             .ParamType(REQUIRED)
             .DataType({ge::DT_INT32, ge::DT_INT64})
-            .FormatList({ge::FORMAT_ND})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
 
-        this->Attr("my_size").AttrType(REQUIRED).Int(0);
+        this->Attr("my_size").Int();
         this->Attr("bucketize_pos").AttrType(OPTIONAL).Bool(false);
         this->Attr("sequence").AttrType(OPTIONAL).Bool(false);
         this->Attr("keep_orig_idx").AttrType(OPTIONAL).Bool(false);
-        this->Attr("max_B").AttrType(REQUIRED).Int(-1);
+        this->Attr("max_B").AttrType(OPTIONAL).Int(-1);
 
-        this->SetInferShape(ge::InferShape).SetInferDataType(ge::InferDtype);
+        this->SetInferShape(ge::InferShape).SetInferDataType(ge::InferDataType);
         this->AICore().SetTiling(optiling::TilingFunc);
         this->AICore().AddConfig("ascend910_95");
     }
 };
 
 OP_ADD(BlockBucketizeSparseFeatures);
-
 } // namespace ops

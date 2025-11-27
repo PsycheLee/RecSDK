@@ -16,7 +16,6 @@ See the License for the specific language governing permissions and
 #ifndef BLOCK_BUCKETIZE_SPARSE_FEATURES_TILING_H
 #define BLOCK_BUCKETIZE_SPARSE_FEATURES_TILING_H
 
-#include <cstdint>
 #include "register/tilingdata_base.h"
 
 namespace optiling {

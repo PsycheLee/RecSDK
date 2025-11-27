@@ -26,8 +26,7 @@ See the License for the specific language governing permissions and
 #include "../common/common_utils.h"
 
 using tensor_list = std::vector<at::Tensor>;
-
-namespace {
+using namespace at;
 
 constexpr const char* kUnsupportedCombinationMsg =
     "Current NPU implementation only supports sequence=False, "
@@ -73,8 +72,6 @@ void validate_supported_inputs(
   TORCH_CHECK(!keep_orig_idx, kUnsupportedCombinationMsg);
   TORCH_CHECK(!total_num_blocks.has_value(), kUnsupportedCombinationMsg);
 }
-
-} // namespace
 
 std::tuple<
     at::Tensor,

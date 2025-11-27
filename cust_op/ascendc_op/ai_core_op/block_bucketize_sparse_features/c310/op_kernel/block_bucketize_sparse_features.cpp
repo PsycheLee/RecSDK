@@ -17,7 +17,6 @@ See the License for the specific language governing permissions and
 #include <type_traits>
 
 #include "kernel_operator.h"
-#include "../op_host/block_bucketize_sparse_features_tiling.h"
 
 using namespace AscendC;
 
@@ -44,6 +43,9 @@ namespace {
             tilingData.newLengthsSize};                                                                 \
         BlockBucketizeSimt::RunSimtKernel(args);                                                        \
     } while (0)
+
+constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
+#define THREAD_CONFIG AscendC::Simt::Dim3{MAX_THREADS_PER_BLOCK, 1, 1}
 
 template <typename IndexT>
 using UnsignedIndexT = typename std::make_unsigned<IndexT>::type;
@@ -82,9 +84,6 @@ __aicore__ inline IndexT ComputeRemappedIndex(
 }
 
 namespace BlockBucketizeSimt {
-
-constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
-constexpr AscendC::Simt::Dim3 THREAD_CONFIG{MAX_THREADS_PER_BLOCK, 1, 1};
 
 template <typename IndexT>
 struct KernelArgs {
@@ -327,5 +326,3 @@ extern "C" __global__ __aicore__ void block_bucketize_sparse_features(
         RUN_SIMT_KERNEL(int64_t);
     }
 }
-
-#undef RUN_SIMT_KERNEL
