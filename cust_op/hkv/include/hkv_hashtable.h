@@ -36,6 +36,7 @@
 #include "aclrtlaunch_insert_or_assign_kernel.h"
 #include "aclrtlaunch_find_ptr_kernel.h"
 #include "aclrtlaunch_tlp_lookup_ptr_kernel_with_filter.h"
+#include "aclrtlaunch_insert_and_evict_kernel.h"
 #include "aclrtlaunch_host_nano_kernel.h"
 #include "aclrtlaunch_clear_kernel.h"
 #include "aclnnop/aclnn_reduce_sum.h"
@@ -1158,6 +1159,10 @@ class HashTable : public HashTableBase<K, V, S> {
     if (n == 0) {
       return;
     }
+    if (keys == nullptr || values == nullptr || scores == nullptr ||
+        evicted_keys == nullptr || evicted_values == nullptr || d_evicted_counter == nullptr) {
+      return;
+    }
 
     while (!reach_max_capacity_ &&
            fast_load_factor(n, stream) > options_.max_load_factor) {
@@ -1168,8 +1173,14 @@ class HashTable : public HashTableBase<K, V, S> {
       check_evict_strategy(scores);
     }
 
-    std::cout << "[Unsupport insert_and_evict yet]\n";
-    return;
+    ACLRT_LAUNCH_KERNEL(insert_and_evict_kernel)(
+      block_dim_, stream, table_->buckets, table_->buckets_size,
+      table_->buckets_num, options_.max_bucket_size, options_.dim,
+      const_cast<key_type*>(keys), const_cast<value_type*>(values),
+      const_cast<score_type*>(scores), evicted_keys, evicted_values,
+      evicted_scores, d_evicted_counter, n, global_epoch_);
+
+    NpuCheckError();
   }
 
   /**
@@ -1228,7 +1239,18 @@ class HashTable : public HashTableBase<K, V, S> {
     }
 
     size_type h_evicted_counter = 0;
-    std::cout << "[Unsupport insert_and_evict yet]\n";
+    size_type* d_evicted_counter = nullptr;
+    NPU_CHECK(aclrtMalloc((void**)&d_evicted_counter,
+                              sizeof(size_type),
+                              ACL_MEM_MALLOC_HUGE_FIRST));
+    insert_and_evict(n, keys, values, scores, evicted_keys, evicted_values,
+                     evicted_scores, d_evicted_counter, stream, unique_key,
+                     ignore_evict_strategy);
+    NPU_CHECK(aclrtSynchronizeStream(stream));
+    NPU_CHECK(aclrtMemcpy(&h_evicted_counter, sizeof(size_type),
+                          d_evicted_counter, sizeof(size_type),
+                          ACL_MEMCPY_DEVICE_TO_HOST));
+    NPU_CHECK(aclrtFree(d_evicted_counter));
     NpuCheckError();
     return h_evicted_counter;
   }
