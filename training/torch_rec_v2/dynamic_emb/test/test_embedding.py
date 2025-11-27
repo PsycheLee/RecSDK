@@ -19,7 +19,7 @@ from typing import Dict, List, Optional
 import pytest
 import torch
 import unittest
-from unittest.mock import patch, MagicMock, Mock, MockInputDist
+from unittest.mock import patch, MagicMock, Mock
 
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 from torchrec.distributed.embedding import (
@@ -34,6 +34,15 @@ from dynamic_emb.distributed.embedding import (
     DynamicEmbRwSparseFeaturesDist,
 )
 
+
+# 模拟输入分布类
+class MockInputDist:
+    def __init__(self, unbucketize_permute_tensor=None):
+        self.unbucketize_permute_tensor = unbucketize_permute_tensor
+    def __call__(self, features):
+        mock_awaitable = Mock(spec=Awaitable)
+        mock_awaitable.__await__.return_value = features  # 简化：返回输入特征
+        return mock_awaitable
 
 class TestShardedDynamicEmbeddingCollection_DedupIndices(unittest.TestCase):
     def setUp(self):
