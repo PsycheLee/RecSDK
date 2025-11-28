@@ -17,7 +17,6 @@ See the License for the specific language governing permissions and
 
 namespace InvertPermute {
 constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
-constexpr int32_t THREADS_PER_BLOCK_SMALL = 512;
 
 template<typename T>
 __aicore__ inline void InvertPermute(__gm__ T* y, __gm__ T* x, int32_t totalLength, int32_t threadsPerBlock)

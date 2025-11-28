@@ -22,6 +22,8 @@ See the License for the specific language governing permissions and
 // A2: vector核数 48；A5： vector核数 56核
 
 namespace {
+    constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
+    constexpr int32_t THREADS_PER_BLOCK_SMALL = 512;
     constexpr int32_t SMALL_DATA_LENGTH = 1024;
     constexpr int32_t CORE_NUM_LENGTH_SMALL = 1;
 }
@@ -47,21 +49,20 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     // 创建尽可能多的线程，当数据量超过线程总数时，根据余数判断各自线程需处理的数据量
     // context->SetBlockDim(coreNum);    // 设置blockDim，即参与计算的Vector或者Cube核数。
 
-    // 按元素数均匀分核
-//    int32_t block_dim = (xDim0 <= 1024) ? 1
-//                                    : std::min(coreNum, (xDim0 + 1023) / 1024);
-//    context->SetBlockDim(block_dim);
+
+    // 在小数据量场景，每个线程处理4元素，超过限制在考虑扩核心数
+
+
+
+    int32_t block_dim = std::min(std::max(1, (xDim0 + 1024) / 2048), coreNum);
+    context->SetBlockDim(block_dim);
 
 
     // 当permute中的值小于0时，处理逻辑怎样修改（验证下gpu上是否直接返回0）
 
-    bool isSmall = (xDim0 <= (isInt32 ? SMALL_DATA_THRESHOLD_32 : SMALL_DATA_THRESHOLD_64));
 
-    if (isSmall) {
-        context->SetBlockDim(CORE_NUM_LENGTH_LESS_1024);
-    } else {
-        context->SetBlockDim(coreNum);
-    }
+
+
 
     // 不同数据类型，kernel侧走不同分支
     if (xType == ge::DT_INT64) {
@@ -77,6 +78,12 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 //    int32_t remainer = xDim0 % (coreNum * MAX_THREADS_PER_BLOCK);
 
     // 设置tilingData
+    uint32_t acctualThreadsPerBlock;
+    if (block_dim == 1) {
+        acctualThreadsPerBlock = (xDim0 + 1023) / 1024 * 512;   // 
+    }
+
+
     tiling.set_xDim0(xDim0);
     tiling.set_isSmall(isSmall);
 //    tiling.set_elementsPerThread(elementsPerThread);
