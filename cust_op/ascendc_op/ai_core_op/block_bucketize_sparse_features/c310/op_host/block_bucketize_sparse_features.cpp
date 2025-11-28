@@ -39,6 +39,32 @@ enum AttrIndex : int32_t {
 };
 
 constexpr int32_t EXPECTED_RANK = 1;
+constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
+constexpr int32_t MAX_ELEMENTS_PER_THREAD = 4;
+constexpr int32_t SMALL_DATA_THRESHOLD_INT32 = 24 * MAX_THREADS_PER_BLOCK;
+constexpr int32_t SMALL_DATA_THRESHOLD_INT64 = 44 * MAX_THREADS_PER_BLOCK;
+constexpr uint32_t CACHE_ALIGN = 64;
+
+inline int64_t ComputeTotalBlocks(int64_t totalLength, bool isInt32)
+{
+    if (totalLength <= 0) {
+        return 0;
+    }
+    const int64_t smallThreshold = isInt32 ? SMALL_DATA_THRESHOLD_INT32 : SMALL_DATA_THRESHOLD_INT64;
+    const int64_t perBlockCapacity = (totalLength <= smallThreshold)
+        ? static_cast<int64_t>(MAX_THREADS_PER_BLOCK)
+        : static_cast<int64_t>(MAX_THREADS_PER_BLOCK) * MAX_ELEMENTS_PER_THREAD;
+    return (totalLength + perBlockCapacity - 1) / perBlockCapacity;
+}
+
+inline uint64_t ComputeBlockSumsBytes(int64_t totalLength, bool isInt32)
+{
+    const int64_t totalBlocks = ComputeTotalBlocks(totalLength, isInt32);
+    if (totalBlocks <= 0) {
+        return 0;
+    }
+    return static_cast<uint64_t>(totalBlocks) * CACHE_ALIGN;
+}
 
 } // namespace
 
@@ -118,12 +144,26 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     size_t* workspace = context->GetWorkspaceSizes(1);
     OPS_LOG_E_IF_NULL("workspace", workspace, return ge::GRAPH_FAILED);
     size_t systemWorkspaceSize = ascendPlatform.GetLibApiWorkSpaceSize();
-    const uint32_t elementSize = (lengthsType == ge::DT_INT32) ? sizeof(int32_t) : sizeof(int64_t);
+    const bool isInt32 = (lengthsType == ge::DT_INT32);
+    const uint32_t elementSize = isInt32 ? sizeof(int32_t) : sizeof(int64_t);
     const uint64_t workspaceElements =
         static_cast<uint64_t>(lengthsSize + 1) + static_cast<uint64_t>(newLengthsSize + 1) +
         static_cast<uint64_t>(newLengthsSize);
-    const uint64_t userWorkspaceSize = workspaceElements * elementSize;
+    const uint64_t baseWorkspaceBytes = workspaceElements * elementSize;
+    const uint64_t blockSumsBytesForLengths = ComputeBlockSumsBytes(lengthsSize, isInt32);
+    const uint64_t blockSumsBytesForNewLengths = ComputeBlockSumsBytes(newLengthsSize, isInt32);
+    const uint64_t blockSumsBytes = (blockSumsBytesForLengths > blockSumsBytesForNewLengths) ?
+        blockSumsBytesForLengths : blockSumsBytesForNewLengths;
+    const uint64_t userWorkspaceSize = baseWorkspaceBytes + blockSumsBytes;
     workspace[0] = systemWorkspaceSize + userWorkspaceSize;
+    const int64_t totalBlocksForLengths = ComputeTotalBlocks(lengthsSize, isInt32);
+    const int64_t totalBlocksForNewLengths = ComputeTotalBlocks(newLengthsSize, isInt32);
+    const int64_t totalBlocks = (totalBlocksForLengths > totalBlocksForNewLengths) ?
+        totalBlocksForLengths : totalBlocksForNewLengths;
+    const size_t maxCores = ascendPlatform.GetCoreNumAiv();
+    size_t coreNum = (totalBlocks <= 0) ? 1 : (totalBlocks < static_cast<int64_t>(maxCores) ?
+        static_cast<size_t>(totalBlocks) : maxCores);
+    coreNum = (coreNum == 0) ? 1 : coreNum;
 
     BlockBucketizeSparseFeaturesTilingData tiling;
     tiling.set_lengthsSize(lengthsSize);
@@ -134,7 +174,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_newLengthsSize(newLengthsSize);
     tiling.set_isInt32(lengthsType == ge::DT_INT32);
 
-    context->SetBlockDim(1);
+    context->SetBlockDim(coreNum);
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
