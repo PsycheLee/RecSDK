@@ -23,6 +23,7 @@
 #include <cstring>
 #include <exception>
 #include <string>
+#include <tuple>
 #include "cuda2npu.h"
 #if (!defined(__CCE__))
 #include "debug.h"
@@ -102,6 +103,19 @@ static inline bool is_on_device(const void* ptr) {
   return (attr.location.type == ACL_MEM_LOCATION_TYPE_DEVICE);
 }
 #endif
+
+/* Dump with score. */
+template <class K, class V, class S>
+std::tuple<size_t, size_t> dump_kernel_shared_memory_size(
+    const size_t available_shared_memory) {
+  const size_t block_size{std::min(
+      available_shared_memory / 2 / sizeof(KVM<K, V, S>), UINT64_C(1024))};
+  HKV_CHECK(
+      block_size > 0,
+      "[HierarchicalKV] block_size <= 0, the K-V-S size may be too large!");
+
+  return std::make_tuple(block_size * sizeof(KVM<K, V, S>), block_size);
+}
 
 }  // namespace hkv
 }  // namespace npu

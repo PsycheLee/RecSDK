@@ -34,7 +34,21 @@ extern "C" __global__ __aicore__ void dump_kernel(GM_ADDR table,
 
   const uint64_t total_thread_num = THREAD_NUM * GetBlockNum();
 
+  AscendC::TPipe pipe;
+  AscendC::TBuf<AscendC::TPosition::VECCALC> sharedMem;
+  pipe.InitBuffer(sharedMem, MAX_WARPS * sizeof(Bucket<K, V, S>));
+  AscendC::LocalTensor<Bucket<K, V, S>> sharedTensor = sharedMem.Get<Bucket<K, V, S>>();
+  __ubuf__ Bucket<K, V, S>* sharedMemory =  reinterpret_cast<__ubuf__ Bucket<K, V, S>*>(sharedTensor.GetPhyAddr());
+  AscendC::TBuf<AscendC::TPosition::VECCALC> block_acc;
+  pipe.InitBuffer(block_acc, sizeof(size_t));
+  AscendC::LocalTensor<size_t> sharedTensorOfBlockAcc = block_acc.Get<size_t>();
+  __ubuf__ size_t* sharedMemoryOfBlockAcc =  reinterpret_cast<__ubuf__ size_t*>(sharedTensorOfBlockAcc.GetPhyAddr());
+  AscendC::TBuf<AscendC::TPosition::VECCALC> global_acc;
+  pipe.InitBuffer(global_acc, sizeof(size_t));
+  AscendC::LocalTensor<size_t> sharedTensorOfGlobalAcc = global_acc.Get<size_t>();
+  __ubuf__ size_t* sharedMemoryOfGlobalAcc =  reinterpret_cast<__ubuf__ size_t*>(sharedTensorOfGlobalAcc.GetPhyAddr());
+
   Simt::VF_CALL<dump_kernel_vf<uint64_t, float, uint64_t>>(
       Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, table, buckets, keys, vals, scores,
-      offset, search_length, total_thread_num, dump_counter);
+      offset, search_length, total_thread_num, dump_counter, sharedMemory, sharedMemoryOfBlockAcc, sharedMemoryOfGlobalAcc, GetBlockIdx());
 }
