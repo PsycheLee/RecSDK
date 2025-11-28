@@ -36,7 +36,7 @@ extern "C" __global__ __aicore__ void dump_kernel(GM_ADDR table,
 
   AscendC::TPipe pipe;
   AscendC::TBuf<AscendC::TPosition::VECCALC> sharedMem;
-  pipe.InitBuffer(sharedMem, MAX_WARPS * sizeof(Bucket<K, V, S>));
+  pipe.InitBuffer(sharedMem, THREAD_NUM * sizeof(Bucket<K, V, S>));
   AscendC::LocalTensor<Bucket<K, V, S>> sharedTensor = sharedMem.Get<Bucket<K, V, S>>();
   __ubuf__ Bucket<K, V, S>* sharedMemory =  reinterpret_cast<__ubuf__ Bucket<K, V, S>*>(sharedTensor.GetPhyAddr());
   AscendC::TBuf<AscendC::TPosition::VECCALC> block_acc;

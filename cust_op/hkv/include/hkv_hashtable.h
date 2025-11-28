@@ -1834,12 +1834,12 @@ class HashTable : public HashTableBase<K, V, S> {
     }
     n = std::min(table_->capacity - offset, n);
 
-    size_type shared_size;
-    size_type block_size;
-    std::tie(shared_size, block_size) =
-        dump_kernel_shared_memory_size<K, V, S>(shared_mem_size_);
+    // size_type shared_size;
+    // size_type block_size;
+    // std::tie(shared_size, block_size) =
+    //     dump_kernel_shared_memory_size<K, V, S>(shared_mem_size_);
 
-    const size_t grid_size = SAFE_GET_GRID_SIZE(n, block_size);
+    // const size_t grid_size = SAFE_GET_GRID_SIZE(n, block_size);
 
     ACLRT_LAUNCH_KERNEL(dump_kernel)(
             block_dim_, stream, d_table_, table_->buckets,
