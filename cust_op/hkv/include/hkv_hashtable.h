@@ -1086,9 +1086,7 @@ class HashTable : public HashTableBase<K, V, S> {
 
     while (!reach_max_capacity_ &&
            fast_load_factor(n, stream) > options_.max_load_factor) {
-      rese
-      
-      rve(capacity() * 2, stream);
+      reserve(capacity() * 2, stream);
     }
 
     if (!ignore_evict_strategy) {
