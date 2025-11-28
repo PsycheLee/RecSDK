@@ -85,22 +85,22 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     OPS_CHECK(mySize <= 0,
         OPS_LOG_E("[ERROR]", "my_size must be positive"), return ge::GRAPH_FAILED);
 
-    const int32_t* bucketizePosPtr = attrs->GetAttrPointer<int32_t>(BUCKETIZE_POS_INDEX);
+    const bool* bucketizePosPtr = attrs->GetAttrPointer<bool>(BUCKETIZE_POS_INDEX);
     OPS_LOG_E_IF_NULL("bucketize_pos attr", bucketizePosPtr, return ge::GRAPH_FAILED);
-    OPS_CHECK(*bucketizePosPtr != 0,
+    OPS_CHECK(*bucketizePosPtr != false,
         OPS_LOG_E("[ERROR]", "bucketize_pos=true is not supported yet"), return ge::GRAPH_FAILED);
 
-    const int32_t* sequencePtr = attrs->GetAttrPointer<int32_t>(SEQUENCE_INDEX);
+    const bool* sequencePtr = attrs->GetAttrPointer<bool>(SEQUENCE_INDEX);
     OPS_LOG_E_IF_NULL("sequence attr", sequencePtr, return ge::GRAPH_FAILED);
-    OPS_CHECK(*sequencePtr != 0,
+    OPS_CHECK(*sequencePtr != false,
         OPS_LOG_E("[ERROR]", "sequence=true is not supported yet"), return ge::GRAPH_FAILED);
 
-    const int32_t* keepOrigIdxPtr = attrs->GetAttrPointer<int32_t>(KEEP_ORIG_IDX_INDEX);
+    const bool* keepOrigIdxPtr = attrs->GetAttrPointer<bool>(KEEP_ORIG_IDX_INDEX);
     OPS_LOG_E_IF_NULL("keep_orig_idx attr", keepOrigIdxPtr, return ge::GRAPH_FAILED);
-    OPS_CHECK(*keepOrigIdxPtr != 0,
+    OPS_CHECK(*keepOrigIdxPtr != false,
         OPS_LOG_E("[ERROR]", "keep_orig_idx=true is not supported yet"), return ge::GRAPH_FAILED);
 
-    const int32_t* maxBPtr = attrs->GetAttrPointer<int32_t>(MAX_B_INDEX);
+    const int64_t* maxBPtr = attrs->GetAttrPointer<int64_t>(MAX_B_INDEX);
     OPS_LOG_E_IF_NULL("max_B attr", maxBPtr, return ge::GRAPH_FAILED);
     OPS_CHECK(*maxBPtr != -1,
         OPS_LOG_E("[ERROR]", "max_B must be -1 in current implementation"), return ge::GRAPH_FAILED);
