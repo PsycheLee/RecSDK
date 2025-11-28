@@ -486,7 +486,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
             this->computeTaskInfo[taskId].qSeqId * this->blockHeight * this->headNum * this->headDim + \
             this->computeTaskInfo[taskId].headId * this->headDim;
         this->computeTaskInfo[taskId].oOffset =
-                this->computeTaskInfo[taskId].batchOffset * this->headDimV * this->headNum + \
+            this->computeTaskInfo[taskId].batchOffset * this->headDimV * this->headNum + \
             this->computeTaskInfo[taskId].qSeqId * this->blockHeight * this->headNum * this->headDimV + \
             this->computeTaskInfo[taskId].headId * this->headDimV;
         this->computeTaskInfo[taskId].computeASeqLen = computeASeqLen;
