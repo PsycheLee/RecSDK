@@ -41,13 +41,13 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
                             const size_t offset, const size_t search_length,
                             const uint64_t total_thread_num,
                             GM_ADDR dump_counter_gm, uint32_t blockIdx,
-                            __ubuf__ KVM<K, V, S>* sharedMemory,
+                            __ubuf__ KVM<K, V, S>* block_tuples,
                             __ubuf__ size_t* block_acc,
                             __ubuf__ size_t* global_acc) {
   __gm__ Table<K, V, S>* __restrict__ table = (__gm__ Table<K, V, S>*)table_gm;
   __gm__ Bucket<K, V, S>* __restrict__ buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
   __gm__ K* __restrict__ d_key = (__gm__ K *)key_gm;
-  __gm__ V* __restrict__ d_value = (__gm__ V *)val_gm;
+  __gm__ V* __restrict__ d_val = (__gm__ V *)val_gm;
   __gm__ S* __restrict__ d_score = (__gm__ S *)score_gm;
   __gm__ size_t* __restrict__ d_dump_counter = (__gm__ size_t*)dump_counter_gm;
 //   extern __shared__ unsigned char s[];
