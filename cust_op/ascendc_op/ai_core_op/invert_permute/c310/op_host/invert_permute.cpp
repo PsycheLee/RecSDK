@@ -18,14 +18,12 @@ See the License for the specific language governing permissions and
 
 #include "ops_log.h"
 
-// A2：ub为 192KB；A5：ub为 248KB
-// A2: vector核数 48；A5： vector核数 56核
-
 namespace {
     constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
     constexpr int32_t THREADS_PER_BLOCK_SMALL = 512;
-    constexpr int32_t SMALL_DATA_LENGTH = 1024;
-    constexpr int32_t CORE_NUM_LENGTH_SMALL = 1;
+    constexpr int32_t SMALL_DATA_LENGTH = 2048;
+    constexpr int32_t ELEMS_ADD_BLOCK = 2;
+    constexpr int32_t PARAS_CONTROL = 8;
 }
 
 namespace optiling {
@@ -39,32 +37,26 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     // 零元素防护，与gpu的用法对齐，（空tensor空跑，kernel侧直接返回）
     if (xDim0 == 0) {
-        context->SetBlockDim(CORE_NUM_LENGTH_SMALL);          // 拉 1 核空跑
+        // context->SetBlockDim(CORE_NUM_LENGTH_SMALL);          // 拉 1 核空跑
         return GRAPH_SUCCESS;
     }
 
     // 获取硬件相关参数
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());    // GetPlatformInfo(), 获取PlatFormInfos指针。PlatformInfos类用于管理和查询硬件平台的相关信息，包括核数、内存带宽等。PlatformAscendC类提供获取这些平台信息的功能。
     int32_t coreNum = ascendPlatform.GetCoreNumAiv();    // 获取当前硬件平台AI Core中Vector核数。若AI Core的架构为Cube、Vector分离模式，返回Vector Core的核数；耦合模式返回AI Core的核数。
-    // 创建尽可能多的线程，当数据量超过线程总数时，根据余数判断各自线程需处理的数据量
-    // context->SetBlockDim(coreNum);    // 设置blockDim，即参与计算的Vector或者Cube核数。
 
+    uint32_t actualThreadsPerBlock;
+    int32_t blockDim;   
+    if (xDim0 <= SMALL_DATA_LENGTH) {
+        blockDim = 1
+        actualThreadsPerBlock = (xDim0 + MAX_THREADS_PER_BLOCK - MAX_THREADS_PER_BLOCK / PARAS_CONTROL) / MAX_THREADS_PER_BLOCK * THREADS_PER_BLOCK_SMALL;
+    } else {
+        blockDim = std::min((xDim0 + ELEMS_ADD_BLOCK * MAX_THREADS_PER_BLOCK - MAX_THREADS_PER_BLOCK / PARAS_CONTROL) / (ELEMS_ADD_BLOCK * MAX_THREADS_PER_BLOCK), coreNum);
+        actualThreadsPerBlock = MAX_THREADS_PER_BLOCK;
+    }
+     
+    context->SetBlockDim(blockDim);
 
-    // 在小数据量场景，每个线程处理4元素，超过限制在考虑扩核心数
-
-
-
-    int32_t block_dim = std::min(std::max(1, (xDim0 + 1024) / 2048), coreNum);
-    context->SetBlockDim(block_dim);
-
-
-    // 当permute中的值小于0时，处理逻辑怎样修改（验证下gpu上是否直接返回0）
-
-
-
-
-
-    // 不同数据类型，kernel侧走不同分支
     if (xType == ge::DT_INT64) {
         context->SetTilingKey(0);
     } else if (xType == ge::DT_INT32) {
@@ -74,20 +66,14 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         return ge::GRAPH_FAILED;
     }
 
-//    int32_t elementsPerThread = xDim0 / (coreNum * MAX_THREADS_PER_BLOCK);
-//    int32_t remainer = xDim0 % (coreNum * MAX_THREADS_PER_BLOCK);
+    int32_t elementsPerThread = xDim0 / (blockDim * actualThreadsPerBlock);
+    int32_t remainer = xDim0 % (blockDim * actualThreadsPerBlock);
 
     // 设置tilingData
-    uint32_t acctualThreadsPerBlock;
-    if (block_dim == 1) {
-        acctualThreadsPerBlock = (xDim0 + 1023) / 1024 * 512;   // 
-    }
-
-
     tiling.set_xDim0(xDim0);
-    tiling.set_isSmall(isSmall);
-//    tiling.set_elementsPerThread(elementsPerThread);
-//    tiling.set_remainer(remainer);
+    tiling.set_actualThreadsPerBlock(actualThreadsPerBlock);
+    tiling.set_elementsPerThread(elementsPerThread);
+    tiling.set_remainer(remainer);
 
 
     // 调用TilingData类的SaveToBuffer接口完成序列化并保存至TilingContext上下文。SaveToBuffer的第一个参数为存储Buffer的首地址，第二个参数为Buffer的长度。通过调用GetRawTilingData获取无类型的TilingData的地址，再通过GetData获取数据指针，作为Buffer的首地址；通过调用GetRawTilingData获取无类型的TilingData的地址，再通过GetCapacity获取TilingData的长度，作为Buffer的长度。完成SaveToBuffer操作后需要通过SetDataSize设置TilingData的长度，该长度通过TilingData类的GetDataSize接口获取。
@@ -144,7 +130,6 @@ public:
 
         this->AICore()
             .SetTiling(optiling::TilingFunc);
-        this->AICore().AddConfig("ascend910b");
         this->AICore().AddConfig("ascend910_95");
     }
 };

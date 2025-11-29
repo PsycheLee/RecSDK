@@ -16,10 +16,10 @@ See the License for the specific language governing permissions and
 
 namespace optiling {
 BEGIN_TILING_DATA_DEF(InvertPermuteTilingData)
-    TILING_DATA_FIELD_DEF(int32_t, xDim0);  // 总元素个数 N
-    TILING_DATA_FIELD_DEF(bool, isSmall);
-//    TILING_DATA_FIELD_DEF(int32_t, elementsPerThread);
-//    TILING_DATA_FIELD_DEF(int32_t, remainer);
+    TILING_DATA_FIELD_DEF(int32_t, xDim0);
+    TILING_DATA_FIELD_DEF(uint32_t, actualThreadsPerBlock);
+    TILING_DATA_FIELD_DEF(int32_t, elementsPerThread);
+    TILING_DATA_FIELD_DEF(int32_t, remainer);
 END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(InvertPermute, InvertPermuteTilingData)

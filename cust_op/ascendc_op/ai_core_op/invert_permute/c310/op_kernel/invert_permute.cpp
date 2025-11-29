@@ -16,34 +16,34 @@ See the License for the specific language governing permissions and
 #include "invert_permute_kernel.h"
 #include "kernel_operator.h"
 
-using InvertPermute;
 
 extern "C" __global__ __aicore__ void invert_permute(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling)
 {
 
     GET_TILING_DATA(tilingData, tiling);
     int32_t totalLength = tilingData.xDim0;
-    bool isSmall = tilingData.isSmall;
+    int32_t blockNum = AscendC::GetBlockNum();
+
+    uint32_t actualThreadsPerBlock = tilingData.actualThreadsPerBlock;
+    int32_t elementsPerThread = tilingData.elementsPerThread;
+    int32_t remainer = tilingData.remainer;
+
 
     if (TILING_KEY_IS(0)) {     // int64_t
         __gm__ int64_t* dst = (__gm__ int64_t*)y;
         __gm__ int64_t* src = (__gm__ int64_t*)x;
 
-        if (isSmall) {
-            AscendC::Simt::VF_CALL<SimtSmallDataCompute<int64_t>>(AscendC::Simt::Dim3{THREADS_PER_BLOCK_LESS_1024, 1, 1}, dst, src, totalLength, THREADS_PER_BLOCK_LESS_1024);
-        } else {
-            AscendC::Simt::VF_CALL<SimtLargeDataCompute<int64_t>>(AscendC::Simt::Dim3{MAX_THREADS_PER_BLOCK, 1, 1}, dst, src, totalLength, MAX_THREADS_PER_BLOCK);
-        }
+        AscendC::Simt::VF_CALL<SimtSmallDataCompute<int64_t>>(AscendC::Simt::Dim3{actualThreadsPerBlock, 1, 1}, dst, src, totalLength, actualThreadsPerBlock);
+
+//        AscendC::Simt::VF_CALL<SimtSmallDataCompute<int64_t>>(AscendC::Simt::Dim3{actualThreadsPerBlock, 1, 1}, dst, src, totalLength, actualThreadsPerBlock, elementsPerThread, remainer);
 
     } else if (TILING_KEY_IS(1)) {     // int32_t
         __gm__ int32_t* dst = (__gm__ int32_t*)y;
         __gm__ int32_t* src = (__gm__ int32_t*)x;
 
-        if (isSmall) {
-            AscendC::Simt::VF_CALL<SimtSmallDataCompute<int64_t>>(AscendC::Simt::Dim3{THREADS_PER_BLOCK_LESS_1024, 1, 1}, dst, src, totalLength, THREADS_PER_BLOCK_LESS_1024);
-        } else {
-            AscendC::Simt::VF_CALL<SimtLargeDataCompute<int64_t>>(AscendC::Simt::Dim3{MAX_THREADS_PER_BLOCK, 1, 1}, dst, src, totalLength, MAX_THREADS_PER_BLOCK);
-        }
+        AscendC::Simt::VF_CALL<SimtSmallDataCompute<int32_t>>(AscendC::Simt::Dim3{actualThreadsPerBlock, 1, 1}, dst, src, totalLength, actualThreadsPerBlock);
+
+//        AscendC::Simt::VF_CALL<SimtSmallDataCompute<int32_t>>(AscendC::Simt::Dim3{actualThreadsPerBlock, 1, 1}, dst, src, totalLength, actualThreadsPerBlock, elementsPerThread, remainer);
 
     }
 }
