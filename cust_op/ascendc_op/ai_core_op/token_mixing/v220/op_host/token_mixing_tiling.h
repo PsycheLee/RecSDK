@@ -34,8 +34,6 @@ TILING_DATA_FIELD_DEF(uint32_t, formerRemainRows);
 TILING_DATA_FIELD_DEF(uint32_t, tailCoreRows);
 TILING_DATA_FIELD_DEF(uint32_t, tailLoopCount);
 TILING_DATA_FIELD_DEF(uint32_t, tailRemainRows);
-TILING_DATA_FIELD_DEF(uint32_t, layernormTmpSize);
-TILING_DATA_FIELD_DEF_STRUCT(LayerNormSeparateTiling, layernormSeparateTilingData);
 END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(TokenMixing, TokenMixingTilingData)
