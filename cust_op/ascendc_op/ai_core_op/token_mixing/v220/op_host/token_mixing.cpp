@@ -23,44 +23,45 @@ See the License for the specific language governing permissions and
 
 namespace optiling {
 constexpr int32_t INPUT_X_INDEX = 0;
+constexpr int32_t INPUT_GAMMA_INDEX = 2;
+constexpr int32_t INPUT_BETA_INDEX = 3;
 constexpr uint32_t DIM0 = 0;
 constexpr uint32_t DIM1 = 1;
 constexpr uint32_t DIM2 = 2;
 constexpr uint32_t DIM3 = 3;
 constexpr int32_t EPSILON_INDEX = 0;
-constexpr int BLOCK_SIZE = 32;
+constexpr uint32_t BLOCK_SIZE = 32;
 constexpr int32_t RESERVERD_UB_SIZE = 20 * 1024;  // UB保留空间
-
-static uint32_t AlignUp(uint32_t size, uint32_t alignment = 16)
-{
-    return (size + alignment - 1) / alignment * alignment;
-}
 
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
     OPS_LOG_E_IF_NULL("xShape", context->GetInputShape(INPUT_X_INDEX), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("gammaShape", context->GetInputShape(INPUT_GAMMA_INDEX), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("betaShape", context->GetInputShape(INPUT_BETA_INDEX), return ge::GRAPH_FAILED);
     OPS_LOG_E_IF_NULL("x", context->GetInputTensor(INPUT_X_INDEX), return ge::GRAPH_FAILED);
 
     auto inputTensor = context->GetInputTensor(0);
+    OPS_LOG_E_IF_NULL("inputTensor", inputTensor, return ge::GRAPH_FAILED);
     ge::DataType inputDataType = inputTensor->GetDataType();
     auto xShape = context->GetInputShape(0)->GetStorageShape();
     OPS_LOG_E_IF(xShape.GetDimNum() != 3, context, return ge::GRAPH_FAILED,
-                 "[ERROR]TokenMixing required the dim of input-0 is 3");
-    auto gammaShape = context->GetInputShape(2)->GetStorageShape();
+                 "[ERROR]TokenMixing required the dim of input_0 is 3");
+    auto gammaShape = context->GetInputShape(INPUT_GAMMA_INDEX)->GetStorageShape();
     OPS_LOG_E_IF(gammaShape.GetDimNum() != 1, context, return ge::GRAPH_FAILED,
-                 "[ERROR]TokenMixing required the dim of input-1 is 1");
-    auto betaShape = context->GetInputShape(3)->GetStorageShape();
+                 "[ERROR]TokenMixing required the dim of input_1 is 1");
+    auto betaShape = context->GetInputShape(INPUT_BETA_INDEX)->GetStorageShape();
     OPS_LOG_E_IF(betaShape.GetDimNum() != 1, context, return ge::GRAPH_FAILED,
-                 "[ERROR]TokenMixing required the dim of input-2 is 1");
-    const std::map<ge::DataType, int> dtype2TilingKey = {{ge::DT_FLOAT, 0}, {ge::DT_FLOAT16, 1}, {ge::DT_BF16, 2}};
-    if (dtype2TilingKey.find(inputDataType) != dtype2TilingKey.end()) {
-        context->SetTilingKey(dtype2TilingKey.at(inputDataType));
-    } else {
-        OPS_LOG_E("[ERROR]Invalid data type. TokenMixing only support float, float16 and bf16.", NULL);
+                 "[ERROR]TokenMixing required the dim of input_2 is 1");
+    const std::map<ge::DataType, int32_t> dtype2TilingKey = {{ge::DT_FLOAT, 0}};
+    if (dtype2TilingKey.find(inputDataType) == dtype2TilingKey.end()) {
+        OPS_LOG_E("[ERROR]Invalid data type. TokenMixing only support float", NULL);
         return ge::GRAPH_FAILED;
     }
-    uint32_t xDim2WithPadding = AlignUp(xShape.GetDim(DIM2), BLOCK_SIZE / sizeof(float));
+    context->SetTilingKey(dtype2TilingKey.at(inputDataType));
+
+    uint32_t alignment = BLOCK_SIZE / sizeof(float);
+    uint32_t xDim2WithPadding = (xShape[DIM2] + alignment - 1) / alignment * alignment;
 
     OPS_LOG_E_IF_NULL("attrs", context->GetAttrs(), return ge::GRAPH_FAILED);
     const float* epsilon = context->GetAttrs()->GetAttrPointer<float>(EPSILON_INDEX);
@@ -69,21 +70,21 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     // Platform configuration
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t* currentWorkspace = context->GetWorkspaceSizes(1);
+    OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
     size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
     currentWorkspace[0] = systemWorkspacesSize;
     size_t coreNum = ascendPlatform.GetCoreNumAiv();
-    // size_t coreNum = 1U;
+    OPS_LOG_E_IF(coreNum == 0, context, return ge::GRAPH_FAILED, "[ERROR] TokenMixing coreNum is invaild");
     // ub
     uint64_t ubCanUsed;
     ascendPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubCanUsed);
     ubCanUsed -= RESERVERD_UB_SIZE;
 
-    // 计算每行结果需要的字节数, x(H) + transpose(H) + add(H) + gamma(H) + beta(H) + mean(1) + rstd(1) + output(H)
-    // 后续修改sizeof(float)
-    auto perRowMemory = (6 * xDim2WithPadding + 2) * sizeof(float);
+    // 计算每行结果需要的字节数, x(H) + transpose(H) + add(H) + gamma(H) + beta(H) + tmp(H) + mean(1) + rstd(1) + one(1) + output(H)
+    auto perRowMemory = (7 * xDim2WithPadding + 3) * sizeof(float);
     // 每个core每次可以处理的Row
     auto perCoreComputeRows = ubCanUsed / perRowMemory;
-    // ub剩余的空间不足已执行一次循环
+    // ub剩余的空间不足以执行一次循环
     OPS_LOG_E_IF(perCoreComputeRows == 0, context, return ge::GRAPH_FAILED,
                  "[ERROR]TokenMixing insufficient space in ub.");
 
@@ -92,8 +93,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint64_t formerLoopCount = formerCoreRows / perCoreComputeRows;
     uint64_t formerRemainRows = formerCoreRows - perCoreComputeRows * formerLoopCount;
     // 重新调整最大核数
-    //  printf("compare core num: %d, %d %d\n", xShape[DIM0] * xShape[DIM1], formerCoreRows * coreNum,
-    //  perCoreComputeRows);
     if (xShape[DIM0] * xShape[DIM1] < formerCoreRows * (coreNum - 1)) {
         coreNum = (xShape[DIM0] * xShape[DIM1] + formerCoreRows - 1) / formerCoreRows;
     }
@@ -101,9 +100,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint64_t tailCoreRows = xShape[DIM0] * xShape[DIM1] - formerCoreRows * (coreNum - 1);
     uint64_t tailLoopCount = tailCoreRows / perCoreComputeRows;
     uint64_t tailRemainRows = tailCoreRows - perCoreComputeRows * tailLoopCount;
-    // printf("core num: %d, %d\n", coreNum, xShape[DIM0] * xShape[DIM1]);
-    // printf("data info: %d, %d, %d, %d, %d, %d, %d\n", perCoreComputeRows, formerCoreRows, formerLoopCount,
-    // formerRemainRows, tailCoreRows, tailLoopCount, tailRemainRows);
 
     // 设置分片数据
     TokenMixingTilingData tilingData;
@@ -121,23 +117,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tilingData.set_tailLoopCount(tailLoopCount);
     tilingData.set_tailRemainRows(tailRemainRows);
     context->SetBlockDim(coreNum);
-    // 将三维转乘两维处理
-    std::vector<int64_t> shapeVec1 = {perCoreComputeRows, xShape[DIM2]};
-    ge::Shape srcShape1(shapeVec1);
-    // uint32_t reduceMaxSize = 0;
-    // uint32_t reduceMinSize = 0;
-    // AscendC::GetReduceSumMaxMinTmpSize(srcShape1, sizeof(float), Pattern::Reduce::Reduce::AR, false, false,
-    // reduceMaxSize, reduceMinSize); tilingData.set_layernormTmpSize(reduceMinSize);
-    uint32_t maxSize = 0;
-    uint32_t minSize = 0;
-    AscendC::GetLayerNormMaxMinTmpSize(srcShape1, sizeof(float), false, true, false, maxSize, minSize);
-    AscendC::GetLayerNormNDTilingInfo(srcShape1, minSize, sizeof(float), false, true,
-                                      tilingData.layernormSeparateTilingData);
     // 保存分片数据
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tilingData.GetDataSize());
-
     return ge::GRAPH_SUCCESS;
 }
 }  // namespace optiling
@@ -157,6 +140,8 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
 
     OPS_LOG_E_IF_NULL("xShape", xShape, return ge::GRAPH_FAILED);
     OPS_LOG_E_IF_NULL("yShape", yShape, return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("meanShape", meanShape, return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("rstdShape", rstdShape, return ge::GRAPH_FAILED);
 
     yShape->SetDimNum(DIM3);
     yShape->SetDim(DIM0, xShape->GetDim(DIM0));
@@ -212,24 +197,13 @@ public:
             .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
             .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
-        this->Output("mean")
-            .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
-        this->Output("rstd")
-            .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
 
         this->SetInferShape(ge::InferShape);
         this->SetInferDataType(ge::InferDtype);
 
         this->AICore().SetTiling(optiling::TilingFunc);
         this->AICore().AddConfig("ascend910b");
-        this->AICore().AddConfig("ascend910_93");
-        this->AICore().AddConfig("ascend310p");
+        this->AICore().AddConfig("ascend910_95");
     }
 };
 
