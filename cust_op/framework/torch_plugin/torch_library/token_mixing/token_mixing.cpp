@@ -20,7 +20,7 @@ using namespace at;
 
 constexpr int EXPECTED_DIM_3D = 3;
 constexpr int EXPECTED_DIM_1D = 1;
-std::tuple<at::Tensor, at::Tensor, at::Tensor> token_mixing_impl_npu(const at::Tensor& x, const at::Tensor& gamma, const at::Tensor& beta, const double epsilon)
+at::Tensor token_mixing_impl_npu(const at::Tensor& x, const at::Tensor& gamma, const at::Tensor& beta, const double epsilon)
 {
     check_tensor_non_empty(x, "x");
     check_tensor_dim(x, EXPECTED_DIM_3D, "x");
@@ -39,28 +39,26 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> token_mixing_impl_npu(const at::T
     auto gamma_conti = gamma.contiguous();
     auto beta_conti = beta.contiguous();
     at::Tensor y = at::empty({x.size(0), x.size(2), x.size(1)}, x.options());
-    at::Tensor mean = at::empty({x.size(0), x.size(1)}, x.options());
-    at::Tensor rstd = at::empty({x.size(0), x.size(1)}, x.options());
-    EXEC_NPU_CMD(aclnnTokenMixing, x_conti, x_t_conti, gamma_conti, beta_conti, epsilon, y, mean, rstd);
-    return std::make_tuple(y, mean, rstd);
+    EXEC_NPU_CMD(aclnnTokenMixing, x_conti, x_t_conti, gamma_conti, beta_conti, epsilon, y);
+    return y;
 }
 
 // 通过继承torch::autograd::Function类实现前向绑定
 class TokenMixing : public torch::autograd::Function<TokenMixing> {
 public:
-    static std::tuple<at::Tensor, at::Tensor, at::Tensor> forward(AutogradContext* ctx, at::Tensor x, at::Tensor gamma, at::Tensor beta, const double epsilon)
+    static at::Tensor forward(AutogradContext* ctx, at::Tensor x, at::Tensor gamma, at::Tensor beta, const double epsilon)
     {
         at::AutoDispatchBelowADInplaceOrView guard;
         ctx->saved_data["epsilon"] = epsilon;
-        auto [y, mean, rstd] = token_mixing_impl_npu(x, gamma, beta, epsilon);
-        ctx->save_for_backward({x, gamma, beta, mean, rstd});
-        return std::make_tuple(y, mean, rstd);
+        auto y = token_mixing_impl_npu(x, gamma, beta, epsilon);
+        ctx->save_for_backward({x, gamma, beta});
+        return y;
     }
 };
 
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
-    m.def("token_mixing(Tensor x, Tensor gamma, Tensor beta, float epsilon=1e-7) -> (Tensor, Tensor, Tensor)");
+    m.def("token_mixing(Tensor x, Tensor gamma, Tensor beta, float epsilon=1e-7) -> Tensor");
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
