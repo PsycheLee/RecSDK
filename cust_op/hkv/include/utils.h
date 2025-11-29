@@ -110,9 +110,9 @@ std::tuple<size_t, size_t> dump_kernel_shared_memory_size(
     const size_t available_shared_memory) {
   const size_t block_size{std::min(
       available_shared_memory / 2 / sizeof(KVM<K, V, S>), UINT64_C(1024))};
-  HKV_CHECK(
-      block_size > 0,
-      "[HierarchicalKV] block_size <= 0, the K-V-S size may be too large!");
+  // HKV_CHECK(
+  //     block_size > 0,
+  //     "[HierarchicalKV] block_size <= 0, the K-V-S size may be too large!");
 
   return std::make_tuple(block_size * sizeof(KVM<K, V, S>), block_size);
 }

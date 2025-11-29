@@ -38,6 +38,7 @@
 #include "aclrtlaunch_tlp_lookup_ptr_kernel_with_filter.h"
 #include "aclrtlaunch_host_nano_kernel.h"
 #include "aclrtlaunch_clear_kernel.h"
+#include "aclrtlaunch_dump_kernel.h"
 #include "aclnnop/aclnn_reduce_sum.h"
 #include "types.h"
 #include "memory_pool.h"
