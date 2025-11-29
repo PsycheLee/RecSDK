@@ -23,6 +23,7 @@ INPUT_TYPE = {
     'FLOAT32': np.float32,
 }
 
+
 class TestFakeDataHandler(TestHandler):
     def __init__(self, params):
         super().__init__(params)

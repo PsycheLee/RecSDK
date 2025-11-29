@@ -27,7 +27,6 @@ from transformers import ResNetForImageClassification
 
 from easydict import EasyDict as edict
 from datasets.fake_data import TestFakeDataHandler
-from datasets.imagenet import load_data
 from utils.handler import ModelHandler, get_params, get_opts, set_all_seed
 from utils.logger import logger
 
@@ -71,6 +70,6 @@ if __name__ == "__main__":
     model = Resnet50Handler(params).to(params.device)
     optimizer = torch.optim.Adam(model.parameters(), lr=params.learning_rate)
     handler = ModelHandler(
-        params, model, optimizer, load_data, TestFakeDataHandler(params)
+        params, model, optimizer, None, TestFakeDataHandler(params)
     )
     handler.run()

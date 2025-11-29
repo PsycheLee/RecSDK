@@ -23,6 +23,7 @@ INPUT_TYPE = {
     'FLOAT32': np.float32
 }
 
+
 class ImagenetDataset(Dataset):
     def __init__(self, params):
         self.params = params
@@ -43,6 +44,7 @@ class ImagenetDataset(Dataset):
         for key, value in batch_features.items():
             batch_features[key] = torch.tensor(value).to(self.params.device)
         return batch_features, torch.tensor(batch_labels).to(self.params.device)
+
 
 def load_data(params):
     dataset = ImagenetDataset(params)

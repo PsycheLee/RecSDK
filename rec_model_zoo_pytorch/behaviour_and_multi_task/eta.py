@@ -130,6 +130,28 @@ class ETA(nn.Module):
             "127_14",
             "150_14",
         ] + extra_multis
+        self.embedding_init()
+ 
+        self.masks = {}
+        self.emb_cats = []
+
+        tmp_layer_list = []
+        for i in range(len(self.params.deep_layers)):
+            tmp_layer_list.append(
+                nn.Linear(
+                    in_features=self.deep_layers_num[i],
+                    out_features=self.deep_layers_num[i + 1],
+                    bias=False,
+                )
+            )
+            tmp_layer_list.append(nn.ReLU())
+
+        self.short_attention = MultiHeadAttention(self.params)
+        self.long_attention = LoneAttention(self.params)
+        self.deep_layers = nn.Sequential(*tmp_layer_list)
+        self.out_layer = nn.Linear(in_features=self.deep_layers_num[-1], out_features=1)
+
+    def embedding_init(self):
         idx = 0
         total_dims = 0
         created_fields = []
@@ -173,24 +195,6 @@ class ETA(nn.Module):
 
         self.deep_layers_num = [total_dims]
         self.deep_layers_num.extend(self.params.deep_layers)
-        self.masks = {}
-        self.emb_cats = []
-
-        tmp_layer_list = []
-        for i in range(len(self.params.deep_layers)):
-            tmp_layer_list.append(
-                nn.Linear(
-                    in_features=self.deep_layers_num[i],
-                    out_features=self.deep_layers_num[i + 1],
-                    bias=False,
-                )
-            )
-            tmp_layer_list.append(nn.ReLU())
-
-        self.short_attention = MultiHeadAttention(self.params)
-        self.long_attention = LoneAttention(self.params)
-        self.deep_layers = nn.Sequential(*tmp_layer_list)
-        self.out_layer = nn.Linear(in_features=self.deep_layers_num[-1], out_features=1)
 
     def long_emb_padding(self, field_name, embeddings, masks):
         dense_embedding = embeddings.get(field_name)
@@ -207,9 +211,8 @@ class ETA(nn.Module):
             dense_mask[:, :, : params.max_seq_len],
         )
 
-    def forward(self, features, mode="train"):
+    def embedding_preprocess(self, features):
         embeddings = {}
-        idx = 0
         for key in self.spec["one_hot_fields"]:
             tmp_emb = self.emb_weights[key]
             embeddings[key] = tmp_emb(features[key])
@@ -235,6 +238,10 @@ class ETA(nn.Module):
                 self.emb_weights[key](feature_sparse) * sparse_marsk
             )
             embeddings[key] = torch.sum(sparse_lookup_embedding, dim=1)[:, None]
+        return embeddings
+
+    def forward(self, features, mode="train"):
+        embeddings = self.embedding_preprocess(features)
 
         self.emb_cats = [
             self.long_emb_padding(field, embeddings, self.masks)

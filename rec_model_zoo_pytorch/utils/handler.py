@@ -30,7 +30,7 @@ import pandas as pd
 
 from utils.common import evaluate_model, save_json, Profiler
 from utils.logger import logger
-from utils.CapturingInterpreter import CapturingInterpreter, to_clean_cpu_tensor
+from rec_model_zoo_pytorch.utils.capturing_interpreter import CapturingInterpreter, to_clean_cpu_tensor
 
 
 def get_params():
@@ -69,14 +69,14 @@ def range_int(value, min_val, max_val, name):
 
 def check_positive_range(pos_dict: dict, range_dict: dict):
     for key, val in pos_dict.items():
-        nonegative_int(val, key)
+        res = nonegative_int(val, key)
 
     for key, val in range_dict.items():
-        range_int(val[0], val[1], val[2], key)
+        res = range_int(val[0], val[1], val[2], key)
+    return res
 
 
-def get_opts(argv, params):
-    parser = argparse.ArgumentParser()
+def get_fun_argument(parser):
     parser.add_argument(
         "--mode",
         type=str,
@@ -85,58 +85,11 @@ def get_opts(argv, params):
         help="模型运行模型，支持train/test/eval/test_qps/get_layer_result",
     )
     parser.add_argument(
-        "--device",
-        type=str,
-        default="cpu",
-        choices=["cpu", "cuda", "npu", "mlu"],
-        help="指定训练设置，支持cpu/cuda/npu/mlu",
-    )
-    parser.add_argument("--device_id", type=int, default=0, help="指定设备id")
-    parser.add_argument("--data_dir", type=str, default="", help="数据集路径")
-    parser.add_argument("--model_dir", type=str, default="", help="模型ckpt路径")
-    parser.add_argument(
-        "--report_dir",
-        type=str,
-        default="",
-        help="记录模型QPS/Latency等信息路径，需要为test模型下",
-    )
-
-    parser.add_argument("--num_epochs", type=int, default=1, help="模型训练轮次")
-    parser.add_argument("--batch_size", type=int, default=128, help="模型批处理大小")
-    parser.add_argument(
-        "--learning_rate", type=float, default=0.001, help="模型学习率大小"
-    )
-    parser.add_argument("--embedding_size", type=int, default=32, help="embedding大小")
-    parser.add_argument(
-        "--hf32",
-        type=str,
-        default="true",
-        choices=["true", "false"],
-        help="是否启用hf32(npu)/tf32(cuda)",
-    )
-    parser.add_argument(
-        "--compile",
-        type=str,
-        default="true",
-        choices=["true", "false"],
-        help="是否启用inductor模式(torch.compile)",
-    )
-    parser.add_argument(
-        "--graph",
-        type=str,
-        default="false",
-        choices=["true", "false"],
-        help="是否启用图下沉模式",
-    )
-    parser.add_argument(
         "--shape_handle",
         type=str,
         default="false",
         choices=["true", "false"],
         help="是否启用分档(torch.compile)，支持npu",
-    )
-    parser.add_argument(
-        "--test_batch_size", type=int, default=1, help="test_qps模式下batch_size大小"
     )
     parser.add_argument(
         "--profiling_mode",
@@ -165,7 +118,72 @@ def get_opts(argv, params):
     parser.add_argument("--seed", type=int, default=2025, help="随机数种子")
     parser.add_argument('--random_seqlen', nargs='+', type=int, default=[0],
                         help="动态seqlen的取值范围，为0则不启用动态seqlen")
+    parser.add_argument(
+        "--test_batch_size", type=int, default=1, help="test_qps模式下batch_size大小"
+    )
+    return parser
+
+
+def get_opt_argument(parser):
+    parser.add_argument(
+        "--hf32",
+        type=str,
+        default="true",
+        choices=["true", "false"],
+        help="是否启用hf32(npu)/tf32(cuda)",
+    )
+    parser.add_argument(
+        "--compile",
+        type=str,
+        default="true",
+        choices=["true", "false"],
+        help="是否启用inductor模式(torch.compile)",
+    )
+    parser.add_argument(
+        "--graph",
+        type=str,
+        default="false",
+        choices=["true", "false"],
+        help="是否启用图下沉模式",
+    )
+    return parser
+
+
+def get_argument(argv):
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "--device",
+        type=str,
+        default="cpu",
+        choices=["cpu", "cuda", "npu", "mlu"],
+        help="指定训练设置，支持cpu/cuda/npu/mlu",
+    )
+    parser.add_argument("--device_id", type=int, default=0, help="指定设备id")
+    parser.add_argument("--data_dir", type=str, default="", help="数据集路径")
+    parser.add_argument("--model_dir", type=str, default="", help="模型ckpt路径")
+    parser.add_argument(
+        "--report_dir",
+        type=str,
+        default="",
+        help="记录模型QPS/Latency等信息路径，需要为test模型下",
+    )
+
+    parser.add_argument("--num_epochs", type=int, default=1, help="模型训练轮次")
+    parser.add_argument("--batch_size", type=int, default=128, help="模型批处理大小")
+    parser.add_argument(
+        "--learning_rate", type=float, default=0.001, help="模型学习率大小"
+    )
+    parser.add_argument("--embedding_size", type=int, default=32, help="embedding大小")
+    parser = get_fun_argument(parser)
+    parser = get_opt_argument(parser)
+
     args = parser.parse_args(argv[1:])
+    return args
+
+
+def get_opts(argv, params):
+    args = get_argument(argv)
 
     positive_check_dict = {
         "device_id": args.device_id,
@@ -182,7 +200,7 @@ def get_opts(argv, params):
         "embedding_size": (args.embedding_size, 4, 1024),
     }
 
-    check_positive_range(positive_check_dict, range_check_dict)
+    check_res = check_positive_range(positive_check_dict, range_check_dict)
 
     if args.mode != "test_qps" and not args.data_dir:
         raise argparse.ArgumentTypeError("The dataset path is not specified.")
@@ -241,6 +259,10 @@ def set_all_seed(params):
     os.environ["PYTHONHASHSEED"] = str(params.seed)
 
 
+def calculate_qps(times_range, batches_list):
+    return int(sum(batches_list) / sum(times_range))
+
+
 class TestHandler:
     def __init__(self, params):
         self.params = params
@@ -248,13 +270,12 @@ class TestHandler:
         self.manual_graph = False
         self.dynamic_range = (1, self.params.test_batch_size)
 
-        if (
-            not params.compile
-            and params.graph
-            and ("npu" in params.device or "cuda" in params.device)
-        ):
-            self.manual_graph = True
-            self.graphs = {}
+        self.manual_graph = self.is_manual_graph()
+        self.graphs = {}
+
+    def is_manual_graph(self):
+        return not self.params.compile and self.params.graph and \
+            ("npu" in self.params.device or "cuda" in self.params.device)
 
     def generate_data(self, batch_size):
         raise NotImplementedError("TestHandler.generate_data(batch_size)")
@@ -297,8 +318,7 @@ class TestHandler:
                     new_batch["static_output"] = model(new_batch["static_input"])
             else:
                 for _ in range(3):
-                    with torch.no_grad():
-                        _ = model(new_batch["static_input"])
+                    _ = model(new_batch["static_input"])
                 torch.cuda.synchronize()
 
                 with torch.cuda.graph(new_batch["graph"]):
@@ -328,8 +348,6 @@ class TestHandler:
             return random.randint(self.dynamic_range[0], self.dynamic_range[1])
         return self.params.test_batch_size
 
-    def calculate_qps(self, times_range, batches_list):
-        return int(sum(batches_list) / sum(times_range))
 
     def infer_with_generate_data(self, model):
         self.batch_size = self.get_batch_size()
@@ -352,7 +370,7 @@ class TestHandler:
 
                     torch.testing.assert_close(tensor1, tensor2, rtol=1e-04, atol=1e-04, equal_nan=True)
 
-                print("Precision check pass!")
+                logger.info("Precision check pass!")
             for _ in range(30):
                 if self.params.dynamic_batch:
                     self.batch_size = self.get_batch_size()
@@ -364,7 +382,7 @@ class TestHandler:
         profile = profiler.get_profiler()
         with profile as prof:
             with torch.no_grad():
-                for iter in range(iteration):
+                for it in range(iteration):
                     self.batch_size = self.get_batch_size()
                     if self.params.dynamic_batch:
                         features = self.generate_data(self.batch_size)
@@ -375,7 +393,7 @@ class TestHandler:
                     end_time = time.time()
                     if self.params.profiling_mode:
                         prof.step()
-                    if iter < profiler.start_iter or iter >= profiler.end_iter:
+                    if it < profiler.start_iter or it >= profiler.end_iter:
                         cur_range = end_time - start_time
                         batches_list.append(self.batch_size)
                         times_range.append(cur_range)
@@ -394,9 +412,8 @@ class TestHandler:
         times_range.sort()
         tail_latency = round(times_range[int(len(times_range) * 0.99)] * 1000, 6)
         p90_latency = round(times_range[int(len(times_range) * 0.90)] * 1000, 6)
-        avg_latency = round(sum(times_range) /  len(times_range) * 1000, 6)
-        # qps = int(1000.0 * self.batch_size / avg_latency)
-        qps = self.calculate_qps(times_range, batches_list)
+        avg_latency = round(sum(times_range) / len(times_range) * 1000, 6)
+        qps = calculate_qps(times_range, batches_list)
 
         report["QPS"] = qps
         report["AVG Latency"] = avg_latency
@@ -411,6 +428,7 @@ class TestHandler:
         return pred, report
 
 transform_keys = []
+
 
 def transform_pre_fn(*args, **kwargs):
     transform_inputs = []
@@ -454,7 +472,6 @@ def recover_post_fn(re_outputs):
     return real_output
 
 
-
 class ModelHandler:
     def __init__(
         self,
@@ -470,6 +487,8 @@ class ModelHandler:
         self.static_mode = None
         self.static_outputs = None
         self.graph_prepared = True
+        self.stream = None
+        self.graph = None
         self.model = model
         self.saved_dir = self.get_saved_path()
         self.load_check_point()
@@ -493,43 +512,9 @@ class ModelHandler:
         if params.check_precision:
             test_handler.eager_model = self.model
         
-        if params.compile:
-            if params.graph and params.shape_handle and "npu" in params.device:
-                self.shape_options["triton.cudagraphs"] = True
-                self.model = torch.compile(
-                    self.model, backend="inductor", dynamic=False, options=self.shape_options
-                )
-            elif params.shape_handle and "npu" in params.device:
-                self.model = torch.compile(
-                    self.model, backend="inductor", dynamic=False, options=self.shape_options
-                )
-            elif params.graph:
-                self.model = torch.compile(
-                    self.model, backend="inductor", dynamic=False, mode="reduce-overhead"
-                )
-            else:
-                self.model = torch.compile(self.model, backend="inductor", dynamic=False)
-        else:
-            self.model = self.model
-            if params.graph and ("npu" in params.device or "cuda" in params.device):
-                self.manual_graph = True
-                self.graph_prepared = False
+        self.set_compile_model()
 
-        if "npu" in params.device:
-            import torch_npu
-
-            torch_npu.npu.aclnn.allow_hf32 = params.hf32
-            torch_npu.npu.conv.allow_hf32 = params.hf32
-            torch_npu.npu.matmul.allow_hf32 = params.hf32
-            logger.info(f"*************hf32: {params.hf32}*******************")
-        elif "cuda" in params.device:
-            torch.backends.cuda.matmul.allow_tf32 = params.hf32
-            torch.backends.cudnn.allow_tf32 = params.hf32
-            logger.info(f"*************tf32: {params.hf32}*******************")
-        elif "mlu" in params.device:
-            torch.backends.mlu.matmul.allow_tf32 = params.hf32
-            torch.backends.cnnl.allow_tf32 = params.hf32
-            logger.info(f"*************tf32: {params.hf32}*******************")
+        self.set_hf32()
 
         self.optimizer = optimizer
         self.loss_fn = model.loss
@@ -541,13 +526,55 @@ class ModelHandler:
         self.test_handler = test_handler
         torch.manual_seed(params.seed)
         self.npu_experimental_config = None
+        
+    def set_compile_model(self):
+        if self.params.compile:
+            if self.params.graph and self.params.shape_handle and "npu" in self.params.device:
+                self.shape_options["triton.cudagraphs"] = True
+                self.model = torch.compile(
+                    self.model, backend="inductor", dynamic=False, options=self.shape_options
+                )
+            elif self.params.shape_handle and "npu" in self.params.device:
+                self.model = torch.compile(
+                    self.model, backend="inductor", dynamic=False, options=self.shape_options
+                )
+            elif self.params.graph:
+                self.model = torch.compile(
+                    self.model, backend="inductor", dynamic=False, mode="reduce-overhead"
+                )
+            else:
+                self.model = torch.compile(self.model, backend="inductor", dynamic=False)
+        else:
+            self.model = self.model
+            if self.params.graph and ("npu" in self.params.device or "cuda" in self.params.device):
+                self.manual_graph = True
+                self.graph_prepared = False
+
+    def set_hf32(self):
+        if "npu" in self.params.device:
+            import torch_npu
+
+            torch_npu.npu.aclnn.allow_hf32 = self.params.hf32
+            torch_npu.npu.conv.allow_hf32 = self.params.hf32
+            torch_npu.npu.matmul.allow_hf32 = self.params.hf32
+            logger.info(f"*************hf32: {self.params.hf32}*******************")
+        elif "cuda" in self.params.device:
+            torch.backends.cuda.matmul.allow_tf32 = self.params.hf32
+            torch.backends.cudnn.allow_tf32 = self.params.hf32
+            logger.info(f"*************tf32: {self.params.hf32}*******************")
+        elif "mlu" in self.params.device:
+            torch.backends.mlu.matmul.allow_tf32 = self.params.hf32
+            torch.backends.cnnl.allow_tf32 = self.params.hf32
+            logger.info(f"*************tf32: {self.params.hf32}*******************")
 
     def load_check_point(self):
         if self.params.get("model_dir", ""):
             if os.path.exists(self.params.model_dir):
                 try:
                     pth_path = os.path.join(self.saved_dir, "best_val.pth")
-                    self.model.load_state_dict(torch.load(pth_path, map_location=self.params.device, weights_only=False))
+                    self.model.load_state_dict(torch.load(pth_path, 
+                                                          map_location=self.params.device, 
+                                                          weights_only=False))
                     logger.info(f"load {pth_path} success !")
                 except FileNotFoundError as e:
                     if self.params.model not in ['resnet50', 'bert']:
@@ -576,6 +603,10 @@ class ModelHandler:
             os.path.join(profiling_output_dir, f"trace_{str(p.step_num)}.json")
         )
 
+    def is_on_device(self):
+        return "cuda" in self.params.device or "npu" in self.params.device \
+            or "mlu" in self.params.device
+
     def run_train_one_epoch(self, epoch):
         total_loss = 0
         idx = 0
@@ -597,11 +628,7 @@ class ModelHandler:
                 self.optimizer.step()
                 # 统计信息
                 total_loss += loss.item()
-                if (
-                    "cuda" in self.params.device
-                    or "npu" in self.params.device
-                    or "mlu" in self.params.device
-                ) and self.params.profiling_mode:
+                if self.is_on_device() and self.params.profiling_mode:
                     prof.step()
         return total_loss
 
@@ -629,8 +656,8 @@ class ModelHandler:
         if not self.graph_prepared:
             self.graph_warmup(inputs, "val")
         else:
-            for k in inputs.keys():
-                self.static_inputs[k].copy_(inputs[k])
+            for key, val in inputs.items():
+                self.static_inputs[key].copy_(val)
 
         self.graph.replay()
         if "cuda" in self.params.device:
@@ -638,6 +665,17 @@ class ModelHandler:
         elif "npu" in self.params.device:
             torch.npu.synchronize()
         return self.static_outputs
+
+    def infer_model(self, inputs, labels, prof):
+        outputs = (
+            self.run_manual_graph(inputs, "val")
+            if self.manual_graph
+            else self.model(inputs, "val")
+        )
+        loss = self.loss_fn(outputs, labels)
+        total_loss += loss.item()
+        if self.is_on_device() and self.params.profiling_mode:
+            prof.step()
 
     def eval(self, epoch=0):
         total_loss = 0
@@ -651,20 +689,10 @@ class ModelHandler:
                     self.val_loader,
                     desc=f"Epoch {epoch + 1}/{self.params.num_epochs} - Val",
                 ):
-                    outputs = (
-                        self.run_manual_graph(inputs, "val")
-                        if self.manual_graph
-                        else self.model(inputs, "val")
-                    )
-                    loss = self.loss_fn(outputs, labels)
-                    total_loss += loss.item()
-                    if (
-                        "cuda" in self.params.device or "npu" in self.params.device
-                    ) and self.params.profiling_mode:
-                        prof.step()
+                    self.infer_model(inputs, labels, prof)
+                    idx += 1
                 logger.info(idx)
         logger.info(f"total loss: {total_loss}")
-        return total_loss
 
     def test(self, epoch=0):
         total_loss = 0
@@ -680,17 +708,7 @@ class ModelHandler:
                     self.test_loader,
                     desc=f"Epoch {epoch + 1}/{self.params.num_epochs} - Test",
                 ):
-                    outputs = (
-                        self.run_manual_graph(inputs, "val")
-                        if self.manual_graph
-                        else self.model(inputs, "val")
-                    )
-                    loss = self.loss_fn(outputs, labels)
-                    total_loss += loss.item()
-                    if (
-                        "cuda" in self.params.device or "npu" in self.params.device
-                    ) and self.params.profiling_mode:
-                        prof.step()
+                    self.infer_model(inputs, labels, prof)
                     idx += 1
                 logger.info(idx)
 
@@ -701,7 +719,6 @@ class ModelHandler:
             logger.info(f"Report json file saved in {saved_path}")
         logger.info(report)
         logger.info(f"total loss: {total_loss}")
-        return total_loss
 
     def train(self):
         self.model.train()
@@ -782,15 +799,15 @@ class ModelHandler:
         torch.save(self.model.state_dict(), saved_path)
         self.model.eval()  # 设置为评估模式
         loader_iterator = iter(self.test_loader)
-        input, labels = next(loader_iterator)
-        logger.info(f"input: {input}")
+        inputs, labels = next(loader_iterator)
+        logger.info(f"input: {inputs}")
         layer_result = None
         if self.params.graph or self.params.compile:
             logger.info(f"graph: {self.params.graph}, compile: {self.params.compile}, get total data only.")
             output = (
-                self.run_manual_graph(input, "val")
+                self.run_manual_graph(inputs, "val")
                 if self.manual_graph
-                else self.model(input, "val")
+                else self.model(inputs, "val")
             )
         else:
             try:
@@ -802,7 +819,7 @@ class ModelHandler:
                 capture_interpreter = CapturingInterpreter(traced_model)
                 logger.info("\nrunning model with interpreter...")
                 with torch.no_grad():
-                    output = capture_interpreter.run(input)
+                    output = capture_interpreter.run(inputs)
                 layer_result = capture_interpreter.captured_data
             except Exception as e:
                 logger.info(f"model trace failed: {e}, capture data with hook")
@@ -812,7 +829,7 @@ class ModelHandler:
         total_result = {
             self.params.model: {
                 "type": "total_model",
-                "input": to_clean_cpu_tensor(input),
+                "input": to_clean_cpu_tensor(inputs),
                 "output": to_clean_cpu_tensor(output),
             }
         }
@@ -845,11 +862,11 @@ class ModelHandler:
 
 
 def get_hook(name, captured_data, module):
-    def hook(model, input, output):
+    def hook(model, inputs, output):
         layer_name = f"{name} ({module.__class__.__name__})"
         captured_data[layer_name] = {
             "type": "named_module",
-            "input": to_clean_cpu_tensor(input),
+            "input": to_clean_cpu_tensor(inputs),
             "output": to_clean_cpu_tensor(output),
             "parameter": to_clean_cpu_tensor(module.state_dict()),
         }

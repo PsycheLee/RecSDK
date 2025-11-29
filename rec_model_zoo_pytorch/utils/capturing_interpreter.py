@@ -14,9 +14,10 @@
 # ==============================================================================
 
 
-import torch
 import collections
 from typing import Any
+
+import torch
 from torch.fx import Interpreter
 
 

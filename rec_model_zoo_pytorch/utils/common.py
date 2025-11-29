@@ -121,16 +121,9 @@ class Profiler:
             os.path.join(profiling_output_dir, f"trace_{str(p.step_num)}.json")
         )
 
-    def get_profiler(self):
-        profiler = None
-        profiling_output_dir = os.path.join(
-            self.params.profiling_path, self.params.model, f"bs{self.cur_batch_size}"
-        )
-        remove_directory_if_exists(profiling_output_dir)
-        if "npu" in self.params.device and self.params.profiling_mode:
-            import torch_npu
-
-            profiler = torch_npu.profiler.profile(
+    def get_npu_profiler(self):
+        import torch_npu
+        return torch_npu.profiler.profile(
                 activities=[
                     torch_npu.profiler.ProfilerActivity.CPU,
                     torch_npu.profiler.ProfilerActivity.NPU,
@@ -148,8 +141,9 @@ class Profiler:
                 with_flops=False,
                 experimental_config=self.npu_experimental_config,
             )
-        elif "cuda" in self.params.device and self.params.profiling_mode:
-            profiler = torch.profiler.profile(
+
+    def get_gpu_profiler(self):
+        return torch.profiler.profile(
                 activities=[
                     torch.profiler.ProfilerActivity.CPU,
                     torch.profiler.ProfilerActivity.CUDA,
@@ -165,8 +159,9 @@ class Profiler:
                 with_modules=False,
                 with_flops=False,
             )
-        elif "mlu" in self.params.device and self.params.profiling_mode:
-            profiler = torch.profiler.profile(
+
+    def get_mlu_profiler(self):
+        return torch.profiler.profile(
                 activities=[torch.profiler.ProfilerActivity.MLU],
                 schedule=torch.profiler.schedule(
                     wait=0, warmup=self.warmup, active=self.activate, repeat=1, skip_first=self.skip_first
@@ -177,6 +172,20 @@ class Profiler:
                 with_modules=False,
                 with_flops=False,
             )
+
+    def get_profiler(self):
+        profiler = None
+        profiling_output_dir = os.path.join(
+            self.params.profiling_path, self.params.model, f"bs{self.cur_batch_size}"
+        )
+        remove_directory_if_exists(profiling_output_dir)
+        if "npu" in self.params.device and self.params.profiling_mode:
+
+            profiler = self.get_npu_profiler()
+        elif "cuda" in self.params.device and self.params.profiling_mode:
+            profiler = self.get_gpu_profiler()
+        elif "mlu" in self.params.device and self.params.profiling_mode:
+            profiler = self.get_mlu_profiler()
         else:
             profiler = nullcontext()
         return profiler

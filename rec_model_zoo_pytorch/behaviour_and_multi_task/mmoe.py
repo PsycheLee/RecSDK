@@ -32,12 +32,13 @@ from utils.handler import ModelHandler, get_params, get_opts, set_all_seed
 from utils.common import get_loop_element
 from utils.logger import logger
 
+
 class MyMMOE(MMOE):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-    def forward(self, X):
-        dnn_input = X
+    def forward(self, x):
+        dnn_input = x
         # expert dnn
         expert_outs = []
         for i in range(self.num_experts):
@@ -68,6 +69,7 @@ class MyMMOE(MMOE):
             task_outs.append(output)
         task_outs = torch.cat(task_outs, -1)
         return task_outs
+
 
 class MMOEHandler(nn.Module):
     def __init__(self, params, spec) -> None:
