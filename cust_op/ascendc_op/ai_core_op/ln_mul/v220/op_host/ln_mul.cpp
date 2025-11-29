@@ -19,69 +19,72 @@ See the License for the specific language governing permissions and
 #include "tiling/platform/platform_ascendc.h"
 
 namespace optiling {
-constexpr int RESERVER_UB_SIZE = 20 * 1024;
-constexpr int BLOCK_SIZE = 32;
+    constexpr int RESERVER_UB_SIZE = 40 * 1024;
+    constexpr int BLOCK_SIZE = 32;
 
-static ge::graphStatus TilingFunc(gert::TilingContext *context)
-{
-    // platform info
-    auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
-    size_t* currentWorkspace = context->GetWorkspaceSizes(1);
-    size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
-    currentWorkspace[0] = systemWorkspacesSize;
-    size_t coreNum = ascendPlatform.GetCoreNumAiv();
+    static ge::graphStatus TilingFunc(gert::TilingContext *context)
+    {
+        // platform info
+        auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
+        size_t* currentWorkspace = context->GetWorkspaceSizes(1);
+        size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
+        currentWorkspace[0] = systemWorkspacesSize;
+        size_t coreNum = ascendPlatform.GetCoreNumAiv();
 
-    // ub
-    uint64_t ubCanUsed;
-    ascendPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubCanUsed);
-    ubCanUsed = ubCanUsed - RESERVER_UB_SIZE;
+        // ub
+        uint64_t ubCanUsed;
+        ascendPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubCanUsed);
+        ubCanUsed = ubCanUsed - RESERVER_UB_SIZE;
 
-    // 输入shape
-    const gert::StorageShape *x1_shape = context->GetInputShape(0);
-    const gert::Shape shape = x1_shape->GetStorageShape();
-    auto aLength = shape[0];  // A
-    auto rLength = shape[1];  // R
-    auto rLengthWithPadding = ((rLength * sizeof(float) + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE / sizeof(float);  // rLengthWithPadding 32位对齐
+        // 输入shape
+        const gert::StorageShape *x1_shape = context->GetInputShape(0);
+        const gert::Shape shape = x1_shape->GetStorageShape();
+        auto aLength = shape[0];  // A
+        auto rLength = shape[1];  // R
+        auto rLengthWithPadding = ((rLength * sizeof(float) + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE / sizeof(float);  // rLengthWithPadding 32位对齐
 
-    // 计算一行结果需要的字节数，x(R) + gamma(R) + beta(R) + tmp(R) + mean(1) + rstd(1) + u(R) + output(R)
-    auto perRowMemory = (rLengthWithPadding * 6 + 2) * sizeof(float);
-    // 每个核每次能处理的行数
-    auto perCoreComputeRows = ubCanUsed / perRowMemory;  // perCoreComputeRows = 0需要处理
+        // 计算一行结果需要的字节数，x(R) + gamma(R) + beta(R) + mean(1) + rstd(1) + u(R) + output(R),1128换成基础算子需要重新计算每行内存大小
+        auto perRowMemory = (rLengthWithPadding * 8) * sizeof(float);
+        // auto perRowMemory = (rLengthWithPadding * 5 + 2) * sizeof(float);
+        // 每个核每次能处理的行数
+        auto perCoreComputeRows = ubCanUsed / perRowMemory;  // perCoreComputeRows = 0需要处理
 
-    // 前coreNum - 1个核分配的数据
-    uint64_t formerCoreRows = aLength / coreNum;  // formerCoreRows = 0需要处理
-    uint64_t loopCountFormer = formerCoreRows / perCoreComputeRows;
-    uint64_t formerRowLeft = formerCoreRows - loopCountFormer * perCoreComputeRows;
+        // 前n个核分配的数据
+        uint32_t baseCoreRows = aLength / coreNum;    // 均分到每个核的数据行数
+        uint32_t formerCoreNums = aLength % coreNum;  // 剩余的数据行数，并将剩余的行数均分到前面的核
+        uint32_t formerCoreRows = baseCoreRows + 1;
+        uint64_t loopCountFormer = formerCoreRows / perCoreComputeRows;
+        uint64_t formerRowLeft = formerCoreRows - loopCountFormer * perCoreComputeRows;
 
-    // 最后一个核分配的数据
-    uint64_t tailCoreRows = aLength - (coreNum - 1) * formerCoreRows;
-    uint64_t loopCountTail = tailCoreRows / perCoreComputeRows;
-    uint64_t tailRowLeft = tailCoreRows - loopCountTail * perCoreComputeRows;
+        // 后面的核分配的数据
+        uint64_t loopCountTail = baseCoreRows / perCoreComputeRows;
+        uint64_t tailRowLeft = baseCoreRows - loopCountTail * perCoreComputeRows;
 
-    // 获取LayerNorm的tiling
-    LnMulTilingData tiling;
-    // aLength, rLength, rLengthWithPadding
-    ComputeTiling(perCoreComputeRows, rLength, rLengthWithPadding, tiling);
+        // 获取LayerNorm的tiling
+        LnMulTilingData tiling;
+        // aLength, rLength, rLengthWithPadding
+        ComputeTiling(perCoreComputeRows, rLengthWithPadding, tiling);
 
-    tiling.set_aLength(aLength);
-    tiling.set_rLength(rLength);
-    tiling.set_rLengthWithPadding(rLengthWithPadding);
-    tiling.set_epsilon(0.00001);
-    tiling.set_coreNum(coreNum);
-    tiling.set_perCoreComputeRows(perCoreComputeRows);
-    tiling.set_formerCoreRows(formerCoreRows);
-    tiling.set_tailCoreRows(tailCoreRows);
-    tiling.set_loopCountFormer(loopCountFormer);
-    tiling.set_formerRowLeft(formerRowLeft);
-    tiling.set_loopCountTail(loopCountTail);
-    tiling.set_tailRowLeft(tailRowLeft);
+        tiling.set_aLength(aLength);
+        tiling.set_rLength(rLength);
+        tiling.set_rLengthWithPadding(rLengthWithPadding);
+        tiling.set_epsilon(0.00001);
+        tiling.set_coreNum(coreNum);
+        tiling.set_perCoreComputeRows(perCoreComputeRows);
+        tiling.set_formerCoreRows(formerCoreRows);
+        tiling.set_loopCountFormer(loopCountFormer);
+        tiling.set_formerRowLeft(formerRowLeft);
+        tiling.set_loopCountTail(loopCountTail);
+        tiling.set_tailRowLeft(tailRowLeft);
+        tiling.set_baseCoreRows(baseCoreRows);
+        tiling.set_formerCoreNums(formerCoreNums);
 
-    context->SetBlockDim(coreNum);
-    context->SetTilingKey(1);
-    tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
-    context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
-    return ge::GRAPH_SUCCESS;
-}
+        context->SetBlockDim(coreNum);
+        context->SetTilingKey(1);
+        tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
+        context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
+        return ge::GRAPH_SUCCESS;
+    }
 }
 
 
@@ -122,16 +125,6 @@ public:
             .Format({ ge::FORMAT_ND })
             .UnknownShapeFormat({ ge::FORMAT_ND });
         this->Output("outputGm")
-            .ParamType(REQUIRED)
-            .DataType({ ge::DT_FLOAT })
-            .Format({ ge::FORMAT_ND })
-            .UnknownShapeFormat({ ge::FORMAT_ND });
-        this->Output("outputMeanGm")
-            .ParamType(REQUIRED)
-            .DataType({ ge::DT_FLOAT })
-            .Format({ ge::FORMAT_ND })
-            .UnknownShapeFormat({ ge::FORMAT_ND });
-        this->Output("outputRstdGm")
             .ParamType(REQUIRED)
             .DataType({ ge::DT_FLOAT })
             .Format({ ge::FORMAT_ND })

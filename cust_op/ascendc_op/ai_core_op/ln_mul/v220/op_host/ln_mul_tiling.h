@@ -20,40 +20,38 @@ See the License for the specific language governing permissions and
 #include "tiling/tiling_api.h"
 
 namespace optiling {
-BEGIN_TILING_DATA_DEF(LnMulTilingData)
-TILING_DATA_FIELD_DEF_STRUCT(LayerNormSeparateTiling, layernormTilingData);
-TILING_DATA_FIELD_DEF(uint32_t, aLength);
-TILING_DATA_FIELD_DEF(uint32_t, rLength);
-TILING_DATA_FIELD_DEF(uint32_t, rLengthWithPadding);
-TILING_DATA_FIELD_DEF(float, epsilon);
-TILING_DATA_FIELD_DEF(uint32_t, coreNum);          // 实际使用核数
-TILING_DATA_FIELD_DEF(uint32_t, perCoreComputeRows);  // 每核每次处理的行数
-TILING_DATA_FIELD_DEF(uint32_t, formerCoreRows);   // 前coreNum-1个核分配的行数
-TILING_DATA_FIELD_DEF(uint32_t, tailCoreRows);     // 最后一个核分配的行数
-TILING_DATA_FIELD_DEF(uint32_t, loopCountFormer);  // 前核完整迭代次数
-TILING_DATA_FIELD_DEF(uint32_t, formerRowLeft);    // 前核剩余行数
-TILING_DATA_FIELD_DEF(uint32_t, loopCountTail);    // 尾核完整迭代次数
-TILING_DATA_FIELD_DEF(uint32_t, tailRowLeft);      // 尾核剩余行数
-END_TILING_DATA_DEF;
+    BEGIN_TILING_DATA_DEF(LnMulTilingData)
+    TILING_DATA_FIELD_DEF(uint32_t, aLength);
+    TILING_DATA_FIELD_DEF(uint32_t, rLength);
+    TILING_DATA_FIELD_DEF(uint32_t, rLengthWithPadding);
+    TILING_DATA_FIELD_DEF(float, epsilon);
+    TILING_DATA_FIELD_DEF(uint32_t, coreNum);          // 实际使用核数
+    TILING_DATA_FIELD_DEF(uint32_t, perCoreComputeRows);  // 每核每次处理的行数
+    TILING_DATA_FIELD_DEF(uint32_t, formerCoreRows);   // 前coreNum-1个核分配的行数
+    TILING_DATA_FIELD_DEF(uint32_t, loopCountFormer);  // 前核完整迭代次数
+    TILING_DATA_FIELD_DEF(uint32_t, formerRowLeft);    // 前核剩余行数
+    TILING_DATA_FIELD_DEF(uint32_t, loopCountTail);    // 尾核完整迭代次数
+    TILING_DATA_FIELD_DEF(uint32_t, tailRowLeft);      // 尾核剩余行数
+    TILING_DATA_FIELD_DEF(uint32_t, baseCoreRows);
+    TILING_DATA_FIELD_DEF(uint32_t, formerCoreNums);
+    TILING_DATA_FIELD_DEF(uint32_t, sharedTmpBufferSize);
+    END_TILING_DATA_DEF;
 
-REGISTER_TILING_DATA_CLASS(LnMul, LnMulTilingData)
+    REGISTER_TILING_DATA_CLASS(LnMul, LnMulTilingData)
 }
 
 
-void ComputeTiling(const uint32_t aLength, const uint32_t rLength, const uint32_t rLengthWithPadding,
-                   optiling::LnMulTilingData& tiling)
+void ComputeTiling(const uint32_t aLength, const uint32_t rLength, optiling::LnMulTilingData& tiling)
 {
     ge::Shape geShape({ aLength, rLength });
 
     uint32_t maxTmpSize = 0;
     uint32_t minTmpSize = 0;
+    bool isSrcInnerPad = true;
     bool isReuseSource = false;
-    AscendC::GetLayerNormMaxMinTmpSize(geShape, sizeof(float), isReuseSource, true, false, maxTmpSize, minTmpSize);
-
-    uint32_t localWorkspaceSize = minTmpSize;
-    // get layernorm Tiling
-    AscendC::GetLayerNormNDTilingInfo(geShape, localWorkspaceSize, sizeof(float), isReuseSource, true,
-                                      tiling.layernormTilingData);
+    AscendC::GetReduceSumMaxMinTmpSize(geShape, ge::DataType::DT_FLOAT, AscendC::ReducePattern::AR, isSrcInnerPad,
+                                       isReuseSource, maxTmpSize, minTmpSize);
+    tiling.set_sharedTmpBufferSize(minTmpSize);
 }
 
 #endif  // MXREC_LAYERNORM_MUL_TILING_H

@@ -54,26 +54,6 @@
         "type": [
           "fp32"
         ]
-      },
-      {
-        "name": "outputMeanGm",
-        "param_type": "required",
-        "format": [
-          "ND", "ND"
-        ],
-        "type": [
-          "fp32"
-        ]
-      },
-      {
-        "name": "outputRstdGm",
-        "param_type": "required",
-        "format": [
-          "ND", "ND"
-        ],
-        "type": [
-          "fp32"
-        ]
       }
     ]
   }
