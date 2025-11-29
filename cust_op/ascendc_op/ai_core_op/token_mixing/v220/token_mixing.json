@@ -57,7 +57,7 @@
                 ]
             },
                         {
-                "name": "variance",
+                "name": "rstd",
                 "param_type": "required",
                 "format": [
                     "ND", "ND", "ND"

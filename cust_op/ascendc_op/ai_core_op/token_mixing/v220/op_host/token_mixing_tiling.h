@@ -26,6 +26,15 @@ TILING_DATA_FIELD_DEF(uint32_t, xDim1);
 TILING_DATA_FIELD_DEF(uint32_t, xDim2);
 TILING_DATA_FIELD_DEF(uint32_t, xDim2WithPadding);
 TILING_DATA_FIELD_DEF(float, epsilon);
+TILING_DATA_FIELD_DEF(uint32_t, coreNum);
+TILING_DATA_FIELD_DEF(uint32_t, perCoreComputeRows);
+TILING_DATA_FIELD_DEF(uint32_t, formerCoreRows);
+TILING_DATA_FIELD_DEF(uint32_t, formerLoopCount);
+TILING_DATA_FIELD_DEF(uint32_t, formerRemainRows);
+TILING_DATA_FIELD_DEF(uint32_t, tailCoreRows);
+TILING_DATA_FIELD_DEF(uint32_t, tailLoopCount);
+TILING_DATA_FIELD_DEF(uint32_t, tailRemainRows);
+TILING_DATA_FIELD_DEF(uint32_t, layernormTmpSize);
 TILING_DATA_FIELD_DEF_STRUCT(LayerNormSeparateTiling, layernormSeparateTilingData);
 END_TILING_DATA_DEF;
 

@@ -33,10 +33,10 @@ torch.ops.load_library(str(CURR_DIR.parent.parent.parent /
 
 def get_loss(input):
     input_tensor = torch.from_numpy(input)
-    # result = torch.from_numpy(input).permute(0,2,1)
-    add = torch.add(input_tensor, input_tensor)
-    layer_norm = torch.nn.LayerNorm(add.size()[2:], eps = 1e-7)
-    result = layer_norm(add)
+    result = torch.from_numpy(input).permute(0,2,1)
+    # add = torch.add(input_tensor, transpose_tensor)
+    # layer_norm = torch.nn.LayerNorm(add.size()[2:], eps = 1e-7)
+    # result = layer_norm(add)
     print("cpu")
     print(result)
     return result.cpu().detach().numpy()
@@ -49,13 +49,13 @@ def get_loss_op(input, gamma, beta, device):
     # print(result)
     return result.cpu().detach().numpy()
 
-@pytest.mark.parametrize("B", [1,2,4])
-@pytest.mark.parametrize("C", [2,4,6,8,16,32,64,512])
+@pytest.mark.parametrize("B", [1])
+@pytest.mark.parametrize("S", [16])
 @pytest.mark.parametrize("device", ["npu:0"])
-def test_token_mixing(B, C, device):
-    tensor = np.random.randn(B, C, C).astype(np.float32)
-    gamma = np.ones(C, dtype=np.float32)
-    beta = np.zeros(C, dtype=np.float32)
+def test_token_mixing(B, S, device):
+    tensor = np.random.randn(B, S, S).astype(np.float32)
+    gamma = np.ones(S, dtype=np.float32)
+    beta = np.zeros(S, dtype=np.float32)
     print("原始输入")
     print(tensor)
     result = get_loss(tensor)

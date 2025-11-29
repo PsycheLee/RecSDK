@@ -33,15 +33,16 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> token_mixing_impl_npu(const at::T
     std::vector<at::Tensor> tensors = {x, gamma, beta};
     std::vector<std::string> names = {"x", "gamma", "beta"};
     check_tensor_npu_device(tensors, names);
-
+    at::Tensor x_t = x.permute({0, 2, 1});
     auto x_conti = x.contiguous();
+    auto x_t_conti = x_t.contiguous();
     auto gamma_conti = gamma.contiguous();
     auto beta_conti = beta.contiguous();
-    at::Tensor y = at::zeros({x.size(0), x.size(1), x.size(2)}, x.options());
-    at::Tensor mean = at::zeros({x.size(0), x.size(1)}, x.options());
-    at::Tensor vari = at::zeros({x.size(0), x.size(1)}, x.options());
-    EXEC_NPU_CMD(aclnnTokenMixing, x_conti, gamma_conti, beta_conti, epsilon, y, mean, vari);
-    return std::make_tuple(y, mean, vari);
+    at::Tensor y = at::empty({x.size(0), x.size(2), x.size(1)}, x.options());
+    at::Tensor mean = at::empty({x.size(0), x.size(1)}, x.options());
+    at::Tensor rstd = at::empty({x.size(0), x.size(1)}, x.options());
+    EXEC_NPU_CMD(aclnnTokenMixing, x_conti, x_t_conti, gamma_conti, beta_conti, epsilon, y, mean, rstd);
+    return std::make_tuple(y, mean, rstd);
 }
 
 // 通过继承torch::autograd::Function类实现前向绑定
@@ -51,9 +52,9 @@ public:
     {
         at::AutoDispatchBelowADInplaceOrView guard;
         ctx->saved_data["epsilon"] = epsilon;
-        auto [y, mean, vari] = token_mixing_impl_npu(x, gamma, beta, epsilon);
-        ctx->save_for_backward({x, gamma, beta, mean, vari});
-        return std::make_tuple(y, mean, vari);
+        auto [y, mean, rstd] = token_mixing_impl_npu(x, gamma, beta, epsilon);
+        ctx->save_for_backward({x, gamma, beta, mean, rstd});
+        return std::make_tuple(y, mean, rstd);
     }
 };
 

@@ -221,6 +221,8 @@ private:
         uint64_t dst_local_list[TRANS_ADDR_NUM];
         uint64_t src_local_list[TRANS_ADDR_NUM];
 
+        256 / 16 = 16
+        trans_row = 48
         TransDataTo5HDParams trans_params = { false, false, static_cast<uint8_t>(this->acc_s / TRANS_ADDR_NUM),
             static_cast<uint16_t>(TRANS_ADDR_NUM * trans_row * sizeof(T) / 32),
             static_cast<uint16_t>(TRANS_ADDR_NUM * sizeof(T) / 32) };
