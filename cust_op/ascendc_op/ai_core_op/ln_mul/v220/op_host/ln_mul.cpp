@@ -43,11 +43,10 @@ namespace optiling {
         auto rLength = shape[1];  // R
         auto rLengthWithPadding = ((rLength * sizeof(float) + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE / sizeof(float);  // rLengthWithPadding 32位对齐
 
-        // 计算一行结果需要的字节数，x(R) + gamma(R) + beta(R) + mean(1) + rstd(1) + u(R) + output(R),1128换成基础算子需要重新计算每行内存大小
-        auto perRowMemory = (rLengthWithPadding * 8) * sizeof(float);
-        // auto perRowMemory = (rLengthWithPadding * 5 + 2) * sizeof(float);
+        // 计算一行结果需要的字节数
+        auto perRowMemory = (rLengthWithPadding * 6 + 4) * sizeof(float);
         // 每个核每次能处理的行数
-        auto perCoreComputeRows = ubCanUsed / perRowMemory;  // perCoreComputeRows = 0需要处理
+        auto perCoreComputeRows = ubCanUsed / perRowMemory;
 
         // 前n个核分配的数据
         uint32_t baseCoreRows = aLength / coreNum;    // 均分到每个核的数据行数
@@ -60,11 +59,8 @@ namespace optiling {
         uint64_t loopCountTail = baseCoreRows / perCoreComputeRows;
         uint64_t tailRowLeft = baseCoreRows - loopCountTail * perCoreComputeRows;
 
-        // 获取LayerNorm的tiling
+        // 设置tiling参数
         LnMulTilingData tiling;
-        // aLength, rLength, rLengthWithPadding
-        ComputeTiling(perCoreComputeRows, rLengthWithPadding, tiling);
-
         tiling.set_aLength(aLength);
         tiling.set_rLength(rLength);
         tiling.set_rLengthWithPadding(rLengthWithPadding);

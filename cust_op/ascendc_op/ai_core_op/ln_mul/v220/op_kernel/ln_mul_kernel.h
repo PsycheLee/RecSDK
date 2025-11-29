@@ -26,23 +26,22 @@ namespace LnMulKernel {
         uint32_t rLength;
         uint32_t rLengthWithPadding;
         float epsilon = 0;
-        uint32_t coreNum;          // 实际使用核数
+        uint32_t coreNum;             // 实际使用核数
         uint32_t perCoreComputeRows;  // 每核每次处理的行数
-        uint32_t formerCoreRows;   // 前coreNum-1个核分配的行数
-        uint32_t loopCountFormer;  // 前核完整迭代次数
-        uint32_t formerRowLeft;    // 前核剩余行数
-        uint32_t loopCountTail;    // 尾核完整迭代次数
-        uint32_t tailRowLeft;      // 尾核剩余行数
-        uint32_t baseCoreRows;
-        uint32_t formerCoreNums;
-        uint32_t sharedTmpBufferSize;
+        uint32_t formerCoreRows;      // 前核分配的行数
+        uint32_t loopCountFormer;     // 前核完整迭代次数
+        uint32_t formerRowLeft;       // 前核剩余行数
+        uint32_t loopCountTail;       // 尾核完整迭代次数
+        uint32_t tailRowLeft;         // 尾核剩余行数
+        uint32_t baseCoreRows;        // 尾核分配的行数
+        uint32_t formerCoreNums;      // 分配到formerCoreRows数据的核数
     };
 
     template <bool isReuseSource = false> class KernelLayernorm {
     public:
         __aicore__ inline KernelLayernorm() {}
-        __aicore__ inline void Init(GM_ADDR inputXGm, GM_ADDR inputUGm, GM_ADDR gammGm, GM_ADDR betaGm, GM_ADDR outputGm,
-                                    LnMulTilingData tilingData)
+        __aicore__ inline void Init(GM_ADDR inputXGm, GM_ADDR inputUGm, GM_ADDR gammGm, GM_ADDR betaGm,
+                                    GM_ADDR outputGm, LnMulTilingData tilingData)
         {
             this->epsilon = tilingData.epsilon;
             this->aLength = tilingData.aLength;
@@ -62,10 +61,9 @@ namespace LnMulKernel {
             this->currentRowLeft = isTailCore ? tilingData.tailRowLeft : tilingData.formerRowLeft;
 
             // 当前核的起始处理行号
-            this->startRow = isTailCore ? tilingData.formerCoreNums * tilingData.formerCoreRows + (blockIdx - tilingData.formerCoreNums) * tilingData.baseCoreRows
+            this->startRow = isTailCore ? tilingData.formerCoreNums * tilingData.formerCoreRows +
+                                              (blockIdx - tilingData.formerCoreNums) * tilingData.baseCoreRows
                                         : blockIdx * tilingData.formerCoreRows;
-            // 地址偏移
-            uint32_t offset = startRow * rLength;
 
             this->arLength = perCoreComputeRows * rLengthWithPadding;
 
@@ -73,7 +71,6 @@ namespace LnMulKernel {
             inputUGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(inputUGm), aLength * rLength);
             gammGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gammGm), rLength);
             betaGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(betaGm), rLength);
-
             outputGlobal.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(outputGm), aLength * rLength);
 
             pipe.InitBuffer(inQueueX, 1, sizeof(float) * arLength);
@@ -81,7 +78,6 @@ namespace LnMulKernel {
             pipe.InitBuffer(inQueueGamma, 1, sizeof(float) * rLengthWithPadding);
             pipe.InitBuffer(inQueueBeta, 1, sizeof(float) * rLengthWithPadding);
             pipe.InitBuffer(outQueue, 1, sizeof(float) * arLength);
-            pipe.InitBuffer(sharedTmpBufferQueue, 1, tilingData.sharedTmpBufferSize);
             pipe.InitBuffer(meanQueue, 1, sizeof(float) * perCoreComputeRows);
             pipe.InitBuffer(rstdQueue, 1, sizeof(float) * perCoreComputeRows);
             pipe.InitBuffer(tmpQueue, 1, sizeof(float) * arLength);
@@ -105,7 +101,8 @@ namespace LnMulKernel {
             }
         }
         template <typename T>
-        __aicore__ inline void CpGm2Local(const AscendC::LocalTensor<T>& lt, const AscendC::GlobalTensor<T>& gt, int64_t len)
+        __aicore__ inline void CpGm2Local(const AscendC::LocalTensor<T>& lt, const AscendC::GlobalTensor<T>& gt,
+                                          int64_t len)
         {
             uint32_t alignLen = len * sizeof(T) / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES;
             uint32_t unAlignLen = len * sizeof(T) - alignLen;
@@ -162,8 +159,7 @@ namespace LnMulKernel {
             }
         }
 
-        __aicore__ inline void DataCopyPadLocal2Gm(const AscendC::GlobalTensor<uint16_t>& gt, const AscendC::LocalTensor<uint16_t>& lt,
-                                                   int64_t len)
+        __aicore__ inline void DataCopyPadLocal2Gm(const AscendC::GlobalTensor<uint16_t>& gt, const AscendC::LocalTensor<uint16_t>& lt, int64_t len)
         {
             AscendC::SetAtomicAdd<uint16_t>();
             uint64_t mask0 = (1uL << 16) - (1uL << len);
@@ -216,42 +212,39 @@ namespace LnMulKernel {
             AscendC::LocalTensor<float> tmpLocal = tmpQueue.AllocTensor<float>();
             AscendC::LocalTensor<float> oneLocal = oneQueue.AllocTensor<float>();
             AscendC::Duplicate(oneLocal, 1.0f, rowCount);
-            // reducesum计算时使用的共享临时buffer
-            AscendC::LocalTensor<uint8_t> reduceTmp = sharedTmpBufferQueue.AllocTensor<uint8_t>();
+
             // shape
-            uint32_t oriShape[2] = {rowCount, 1};
+            uint32_t meanShape[2] = {rowCount, 1};
             uint32_t shape[2] = {rowCount, rLength};  // 真实的shape，在计算reducesum的时候使用真实shape，否则计算时使用padding的
                                                       // shape会让padding部分参与计算，导致inf/nan，后续可尝试在copyin中使用Duplicate清零
             // 1.计算reducesum, isReuseSource=false不能设置为true，否则会修改inputXLocal
-            AscendC::ReduceSum<float, AscendC::Pattern::Reduce::AR, false>(meanLocal, inputXLocal, reduceTmp, shape,
-                                                                           false);
+            AscendC::ReduceSum<float, AscendC::Pattern::Reduce::AR, false>(meanLocal, inputXLocal, shape, false);
             // 计算平均值mean
             AscendC::Muls(meanLocal, meanLocal, 1.0f / rLength, rowCount);
             // broadcast mean [rowCount] -> [rowCount, rLengthWithPadding]
             uint32_t trueShape[2] = {rowCount, rLengthWithPadding};
-            AscendC::Broadcast<float, 2, 1>(tmpLocal, meanLocal, trueShape, oriShape);
+            AscendC::Broadcast<float, 2, 1>(tmpLocal, meanLocal, trueShape, meanShape);
             // 计算tmpLocal=x-mean
             AscendC::Sub(tmpLocal, inputXLocal, tmpLocal, rowCount * rLengthWithPadding);
             // 计算(x-mean) * (x-mean)
             AscendC::Mul(outputLocal, tmpLocal, tmpLocal, rowCount * rLengthWithPadding);
             // 计算var
-            AscendC::ReduceSum<float, AscendC::Pattern::Reduce::AR, false>(rstdLocal, outputLocal, reduceTmp, shape,
-                                                                           false);
+            AscendC::ReduceSum<float, AscendC::Pattern::Reduce::AR, false>(rstdLocal, outputLocal, shape, false);
             AscendC::Muls(rstdLocal, rstdLocal, 1.0f / rLength, rowCount);
             // 计算rstd=1/sqrt(var+epsilon)
             AscendC::Adds(rstdLocal, rstdLocal, epsilon, rowCount);
             AscendC::Sqrt(rstdLocal, rstdLocal, rowCount);
             AscendC::Div(rstdLocal, oneLocal, rstdLocal, rowCount);
-            AscendC::Broadcast<float, 2, 1>(outputLocal, rstdLocal, trueShape, oriShape);
+            AscendC::Broadcast<float, 2, 1>(outputLocal, rstdLocal, trueShape, meanShape);
             // 计算layernorm=rstd*(x-mean)
-            AscendC::Mul(outputLocal, outputLocal, tmpLocal, rowCount * rLengthWithPadding);  // 1128验证到这一步没有问题
+            AscendC::Mul(outputLocal, outputLocal, tmpLocal, rowCount * rLengthWithPadding);
             // 计算layernorm * gamma + beta
-            uint32_t vecShape[2] = {1, rLengthWithPadding};
-            // 加入gamma
-            AscendC::Broadcast<float, 2, 0>(tmpLocal, gammaLocal, trueShape, vecShape);
-            AscendC::Mul(outputLocal, outputLocal, tmpLocal, rowCount * rLengthWithPadding);  // 1129验证到这一步没有问题
-            // 加入beta
-            AscendC::Broadcast<float, 2, 0>(tmpLocal, betaLocal, trueShape, vecShape);
+            uint32_t gammaShape[2] = {1, rLengthWithPadding};
+            // 加入gamma，将gamma broadcast成{rowCount, rLengthWithPadding}
+            AscendC::Broadcast<float, 2, 0>(tmpLocal, gammaLocal, trueShape, gammaShape);
+            AscendC::Mul(outputLocal, outputLocal, tmpLocal, rowCount * rLengthWithPadding);
+            // 加入beta，将beta broadcast成{rowCount, rLengthWithPadding}
+            AscendC::Broadcast<float, 2, 0>(tmpLocal, betaLocal, trueShape, gammaShape);
             AscendC::Add(outputLocal, outputLocal, tmpLocal, rowCount * rLengthWithPadding);
             // 计算layernorm * U
             AscendC::Mul(outputLocal, outputLocal, inputULocal, rowCount * rLengthWithPadding);
@@ -264,7 +257,6 @@ namespace LnMulKernel {
             inQueueBeta.FreeTensor(betaLocal);
             meanQueue.FreeTensor(meanLocal);
             rstdQueue.FreeTensor(rstdLocal);
-            sharedTmpBufferQueue.FreeTensor(reduceTmp);
             tmpQueue.FreeTensor(tmpLocal);
             oneQueue.FreeTensor(oneLocal);
         }
@@ -300,20 +292,14 @@ namespace LnMulKernel {
         AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueGamma;
         AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueBeta;
         AscendC::TQue<AscendC::TPosition::VECOUT, 1> outQueue;
-        AscendC::TQue<AscendC::TPosition::VECCALC, 1> sharedTmpBufferQueue;
         AscendC::TQue<AscendC::TPosition::VECCALC, 1> meanQueue;
         AscendC::TQue<AscendC::TPosition::VECCALC, 1> rstdQueue;
         AscendC::TQue<AscendC::TPosition::VECCALC, 1> tmpQueue;
         AscendC::TQue<AscendC::TPosition::VECCALC, 1> oneQueue;
 
-
-        uint32_t aLength;
-        uint32_t rLength;
-        uint32_t rLengthWithPadding;
+        uint32_t aLength, rLength, rLengthWithPadding, arLength, coreNum, perCoreComputeRows, currentCoreRows;
+        uint32_t currentLoopCount, currentRowLeft, startRow;
         float epsilon;
-        uint32_t arLength;
-        uint32_t coreNum, perCoreComputeRows, currentCoreRows, currentLoopCount, currentRowLeft;
-        uint32_t startRow;
     };
 }
 
