@@ -1,22 +1,23 @@
-# MMOE模型和ETA模型
-本文档主要介绍如何进行推荐系统模型中的mmoe模型和eta模型的数据预处理和模型训练
+# MMOE模型和ETA模型支持
+本文档主要介绍如何进行推荐系统模型中的mmoe模型和eta模型的数据预处理和模型训练。
 
-## 主要依赖
-**Pytorch:** 2.6.0
-### 安装pytorch
-```commandline
-pip3 install torch==2.6.0+cpu  --index-url https://download.pytorch.org/whl/cpu # x86
-pip3 install torch==2.6.0 # arm
-```
+## 运行环境准备
+请参考：https://gitcode.com/Ascend/RecSDK/tree/develop/torch_examples/README.md
+
+说明:如果只执行mmoe和eta模型样例，可以忽略torchrec,hybrid_torchrec以及算子等依赖的安装。
+
+## 模型运行
+
+进入模型适配目录
 ### 安装必要依赖
 ```commandline
 pip3 install -r requirements.txt
 ```
 
-## 数据集准备
-1. 准备alicpp数据集
-2. 对于[Ali-CPP](https://tianchi.aliyun.com/dataset/408)数据集，我们提供完整的预处理流程[参考](https://gitee.com/ascend/RecSDK/blob/develop/examples/rec_model_zoo/behaviour_and_multi_task/data/aliccp/README.md)，
-下载数据集至alicpp目录,如：
+### 数据集准备
+1. MMOE模型和ETA模型均以公开的点击与转化预估数据集作为基础数据集。
+2. 对于[Ali-CPP](https://tianchi.aliyun.com/dataset/408)数据集，我们提供完整的预处理流程。
+1.下载以上链接数据集sample_test.tar.gz和sample_train.tar.gz至alicpp目录，解压后如下结构。：
 ```commandline
 
 ├── common_features_test.csv
@@ -33,11 +34,12 @@ pip3 install -r requirements.txt
 └── run.sh
 
 ```
-3.进入aliccp目录执行如下命令：
+2.进入aliccp目录执行如下命令，做数据预处理。
 ```commandline
 bash run.sh 
 ```
-执行完成后预处理后的数据集会生成到指定目录，本用例默认生成在aliccp_out目录。
+执行完成后预处理后的数据集会生成到指定目录，本用例默认生成在aliccp_out目录下。
+
 ## 模型训练
 1.执行训练脚本，传入模型所需参数，参考命令如下：
 ```commandline
@@ -52,4 +54,3 @@ python3 eta.py --data_dir aliccp/aliccp_out/ --train_batch_num 2000 # 根据实�
 # 通过以下命令方式查看参数及默认值情况
 python3 mmoe.py  --help 
 ```
-
