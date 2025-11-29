@@ -19,15 +19,12 @@ using namespace AscendC;
 
 namespace TokenMixing_Kernel {
 constexpr int ALIGN_32 = 32;
-constexpr uint32_t TRANS_ADDR_NUM = 16;
 struct TokenMixingArgs {
     GM_ADDR x;
     GM_ADDR x_t;
     GM_ADDR gamma;
     GM_ADDR beta;
     GM_ADDR y;
-    GM_ADDR mean;
-    GM_ADDR rstd;
     float epsilon;
     uint32_t coreNum;
     uint32_t xDim0;
@@ -41,7 +38,6 @@ struct TokenMixingArgs {
     uint32_t tailCoreRows;
     uint32_t tailLoopCount;
     uint32_t tailRemainRows;
-    uint32_t layernormTmpSize;
 };
 
 template <typename T>
@@ -90,16 +86,15 @@ public:
     __aicore__ inline TokenMixing(){};
 
     // 初始化函数，完成内存初始化相关操作
-    __aicore__ inline void Init(TokenMixingArgs* args, LayerNormSeparateTiling tiling1, TPipe* pipe)
+    __aicore__ inline void Init(TokenMixingArgs* args, TPipe* pipe)
     {
         this->args = args;
         this->pipe = pipe;
-        bshLength_ = (args->xDim0) * (args->xDim1) * (args->xDim2WithPadding);
-        bsLength_ = (args->xDim0) * (args->xDim1);
+        bshLength_ = args->perCoreComputeRows * (args->xDim2WithPadding);
+        bsLength_ = args->perCoreComputeRows;
 
         // 当前核的index
         int64_t blockIdx = GetBlockIdx();
-        printf("blockIdx: %d args->CoreNum %d\n", blockIdx, args->coreNum);
         bool isTailCore = (blockIdx == args->coreNum - 1);
         coreRows_ = isTailCore ? args->tailCoreRows : args->formerCoreRows;
         loopCount_ = isTailCore ? args->tailLoopCount : args->formerLoopCount;
@@ -107,15 +102,12 @@ public:
         startRow_ = blockIdx * args->formerCoreRows;
         bshLength_ = args->perCoreComputeRows * args->xDim2WithPadding;
         bsLength_ = args->perCoreComputeRows;
-        para_ = {bsLength_, args->xDim2, args->xDim2WithPadding};
 
         xGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->x), bshLength_);
         xTGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->x_t), bshLength_);
         gammaGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->gamma), args->xDim2WithPadding);
         betaGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->beta), args->xDim2WithPadding);
         yGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->y), bshLength_);
-        meanGT.SetGlobalBuffer(reinterpret_cast<__gm__ float*>(args->mean), bsLength_);
-        rstdGT.SetGlobalBuffer(reinterpret_cast<__gm__ float*>(args->rstd), bsLength_);
         pipe->InitBuffer(inQueue, 1, bshLength_ * sizeof(T));
         pipe->InitBuffer(inTQueue, 1, bshLength_ * sizeof(T));
         pipe->InitBuffer(inQueueGamma, 1, (args->xDim2WithPadding) * sizeof(T));
@@ -124,9 +116,8 @@ public:
         pipe->InitBuffer(outQueueMean, 1, bsLength_ * sizeof(float));
         pipe->InitBuffer(outQueueRstd, 1, bsLength_ * sizeof(float));
         pipe->InitBuffer(addTmpQueue, 1, bshLength_ * sizeof(T));
-        // pipe->InitBuffer(reduceTmpQueue, 1, args->layernormTmpSize);
-        // pipe->InitBuffer(tmpQueue, 1, args->layernormTmpSize);
-        tiling1_ = tiling1;
+        pipe->InitBuffer(tmpQueue, 1, bshLength_ * sizeof(T));
+        pipe->InitBuffer(oneQueue, 1, bsLength_ * sizeof(T));
     }
 
     __aicore__ inline void Process()
@@ -187,33 +178,53 @@ private:
         LocalTensor<float> meanLocal = outQueueMean.AllocTensor<float>();
         LocalTensor<float> rstdLocal = outQueueRstd.AllocTensor<float>();
         LocalTensor<T> addTmpLocal = addTmpQueue.AllocTensor<T>();
-        // LocalTensor<uint8_t> reduceTmp = reduceTmpQueue.AllocTensor<uint8_t>();
-        if (GetBlockIdx() == 1) {
-            printf("local tensor xLocal, %f, %f\n", xLocal.GetValue(0), xLocal.GetValue(1));
-        }
+        LocalTensor<T> tmpLocal = tmpQueue.AllocTensor<T>();
+        LocalTensor<T> oneLocal = oneQueue.AllocTensor<T>();
+        Duplicate(oneLocal, 1.0f, rowCount);
 
         Add(addTmpLocal, xLocal, xTLocal, bshLength_);
-        static constexpr AscendC::LayerNormConfig config{.isNoBeta = false, .isNoGamma = false, .isOnlyOutput = false};
-        // uint32_t oriShape[2] = {rowCount, 1};
-        // uint32_t shape[2] = {rowCount, args->xDim2};
-        // ReduceSum<float, Pattern::Reduce::Reduce::AR, false>(meanLocal, addTmpLocal, reduceTmp, shape, false);
-        // Muls(rstdLocal, rstdLocal, 1.0f / args->xDim2, rowCount);
-        // uint32_t trueShape[2] = {rowCount, args->xDim2WithPadding};
-        // Broadcast<float, 2, 1>(tmpLocal, meanLocal, trueShape, oriShape);
-        // Sub()
-        LayerNorm<float, float, false, config>(yLocal, meanLocal, rstdLocal, addTmpLocal, gammaLocal, betaLocal,
-                                               static_cast<T>(args->epsilon), para_, tiling1_);
-        // printf("local tensor yLocal, %f, %f\n", addTmpLocal.GetValue(0), addTmpLocal.GetValue(1));
-        // printf("local tensor yLocal, %f, %f\n", yLocal.GetValue(0), yLocal.GetValue(1));
+        // shape
+        uint32_t meanShape[2] = {rowCount, 1};
+        uint32_t shape[2] = {rowCount, args->xDim2};
+
+        // layerNorm拆分
+        // 计算Reduce
+        ReduceSum<float, Pattern::Reduce::AR, false>(meanLocal, addTmpLocal, shape, false);
+        // 计算平均值mean
+        Muls(meanLocal, meanLocal, 1.0f / args->xDim2, rowCount);
+        // broadcast mean[rowCount] -> [rowCount, xDim2WithPadding]
+        uint32_t trueShape[2] = {rowCount, args->xDim2WithPadding};
+        Broadcast<float, 2, 1>(tmpLocal, meanLocal, trueShape, meanShape);
+        // (x-mean) * (x-mean)
+        Sub(tmpLocal, addTmpLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+        Mul(yLocal, tmpLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+        // 计算var
+        ReduceSum<float, Pattern::Reduce::AR, false>(rstdLocal, yLocal, shape, false);
+        Muls(rstdLocal, rstdLocal, 1.0f / args->xDim2, rowCount);
+        // 计算rstd=1/sqrt(var+epsilon)
+        Adds(rstdLocal, rstdLocal, args->epsilon, rowCount);
+        Sqrt(rstdLocal, rstdLocal, rowCount);
+        Div(rstdLocal, oneLocal, rstdLocal, rowCount);
+        Broadcast<float, 2, 1>(yLocal, rstdLocal, trueShape, meanShape);
+        // 计算layernorm=(rstd*(x-mean))*gamma+beta
+        Mul(yLocal, yLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+        uint32_t gammaShape[2] = {1, args->xDim2WithPadding};
+        Broadcast<float, 2, 0>(tmpLocal, gammaLocal, trueShape, gammaShape);
+        Mul(yLocal, yLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+        Broadcast<float, 2, 0>(tmpLocal, betaLocal, trueShape, gammaShape);
+        Add(yLocal, yLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+
         outQueue.EnQue<T>(yLocal);
-        outQueueMean.EnQue<float>(meanLocal);
-        outQueueRstd.EnQue<float>(rstdLocal);
 
         inQueue.FreeTensor(xLocal);
         inTQueue.FreeTensor(xTLocal);
         inQueueGamma.FreeTensor(gammaLocal);
         inQueueBeta.FreeTensor(betaLocal);
         addTmpQueue.FreeTensor(addTmpLocal);
+        tmpQueue.FreeTensor(tmpLocal);
+        oneQueue.FreeTensor(oneLocal);
+        outQueueMean.FreeTensor(meanLocal);
+        outQueueRstd.FreeTensor(rstdLocal);
     }
 
     __aicore__ inline void CopyOut(uint32_t iterIdx, uint32_t rowCount)
@@ -229,13 +240,8 @@ private:
                 CpLocal2Gm(yGT[offsetInCore + i * args->xDim2], yLocal[i * args->xDim2WithPadding], args->xDim2);
             }
         }
-        LocalTensor<float> meanLocal = outQueueMean.DeQue<float>();
-        CpLocal2Gm(meanGT, meanLocal, bsLength_);
-        LocalTensor<float> rstdLocal = outQueueRstd.DeQue<float>();
-        CpLocal2Gm(rstdGT, rstdLocal, bsLength_);
+
         outQueue.FreeTensor(yLocal);
-        outQueueMean.FreeTensor(meanLocal);
-        outQueueRstd.FreeTensor(rstdLocal);
     }
 
     TPipe* pipe;
@@ -246,11 +252,11 @@ private:
     TQue<TPosition::VECIN, 1> inQueueGamma;
     TQue<TPosition::VECIN, 1> inQueueBeta;
     TQue<TPosition::VECOUT, 1> outQueue;
-    TQue<TPosition::VECOUT, 1> outQueueMean;
-    TQue<TPosition::VECOUT, 1> outQueueRstd;
+    TQue<TPosition::VECCALC, 1> outQueueMean;
+    TQue<TPosition::VECCALC, 1> outQueueRstd;
     TQue<TPosition::VECCALC, 1> addTmpQueue;
-    // TQue<TPosition::VECCALC, 1> reduceTmpQueue;
-    // TQue<TPosition::VECCALC, 1> tmpQueue;
+    TQue<TPosition::VECCALC, 1> tmpQueue;
+    TQue<TPosition::VECCALC, 1> oneQueue;
 
     TokenMixingArgs* args;
     uint32_t bshLength_;
@@ -259,13 +265,11 @@ private:
     uint32_t loopCount_;
     uint32_t remainRows_;
     uint32_t startRow_;
-    LayerNormSeparateTiling tiling1_;
-    LayerNormPara para_;
 };
 }  // namespace TokenMixing_Kernel
 
 extern "C" __global__ __aicore__ void token_mixing(GM_ADDR x, GM_ADDR x_t, GM_ADDR gamma, GM_ADDR beta, GM_ADDR y,
-                                                   GM_ADDR mean, GM_ADDR rstd, GM_ADDR workspace, GM_ADDR tiling)
+                                                   GM_ADDR workspace, GM_ADDR tiling)
 {
     GET_TILING_DATA(tiling_data, tiling);
     TokenMixing_Kernel::TokenMixingArgs args{x,
@@ -273,8 +277,6 @@ extern "C" __global__ __aicore__ void token_mixing(GM_ADDR x, GM_ADDR x_t, GM_AD
                                              gamma,
                                              beta,
                                              y,
-                                             mean,
-                                             rstd,
                                              tiling_data.epsilon,
                                              tiling_data.coreNum,
                                              tiling_data.xDim0,
@@ -287,22 +289,11 @@ extern "C" __global__ __aicore__ void token_mixing(GM_ADDR x, GM_ADDR x_t, GM_AD
                                              tiling_data.formerRemainRows,
                                              tiling_data.tailCoreRows,
                                              tiling_data.tailLoopCount,
-                                             tiling_data.tailRemainRows,
-                                             tiling_data.layernormTmpSize};
+                                             tiling_data.tailRemainRows};
     TPipe pipe;
     if (TILING_KEY_IS(0)) {
         TokenMixing_Kernel::TokenMixing<float> kernel;
-        kernel.Init(&args, tiling_data.layernormSeparateTilingData, &pipe);
+        kernel.Init(&args, &pipe);
         kernel.Process();
     }
-    // else if (TILING_KEY_IS(1)) {
-    //     TokenMixing_Kernel::TokenMixing<half> kernel;
-    //     kernel.Init(&args, tiling_data.layernormTilingData, tiling_data.layernormSeparateTilingData, &pipe);
-    //     kernel.Process();
-    // }
-    // else if (TILING_KEY_IS(2)) {
-    //     TokenMixing_Kernel::TokenMixing<bfloat16_t> kernel;
-    //     kernel.Init(&args, &pipe);
-    //     kernel.Process();
-    // }
 }
