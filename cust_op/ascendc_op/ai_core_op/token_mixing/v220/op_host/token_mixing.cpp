@@ -72,15 +72,14 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
     currentWorkspace[0] = systemWorkspacesSize;
     size_t coreNum = ascendPlatform.GetCoreNumAiv();
-    // size_t coreNum = 1U;
     // ub
     uint64_t ubCanUsed;
     ascendPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubCanUsed);
     ubCanUsed -= RESERVERD_UB_SIZE;
 
-    // 计算每行结果需要的字节数, x(H) + transpose(H) + add(H) + gamma(H) + beta(H) + mean(1) + rstd(1) + output(H)
+    // 计算每行结果需要的字节数, x(H) + transpose(H) + add(H) + gamma(H) + beta(H) + tmp(H) + mean(1) + rstd(1) + one(1) + output(H)
     // 后续修改sizeof(float)
-    auto perRowMemory = (6 * xDim2WithPadding + 2) * sizeof(float);
+    auto perRowMemory = (7 * xDim2WithPadding + 3) * sizeof(float);
     // 每个core每次可以处理的Row
     auto perCoreComputeRows = ubCanUsed / perRowMemory;
     // ub剩余的空间不足已执行一次循环
@@ -92,7 +91,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint64_t formerLoopCount = formerCoreRows / perCoreComputeRows;
     uint64_t formerRemainRows = formerCoreRows - perCoreComputeRows * formerLoopCount;
     // 重新调整最大核数
-    //  printf("compare core num: %d, %d %d\n", xShape[DIM0] * xShape[DIM1], formerCoreRows * coreNum,
     //  perCoreComputeRows);
     if (xShape[DIM0] * xShape[DIM1] < formerCoreRows * (coreNum - 1)) {
         coreNum = (xShape[DIM0] * xShape[DIM1] + formerCoreRows - 1) / formerCoreRows;
@@ -101,9 +99,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint64_t tailCoreRows = xShape[DIM0] * xShape[DIM1] - formerCoreRows * (coreNum - 1);
     uint64_t tailLoopCount = tailCoreRows / perCoreComputeRows;
     uint64_t tailRemainRows = tailCoreRows - perCoreComputeRows * tailLoopCount;
-    // printf("core num: %d, %d\n", coreNum, xShape[DIM0] * xShape[DIM1]);
-    // printf("data info: %d, %d, %d, %d, %d, %d, %d\n", perCoreComputeRows, formerCoreRows, formerLoopCount,
-    // formerRemainRows, tailCoreRows, tailLoopCount, tailRemainRows);
 
     // 设置分片数据
     TokenMixingTilingData tilingData;
@@ -121,18 +116,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tilingData.set_tailLoopCount(tailLoopCount);
     tilingData.set_tailRemainRows(tailRemainRows);
     context->SetBlockDim(coreNum);
-    // 将三维转乘两维处理
-    std::vector<int64_t> shapeVec1 = {perCoreComputeRows, xShape[DIM2]};
-    ge::Shape srcShape1(shapeVec1);
-    // uint32_t reduceMaxSize = 0;
-    // uint32_t reduceMinSize = 0;
-    // AscendC::GetReduceSumMaxMinTmpSize(srcShape1, sizeof(float), Pattern::Reduce::Reduce::AR, false, false,
-    // reduceMaxSize, reduceMinSize); tilingData.set_layernormTmpSize(reduceMinSize);
-    uint32_t maxSize = 0;
-    uint32_t minSize = 0;
-    AscendC::GetLayerNormMaxMinTmpSize(srcShape1, sizeof(float), false, true, false, maxSize, minSize);
-    AscendC::GetLayerNormNDTilingInfo(srcShape1, minSize, sizeof(float), false, true,
-                                      tilingData.layernormSeparateTilingData);
     // 保存分片数据
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
@@ -208,16 +191,6 @@ public:
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
         this->Attr("epsilon").Float();
         this->Output("y")
-            .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
-        this->Output("mean")
-            .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
-            .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
-        this->Output("rstd")
             .ParamType(REQUIRED)
             .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
             .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
