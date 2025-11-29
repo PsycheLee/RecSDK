@@ -31,33 +31,32 @@ torch.ops.load_library(str(CURR_DIR.parent.parent.parent /
                            "cust_op/framework/torch_plugin/torch_library/token_mixing/build"
                            "/libtoken_mixing.so"))
 
-def get_loss(input):
+
+def get_global_loss(input):
     input_tensor = torch.from_numpy(input)
-    result = torch.from_numpy(input).permute(0,2,1)
-    # add = torch.add(input_tensor, transpose_tensor)
-    # layer_norm = torch.nn.LayerNorm(add.size()[2:], eps = 1e-7)
-    # result = layer_norm(add)
-    print("cpu")
-    print(result)
+    transpose_tensor = torch.from_numpy(input).permute(0, 2, 1)
+    add = torch.add(input_tensor, transpose_tensor)
+    layer_norm = torch.nn.LayerNorm(add.size()[2:], eps = 1e-7)
+    result = layer_norm(add)
     return result.cpu().detach().numpy()
     
-def get_loss_op(input, gamma, beta, device):
+
+def get_fused_loss_op(input, gamma, beta, device):
     torch.npu.set_device(device)
     
-    result, mean_op, variance_op = torch.ops.mxrec.token_mixing(torch.from_numpy(input).to(device), torch.from_numpy(gamma).to(device), torch.from_numpy(beta).to(device))
-    # print("npu")
-    # print(result)
+    result = torch.ops.mxrec.token_mixing(
+        torch.from_numpy(input).to(device), torch.from_numpy(gamma).to(device), torch.from_numpy(beta).to(device)
+    )
     return result.cpu().detach().numpy()
 
-@pytest.mark.parametrize("B", [1])
-@pytest.mark.parametrize("S", [16])
+
+@pytest.mark.parametrize("B", [1, 256, 512, 1024, 2048])
+@pytest.mark.parametrize("S", [128, 256, 512, 1024])
 @pytest.mark.parametrize("device", ["npu:0"])
 def test_token_mixing(B, S, device):
     tensor = np.random.randn(B, S, S).astype(np.float32)
     gamma = np.ones(S, dtype=np.float32)
     beta = np.zeros(S, dtype=np.float32)
-    print("原始输入")
-    print(tensor)
-    result = get_loss(tensor)
-    result1 = get_loss_op(tensor, gamma, beta, device)
+    result = get_global_loss(tensor)
+    result1 = get_fused_loss_op(tensor, gamma, beta, device)
     assert np.allclose(result, result1, atol=1e-6)
