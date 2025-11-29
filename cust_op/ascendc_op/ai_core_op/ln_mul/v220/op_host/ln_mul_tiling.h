@@ -50,7 +50,7 @@ void ComputeTiling(const uint32_t aLength, const uint32_t rLength, optiling::LnM
     bool isReuseSource = false;
     AscendC::GetReduceSumMaxMinTmpSize(geShape, ge::DataType::DT_FLOAT, AscendC::ReducePattern::AR, isSrcInnerPad,
                                        isReuseSource, maxTmpSize, minTmpSize);
-    tiling.set_sharedTmpBufferSize(minTmpSize);
+    // tiling.set_sharedTmpBufferSize(minTmpSize);
 }
 
 #endif  // MXREC_LAYERNORM_MUL_TILING_H
