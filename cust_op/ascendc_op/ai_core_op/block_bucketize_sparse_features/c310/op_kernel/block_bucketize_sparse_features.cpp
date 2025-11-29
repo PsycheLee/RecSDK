@@ -112,16 +112,19 @@ struct KernelArgs {
     int64_t newLengthsSize;
 };
 
-inline WorkRange ComputeWorkRange(int64_t totalSize, int32_t coreId, int32_t coreNum)
+__aicore__ inline void ComputeWorkRange(int64_t totalSize, int32_t coreId, int32_t coreNum, WorkRange &range)
 {
     if (totalSize <= 0 || coreNum <= 0 || coreId < 0 || coreId >= coreNum) {
-        return {0, 0};
+        range = {0, 0};
+        return;
     }
     const int64_t base = totalSize / coreNum;
     const int64_t remainder = totalSize % coreNum;
     const int64_t extra = (coreId < remainder) ? 1 : 0;
     const int64_t begin = coreId * base + ((coreId < remainder) ? coreId : remainder);
-    return {begin, begin + base + extra};
+
+    range = {begin, begin + base + extra};
+    return;
 }
 
 constexpr int32_t SMALL_DATA_THRESHOLD_INT32 = 24 * MAX_THREADS_PER_BLOCK;
@@ -159,7 +162,7 @@ __aicore__ inline void RunParallelExclusiveScan(
         return;
     }
 
-    int32_t coreNum = static_cast<int32_t>(AscendC::Simt::GetBlockNum());
+    int32_t coreNum = static_cast<int32_t>(AscendC::GetBlockNum());
     coreNum = (coreNum <= 0) ? 1 : coreNum;
     const int32_t coreId = static_cast<int32_t>(AscendC::GetBlockIdx());
     const bool useSmallMode = isSmall && (coreNum >= totalBlocks);
@@ -324,13 +327,17 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     pipe.InitBuffer(sharedMem, sharedSizeInBytes);
     AscendC::LocalTensor<IndexT> sharedTensor = sharedMem.Get<IndexT>();
     __ubuf__ IndexT* sharedMemory = reinterpret_cast<__ubuf__ IndexT*>(sharedTensor.GetPhyAddr());
-    const int32_t coreNumRaw = static_cast<int32_t>(AscendC::Simt::GetBlockNum());
+    const int32_t coreNumRaw = static_cast<int32_t>(AscendC::GetBlockNum());
     const int32_t coreNum = (coreNumRaw <= 0) ? 1 : coreNumRaw;
     const int32_t coreId = static_cast<int32_t>(AscendC::GetBlockIdx());
     const bool isLeaderCore = (coreId == 0);
-    const WorkRange rowRange = ComputeWorkRange(args.lengthsSize, coreId, coreNum);
-    const WorkRange zeroRange = ComputeWorkRange(args.newLengthsSize, coreId, coreNum);
-    const WorkRange copyRange = ComputeWorkRange(args.newLengthsSize, coreId, coreNum);
+
+    WorkRange rowRange = {0};
+    ComputeWorkRange(args.lengthsSize, coreId, coreNum, rowRange);
+    WorkRange zeroRange = {0};
+    ComputeWorkRange(args.newLengthsSize, coreId, coreNum, zeroRange);
+    WorkRange copyRange = {0};
+    ComputeWorkRange(args.newLengthsSize, coreId, coreNum, copyRange);
 
     // 1) 对 lengths 做前缀和得到 offsets
     RunParallelExclusiveScan(args.lengths, args.offsets, args.blockSums, sharedMemory, args.lengthsSize);
@@ -363,7 +370,7 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
             THREAD_CONFIG, args.newOffsets, args.writeOffsets, copyRange.begin, copyRange.end);
     }
     AscendC::SyncAll();
-    
+
     // 对所有核计算完的 new_offsets 后的结果进行校验
     if (isLeaderCore) {
         const IndexT totalElems = args.newOffsets[args.newLengthsSize];
