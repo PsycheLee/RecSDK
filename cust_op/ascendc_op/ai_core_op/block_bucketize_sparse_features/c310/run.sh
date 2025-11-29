@@ -48,6 +48,7 @@ rm -rf ./block_bucketize_sparse_features
 python3 $msopgen_path gen -i block_bucketize_sparse_features.json -f tf -c ${ai_core} -lan cpp -out ./block_bucketize_sparse_features -m 0 -op BlockBucketizeSparseFeatures
 cp -rf op_kernel block_bucketize_sparse_features/
 cp -rf op_host block_bucketize_sparse_features/
+cp ../../asynchronous_complete_cumsum/c310/op_kernel/asynchronous_complete_cumsum_kernel.h block_bucketize_sparse_features/op_kernel
 cd block_bucketize_sparse_features
 
 # 判断当前目录下是否存在CMakePresets.json文件
