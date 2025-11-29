@@ -26,9 +26,9 @@
 # 下载源码并编译
 git clone -b release/v1.1.0 https://github.com/pytorch/torchrec.git
 cd torchrec && git checkout 2c5f6ee && cd ..
-bash build_whl.sh
+bash build_whl_torchrec1.1.0.sh
 # 安装
-cd dist
+cd torchrec/dist
 pip3 install torchrec-1.1.0+npu-*.whl
 pip3 install -r requirements.txt
 ```
