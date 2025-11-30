@@ -17,12 +17,13 @@ import os
 import json
 import stat
 import glob
-import pandas as pd
+import time
 
 import tensorflow as tf
-from torch.utils.data import Dataset, DataLoader
+import pandas as pd
 import torch
 import torch.nn as nn
+from torch.utils.data import Dataset, DataLoader
 from sklearn.metrics import roc_auc_score
 
 from utils.logger import logger
@@ -31,7 +32,9 @@ from utils.handler import TestHandler
 
 
 class AliccpDataset(Dataset):
-    def __init__(self, params, filepath, feature_description, spec, mode, shuffle=False):
+    def init(
+        self, params, filepath, feature_description, spec, mode, shuffle=False
+    ):
         self.params = params
         self.spec = spec
         self.filepath = filepath
@@ -48,32 +51,37 @@ class AliccpDataset(Dataset):
         self.iterator = tf.compat.v1.data.make_one_shot_iterator(self.dataset)
         self.length = spec["dataset_size"][mode] // self.params.batch_size
 
-    def parse_example(self, example):
-        parsed_example = tf.io.parse_example(example, self.feature_description)
-        input_data = {}
-        target = {"y": parsed_example["y"], "z": parsed_example["z"]}
-        for index, key in enumerate(self.spec["one_hot_fields"]):
-            input_data[key] = parsed_example["one_hot_fields"][:, index]
-        for key in self.spec["multi_hot_fields"]:
-            input_data[key] = parsed_example[key]
-        for key in self.spec["special_fields"]:
-            input_data[key] = parsed_example[key]
-        return input_data, target
+def __len__(self):
+    return self.length
 
-    def __len__(self):
-        return self.length
+def __getitem__(self, idx):
+    batch_features, batch_labels = self.iterator.get_next()
+    for key, val in batch_features.items():
+        batch_features[key] = torch.tensor(val.numpy(), dtype=torch.long).to(
+            self.params.device
+        )
+    for key, val in batch_labels.items():
+        batch_labels[key] = torch.tensor(val.numpy(), dtype=torch.float32).to(
+            self.params.device
+        )
+    return batch_features, batch_labels
 
-    def __getitem__(self, idx):
-        batch_features, batch_labels = self.iterator.get_next()
-        for key, val in batch_features.items():
-            batch_features[key] = torch.tensor(val.numpy(), dtype=torch.long).to(self.params.device)
-        for key, val in batch_labels.items():
-            batch_labels[key] = torch.tensor(val.numpy(), dtype=torch.float32).to(self.params.device)
-        return batch_features, batch_labels
+def parse_example(self, example):
+    parsed_example = tf.io.parse_example(example, self.feature_description)
+    input_data = {}
+    target = {"y": parsed_example["y"], "z": parsed_example["z"]}
+    for index, key in enumerate(self.spec["one_hot_fields"]):
+        input_data[key] = parsed_example["one_hot_fields"][:, index]
+    for key in self.spec["multi_hot_fields"]:
+        input_data[key] = parsed_example[key]
+    for key in self.spec["special_fields"]:
+        input_data[key] = parsed_example[key]
+    return input_data, target
 
 
 def cal_auc(pred, labels):
     return roc_auc_score(labels, pred)
+
 
 def get_spec(params):
     root_path = os.path.abspath(__file__)
@@ -86,16 +94,19 @@ def get_spec(params):
         multi_hot_list = []
         one_hot_num = len(local_spec["one_hot_fields"])
         multi_hot_num = len(local_spec["multi_hot_fields"])
-        one_hot = int(params.extra_fields * (one_hot_num / (one_hot_num + multi_hot_num)))
-        multi_hot = params.extra_fields - one_hot
-        params.extra_multi_hot = multi_hot
-        logger.info(one_hot)
-        
-        for i in range(multi_hot):
-            one_hot_list.append(f"{1000 + i}")
-            multi_hot_list.append(f"{1000 + i}_l4")
-        for i in range(multi_hot, params.extra_fields):
-            one_hot_list.append(f"{1000 + i}")
+        one_hots = int(
+            params.extra_fields * (one_hot_num / (one_hot_num + multi_hot_num))
+        )
+        multi_hots = params.extra_fields - one_hots
+        params.extra_multi_hots = multi_hots
+        logger.info(one_hots)
+
+        # 先同步生成one_hot和multi_hot特征，多余的生成one_hot特征
+        for i in range(multi_hots):
+            one_hot_list.append(f"{1000+i}")
+            multi_hot_list.append(f"{1000+i}_14")
+        for i in range(multi_hots, params.extra_fields):
+            one_hot_list.append(f"{1000+i}")
         local_spec["multi_hot_fields"].extend(multi_hot_list)
         local_spec["one_hot_fields"].extend(one_hot_list)
         for key in multi_hot_list:
@@ -118,7 +129,9 @@ def build_feature_descriptions(local_spec):
         feature_description = {
             "y": tf.io.FixedLenFeature([], tf.float32),
             "z": tf.io.FixedLenFeature([], tf.float32),
-            "one_hot_fields": tf.io.FixedLenFeature([len(local_spec["one_hot_fields"])], tf.int64),
+            "one_hot_fields": tf.io.FixedLenFeature(
+                [len(local_spec["one_hot_fields"])], tf.int64
+            ),
         }
         for mul_fields in local_spec["multi_hot_fields"]:
             feature_description[mul_fields] = tf.io.FixedLenFeature(
@@ -148,7 +161,7 @@ def json_file_load(json_name: str, json_path: str) -> dict:
         raise RuntimeError(f"Error loading {json_name} file: {e}") from e
 
     return json_re
-
+    
 
 def generate_dataloader(dataset):
     return DataLoader(dataset, batch_size=1, collate_fn=lambda x: x[0])
@@ -160,27 +173,51 @@ def load_data(params):
 
     root_path = os.path.abspath(__file__)
     root_path = os.path.sep.join(root_path.split(os.path.sep)[:-1])
-    train_order = json_file_load("order", os.path.join(root_path, "aliccp", "order.json"))
+    train_order = json_file_load(
+        "order", os.path.join(root_path, "aliccp", "order.json")
+    )
     tr_files = []
     for index in train_order["reading_order"]:
-        tr_files.append(os.path.join(params.data_dir, "train", "data_train.csv.tfrecord.{}".format(index)))
-    va_files = glob.glob(os.path.join(params.data_dir, "val", "data_val.csv.tfrecord.*"))
-    te_files = glob.glob(os.path.join(params.data_dir, "test", "data_test.csv.tfrecord.*"))
+        tr_files.append(
+            os.path.join(
+                params.data_dir, "train", "data_train.csv.tfrecord.{}".format(index)
+            )
+        )
+    va_files = sorted(glob.glob(
+        os.path.join(params.data_dir, "val", "data_val.csv.tfrecord.*")
+    ))
+    te_files = sorted(glob.glob(
+        os.path.join(params.data_dir, "test", "data_test.csv.tfrecord.*")
+    ))
 
     train_dataset = AliccpDataset(
-        params, tr_files, feature_description=feature_desc.get("train"), spec=spec, mode="train", shuffle=True
+        params,
+        tr_files,
+        feature_description=feature_desc.get("train"),
+        spec=spec,
+        mode="train",
+        shuffle=True,
     )
     test_dataset = AliccpDataset(
-        params, te_files, feature_description=feature_desc.get("test"), spec=spec, mode="test"
+        params,
+        te_files,
+        feature_description=feature_desc.get("test"),
+        spec=spec,
+        mode="test",
     )
     val_dataset = AliccpDataset(
-        params, va_files, feature_description=feature_desc.get("val"), spec=spec, mode="val"
+        params,
+        va_files,
+        feature_description=feature_desc.get("val"),
+        spec=spec,
+        mode="val",
     )
 
     # batch_sizeand num_worker由内部处理
     train_loader = generate_dataloader(train_dataset)
     test_loader = generate_dataloader(test_dataset)
     val_loader = generate_dataloader(val_dataset)
+
     return train_loader, test_loader, val_loader
 
 
@@ -192,24 +229,25 @@ def load_generate_data(params):
 
 class TestAliccpHandler(TestHandler):
     def __init__(self, params, spec):
-        super.__init__(params)
+        super().__init__(params)
         self.spec = spec
-        
+
     def generate_data(self, batch_size):
-        
-        feature = {}
+
+        features = {}
         device = self.params.device
         for key in self.spec["one_hot_fields"]:
-            feature[key] = torch.randint(
+            features[key] = torch.randint(
                 low=0, high=self.spec["vocab_length"][key], size=(batch_size, 1)
             )[:, 0].to(device)
+
         for key in self.spec["multi_hot_fields"]:
-            feature[key] = torch.randint(
+            features[key] = torch.randint(
                 low=0, high=self.spec["vocab_length"][key], size=(batch_size, 50)
-            )[:, 0].to(device)
+            ).to(device)
+
         for key in self.spec["special_fields"]:
-            feature[key] = torch.randint(
+            features[key] = torch.randint(
                 low=0, high=self.spec["vocab_length"][key], size=(batch_size, 38)
-            )[:, 0].to(device)
-        
-        return feature
+            ).to(device)
+        return features

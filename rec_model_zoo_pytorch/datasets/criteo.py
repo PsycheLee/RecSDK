@@ -31,6 +31,7 @@ from sklearn.metrics import roc_auc_score
 
 CRITEO_NUM = {"train": 33003326, "val": 8250124, "test": 4587176}
 
+
 class CriteoDataset(Dataset):
     def __init__(self, params, filepath, mode, shuffle=False):
         self.params = params
@@ -116,17 +117,24 @@ def load_data(params):
 class TestCriteoHandler(TestHandler):
     def __init__(self, params):
         super().__init__(params)
-        
-    
+
     def generate_data(self, batch_size):
         features = {}
         device = self.params.device
+        seq_len = self.params.field_size
+        if 0 not in self.params.random_seqlen:
+            seq_len = random.randint(self.params.random_seqlen[0], self.params.random_seqlen[1])
         features["feat_ids"] = torch.randint(
-            0, 32, (batch_size, self.params.field_size)
+            0, 32, (batch_size, seq_len)
         ).to(device)
-        features["feat_vals"] = torch.rand(
-            (batch_size, self.params.field_size)
-        ).to(device)
+        features["feat_vals"] = torch.rand((batch_size, seq_len)).to(
+            device
+        )
+        if 0 not in self.params.random_seqlen:
+            valid_lengths = torch.randint(low=1, high=seq_len + 1, size=(batch_size, 1))
+            mask = torch.arange(seq_len) < valid_lengths
+            mask = mask.to(device)
+            features["feat_ids"] = features["feat_ids"] * mask
+            features["feat_vals"] = features["feat_vals"] * mask
         return features
-
 
