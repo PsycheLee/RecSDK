@@ -47,20 +47,20 @@ def _validate_npu_matches_cpu(lengths, indices, block_sizes, my_size):
             my_size=my_size,
         )
     )
-    # npu_out = torch.ops.fbgemm.block_bucketize_sparse_features(
-    #     **_op_kwargs(
-    #         lengths=lengths.to(DEVICE),
-    #         indices=indices.to(DEVICE),
-    #         block_sizes=block_sizes.to(DEVICE),
-    #         my_size=my_size,
-    #     )
-    # )
+    npu_out = torch.ops.fbgemm.block_bucketize_sparse_features(
+        **_op_kwargs(
+            lengths=lengths.to(DEVICE),
+            indices=indices.to(DEVICE),
+            block_sizes=block_sizes.to(DEVICE),
+            my_size=my_size,
+        )
+    )
 
-    # assert torch.equal(ref[0], npu_out[0].cpu())
-    # assert torch.equal(ref[1], npu_out[1].cpu())
-    # assert ref[2] is None and npu_out[2] is None
-    # assert ref[3] is None and npu_out[3] is None
-    # assert ref[4] is None and npu_out[4] is None
+    assert torch.equal(ref[0], npu_out[0].cpu())
+    assert torch.equal(ref[1], npu_out[1].cpu())
+    assert ref[2] is None and npu_out[2] is None
+    assert ref[3] is None and npu_out[3] is None
+    assert ref[4] is None and npu_out[4] is None
 
 
 def _benchmark_npu(lengths, indices, block_sizes, my_size):
