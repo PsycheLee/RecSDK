@@ -1,4 +1,4 @@
-# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+ # Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -121,7 +121,7 @@ class Profiler:
             os.path.join(profiling_output_dir, f"trace_{str(p.step_num)}.json")
         )
 
-    def get_npu_profiler(self):
+    def get_npu_profiler(self, profiling_output_dir):
         import torch_npu
         return torch_npu.profiler.profile(
                 activities=[
@@ -142,7 +142,7 @@ class Profiler:
                 experimental_config=self.npu_experimental_config,
             )
 
-    def get_gpu_profiler(self):
+    def get_gpu_profiler(self, profiling_output_dir):
         return torch.profiler.profile(
                 activities=[
                     torch.profiler.ProfilerActivity.CPU,
@@ -160,7 +160,7 @@ class Profiler:
                 with_flops=False,
             )
 
-    def get_mlu_profiler(self):
+    def get_mlu_profiler(self, profiling_output_dir):
         return torch.profiler.profile(
                 activities=[torch.profiler.ProfilerActivity.MLU],
                 schedule=torch.profiler.schedule(
@@ -181,11 +181,11 @@ class Profiler:
         remove_directory_if_exists(profiling_output_dir)
         if "npu" in self.params.device and self.params.profiling_mode:
 
-            profiler = self.get_npu_profiler()
+            profiler = self.get_npu_profiler(profiling_output_dir)
         elif "cuda" in self.params.device and self.params.profiling_mode:
-            profiler = self.get_gpu_profiler()
+            profiler = self.get_gpu_profiler(profiling_output_dir)
         elif "mlu" in self.params.device and self.params.profiling_mode:
-            profiler = self.get_mlu_profiler()
+            profiler = self.get_mlu_profiler(profiling_output_dir)
         else:
             profiler = nullcontext()
         return profiler

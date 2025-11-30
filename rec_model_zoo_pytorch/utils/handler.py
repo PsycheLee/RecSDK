@@ -28,9 +28,9 @@ from easydict import EasyDict as edict
 from torch.fx import symbolic_trace
 import pandas as pd
 
-from utils.common import evaluate_model, save_json, Profiler
+from utils.common import evaluate_model, savSe_json, Profiler
 from utils.logger import logger
-from rec_model_zoo_pytorch.utils.capturing_interpreter import CapturingInterpreter, to_clean_cpu_tensor
+from utils.capturing_interpreter import CapturingInterpreter, to_clean_cpu_tensor
 
 
 def get_params():
