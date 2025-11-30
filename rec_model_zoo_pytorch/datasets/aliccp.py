@@ -32,7 +32,7 @@ from utils.handler import TestHandler
 
 
 class AliccpDataset(Dataset):
-    def init(
+    def __init__(
         self, params, filepath, feature_description, spec, mode, shuffle=False
     ):
         self.params = params
