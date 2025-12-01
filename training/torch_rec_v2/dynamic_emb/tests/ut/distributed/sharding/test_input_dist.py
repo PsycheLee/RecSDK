@@ -28,7 +28,7 @@ from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 
 mock_dynamicemb = MagicMock()
 import sys
-sys.modules["dynamicemb_extensions"] = mock_dynamicemb
+sys.modules["dynamic_emb"] = mock_dynamicemb
 from torch_rec_v2.distributed.sharding.rw_sharding import (
     bucketize_kjt_before_all2all,
     DynamicEmbRwSparseFeaturesDist,

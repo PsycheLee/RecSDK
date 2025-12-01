@@ -26,11 +26,30 @@ from dynamic_emb import (
     InitializerArgs,
     OptimizerType,
     EvictStrategy,
+    DynamicEmbTable,
+    DynamicEmbDataType,
 )
+from dynamic_emb.distributes.types import Storage
 
 
 DynamicEmbKernel = "DynamicEmb"
 
+DTYPE_NUM_BYTES: Dict[torch.dtype, int] = {
+    torch.float32: 4,
+    torch.float16: 2,
+    torch.bfloat16: 2,
+}
+
+def get_optimizer_state_dim(optimizer_type, dim, dtype):
+    if optimizer_type == OptimizerType.Adam:
+        return dim * 2
+    else:
+        return 0
+
+class DynamicEmbPoolingMode(enum.IntEnum):
+    SUM = 0
+    MEAN = 1
+    NONE = 2
 
 class DynamicEmbInitializerMode(enum.Enum):
     """
@@ -56,6 +75,35 @@ class DynamicEmbInitializerMode(enum.Enum):
     CONSTANT = "constant"
     DEBUG = "debug"
 
+def dyn_emb_to_torch(data_type: DynamicEmbDataType) -> torch.dtype:
+    if data_type == DynamicEmbDataType.Float32:
+        return torch.float32
+    elif data_type == DynamicEmbDataType.BFloat16:
+        return torch.bfloat16
+    elif data_type == DynamicEmbDataType.Float16:
+        return torch.float16
+    elif data_type == DynamicEmbDataType.Int64:
+        return torch.int64
+    elif data_type == DynamicEmbDataType.Int32:
+        return torch.int32
+    elif data_type == DynamicEmbDataType.Size_t:
+        return torch.int64  # Size_t to int64
+    else:
+        raise ValueError(f"Unsupported DynamicEmbDataType: {data_type}")
+
+def torch_to_dyn_emb(torch_dtype: torch.dtype) -> DynamicEmbDataType:
+    if torch_dtype == torch.float32:
+        return DynamicEmbDataType.Float32
+    elif torch_dtype == torch.bfloat16:
+        return DynamicEmbDataType.BFloat16
+    elif torch_dtype == torch.float16:
+        return DynamicEmbDataType.Float16
+    elif torch_dtype == torch.int64:
+        return DynamicEmbDataType.Int64
+    elif torch_dtype == torch.int32:
+        return DynamicEmbDataType.Int32
+    else:
+        raise ValueError(f"Unsupported torch dtype: {torch_dtype}")
 
 @enum.unique
 class DynamicEmbEvictStrategy(enum.Enum):
@@ -273,7 +321,7 @@ class DynamicEmbTableOptions(_ContextOptions):
     safe_check_mode: DynamicEmbCheckMode = DynamicEmbCheckMode.IGNORE
     global_hbm_for_values: int = 0  # in bytes
     # Type is 'Storage'.
-    external_storage = None
+    external_storage: Storage = None
     index_type: Optional[torch.dtype] = None
 
     def __post_init__(self):
@@ -329,3 +377,28 @@ def next_power_of_2(n):
     n |= n >> 16
     n |= n >> 32  # This line is necessary for 64-bit integers
     return n + 1
+
+def create_dynamicemb_table(table_options: DynamicEmbTableOptions) -> DynamicEmbTable:
+    if not table_options.training:
+        table_options.optimizer_type = OptimizerType.Null
+    return DynamicEmbTable(
+        torch_to_dyn_emb(table_options.index_type),
+        torch_to_dyn_emb(table_options.embedding_dtype),
+        table_options.evict_strategy.value,
+        table_options.dim,
+        table_options.init_capacity,
+        table_options.max_capacity,
+        table_options.local_hbm_for_values,
+        table_options.bucket_capacity,
+        table_options.max_load_factor,
+        table_options.block_size,
+        table_options.io_block_size,
+        table_options.device_id,
+        table_options.io_by_cpu,
+        table_options.use_constant_memory,
+        table_options.reserved_key_start_bit,
+        table_options.num_of_buckets_per_alloc,
+        table_options.initializer_args.as_ctype(),
+        table_options.safe_check_mode.value,
+        table_options.optimizer_type,
+    )

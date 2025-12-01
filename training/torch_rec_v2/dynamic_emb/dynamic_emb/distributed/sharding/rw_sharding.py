@@ -44,7 +44,7 @@ from torchrec.distributed.embedding_types import (
 )
 from torchrec.distributed.types import QuantizedCommCodecs, ShardingEnv
 
-from torch_rec_v2.distributed.dynamicemb_extensions import block_bucketize_sparse_features
+from dynamic_emb import block_bucketize_sparse_features
 from torch_rec_v2.distributed.batched_dynamicemb_compute_kernel import (
     BatchedDynamicEmbedding,
 )
@@ -303,26 +303,3 @@ class DynamicEmbRwSparseFeaturesDist(BaseSparseFeaturesDist[KeyedJaggedTensor]):
         )
 
         return self._dist(bucketized_features)
-
-class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
-    """
-    Shards sequence (unpooled) row-wise, i.e.. a given embedding table is evenly
-    distributed by rows and table slices are placed on all ranks.
-    """
-
-    def create_input_dist(
-        self,
-        device: Optional[torch.device] = None,
-    ) -> BaseSparseFeaturesDist[KeyedJaggedTensor]:
-        num_features = self._get_num_features()
-        feature_hash_sizes = self._get_feature_hash_sizes()
-        return DynamicEmbRwSparseFeaturesDist(
-            pg=self._pg,
-            num_features=num_features,
-            feature_hash_sizes=feature_hash_sizes,
-            device=device if device is not None else self._device,
-            is_sequence=True,
-            has_feature_processor=self._has_feature_processor,
-            need_pos=False,
-            dist_type_per_feature=self._dist_type_per_feature,
-        )
