@@ -387,6 +387,25 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtFillZ
 }
 
 template <typename IndexT>
+__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtZeroRowsBucketsRange(
+    __gm__ IndexT* data, int64_t lengthsSize, int64_t mySize, int64_t rowBegin, int64_t rowEnd)
+{
+    if (rowEnd <= rowBegin || mySize <= 0) {
+        return;
+    }
+    const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
+    const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
+    const int64_t clampedRowEnd = (rowEnd > lengthsSize) ? lengthsSize : rowEnd;
+    const int64_t validMySize = (mySize < 0) ? 0 : mySize;
+    for (int64_t bt = rowBegin + threadIdx; bt < clampedRowEnd; bt += blockDim) {
+        for (int64_t bucket = 0; bucket < validMySize; ++bucket) {
+            const int64_t slot = bucket * lengthsSize + bt;
+            data[slot] = static_cast<IndexT>(0);
+        }
+    }
+}
+
+template <typename IndexT>
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCopyArrayRange(
     const __gm__ IndexT* src, __gm__ IndexT* dst, int64_t start, int64_t end)
 {
@@ -481,11 +500,11 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
     }
 }
 
-constexpr bool STAGE1_LENGTH_SUM_SIGCORE = true;
-constexpr bool STAGE2_ZERO_NEW_LENGTH_SIGCORE = true;
-constexpr bool STAGE3_COMPUTE_NEW_LENGTH_SIGCORE = true;
-constexpr bool STAGE4_COMPUTE_NEW_OFFSET_SIGCORE = true;
-constexpr bool STAGE5_COPY_OFFSET_SIGCORE = true;
+constexpr bool STAGE1_LENGTH_SUM_SIGCORE = false;
+constexpr bool STAGE2_ZERO_NEW_LENGTH_SIGCORE = false;
+constexpr bool STAGE3_COMPUTE_NEW_LENGTH_SIGCORE = false;
+constexpr bool STAGE4_COMPUTE_NEW_OFFSET_SIGCORE = false;
+constexpr bool STAGE5_COPY_OFFSET_SIGCORE = false;
 constexpr bool STAGE7_COMPUTE_NEW_INDICES_SIGCORE = true;
 
 template <typename IndexT>
@@ -504,8 +523,6 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
 
     WorkRange rowRange = {0};
     ComputeWorkRange(args.lengthsSize, coreId, coreNum, rowRange);
-    WorkRange zeroRange = {0};
-    ComputeWorkRange(args.newLengthsSize, coreId, coreNum, zeroRange);
     WorkRange copyRange = {0};
     ComputeWorkRange(args.newLengthsSize, coreId, coreNum, copyRange);
 
@@ -526,8 +543,8 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
             AscendC::Simt::VF_CALL<SimtFillZeros<IndexT>>(THREAD_CONFIG, args.newLengths, args.newLengthsSize);
         }
     } else {
-        AscendC::Simt::VF_CALL<SimtFillZerosRange<IndexT>>(
-            THREAD_CONFIG, args.newLengths, zeroRange.begin, zeroRange.end);
+        AscendC::Simt::VF_CALL<SimtZeroRowsBucketsRange<IndexT>>(
+            THREAD_CONFIG, args.newLengths, args.lengthsSize, args.mySize, rowRange.begin, rowRange.end);
     }
     AscendC::SyncAll();
 
