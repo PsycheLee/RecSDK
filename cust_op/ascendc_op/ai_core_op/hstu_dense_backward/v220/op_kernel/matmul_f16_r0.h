@@ -40,13 +40,13 @@ constexpr MatmulShapeParams qkOrGvShapeFp16Params = {BLOCK_HEIGHT_256, BLOCK_HEI
                                                      BLOCK_HEIGHT_128, BLOCK_HEIGHT_256, BASIC_K_64};
 
 constexpr MatmulShapeParams qGradShapeFp16Params = {BLOCK_HEIGHT_256, MAX_BLOCK_DIM, BLOCK_HEIGHT_256,
-                                                    BLOCK_HEIGHT_128, MAX_BLOCK_DIM, BLOCK_HEIGHT_128};
+                                                    BLOCK_HEIGHT_128, BLOCK_HEIGHT_256, BASIC_K_64};
 
 constexpr MatmulShapeParams kGradShapeFp16Params = {BLOCK_HEIGHT_256, MAX_BLOCK_DIM, BLOCK_HEIGHT_256,
-                                                    BLOCK_HEIGHT_128, MAX_BLOCK_DIM, BLOCK_HEIGHT_128};
+                                                    BLOCK_HEIGHT_128, BLOCK_HEIGHT_256, BASIC_K_64};
 
 constexpr MatmulShapeParams vGradShapeFp16Params = {BLOCK_HEIGHT_256, MAX_BLOCK_DIM, BLOCK_HEIGHT_256,
-                                                    BLOCK_HEIGHT_128, MAX_BLOCK_DIM, BLOCK_HEIGHT_128};
+                                                    BLOCK_HEIGHT_128, BLOCK_HEIGHT_256, BASIC_K_64};
 
 // MM Config
 constexpr MatmulQuantParams quantParams = {false, false};
@@ -68,7 +68,7 @@ __aicore__ inline void CopyQKA1(const LocalTensor<int8_t>& aMatrix, const __gm__
                                 int useK, const uint64_t tilingPtr, const uint64_t dataPtr)
 {
     GlobalTensor<qType> globalGt;
-    globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useM * useK);
+    globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)));
 
     uint16_t alignedUseM = AlignUp(useM, ALIGN_16);
 
@@ -83,7 +83,7 @@ __aicore__ inline void CopyQKB1(const LocalTensor<int8_t>& bMatrix, const __gm__
                                 int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
 {
     GlobalTensor<qType> globalGt;
-    globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useN * useK);
+    globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)));
     uint16_t alignedUseN = AlignUp(useN, ALIGN_16);
 
     Nd2NzParams param{1, (uint16_t)useN, (uint16_t)useK, 0, (uint16_t)(headNum * headDim), alignedUseN, 1, 0};
@@ -132,6 +132,7 @@ __aicore__ inline void CopyVGradB1(const LocalTensor<int8_t>& bMatrix, const __g
                                    int useK, int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
 {
     GlobalTensor<qType> globalGt;
+    globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)));
 
     uint16_t alignedUseK = AlignUp(useK, ALIGN_16);
 
