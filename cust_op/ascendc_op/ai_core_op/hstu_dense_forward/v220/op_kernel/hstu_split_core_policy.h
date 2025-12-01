@@ -118,7 +118,7 @@ public:
                                       GlobalTensor<oType>& seqOffsetsKGt,
                                       GlobalTensor<oType>& numContextGt,
                                       GlobalTensor<oType>& numTargetGt,
-                                      bool fastMode)
+                                      int splitMode)
     {
         this->maskType = maskType;
         this->coreNum = coreNum;
@@ -132,10 +132,10 @@ public:
         this->numTargetGt = numTargetGt;
 
         this->bxn = batchSize * headNum;
-        this->fastMode = fastMode;
+        this->splitMode = splitMode;
     }
     
-    __aicore__ inline void SplitCoreFast(int (&result)[2], int coreId)
+    __aicore__ inline void SplitCoreFast(int (&result)[4], int coreId)
     {
         uint32_t totalTaskNum = this->bxn;
         uint32_t usedCoreNum = (this->coreNum > totalTaskNum) ? totalTaskNum : this->coreNum;
@@ -153,9 +153,36 @@ public:
             result[0] = 0;
             result[1] = 0;
         }
+
+        uint sSeqBlkId = 0;
+        uint eSeqBlkId = 0;
+
+        for (auto batchId = 0; batchId < batchSize && batchId * headNum <= eSeqBlkId; batchId++) {
+            int64_t seqlenQ = seqOffsetsQGt.GetValue(batchId + 1) - seqOffsetsQGt.GetValue(batchId);
+            int64_t numBlkQ = CeilDiv(seqlenQ, blockLen);
+            int64_t seqlenK = seqOffsetsKGt.GetValue(batchId + 1) - seqOffsetsKGt.GetValue(batchId);
+            int64_t numBlkK = CeilDiv(seqlenK, blockLen);
+            int64_t numCtx = numContextGt.GetValue(batchId);
+            int64_t numTg = numTargetGt.GetValue(batchId);
+            int64_t DeltaQK = seqlenK - seqlenQ;
+            bool isDeltaQK = DeltaQK % this->blockLen != 0;
+
+            uint32_t seqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
+
+            if(result[0] > batchId * headNum) {
+                sSeqBlkId += min(headNum, result[0] - batchId * headNum) * seqTaskNum;
+            }
+
+            if(result[1] > batchId * headNum) {
+                eSeqBlkId += min(headNum, result[1] - batchId * headNum) * seqTaskNum;
+            }
+        }
+        result[2] = result[0];
+        result[0] = sSeqBlkId;
+        result[1] = eSeqBlkId;
     }
 
-    __aicore__ inline void SplitCoreSlow(int (&result)[2], int coreId)
+    __aicore__ inline void SplitCoreSlow(int (&result)[4], int coreId)
     {
          // 计算总任务量
         uint32_t totalTaskNum = 0;
@@ -169,7 +196,7 @@ public:
             int64_t DeltaQK = seqlenK - seqlenQ;
             bool isDeltaQK = DeltaQK % this->blockLen != 0;
 
-            uint32_t seqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqlenQ, numBlkQ, numBlkK, numCtx, numTg);
+            uint32_t seqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
             totalTaskNum += headNum * seqTaskNum;
 
             for (auto headId = 0; headId < headNum; headId++) {
@@ -195,13 +222,135 @@ public:
         processedBlocks += AssignQBlocksToCore(batchId, seqTask, eachCoreTaskNumLimit);
         
         result[1] = processedBlocks;
+
+        uint sSeqBlkId = 0;
+        uint eSeqBlkId = 0;
+
+        for (auto batchId = 0; batchId < batchSize && batchId * headNum <= eSeqBlkId; batchId++) {
+            int64_t seqlenQ = seqOffsetsQGt.GetValue(batchId + 1) - seqOffsetsQGt.GetValue(batchId);
+            int64_t numBlkQ = CeilDiv(seqlenQ, blockLen);
+            int64_t seqlenK = seqOffsetsKGt.GetValue(batchId + 1) - seqOffsetsKGt.GetValue(batchId);
+            int64_t numBlkK = CeilDiv(seqlenK, blockLen);
+            int64_t numCtx = numContextGt.GetValue(batchId);
+            int64_t numTg = numTargetGt.GetValue(batchId);
+            int64_t DeltaQK = seqlenK - seqlenQ;
+            bool isDeltaQK = DeltaQK % this->blockLen != 0;
+
+            uint32_t seqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
+
+            if(result[0] > batchId * headNum) {
+                sSeqBlkId += min(headNum, result[0] - batchId * headNum) * seqTaskNum;
+            }
+
+            if(result[1] > batchId * headNum) {
+                eSeqBlkId += min(headNum, result[1] - batchId * headNum) * seqTaskNum;
+            }
+        }
+        result[2] = result[0];
+        result[0] = sSeqBlkId;
+        result[1] = eSeqBlkId;
+    }
+
+
+
+    __aicore__ inline void SplitCoreStreamK(int (&result)[4], int coreId)
+    {
+        // 计算总任务量
+        uint32_t totalTaskNum = 0;
+        uint32_t  counter = 0;
+        uint32_t lowBound = CeilDiv(seqOffsetsQGt.GetValue(1) - seqOffsetsQGt.GetValue(0), blockLen);
+        for (auto batchId = 0; batchId < batchSize; batchId++) {
+            int64_t seqLenQ = seqOffsetsQGt.GetValue(batchId + 1) - seqOffsetsQGt.GetValue(batchId);
+            int64_t numBlkQ = CeilDiv(seqLenQ, blockLen);
+            int64_t seqLenK = seqOffsetsKGt.GetValue(batchId + 1) - seqOffsetsKGt.GetValue(batchId);
+            int64_t numBlkK = CeilDiv(seqLenK, blockLen);
+            int64_t numCtx = numContextGt.GetValue(batchId);
+            int64_t numTg = numTargetGt.GetValue(batchId);
+            int64_t DeltaQK = seqLenK - seqLenQ;
+            bool isDeltaQK = DeltaQK % this->blockLen != 0;
+
+            uint32_t seqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
+            totalTaskNum += headNum * seqTaskNum;
+        }
+        uint32_t usedCoreNum = (this->coreNum > totalTaskNum)? totalTaskNum : this->coreNum;
+        uint32_t splitNextCoreProcNum = totalTaskNum / usedCoreNum;
+        uint32_t splitPrevCoreProcNum = splitNextCoreProcNum + 1;
+        uint32_t splitCoreIdx = totalTaskNum % usedCoreNum;
+ 
+        if(coreId < splitCoreIdx) {
+            result[0] = coreId * splitPrevCoreProcNum;
+            result[1] = result[0] + splitPrevCoreProcNum;
+        }
+        else if(coreId < usedCoreNum) {
+            result[0] = splitCoreIdx * splitPrevCoreProcNum + (coreId - splitCoreIdx) * splitNextCoreProcNum;
+            result[1] = result[0] + splitNextCoreProcNum;
+        } else {
+            result[0] = 0;
+            result[1] = 0;
+        }   
+
+        int64_t eachCoreTaskNumLimit = CeilDiv(totalTaskNum, this->coreNum);
+        totalTaskNum = 0;
+        auto totalTaskBlock = 0;
+        for (auto batchId = 0; batchId < batchSize; batchId++) {
+            int64_t seqLenQ = seqOffsetsQGt.GetValue(batchId + 1) - seqOffsetsQGt.GetValue(batchId);
+            int64_t numBlkQ = CeilDiv(seqLenQ, blockLen);
+            int64_t seqLenK = seqOffsetsKGt.GetValue(batchId + 1) - seqOffsetsKGt.GetValue(batchId);
+            int64_t numBlkK = CeilDiv(seqLenK, blockLen);
+            int64_t numCtx = numContextGt.GetValue(batchId);
+            int64_t numTg = numTargetGt.GetValue(batchId);
+            int64_t DeltaQK = seqLenK - seqLenQ;
+            bool isDeltaQK = DeltaQK % this->blockLen != 0;
+
+            uint32_t innerSeqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
+
+            if(totalTaskNum + innerSeqTaskNum * headNum >= result[0]) {
+                result[2] = totalTaskBlock + ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx
+                        , numTg, (result[0] - totalTaskNum) % innerSeqTaskNum) + (result[0] - totalTaskNum) / innerSeqTaskNum * numBlkQ;
+                
+                result[1] -= result[0];
+                result[0] = (result[0] - totalTaskNum) % innerSeqTaskNum;
+                if constexpr (maskType == CausalMaskT::MASK_TRIL) {
+                    if (numCtx == 0) {
+                        int64_t step = CeilDiv(seqLenK - seqLenQ, blockLen) + 1;
+                        while(result[0] >= step) {
+                            result[0] -= step;
+                            step++;
+                        }
+                    }
+                    else if(result[0] >= CeilDiv(seqLenQ - numTg, blockLen)){
+                        result[0] -= CeilDiv(seqLenQ - numTg, blockLen) - 1;
+                        int64_t step = 1;
+                        while(result[0] >= step) {
+                            result[0] -= step;
+                            step++;
+                        }
+                    }
+                }
+                else {
+                    while(result[0] >= numBlkK) {
+                        result[0] -= numBlkK;
+                    }
+                }
+                result[1] += result[0];
+                break;
+            }
+            else {
+                totalTaskNum += headNum * innerSeqTaskNum;
+                totalTaskBlock += headNum * numBlkQ;
+            }
+        }
     }
 
     __aicore__ inline void Compute(int (&result)[2], int coreId)
     {
-        if (this->fastMode) {
-            SplitCoreFast(result, coreId);
-        } else {
+        if (this->splitMode == STREAM_K) {
+            SplitCoreStreamK(result, coreId);
+        } 
+        else if(this->splitMode == FAST_SPLIT) {
+            SplitCoreSlow(result, coreId);
+        }
+        else {
             SplitCoreSlow(result, coreId);
         }
     }
@@ -218,10 +367,10 @@ private:
         uint32_t workload = 0;
         
         while (workload < taskLimit && batchId < bxn) {
-            workload += seqTask.Get(maskType);
+            auto x = seqTask.Get(maskType);
+            workload += x;
             assignedQBlocks++;
             blockNumber_[batchId]--;
-            
             if (blockNumber_[batchId] == 0) {
                 // 移动到下一个batch
                 batchId++;
@@ -232,18 +381,54 @@ private:
         return assignedQBlocks;
     }
 
-    __aicore__ inline uint32_t ComputeSeqTaskNum(bool isDeltaQK, int64_t seqlenQ, int64_t numBlkQ, int64_t numBlkK,
+    
+    __aicore__ inline uint32_t ComputeSeqTaskBlockNum(bool isDeltaQK, int64_t seqLenQ, int64_t seqLenK, int64_t numBlkQ, int64_t numBlkK,
+                                                 int64_t numCtx, int64_t numTg, uint32_t seqTaskNum)
+    {
+        if constexpr (maskType == CausalMaskT::MASK_TRIL) {
+            if (isDeltaQK) {
+                const int64_t step = CeilDiv(seqLenK - seqLenQ, blockLen) + 1;
+                for(int i = 1; i < numBlkQ; i++) {
+                    if(seqTaskNum < i * (step + step + i - 1) / 2) {
+                        return i - 1;
+                    }
+                }
+                return numBlkQ - 1;
+            } else {
+                if (numCtx > 0) {
+                    if(seqTaskNum < CeilDiv(seqLenQ - numTg, blockLen)) {
+                        return 0;
+                    }
+                    seqTaskNum -= CeilDiv(seqLenQ - numTg, blockLen) - 1;  // -1避免重复计算
+                }
+                const int64_t step = 1;
+                for(int i = 1; i < numBlkQ;i++) {
+                    if(seqTaskNum < i * (step + step + i - 1) / 2) {
+                        return i - 1;
+                    }
+                }
+                return numBlkQ - 1;
+            }
+        } else {
+            return seqTaskNum / numBlkK;
+        }
+    }
+
+    __aicore__ inline uint32_t ComputeSeqTaskNum(bool isDeltaQK, int64_t seqLenQ, int64_t seqLenK, int64_t numBlkQ, int64_t numBlkK,
                                                  int64_t numCtx, int64_t numTg)
     {
         uint32_t seqTaskNum;
-        if (maskType == CausalMaskT::MASK_TRIL) {
+        if constexpr (maskType == CausalMaskT::MASK_TRIL) {
             if (isDeltaQK) {
-                seqTaskNum = numBlkQ * (2 * numBlkK - numBlkQ + 1) / 2 + numBlkQ - 1;
+                const int64_t step = CeilDiv(seqLenK - seqLenQ, blockLen) + 1;
+                seqTaskNum = (numBlkQ - 1) * (2 * step + numBlkQ - 2) / 2; //full blocks
+                seqTaskNum += CeilDiv(seqLenK, blockLen); //last row
             } else {
-                seqTaskNum = numBlkQ * (2 * numBlkK - numBlkQ + 1) / 2;
-            }
-            if (numCtx > 0) {
-                seqTaskNum += CeilDiv(seqlenQ - numTg, blockLen) - 1;  // -1避免重复计算
+                const int64_t step = 1;
+                seqTaskNum = numBlkQ * (2 * step + numBlkQ - 1) / 2;
+                if (numCtx > 0) {
+                    seqTaskNum += CeilDiv(seqLenQ - numTg, blockLen) - 1;  // -1避免重复计算
+                }
             }
         } else {
             seqTaskNum = numBlkQ * numBlkK;
@@ -258,7 +443,7 @@ private:
     int64_t headNum;
     int64_t tgsize;
     uint32_t bxn;  // 总序列数
-    bool fastMode;
+    bool splitMode;
 
     GlobalTensor<oType> seqOffsetsQGt;
     GlobalTensor<oType> seqOffsetsKGt;
