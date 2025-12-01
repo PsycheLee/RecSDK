@@ -500,9 +500,9 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQ
                         this->targetGroupSize, seqOffsetsQGt, seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
         taskAssigner.Compute(blocks, blockId);
     }
-    else if constexpr(maskType == CausalMaskT::MASK_CUSTOME) {
+    else if constexpr(maskType == CausalMaskT::MASK_CUSTOM) {
         auto taskAssigner =
-        BlockTaskAssign<oType, CausalMaskT::MASK_CUSTOME>(coreNum, this->blockHeight, this->batchSize, this->headNum,
+        BlockTaskAssign<oType, CausalMaskT::MASK_CUSTOM>(coreNum, this->blockHeight, this->batchSize, this->headNum,
                         this->targetGroupSize, seqOffsetsQGt, seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
         taskAssigner.Compute(blocks, blockId);
     }

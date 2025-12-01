@@ -152,8 +152,8 @@ public:
             result[1] = 0;
         }
 
-        uint sSeqBlkId = 0;
-        uint eSeqBlkId = 0;
+        uint32_t sSeqBlkId = 0;
+        uint32_t eSeqBlkId = 0;
 
         for (auto batchId = 0; batchId < batchSize && batchId * headNum <= eSeqBlkId; batchId++) {
             int64_t seqLenQ = seqOffsetsQGt.GetValue(batchId + 1) - seqOffsetsQGt.GetValue(batchId);
@@ -440,7 +440,7 @@ private:
     int64_t headNum;
     int64_t tgsize;
     uint32_t bxn;  // 总序列数
-    bool splitMode;
+    uint32_t splitMode;
 
     GlobalTensor<oType> seqOffsetsQGt;
     GlobalTensor<oType> seqOffsetsKGt;
