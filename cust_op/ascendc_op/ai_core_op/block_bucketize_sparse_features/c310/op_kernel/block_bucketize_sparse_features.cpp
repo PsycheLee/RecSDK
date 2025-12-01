@@ -322,11 +322,11 @@ __aicore__ inline void RunParallelExclusiveScan(
 
     if (useSmallMode) {
         AscendC::Simt::VF_CALL<AsynchronousCompleteCumsumSimt::SimtSmallDataCompute<IndexT>>(
-            THREAD_CONFIG, input, output, blockSums, sharedMemory, totalLength);
+            THREAD_CONFIG, input, output, blockSums, sharedMemory, totalLength, totalBlocks);
         if (totalBlocks > 1) {
             AscendC::SyncAll();
             AscendC::Simt::VF_CALL<AsynchronousCompleteCumsumSimt::SimtSmallDataUpdate<IndexT>>(
-                THREAD_CONFIG, output, blockSums, totalLength);
+                THREAD_CONFIG, output, blockSums, totalLength, totalBlocks);
         }
         return;
     }

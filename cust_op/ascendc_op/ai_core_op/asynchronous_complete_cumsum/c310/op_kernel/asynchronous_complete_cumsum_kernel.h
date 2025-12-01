@@ -48,8 +48,12 @@ __aicore__ inline T WarpPrefixSum(T val)
 // SIMT VF函数 - 小数据模式第一阶段
 template<typename T>
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK)
-    inline void SimtSmallDataCompute(__gm__ T* input, __gm__ T* output,
-                                     __gm__ T* blockSums, __ubuf__ T* sharedMemory, int32_t totalLength)
+    inline void SimtSmallDataCompute(__gm__ T* input,
+                                     __gm__ T* output,
+                                     __gm__ T* blockSums,
+                                     __ubuf__ T* sharedMemory,
+                                     int32_t totalLength,
+                                     int32_t activeBlockNum)
 {
     // 线程信息计算
     int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
@@ -59,7 +63,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK)
     int32_t warpId = threadIdx / WARP_SIZE;
     int32_t laneId = threadIdx % WARP_SIZE;
 
-    if (globalIdx > totalLength) {
+    const int32_t blockNum = (activeBlockNum <= 0) ? 0 : activeBlockNum;
+    if (blockIdx >= blockNum || globalIdx > totalLength) {
         return;
     }
 
@@ -120,10 +125,9 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK)
     AscendC::Simt::ThreadBarrier();
 
     // 8. 计算总和（仅单块场景）
-    if (AscendC::Simt::GetBlockNum() == 1 && threadIdx == 0) {
+    if (blockNum == 1 && threadIdx == 0) {
         T totalSum = static_cast<T>(0);
-        int32_t totalBlocks = AscendC::Simt::GetBlockNum();
-        for (int32_t i = 0; i < totalBlocks; ++i) {
+        for (int32_t i = 0; i < blockNum; ++i) {
             totalSum += blockSums[i * stride];
         }
         output[totalLength] = totalSum;
@@ -133,14 +137,18 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK)
 // SIMT VF函数 - 小数据模式第二阶段
 template<typename T>
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK)
-    inline void SimtSmallDataUpdate(__gm__ T* output, __gm__ T* blockSums, int32_t totalLength)
+    inline void SimtSmallDataUpdate(__gm__ T* output,
+                                    __gm__ T* blockSums,
+                                    int32_t totalLength,
+                                    int32_t activeBlockNum)
 {
     int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
     int32_t blockIdx = AscendC::Simt::GetBlockIdx();
     int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
     int32_t globalIdx = blockIdx * blockDim + threadIdx;
 
-    if (globalIdx >= totalLength) {
+    const int32_t blockNum = (activeBlockNum <= 0) ? 0 : activeBlockNum;
+    if (blockIdx >= blockNum || globalIdx >= totalLength) {
         return;
     }
 
@@ -156,10 +164,9 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK)
     output[globalIdx] += blockOffset;
 
     // 最后一个线程计算总和
-    if (globalIdx == totalLength - 1 && blockIdx == AscendC::Simt::GetBlockNum() - 1) {
+    if (globalIdx == totalLength - 1 && blockIdx == blockNum - 1) {
         T totalSum = static_cast<T>(0);
-        int32_t totalBlocks = AscendC::Simt::GetBlockNum();
-        for (int32_t i = 0; i < totalBlocks; ++i) {
+        for (int32_t i = 0; i < blockNum; ++i) {
             totalSum += blockSums[i * stride];
         }
         output[totalLength] = totalSum;

@@ -57,15 +57,16 @@ extern "C" __global__ __aicore__ void asynchronous_complete_cumsum(
         __ubuf__ DTYPE_X* sharedMemory =  reinterpret_cast<__ubuf__ DTYPE_X*>(sharedTensor.GetPhyAddr());
 
         if (isSmall) {
+            int32_t blockNum = AscendC::GetBlockNum();
             AscendC::Simt::VF_CALL<AsynchronousCompleteCumsumSimt::SimtSmallDataCompute<DTYPE_X>>(
                 AscendC::Simt::Dim3{BLOCK_THREADS, 1, 1},
-                input, output, ws, sharedMemory, totalLength);
+                input, output, ws, sharedMemory, totalLength, blockNum);
 
-            if (totalBlocks > 1) {
+            if (blockNum > 1) {
                 AscendC::SyncAll();
                 AscendC::Simt::VF_CALL<AsynchronousCompleteCumsumSimt::SimtSmallDataUpdate<DTYPE_X>>(
                     AscendC::Simt::Dim3{BLOCK_THREADS, 1, 1},
-                    output, ws, totalLength);
+                    output, ws, totalLength, blockNum);
             }
         } else {
             int32_t curBlocksCount = (coreId < remainderBlocks) ? (blocksPerCore + 1) : blocksPerCore;
