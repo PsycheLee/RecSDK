@@ -45,7 +45,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     auto rLengthWithPadding = ((rLength * sizeof(float) + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE /
                               sizeof(float);  // rLengthWithPadding 32位对齐
 
-    // 计算一行结果需要的字节数
+    // 计算一行结果需要的字节数: x(R)+u(R)+gamma(R)+beta(R)+tmp(R)+output(R)+mean(1)+rstd(1)+oneLocal(1)+reducesum(1)
     auto perRowMemory = (rLengthWithPadding * 6 + 4) * sizeof(float);
     // 每个核每次能处理的行数
     auto perCoreComputeRows = ubCanUsed / perRowMemory;
