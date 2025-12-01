@@ -99,7 +99,7 @@ class MyDIEN(DIEN):
 
 class DIENHandler(nn.Module):
     def __init__(self, params, spec) -> None:
-        super().init()
+        super().__init__()
             self.spec = spec
             self.params = params
             self.feature_columns = []
