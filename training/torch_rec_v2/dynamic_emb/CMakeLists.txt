@@ -1,0 +1,109 @@
+cmake_minimum_required(VERSION 3.16)
+project(dynamic_emb_extensions LANGUAGES CXX)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_GLIBCXX_USE_CXX11_ABI=1")
+set(CMAKE_CXX_STANDARD 17)
+set(RUN_MODE "npu" CACHE STRING "cpu/sim/npu")
+set(SOC_VERSION "Ascend910_9579" CACHE STRING "system on chip type")
+set(ASCEND_CANN_PACKAGE_PATH "/usr/local/Ascend/ascend-toolkit/latest"
+    CACHE STRING "ASCEND CANN package installation directory"
+)
+
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Build type Release/Debug (default Debug)" FORCE)
+endif()
+if(CMAKE_INSTALL_PREFIX STREQUAL /usr/local)
+    set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_LIST_DIR}/out" CACHE STRING "path for install()" FORCE)
+endif()
+
+find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
+find_package(pybind11 CONFIG REQUIRED)
+
+
+# 收集AscendC自定义算子
+file(GLOB_RECURSE KERNEL_FILES 
+    "csrc/ops/*.cpp" 
+    "csrc/ops/*.cc" 
+    "csrc/ops/*.cxx"
+    "csrc/ops/*.c"
+)
+message(STATUS "AscendC source files: ${KERNEL_FILES}")
+
+if("${RUN_MODE}" STREQUAL "cpu")
+    include(cmake/cpu_lib.cmake)
+elseif("${RUN_MODE}" STREQUAL "sim" OR "${RUN_MODE}" STREQUAL "npu")
+    include(cmake/npu_lib.cmake)
+else()
+    message("invalid RUN_MODE: ${RUN_MODE}")
+endif()
+
+# 收集主源码文件（排除ops目录）
+file(GLOB_RECURSE MAIN_SOURCE_FILES 
+    "csrc/*.cpp" 
+    "csrc/*.cc" 
+    "csrc/*.cxx"
+    "csrc/*.c"
+)
+
+# 过滤掉ops目录的文件
+list(FILTER MAIN_SOURCE_FILES EXCLUDE REGEX ".*ops.*")
+message(STATUS "Main source files: ${MAIN_SOURCE_FILES}")
+
+# 构建主Python扩展
+if(MAIN_SOURCE_FILES)
+    message(STATUS "Building main Python extension...")
+    include(cmake/CommonTorchOpConfig.cmake)
+
+    # 创建Python扩展模块
+    pybind11_add_module(${PROJECT_NAME} MODULE ${MAIN_SOURCE_FILES})
+
+    target_include_directories(${PROJECT_NAME} PRIVATE
+        ${Python3_INCLUDE_DIRS}
+    )
+
+    target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_17)
+
+    target_compile_options(${PROJECT_NAME} PRIVATE
+        $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
+        -O2 -Wall -DSOC_VERSION="${SOC_VERSION}"
+        -Wno-error=unused-variable
+        -fvisibility=hidden
+        -fvisibility-inlines-hidden
+    )
+
+    get_target_property(dep_options host_intf_pub INTERFACE_COMPILE_OPTIONS)
+    if (dep_options)
+        list(FILTER dep_options EXCLUDE REGEX ".*std=.*")
+        list(FILTER dep_options EXCLUDE REGEX "-fvisibility-inlines-hidden")
+        list(APPEND dep_options -std=c++17 -fvisibility-inlines-hidden)
+        set_target_properties(host_intf_pub PROPERTIES INTERFACE_COMPILE_OPTIONS "${dep_options}")
+    endif()
+
+    # 添加链接器选项，确保库被包含
+    target_link_options(${PROJECT_NAME} PRIVATE
+        -fPIC -Wl,--no-as-needed  # 强制链接所有库，即使看似未使用
+    )
+
+    target_link_libraries(${PROJECT_NAME} PRIVATE
+        ${Python3_LIBRARIES}
+        $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
+        $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
+        dynamic_emb_op_${RUN_MODE}
+        tiling_api
+        register
+        platform
+        ascendalog
+        dl
+        -Wl,--whole-archive  # 开始包含所有符号
+        torch_npu
+        -Wl,--no-whole-archive  # 结束
+        c10
+        torch
+        torch_cpu
+        c_sec
+    )
+    # 添加链接选项
+    target_link_options(${PROJECT_NAME} PRIVATE -fPIC)
+    message(STATUS "✅ Main extension library: ${PROJECT_NAME}")
+else()
+    message(FATAL_ERROR "No main source files found")
+endif()
