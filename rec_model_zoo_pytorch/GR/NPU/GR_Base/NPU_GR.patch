@@ -571,9 +571,15 @@ new file mode 100644
 +            seqlen_offsets = seqlen_offsets // 2
 +            max_seqlen = max_seqlen // 2
 +
-+        sequence_embeddings = sequence_embeddings / torch.linalg.norm(
-+            sequence_embeddings, ord=2, dim=-1, keepdim=True
-+        ).clamp(min=1e-6)
++        if int(os.getenv("USE_FLOAT16", "0")) == 1:
++            sequence_embeddings = sequence_embeddings / 10  # float16容易溢出，这里打个补丁缩放
++            sequence_embeddings = sequence_embeddings / torch.linalg.norm(
++                sequence_embeddings, ord=2, dim=-1, keepdim=True
++            ).clamp(min=1e-6) * 10
++        else:
++            sequence_embeddings = sequence_embeddings / torch.linalg.norm(
++                sequence_embeddings, ord=2, dim=-1, keepdim=True
++            ).clamp(min=1e-6)
 +
 +        return JaggedData(
 +            values=sequence_embeddings,
@@ -745,7 +751,7 @@ new file mode 100644
 +    relative_errors = absolute_errors / torch.abs(t1_abs)
 +    average_error = torch.mean(relative_errors)  # 计算平均相对误差
 +
-+    print("gpu和npuTop10结果 平均相对误差是", average_error)
++    print("gpu和npuTop10结果 平均绝对误差是", absolute_errors.sum()/10)
 +
 +
 +
