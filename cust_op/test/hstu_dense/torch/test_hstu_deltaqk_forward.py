@@ -289,6 +289,7 @@ class TestHstuDeltaqkDemo:
                                       batch_size=batch_size,
                                       max_seq_len=max_seq_len,
                                       num_heads_q=head_num_q,
+                                      num_heads_k=head_num_k,
                                       head_dim_qk=head_dim,
                                       head_dim_v=head_dim)
         mask_info = MaskGenInfo(mask_type=mask_type,
