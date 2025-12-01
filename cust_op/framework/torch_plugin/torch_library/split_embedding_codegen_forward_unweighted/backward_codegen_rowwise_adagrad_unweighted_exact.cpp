@@ -27,6 +27,7 @@ using namespace optim_param_idx_fbgemm_120;
 
 namespace fbgemm_npu_lookups {
 
+/*
 Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
     const Tensor& grad_output,
     const Tensor& dev_weights,
@@ -67,6 +68,8 @@ Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
     int64_t weight_decay_mode = 0,
     double max_norm = 0.0,
     bool use_optimize = true);
+
+*/
 
 class SplitLookupRowwiseAdagrad : public torch::autograd::Function<SplitLookupRowwiseAdagrad> {
 public:
@@ -238,6 +241,7 @@ public:
         TORCH_CHECK_EQ(grad_outputs.size(), 1);
         
         // 调用反向传播函数
+        /*
         split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
             grad_output,
             dev_weights,
@@ -278,6 +282,7 @@ public:
             weight_decay_mode,
             max_norm,
             use_optimize);
+        */
             
         Tensor grad_placeholder_autograd_tensor;
         return {
@@ -521,8 +526,10 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    bool use_optimize = True"
           ") -> Tensor");
 
+    /*
     m.impl(
         "split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda",
         torch::dispatch(c10::DispatchKey::PrivateUse1,
                         TORCH_FN(fbgemm_npu_lookups::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda)));
+    */
 }
