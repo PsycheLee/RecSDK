@@ -50,9 +50,6 @@ extern "C" __global__ __aicore__ void hstu_dense_backward(GM_ADDR grad, GM_ADDR 
         HstuDenseBackward::HstuDenseBackwardKernel<half> kernel;
         kernel.Compute(args);
     } else if (TILING_KEY_IS(6)) {
-        if (GetBlockIdx() % 2 == 0) {
-            QkMatmulTest(workspace);
-        }
-        
+        QkMatmulTest(workspace);
     }
 }
