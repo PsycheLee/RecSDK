@@ -346,5 +346,6 @@ def invoke_grad_aggregation(
     )
     return result
 
+
 def _get_lr_param(common_args, optimizer_args):
     return common_args.learning_rate if IS_TORCH_REC_120 else optimizer_args.learning_rate

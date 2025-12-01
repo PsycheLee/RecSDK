@@ -8,6 +8,7 @@
 import os
 import sysconfig
 import torch
+
 import torchrec
 
 from hybrid_torchrec.modules.hash_embeddingbag import HashEmbeddingBagCollection, HashEmbeddingBagConfig, \

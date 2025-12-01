@@ -66,4 +66,4 @@ inline void CheckTensorDim(const at::Tensor& tensor, int64_t expectedDim, const 
 inline void check_param_len(size_t list_size, size_t expect_size, const std::string& msg)
 {
     TORCH_CHECK(list_size == expect_size, " size of param:", msg, " must be ", expect_size, ", but got ", list_size)
-}
+};
