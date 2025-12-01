@@ -25,3 +25,4 @@ END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(InvertPermute, InvertPermuteTilingData)
 }
+#endif // Invert_Permute_H

@@ -38,4 +38,5 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCompu
     }
 }
 
-}
+} // namespace InvertPermute
+#endif // Invert_Permute_H
