@@ -12,14 +12,14 @@ deepctr_torch==0.2.9
 triton_ascend
 easydict
 
-### 数据集准备
-
-sasrec模型数据集从[该路径](https://github.com/pmixer/SASRec.pytorch/blob/main/python/data/ml-1m.txt)获取，然后放入数据集路径下：`examples/rec_model_zoo_pytorch/datasets/ml-1m/`
-如果没有ml-1m文件夹需要自行新建一个
-
 ### 虚拟数据集
 
 设置MODE=test_qps，会使用生成的虚拟数据集进行推理
+
+### SASRec数据集m1-lm
+
+sasrec模型数据集从[该路径](https://github.com/pmixer/SASRec.pytorch/blob/main/python/data/ml-1m.txt)获取，然后放入数据集路径下：`rec_model_zoo_pytorch/datasets/ml-1m/`
+如果没有ml-1m文件夹需要自行新建一个
 
 ## 模型训推
 
