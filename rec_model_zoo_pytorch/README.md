@@ -1,19 +1,22 @@
-# EffBench
+# rec_model_zoo_pytorch
 
-该文档介绍如何在NPU进行EffBench的profiling。
+该文档介绍如何执行模型仓推理流程
 
 ## 主要依赖
 
-**Pytorch:** 2.6.0
-**torch_npu:** 2.6.0
-**deepctr_torch**
-**easydict**
+Pytorch==2.7.1
+torch_npu==2.7.1
+tokenization==1.0.7
+opencv-python-headless==4.11.0.86
+deepctr_torch==0.2.9
+triton_ascend
+easydict
+
 
 ## 数据集准备
 
-数据集准备流程和rec_model_zoo_tf相同，参考[README.md](../rec_model_zoo_tf/README.md)
-sasrec模型数据集从[该路径](https://github.com/pmixer/SASRec.pytorch/blob/main/python/data/ml-1m.txt)获取，然后放入数据集路径下：`examples/rec_model_zoo_pytorch/datasets/ml-1m/`
-如果没有ml-1m文件夹需要自行新建一个
+### 虚拟数据集
+设置MODE=test_qps，会使用生成的虚拟数据集进行推理
 
 ## 模型训推
 首先需要在`launch.sh`中设置参数:
