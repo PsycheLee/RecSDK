@@ -49,6 +49,10 @@ dense_to_jagged
 hstu_dense_forward_fuxi
 hstu_dense_backward_fuxi
 disetangle_attention
+dense_embedding_codegen_lookup_function
+dense_embedding_codegen_lookup_function_grad
+hstu_dense_forward
+hstu_dense_backward
 "
 support_310p_list="gather_for_rank1
 hstu_dense_forward_fuxi
@@ -79,12 +83,6 @@ function compile_ops_v220() {
         cd "$ops_path"
         if [ -d "$dir" ]; then
             dir_name=$(basename "$dir")
-            # Skip dense_embedding_codegen_lookup_function and dense_embedding_codegen_lookup_function_grad
-            if [[ "$dir_name" == "dense_embedding_codegen_lookup_function" || 
-                "$dir_name" == "dense_embedding_codegen_lookup_function_grad" ]]; then
-                echo "Skipping $dir_name"
-                continue
-            fi
             if [[ "$dir_name" == "cmake" || "$dir_name" == "common" ]]; then
                 continue
             fi

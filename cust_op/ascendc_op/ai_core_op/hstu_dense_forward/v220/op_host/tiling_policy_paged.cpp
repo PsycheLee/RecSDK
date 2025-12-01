@@ -34,7 +34,7 @@ bool TilingPolicyPaged::TilingWorkSpace(gert::TilingContext* context, optiling::
     int64_t oneBlockMidElem = BLOCK_HEIGHT * BLOCK_HEIGHT * COMPUTE_PIPE_NUM;
     int64_t oneCoreMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidElem;
 
-    int64_t oneBlockMidTransElem = BLOCK_HEIGHT * tiling.get_dim() * TRANS_PIPE_NUM;
+    int64_t oneBlockMidTransElem = BLOCK_HEIGHT * MAX_DIM * TRANS_PIPE_NUM;
     int64_t oneCoreTransMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
     // 3: midk midv attnscore
     int64_t workspaceSize = (oneCoreMidElem + oneCoreTransMidElem * 3) * sizeof(float);
@@ -52,6 +52,7 @@ bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::Hstu
     int64_t seqLensK;
     int64_t headNumK;
     int64_t headDimK;
+    int64_t headDimV;
     int64_t maxSeqLensK;
 
     auto seqOffsetQShape = context->GetOptionalInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX)->GetStorageShape();
@@ -83,19 +84,28 @@ bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::Hstu
     tiling.set_dim(headDimQ);
     tiling.set_seqLen(maxSeqLensQ);
 
+    headDimV = vShape.GetDim(2);
+    tiling.set_vDim(headDimV);
+
     OPS_CHECK(kShape != vShape, OPS_LOG_E("", "K, V shape mismatch"), return false);
     OPS_CHECK(seqLensQ > seqLensK, OPS_LOG_E("", "Q, K, V seqlen mismatch"), return false);
-    OPS_CHECK(headNumQ != headNumK, OPS_LOG_E("", "Q, K, V headNum Shape Check failed"), return false);
     OPS_CHECK(headDimQ != headDimK, OPS_LOG_E("", "Q, K, V headDIM Shape Check failed"), return false);
     OPS_CHECK(!GeneralShapeCheck(batchSize, maxSeqLensQ, headNumQ, headDimQ),
               OPS_LOG_E("", "Q Jagged Shape Check failed"), return false);
     OPS_CHECK(!GeneralShapeCheck(batchSize, maxSeqLensK, headNumK, headDimK),
               OPS_LOG_E("", "K Jagged Shape Check failed"), return false);
+    if (headNumQ != headNumK) {
+        OPS_CHECK((headNumQ % headNumK != 0), OPS_LOG_E("", "For GQA, headNumQ must be divisible by headNumK"),
+                  return false);
+    }
+
+    tiling.set_headRatio(headNumQ / headNumK);
+    tiling.set_headNumK(headNumK);
 
     uint32_t masktype = tiling.get_maskType();
     auto *isDeltaQK = context->GetAttrs()->GetAttrPointer<uint32_t>(ATTR_INDEX_T::IS_DELTA_QK_INDEX);
     if (!*isDeltaQK) {
-        OPS_CHECK(kShape != qShape, OPS_LOG_E("", "Q, K shape mismatch"), return false);
+        OPS_CHECK(seqLensQ != seqLensK, OPS_LOG_E("", "Q, K seqLens mismatch"), return false);
     }
 
     auto numContext = context->GetOptionalInputShape(INPUT_INDEX_T::NUM_CONTEXT_INDEX);
@@ -161,7 +171,7 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
 
 bool TilingPolicyPaged::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
-    context->SetTilingKey(PAGED_TILING_KEY);
-    return true;
+    uint32_t typeTilingKey = PAGED_TILING_KEY & 0x3;
+    return TilingKeySetImpl(context, tiling, typeTilingKey);
 }
 }

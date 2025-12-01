@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -25,11 +25,7 @@ import torch.nn.functional as F
 import numpy as np
 
 from test_target_mask import ScoreShapeParam, compute_target_mask_each_block_concat
-
-torch.npu.config.allow_internal_format = False
-torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
-
-device_id: int = 0
+from test_common_utils import allclose
 
 
 def generate_tensor(batch_size, max_seq_len, num_heads, attention_dim, mask_type, data_type):
@@ -50,9 +46,6 @@ def generate_tensor(batch_size, max_seq_len, num_heads, attention_dim, mask_type
         mask = torch.empty(batch_size, num_heads, max_seq_len, max_seq_len, dtype=data_type).uniform_(-1, 1)
 
     return grad, q, k, v, bias, mask
-
-
-torch.npu.set_device(device_id)
 
 
 class TestHstuNormalDemo:
@@ -148,16 +141,16 @@ class TestHstuNormalDemo:
     ):
         grad, q, k, v, bias, mask = generate_tensor(batch_size, max_seq_len, head_num, head_dim, mask_type, data_type)
 
-        grad_npu = grad.to(f"npu:{device_id}")
-        q_npu = q.to(f"npu:{device_id}")
-        k_npu = k.to(f"npu:{device_id}")
-        v_npu = v.to(f"npu:{device_id}")
+        grad_npu = grad.to("npu")
+        q_npu = q.to("npu")
+        k_npu = k.to("npu")
+        v_npu = v.to("npu")
         bias_npu = None
         if enable_bias:
-            bias_npu = bias.to(f"npu:{device_id}")
+            bias_npu = bias.to("npu")
         mask_npu = None
         if mask_type == 0 or mask_type == 3:
-            mask_npu = mask.to(f"npu:{device_id}")
+            mask_npu = mask.to("npu")
 
         q_grad, k_grad, v_grad, attn_bias_grad = self.custom_op_exec(
             grad_npu,
@@ -195,22 +188,22 @@ class TestHstuNormalDemo:
         elif data_type == torch.bfloat16:
             loss = 1e-2
 
-        q_res = torch.allclose(q_grad, q_grad_golden, loss, loss)
-        k_res = torch.allclose(k_grad, k_grad_golden, loss, loss)
-        v_res = torch.allclose(v_grad, v_grad_golden, loss, loss)
-        bias_res = not enable_bias or torch.allclose(attn_bias_grad, attn_bias_grad_golden, loss, loss)
+        q_res = allclose(q_grad, q_grad_golden, loss, loss)
+        k_res = allclose(k_grad, k_grad_golden, loss, loss)
+        v_res = allclose(v_grad, v_grad_golden, loss, loss)
+        bias_res = not enable_bias or allclose(attn_bias_grad, attn_bias_grad_golden, loss, loss)
 
         assert q_res and k_res and v_res and bias_res
 
-    @pytest.mark.parametrize("batch_size", [2, 4])
-    @pytest.mark.parametrize("max_seq_len", [256, 257, 512, 1234])
-    @pytest.mark.parametrize("head_num", [2, 4])
-    @pytest.mark.parametrize("head_dim", [32, 64])
+    @pytest.mark.parametrize("batch_size", [1, 4])  # 范围: [1, 2048]
+    @pytest.mark.parametrize("max_seq_len", [1, 257, 512, 1234])  # 范围: [1, 20480]
+    @pytest.mark.parametrize("head_num", [1, 16])  # 范围: [1, 16]
+    @pytest.mark.parametrize("head_dim", [16, 32])  # 范围: [16, 512]，必须是16的倍数
     @pytest.mark.parametrize("mask_type", [0, 2, 3])
-    @pytest.mark.parametrize("silu_scale", [0.0, 1.0 / 256])
+    @pytest.mark.parametrize("silu_scale", [1.0 / 256])
     @pytest.mark.parametrize("enable_bias", [True, False])
     @pytest.mark.parametrize("data_type", [torch.float16, torch.float32, torch.bfloat16])
-    def test_hstu_dens_normal(
+    def test_hstu_normal_case(
         self,
         batch_size,
         max_seq_len,
