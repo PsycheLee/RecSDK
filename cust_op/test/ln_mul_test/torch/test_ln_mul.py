@@ -75,6 +75,5 @@ def test_ln_mul(dtype, a, r):
     np.testing.assert_allclose(y_op, y_golden, rtol=rtol, atol=atol)
 
 
-# 5. 直接运行脚本也可
 if __name__ == "__main__":
     pytest.main([__file__, "-sv"])
