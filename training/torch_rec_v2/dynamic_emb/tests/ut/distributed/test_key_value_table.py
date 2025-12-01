@@ -22,7 +22,7 @@ from unittest.mock import patch, Mock, MagicMock
 
 mock_dynamicemb = MagicMock()
 import sys
-sys.modules["dynamicemb_extensions"] = mock_dynamicemb
+sys.modules["dynamic_emb"] = mock_dynamicemb
 
 from dynamic_emb.distributes.key_value_table import (
     KeyValueTable,

@@ -33,7 +33,7 @@ from dynamic_emb.distributes.dynamicemb_config import (
 )
 from dynamic_emb.distributes.optimizers.base_dynamicemb_optimizer import BaseDynamicEmbeddingOptimizerV2
 from dynamic_emb.distributes.types import Cache, Storage
-from dynamic_emb.distributes.dynamicemb_extensions import (
+from dynamic_emb import (
     EvictStrategy,
     clear,
     find_pointers,
