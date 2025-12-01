@@ -31,7 +31,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCompu
     int32_t globalThreadIdx = blockIdx * threadsPerBlock + threadIdx;
 
     for (int32_t i = globalThreadIdx; i < totalLength; i += blockNum * threadsPerBlock) {
-        int32_t src_val = static_cast<int32_t>(x[i]);
+        T src_val = x[i];
         if (src_val >= 0 && src_val < totalLength) {
             y[src_val] = static_cast<T>(i);
         }

@@ -22,8 +22,8 @@ namespace {
     constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
     constexpr int32_t MIN_THREADS_PER_BLOCK = 512;
     constexpr int32_t SMALL_DATA_LENGTH = 3072;
-    constexpr int32_t ELEMS_ADD_THREAD = 2;
-    constexpr int32_t PARAS_CONTROL = 4;
+    constexpr int32_t ELEMS_ADD_THREAD = 2; // 每个线程处理元素个数大于2时，单核实际线程数为1024
+    constexpr int32_t PARAS_CONTROL = 4;    // 控制参数，当总元素数超过某值时，核数增加
 }
 
 namespace optiling {
