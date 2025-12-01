@@ -32,7 +32,7 @@ __aicore__ inline void InitWorkSpace(TQue<TPosition::VECIN, 1>& queue, GlobalTen
     for (int i = 0; i < seqLen; i++) {
         for (int j = 0; j < headNum; j++) {
             int64_t offset = i * headNum * headDim + j * headDim;
-            Duplicate<half>(copyInLt, j + 1, headDim);
+            Duplicate<half>(copyInLt[offset], j + 1, headDim);
         }
     }
     PipeBarrier<PIPE_ALL>();
@@ -66,7 +66,7 @@ __aicore__ inline void QkMatmulTest(GM_ADDR workspace)
 
     TPipe tPipe;
     TQue<TPosition::VECIN, 1> queueVecScoreQK;
-    tPipe.InitBuffer(queueVecScoreQK, 1, 256 * 16 * sizeof(half));
+    tPipe.InitBuffer(queueVecScoreQK, 1, tensorSize* sizeof(half));
 
     InitWorkSpace(queueVecScoreQK, q, seqLen, headNum, headDim);
     InitWorkSpace(queueVecScoreQK, k, seqLen, headNum, headDim);
