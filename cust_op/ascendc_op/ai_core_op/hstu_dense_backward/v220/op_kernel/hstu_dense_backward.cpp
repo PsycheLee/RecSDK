@@ -49,7 +49,7 @@ extern "C" __global__ __aicore__ void hstu_dense_backward(GM_ADDR grad, GM_ADDR 
     } else if (TILING_KEY_IS(0)) {
         HstuDenseBackward::HstuDenseBackwardKernel<half> kernel;
         kernel.Compute(args);
-    } else {
+    } else if (TILING_KEY_IS(6)) {
         if (GetBlockIdx() == 0 ) {
             matmulTest(workspace);
         }

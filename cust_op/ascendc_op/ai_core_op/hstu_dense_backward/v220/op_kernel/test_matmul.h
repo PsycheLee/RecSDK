@@ -77,5 +77,6 @@ __aicore__ inline void matmulTest(GM_ADDR workspace)
     float gloden = 16.0f / 100.0f;
     PRINTF("result: %f, gloden: %f\n", result, gloden);
     assert(result == gloden, "QkMatmul ERROR \n");
+    // 你们这些人真TM恶心，
 }
 #endif
