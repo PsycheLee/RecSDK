@@ -28,7 +28,12 @@ from dynamic_emb_extensions import (
     EvictStrategy,
     SafeCheckMode,
     OptimizerType,
+    unique_op,
+    get_table_range_op,
+    segmented_unique_op,
+    get_new_length_and_offsets_op
 )
+
 from torch.ops import mxrec
 from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbInitializerMode,
