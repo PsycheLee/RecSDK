@@ -340,7 +340,7 @@ public:
         }
     }
 
-    __aicore__ inline void Compute(int (&result)[2], int coreId)
+    __aicore__ inline void Compute(int (&result)[4], int coreId)
     {
         if (this->splitMode == STREAM_K) {
             SplitCoreStreamK(result, coreId);
@@ -434,7 +434,6 @@ private:
         return seqTaskNum;
     }
 
-    CausalMaskT maskType;
     uint32_t coreNum;
     int64_t blockLen;
     int64_t batchSize;
