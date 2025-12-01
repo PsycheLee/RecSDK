@@ -15,37 +15,31 @@
 # limitations under the License.
 # ==============================================================================
 
-import sysconfig
 import time
 
 import pytest
 import torch
-import torch_npu
 
-import dynamic_emb as demb
+import dynamic_emb_extensions as de
 
 
 def get_device_timestamp():
     """获取设备时间戳"""
-    return demb.mxrec.device_timestamp()
+    return de.device_timestamp()
 
 
 def test_device_timestamp_basic():
     """测试基本功能"""
     # 获取时间戳
     ts1 = get_device_timestamp()
-    assert ts1.dtype == torch.int64
-    assert ts1.numel() == 1
-    
+    assert isinstance(ts1, int)
     # 等待一小段时间
     time.sleep(0.01)
-    
     # 再次获取时间戳
     ts2 = get_device_timestamp()
-    
     # 验证时间戳递增
-    assert ts2.item() > ts1.item(), "时间戳应该递增"
-
+    assert ts2 > ts1, "时间戳应该递增"
+    
 
 def test_device_timestamp_multiple_calls():
     """测试多次调用的一致性"""
@@ -53,7 +47,7 @@ def test_device_timestamp_multiple_calls():
     timestamps = []
     for _ in range(10):
         ts = get_device_timestamp()
-        timestamps.append(ts.item())
+        timestamps.append(ts)
         time.sleep(0.001)  # 等待1ms
     
     # 验证所有时间戳都是递增的
