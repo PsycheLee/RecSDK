@@ -89,7 +89,6 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
         dynamic_emb_adam_with_pointer(
             grads,
             value_ptr,
-            table,
             value_type,
             state_dim,
             lr,
