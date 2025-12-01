@@ -2,7 +2,7 @@
 git config --global http.sslVerify false
 git clone https://github.com/NVIDIA/recsys-examples.git
 cd recsys-examples && git checkout 0626593
-#打补丁
+# 打补丁
 cp ../../GR_Base/GPU_GR.patch ./
 dos2unix  GPU_GR.patch  #   转为linux格式，打patch报错执行这个
 sed -i 's/[ \t]*$//' GPU_GR.patch
