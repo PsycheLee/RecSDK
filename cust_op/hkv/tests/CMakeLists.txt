@@ -42,3 +42,19 @@ target_link_libraries(test_aclnn_helper PRIVATE
   -lpthread
 )
 add_test(NAME test_aclnn_helper COMMAND test_aclnn_helper)
+
+# test_score_functor
+add_executable(test_score_functor
+  ${CMAKE_CURRENT_SOURCE_DIR}/test_score_functor/test_score_functor.cpp
+)
+target_link_libraries(test_score_functor PRIVATE
+  $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
+  $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
+  ascendc_kernels_${RUN_MODE}
+  hkv_includes
+  tiling_api
+  platform
+  opapi
+  nnopbase
+)
+add_test(NAME test_score_functor COMMAND test_score_functor)
