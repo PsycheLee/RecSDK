@@ -20,26 +20,42 @@ See the License for the specific language governing permissions and
 #include "matmul_f16_r0.h"
 #include "kernel_operator.h"
 
-constexpr int seqLen = 256;
+constexpr int seqLen = 64;
 constexpr int headNum = 16;
 constexpr int headDim = 16;
 
 using namespace AscendC;
-__aicore__ inline void InitWorkSpace(GlobalTensor<half>& workspaceGt, int seqLen, int headNum, int headDim)
+__aicore__ inline void InitWorkSpace(TQue<TPosition::VECIN, 1>& queue, GlobalTensor<half>& workspaceGt, int seqLen,
+                                     int headNum, int headDim)
 {
+    LocalTensor<half> copyInLt = queue.AllocTensor<half>();
     for (int i = 0; i < seqLen; i++) {
-        for (int j = 0; j < headNum; j++) {
+        for (int j = 1; j < headNum + 1; j++) {
             for (int k = 0; k < headDim; k++) {
                 int64_t offset = i * headNum * headDim + j * headDim + k;
-                float value = j / 100.0f;
-                workspaceGt.SetValue(offset, value);
+                float value = j;
+                copyInLt.SetValue(offset, value);
             }
         }
     }
-    DataCacheCleanAndInvalid<half, CacheLine::SINGLE_CACHE_LINE, DcciDst::CACHELINE_OUT>(workspaceGt[0]);
+    PipeBarrier<PIPE_ALL>();
+    DataCopy(workspaceGt, copyInLt, seqLen * headNum * headDim);
+    PipeBarrier<PIPE_ALL>();
+    queue.FreeTensor(copyInLt);
 }
 
-__aicore__ inline void matmulTest(GM_ADDR workspace)
+__aicore__ inline float GetValueFromQueue(TQue<TPosition::VECIN, 1>& queue, GlobalTensor<half>& workspaceGt, int offset)
+{
+    LocalTensor<half> copyInLt = queue.AllocTensor<half>();
+
+    PipeBarrier<PIPE_ALL>();
+    DataCopy(copyInLt, workspaceGt, 32);
+    PipeBarrier<PIPE_ALL>();
+    float value = copyInLt.GetValue(0);
+    return value;
+}
+
+__aicore__ inline void QkMatmulTest(GM_ADDR workspace)
 {
     GlobalTensor<half> q;
     GlobalTensor<half> k;
@@ -50,8 +66,12 @@ __aicore__ inline void matmulTest(GM_ADDR workspace)
                       seqLen * headNum * headDim);
     qkTemp.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(workspace) + 2 * seqLen * seqLen, seqLen * seqLen);
 
-    InitWorkSpace(q, seqLen, headNum, headDim);
-    InitWorkSpace(k, seqLen, headNum, headDim);
+    TPipe tPipe;
+    TQue<TPosition::VECIN, 1> queueVecScoreQK;
+    tPipe.InitBuffer(queueVecScoreQK, 1, 256 * 16 * sizeof(half));
+
+    InitWorkSpace(queueVecScoreQK, q, seqLen, headNum, headDim);
+    InitWorkSpace(queueVecScoreQK, k, seqLen, headNum, headDim);
 
     // Matmul
     using QK_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half, false>;
@@ -64,19 +84,19 @@ __aicore__ inline void matmulTest(GM_ADDR workspace)
     static constexpr auto staticQkTilingCfg =
         GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(mmStaticConfigQKOrGVFp16, MATMUL_L1_SIZE);
     matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T> qkMatmul;
-    TPipe tPipe;
+
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), qkMatmul, (TCubeTiling*)nullptr);
+    qkMatmul.SetTail(seqLen, seqLen, headDim);
     qkMatmul.SetTensorA(q);
     qkMatmul.SetTensorB(k, true);
     qkMatmul.template IterateAll<false>(qkTemp, 0, false, true);
     qkMatmul.WaitIterateAll();
     qkMatmul.End();
 
-    DataCacheCleanAndInvalid<half, CacheLine::SINGLE_CACHE_LINE, DcciDst::CACHELINE_OUT>(qkTemp);
-    float result = qkTemp[0].GetValue(0);
-    float gloden = 16.0f / 100.0f;
-    PRINTF("result: %f, gloden: %f\n", result, gloden);
+    DataCacheCleanAndInvalid<half, CacheLine::ENTIRE_DATA_CACHE, DcciDst::CACHELINE_OUT>(qkTemp);
+    float result = GetValueFromQueue(queueVecScoreQK, qkTemp, 0);
+    float gloden = 16.0f;
+    printf("QkMatmulTest result: %f, gloden: %f\n", result, gloden);
     assert(result == gloden, "QkMatmul ERROR \n");
-    // 你们这些人真TM恶心，
 }
 #endif
