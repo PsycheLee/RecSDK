@@ -19,10 +19,13 @@ set(CMAKE_CXX_FLAGS "-fabi-version=11 ${CMAKE_CXX_FLAGS}")
 set(PYTORCH_INSTALL_PATH ${python_site_packages_path}/torch)
 set(PYTORCH_NPU_INSTALL_PATH ${python_site_packages_path}/torch_npu)
 set(ASCEND_DRIVER_PATH /usr/local/Ascend/driver)
+set(ASCEND_TOOLKIT_PATH /usr/local/Ascend/ascend-toolkit/latest)
 
 link_directories(${PYTORCH_INSTALL_PATH}/lib)
 link_directories(${PYTORCH_NPU_INSTALL_PATH}/lib)
 link_directories(${ASCEND_DRIVER_PATH}/lib64/common)
+link_directories(${ASCEND_TOOLKIT_PATH}/lib64)
+link_directories(${ASCEND_TOOLKIT_PATH}/x86_64-linux/devlib/linux/x86_64)
 
 # 获取pytorch版本
 execute_process(
@@ -49,4 +52,5 @@ include_directories(${PYTORCH_NPU_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/distributed)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/api/include)
-include_directories(${ASCEND_DRIVER_PATH}/kernel/libc_sec/include) 
+include_directories(${ASCEND_DRIVER_PATH}/kernel/libc_sec/include)
+include_directories(/usr/local/Ascend/ascend-toolkit/latest/x86_64-linux/include)

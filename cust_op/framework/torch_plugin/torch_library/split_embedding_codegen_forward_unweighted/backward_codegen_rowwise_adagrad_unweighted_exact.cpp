@@ -140,15 +140,35 @@ public:
             rows_per_table);
             
         // 保存反向传播所需的变量
-        ctx->save_for_backward({
-            grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
-            weights_offsets, D_offsets, hash_size_cumsum, indices, offsets, lxu_cache_locations,
-            momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
-            grad_accumulate.value_or(tensor_list{}), 
-            grad_accumulate_offsets.value_or(at::Tensor()),
-            hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key,
-            table_grad_accumulate_offsets
-        });
+        torch::autograd::variable_list saved_tensors;
+        saved_tensors.push_back(placeholder_autograd_tensor);  // 替换grad_output为正确的参数名
+        saved_tensors.push_back(dev_weights);
+        saved_tensors.push_back(uvm_weights);
+        saved_tensors.push_back(lxu_cache_weights);
+        saved_tensors.push_back(weights_placements);
+        saved_tensors.push_back(weights_offsets);
+        saved_tensors.push_back(D_offsets);
+        saved_tensors.push_back(hash_size_cumsum);
+        saved_tensors.push_back(indices);
+        saved_tensors.push_back(offsets);
+        saved_tensors.push_back(lxu_cache_locations);
+        saved_tensors.push_back(momentum1_dev);
+        saved_tensors.push_back(momentum1_uvm);
+        saved_tensors.push_back(momentum1_placements);
+        saved_tensors.push_back(momentum1_offsets);
+        // 处理可选的grad_accumulate参数
+        auto grad_acc = grad_accumulate.value_or(tensor_list{});
+        for (const auto& tensor : grad_acc) {
+            saved_tensors.push_back(tensor);
+        }
+        saved_tensors.push_back(grad_accumulate_offsets.value_or(at::Tensor()));
+        saved_tensors.push_back(hash_indices);
+        saved_tensors.push_back(unique_ids);
+        saved_tensors.push_back(unique_offsets);
+        saved_tensors.push_back(unique_inverse);
+        saved_tensors.push_back(rows_per_table);  // 替换offset_per_key为正确的参数名
+        saved_tensors.push_back(table_grad_accumulate_offsets);
+        ctx->save_for_backward(saved_tensors);
         
         ctx->saved_data["max_D"] = max_D;
         ctx->saved_data["total_hash_size_bits"] = total_hash_size_bits;
