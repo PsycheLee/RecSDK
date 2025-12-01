@@ -59,9 +59,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         return ge::GRAPH_FAILED;
     }
 
-    int32_t elementsPerThread = xDim0 / (blockDim * actualThreadsPerBlock);
-    int32_t remainer = xDim0 % (blockDim * actualThreadsPerBlock);
-
     tiling.set_xDim0(xDim0);
     tiling.set_actualThreadsPerBlock(actualThreadsPerBlock);
 
