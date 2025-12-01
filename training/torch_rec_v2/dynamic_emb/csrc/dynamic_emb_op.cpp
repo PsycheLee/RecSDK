@@ -16,13 +16,60 @@
  */
 
 #include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
+#include <torch/extension.h>
 
+#include "torch_npu/csrc/core/npu/NPUStream.h"
+
+#include "aclrtlaunch_gather_dim0.h"
 #include "dynamic_variable_base.h"
+#include "acl_singleton.h"
 #include "utils.h"
 
 namespace py = pybind11;
-using namespace dyn_emb;
+namespace dyn_emb {
+constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
+constexpr int32_t MAX_ELEMENTS_PER_THREAD = 4;
+constexpr int32_t SMALL_DATA_THRESHOLD = 44 * MAX_THREADS_PER_BLOCK;
+constexpr int32_t ELEMENTS_PER_BLOCK = MAX_THREADS_PER_BLOCK * MAX_ELEMENTS_PER_THREAD;
 
+torch::Tensor gather_embedding(const torch::Tensor& inputs, const torch::Tensor& indices)
+{
+    auto acl_stream = c10_npu::getCurrentNPUStream().stream(true);
+    // data info
+    int32_t indicesLength = indices.size(0);
+    int32_t dataDim = inputs.size(1);
+    auto output = at::empty({indicesLength, dataDim}, inputs.options());
+    if (indicesLength == 0) {
+        return output;
+    }
+
+    int32_t inLength = inputs.numel();
+    int32_t outLength = indicesLength * dataDim;
+
+    auto inputs_contin = inputs.contiguous();
+    auto indices_contin = indices.contiguous();
+
+    float* input_data = inputs_contin.data_ptr<float>();
+    void* row_indices = indices_contin.data_ptr();
+
+    void* output_data = output.data_ptr();
+
+    // tiling info
+    bool isInt32 = indices.dtype() == torch::kInt32;
+    bool isSmall = (outLength <= SMALL_DATA_THRESHOLD);
+    int32_t totalBlocks = (outLength + ELEMENTS_PER_BLOCK - 1) / ELEMENTS_PER_BLOCK;
+    int32_t maxCores = AclSingleton::GetInstance().GetMaxCores();
+    int32_t coreNum = (totalBlocks < maxCores) ? totalBlocks : maxCores;
+
+    int32_t blocksPerCore = totalBlocks / coreNum;    // 每核基础块数
+    int32_t remainderBlocks = totalBlocks % coreNum;  // 余数块数
+
+    ACLRT_LAUNCH_KERNEL(gather_dim0)(coreNum, acl_stream, input_data, row_indices, output_data, inLength, dataDim,
+                                     indicesLength, outLength, totalBlocks, blocksPerCore, remainderBlocks, isInt32,
+                                     isSmall);
+    return output;
+}
 // PYTHON WARP
 void bind_dyn_emb_op(py::module &m)
 {
@@ -131,4 +178,7 @@ void bind_dyn_emb_op(py::module &m)
           .value("AdaGrad", dyn_emb::OptimizerType::AdaGrad)
           .value("RowWiseAdaGrad", dyn_emb::OptimizerType::RowWiseAdaGrad)
           .export_values();
+
+    m.def("gather_embedding", &gather_embedding, "gather_embedding", py::arg("inputs"), py::arg("indices"));
+}
 }
