@@ -19,11 +19,13 @@
 
 namespace py = pybind11;
 namespace dyn_emb {
-void bind_dyn_emb_op(py::module &m);
 
-PYBIND11_MODULE(dynamic_emb_extensions, m) {
-  m.doc() = "DYNAMICEMB"; // Optional
+void bind_dyn_emb_op(py::module& m);
 
-  bind_dyn_emb_op(m);
+PYBIND11_MODULE(dynamic_emb_extensions, m)
+{
+    m.doc() = "DYNAMICEMB";  // Optional
+
+    bind_dyn_emb_op(m);
 }
 }
