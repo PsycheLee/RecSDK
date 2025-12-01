@@ -397,6 +397,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtZeroR
     const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
     const int64_t clampedRowEnd = (rowEnd > lengthsSize) ? lengthsSize : rowEnd;
     const int64_t validMySize = (mySize < 0) ? 0 : mySize;
+    // Stage2 清零和 Stage3 统计必须按同一 (row,bucket) 范围分配给同一颗核，
+    // 否则不同核可能在同一 cache line 上交替写入把 Stage3 的计数覆盖回 0。
     for (int64_t bt = rowBegin + threadIdx; bt < clampedRowEnd; bt += blockDim) {
         for (int64_t bucket = 0; bucket < validMySize; ++bucket) {
             const int64_t slot = bucket * lengthsSize + bt;
@@ -505,7 +507,7 @@ constexpr bool STAGE2_ZERO_NEW_LENGTH_SIGCORE = false;
 constexpr bool STAGE3_COMPUTE_NEW_LENGTH_SIGCORE = false;
 constexpr bool STAGE4_COMPUTE_NEW_OFFSET_SIGCORE = false;
 constexpr bool STAGE5_COPY_OFFSET_SIGCORE = false;
-constexpr bool STAGE7_COMPUTE_NEW_INDICES_SIGCORE = true;
+constexpr bool STAGE7_COMPUTE_NEW_INDICES_SIGCORE = false;
 
 template <typename IndexT>
 __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
@@ -527,72 +529,35 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     ComputeWorkRange(args.newLengthsSize, coreId, coreNum, copyRange);
 
     // 1) 对 lengths 做前缀和得到 offsets
-    if (STAGE1_LENGTH_SUM_SIGCORE) {
-        if (isLeaderCore) {
-            AscendC::Simt::VF_CALL<SimtExclusiveScan<IndexT>>(
-            THREAD_CONFIG, args.lengths, args.offsets, sharedMemory, args.lengthsSize);
-        }
-    } else {
-        RunParallelExclusiveScan(args.lengths, args.offsets, args.blockSums, sharedMemory, args.lengthsSize);
-    }
+    RunParallelExclusiveScan(args.lengths, args.offsets, args.blockSums, sharedMemory, args.lengthsSize);
     AscendC::SyncAll();
 
     // 2) 清零 new_lengths 并按行区间统计 (bucket,row) 计数
-    if (STAGE2_ZERO_NEW_LENGTH_SIGCORE) {
-        if (isLeaderCore) {
-            AscendC::Simt::VF_CALL<SimtFillZeros<IndexT>>(THREAD_CONFIG, args.newLengths, args.newLengthsSize);
-        }
-    } else {
-        AscendC::Simt::VF_CALL<SimtZeroRowsBucketsRange<IndexT>>(
-            THREAD_CONFIG, args.newLengths, args.lengthsSize, args.mySize, rowRange.begin, rowRange.end);
-    }
+    AscendC::Simt::VF_CALL<SimtZeroRowsBucketsRange<IndexT>>(
+        THREAD_CONFIG, args.newLengths, args.lengthsSize, args.mySize, rowRange.begin, rowRange.end);
     AscendC::SyncAll();
 
     // 3) 遍历原始 indices，统计各 (bucket,row) 的元素个数
-    if (STAGE3_COMPUTE_NEW_LENGTH_SIGCORE) {
-        if (isLeaderCore) {
-            AscendC::Simt::VF_CALL<SimtComputeNewLengths<IndexT>>(
-                THREAD_CONFIG, args.blockSizes, args.offsets, args.indices,
-                args.newLengths, args.lengthsSize, args.batchSize, args.mySize);
-        }
-    } else {
-        AscendC::Simt::VF_CALL<SimtComputeNewLengthsRange<IndexT>>(
-            THREAD_CONFIG,
-            args.blockSizes,
-            args.offsets,
-            args.indices,
-            args.newLengths,
-            args.lengthsSize,
-            args.batchSize,
-            args.mySize,
-            rowRange.begin,
-            rowRange.end);
-    }
+    AscendC::Simt::VF_CALL<SimtComputeNewLengthsRange<IndexT>>(
+        THREAD_CONFIG,
+        args.blockSizes,
+        args.offsets,
+        args.indices,
+        args.newLengths,
+        args.lengthsSize,
+        args.batchSize,
+        args.mySize,
+        rowRange.begin,
+        rowRange.end);
     AscendC::SyncAll();
 
     // 4) 对 new_lengths 做前缀和，得到 bucket 化后的 offsets
-    if (STAGE4_COMPUTE_NEW_OFFSET_SIGCORE) {
-        if (isLeaderCore) {
-            AscendC::Simt::VF_CALL<SimtExclusiveScan<IndexT>>(
-                THREAD_CONFIG, args.newLengths, args.newOffsets, sharedMemory, args.newLengthsSize);
-        }
-    } else {
-        RunParallelExclusiveScan(args.newLengths, args.newOffsets, args.blockSums, sharedMemory, args.newLengthsSize);
-    }
+    RunParallelExclusiveScan(args.newLengths, args.newOffsets, args.blockSums, sharedMemory, args.newLengthsSize);
     AscendC::SyncAll();
 
     // 5) 将 new_offsets 复制到 writeOffsets，后续 scatter 时逐行自增
-    if (STAGE5_COPY_OFFSET_SIGCORE) {
-        if (isLeaderCore) {
-            AscendC::Simt::VF_CALL<SimtCopyArray<IndexT>>(
-                THREAD_CONFIG, args.newOffsets, args.writeOffsets, args.newLengthsSize);
-        }
-    } else {
-        if (copyRange.end > copyRange.begin) {
-            AscendC::Simt::VF_CALL<SimtCopyArrayRange<IndexT>>(
-                THREAD_CONFIG, args.newOffsets, args.writeOffsets, copyRange.begin, copyRange.end);
-        }
-    }
+    AscendC::Simt::VF_CALL<SimtCopyArrayRange<IndexT>>(
+        THREAD_CONFIG, args.newOffsets, args.writeOffsets, copyRange.begin, copyRange.end);
     AscendC::SyncAll();
 
     // 6) 对所有核计算完的 new_offsets 后的结果进行校验
@@ -604,35 +569,19 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     AscendC::SyncAll();
 
     // 7) 再次遍历 indices，按 bucket 顺序写出 new_indices
-    if (STAGE7_COMPUTE_NEW_INDICES_SIGCORE) {
-        if (isLeaderCore) {
-            AscendC::Simt::VF_CALL<SimtScatterNewIndices<IndexT>>(
-                THREAD_CONFIG,
-                args.blockSizes,
-                args.offsets,
-                args.indices,
-                args.writeOffsets,
-                args.newIndices,
-                args.lengthsSize,
-                args.batchSize,
-                args.mySize,
-                args.indicesSize);
-        }
-    } else {
-        AscendC::Simt::VF_CALL<SimtScatterNewIndicesRange<IndexT>>(
-            THREAD_CONFIG,
-            args.blockSizes,
-            args.offsets,
-            args.indices,
-            args.writeOffsets,
-            args.newIndices,
-            args.lengthsSize,
-            args.batchSize,
-            args.mySize,
-            args.indicesSize,
-            rowRange.begin,
-            rowRange.end);
-    }
+    AscendC::Simt::VF_CALL<SimtScatterNewIndicesRange<IndexT>>(
+        THREAD_CONFIG,
+        args.blockSizes,
+        args.offsets,
+        args.indices,
+        args.writeOffsets,
+        args.newIndices,
+        args.lengthsSize,
+        args.batchSize,
+        args.mySize,
+        args.indicesSize,
+        rowRange.begin,
+        rowRange.end);
 }
 
 } // namespace BlockBucketizeSimt
