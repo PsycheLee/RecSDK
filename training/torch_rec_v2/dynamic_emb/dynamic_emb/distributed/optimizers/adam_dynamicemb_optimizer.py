@@ -75,7 +75,6 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
         grads: torch.Tensor,
         value_ptr: torch.Tensor,  # pointers to embeddng + optimizer states
         value_type,
-        table: Optional[DynamicEmbTable] = None
     ) -> None:
         lr = self._opt_args.learning_rate
         beta1 = self._opt_args.beta1

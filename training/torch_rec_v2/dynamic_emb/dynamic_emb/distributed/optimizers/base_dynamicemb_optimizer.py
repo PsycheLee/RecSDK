@@ -99,7 +99,6 @@ class BaseDynamicEmbeddingOptimizerV2(abc.ABC):
         self,
         grads: torch.Tensor,
         value_ptr: torch.Tensor,  # pointers to embeddng + optimizer states
-        table: Optional[DynamicEmbTable] = None
     ) -> None:
         ...
 
