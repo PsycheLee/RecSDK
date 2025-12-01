@@ -187,7 +187,7 @@ diff --git a/examples/hstu/modules/hstu_processor.py b/examples/hstu/modules/hst
 new file mode 100644
 --- /dev/null	(date 1762410318201)
 +++ b/examples/hstu/modules/hstu_processor.py	(date 1762410318201)
-@@ -0,0 +1,394 @@
+@@ -0,0 +1,401 @@
 +# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 +# SPDX-License-Identifier: Apache-2.0
 +#
@@ -204,6 +204,7 @@ new file mode 100644
 +# limitations under the License.
 +import itertools
 +from typing import Dict, Optional, Union
++import os
 +
 +import torch
 +# from commons.utils.nvtx_op import output_nvtx_hook
