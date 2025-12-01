@@ -387,6 +387,8 @@ Tensor split_embedding_codegen_lookup_adagrad_function_pt2(
     std::optional<tensor_list> grad_accumulate;
     std::optional<at::Tensor> grad_accumulate_offsets;
     std::optional<at::Tensor> table_offsets;
+    std::optional<at::Tensor> rows_per_table;
+
 
     // unpacking from aux_tensor
     check_param_len(aux_tensor.size(), AUX_TENSOR_SIZE, "aux_tensor");
@@ -423,7 +425,7 @@ Tensor split_embedding_codegen_lookup_adagrad_function_pt2(
 
     return SplitLookupAdagrad::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
-        weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices,
+        weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, rows_per_table, total_hash_size_bits, indices,
         hash_indices, unique_ids, unique_offsets, unique_inverse, table_offsets,
         offsets, pooling_mode, indice_weights, feature_requires_grad,
         lxu_cache_locations, uvm_cache_stats, gradient_clipping, max_gradient, stochastic_rounding, is_experimental_tbe,
