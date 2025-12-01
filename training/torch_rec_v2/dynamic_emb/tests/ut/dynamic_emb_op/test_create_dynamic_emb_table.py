@@ -16,8 +16,9 @@
 # ==============================================================================
 
 import pytest
+import torch
 
-import dynamic_emb as demb
+import dynamic_emb_extensions as demb
 
 
 class DynamicEmbTableOptions:
@@ -267,7 +268,7 @@ def test_different_capacities(init_capacity, max_capacity):
 
 @pytest.mark.parametrize("io_by_cpu", [False])
 @pytest.mark.parametrize("max_hbm_for_vectors", [1*1024*1024*1024])
-def test_io_by_cpu_options(io_by_cpu):
+def test_io_by_cpu_options(io_by_cpu, max_hbm_for_vectors):
     """测试不同的IO模式"""
     table = demb.DynamicEmbTable(
         demb.DynamicEmbDataType.Int64,
