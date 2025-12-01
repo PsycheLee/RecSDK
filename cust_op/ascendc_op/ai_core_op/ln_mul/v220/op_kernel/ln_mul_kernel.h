@@ -91,13 +91,13 @@ namespace LnMulKernel {
             }
             for (uint32_t i = 0; i < currentLoopCount; ++i) {
                 CopyIn(i, perCoreComputeRows);
-                Compute(i, perCoreComputeRows);
+                Compute(perCoreComputeRows);
                 CopyOut(i, perCoreComputeRows);
             }
             // 处理剩余行
             if (currentRowLeft > 0) {
                 CopyIn(currentLoopCount, currentRowLeft);
-                Compute(currentLoopCount, currentRowLeft);
+                Compute(currentRowLeft);
                 CopyOut(currentLoopCount, currentRowLeft);
             }
         }
@@ -206,7 +206,7 @@ namespace LnMulKernel {
             inQueueGamma.EnQue(gammaLocal);
             inQueueBeta.EnQue(betaLocal);
         }
-        __aicore__ inline void Compute(uint32_t iterIdx, uint32_t rowCount)
+        __aicore__ inline void Compute(uint32_t rowCount)
         {
             AscendC::LocalTensor<float> inputXLocal = inQueueX.DeQue<float>();
             AscendC::LocalTensor<float> inputULocal = inQueueU.DeQue<float>();
