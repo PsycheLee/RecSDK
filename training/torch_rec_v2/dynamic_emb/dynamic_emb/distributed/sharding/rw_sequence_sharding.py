@@ -32,7 +32,29 @@ from torchrec.distributed.embedding_types import (
     BaseGroupedFeatureProcessor,
 )
 from torchrec.distributed.types import QuantizedCommCodecs, ShardingEnv
+from torchrec.distributed.embedding_lookup import (
+    GroupedEmbeddingsLookup as _GroupedEmbeddingsLookup,
+)
 
+class GroupedEmbeddingsLookup(_GroupedEmbeddingsLookup):
+    def _create_embedding_kernel(
+            self,
+            config: GroupedEmbeddingConfig,
+            pg: Optional[dist.ProcessGroup],
+            device: Optional[torch.device],
+    ) -> BaseEmbedding:
+        if config.compute_kernel is not EmbeddingComputeKernel.CUSTOMIZED_KERNEL:
+            """
+            fallback to base class
+            """
+            return super()._create_embedding_kernel(config=config, pg=pg, device=device)
+        else:
+            self._need_prefetch = True
+            return BatchedDynamicEmbedding(
+                config=config,
+                pg=pg,
+                device=device,
+            )
 
 class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
     """
@@ -91,4 +113,8 @@ class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
         fused_params: Optional[Dict[str, Any]] = None,
         feature_processor: Optional[BaseGroupedFeatureProcessor] = None,
     ) -> BaseEmbeddingLookup:
-        raise NotImplementedError
+        return GroupedEmbeddingsLookup(
+            grouped_configs=self._grouped_embedding_configs,
+            pg=self._pg,
+            device=device if device is not None else self._device,
+        )

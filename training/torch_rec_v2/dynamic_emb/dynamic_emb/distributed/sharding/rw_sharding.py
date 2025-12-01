@@ -23,9 +23,6 @@ from torch import distributed as dist
 
 from torchrec.distributed.embedding_kernel import BaseEmbedding
 from torchrec.distributed.dist_data import KJTAllToAll
-from torchrec.distributed.embedding_lookup import (
-    GroupedEmbeddingsLookup as _GroupedEmbeddingsLookup,
-)
 from torchrec.distributed.embedding_sharding import (
     BaseSparseFeaturesDist,
     EmbeddingShardingInfo,
