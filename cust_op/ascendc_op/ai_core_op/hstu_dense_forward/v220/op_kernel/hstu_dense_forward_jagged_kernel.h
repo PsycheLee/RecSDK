@@ -115,6 +115,7 @@ public:
     uint32_t headNum{0};
     uint32_t headDim{0};
     uint32_t headDimV{0};
+    uint32_t TaskNum{0};
     int32_t splitMode{DEFAULT_SPLIT};
 
     BlockMaskParams maskTaskInfo[COMPUTE_PIPE_NUM];
