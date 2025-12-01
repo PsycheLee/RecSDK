@@ -51,8 +51,7 @@ namespace optiling {
         auto perCoreComputeRows = ubCanUsed / perRowMemory;
 
         // 前n个核分配的数据
-        if (coreNum == 0)
-        {
+        if (coreNum == 0) {
             OPS_LOG_E("[ERROR]", "ai core num is zero.");
             return ge::GRAPH_FAILED;
         }
