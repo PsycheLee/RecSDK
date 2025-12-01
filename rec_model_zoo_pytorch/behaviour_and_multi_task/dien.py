@@ -98,7 +98,7 @@ class MyDIEN(DIEN):
 
 
 class DIENHandler(nn.Module):
-    def init(self, params, spec) -> None:
+    def __init__(self, params, spec) -> None:
         super().init()
             self.spec = spec
             self.params = params
