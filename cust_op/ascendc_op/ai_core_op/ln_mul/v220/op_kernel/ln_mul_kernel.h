@@ -287,7 +287,11 @@ namespace LnMulKernel {
         }
 
     private:
-        GM_ADDR inputXGm, inputUGm, gammGm, betaGm, outputGm;
+        GM_ADDR inputXGm;
+        GM_ADDR inputUGm;
+        GM_ADDR gammGm;
+        GM_ADDR betaGm;
+        GM_ADDR outputGm;
         AscendC::GlobalTensor<float> inputXGlobal;
         AscendC::GlobalTensor<float> inputUGlobal;
         AscendC::GlobalTensor<float> gammGlobal;
