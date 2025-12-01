@@ -16,8 +16,9 @@
 # ==============================================================================
 
 import pytest
+import torch
 
-import dynamic_emb as demb
+import dynamic_emb_extensions as demb
 
 
 class DynamicEmbTableOptions:
