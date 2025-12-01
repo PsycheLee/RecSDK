@@ -1,6 +1,6 @@
 # RecModelZoo(pytorch版本)
 
-该文档介绍如何在GPU进行RecsysGR模型的推理和打印profiling，统计性能。
+该文档介绍如何在GPU进行RecsysGR模型的推理和打印profiling，统计性能。该文件夹适用于单卡，无并行的场景。
 
 
 ## 主要依赖
