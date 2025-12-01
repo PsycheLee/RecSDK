@@ -65,11 +65,11 @@ __aicore__ inline void QkMatmulTest(GM_ADDR workspace)
     qkTemp.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(workspace) + 2 * tensorSize, tensorSize);
 
     TPipe tPipe;
-    TQue<TPosition::VECIN, 1> queueVecScoreQK;
-    tPipe.InitBuffer(queueVecScoreQK, 1, tensorSize* sizeof(half));
+    TQue<TPosition::VECIN, 1> queueTemp;
+    tPipe.InitBuffer(queueTemp, 1, tensorSize* sizeof(half));
 
-    InitWorkSpace(queueVecScoreQK, q, seqLen, headNum, headDim);
-    InitWorkSpace(queueVecScoreQK, k, seqLen, headNum, headDim);
+    InitWorkSpace(queueTemp, q, seqLen, headNum, headDim);
+    InitWorkSpace(queueTemp, k, seqLen, headNum, headDim);
     SyncAll();
 
     // Matmul
@@ -92,8 +92,7 @@ __aicore__ inline void QkMatmulTest(GM_ADDR workspace)
     qkMatmul.WaitIterateAll();
     qkMatmul.End();
 
-    DataCacheCleanAndInvalid<half, CacheLine::ENTIRE_DATA_CACHE, DcciDst::CACHELINE_OUT>(qkTemp);
-    float result = GetValueFromQueue(queueVecScoreQK, qkTemp, 0);
+    float result = GetValueFromQueue(queueTemp, qkTemp, 0);
     float gloden = 16.0f;
     printf("QkMatmulTest result: %f, gloden: %f\n", result, gloden);
     assert(result == gloden, "QkMatmul ERROR \n");
@@ -105,8 +104,64 @@ __aicore__ inline void QkMatmulTest(GM_ADDR workspace)
     qkMatmul.WaitIterateAll();
     qkMatmul.End();
 
-    DataCacheCleanAndInvalid<half, CacheLine::ENTIRE_DATA_CACHE, DcciDst::CACHELINE_OUT>(qkTemp);
-    result = GetValueFromQueue(queueVecScoreQK, qkTemp, 0);
+    result = GetValueFromQueue(queueTemp, qkTemp, 0);
+    gloden = 64.0f;
+    printf("QkMatmulTest result: %f, gloden: %f\n", result, gloden);
+    assert(result == gloden, "QkMatmul ERROR \n");
+}
+
+__aicore__ inline void QGradMatmulTest(GM_ADDR workspace)
+{
+    GlobalTensor<half> score;
+    GlobalTensor<half> k;
+    GlobalTensor<half> qGradTemp;
+
+    int64_t tensorSize = seqLen * headNum * headDim;
+    score.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(workspace), tensorSize);
+    k.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(workspace) + tensorSize, tensorSize);
+    qGradTemp.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(workspace) + 2 * tensorSize, tensorSize);
+
+    TPipe tPipe;
+    TQue<TPosition::VECIN, 1> queueTemp;
+    tPipe.InitBuffer(queueTemp, 1, tensorSize* sizeof(half));
+
+    InitWorkSpace(queueTemp, score, 1, seqLen, seqLen);
+    InitWorkSpace(queueTemp, k, seqLen, headNum, headDim);
+    SyncAll();
+
+    // Matmul
+    using QK_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half, false>;
+    using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half, true>;
+    using QK_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half, false>;
+    using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half>;
+    using QK_MM_CB_T =
+        matmul::MatmulCallBackFunc<nullptr, nullptr, CopyVGradB1<half, headNum, headDim>>;
+
+    static constexpr auto staticQGradTilingCfg =
+        GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(mmStaticConfigQGradFp16, MATMUL_L1_SIZE);
+    matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQGradTilingCfg, QK_MM_CB_T> qGradMatmul;
+
+    REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), qGradMatmul, (TCubeTiling*)nullptr);
+    qGradMatmul.SetTail(seqLen, headDim, seqLen);
+    qGradMatmul.SetTensorA(score);
+    qGradMatmul.SetTensorB(k);
+    qGradMatmul.template IterateAll<false>(qGradTemp, 0, false, true);
+    qGradMatmul.WaitIterateAll();
+    qGradMatmul.End();
+
+    float result = GetValueFromQueue(queueTemp, qGradTemp, 0);
+    float gloden = 16.0f;
+    printf("QkMatmulTest result: %f, gloden: %f\n", result, gloden);
+    assert(result == gloden, "QkMatmul ERROR \n");
+
+    qGradMatmul.SetTail(seqLen, headDim, seqLen);
+    qGradMatmul.SetTensorA(score);
+    qGradMatmul.SetTensorB(k[headDim]);
+    qGradMatmul.template IterateAll<false>(qGradTemp, 0, false, true);
+    qGradMatmul.WaitIterateAll();
+    qGradMatmul.End();
+
+    result = GetValueFromQueue(queueTemp, qGradTemp, 0);
     gloden = 64.0f;
     printf("QkMatmulTest result: %f, gloden: %f\n", result, gloden);
     assert(result == gloden, "QkMatmul ERROR \n");

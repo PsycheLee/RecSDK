@@ -92,40 +92,40 @@ __aicore__ inline void CopyQKB1(const LocalTensor<int8_t>& bMatrix, const __gm__
     DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
 };
 
-template <typename qType>
-__aicore__ inline void CopyQGradA1(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col,
-                                   int useM, int useK, const uint64_t tilingPtr, const uint64_t dataPtr)
-{
-    GlobalTensor<qType> globalGt;
-    globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useM * useK);
-    uint16_t alignedUseM = AlignUp(useM, ALIGN_16);
+// template <typename qType>
+// __aicore__ inline void CopyQGradA1(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col,
+//                                    int useM, int useK, const uint64_t tilingPtr, const uint64_t dataPtr)
+// {
+//     GlobalTensor<qType> globalGt;
+//     globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useM * useK);
+//     uint16_t alignedUseM = AlignUp(useM, ALIGN_16);
 
-    Nd2NzParams param{1, (uint16_t)useM, (uint16_t)useK, 0, (uint16_t)qGradShapeFp16Params.singleCoreM, alignedUseM, 1,
-                      0};
+//     Nd2NzParams param{1, (uint16_t)useM, (uint16_t)useK, 0, (uint16_t)qGradShapeFp16Params.singleCoreM, alignedUseM, 1,
+//                       0};
 
-    int64_t startIdx =
-        row * qGradShapeFp16Params.basicM * qGradShapeFp16Params.singleCoreM + col * qGradShapeFp16Params.basicK;
-    DataCopy(aMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
-};
+//     int64_t startIdx =
+//         row * qGradShapeFp16Params.basicM * qGradShapeFp16Params.singleCoreM + col * qGradShapeFp16Params.basicK;
+//     DataCopy(aMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
+// };
 
-template <typename qType>
-__aicore__ inline void CopyKGradA1(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col,
-                                   int useM, int useK, const uint64_t tilingPtr, const uint64_t dataPtr)
-{
-    GlobalTensor<qType> globalGt;
-    globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useK * useM);
+// template <typename qType>
+// __aicore__ inline void CopyKGradA1(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col,
+//                                    int useM, int useK, const uint64_t tilingPtr, const uint64_t dataPtr)
+// {
+//     GlobalTensor<qType> globalGt;
+//     globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useK * useM);
 
-    int64_t copyBlockLen = kGradShapeFp16Params.singleCoreM;
+//     int64_t copyBlockLen = kGradShapeFp16Params.singleCoreM;
 
-    uint16_t alignedUseK = AlignUp(useK, ALIGN_16);
+//     uint16_t alignedUseK = AlignUp(useK, ALIGN_16);
 
-    Nd2NzParams param{1, (uint16_t)useK, (uint16_t)useM, 0, (uint16_t)kGradShapeFp16Params.singleCoreM, alignedUseK, 1,
-                      0};
+//     Nd2NzParams param{1, (uint16_t)useK, (uint16_t)useM, 0, (uint16_t)kGradShapeFp16Params.singleCoreM, alignedUseK, 1,
+//                       0};
 
-    int64_t startIdx =
-        col * kGradShapeFp16Params.basicK * kGradShapeFp16Params.singleCoreM + row * kGradShapeFp16Params.basicM;
-    DataCopy(aMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
-};
+//     int64_t startIdx =
+//         col * kGradShapeFp16Params.basicK * kGradShapeFp16Params.singleCoreM + row * kGradShapeFp16Params.basicM;
+//     DataCopy(aMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
+// };
 
 template <typename qType, int64_t headNum, int64_t headDim>
 __aicore__ inline void CopyVGradB1(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row, int col,
