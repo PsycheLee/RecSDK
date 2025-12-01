@@ -21,28 +21,29 @@ See the License for the specific language governing permissions and
 namespace LnMulKernel {
     constexpr uint32_t DATA_ALIGN_BYTES = 32;
     constexpr uint32_t DATA_COPY_ALIGN_BYTES = 16;
-    struct LnMulTilingData {
-        uint32_t aLength;
-        uint32_t rLength;
-        uint32_t rLengthWithPadding;
-        float epsilon = 0;
-        uint32_t coreNum;             // 实际使用核数
-        uint32_t perCoreComputeRows;  // 每核每次处理的行数
-        uint32_t formerCoreRows;      // 前核分配的行数
-        uint32_t loopCountFormer;     // 前核完整迭代次数
-        uint32_t formerRowLeft;       // 前核剩余行数
-        uint32_t loopCountTail;       // 尾核完整迭代次数
-        uint32_t tailRowLeft;         // 尾核剩余行数
-        uint32_t baseCoreRows;        // 尾核分配的行数
-        uint32_t formerCoreNums;      // 分配到formerCoreRows数据的核数
+    struct Args {
+        GM_ADDR inputXGm;
+        GM_ADDR inputUGm;
+        GM_ADDR gammGm;
+        GM_ADDR betaGm;
+        GM_ADDR outputGm;
+
+        GM_ADDR workspace;
+        GM_ADDR tiling;
     };
 
     template <bool isReuseSource = false> class KernelLayernorm {
     public:
         __aicore__ inline KernelLayernorm() {}
-        __aicore__ inline void Init(GM_ADDR inputXGm, GM_ADDR inputUGm, GM_ADDR gammGm, GM_ADDR betaGm,
-                                    GM_ADDR outputGm, LnMulTilingData tilingData)
+        __aicore__ inline void Init(Args args)
         {
+            GET_TILING_DATA(tilingData, args.tiling);
+            inputXGm = args.inputXGm;
+            inputUGm = args.inputUGm;
+            gammGm = args.gammGm;
+            betaGm = args.betaGm;
+            outputGm = args.outputGm;
+
             this->epsilon = tilingData.epsilon;
             this->aLength = tilingData.aLength;
             this->rLength = tilingData.rLength;
@@ -286,6 +287,7 @@ namespace LnMulKernel {
         }
 
     private:
+        GM_ADDR inputXGm, inputUGm, gammGm, betaGm, outputGm;
         AscendC::GlobalTensor<float> inputXGlobal;
         AscendC::GlobalTensor<float> inputUGlobal;
         AscendC::GlobalTensor<float> gammGlobal;

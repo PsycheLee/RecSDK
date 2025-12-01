@@ -20,11 +20,10 @@ See the License for the specific language governing permissions and
 extern "C" __global__ __aicore__ void ln_mul(GM_ADDR inputXGm, GM_ADDR inputUGm, GM_ADDR gammaGm, GM_ADDR betaGm,
                                              GM_ADDR outputGm, GM_ADDR workspace, GM_ADDR tiling)
 {
-    GET_TILING_DATA(tilingData, tiling);
-    LnMulKernel::LnMulTilingData lnMulTiling = *reinterpret_cast<LnMulKernel::LnMulTilingData*>(&tilingData);
+    LnMulKernel::Args args{inputXGm, inputUGm, gammaGm, betaGm, outputGm, workspace, tiling};
     if (TILING_KEY_IS(1)) {
         LnMulKernel::KernelLayernorm<false> op;
-        op.Init(inputXGm, inputUGm, gammaGm, betaGm, outputGm, lnMulTiling);
+        op.Init(args);
         op.Process();
     }
 }
