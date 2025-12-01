@@ -113,16 +113,16 @@ namespace LnMulKernel {
             AscendC::LocalTensor<uint16_t> uint16Lt = lt.template ReinterpretCast<uint16_t>();
 
             if (alignLen != 0) {
-                DataCopy(uint16Lt, uint16Gt, alignLen/2);
+                DataCopy(uint16Lt, uint16Gt, alignLen / 2);
             }
 
             if (unAlignLen != 0) {
 #ifdef SUPPORT_V200
-                DataCopyPadGm2Local(uint16Lt[alignLen/2], uint16Gt[alignLen/2], unAlignLen/2);
+                DataCopyPadGm2Local(uint16Lt[alignLen / 2], uint16Gt[alignLen / 2], unAlignLen / 2);
 #else
                 const AscendC::DataCopyExtParams dataCopyExtParams{1, unAlignLen, 0, 0, 0};
                 const AscendC::DataCopyPadExtParams<uint16_t> dataCopyPadExtParams{false, 0, 0, 0};
-                DataCopyPad(uint16Lt[alignLen/2], uint16Gt[alignLen/2], dataCopyExtParams, dataCopyPadExtParams);
+                DataCopyPad(uint16Lt[alignLen / 2], uint16Gt[alignLen / 2], dataCopyExtParams, dataCopyPadExtParams);
 #endif
             }
         }
@@ -152,11 +152,11 @@ namespace LnMulKernel {
             }
             if (unAlignLen != 0) {
 #ifdef SUPPORT_V200
-                DataCopyPadLocal2Gm(uint16Gt[alignLen/2], uint16Lt[alignLen/2], unAlignLen/2);
+                DataCopyPadLocal2Gm(uint16Gt[alignLen / 2], uint16Lt[alignLen / 2], unAlignLen / 2);
 #else
                 const AscendC::DataCopyExtParams dataCopyExtParams{1, unAlignLen, 0, 0, 0};
                 const AscendC::DataCopyPadExtParams<uint16_t> dataCopyPadExtParams{false, 0, 0, 0};
-                DataCopyPad(uint16Gt[alignLen/2], uint16Lt[alignLen/2], dataCopyExtParams);
+                DataCopyPad(uint16Gt[alignLen / 2], uint16Lt[alignLen / 2], dataCopyExtParams);
 #endif
             }
         }
