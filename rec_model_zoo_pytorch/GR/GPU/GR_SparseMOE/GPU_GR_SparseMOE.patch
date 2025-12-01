@@ -59,7 +59,7 @@ diff --git a/examples/hstu/run_random_2k.sh b/examples/hstu/run_random_2k.sh
 +
 +export ENABLE_MATMUL_FP8=0
 +
-+export USE_FLOAT16=1
++export USE_FLOAT16=0
  
  # prof路径
  export PROF_SAVE_PATH="prof_result_2k"
