@@ -22,6 +22,7 @@
 #include "torch_npu/csrc/core/npu/NPUStream.h"
 
 #include "aclrtlaunch_gather_dim0.h"
+#include "aclrtlaunch_device_timestamp.h"
 #include "dynamic_variable_base.h"
 #include "acl_singleton.h"
 #include "utils.h"
@@ -70,6 +71,29 @@ torch::Tensor gather_embedding(const torch::Tensor& inputs, const torch::Tensor&
                                      isSmall);
     return output;
 }
+
+int64_t device_timestamp()
+{
+    // 获取当前流
+    auto acl_stream = c10_npu::getCurrentNPUStream().stream(true);
+
+    // 申请内存, d-device, h-host
+    int64_t *d_timestamp = nullptr;
+    int64_t h_timestamp = 0;
+    aclrtMalloc((void**)&d_timestamp, sizeof(int64_t), ACL_MEM_MALLOC_HUGE_FIRST);
+
+    // 调用算子，参数顺序：（blockDim, acl_stream, d_timestamp）
+    ACLRT_LAUNCH_KERNEL(device_timestamp)(1, acl_stream, d_timestamp);
+
+    // 将调用结果从设备内存复制到主机内存
+    aclrtMemcpy(&h_timestamp, sizeof(int64_t), d_timestamp, sizeof(int64_t), ACL_MEMCPY_DEVICE_TO_HOST);
+
+    // 等待流中的所有操作完成
+    aclrtSynchronizeStream(acl_stream);
+    aclrtFree(d_timestamp);
+    return h_timestamp;
+}
+
 // PYTHON WARP
 void bind_dyn_emb_op(py::module &m)
 {
@@ -180,5 +204,6 @@ void bind_dyn_emb_op(py::module &m)
           .export_values();
 
     m.def("gather_embedding", &gather_embedding, "gather_embedding", py::arg("inputs"), py::arg("indices"));
+    m.def("device_timestamp", &device_timestamp, "device_timestamp");
 }
 }
