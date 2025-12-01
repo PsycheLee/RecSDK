@@ -1,6 +1,6 @@
 # RecModelZoo(pytorch版本)
 
-该文档介绍如何在GPU进行GR - MOE模型的推理适用于(7B/30B等大参数GR)。
+该文档介绍如何在GPU进行GR - MOE模型的推理适用于(7B/30B等大参数GR)。，支持MOE，多卡并行。
 
 
 ## 主要依赖
