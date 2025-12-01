@@ -19,7 +19,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from deepctr_torch.models.dien import *
-from deep_ctr.layers import DNN, AttentionSequencePoolingLayer
+from deepctr_torch.layers import DNN, AttentionSequencePoolingLayer
 
 
 class MyGRU(nn.Module):
