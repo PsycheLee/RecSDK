@@ -105,11 +105,10 @@ private:
     }
 };
 
-template <typename oType>
+template <typename oType, CausalMaskT maskType>
 class BlockTaskAssign {
 public:
-    __aicore__ inline BlockTaskAssign(CausalMaskT maskType,
-                                      uint32_t coreNum,
+    __aicore__ inline BlockTaskAssign(uint32_t coreNum,
                                       int64_t blockLen,
                                       int64_t batchSize,
                                       int64_t headNum,
@@ -120,7 +119,6 @@ public:
                                       GlobalTensor<oType>& numTargetGt,
                                       int splitMode)
     {
-        this->maskType = maskType;
         this->coreNum = coreNum;
         this->blockLen = blockLen;
         this->batchSize = batchSize;
@@ -158,13 +156,13 @@ public:
         uint eSeqBlkId = 0;
 
         for (auto batchId = 0; batchId < batchSize && batchId * headNum <= eSeqBlkId; batchId++) {
-            int64_t seqlenQ = seqOffsetsQGt.GetValue(batchId + 1) - seqOffsetsQGt.GetValue(batchId);
-            int64_t numBlkQ = CeilDiv(seqlenQ, blockLen);
-            int64_t seqlenK = seqOffsetsKGt.GetValue(batchId + 1) - seqOffsetsKGt.GetValue(batchId);
-            int64_t numBlkK = CeilDiv(seqlenK, blockLen);
+            int64_t seqLenQ = seqOffsetsQGt.GetValue(batchId + 1) - seqOffsetsQGt.GetValue(batchId);
+            int64_t numBlkQ = CeilDiv(seqLenQ, blockLen);
+            int64_t seqLenK = seqOffsetsKGt.GetValue(batchId + 1) - seqOffsetsKGt.GetValue(batchId);
+            int64_t numBlkK = CeilDiv(seqLenK, blockLen);
             int64_t numCtx = numContextGt.GetValue(batchId);
             int64_t numTg = numTargetGt.GetValue(batchId);
-            int64_t DeltaQK = seqlenK - seqlenQ;
+            int64_t DeltaQK = seqLenK - seqLenQ;
             bool isDeltaQK = DeltaQK % this->blockLen != 0;
 
             uint32_t seqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
@@ -187,13 +185,13 @@ public:
          // 计算总任务量
         uint32_t totalTaskNum = 0;
         for (auto batchId = 0; batchId < batchSize; batchId++) {
-            int64_t seqlenQ = seqOffsetsQGt.GetValue(batchId + 1) - seqOffsetsQGt.GetValue(batchId);
-            int64_t numBlkQ = CeilDiv(seqlenQ, blockLen);
-            int64_t seqlenK = seqOffsetsKGt.GetValue(batchId + 1) - seqOffsetsKGt.GetValue(batchId);
-            int64_t numBlkK = CeilDiv(seqlenK, blockLen);
+            int64_t seqLenQ = seqOffsetsQGt.GetValue(batchId + 1) - seqOffsetsQGt.GetValue(batchId);
+            int64_t numBlkQ = CeilDiv(seqLenQ, blockLen);
+            int64_t seqLenK = seqOffsetsKGt.GetValue(batchId + 1) - seqOffsetsKGt.GetValue(batchId);
+            int64_t numBlkK = CeilDiv(seqLenK, blockLen);
             int64_t numCtx = numContextGt.GetValue(batchId);
             int64_t numTg = numTargetGt.GetValue(batchId);
-            int64_t DeltaQK = seqlenK - seqlenQ;
+            int64_t DeltaQK = seqLenK - seqLenQ;
             bool isDeltaQK = DeltaQK % this->blockLen != 0;
 
             uint32_t seqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
@@ -223,17 +221,17 @@ public:
         
         result[1] = processedBlocks;
 
-        uint sSeqBlkId = 0;
-        uint eSeqBlkId = 0;
+        uint32_t sSeqBlkId = 0;
+        uint32_t eSeqBlkId = 0;
 
         for (auto batchId = 0; batchId < batchSize && batchId * headNum <= eSeqBlkId; batchId++) {
-            int64_t seqlenQ = seqOffsetsQGt.GetValue(batchId + 1) - seqOffsetsQGt.GetValue(batchId);
-            int64_t numBlkQ = CeilDiv(seqlenQ, blockLen);
-            int64_t seqlenK = seqOffsetsKGt.GetValue(batchId + 1) - seqOffsetsKGt.GetValue(batchId);
-            int64_t numBlkK = CeilDiv(seqlenK, blockLen);
+            int64_t seqLenQ = seqOffsetsQGt.GetValue(batchId + 1) - seqOffsetsQGt.GetValue(batchId);
+            int64_t numBlkQ = CeilDiv(seqLenQ, blockLen);
+            int64_t seqLenK = seqOffsetsKGt.GetValue(batchId + 1) - seqOffsetsKGt.GetValue(batchId);
+            int64_t numBlkK = CeilDiv(seqLenK, blockLen);
             int64_t numCtx = numContextGt.GetValue(batchId);
             int64_t numTg = numTargetGt.GetValue(batchId);
-            int64_t DeltaQK = seqlenK - seqlenQ;
+            int64_t DeltaQK = seqLenK - seqLenQ;
             bool isDeltaQK = DeltaQK % this->blockLen != 0;
 
             uint32_t seqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
