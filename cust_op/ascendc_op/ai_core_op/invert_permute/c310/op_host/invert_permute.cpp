@@ -38,7 +38,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int32_t coreNum = ascendPlatform.GetCoreNumAiv();
 
     uint32_t actualThreadsPerBlock;
-    int32_t blockDim;   
+    int32_t blockDim;
     if (xDim0 <= SMALL_DATA_LENGTH) {
         blockDim = 1;
     } else {

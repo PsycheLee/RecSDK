@@ -13,6 +13,9 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
+#ifndef Invert_Permute_H
+#define Invert_Permute_H
+
 #include "kernel_operator.h"
 
 namespace InvertPermute {

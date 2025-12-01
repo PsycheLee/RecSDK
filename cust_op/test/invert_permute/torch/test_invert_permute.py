@@ -34,10 +34,12 @@ def set_seed(seed):
 
 set_seed(10000)
 
+
 def generate_data(length, dtype):
     tensor = torch.arange(0, length).to(dtype)
     shuffled_tensor = tensor[torch.randperm(tensor.size(0))]
     return shuffled_tensor
+
 
 def get_result(permute, device):
     if "cpu" in device:
@@ -61,6 +63,7 @@ def test_invert_permute(length, device, dtype):
     result_npu = get_result(permute, device)
     assert np.array_equal(result_cpu, result_npu)
 
+
 @pytest.mark.parametrize("length", [i for i in range(1031, 16385, 256)])
 @pytest.mark.parametrize("device", ["npu:0"])
 @pytest.mark.parametrize("dtype", [torch.int32, torch.int64])
@@ -69,6 +72,7 @@ def test_invert_permute(length, device, dtype):
     result_cpu = get_result(permute, "cpu")
     result_npu = get_result(permute, device)
     assert np.array_equal(result_cpu, result_npu)
+
 
 @pytest.mark.parametrize("length", [i for i in range(16964, 1048577, 8192)])
 @pytest.mark.parametrize("device", ["npu:0"])

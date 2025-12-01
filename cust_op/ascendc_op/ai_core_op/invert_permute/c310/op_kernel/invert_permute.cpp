@@ -34,16 +34,5 @@ extern "C" __global__ __aicore__ void invert_permute(GM_ADDR x, GM_ADDR y, GM_AD
         __gm__ int32_t* src = (__gm__ int32_t*)x;
         AscendC::Simt::VF_CALL<InvertPermute::SimtCompute<int32_t>>(
                 AscendC::Simt::Dim3{actualThreadsPerBlock, 1, 1}, dst, src, totalLength, actualThreadsPerBlock);
-
     }
 }
-
-
-
-
-
-
-
-
-
-

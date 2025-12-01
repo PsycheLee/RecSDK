@@ -19,7 +19,7 @@ using namespace at;
 
 
 constexpr int EXPECTED_DIM_1D = 1;
-constexpr int MAXINUM_LENGTH =2147483647;
+constexpr int MAXINUM_LENGTH = 2147483647;
 
 // 为NPU设备注册实现
 at::Tensor invert_permute_impl_npu(const at::Tensor& x)
