@@ -297,14 +297,17 @@ __aicore__ inline void RunParallelExclusiveScan(
     ASCENDC_ASSERT(length <= int32Limit, "RunParallelExclusiveScan only supports length within int32 range");
     const bool isInt32Type = std::is_same<IndexT, int32_t>::value;
     const int64_t smallThreshold = isInt32Type ? SMALL_DATA_THRESHOLD_INT32 : SMALL_DATA_THRESHOLD_INT64;
-    const bool isSmall = (length <= smallThreshold);
-    const int64_t perBlockCapacity = isSmall
-        ? static_cast<int64_t>(BLOCK_THREADS)
-        : static_cast<int64_t>(BLOCK_THREADS) * ELEMENTS_PER_THREAD;
-
     const int32_t totalLength = static_cast<int32_t>(length);
-    const int32_t totalBlocks =
-        static_cast<int32_t>((length + perBlockCapacity - 1) / perBlockCapacity);
+    const bool isSmall = (length <= smallThreshold);
+    const int64_t perBlockCapacitySmall = static_cast<int64_t>(BLOCK_THREADS);
+    const int64_t perBlockCapacityLarge = static_cast<int64_t>(BLOCK_THREADS) * ELEMENTS_PER_THREAD;
+
+    const int32_t totalBlocksSmall =
+        static_cast<int32_t>((length + perBlockCapacitySmall - 1) / perBlockCapacitySmall);
+    const int32_t totalBlocksLarge =
+        static_cast<int32_t>((length + perBlockCapacityLarge - 1) / perBlockCapacityLarge);
+
+    int32_t totalBlocks = isSmall ? totalBlocksSmall : totalBlocksLarge;
     if (totalBlocks <= 0) {
         if (AscendC::GetBlockIdx() == 0) {
             output[0] = static_cast<IndexT>(0);
@@ -326,6 +329,16 @@ __aicore__ inline void RunParallelExclusiveScan(
                 THREAD_CONFIG, output, blockSums, totalLength);
         }
         return;
+    }
+
+    if (isSmall) {
+        totalBlocks = totalBlocksLarge;
+        if (totalBlocks <= 0) {
+            if (AscendC::GetBlockIdx() == 0) {
+                output[0] = static_cast<IndexT>(0);
+            }
+            return;
+        }
     }
 
     const int32_t blocksPerCore = totalBlocks / coreNum;
