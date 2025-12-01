@@ -16,8 +16,6 @@
 import sys
 import os
 
-from examples.rec_model_zoo_pytorch.utils.handler import get_opts
-
 root_path = os.path.abspath(__file__)
 root_path = os.path.sep.join(root_path.split(os.path.sep)[:-2])
 sys.path.append(root_path)

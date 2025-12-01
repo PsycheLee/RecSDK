@@ -100,40 +100,40 @@ class MyDIEN(DIEN):
 class DIENHandler(nn.Module):
     def __init__(self, params, spec) -> None:
         super().__init__()
-            self.spec = spec
-            self.params = params
-            self.feature_columns = []
-            cur_mode = params.mode
-            if cur_mode == 'eval':
-                cur_mode = 'val'
-            elif 'test' in cur_mode:
-                cur_mode = 'test'
-            else:
-                cur_mode = 'test'
-            for key in self.spec['one_hot_fields']:
-                feat = SparseFeat(key, vocabulary_size=self.spec['vocab_length'][key] + 1,
-                    embedding_dim=params.embedding_size)
-                self.feature_columns.append(feat)
-            for key in self.spec['multi_hot_fields']:
-                if MULTIHOT_MAP.get(key, None):
-                    feat = SparseFeat(f'hist_{MULTIHOT_MAP[key]}', vocabulary_size=spec['vocab_length'][key] + 1,
-                    embedding_dim=params.embedding_size)
-                else:
-                    feat = SparseFeat(f'hist_{key}', vocabulary_size=spec['vocab_length'][key] + 1,
-                    embedding_dim=params.embedding_size)
-                feat = VarLenSparseFeat(feat, maxlen=spec[f'{cur_mode}_max_length'][key], length_name='seq_length')
-                self.feature_columns.append(feat)
-            for key in self.spec['special_fields']:
-                feat = SparseFeat(key, vocabulary_size=self.spec['vocab_length'][key] + 1,
+        self.spec = spec
+        self.params = params
+        self.feature_columns = []
+        cur_mode = params.mode
+        if cur_mode == 'eval':
+            cur_mode = 'val'
+        elif 'test' in cur_mode:
+            cur_mode = 'test'
+        else:
+            cur_mode = 'test'
+        for key in self.spec['one_hot_fields']:
+            feat = SparseFeat(key, vocabulary_size=self.spec['vocab_length'][key] + 1,
                 embedding_dim=params.embedding_size)
-                feat = VarLenSparseFeat(feat, maxlen=spec[f'{cur_mode}_max_length'][key], length_name='seq_length')
-                self.feature_columns.append(feat)
-            self.emb_weights = {}
-            self.model = MyDIEN(dnn_feature_columns=self.feature_columns,
-                                history_feature_list=['206', '207', '216'],
-                                dnn_hidden_units=params.dnn_hidden_size,
-                                att_hidden_units=params.att_hidden_size,
-                                device=params.device)
+            self.feature_columns.append(feat)
+        for key in self.spec['multi_hot_fields']:
+            if MULTIHOT_MAP.get(key, None):
+                feat = SparseFeat(f'hist_{MULTIHOT_MAP[key]}', vocabulary_size=spec['vocab_length'][key] + 1,
+                embedding_dim=params.embedding_size)
+            else:
+                feat = SparseFeat(f'hist_{key}', vocabulary_size=spec['vocab_length'][key] + 1,
+                embedding_dim=params.embedding_size)
+            feat = VarLenSparseFeat(feat, maxlen=spec[f'{cur_mode}_max_length'][key], length_name='seq_length')
+            self.feature_columns.append(feat)
+        for key in self.spec['special_fields']:
+            feat = SparseFeat(key, vocabulary_size=self.spec['vocab_length'][key] + 1,
+            embedding_dim=params.embedding_size)
+            feat = VarLenSparseFeat(feat, maxlen=spec[f'{cur_mode}_max_length'][key], length_name='seq_length')
+            self.feature_columns.append(feat)
+        self.emb_weights = {}
+        self.model = MyDIEN(dnn_feature_columns=self.feature_columns,
+                            history_feature_list=['206', '207', '216'],
+                            dnn_hidden_units=params.dnn_hidden_size,
+                            att_hidden_units=params.att_hidden_size,
+                            device=params.device)
 
     def forward(self, features, mode='train'):
         embeddings = []
@@ -173,7 +173,7 @@ class DIENHandler(nn.Module):
         return ctr_loss
 
 
-if name == "main":
+if __name__ == "main":
     params = get_params()
     params.update(
         edict(
