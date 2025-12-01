@@ -150,7 +150,7 @@ if __name__ == "__main__":
         )
     )
     params = get_opts(sys.argv, params)
-    params.deep_layers= [val * 2 for val in params.deeps_layers]
+    params.deep_layers= [val * 2 for val in params.deep_layers]
     params.predict_layers= [val * 2 for val in params.predict_layers]
     params.embedding_size = [8, 16, 32, 64, 128]
     logger.info(params)
