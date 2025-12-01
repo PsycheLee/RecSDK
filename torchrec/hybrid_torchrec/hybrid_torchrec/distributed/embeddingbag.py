@@ -40,7 +40,6 @@ from torchrec.distributed.embedding_types import (
     ShardedEmbeddingModule,
 )
 from torchrec.distributed.embeddingbag import (
-    replace_placement_with_meta_device,
     create_sharding_infos_by_sharding,
     EmbeddingBagCollectionContext,
     EmbeddingBagCollectionAwaitable,
