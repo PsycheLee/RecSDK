@@ -203,7 +203,7 @@ class KeyValueTable(
         find_pointers(self.table, batch, keys, pointers, founds)
 
         self.optimizer.fused_update_with_pointer(
-            grads.to(self.value_type()), pointers, self._de_emb_dtype, self.table
+            grads.to(self.value_type()), pointers, self._de_emb_dtype
         )
 
         if return_missing:

@@ -69,7 +69,7 @@ class MockOptimizer(BaseDynamicEmbeddingOptimizerV2):
     def fused_update(self, grads, values):
         self.fused_update_called = True
 
-    def fused_update_with_pointer(self, grads, pointers, dtype, table):
+    def fused_update_with_pointer(self, grads, pointers, dtype):
         # 简单的mock实现，用于验证调用
         self.fused_update_with_pointer_called = True
         # 我们可以在这里添加更多的验证逻辑，比如检查grads的形状和dtype等
