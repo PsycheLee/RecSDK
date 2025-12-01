@@ -298,7 +298,7 @@ class TestHstuDeltaqkDemo:
                                 target_group_size=0)
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale)
 
-    # qk_dim != v_dim
+    # qk_dim != v_dim1
     @pytest.mark.parametrize("batch_size", [4, 32, 128, 1024])
     @pytest.mark.parametrize("head_num_q, head_num_k", [
         (4, 2),
