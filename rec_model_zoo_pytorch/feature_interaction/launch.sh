@@ -2,7 +2,7 @@
 DEVICE_ID=0
 DEVICE=npu # cpu/npu/cuda
 PREPROCESSED_DATASET= #xxx/criteo 数据集路径
-MODELS=("dlrm")
+MODELS=("autoint")
 MODE=train # train/eval/infer
 OPEN_PROFILING=true 
 export JOB_ID=10085
