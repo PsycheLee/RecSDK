@@ -1000,7 +1000,7 @@ diff --git a/examples/hstu/run_random_2k.sh b/examples/hstu/run_random_2k.sh
  #batchsize 可选值 1 2 4
  export BATCH_SIZE=1
  
-+export USE_FLOAT16=1
++export USE_FLOAT16=0
 +
  # 精度验证模式
  export PERCISE_VALIDATE=0
