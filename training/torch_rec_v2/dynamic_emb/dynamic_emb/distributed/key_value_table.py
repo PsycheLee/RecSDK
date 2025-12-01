@@ -31,7 +31,6 @@ from dynamic_emb.distributes.dynamicemb_config import (
     dyn_emb_to_torch,
     torch_to_dyn_emb,
 )
-from dynamic_emb.distributes.initializers.dynamicemb_initializers import BaseDynamicEmbInitializer
 from dynamic_emb.distributes.optimizers.base_dynamicemb_optimizer import BaseDynamicEmbeddingOptimizerV2
 from dynamic_emb.distributes.types import Cache, Storage
 from dynamic_emb.distributes.dynamicemb_extensions import (

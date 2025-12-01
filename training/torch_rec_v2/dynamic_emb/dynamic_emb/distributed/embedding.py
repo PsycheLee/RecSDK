@@ -20,6 +20,7 @@ from itertools import accumulate
 from typing import Dict, List, Optional
 
 import torch
+import torch_npu
 from torch.autograd.profiler import record_function
 from torchrec.distributed.embedding import (
     EmbeddingCollectionContext,
@@ -43,13 +44,16 @@ from torchrec.distributed.types import (
     QuantizedCommCodecs,
     ShardingEnv,
 )
-from torchrec.modules.embedding_modules import EmbeddingCollection
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 from torchrec.distributed.sharding.sequence_sharding import SequenceShardingContext
 
 from dynamic_emb.distributed.dynamicemb_config import DynamicEmbKernel
 from dynamic_emb.distributed.sharding.rw_sharding import RwSequenceDynamicEmbeddingSharding
-from dynamic_emb.distributed.dynamicemb_extensions import dedup_input_indices
+from dynamic_emb.distributed.dynamicemb_extensions import (
+    dedup_input_indices,
+    UniqueOp,
+)
+
 
 class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
     supported_compute_kernels: List[str] = [
@@ -67,6 +71,48 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                     ):
                         config.fused_params["use_index_dedup"] = False
             self._lookups.append(sharding.create_lookup())
+
+    def _create_hash_size_info(
+            self,
+            feature_names: List[str],
+            ctx: Optional[EmbeddingCollectionContext] = None,
+    ) -> None:
+        super()._create_hash_size_info(feature_names)
+        if self._use_index_dedup:
+            reserve_keys = torch.tensor(2, dtype=torch.int64, device=self._device)
+            reserve_vals = torch.tensor(2, dtype=torch.uint64, device=self._device)
+            counter = torch.tensor(1, dtype=torch.uint64, device=self._device)
+            self._unique_op = UniqueOp(reserve_keys, reserve_vals, counter, 2)
+
+        for i, sharding in enumerate(self._sharding_type_to_sharding.values()):
+            nonfuse_table_feature_offsets: List[int] = []
+            for table in sharding.embedding_tables():
+                nonfuse_table_feature_offsets.append(table.num_features())
+
+            nonfuse_table_feature_offsets_cumsum: List[int] = [0] + list(
+                accumulate(nonfuse_table_feature_offsets)
+            )
+
+            # Register buffers for this shard
+            self.register_buffer(
+                f"_nonfuse_table_feature_offsets_host_{i}",
+                torch.tensor(
+                    nonfuse_table_feature_offsets_cumsum,
+                    device="cpu",
+                    dtype=torch.int64,
+                ),
+                persistent=False,
+            )
+
+            self.register_buffer(
+                f"_nonfuse_table_feature_offsets_device_{i}",
+                torch.tensor(
+                    nonfuse_table_feature_offsets_cumsum,
+                    device=self._device,
+                    dtype=torch.int64,
+                ),
+                persistent=False,
+            )
 
     def _dedup_indices(
             self,
@@ -100,22 +146,22 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                 else:
                     indices_input = indices
                 reverse_idx = torch.empty_like(
-                    indices, dtype=torch.uint64, device=self._device
+                    indices, dtype=torch.int64, device=self._device
                 )
                 unique_idx_list = [
                     torch.empty_like(indices, dtype=torch.int64, device=self._device)
                     for i in range(table_num)
                 ]
-                h_unique_nums = torch.empty(table_num, dtype=torch.uint64, device="cpu")
+                h_unique_nums = torch.empty(table_num, dtype=torch.int64, device="cpu")
                 d_unique_nums = torch.empty(
-                    table_num, dtype=torch.uint64, device=self._device
+                    table_num, dtype=torch.int64, device=self._device
                 )
 
                 h_unique_offsets = torch.empty(
-                    table_num + 1, dtype=torch.uint64, device="cpu"
+                    table_num + 1, dtype=torch.int64, device="cpu"
                 )
                 d_unique_offsets = torch.zeros(
-                    table_num + 1, dtype=torch.uint64, device=self._device
+                    table_num + 1, dtype=torch.int64, device=self._device
                 )
 
                 new_offsets = torch.empty_like(offsets, device=self._device)
@@ -135,7 +181,6 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                     unique_idx_list,
                     new_offsets,
                     new_lengths,
-                    self._device_num_sms,
                     self._unique_op,
                 )
                 unique_num = h_unique_offsets[-1].item()
