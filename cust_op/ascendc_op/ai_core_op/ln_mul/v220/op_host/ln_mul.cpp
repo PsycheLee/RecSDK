@@ -17,6 +17,7 @@ See the License for the specific language governing permissions and
 
 #include "register/op_def_registry.h"
 #include "tiling/platform/platform_ascendc.h"
+#include "ops_log.h"
 
 namespace optiling {
     constexpr int RESERVER_UB_SIZE = 40 * 1024;
@@ -41,7 +42,8 @@ namespace optiling {
         const gert::Shape shape = x1_shape->GetStorageShape();
         auto aLength = shape[0];  // A
         auto rLength = shape[1];  // R
-        auto rLengthWithPadding = ((rLength * sizeof(float) + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE / sizeof(float);  // rLengthWithPadding 32位对齐
+        auto rLengthWithPadding = ((rLength * sizeof(float) + BLOCK_SIZE - 1) / BLOCK_SIZE)
+                                  * BLOCK_SIZE / sizeof(float);  // rLengthWithPadding 32位对齐
 
         // 计算一行结果需要的字节数
         auto perRowMemory = (rLengthWithPadding * 6 + 4) * sizeof(float);
@@ -49,6 +51,10 @@ namespace optiling {
         auto perCoreComputeRows = ubCanUsed / perRowMemory;
 
         // 前n个核分配的数据
+        if (coreNum == 0){
+            OPS_LOG_E("[ERROR]", "ai core num is zero.");
+            return ge::GRAPH_FAILED;
+        }
         uint32_t baseCoreRows = aLength / coreNum;    // 均分到每个核的数据行数
         uint32_t formerCoreNums = aLength % coreNum;  // 剩余的数据行数，并将剩余的行数均分到前面的核
         uint32_t formerCoreRows = baseCoreRows + 1;

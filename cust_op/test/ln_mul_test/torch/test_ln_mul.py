@@ -73,7 +73,6 @@ def test_ln_mul(dtype, a, r):
     rtol = 1e-3 if dtype == torch.float16 else 1e-4
     atol = 1e-4 if dtype == torch.float32 else 1e-3
     np.testing.assert_allclose(y_op, y_golden, rtol=rtol, atol=atol)
-    print(f"[PASS] a={a} r={r} dtype={dtype}")
 
 
 # 5. 直接运行脚本也可

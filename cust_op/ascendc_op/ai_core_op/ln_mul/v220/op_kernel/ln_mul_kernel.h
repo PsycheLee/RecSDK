@@ -136,7 +136,8 @@ namespace LnMulKernel {
         }
 
         template <typename T>
-        __aicore__ inline void CpLocal2Gm(const AscendC::GlobalTensor<T>& gt, const AscendC::LocalTensor<T>& lt, int64_t len)
+        __aicore__ inline void CpLocal2Gm(const AscendC::GlobalTensor<T>& gt, const AscendC::LocalTensor<T>& lt,
+                                          int64_t len)
         {
             uint32_t alignLen = len * sizeof(T) / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES;
             uint32_t unAlignLen = len * sizeof(T) - alignLen;
@@ -159,7 +160,8 @@ namespace LnMulKernel {
             }
         }
 
-        __aicore__ inline void DataCopyPadLocal2Gm(const AscendC::GlobalTensor<uint16_t>& gt, const AscendC::LocalTensor<uint16_t>& lt, int64_t len)
+        __aicore__ inline void DataCopyPadLocal2Gm(const AscendC::GlobalTensor<uint16_t>& gt,
+                                                   const AscendC::LocalTensor<uint16_t>& lt, int64_t len)
         {
             AscendC::SetAtomicAdd<uint16_t>();
             uint64_t mask0 = (1uL << 16) - (1uL << len);
@@ -183,12 +185,16 @@ namespace LnMulKernel {
             AscendC::LocalTensor<float> betaLocal = inQueueBeta.AllocTensor<float>();
 
             if (rLength == rLengthWithPadding) {
-                CpGm2Local(inputXLocal, inputXGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
-                CpGm2Local(inputULocal, inputUGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength], copyLen);
+                CpGm2Local(inputXLocal, inputXGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength],
+                           copyLen);
+                CpGm2Local(inputULocal, inputUGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength],
+                           copyLen);
             } else {
                 for (int i = 0; i < rowCount; ++i) {
-                    CpGm2Local(inputXLocal[i * rLengthWithPadding], inputXGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength + i * rLength], rLength);
-                    CpGm2Local(inputULocal[i * rLengthWithPadding], inputUGlobal[startRow * rLength + iterIdx * perCoreComputeRows * rLength + i * rLength], rLength);
+                    CpGm2Local(inputXLocal[i * rLengthWithPadding],
+                               inputXGlobal[(startRow + iterIdx * perCoreComputeRows + i) * rLength], rLength);
+                    CpGm2Local(inputULocal[i * rLengthWithPadding],
+                               inputUGlobal[(startRow + iterIdx * perCoreComputeRows + i) * rLength], rLength);
                 }
             }
             CpGm2Local(gammaLocal, gammGlobal, rLength);

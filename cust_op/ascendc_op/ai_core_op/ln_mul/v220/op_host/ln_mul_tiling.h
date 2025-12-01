@@ -39,18 +39,4 @@ namespace optiling {
     REGISTER_TILING_DATA_CLASS(LnMul, LnMulTilingData)
 }
 
-
-void ComputeTiling(const uint32_t aLength, const uint32_t rLength, optiling::LnMulTilingData& tiling)
-{
-    ge::Shape geShape({ aLength, rLength });
-
-    uint32_t maxTmpSize = 0;
-    uint32_t minTmpSize = 0;
-    bool isSrcInnerPad = true;
-    bool isReuseSource = false;
-    AscendC::GetReduceSumMaxMinTmpSize(geShape, ge::DataType::DT_FLOAT, AscendC::ReducePattern::AR, isSrcInnerPad,
-                                       isReuseSource, maxTmpSize, minTmpSize);
-    // tiling.set_sharedTmpBufferSize(minTmpSize);
-}
-
 #endif  // MXREC_LAYERNORM_MUL_TILING_H
