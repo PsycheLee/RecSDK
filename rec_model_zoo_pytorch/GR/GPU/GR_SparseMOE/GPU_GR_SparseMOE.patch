@@ -28,7 +28,7 @@ diff --git a/examples/hstu/modules/utils.py b/examples/hstu/modules/utils.py
 +        sequence_embeddings = sequence_embeddings /10   # float16容易溢出，这里打个补丁缩放
 +        sequence_embeddings = sequence_embeddings / torch.linalg.norm(
 +            sequence_embeddings, ord=2, dim=-1, keepdim=True
-+        ).clamp(min=1e-6) * 100
++        ).clamp(min=1e-6) * 10
 +    else:
 +        sequence_embeddings = sequence_embeddings / torch.linalg.norm(
 +            sequence_embeddings, ord=2, dim=-1, keepdim=True
@@ -59,7 +59,7 @@ diff --git a/examples/hstu/run_random_2k.sh b/examples/hstu/run_random_2k.sh
 +
 +export ENABLE_MATMUL_FP8=0
 +
-+export USE_FLOAT16=0
++export USE_FLOAT16=1
  
  # prof路径
  export PROF_SAVE_PATH="prof_result_2k"
