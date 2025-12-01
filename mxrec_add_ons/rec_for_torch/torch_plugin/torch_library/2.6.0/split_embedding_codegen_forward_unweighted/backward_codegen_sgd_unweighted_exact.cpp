@@ -453,6 +453,7 @@ Tensor split_embedding_codegen_lookup_sgd_function_pt2(
     double eps = 0;
     bool is_dynamic = false;
     bool use_optimize = true;  // true表示直接更新，不做梯度累积
+
     return SplitLookupSGD::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, total_hash_size_bits, indices, hash_indices,
@@ -566,13 +567,13 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
                            TORCH_FN(fbgemm_npu_lookups::split_embedding_backward_codegen_sgd_unweighted_exact_npu)));
 }
 
-//// dispatch for FBGEMM 1.2.0 interface to NPU op
-//TORCH_LIBRARY_FRAGMENT(fbgemm, m)
-//{
-//    m.impl("split_embedding_codegen_lookup_sgd_function_pt2",
-//           torch::dispatch(c10::DispatchKey::Autograd,
-//                           TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_sgd_function_pt2)));
-//    m.impl("split_embedding_codegen_lookup_sgd_function_pt2",
-//           torch::dispatch(c10::DispatchKey::PrivateUse1,
-//                           TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_sgd_function_pt2)));
-//}
+// dispatch for FBGEMM 1.2.0 interface to NPU op
+TORCH_LIBRARY_FRAGMENT(fbgemm, m)
+{
+    m.impl("split_embedding_codegen_lookup_sgd_function_pt2",
+           torch::dispatch(c10::DispatchKey::Autograd,
+                           TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_sgd_function_pt2)));
+    m.impl("split_embedding_codegen_lookup_sgd_function_pt2",
+           torch::dispatch(c10::DispatchKey::PrivateUse1,
+                           TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_sgd_function_pt2)));
+}
