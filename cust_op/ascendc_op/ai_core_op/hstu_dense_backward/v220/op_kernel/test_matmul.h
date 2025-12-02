@@ -182,7 +182,8 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
 
     const AddrArgs addrArgs = {gradAddr, qAddr, kAddr, vAddr, qGradAddr, kGradAddr, vGradAddr, workspaceAddr};
     const BaseShapeArgs baseShape = {1, headNum, headDim, seqLen};
-    MmMgmtFp16R0Jagged<half, blockHeightQ, blockHeightK, headNum, headDim> mgmt(&addrArgs, &baseShape);
+    MmMgmtFp16R0Jagged<half, blockHeightQ, blockHeightK, headNum, headDim> mgmt;
+    mgmt.Init(&addrArgs, &baseShape);
 
     int64_t blockSize = blockHeightQ * blockHeightK;
     int64_t tensorSize = seqLen * headNum * headDim;

@@ -32,15 +32,14 @@ namespace HstuDenseBackward {
 template <typename qType, int64_t blockHeightQ, int64_t blockHeightK, int64_t headNum, int64_t headDim>
 class MmMgmtFp16R0Jagged {
 public:
-    __aicore__ inline MmMgmtFp16R0Jagged(const AddrArgs* addrArgs, const BaseShapeArgs* baseShape) {
-        this->addrArgs_ = addrArgs;
-        this->baseShape_ = baseShape;
-        this->Init();
+    __aicore__ inline MmMgmtFp16R0Jagged() {
+
     }
 
-    __aicore__ inline void Init()
+    __aicore__ inline void Init(const AddrArgs* addrArgs, const BaseShapeArgs* baseShape)
     {
-
+        this->addrArgs_ = addrArgs;
+        this->baseShape_ = baseShape;
         GM_ADDR workspace = addrArgs_->workspace;
         GM_ADDR curAICWorkspace;
 
