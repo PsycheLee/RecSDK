@@ -405,7 +405,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtFillZ
 }
 
 template <typename IndexT>
-__aicore__ inline void SimtZeroRowsBucketsRange(
+__aicore__ inline void SimdZeroRowsBucketsRange(
     __gm__ IndexT* data, int64_t totalSize, const AscendC::LocalTensor<IndexT>& zeroTile, int64_t tileElems)
 {
     if (totalSize <= 0 || tileElems <= 0) {
@@ -454,45 +454,10 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCopyA
     if (end <= start) {
         return;
     }
+    const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
     const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
-    if (threadIdx != 0) {
-        return;
-    }
-    const int64_t copyLength = end - start;
-    if (copyLength <= 0) {
-        return;
-    }
-    AscendC::TPipe pipe;
-    AscendC::TBuf<AscendC::TPosition::VECCALC> copyBufHolder;
-    pipe.InitBuffer(copyBufHolder, SIMD_TILE_BYTES);
-    AscendC::LocalTensor<IndexT> localTile = copyBufHolder.Get<IndexT>();
-    const int64_t tileElems = SIMD_TILE_BYTES / static_cast<int64_t>(sizeof(IndexT));
-    AscendC::GlobalTensor<IndexT> dstTensor;
-    dstTensor.SetGlobalBuffer(dst + start, copyLength);
-    AscendC::GlobalTensor<IndexT> srcTensor;
-    // The const_cast is safe because the source buffer is never modified.
-    srcTensor.SetGlobalBuffer(const_cast<__gm__ IndexT*>(src + start), copyLength);
-    const DataCopyPadExtParams<IndexT> padExtParams{false, 0, 0, 0};
-    int64_t remaining = copyLength;
-    while (remaining > 0) {
-        const int64_t chunkElems = (remaining > tileElems) ? tileElems : remaining;
-        const int64_t alignedElems = GetAlignedSimdLength<IndexT>(chunkElems);
-        if (alignedElems > 0) {
-            DataCopy(localTile, srcTensor, alignedElems);
-            DataCopy(dstTensor, localTile, alignedElems);
-        }
-        if (chunkElems > alignedElems) {
-            const int64_t tailElems = chunkElems - alignedElems;
-            const uint32_t tailBytes = GetTailCopyBytes<IndexT>(tailElems);
-            if (tailBytes > 0) {
-                const DataCopyExtParams copyParams{1, tailBytes, 0, 0, 0};
-                DataCopyPad(localTile[alignedElems], srcTensor[alignedElems], copyParams, padExtParams);
-                DataCopyPad(dstTensor[alignedElems], localTile[alignedElems], copyParams);
-            }
-        }
-        srcTensor = srcTensor[chunkElems];
-        dstTensor = dstTensor[chunkElems];
-        remaining -= chunkElems;
+    for (int64_t idx = start + threadIdx; idx < end; idx += blockDim) {
+        dst[idx] = src[idx];
     }
 }
 
@@ -613,7 +578,7 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     AscendC::SyncAll();
 
     // 2) 清零 new_lengths
-    SimtZeroRowsBucketsRange<IndexT>(
+    SimdZeroRowsBucketsRange<IndexT>(
         THREAD_CONFIG, args.newLengths, args.newLengthsSize, zeroTile, zeroTileElems);
     AscendC::SyncAll();
 
