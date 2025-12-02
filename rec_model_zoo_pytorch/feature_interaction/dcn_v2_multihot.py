@@ -58,8 +58,8 @@ class DCNV2MultiHot(nn.Module):
             total_dims += dim
             idx += 1
             feat_table = nn.Embedding.from_pretrained(
-                torch.normal(mean=0, std=0.1, size=(num_embeddings, dim))
-            ).to(params.device)
+                torch.normal(mean=0, std=0.1, size=(num_embeddings, dim), device=params.device)
+            )
             self.feature_embedding.append(feat_table)
         
         self.deep_layers = []

@@ -24,6 +24,7 @@ from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
 from openpyxl.styles.differential import DifferentialStyle
 from openpyxl.utils import get_column_letter
 from openpyxl.formatting.rule import Rule
+from utils.logger import logger
 
 
 def calculate_errors(
@@ -116,7 +117,7 @@ def extract_data_by_type(item: Any) -> Tuple[List[torch.Tensor], List[str]]:
             tensors.extend(sub_tensors)
             non_numerics.extend(sub_non_numerics)
     elif isinstance(item, dict):
-        for key, value in sorted(item.items()):  # 排序以保证确定性
+        for _, value in sorted(item.items()):  # 排序以保证确定性
             sub_tensors, sub_non_numerics = extract_data_by_type(value)
             tensors.extend(sub_tensors)
             non_numerics.extend(sub_non_numerics)
@@ -299,7 +300,8 @@ def style_excel_sheet(
         first_cell = f"{col_letter}2"
 
         text_checks = [
-            f'ISNUMBER(SEARCH("{key}", {first_cell}))' for key in keywords_to_check
+            f'ISNUMBER(SEARCH("{key}", {first_cell}))' 
+            for key in keywords_to_check
         ]
         formula = f'=OR(AND(ISNUMBER({first_cell}), {first_cell}>{threshold}), {", ".join(text_checks)})'
 
@@ -334,8 +336,8 @@ def style_excel_sheet(
             try:
                 if len(str(cell.value)) > max_length:
                     max_length = len(str(cell.value))
-            except:
-                pass
+            except Exception as e:
+                logger.info(e)
         adjusted_width = min(max(max_length + 2, 12), 60)
         worksheet.column_dimensions[column_letter].width = adjusted_width
     worksheet.freeze_panes = "A2"
@@ -354,7 +356,7 @@ def compare_captured_data(
     并将详细的比较结果保存到格式化的Excel文件中。
     """
     if not isinstance(data1, dict) or not isinstance(data2, dict):
-        print("错误：一个或两个输入文件不包含预期的字典数据。")
+        logger.info("错误：一个或两个输入文件不包含预期的字典数据。")
         return
 
     # 2. 准备节点键列表 (逻辑不变)
@@ -372,7 +374,7 @@ def compare_captured_data(
 
     # 3. 遍历节点进行比较
     for node_name in all_node_keys:
-        print(f"正在比较节点: {node_name}")
+        logger.info(f"正在比较节点: {node_name}")
         node_data1 = data1.get(node_name)
         node_data2 = data2.get(node_name)
         result_row = {"Node Name": node_name}
@@ -420,10 +422,10 @@ def compare_captured_data(
 
     # 4. 保存到Excel
     if not comparison_results:
-        print("没有可比较的数据。")
+        logger.info("没有可比较的数据。")
         return
     if print_result:
-        print(f"\ncomparison_results: \n{comparison_results}")
+        logger.info(f"\ncomparison_results: \n{comparison_results}")
     df = pd.DataFrame(comparison_results)
 
     cols_order = ["Node Name", "Node Type", "Comparison_Status"]
@@ -440,9 +442,9 @@ def compare_captured_data(
                 rel_error_threshold=rel_error_threshold,
                 abs_error_threshold=abs_error_threshold,
             )
-        print(f"比较结果已成功保存到 '{output_excel_path}'")
+        logger.info(f"比较结果已成功保存到 '{output_excel_path}'")
     except Exception as e:
-        print(f"保存Excel文件时发生错误：{e}")
+        logger.info(f"保存Excel文件时发生错误：{e}")
 
 
 # --- 主程序入口 ---
@@ -454,7 +456,7 @@ if __name__ == "__main__":
     excel_output_file = f"./{model_name}_l20_a5.xlsx"
     gpu_data = torch.load(gpu_infer_output_file, map_location="cpu", weights_only=False)
     npu_data = torch.load(npu_infer_output_file, map_location="cpu", weights_only=False)
-    print(
+    logger.info(
         f"成功从 '{os.path.basename(gpu_infer_output_file)}' 和 '{os.path.basename(npu_infer_output_file)}' 加载数据。"
     )
     compare_captured_data(
