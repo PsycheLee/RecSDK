@@ -39,6 +39,7 @@ constexpr int64_t LOCAL_TENSOR_COUNT = 2; // 输入输出各占一份
 constexpr int64_t DATA_BYTE_FP32 = 4;
 constexpr int64_t DATA_BYTE_FP16 = 2;
 constexpr int64_t DATA_BYTE_BF16 = 2;
+constexpr int64_t DATA_BYTE_INT64 = 8;
 
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
@@ -80,8 +81,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         dataBytes = DATA_BYTE_FP16;
     } else if (inputDataType == ge::DataType::DT_BF16) {
         dataBytes = DATA_BYTE_BF16;
+    } else if (inputDataType == ge::DataType::DT_INT64) {
+        dataBytes = DATA_BYTE_INT64;
     } else {
-        OPS_LOG_E("", "invalid datatype, only support float/fp16/bf16\n");
+        OPS_LOG_E("", "invalid datatype, only support float/fp16/bf16/int64\n");
         return ge::GRAPH_FAILED;
     }
     int64_t blockLen = (ubSize - RESERVER_UB_SIZE) / LOCAL_TENSOR_COUNT / dataBytes;

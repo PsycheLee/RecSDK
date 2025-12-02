@@ -37,6 +37,7 @@ _PRECISION_ERROR_RANGE = {
     torch.float32: 1e-4,
     torch.float16: 1e-3,
     torch.bfloat16: 5e-3,
+    torch.int64: 1e-4,
 }
 INPUT_DATA_TYPE = _PRECISION_ERROR_RANGE.keys()
 SEQ_LEN_DATA_TYPE = [torch.int64, torch.int32]
