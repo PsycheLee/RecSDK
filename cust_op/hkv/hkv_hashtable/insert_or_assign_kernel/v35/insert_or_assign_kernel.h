@@ -39,7 +39,7 @@ template <typename K = uint64_t, typename V = float, typename S = uint64_t, int 
 __simt_vf__ __aicore__
 LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
     GM_ADDR buckets_addr_gm, GM_ADDR buckets_size_addr_gm, uint64_t buckets_num,
-    uint32_t bucket_capacity, uint32_t dim, GM_ADDR keys_addr_gm,
+    size_t bucket_max_size, size_t dim, GM_ADDR keys_addr_gm,
     GM_ADDR values_addr_gm, GM_ADDR scores_gm, S cur_score, uint64_t n, uint64_t thread_all,
     uint64_t global_epoch, uint32_t block_index) {
   if (buckets_addr_gm == nullptr) {
@@ -77,9 +77,9 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
     // 2. 计算key的hash值 && 定位key
     const K hashed_key = Murmur3HashDevice(key);
     uint64_t global_idx =
-        static_cast<uint64_t>(hashed_key % (buckets_num * bucket_capacity));
-    uint32_t key_pos = global_idx % bucket_capacity;
-    uint64_t bkt_idx = global_idx / bucket_capacity;
+        static_cast<uint64_t>(hashed_key % (buckets_num * bucket_max_size));
+    uint64_t key_pos = global_idx % bucket_max_size;
+    uint64_t bkt_idx = global_idx / bucket_max_size;
 
     __gm__ int32_t* bucket_size = buckets_size + bkt_idx;
     __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
@@ -88,9 +88,9 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
     __gm__ S* bucket_scores = bucket->scores_;
 
     // 3. 遍历桶，找key
-    uint32_t target_pos = INVALID_KEY_POS;
-    for (uint32_t offset = 0; offset < bucket_capacity; offset++) {
-      uint32_t current_pos = (key_pos + offset) % bucket_capacity;
+    size_t target_pos = INVALID_KEY_POS;
+    for (size_t offset = 0; offset < bucket_max_size; offset++) {
+      size_t current_pos = (key_pos + offset) % bucket_max_size;
       auto current_key_ptr = bucket_keys + current_pos;
       auto current_key = *current_key_ptr;
       // 3.1 找到key
@@ -120,9 +120,9 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
     // 4. 开始准入淘汰
     if (target_pos == INVALID_KEY_POS) {
       S min_score = MAX_SCORE;
-      uint32_t min_pos = target_pos;
+      size_t min_pos = target_pos;
       // 4.1 遍历桶，找最小值
-      for (uint32_t current_pos = 0; current_pos < bucket_capacity;
+      for (size_t current_pos = 0; current_pos < bucket_max_size;
            current_pos++) {
         auto current_score = bucket_scores[current_pos];
         if (current_score < min_score && bucket_keys[current_pos] != LOCKED_KEY) {
@@ -152,9 +152,9 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
 
     // 5. 抢占成功，写入value
     if (target_pos != INVALID_KEY_POS) {
-      uint32_t bucket_value_start = target_pos * dim;
-      uint32_t value_start = kv_idx * dim;
-      for (uint32_t i = 0; i < dim; i++) {
+      size_t bucket_value_start = target_pos * dim;
+      size_t value_start = kv_idx * dim;
+      for (size_t i = 0; i < dim; i++) {
         bucket_values[bucket_value_start + i] = values[value_start + i];
       }
 
