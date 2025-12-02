@@ -61,7 +61,9 @@ TEST(test_find_or_insert, basic_function) {
 
   Table table;
   table.init(options);
-  EXPECT_EQ(table.size(), 0);
+  aclrtStream stream = nullptr;
+  ASSERT_EQ(aclrtCreateStream(&stream), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(stream), 0);
 
   // 3. 数据准备
   // 3.1 host数据
@@ -82,8 +84,6 @@ TEST(test_find_or_insert, basic_function) {
                         key_num * sizeof(bool), ACL_MEM_MALLOC_HUGE_FIRST),
             ACL_ERROR_NONE);
 
-  aclrtStream stream = nullptr;
-  ASSERT_EQ(aclrtCreateStream(&stream), ACL_ERROR_NONE);
 
   // 4. 插值
   // 4.1 生产连续值
