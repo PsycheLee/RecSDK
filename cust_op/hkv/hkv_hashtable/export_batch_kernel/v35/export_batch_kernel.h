@@ -62,7 +62,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
   for (; tid < search_length; tid += total_thread_num) {
     
     if (threadIdx.x == 0) {
-        *block_acc = 0;
+        block_acc[0] = 0;
     }
     AscendC::Simt::ThreadBarrier();
     // __syncthreads();
@@ -95,15 +95,15 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
     // __syncthreads();
 
     if (threadIdx.x == 0) {
-        *global_acc = AscendC::Simt::AtomicAdd(d_dump_counter, static_cast<size_t>(*block_acc));
+        global_acc[0] = AscendC::Simt::AtomicAdd(d_dump_counter, static_cast<size_t>(block_acc[0]));
     }
     AscendC::Simt::ThreadBarrier();
     // __syncthreads();
 
-    if (threadIdx.x < *block_acc) {
+    if (threadIdx.x < block_acc[0]) {
         __ubuf__ const KVM<K, V, S>& tuple{block_tuples[threadIdx.x]};
 
-        const size_t j{*global_acc + threadIdx.x};
+        const size_t j{global_acc[0] + threadIdx.x};
         d_key[j] = tuple.key;
         for (int i{0}; i < dim; ++i) {
         d_val[j * dim + i] = tuple.value[i];

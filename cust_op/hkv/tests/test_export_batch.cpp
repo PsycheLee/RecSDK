@@ -130,7 +130,7 @@ TEST(test_export_batch, test_export) {
             ACL_ERROR_NONE);
   ASSERT_EQ(aclrtMemset(device_export_count, sizeof(size_t), 0,
                         sizeof(size_t)), ACL_ERROR_NONE);
-  table.export_batch(key_num, 0, device_export_keys, device_export_values,
+  table.export_batch(key_num, 0, device_export_count, device_export_keys, device_export_values,
                      device_export_scores, stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_export_keys), ACL_ERROR_NONE);
