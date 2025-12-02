@@ -117,13 +117,20 @@ TEST(test_export_batch, test_export) {
   ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_export_scores),
                         key_num * each_score_size, ACL_MEM_MALLOC_HUGE_FIRST),
             ACL_ERROR_NONE);
+  ASSERT_EQ(aclrtMemset(device_export_keys, key_num * each_key_size, 0,
+                        key_num * each_key_size),
+            ACL_ERROR_NONE);
+  ASSERT_EQ(aclrtMemset(device_export_values, key_num * each_value_size * dim, 0,
+                        key_num * each_value_size * dim), ACL_ERROR_NONE);
+  ASSERT_EQ(aclrtMemset(device_export_scores, key_num * each_score_size, 0,
+                        key_num * each_score_size), ACL_ERROR_NONE);
   size_t* device_export_count = nullptr;
   ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_export_count),
                         sizeof(size_t), ACL_MEM_MALLOC_HUGE_FIRST),
             ACL_ERROR_NONE);
   ASSERT_EQ(aclrtMemset(device_export_count, sizeof(size_t), 0,
                         sizeof(size_t)), ACL_ERROR_NONE);
-  table.export_batch(key_num, device_export_keys, device_export_values,
+  table.export_batch(key_num, 0, device_export_keys, device_export_values,
                      device_export_scores, stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_export_keys), ACL_ERROR_NONE);
