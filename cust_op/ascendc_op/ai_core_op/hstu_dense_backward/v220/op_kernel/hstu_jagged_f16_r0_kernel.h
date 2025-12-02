@@ -22,35 +22,38 @@ See the License for the specific language governing permissions and
 #include "matmul_mgmt_j_f16_r0.h"
 
 using HstuDenseBackward::BlockMaskParams;
+using HstuDenseBackward::BlockMaskGenerator;
+
+
 namespace HstuDenseBackward {
 
-template <typename oType>
-__aicore__ inline int64_t GetBatchSizeFromJaggedOffset(GlobalTensor<oType>& seqOffsetData, int32_t seqOffsetLens)
-{
-    if (seqOffsetLens <= 0) {
-        return 0;
-    }
+// template <typename oType>
+// __aicore__ inline int64_t GetBatchSizeFromJaggedOffset(GlobalTensor<oType>& seqOffsetData, int32_t seqOffsetLens)
+// {
+//     if (seqOffsetLens <= 0) {
+//         return 0;
+//     }
 
-    // 二分法找出有效batch
-    int64_t maxValue = seqOffsetData.GetValue(seqOffsetLens - 1);
-    int64_t left = 0;
-    int64_t right = seqOffsetLens - 1;
-    int64_t firstMaxIdx = seqOffsetLens - 1;
-    while (left <= right) {
-        int64_t mid = left + (right - left) / 2;  // 二分法除以2找到剩余中间位置
-        if (seqOffsetData.GetValue(mid) == maxValue) {
-            firstMaxIdx = mid;
-            right = mid - 1;
-        } else if (seqOffsetData.GetValue(mid) < maxValue) {
-            left = mid + 1;
-        }
-    }
+//     // 二分法找出有效batch
+//     int64_t maxValue = seqOffsetData.GetValue(seqOffsetLens - 1);
+//     int64_t left = 0;
+//     int64_t right = seqOffsetLens - 1;
+//     int64_t firstMaxIdx = seqOffsetLens - 1;
+//     while (left <= right) {
+//         int64_t mid = left + (right - left) / 2;  // 二分法除以2找到剩余中间位置
+//         if (seqOffsetData.GetValue(mid) == maxValue) {
+//             firstMaxIdx = mid;
+//             right = mid - 1;
+//         } else if (seqOffsetData.GetValue(mid) < maxValue) {
+//             left = mid + 1;
+//         }
+//     }
 
-    int64_t batchSize = static_cast<int64_t>(firstMaxIdx);
-    return batchSize;
-}
+//     int64_t batchSize = static_cast<int64_t>(firstMaxIdx);
+//     return batchSize;
+// }
 
-struct JaggedTaskInfo {
+struct JaggedFp8R0TaskInfo {
     int64_t taskId;            // 基本块任务id，参与临时存储块的偏移计算
     int64_t batchId;           // 基本块batch id
     int64_t headId;            // 基本块head id
@@ -69,9 +72,9 @@ struct JaggedTaskInfo {
 };
 
 template <typename qType, typename oType, int64_t blockHeightQ, int64_t blockHeightK, int64_t headNum, int64_t headDim>
-class HstuDenseBackwardJaggedKernel {
+class HstuJaggedF16R0Kernel {
 public:
-    __aicore__ inline HstuDenseBackwardJaggedKernel(Args& args) {}
+    __aicore__ inline HstuJaggedF16R0Kernel() {}
 
     __aicore__ inline void Compute(Args& args)
     {
@@ -644,8 +647,8 @@ public:
             mm_mgmt_.qGradMatmulWait();
             if (computeTaskInfo_[(taskId - TWO) % COMPUTE_PIPE_NUM].accumId !=
                 computeTaskInfo_[(taskId - 1) % COMPUTE_PIPE_NUM].accumId) {
-                DoTransJagged(taskId - TWO, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad);
-                DoTransJagged(taskId - TWO, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad);
+                DoTransJagged(taskId - TWO, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad_);
+                DoTransJagged(taskId - TWO, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad_);
             }
         }
     }
@@ -662,8 +665,8 @@ public:
             mm_mgmt_.qGradMatmulWait();
             if (computeTaskInfo_[(taskId - TWO) % COMPUTE_PIPE_NUM].accumId !=
                 computeTaskInfo_[(taskId - 1) % COMPUTE_PIPE_NUM].accumId) {
-                DoTransJagged(taskId - TWO, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad);
-                DoTransJagged(taskId - TWO, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad);
+                DoTransJagged(taskId - TWO, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad_);
+                DoTransJagged(taskId - TWO, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad_);
             }
 
             DoJaggedVGradMatmul(taskId - 1);
@@ -673,8 +676,8 @@ public:
             mm_mgmt_.vGradMatmulWait();
             mm_mgmt_.kGradMatmulWait();
             mm_mgmt_.qGradMatmulWait();
-            DoTransJagged(taskId - 1, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad);
-            DoTransJagged(taskId - 1, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad);
+            DoTransJagged(taskId - 1, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad_);
+            DoTransJagged(taskId - 1, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad_);
         }
 
         if (taskId == 1) {
@@ -685,8 +688,8 @@ public:
             mm_mgmt_.vGradMatmulWait();
             mm_mgmt_.kGradMatmulWait();
             mm_mgmt_.qGradMatmulWait();
-            DoTransJagged(taskId - 1, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad);
-            DoTransJagged(taskId - 1, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad);
+            DoTransJagged(taskId - 1, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad_);
+            DoTransJagged(taskId - 1, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad_);
         }
     }
     __aicore__ inline int64_t GetNumContext(int64_t batchId)
@@ -725,8 +728,6 @@ public:
                                                                     1};
 
                 BlockMaskParams& maskinfo = this->blockMaskParams_[taskId % COMPUTE_PIPE_NUM];
-                // 注意：当前实现只支持MASK_TRIL，所以直接检查NoComputation
-                // 如果需要支持其他mask类型，应该添加IfMask检查：if (IfMask(maskType, MaskType::MASK_TRIL) && maskinfo.NoComputation())
                 if (maskinfo.NoComputation()) {
                     continue;
                 }
@@ -871,7 +872,7 @@ protected:
     uint32_t endColBlock_ = 0;     // PreInit中endColBlock_ = colBlock[1];
     uint32_t startRowBlock_ = 0;   // PreInit中startRowBlock_ = rowBlock[0];
     uint32_t endRowBlock_ = 0;     // PreInit中endRowBlock_ = rowBlock[1];
-    JaggedTaskInfo computeTaskInfo_[COMPUTE_PIPE_NUM] = {}; // 局部循环/函数内赋值, 默认初始化
+    JaggedFp8R0TaskInfo computeTaskInfo_[COMPUTE_PIPE_NUM] = {}; // 局部循环/函数内赋值, 默认初始化
     const HstuDenseBackwardTilingData* __restrict backwardTilingData_ {nullptr}; // Compute()赋值: backwardTilingData_ = args.tilingDataPtr
     GlobalTensor<oType> seqOffsetsGt_; // PreInit中SetGlobalBuffer
 };

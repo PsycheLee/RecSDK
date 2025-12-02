@@ -16,6 +16,7 @@ See the License for the specific language governing permissions and
 
 #include <cstdint>
 
+#include "hstu_jagged_f16_r0_kernel.h"
 #include "kernel_operator.h"
 
 #include "hstu_dense_backward_jagged_kernel.h"
@@ -28,8 +29,11 @@ extern "C" __global__ __aicore__ void hstu_dense_backward(GM_ADDR grad, GM_ADDR 
                                                           GM_ADDR vGrad, GM_ADDR attnBiasGrad, GM_ADDR workspace,
                                                           GM_ADDR tiling)
 {
+    GET_TILING_DATA(tilingData, tiling);
+    const HstuDenseBackwardTilingData* __restrict tilingDataPtr = &tilingData;
+
     HstuDenseBackward::Args args{grad,      q,     k,     v,     mask,         attnBias,  seqOffset, numContext,
-                                 numTarget, qGrad, kGrad, vGrad, attnBiasGrad, workspace, tiling};
+                                 numTarget, qGrad, kGrad, vGrad, attnBiasGrad, workspace, tiling, tilingDataPtr};
 
     if (TILING_KEY_IS(5)) {
         HstuDenseBackward::HstuDenseBackwardJaggedKernel<float, DTYPE_SEQ_OFFSET_Q> kernel;
@@ -50,6 +54,7 @@ extern "C" __global__ __aicore__ void hstu_dense_backward(GM_ADDR grad, GM_ADDR 
         HstuDenseBackward::HstuDenseBackwardKernel<half> kernel;
         kernel.Compute(args);
     } else if (TILING_KEY_IS(6)) {
-        MmMgmtTest(workspace);
+        HstuDenseBackward::HstuJaggedF16R0Kernel<half, int64_t,256, 256, 4, 128> kernel;
+        kernel.Compute(args);
     }
 }
