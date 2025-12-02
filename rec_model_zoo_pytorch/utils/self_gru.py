@@ -149,8 +149,10 @@ class MyExtractor(nn.Module):
 
         click_p = click_p[mask > 0].view(-1, 1)
         noclick_p = noclick_p[mask > 0].view(-1, 1)
+
         if click_p.numel() == 0:
             return torch.zeros((1,), device=device)
+
         click_target = torch.ones_like(click_p)
         noclick_target = torch.zeros_like(noclick_p)
         loss = F.binary_cross_entropy(
