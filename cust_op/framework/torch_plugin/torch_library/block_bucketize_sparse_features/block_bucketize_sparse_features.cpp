@@ -127,19 +127,37 @@ block_bucketize_sparse_features_npu(
       at::empty({new_lengths_size}, lengths_contig.options());
   auto new_indices =
       at::empty({indices_contig.numel()}, indices_contig.options());
+  tensor_list block_bucketize_pos_storage;
+  at::TensorList block_bucketize_pos_tensor_list;
+  if (block_bucketize_pos.has_value()) {
+    block_bucketize_pos_storage = block_bucketize_pos.value();
+    block_bucketize_pos_tensor_list = at::TensorList(block_bucketize_pos_storage);
+  } else {
+    block_bucketize_pos_tensor_list = at::TensorList();
+  }
+  at::Tensor new_weights_tensor;
+  at::Tensor new_pos_tensor;
+  at::Tensor unbucketize_permute_tensor;
 
   EXEC_NPU_CMD(
       aclnnBlockBucketizeSparseFeatures,
       lengths_contig,
       indices_contig,
       block_sizes_contig,
+      weights,
+      batch_size_per_feature,
+      block_bucketize_pos_tensor_list,
+      total_num_blocks,
       my_size,
       bucketize_pos,
       sequence,
       keep_orig_idx,
       max_B,
       new_lengths,
-      new_indices);
+      new_indices,
+      new_weights_tensor,
+      new_pos_tensor,
+      unbucketize_permute_tensor);
 
   return {new_lengths, new_indices, c10::nullopt, c10::nullopt, c10::nullopt};
 }

@@ -26,9 +26,16 @@ namespace {
 constexpr int32_t LENGTHS_INPUT_INDEX = 0;
 constexpr int32_t INDICES_INPUT_INDEX = 1;
 constexpr int32_t BLOCK_SIZES_INPUT_INDEX = 2;
+constexpr int32_t WEIGHTS_INPUT_INDEX = 3;
+constexpr int32_t BATCH_SIZE_PER_FEATURE_INPUT_INDEX = 4;
+constexpr int32_t BLOCK_BUCKETIZE_POS_INPUT_INDEX = 5;
+constexpr int32_t TOTAL_NUM_BLOCKS_INPUT_INDEX = 6;
 
 constexpr int32_t OUTPUT_NEW_LENGTHS_INDEX = 0;
 constexpr int32_t OUTPUT_NEW_INDICES_INDEX = 1;
+constexpr int32_t OUTPUT_NEW_WEIGHTS_INDEX = 2;
+constexpr int32_t OUTPUT_NEW_POS_INDEX = 3;
+constexpr int32_t OUTPUT_UNBUCKETIZE_PERMUTE_INDEX = 4;
 
 enum AttrIndex : int32_t {
     MY_SIZE_INDEX = 0,
@@ -255,6 +262,26 @@ public:
             .DataType({ge::DT_INT32, ge::DT_INT64})
             .Format({ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+        this->Input("weights")
+            .ParamType(OPTIONAL)
+            .DataType({ge::DT_FLOAT16, ge::DT_BF16, ge::DT_FLOAT})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+        this->Input("batch_size_per_feature")
+            .ParamType(OPTIONAL)
+            .DataType({ge::DT_INT32, ge::DT_INT64})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+        this->Input("block_bucketize_pos")
+            .ParamType(OPTIONAL)
+            .DataType({ge::DT_INT32, ge::DT_INT64})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+        this->Input("total_num_blocks")
+            .ParamType(OPTIONAL)
+            .DataType({ge::DT_INT32, ge::DT_INT64})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
 
         this->Output("new_lengths")
             .ParamType(REQUIRED)
@@ -264,6 +291,21 @@ public:
 
         this->Output("new_indices")
             .ParamType(REQUIRED)
+            .DataType({ge::DT_INT32, ge::DT_INT64})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+        this->Output("new_weights")
+            .ParamType(OPTIONAL)
+            .DataType({ge::DT_FLOAT16, ge::DT_BF16, ge::DT_FLOAT})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+        this->Output("new_pos")
+            .ParamType(OPTIONAL)
+            .DataType({ge::DT_INT32, ge::DT_INT64})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+        this->Output("unbucketize_permute")
+            .ParamType(OPTIONAL)
             .DataType({ge::DT_INT32, ge::DT_INT64})
             .Format({ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});

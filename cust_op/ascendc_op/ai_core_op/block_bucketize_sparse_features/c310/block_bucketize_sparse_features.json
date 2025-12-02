@@ -20,6 +20,30 @@
         "param_type": "required",
         "format": ["ND", "ND"],
         "type": ["int32", "int64"]
+      },
+      {
+        "name": "weights",
+        "param_type": "optional",
+        "format": ["ND", "ND"],
+        "type": ["fp16", "bf16", "fp32"]
+      },
+      {
+        "name": "batch_size_per_feature",
+        "param_type": "optional",
+        "format": ["ND", "ND"],
+        "type": ["int32", "int64"]
+      },
+      {
+        "name": "block_bucketize_pos",
+        "param_type": "optional",
+        "format": ["ND", "ND"],
+        "type": ["int32", "int64"]
+      },
+      {
+        "name": "total_num_blocks",
+        "param_type": "optional",
+        "format": ["ND", "ND"],
+        "type": ["int32", "int64"]
       }
     ],
     "output_desc": [
@@ -32,6 +56,24 @@
       {
         "name": "new_indices",
         "param_type": "required",
+        "format": ["ND", "ND"],
+        "type": ["int32", "int64"]
+      },
+      {
+        "name": "new_weights",
+        "param_type": "optional",
+        "format": ["ND", "ND"],
+        "type": ["fp16", "bf16", "fp32"]
+      },
+      {
+        "name": "new_pos",
+        "param_type": "optional",
+        "format": ["ND", "ND"],
+        "type": ["int32", "int64"]
+      },
+      {
+        "name": "unbucketize_permute",
+        "param_type": "optional",
         "format": ["ND", "ND"],
         "type": ["int32", "int64"]
       }
