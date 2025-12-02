@@ -201,9 +201,12 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
     InitWorkSpace(queueTemp, mgmt.grad_, seqLen, headNum, headDim);
     SyncAll();
     
+    REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), mgmt.qkOrGvMatmul_, 
+    (TCubeTiling*)nullptr, mgmt.vGradMatmul_, (TCubeTiling*)nullptr, mgmt.qGradMatmul_, (TCubeTiling*)nullptr, mgmt.kGradMatmul_, (TCubeTiling*)nullptr);
+
     MatmulArgs matmulArgs = {0, 0, 0, seqLen, seqLen};
     mgmt.DoQkMatmul(matmulArgs);
-    mgmt.qGradMatmulWait();
+    mgmt.QkOrGvMatmulWait();
 
     float result = GetValueFromQueue(queueTemp, mgmt.qkTemp, 0);
     float gloden = 16.0f;

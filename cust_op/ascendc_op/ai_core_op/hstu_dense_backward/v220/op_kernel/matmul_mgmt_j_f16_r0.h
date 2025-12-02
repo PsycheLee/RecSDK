@@ -116,7 +116,7 @@ public:
             reinterpret_cast<__gm__ float*>(reinterpret_cast<__gm__ uint8_t*>(workspace) +
                                             aivNum * totalTempSpaceForOneVec + globalOffset * sizeof(float)),
             clearLen);
-        InitGlobalMemory(thisBlockQGrad, clearLen, static_cast<float>(0));
+        // InitGlobalMemory(thisBlockQGrad, clearLen, static_cast<float>(0));
         SyncAll();
     }
 
@@ -127,9 +127,7 @@ public:
         qkOrGvMatmul_.SetTail(matmulArgs.ActureQLen, matmulArgs.ActureKLen, headDim);
         qkOrGvMatmul_.SetTensorA(q_[matmulArgs.QOrGOffset]);
         qkOrGvMatmul_.SetTensorB(k_[matmulArgs.KOrVOffset], true);
-        qkOrGvMatmul_.IterateAll<false>(qkTemp[actureOutOffset], 0, false, true);
-        qkOrGvMatmul_.WaitIterateAll();
-        qkOrGvMatmul_.End();
+        qkOrGvMatmul_.template IterateAll<false>(qkTemp[actureOutOffset], 0, false, true);
     }
 
     __aicore__ inline void DoGvMatmul(const MatmulArgs& matmulArgs)
@@ -138,7 +136,7 @@ public:
         qkOrGvMatmul_.SetTail(matmulArgs.ActureQLen, matmulArgs.ActureKLen, headDim);
         qkOrGvMatmul_.SetTensorA(grad_[matmulArgs.QOrGOffset]);   
         qkOrGvMatmul_.SetTensorB(v_[matmulArgs.KOrVOffset], true);
-        qkOrGvMatmul_.IterateAll<false>(gvTemp_[actureOutOffset], 0, false, true);
+        qkOrGvMatmul_.template IterateAll<false>(gvTemp_[actureOutOffset], 0, false, true);
     }
 
     __aicore__ inline void DoKGradMatmul(const MatmulArgs& matmulArgs, bool isFirstBlock)
