@@ -17,7 +17,7 @@ from fbgemm_gpu.split_table_batched_embeddings_ops_common import (
 )
 from fbgemm_gpu.split_table_batched_embeddings_ops_training import SplitTableBatchedEmbeddingBagsCodegen
 from hybrid_torchrec.distributed.batched_embedding_kernel import HybridSplitTableBatchedEmbeddingBagsCodegen
-from torch.optim import Adam, Adagrad, SGD
+from torch.optim import Adam, Adagrad, SGD, SparseAdam
 
 import torchrec
 from torchrec import JaggedTensor, KeyedJaggedTensor, PoolingType, ComputeDevice
@@ -45,12 +45,12 @@ TORCH_POOLING_MODE_TO_FBGEMM = {
     PoolingType.NONE: PoolingMode.NONE,
 }
 TORCH_OPTIMIZER_TO_FBGEMM = {
-    Adam: EmbOptimType.ADAM,
+    SparseAdam: EmbOptimType.ADAM,
     Adagrad: EmbOptimType.EXACT_ADAGRAD,
     SGD: EmbOptimType.EXACT_SGD
 }
 OPTIMIZER_PARAM = {
-    Adam: dict(lr=0.01),
+    SparseAdam: dict(lr=0.01),
     Adagrad: dict(lr=0.01, eps=1.0e-8),
     SGD: dict(lr=0.01),
 }
@@ -203,7 +203,7 @@ def verify_grad_aggregation(lookup_params):
         all_idx = concat_tensors_by_category(all_idx)
 
         all_offsets = concat_tensors_by_category(all_offsets)
-        for index in range(len(lookup_params.tables)):
+        for index in range(len(lookup_params.feature_map)):
             all_jt_lst.append(JaggedTensor(values=all_idx[index], lengths=all_offsets[index]))
 
         all_idx = torch.cat(all_idx)
@@ -233,8 +233,19 @@ params = {
     "batch_size": [4],
     "pooling_model": [PoolingType.NONE],               # ec
     "unique": [True],                                  # must True
-    "optim": [Adagrad],
+    "optim": [Adagrad, SparseAdam, SGD],
     "feature_map": [[0, 1, 2]]
+}
+
+
+params_features = {
+    "tables": [[(4000, 128), (40000, 128), (3000, 128)]], # the same dim
+    "mutile_hots": [[1, 1, 1, 1], [1, 3, 6, 9]],
+    "batch_size": [8],
+    "pooling_model": [PoolingType.NONE],                  # ec
+    "unique": [True],                                     # must True
+    "optim": [Adagrad, SparseAdam, SGD],
+    "feature_map": [[0, 1, 1, 2], [0, 0, 1, 2], [0, 1, 2, 2]]  # 一表多feature
 }
 
 
@@ -242,4 +253,11 @@ params = {
     LookupParams(*v) for v in itertools.product(*params.values())
 ])
 def test_verify_grad_aggregation(config: LookupParams):
+    verify_grad_aggregation(config)
+
+
+@pytest.mark.parametrize("config", [
+    LookupParams(*v) for v in itertools.product(*params_features.values())
+])
+def test_verify_grad_aggregation_freature_map(config: LookupParams):
     verify_grad_aggregation(config)

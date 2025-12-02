@@ -232,6 +232,8 @@ class GradientAccumulator(nn.Module):
         return torch.Tensor(table_offsets)
 
 
+
+
 class HybridSplitTableBatchedEmbeddingBagsCodegen(
     SplitTableBatchedEmbeddingBagsCodegen
 ):
@@ -263,8 +265,12 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             self._optim_num = 0
 
         table_shapes = []
-        for tid in embedding_specs:
-            table_shapes.append(int(tid[0] * tid[1] / INIT_BUFFER))
+        self.feature_map_dims = []
+        for table_index in self.feature_table_map:
+            table_shape = embedding_specs[table_index]
+            table_shapes.append(int(table_shape[0] * table_shape[1] / INIT_BUFFER))
+            self.feature_map_dims.append(table_shape[1])
+
         self.grad_accum = GradientAccumulator(table_shapes, self.current_device)
         self.use_accumulate = use_accumulate
         self.accumulate_step = accumulate_step
@@ -297,7 +303,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
 
 
         table_grad_accumulate_offsets = self.grad_accum.do_table_offsets(False, offsets)
-        table_grad_accumulate_offsets = table_grad_accumulate_offsets.to(DEVICE).to(torch.int64)
+        table_grad_accumulate_offsets = table_grad_accumulate_offsets.to(DEVICE, dtype=torch.int64)
 
         if self.use_accumulate and self.training:
             self.grad_accum.current_accumulate_step += 1
@@ -306,7 +312,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             self.grad_accum.concat_multi_step(split_values)
 
             self.grad_accum.total_index_size_pre = torch.tensor(self.grad_accum.total_index_size)
-            self.grad_accum.updata_total_index_size(unique_offset, self.dims)
+            self.grad_accum.updata_total_index_size(unique_offset, self.feature_map_dims)
             table_shapes = self.grad_accum.total_index_size
             table_dict = self.grad_accum.store_buffer_shape(table_shapes)
             self.grad_accum.resize_buffer(table_dict)
@@ -373,18 +379,49 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                     ),
                 )
         elif self.optimizer == OptimType.ADAM:
-            return self._report_io_size_count(
-                "fwd_output",
-                invokers.lookup_adam.invoke(
-                    common_args,
+            if self.use_accumulate and self.grad_accum.current_accumulate_step == self.accumulate_step:
+                indices_multi_step = torch.cat(self.grad_accum.indice_multi_step)
+                offsets_multi_step = torch.arange(indices_multi_step.shape[0] + 1).to(DEVICE)
+
+                unique_multi_step, unique_inverse_multi_step, unique_offset_multi_step = (
+                    self.grad_accum.do_multi_step_unique()
+                )
+                unique_offset_multi_step = unique_offset_multi_step.to(DEVICE)
+                table_offsets_multi = self.grad_accum.do_table_offsets(True, offsets)
+                table_offsets_multi = table_offsets_multi.to(DEVICE).to(torch.int64)
+
+                common_args_multi_step = self.create_common_args_aggregation(
+                    CommonArgsAggregationInput(indices, offsets, vbe_metadata, feature_requires_grad, hash_indices,
+                                               per_sample_weights, unique_indices, unique_inverse, unique_offset,
+                                               table_grad_accumulate_offsets, grad_accumulate, grad_accumulate_offsets,
+                                               use_optimize, table_offsets_multi, indices_multi_step,
+                                               offsets_multi_step, unique_multi_step, unique_offset_multi_step,
+                                               unique_inverse_multi_step)
+                )
+                self.grad_accum.current_accumulate_step = 0
+                result = invokers.lookup_adam.invoke_grad_aggregation(
+                    common_args_multi_step,
                     self.optimizer_args,
                     momentum1,
                     momentum2,
-                    # pyre-fixme[6]: Expected `int` for 5th param but got `Union[float,
-                    #  int]`.
-                    self.iter.item(),
-                ),
-            )
+                    iteration=self.iter[0],
+                )
+                if result.requires_grad:
+                    result.register_hook(self.clear_after_accumulate)
+                return self._report_io_size_count(
+                        "fwd_output",
+                        result)
+            else:
+                return self._report_io_size_count(
+                    "fwd_output",
+                    invokers.lookup_adam.invoke(
+                        common_args,
+                        self.optimizer_args,
+                        momentum1,
+                        momentum2,
+                        iteration=self.iter[0],
+                    ),
+                )
         elif self.optimizer == OptimType.EXACT_SGD:
             return self._report_io_size_count(
                 "fwd_output",
@@ -427,6 +464,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             total_D=self.total_D,
             max_D=self.max_D,
             hash_size_cumsum=self.hash_size_cumsum,
+            rows_per_table=self.rows_per_table,
             total_hash_size_bits=self.total_hash_size_bits,
             indices=args_input.indices,
             offsets=args_input.offsets,
@@ -457,7 +495,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             table_grad_accumulate_offsets=args_input.table_grad_accumulate_offsets,
             grad_accumulate=args_input.grad_accumulate,
             grad_accumulate_offsets=args_input.grad_accumulate_offsets,
-            use_optimize=args_input.use_optimize,
+            use_optimize=args_input.use_optimize
         )
         return common_args
 
@@ -475,6 +513,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             total_D=self.total_D,
             max_D=self.max_D,
             hash_size_cumsum=self.hash_size_cumsum,
+            rows_per_table=self.rows_per_table,
             total_hash_size_bits=self.total_hash_size_bits,
             indices=args_input.indices,
             offsets=args_input.offsets,
