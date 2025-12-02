@@ -27,6 +27,7 @@ using namespace optim_param_idx_fbgemm_120;
 
 namespace fbgemm_npu_lookups {
 
+/*
 Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
     const Tensor& grad_output,
     const Tensor& dev_weights,
@@ -67,6 +68,7 @@ Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
     int64_t weight_decay_mode = 0,
     double max_norm = 0.0,
     bool use_optimize = true);
+*/
 
 class SplitLookupRowwiseAdagrad : public torch::autograd::Function<SplitLookupRowwiseAdagrad> {
 public:
@@ -144,38 +146,39 @@ public:
             offset_per_key,
             rows_per_table);
             
-        // 保存反向传播所需的变量
-        variable_list to_save = {
-            output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
-            weights_offsets, D_offsets, hash_size_cumsum, indices, offsets, lxu_cache_locations,
-            momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
-            grad_accumulate.value_or(tensor_list{}).empty() ? at::Tensor() : grad_accumulate.value().front(),
-            grad_accumulate_offsets.value_or(at::Tensor()),
-            hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key,
-            table_grad_accumulate_offsets
-        };
-        ctx->save_for_backward(to_save);
+        // 不保存任何变量用于反向传播，因为我们已经注释掉了反向传播函数
+        // variable_list to_save = {
+        //     output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
+        //     weights_offsets, D_offsets, hash_size_cumsum, indices, offsets, lxu_cache_locations,
+        //     momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
+        //     grad_accumulate.value_or(tensor_list{}).empty() ? at::Tensor() : grad_accumulate.value().front(),
+        //     grad_accumulate_offsets.value_or(at::Tensor()),
+        //     hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key,
+        //     table_grad_accumulate_offsets
+        // };
+        // ctx->save_for_backward(to_save);
         
-        ctx->saved_data["max_D"] = max_D;
-        ctx->saved_data["total_hash_size_bits"] = total_hash_size_bits;
-        ctx->saved_data["pooling_mode"] = pooling_mode;
-        ctx->saved_data["BT_block_size"] = static_cast<int64_t>(16); // 默认值
-        ctx->saved_data["max_segment_length_per_warp"] = static_cast<int64_t>(0); // 默认值
-        ctx->saved_data["stochastic_rounding"] = stochastic_rounding;
-        ctx->saved_data["info_B_num_bits"] = static_cast<int64_t>(0); // 默认值
-        ctx->saved_data["info_B_mask_int64"] = static_cast<int64_t>(0); // 默认值
-        ctx->saved_data["use_uniq_cache_locations"] = use_uniq_cache_locations_bwd;
-        ctx->saved_data["use_homogeneous_placements"] = use_homogeneous_placements;
-        ctx->saved_data["eps"] = eps;
-        ctx->saved_data["learning_rate"] = learning_rate;
-        ctx->saved_data["weight_decay"] = weight_decay;
-        ctx->saved_data["weight_decay_mode"] = weight_decay_mode;
-        ctx->saved_data["max_norm"] = max_norm;
-        ctx->saved_data["use_optimize"] = use_optimize;
+        // ctx->saved_data["max_D"] = max_D;
+        // ctx->saved_data["total_hash_size_bits"] = total_hash_size_bits;
+        // ctx->saved_data["pooling_mode"] = pooling_mode;
+        // ctx->saved_data["BT_block_size"] = static_cast<int64_t>(16); // 默认值
+        // ctx->saved_data["max_segment_length_per_warp"] = static_cast<int64_t>(0); // 默认值
+        // ctx->saved_data["stochastic_rounding"] = stochastic_rounding;
+        // ctx->saved_data["info_B_num_bits"] = static_cast<int64_t>(0); // 默认值
+        // ctx->saved_data["info_B_mask_int64"] = static_cast<int64_t>(0); // 默认值
+        // ctx->saved_data["use_uniq_cache_locations"] = use_uniq_cache_locations_bwd;
+        // ctx->saved_data["use_homogeneous_placements"] = use_homogeneous_placements;
+        // ctx->saved_data["eps"] = eps;
+        // ctx->saved_data["learning_rate"] = learning_rate;
+        // ctx->saved_data["weight_decay"] = weight_decay;
+        // ctx->saved_data["weight_decay_mode"] = weight_decay_mode;
+        // ctx->saved_data["max_norm"] = max_norm;
+        // ctx->saved_data["use_optimize"] = use_optimize;
         
         return {output};
     }
 
+    /*
     static torch::autograd::variable_list backward(torch::autograd::AutogradContext* ctx, 
                                                    torch::autograd::variable_list grad_outputs) {
         const auto saved = ctx->get_saved_variables();
@@ -311,6 +314,7 @@ public:
             Tensor()  // use_optimize
         };
     }
+    */
 };
 
 Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
@@ -400,20 +404,34 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     double learning_rate_ = static_cast<double>(learning_rate_tensor.data_ptr<float>()[0]);
     bool use_optimize = true; // true表示直接更新，不做梯度累积
 
-    return SplitLookupRowwiseAdagrad::apply(
-        placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
-        weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, 
-        at::empty({0}, at::kLong), // rows_per_table
-        total_hash_size_bits, indices,
-        at::empty({0}, at::kLong), // hash_indices
-        at::empty({0}, at::kLong), // unique_ids
-        at::empty({0}, at::kLong), // unique_offsets
-        at::empty({0}, at::kLong), // unique_inverse
-        at::empty({0}, at::kLong), // table_grad_accumulate_offsets
-        offsets, pooling_mode, indice_weights, feature_requires_grad,
-        lxu_cache_locations, uvm_cache_stats, gradient_clipping_, max_gradient_, stochastic_rounding_, is_experimental_tbe_,
-        use_uniq_cache_locations_bwd_, use_homogeneous_placements_, momentum1_dev_, momentum1_uvm_, momentum1_placements_,
-        momentum1_offsets_, std::nullopt, std::nullopt, eps_, learning_rate_, weight_decay, weight_decay_mode, max_norm, use_optimize)[0];
+    // 修改此处，不再使用SplitLookupRowwiseAdagrad::apply，因为backward已被注释
+    // 计算每张表的indices个数
+    int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
+    at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
+    at::Tensor offset_per_key = offsets.index_select(0, table_offsets.to(at::kLong));
+    
+    // 直接调用前向函数
+    auto output = split_embedding_codegen_forward_unweighted_npu(
+        dev_weights,
+        uvm_weights,
+        lxu_cache_weights,
+        weights_placements,
+        weights_offsets,
+        D_offsets,
+        total_D,
+        max_D,
+        indices,
+        offsets,
+        pooling_mode,
+        lxu_cache_locations,
+        uvm_cache_stats.value_or(at::empty({0}, uvm_weights.options().dtype(at::kInt))),
+        output_dtype,
+        is_experimental_tbe_,
+        at::empty({0}, indices.options().dtype(at::kLong)), // hash_indices
+        offset_per_key,
+        at::empty({0}, at::kLong)); // rows_per_table
+        
+    return output;
 }
 
 };  // namespace fbgemm_npu_lookups
@@ -461,14 +479,11 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           ") -> Tensor");
 
     m.impl("split_embedding_codegen_lookup_rowwise_adagrad_function",
-           torch::dispatch(c10::DispatchKey::Autograd,
-                           TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_rowwise_adagrad_function)));
-
-    m.impl("split_embedding_codegen_lookup_rowwise_adagrad_function",
            torch::dispatch(c10::DispatchKey::PrivateUse1,
                            TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_rowwise_adagrad_function)));
 }
 
+/*
 TORCH_LIBRARY_FRAGMENT(fbgemm, m)
 {
     m.def("split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda("
@@ -512,3 +527,4 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
         torch::dispatch(c10::DispatchKey::PrivateUse1,
                         TORCH_FN(fbgemm_npu_lookups::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda)));
 }
+*/
