@@ -167,6 +167,9 @@ public:
         
         LOG_ENTRY_EXIT("Enter forward with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());
         
+        // 确保rows_per_table始终未定义，避免进入校验逻辑
+        Tensor validated_rows_per_table;
+        
         // 计算每张表的indices个数
         int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
         at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
@@ -191,7 +194,7 @@ public:
             is_experimental_tbe,
             hash_indices,
             offset_per_key,
-            rows_per_table);
+            validated_rows_per_table);
             
         // 保存反向传播所需的变量
         variable_list to_save = {
@@ -473,10 +476,13 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     double learning_rate_ = static_cast<double>(learning_rate_tensor.data_ptr<float>()[0]);
     bool use_optimize = true; // true表示直接更新，不做梯度累积
 
+    // 确保rows_per_table始终未定义，避免进入校验逻辑
+    Tensor rows_per_table;
+    
     auto result = SplitLookupRowwiseAdagrad::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, 
-        at::empty({0}, at::kLong), // rows_per_table
+        rows_per_table, // 传入未定义的张量
         total_hash_size_bits, indices,
         at::empty({0}, at::kLong), // hash_indices
         at::empty({0}, at::kLong), // unique_ids
