@@ -17,14 +17,17 @@ See the License for the specific language governing permissions and
 #define MATMUL_TEST_H
 
 #include <cstdint>
-#include "matmul_f16_r0.h"
+#include "matmul_j_f16_r0_const.h"
+#include "matmul_mgmt_j_f16_r0.h"
 #include "kernel_operator.h"
 
 constexpr int seqLen = 64;
-constexpr int headNum = 16;
-constexpr int headDim = 16;
+constexpr int64_t headNum = 16;
+constexpr int64_t headDim = 16;
 
 using namespace AscendC;
+using namespace HstuDenseBackward;
+
 __aicore__ inline void InitWorkSpace(TQue<TPosition::VECIN, 1>& queue, GlobalTensor<half>& workspaceGt, int seqLen,
                                      int headNum, int headDim)
 {
@@ -78,7 +81,7 @@ __aicore__ inline void QkMatmulTest(GM_ADDR workspace)
     using QK_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half, false>;
     using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half>;
     using QK_MM_CB_T =
-        matmul::MatmulCallBackFunc<nullptr, CopyQKA1<half, headNum, headDim>, CopyQKB1<half, headNum, headDim>>;
+        matmul::MatmulCallBackFunc<nullptr, CopyQKA1_Strd<half, headNum, headDim>, CopyQKB1_Strd_Trans<half, headNum, headDim>>;
 
     static constexpr auto staticQkTilingCfg =
         GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(mmStaticConfigQKOrGVFp16, MATMUL_L1_SIZE);
@@ -136,7 +139,7 @@ __aicore__ inline void QGradMatmulTest(GM_ADDR workspace)
     using QK_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half, false>;
     using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half>;
     using QK_MM_CB_T =
-        matmul::MatmulCallBackFunc<nullptr, nullptr, CopyVGradB1<half, headNum, headDim>>;
+        matmul::MatmulCallBackFunc<nullptr, nullptr, CopyVGradB1_Strd<half, headNum, headDim>>;
 
     static constexpr auto staticQGradTilingCfg =
         GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(mmStaticConfigQGradFp16, MATMUL_L1_SIZE);
@@ -164,6 +167,46 @@ __aicore__ inline void QGradMatmulTest(GM_ADDR workspace)
 
     result = GetValueFromQueue(queueTemp, qGradTemp, 0);
     gloden = 128.0f;
+    printf("QkMatmulTest result: %f, gloden: %f\n", result, gloden);
+    assert(result == gloden, "QkMatmul ERROR \n");
+}
+
+__aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
+{
+    GM_ADDR gradAddr = baseAddr;
+    GM_ADDR qAddr = baseAddr + seqLen * headNum * headDim * sizeof(half);
+    GM_ADDR kAddr = baseAddr + 2 * seqLen * headNum * headDim * sizeof(half);
+    GM_ADDR vAddr = baseAddr + 3 * seqLen * headNum * headDim * sizeof(half);
+    GM_ADDR qGradAddr = baseAddr + 4 * seqLen * headNum * headDim * sizeof(half);
+    GM_ADDR kGradAddr = baseAddr + 5 * seqLen * headNum * headDim * sizeof(half);
+    GM_ADDR vGradAddr = baseAddr + 6 * seqLen * headNum * headDim * sizeof(half);
+    GM_ADDR workspaceAddr = baseAddr + 7 * seqLen * headNum * headDim * sizeof(half);
+
+    const AddrArgs addrArgs = {gradAddr, qAddr, kAddr, vAddr, qGradAddr, kGradAddr, vGradAddr, workspaceAddr};
+    const BaseShapeArgs baseShape = {1, headNum, headDim, seqLen};
+    MmMgmtFp16R0Jagged<half, 256, 256, headNum, headDim> mgmt(&addrArgs, &baseShape);
+
+
+    int64_t tensorSize = seqLen * headNum * headDim;
+    TPipe tPipe;
+    TQue<TPosition::VECIN, 1> queueTemp;
+    tPipe.InitBuffer(queueTemp, 1, tensorSize* sizeof(half));
+
+    InitWorkSpace(queueTemp, mgmt.q_, seqLen, headNum, headDim);
+    InitWorkSpace(queueTemp, mgmt.k_, seqLen, headNum, headDim);
+    InitWorkSpace(queueTemp, mgmt.v_, seqLen, headNum, headDim);
+    InitWorkSpace(queueTemp, mgmt.qGrad_, seqLen, headNum, headDim);
+    InitWorkSpace(queueTemp, mgmt.kGrad_, seqLen, headNum, headDim);
+    InitWorkSpace(queueTemp, mgmt.vGrad_, seqLen, headNum, headDim);
+    InitWorkSpace(queueTemp, mgmt.grad_, seqLen, headNum, headDim);
+    SyncAll();
+    
+    MatmulArgs matmulArgs = {0, 0, 0, seqLen, seqLen};
+    mgmt.DoQkMatmul(matmulArgs);
+    mgmt.qGradMatmulWait();
+
+    float result = GetValueFromQueue(queueTemp, mgmt.qkTemp, 0);
+    float gloden = 16.0f;
     printf("QkMatmulTest result: %f, gloden: %f\n", result, gloden);
     assert(result == gloden, "QkMatmul ERROR \n");
 }

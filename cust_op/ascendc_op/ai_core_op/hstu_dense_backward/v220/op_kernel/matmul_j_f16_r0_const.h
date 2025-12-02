@@ -64,7 +64,7 @@ constexpr MatmulConfig mmStaticConfigVGradFp16 =
     GetMMConfig<configMode>(vGradShapeFp16Params, quantParams, batchParams, qkFuncParams);
 
 template <typename qType, int64_t headNum, int64_t headDim>
-__aicore__ inline void CopyQKA1(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col, int useM,
+__aicore__ inline void CopyQKA1_Strd(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col, int useM,
                                 int useK, const uint64_t tilingPtr, const uint64_t dataPtr)
 {
     GlobalTensor<qType> globalGt;
@@ -79,7 +79,7 @@ __aicore__ inline void CopyQKA1(const LocalTensor<int8_t>& aMatrix, const __gm__
 };
 
 template <typename qType, int64_t headNum, int64_t headDim>
-__aicore__ inline void CopyQKB1(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row, int col, int useK,
+__aicore__ inline void CopyQKB1_Strd_Trans(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row, int col, int useK,
                                 int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
 {
     GlobalTensor<qType> globalGt;
@@ -128,7 +128,7 @@ __aicore__ inline void CopyQKB1(const LocalTensor<int8_t>& bMatrix, const __gm__
 // };
 
 template <typename qType, int64_t headNum, int64_t headDim>
-__aicore__ inline void CopyVGradB1(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row, int col,
+__aicore__ inline void CopyVGradB1_Strd(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row, int col,
                                    int useK, int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
 {
     GlobalTensor<qType> globalGt;
