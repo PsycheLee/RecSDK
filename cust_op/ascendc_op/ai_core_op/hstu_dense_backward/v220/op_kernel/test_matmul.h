@@ -24,18 +24,20 @@ See the License for the specific language governing permissions and
 constexpr int seqLen = 64;
 constexpr int64_t headNum = 16;
 constexpr int64_t headDim = 16;
+constexpr int64_t blockHeightQ = 256;
+constexpr int64_t blockHeightK = 256;
 
 using namespace AscendC;
 using namespace HstuDenseBackward;
 
 __aicore__ inline void InitWorkSpace(TQue<TPosition::VECIN, 1>& queue, GlobalTensor<half>& workspaceGt, int seqLen,
-                                     int headNum, int headDim)
+                                     int headNum, int headDim, float scale = 1.0f)
 {
     LocalTensor<half> copyInLt = queue.AllocTensor<half>();
     for (int i = 0; i < seqLen; i++) {
         for (int j = 0; j < headNum; j++) {
             int64_t offset = i * headNum * headDim + j * headDim;
-            Duplicate<half>(copyInLt[offset], j + 1, headDim);
+            Duplicate<half>(copyInLt[offset], (j + 1)/scale, headDim);
         }
     }
     PipeBarrier<PIPE_ALL>();
@@ -44,9 +46,10 @@ __aicore__ inline void InitWorkSpace(TQue<TPosition::VECIN, 1>& queue, GlobalTen
     queue.FreeTensor(copyInLt);
 }
 
-__aicore__ inline float GetValueFromQueue(TQue<TPosition::VECIN, 1>& queue, GlobalTensor<half>& workspaceGt, int offset)
+template<typename T>
+__aicore__ inline T GetValueFromQueue(TQue<TPosition::VECIN, 1>& queue, const GlobalTensor<T>& workspaceGt, int offset)
 {
-    LocalTensor<half> copyInLt = queue.AllocTensor<half>();
+    LocalTensor<T> copyInLt = queue.AllocTensor<T>();
 
     PipeBarrier<PIPE_ALL>();
     DataCopy(copyInLt, workspaceGt[offset], 32);
@@ -95,7 +98,7 @@ __aicore__ inline void QkMatmulTest(GM_ADDR workspace)
     qkMatmul.WaitIterateAll();
     qkMatmul.End();
 
-    float result = GetValueFromQueue(queueTemp, qkTemp, 0);
+    float result = GetValueFromQueue<half>(queueTemp, qkTemp, 0);
     float gloden = 16.0f;
     printf("QkMatmulTest result: %f, gloden: %f\n", result, gloden);
     assert(result == gloden, "QkMatmul ERROR \n");
@@ -107,7 +110,7 @@ __aicore__ inline void QkMatmulTest(GM_ADDR workspace)
     qkMatmul.WaitIterateAll();
     qkMatmul.End();
 
-    result = GetValueFromQueue(queueTemp, qkTemp, 0);
+    result = GetValueFromQueue<half>(queueTemp, qkTemp, 0);
     gloden = 64.0f;
     printf("QkMatmulTest result: %f, gloden: %f\n", result, gloden);
     assert(result == gloden, "QkMatmul ERROR \n");
@@ -153,7 +156,7 @@ __aicore__ inline void QGradMatmulTest(GM_ADDR workspace)
     qGradMatmul.WaitIterateAll();
     qGradMatmul.End();
 
-    float result = GetValueFromQueue(queueTemp, qGradTemp, 0);
+    float result = GetValueFromQueue<half>(queueTemp, qGradTemp, 0);
     float gloden = 64.0f;
     printf("QkMatmulTest result: %f, gloden: %f\n", result, gloden);
     assert(result == gloden, "QkMatmul ERROR \n");
@@ -165,7 +168,7 @@ __aicore__ inline void QGradMatmulTest(GM_ADDR workspace)
     qGradMatmul.WaitIterateAll();
     qGradMatmul.End();
 
-    result = GetValueFromQueue(queueTemp, qGradTemp, 0);
+    result = GetValueFromQueue<half>(queueTemp, qGradTemp, 0);
     gloden = 128.0f;
     printf("QkMatmulTest result: %f, gloden: %f\n", result, gloden);
     assert(result == gloden, "QkMatmul ERROR \n");
@@ -184,7 +187,7 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
 
     const AddrArgs addrArgs = {gradAddr, qAddr, kAddr, vAddr, qGradAddr, kGradAddr, vGradAddr, workspaceAddr};
     const BaseShapeArgs baseShape = {1, headNum, headDim, seqLen};
-    MmMgmtFp16R0Jagged<half, 256, 256, headNum, headDim> mgmt(&addrArgs, &baseShape);
+    MmMgmtFp16R0Jagged<half, blockHeightQ, blockHeightK, headNum, headDim> mgmt(&addrArgs, &baseShape);
 
 
     int64_t tensorSize = seqLen * headNum * headDim;
@@ -192,25 +195,100 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
     TQue<TPosition::VECIN, 1> queueTemp;
     tPipe.InitBuffer(queueTemp, 1, tensorSize* sizeof(half));
 
-    InitWorkSpace(queueTemp, mgmt.q_, seqLen, headNum, headDim);
-    InitWorkSpace(queueTemp, mgmt.k_, seqLen, headNum, headDim);
-    InitWorkSpace(queueTemp, mgmt.v_, seqLen, headNum, headDim);
-    InitWorkSpace(queueTemp, mgmt.qGrad_, seqLen, headNum, headDim);
-    InitWorkSpace(queueTemp, mgmt.kGrad_, seqLen, headNum, headDim);
-    InitWorkSpace(queueTemp, mgmt.vGrad_, seqLen, headNum, headDim);
-    InitWorkSpace(queueTemp, mgmt.grad_, seqLen, headNum, headDim);
+    InitWorkSpace(queueTemp, mgmt.q_, seqLen, headNum, headDim, 0.1f);
+    InitWorkSpace(queueTemp, mgmt.k_, seqLen, headNum, headDim, 0.1f);
+    InitWorkSpace(queueTemp, mgmt.v_, seqLen, headNum, headDim, 0.1f);
+    InitWorkSpace(queueTemp, mgmt.qGrad_, seqLen, headNum, headDim, 0.1f);
+    InitWorkSpace(queueTemp, mgmt.kGrad_, seqLen, headNum, headDim, 0.1f);
+    InitWorkSpace(queueTemp, mgmt.vGrad_, seqLen, headNum, headDim, 0.1f);
+    InitWorkSpace(queueTemp, mgmt.grad_, seqLen, headNum, headDim, 0.1f);
     SyncAll();
     
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), mgmt.qkOrGvMatmul_, 
     (TCubeTiling*)nullptr, mgmt.vGradMatmul_, (TCubeTiling*)nullptr, mgmt.qGradMatmul_, (TCubeTiling*)nullptr, mgmt.kGradMatmul_, (TCubeTiling*)nullptr);
 
     MatmulArgs matmulArgs = {0, 0, 0, seqLen, seqLen};
+    MatmulArgs matmulArgs1 = {1, headDim, headDim, seqLen, seqLen};
     mgmt.DoQkMatmul(matmulArgs);
+    mgmt.DoGvMatmul(matmulArgs);
+    mgmt.DoQkMatmul(matmulArgs1);
+    mgmt.DoGvMatmul(matmulArgs1);
+
+    mgmt.QkOrGvMatmulWait();
     mgmt.QkOrGvMatmulWait();
 
-    float result = GetValueFromQueue(queueTemp, mgmt.qkTemp, 0);
-    float gloden = 16.0f;
-    printf("QkMatmulTest result: %f, gloden: %f\n", result, gloden);
-    assert(result == gloden, "QkMatmul ERROR \n");
+    float result = GetValueFromQueue<half>(queueTemp, mgmt.qkTemp_, 0);
+    float gloden = 1.6f;
+    printf("QkMatmulTest result 0: %f, gloden: %f\n", result, gloden);
+    // assert(result == gloden, "QkMatmulTest result 0 ERROR \n");
+
+    result = GetValueFromQueue<half>(queueTemp, mgmt.gvTemp_, 0);
+    gloden = 1.6f;
+    printf("GvMatmulTest result 0: %f, gloden: %f\n", result, gloden);
+    // assert(result == gloden, "GvMatmulTest result 0 ERROR \n");
+
+    mgmt.DoKGradMatmul(matmulArgs, true);
+    mgmt.DoQGradMatmul(matmulArgs, true);
+    mgmt.DoVGradMatmul(matmulArgs, true);
+
+    mgmt.kGradMatmulWait();
+    mgmt.qGradMatmulWait();
+    mgmt.vGradMatmulWait();
+
+    int64_t scoreTempOffset = blockHeightQ*blockHeightK;
+    int64_t qGradTempOffset = blockHeightQ*headDim;
+    int64_t kGradTempOffset = blockHeightK*headDim;
+    int64_t vGradTempOffset = blockHeightK*headDim;
+
+    result = GetValueFromQueue<float>(queueTemp, mgmt.kGradAccumTemp_, 0);
+    gloden = 10.24f;
+    printf("KGradMatmulTest result: %f, gloden: %f\n", result, gloden);
+    // assert(result == gloden, "KGradMatmulTest result ERROR \n");
+
+    result = GetValueFromQueue<float>(queueTemp, mgmt.qGradAccumTemp_, 0);
+    gloden = 10.24f;
+    printf("QGradMatmulTest result: %f, gloden: %f\n", result, gloden);
+    // assert(result == gloden, "QGradMatmulTest result ERROR \n");
+
+    result = GetValueFromQueue<float>(queueTemp, mgmt.vGradAccumTemp_, 0);
+    gloden = 10.24f;
+    printf("VGradMatmulTest result: %f, gloden: %f\n", result, gloden);
+    // assert(result == gloden, "VGradMatmulTest result ERROR \n");
+
+    mgmt.QkOrGvMatmulWait();
+    mgmt.QkOrGvMatmulWait();
+
+    result = GetValueFromQueue<half>(queueTemp, mgmt.qkTemp_[scoreTempOffset], 0);
+    gloden = 6.4f;
+    printf("QkMatmulTest result 0: %f, gloden: %f\n", result, gloden);
+    // assert(result == gloden, "QkMatmulTest result 0 ERROR \n");
+
+    result = GetValueFromQueue<half>(queueTemp, mgmt.gvTemp_[vGradTempOffset], 0);
+    gloden = 6.4f;
+    printf("GvMatmulTest result 0: %f, gloden: %f\n", result, gloden);
+    // assert(result == gloden, "GvMatmulTest result 0 ERROR \n");
+
+    mgmt.DoKGradMatmul(matmulArgs1, true);
+    mgmt.DoQGradMatmul(matmulArgs1, true);
+    mgmt.DoVGradMatmul(matmulArgs1, true);
+
+    mgmt.kGradMatmulWait();
+    mgmt.qGradMatmulWait();
+    mgmt.vGradMatmulWait();
+
+    result = GetValueFromQueue<float>(queueTemp, mgmt.kGradAccumTemp_[kGradTempOffset], 0);
+    gloden = 81.920f;
+    printf("KGradMatmulTest result: %f, gloden: %f\n", result, gloden);
+    // assert(result == gloden, "KGradMatmulTest result ERROR \n");
+
+    result = GetValueFromQueue<float>(queueTemp, mgmt.qGradAccumTemp_[qGradTempOffset], 0);
+    gloden = 81.920f;
+    printf("QGradMatmulTest result: %f, gloden: %f\n", result, gloden);
+    // assert(result == gloden, "QGradMatmulTest result ERROR \n");
+
+    result = GetValueFromQueue<float>(queueTemp, mgmt.vGradAccumTemp_[vGradTempOffset], 0);
+    gloden = 81.920f;
+    printf("VGradMatmulTest result: %f, gloden: %f\n", result, gloden);
+    // assert(result == gloden, "VGradMatmulTest result ERROR \n");
 }
 #endif

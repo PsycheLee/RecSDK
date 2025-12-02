@@ -77,7 +77,7 @@ public:
 
         curAICWorkspace = reinterpret_cast<__gm__ uint8_t*>(workspace) + GetBlockIdx() * totalTempSpaceForOneVec;
 
-        qkTemp.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(curAICWorkspace), qkMatmulTempSpace * MID_USE_TIMES);
+        qkTemp_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(curAICWorkspace), qkMatmulTempSpace * MID_USE_TIMES);
         curAICWorkspace += qkMatmulTempSpace * sizeof(qType) * MID_USE_TIMES;
 
         gvTemp_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(curAICWorkspace), gvMatmulTempSpace * MID_USE_TIMES);
@@ -127,7 +127,7 @@ public:
         qkOrGvMatmul_.SetTail(matmulArgs.ActureQLen, matmulArgs.ActureKLen, headDim);
         qkOrGvMatmul_.SetTensorA(q_[matmulArgs.QOrGOffset]);
         qkOrGvMatmul_.SetTensorB(k_[matmulArgs.KOrVOffset], true);
-        qkOrGvMatmul_.template IterateAll<false>(qkTemp[actureOutOffset], 0, false, true);
+        qkOrGvMatmul_.template IterateAll<false>(qkTemp_[actureOutOffset], 0, false, true);
     }
 
     __aicore__ inline void DoGvMatmul(const MatmulArgs& matmulArgs)
@@ -207,7 +207,7 @@ public:
     GlobalTensor<qType> vGrad_;
     GlobalTensor<qType> attnBiasGrad_;
 
-    GlobalTensor<qType> qkTemp;
+    GlobalTensor<qType> qkTemp_;
     GlobalTensor<qType> gvTemp_;
     GlobalTensor<qType> scoreTemp_;
     GlobalTensor<float> kGradAccumTemp_;  // qGrad share temp space with kGrad
