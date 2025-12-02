@@ -27,6 +27,48 @@ using namespace optim_param_idx_fbgemm_120;
 
 namespace fbgemm_npu_lookups {
 
+Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu(
+    const Tensor& grad_output,
+    const Tensor& dev_weights,
+    const Tensor& uvm_weights,
+    const Tensor& lxu_cache_weights,
+    const Tensor& weights_placements,
+    const Tensor& weights_offsets,
+    const Tensor& D_offsets,
+    const c10::SymInt max_D,
+    const Tensor& hash_size_cumsum,
+    const int64_t total_hash_size_bits,
+    const Tensor& indices,
+    const Tensor& offsets,
+    const int64_t pooling_mode,
+    const Tensor& lxu_cache_locations,
+    const int64_t BT_block_size,
+    const int64_t max_segment_length_per_warp,
+    const bool stochastic_rounding,
+    const int64_t info_B_num_bits,
+    const int64_t info_B_mask_int64,
+    const bool use_uniq_cache_locations,
+    const bool use_homogeneous_placements,
+    Tensor momentum1_dev, 
+    Tensor momentum1_uvm, 
+    Tensor momentum1_placements, 
+    Tensor momentum1_offsets, 
+    const tensor_list& grad_accumulate,
+    const Tensor& grad_accumulate_offsets,
+    const Tensor& hash_indices,
+    const Tensor& unique_ids,
+    const Tensor& unique_offsets,
+    const Tensor& unique_inverse,
+    const Tensor& offset_per_key,
+    const Tensor& table_grad_accumulate_offsets,
+    double eps,
+    double learning_rate,
+    double weight_decay,
+    int64_t weight_decay_mode,
+    double max_norm,
+    bool use_optimize);
+
+// 添加假的实现以避免链接错误
 Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
     const Tensor& grad_output,
     const Tensor& dev_weights,
@@ -61,12 +103,17 @@ Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
     const Tensor& unique_inverse,
     const Tensor& offset_per_key,
     const Tensor& table_grad_accumulate_offsets,
-    double eps = 0,
-    double learning_rate = 0,
-    double weight_decay = 0.0,
-    int64_t weight_decay_mode = 0,
-    double max_norm = 0.0,
-    bool use_optimize = true);
+    double eps,
+    double learning_rate,
+    double weight_decay,
+    int64_t weight_decay_mode,
+    double max_norm,
+    bool use_optimize) {
+    
+    LOG_ENTRY_EXIT("Fake implementation to avoid linking error");
+    // 返回一个与grad_output形状相同的零张量
+    return at::zeros_like(grad_output);
+}
 
 class SplitLookupRowwiseAdagrad : public torch::autograd::Function<SplitLookupRowwiseAdagrad> {
 public:
@@ -117,6 +164,8 @@ public:
         int64_t weight_decay_mode,
         double max_norm,
         bool use_optimize) {
+        
+        LOG_ENTRY_EXIT("Enter forward with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());
         
         // 计算每张表的indices个数
         int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
@@ -186,11 +235,14 @@ public:
         ctx->saved_data["gradient_clipping"] = gradient_clipping;
         ctx->saved_data["max_gradient"] = max_gradient;
         
+        LOG_ENTRY_EXIT("Exit forward with output size: " << output.sizes());
         return {output};
     }
 
     static torch::autograd::variable_list backward(torch::autograd::AutogradContext* ctx, 
                                                    torch::autograd::variable_list grad_outputs) {
+        LOG_ENTRY_EXIT("Enter backward with grad_outputs size: " << grad_outputs.size());
+        
         const auto saved = ctx->get_saved_variables();
         auto savedItr = std::begin(saved);
         auto dev_weights = *savedItr++;
@@ -241,7 +293,7 @@ public:
         
         auto grad_output = gradient_clipping ? clamp(grad_outputs[0], -max_gradient, max_gradient) : grad_outputs[0];
         
-        // 调用反向传播函数
+        // 调用反向传播函数（暂时使用假实现）
         split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
             grad_output,
             dev_weights,
@@ -284,6 +336,7 @@ public:
             use_optimize);
             
         Tensor grad_placeholder_autograd_tensor;
+        LOG_ENTRY_EXIT("Exit backward");
         return {
             grad_placeholder_autograd_tensor, // placeholder_autograd_tensor
             Tensor(), // dev_weights
@@ -378,6 +431,8 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     const double gwd_lower_bound,
     const bool mixed_D) {
     
+    LOG_ENTRY_EXIT("Enter function with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());
+    
     // 打包参数
     std::vector<int64_t> aux_int(AUX_INT_SIZE);
     aux_int[IS_EXPERIMENTAL_TBE_INDEX] = static_cast<int64_t>(is_experimental_tbe);
@@ -418,7 +473,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     double learning_rate_ = static_cast<double>(learning_rate_tensor.data_ptr<float>()[0]);
     bool use_optimize = true; // true表示直接更新，不做梯度累积
 
-    return SplitLookupRowwiseAdagrad::apply(
+    auto result = SplitLookupRowwiseAdagrad::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, 
         at::empty({0}, at::kLong), // rows_per_table
@@ -432,6 +487,9 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
         lxu_cache_locations, uvm_cache_stats, gradient_clipping_, max_gradient_, stochastic_rounding_, is_experimental_tbe_,
         use_uniq_cache_locations_bwd_, use_homogeneous_placements_, momentum1_dev_, momentum1_uvm_, momentum1_placements_,
         momentum1_offsets_, std::nullopt, std::nullopt, eps_, learning_rate_, weight_decay, weight_decay_mode, max_norm, use_optimize)[0];
+    
+    LOG_ENTRY_EXIT("Exit function with result size: " << result.sizes());
+    return result;
 }
 
 };  // namespace fbgemm_npu_lookups
