@@ -118,6 +118,11 @@ public:
         double max_norm,
         bool use_optimize) {
         
+        // 计算每张表的indices个数
+        int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
+        at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
+        at::Tensor offset_per_key = offsets.index_select(0, table_offsets.to(at::kLong));
+        
         // 调用前向函数
         auto output = split_embedding_codegen_forward_unweighted_npu(
             dev_weights,
@@ -136,19 +141,20 @@ public:
             output_dtype,
             is_experimental_tbe,
             hash_indices,
-            at::Tensor(),  // offset_per_key
+            offset_per_key,
             rows_per_table);
             
         // 保存反向传播所需的变量
-        ctx->save_for_backward({
-            grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
+        variable_list to_save = {
+            output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
             weights_offsets, D_offsets, hash_size_cumsum, indices, offsets, lxu_cache_locations,
             momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
-            grad_accumulate.value_or(tensor_list{}), 
+            grad_accumulate.value_or(tensor_list{}).empty() ? at::Tensor() : grad_accumulate.value().front(),
             grad_accumulate_offsets.value_or(at::Tensor()),
             hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key,
             table_grad_accumulate_offsets
-        });
+        };
+        ctx->save_for_backward(to_save);
         
         ctx->saved_data["max_D"] = max_D;
         ctx->saved_data["total_hash_size_bits"] = total_hash_size_bits;
