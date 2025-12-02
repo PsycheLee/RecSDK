@@ -163,7 +163,7 @@ public:
     {
         this->Input("input")
             .ParamType(REQUIRED)
-            .DataTypeList({ge::DT_FLOAT, ge::DT_BF16, ge::DT_FLOAT16})
+            .DataTypeList({ge::DT_FLOAT, ge::DT_BF16, ge::DT_FLOAT16, ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
         this->Input("seq_lengths")
             .ParamType(REQUIRED)
