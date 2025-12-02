@@ -215,54 +215,11 @@ public:
     GlobalTensor<float> qGradAccumTemp_;
     GlobalTensor<qType> scoreGradTemp_;
 
-    using MatmulJF16R0Const = MatmulJF16R0Const<qType, headNum, headDim>;
-    // QkMatmul
-    using QK_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
-    using QK_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
-    using QK_MM_CB_T =
-        matmul::MatmulCallBackFunc<nullptr, MatmulJF16R0Const::CopyQKA1_Strd, MatmulJF16R0Const::CopyQKB1_Strd_Trans>;
-    
-    static constexpr auto staticQkTilingCfg =
-        GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(MatmulJF16R0Const::mmStaticConfigQKOrGVFp16, MatmulJF16R0Const::MATMUL_L1_SIZE);
-    matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T> qkOrGvMatmul_;
 
-    // QkMatmul
-    using KG_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
-    using KG_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using KG_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
-    using KG_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
-    using KG_MM_CB_T =
-        matmul::MatmulCallBackFunc<nullptr, nullptr, MatmulJF16R0Const::CopyVGradB1_Strd>;
-
-    static constexpr auto staticKGradTilingCfg =
-        GetMatmulApiTiling<KG_MM_A_T, KG_MM_B_T, KG_MM_C_T, KG_MM_BIAS_T>(MatmulJF16R0Const::mmStaticConfigKGradFp16, MatmulJF16R0Const::MATMUL_L1_SIZE);
-    matmul::Matmul<KG_MM_A_T, KG_MM_B_T, KG_MM_C_T, KG_MM_BIAS_T, staticKGradTilingCfg, KG_MM_CB_T> kGradMatmul_;
-
-    // VGradMatmul
-    using VG_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
-    using VG_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using VG_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
-    using VG_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
-    using VG_MM_CB_T =
-        matmul::MatmulCallBackFunc<nullptr, nullptr, MatmulJF16R0Const::CopyVGradB1_Strd>;
-
-    static constexpr auto staticVGradTilingCfg =
-        GetMatmulApiTiling<VG_MM_A_T, VG_MM_B_T, VG_MM_C_T, VG_MM_BIAS_T>(MatmulJF16R0Const::mmStaticConfigVGradFp16, MatmulJF16R0Const::MATMUL_L1_SIZE);
-    matmul::Matmul<VG_MM_A_T, VG_MM_B_T, VG_MM_C_T, VG_MM_BIAS_T, staticVGradTilingCfg, VG_MM_CB_T> vGradMatmul_;
-
-    // QGradMatmul
-    using QG_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using QG_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using QG_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
-    using QG_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
-    using QG_MM_CB_T =
-        matmul::MatmulCallBackFunc<nullptr, nullptr, MatmulJF16R0Const::CopyVGradB1_Strd>;
-
-    static constexpr auto staticQGradTilingCfg =
-        GetMatmulApiTiling<QG_MM_A_T, QG_MM_B_T, QG_MM_C_T, QG_MM_BIAS_T>(MatmulJF16R0Const::mmStaticConfigQGradFp16, MatmulJF16R0Const::MATMUL_L1_SIZE);
-    matmul::Matmul<QG_MM_A_T, QG_MM_B_T, QG_MM_C_T, QG_MM_BIAS_T, staticQGradTilingCfg, QG_MM_CB_T> qGradMatmul_;
+    typename MatmulJF16R0Const<qType, headNum, headDim>::QK_OR_GV_MATMUL qkOrGvMatmul_;
+    typename MatmulJF16R0Const<qType, headNum, headDim>::K_GRAD_MATMUL kGradMatmul_;
+    typename MatmulJF16R0Const<qType, headNum, headDim>::V_GRAD_MATMUL vGradMatmul_;
+    typename MatmulJF16R0Const<qType, headNum, headDim>::Q_GRAD_MATMUL qGradMatmul_;
 };
 } // namespace HstuDenseBackward
 
