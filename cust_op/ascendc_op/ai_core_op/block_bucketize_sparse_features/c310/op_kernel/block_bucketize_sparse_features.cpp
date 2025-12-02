@@ -51,8 +51,26 @@ namespace {
 constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
 #define THREAD_CONFIG AscendC::Simt::Dim3{MAX_THREADS_PER_BLOCK, 1, 1}
 
+constexpr int32_t SIMD_TILE_BYTES = 4096;
+constexpr int32_t SIMD_COPY_ALIGN_BYTES = 32;
+constexpr int32_t DATA_ALIGN_BYTES = 32;
+
 template <typename IndexT>
 using UnsignedIndexT = typename std::make_unsigned<IndexT>::type;
+
+template <typename IndexT>
+__aicore__ inline int64_t GetAlignedSimdLength(int64_t elementCount)
+{
+    const int64_t bytes = elementCount * static_cast<int64_t>(sizeof(IndexT));
+    const int64_t alignedBytes = (bytes / SIMD_COPY_ALIGN_BYTES) * SIMD_COPY_ALIGN_BYTES;
+    return alignedBytes / static_cast<int64_t>(sizeof(IndexT));
+}
+
+template <typename IndexT>
+__aicore__ inline uint32_t GetTailCopyBytes(int64_t tailElements)
+{
+    return static_cast<uint32_t>(tailElements * static_cast<int64_t>(sizeof(IndexT)));
+}
 
 template <typename IndexT>
 __aicore__ inline UnsignedIndexT<IndexT> ComputeBucketId(
@@ -387,22 +405,44 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtFillZ
 }
 
 template <typename IndexT>
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtZeroRowsBucketsRange(
-    __gm__ IndexT* data, int64_t lengthsSize, int64_t mySize, int64_t rowBegin, int64_t rowEnd)
+__aicore__ inline void SimtZeroRowsBucketsRange(
+    __gm__ IndexT* data, int64_t totalSize, const AscendC::LocalTensor<IndexT>& zeroTile, int64_t tileElems)
 {
-    if (rowEnd <= rowBegin || mySize <= 0) {
+    if (totalSize <= 0 || tileElems <= 0) {
         return;
     }
-    const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
-    const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
-    const int64_t clampedRowEnd = (rowEnd > lengthsSize) ? lengthsSize : rowEnd;
-    const int64_t validMySize = (mySize < 0) ? 0 : mySize;
-    // Stage2 清零和 Stage3 统计必须按同一 (row,bucket) 范围分配给同一颗核，
-    // 否则不同核可能在同一 cache line 上交替写入把 Stage3 的计数覆盖回 0。
-    for (int64_t bt = rowBegin + threadIdx; bt < clampedRowEnd; bt += blockDim) {
-        for (int64_t bucket = 0; bucket < validMySize; ++bucket) {
-            const int64_t slot = bucket * lengthsSize + bt;
-            data[slot] = static_cast<IndexT>(0);
+
+    const int32_t coreNumRaw = static_cast<int32_t>(AscendC::GetBlockNum());
+    const int32_t coreNum = (coreNumRaw <= 0) ? 1 : coreNumRaw;
+    const int32_t coreId = static_cast<int32_t>(AscendC::GetBlockIdx());
+
+    const int64_t elemsPerCore = totalSize / coreNum;
+    const int64_t remainder = totalSize % coreNum;
+    const int64_t myLength = elemsPerCore + ((coreId < remainder) ? 1 : 0);
+    if (myLength <= 0) {
+        return;
+    }
+    const int64_t startOffset = coreId * elemsPerCore + ((coreId < remainder) ? coreId : remainder);
+    AscendC::GlobalTensor<IndexT> dstTensor;
+    dstTensor.SetGlobalBuffer(data + startOffset, myLength);
+
+    const int64_t fullTiles = myLength / tileElems;
+    const int64_t tailElems = myLength % tileElems;
+    for (int64_t tileIdx = 0; tileIdx < fullTiles; ++tileIdx) {
+        DataCopy(dstTensor, zeroTile, tileElems);
+        dstTensor = dstTensor[tileElems];
+    }
+    if (tailElems > 0) {
+        const int64_t alignedElems = GetAlignedSimdLength<IndexT>(tailElems);
+        if (alignedElems > 0) {
+            DataCopy(dstTensor, zeroTile, alignedElems);
+        }
+        if (tailElems > alignedElems) {
+            const uint32_t tailBytes = GetTailCopyBytes<IndexT>(tailElems - alignedElems);
+            if (tailBytes > 0) {
+                const DataCopyExtParams copyParams{1, tailBytes, 0, 0, 0};
+                DataCopyPad(dstTensor[alignedElems], zeroTile[alignedElems], copyParams);
+            }
         }
     }
 }
@@ -414,10 +454,45 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCopyA
     if (end <= start) {
         return;
     }
-    const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
     const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
-    for (int64_t idx = start + threadIdx; idx < end; idx += blockDim) {
-        dst[idx] = src[idx];
+    if (threadIdx != 0) {
+        return;
+    }
+    const int64_t copyLength = end - start;
+    if (copyLength <= 0) {
+        return;
+    }
+    AscendC::TPipe pipe;
+    AscendC::TBuf<AscendC::TPosition::VECCALC> copyBufHolder;
+    pipe.InitBuffer(copyBufHolder, SIMD_TILE_BYTES);
+    AscendC::LocalTensor<IndexT> localTile = copyBufHolder.Get<IndexT>();
+    const int64_t tileElems = SIMD_TILE_BYTES / static_cast<int64_t>(sizeof(IndexT));
+    AscendC::GlobalTensor<IndexT> dstTensor;
+    dstTensor.SetGlobalBuffer(dst + start, copyLength);
+    AscendC::GlobalTensor<IndexT> srcTensor;
+    // The const_cast is safe because the source buffer is never modified.
+    srcTensor.SetGlobalBuffer(const_cast<__gm__ IndexT*>(src + start), copyLength);
+    const DataCopyPadExtParams<IndexT> padExtParams{false, 0, 0, 0};
+    int64_t remaining = copyLength;
+    while (remaining > 0) {
+        const int64_t chunkElems = (remaining > tileElems) ? tileElems : remaining;
+        const int64_t alignedElems = GetAlignedSimdLength<IndexT>(chunkElems);
+        if (alignedElems > 0) {
+            DataCopy(localTile, srcTensor, alignedElems);
+            DataCopy(dstTensor, localTile, alignedElems);
+        }
+        if (chunkElems > alignedElems) {
+            const int64_t tailElems = chunkElems - alignedElems;
+            const uint32_t tailBytes = GetTailCopyBytes<IndexT>(tailElems);
+            if (tailBytes > 0) {
+                const DataCopyExtParams copyParams{1, tailBytes, 0, 0, 0};
+                DataCopyPad(localTile[alignedElems], srcTensor[alignedElems], copyParams, padExtParams);
+                DataCopyPad(dstTensor[alignedElems], localTile[alignedElems], copyParams);
+            }
+        }
+        srcTensor = srcTensor[chunkElems];
+        dstTensor = dstTensor[chunkElems];
+        remaining -= chunkElems;
     }
 }
 
@@ -518,6 +593,11 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     pipe.InitBuffer(sharedMem, sharedSizeInBytes);
     AscendC::LocalTensor<IndexT> sharedTensor = sharedMem.Get<IndexT>();
     __ubuf__ IndexT* sharedMemory = reinterpret_cast<__ubuf__ IndexT*>(sharedTensor.GetPhyAddr());
+    AscendC::TBuf<AscendC::TPosition::VECCALC> zeroBufHolder;
+    pipe.InitBuffer(zeroBufHolder, SIMD_TILE_BYTES);
+    AscendC::LocalTensor<IndexT> zeroTile = zeroBufHolder.Get<IndexT>();
+    const int64_t zeroTileElems = SIMD_TILE_BYTES / static_cast<int64_t>(sizeof(IndexT));
+    Duplicate(zeroTile, static_cast<IndexT>(0), static_cast<int32_t>(zeroTileElems));
     const int32_t coreNumRaw = static_cast<int32_t>(AscendC::GetBlockNum());
     const int32_t coreNum = (coreNumRaw <= 0) ? 1 : coreNumRaw;
     const int32_t coreId = static_cast<int32_t>(AscendC::GetBlockIdx());
@@ -532,9 +612,9 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     RunParallelExclusiveScan(args.lengths, args.offsets, args.blockSums, sharedMemory, args.lengthsSize);
     AscendC::SyncAll();
 
-    // 2) 清零 new_lengths 并按行区间统计 (bucket,row) 计数
-    AscendC::Simt::VF_CALL<SimtZeroRowsBucketsRange<IndexT>>(
-        THREAD_CONFIG, args.newLengths, args.lengthsSize, args.mySize, rowRange.begin, rowRange.end);
+    // 2) 清零 new_lengths
+    SimtZeroRowsBucketsRange<IndexT>(
+        THREAD_CONFIG, args.newLengths, args.newLengthsSize, zeroTile, zeroTileElems);
     AscendC::SyncAll();
 
     // 3) 遍历原始 indices，统计各 (bucket,row) 的元素个数
