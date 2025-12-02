@@ -57,4 +57,6 @@ extern "C" __global__ __aicore__ void dump_kernel(GM_ADDR table,
   Simt::VF_CALL<dump_kernel_vf<K, V, S>>(
       Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, table, buckets, keys, vals, scores,
       offset, search_length, total_thread_num, dump_counter, sharedMemory, sharedMemoryOfBlockAcc, sharedMemoryOfGlobalAcc, GetBlockIdx());
+  
+  AscendC::PRINTF("block_acc = %d, global_acc = %d\n", sharedMemoryOfBlockAcc[0], sharedMemoryOfGlobalAcc[0]);
 }
