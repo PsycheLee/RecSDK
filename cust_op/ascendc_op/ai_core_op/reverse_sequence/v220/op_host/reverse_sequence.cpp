@@ -94,14 +94,25 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int handleTotalCount = totalDataNum / coreNum;
     int left = totalDataNum % coreNum;  // 前left个ai core处理 handleTotalCount + 1 条数据
 
+    auto dataDim = inputShape.GetDim(DIM2);
+    auto oneDataBytes = dataBytes * dataDim;
+    uint32_t alignBytes = oneDataBytes / ALIGN_32 * ALIGN_32;
+    uint32_t unAlignBytes = oneDataBytes - alignBytes;
+    uint32_t alignNumerCount = alignBytes / dataBytes;
+    uint32_t overAlignNumerCount = (oneDataBytes + ALIGN_32 - 1) / ALIGN_32 * ALIGN_32;
+
     // 设置分片数据
     ReverseSequenceTilling tilingData;
     tilingData.set_batchSize(inputShape.GetDim(DIM0));
     tilingData.set_maxSeqLen(inputShape.GetDim(DIM1));
-    tilingData.set_dataDim(inputShape.GetDim(DIM2));
+    tilingData.set_dataDim(dataDim);
     tilingData.set_handleNumOneTime(handleNumOneTime);
     tilingData.set_handleTotalCount(handleTotalCount);
     tilingData.set_left(left);
+    tilingData.set_alignBytes(alignBytes);
+    tilingData.set_unAlignBytes(unAlignBytes);
+    tilingData.set_alignNumerCount(alignNumerCount);
+    tilingData.set_overAlignNumerCount(overAlignNumerCount);
 
     // 保存分片数据
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
