@@ -28,6 +28,27 @@ namespace npu {
 namespace hkv {
 
 template <class P>
+void realloc(P* ptr, size_t old_size, size_t new_size,
+             BaseAllocator* allocator) {
+  old_size = std::min(old_size, new_size);
+
+  char* new_ptr = nullptr;
+  allocator->alloc(MemoryType::Device, reinterpret_cast<void**>(&new_ptr),
+                   new_size);
+  if (*ptr != nullptr) {
+    NPU_CHECK(aclrtMemcpy(new_ptr, new_size, *ptr, old_size,
+                          ACL_MEMCPY_DEVICE_TO_DEVICE));
+    allocator->free(MemoryType::Device, *ptr);
+  }
+
+  NPU_CHECK(aclrtMemset((new_ptr + old_size), (new_size - old_size), 0,
+                        (new_size - old_size)));
+
+  *ptr = reinterpret_cast<P>(new_ptr);
+  return;
+}
+
+template <class P>
 void realloc_host(P* ptr, size_t old_size, size_t new_size,
                   BaseAllocator* allocator) {
   // Truncate old_size to limit dowstream copy ops.
@@ -230,11 +251,6 @@ void create_table(Table<K, V, S>** table, BaseAllocator* allocator,
   (*table)->remaining_hbm_for_vectors = max_hbm_for_vectors;
   (*table)->primary = primary;
 
-  allocator->alloc(MemoryType::Device, (void**)&((*table)->locks),
-                   (*table)->buckets_num * sizeof(Mutex));
-  NPU_CHECK(aclrtMemset((*table)->locks, (*table)->buckets_num * sizeof(Mutex),
-                        0, (*table)->buckets_num * sizeof(Mutex)));
-
   allocator->alloc(MemoryType::Device, (void**)&((*table)->buckets_size),
                    (*table)->buckets_num * sizeof(int));
   NPU_CHECK(aclrtMemset((*table)->buckets_size, (*table)->buckets_num * sizeof(int), 0,
@@ -281,11 +297,25 @@ void destroy_table(Table<K, V, S>** table, BaseAllocator* allocator) {
   allocator->free(MemoryType::Host, (*table)->slices);
   allocator->free(MemoryType::Device, (*table)->buckets_size);
   allocator->free(MemoryType::Device, (*table)->buckets);
-  allocator->free(MemoryType::Device, (*table)->locks);
   allocator->free(MemoryType::Host, *table);
   NPU_CHECK(aclrtSynchronizeDevice());
   NpuCheckError();
 }
 
+template <class K, class V, class S>
+void double_capacity(Table<K, V, S>** table, BaseAllocator* allocator,
+                     const uint32_t block_dim) {
+  realloc(&((*table)->buckets_size), (*table)->buckets_num * sizeof(int),
+          (*table)->buckets_num * sizeof(int) * 2, allocator);
+
+  realloc(&((*table)->buckets), (*table)->buckets_num * sizeof(Bucket<V, V, S>),
+          (*table)->buckets_num * sizeof(Bucket<K, V, S>) * 2, allocator);
+
+  initialize_buckets(table, allocator, (*table)->buckets_num,
+                     (*table)->buckets_num * 2, block_dim);
+
+  (*table)->capacity *= 2;
+  (*table)->buckets_num *= 2;
+}
 }  // namespace hkv
 }  // namespace npu
