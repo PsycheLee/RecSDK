@@ -156,6 +156,10 @@ def test_reverse_sequence(dims, types):
     input_data, seq_lengths = generate_test_data(bs, max_seq_len, data_dim)
     run_test_and_compare(input_data, seq_lengths, types)
 
+    if types[0] == torch.int64:
+        # torch.int64只调用前向
+        return
+
     # 反向传播
     input_dt, sql_len_dt = types
     input_data = torch.tensor(input_data, dtype=input_dt, device=torch.device(DEVICE))
