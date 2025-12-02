@@ -20,13 +20,14 @@ root_path = os.path.sep.join(root_path.split(os.path.sep)[:-2])
 sys.path.append(root_path)
 
 from deepctr_torch.models import DIEN
+from deepctr_torch.models.dien import *
 from deepctr_torch.inputs import DenseFeat, SparseFeat, VarLenSparseFeat
 from easydict import EasyDict as edict
 import torch
 import torch.nn as nn
 
-from datasets.aliccp import load_data
-from utils.handler import ModelHandler, get_params, get_opts
+from datasets.aliccp import load_data, TestAliccpHandler, get_spec
+from utils.handler import ModelHandler, get_params, get_opts, set_all_seed
 from utils.logger import logger
 from utils.self_gru import MyExtractor, MyInterestEvolving
 
@@ -173,7 +174,7 @@ class DIENHandler(nn.Module):
         return ctr_loss
 
 
-if __name__ == "main":
+if __name__ == "__main__":
     params = get_params()
     params.update(
         edict(

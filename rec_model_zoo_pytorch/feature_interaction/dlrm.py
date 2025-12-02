@@ -62,14 +62,14 @@ class DLRM(nn.Module):
         group_size = 20
         field_size = feat_ids.shape[1]
         num_groups = (field_size + group_size - 1) // group_size
-        group_sum = []
+        group_sums = []
         for i in range(num_groups):
             start = i * group_size
             end = min((i + 1) * group_size, field_size)
             emb = self.feature_embedding(feat_ids[:, start:end])
             group_sum = torch.sum(emb, dim=1)
-            group_sum.append(group_sum)
-        out = torch.cat(group_sum, dim=1)
+            group_sums.append(group_sum)
+        out = torch.cat(group_sums, dim=1)
         return out
 
     def dot_interaction(self, inputs):

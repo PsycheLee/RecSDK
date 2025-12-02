@@ -23,7 +23,7 @@ import torch
 import torch.nn as nn
 from easydict import EasyDict as edict
 
-from datasets.criteo import load_data
+from datasets.criteo import load_data, TestCriteoHandler
 from utils.autoint_handler import ModelHandler, get_params, get_opts
 
 
@@ -57,7 +57,7 @@ class AutoInt(nn.Module):
         feat_vals = torch.reshape(features["feat_vals"], shape=(-1, params.field_size))
 
         embeddings = self.embedding_layer(feat_ids, feat_vals)
-        for _ in range(params.attention_layers):
+        for i in range(params.attention_layers):
             embeddings, _ = self.attn_layers[i](embeddings, embeddings, embeddings)
         y = self.fc_layer(
             embeddings.reshape(-1, self.params.field_size * self.params.embedding_size)
@@ -87,7 +87,7 @@ if __name__ == "__main__":
     model = AutoInt(params).to(params.device)
     optimizer = torch.optim.Adam(model.parameters(), lr=params.learning_rate)
     handler = ModelHandler(
-        params, model, optimizer, load_data, TestAliccpHandler(params)
+        params, model, optimizer, load_data, TestCriteoHandler(params)
     )
 
     handler.run()
