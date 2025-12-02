@@ -184,7 +184,7 @@ if __name__ == "__main__":
                     128,
                     128,
                 ],
-                "model": "mmoe",
+                "model": "esmm",
                 "extra_fields": 300,
             }
         )
