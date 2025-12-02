@@ -27,6 +27,7 @@ using namespace matmul;
 
 template <typename qType, int64_t headNum, int64_t headDim>
 class MatmulJF16R0Const {
+public:
     static constexpr int BLOCK_HEIGHT_256 = 256;
     static constexpr int BLOCK_HEIGHT_128 = 128;
     static constexpr int BASIC_K_32 = 32;
@@ -65,7 +66,7 @@ class MatmulJF16R0Const {
     static constexpr MatmulConfig mmStaticConfigVGradFp16 =
         GetMMConfig<configMode>(vGradShapeFp16Params, quantParams, batchParams, qkFuncParams);
 
-    __aicore__ inline void CopyQKA1_Strd(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col,
+    __aicore__ static inline void CopyQKA1_Strd(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col,
                                          int useM, int useK, const uint64_t tilingPtr, const uint64_t dataPtr)
     {
         GlobalTensor<qType> globalGt;
@@ -79,7 +80,7 @@ class MatmulJF16R0Const {
         DataCopy(aMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
     };
 
-    __aicore__ inline void CopyQKB1_Strd_Trans(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row,
+    __aicore__ static inline void CopyQKB1_Strd_Trans(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row,
                                                int col, int useK, int useN, const uint64_t tilingPtr,
                                                const uint64_t dataPtr)
     {
@@ -93,7 +94,7 @@ class MatmulJF16R0Const {
         DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
     };
 
-    __aicore__ inline void CopyVGradB1_Strd(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row, int col,
+    __aicore__ static inline void CopyVGradB1_Strd(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row, int col,
                                             int useK, int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
     {
         GlobalTensor<qType> globalGt;
@@ -106,53 +107,7 @@ class MatmulJF16R0Const {
         int64_t startIdx = row * vGradShapeFp16Params.basicK * headNum * headDim + col * vGradShapeFp16Params.basicN;
         DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
     };
-    // QkMatmul
-    using QK_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
-    using QK_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
-    using QK_MM_CB_T =
-        matmul::MatmulCallBackFunc<nullptr, MatmulJF16R0Const::CopyQKA1_Strd, MatmulJF16R0Const::CopyQKB1_Strd_Trans>;
     
-    static constexpr auto staticQkTilingCfg =
-        GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(MatmulJF16R0Const::mmStaticConfigQKOrGVFp16, MatmulJF16R0Const::MATMUL_L1_SIZE);
-    matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T> qkOrGvMatmul_;
-
-    // QkMatmul
-    using KG_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
-    using KG_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using KG_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
-    using KG_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
-    using KG_MM_CB_T =
-        matmul::MatmulCallBackFunc<nullptr, nullptr, MatmulJF16R0Const::CopyVGradB1_Strd>;
-
-    static constexpr auto staticKGradTilingCfg =
-        GetMatmulApiTiling<KG_MM_A_T, KG_MM_B_T, KG_MM_C_T, KG_MM_BIAS_T>(MatmulJF16R0Const::mmStaticConfigKGradFp16, MatmulJF16R0Const::MATMUL_L1_SIZE);
-    matmul::Matmul<KG_MM_A_T, KG_MM_B_T, KG_MM_C_T, KG_MM_BIAS_T, staticKGradTilingCfg, KG_MM_CB_T> kGradMatmul_;
-
-    // VGradMatmul
-    using VG_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
-    using VG_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using VG_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
-    using VG_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
-    using VG_MM_CB_T =
-        matmul::MatmulCallBackFunc<nullptr, nullptr, MatmulJF16R0Const::CopyVGradB1_Strd>;
-
-    static constexpr auto staticVGradTilingCfg =
-        GetMatmulApiTiling<VG_MM_A_T, VG_MM_B_T, VG_MM_C_T, VG_MM_BIAS_T>(MatmulJF16R0Const::mmStaticConfigVGradFp16, MatmulJF16R0Const::MATMUL_L1_SIZE);
-    matmul::Matmul<VG_MM_A_T, VG_MM_B_T, VG_MM_C_T, VG_MM_BIAS_T, staticVGradTilingCfg, VG_MM_CB_T> vGradMatmul_;
-
-    // QGradMatmul
-    using QG_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using QG_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using QG_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
-    using QG_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
-    using QG_MM_CB_T =
-        matmul::MatmulCallBackFunc<nullptr, nullptr, MatmulJF16R0Const::CopyVGradB1_Strd>;
-
-    static constexpr auto staticQGradTilingCfg =
-        GetMatmulApiTiling<QG_MM_A_T, QG_MM_B_T, QG_MM_C_T, QG_MM_BIAS_T>(MatmulJF16R0Const::mmStaticConfigQGradFp16, MatmulJF16R0Const::MATMUL_L1_SIZE);
-    matmul::Matmul<QG_MM_A_T, QG_MM_B_T, QG_MM_C_T, QG_MM_BIAS_T, staticQGradTilingCfg, QG_MM_CB_T> qGradMatmul_;
 };
 
 #endif

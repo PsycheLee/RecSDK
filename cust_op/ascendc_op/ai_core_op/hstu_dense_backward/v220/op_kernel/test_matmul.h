@@ -26,7 +26,7 @@ constexpr int64_t headNum = 16;
 constexpr int64_t headDim = 16;
 constexpr int64_t blockHeightQ = 256;
 constexpr int64_t blockHeightK = 256;
-
+using MMT = MatmulJF16R0Const<half, headNum, headDim>;
 using namespace AscendC;
 using namespace HstuDenseBackward;
 
@@ -90,17 +90,17 @@ __aicore__ inline void QkMatmulTest(GM_ADDR workspace)
     InitWorkSpace(queueTemp, q, seqLen, headNum, headDim);
     InitWorkSpace(queueTemp, k, seqLen, headNum, headDim);
     SyncAll();
-
+    
     // Matmul
     using QK_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half, false>;
     using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half, true>;
     using QK_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half, false>;
     using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half>;
     using QK_MM_CB_T =
-        matmul::MatmulCallBackFunc<nullptr, CopyQKA1_Strd<half, headNum, headDim>, CopyQKB1_Strd_Trans<half, headNum, headDim>>;
+        matmul::MatmulCallBackFunc<nullptr, MMT::CopyQKA1_Strd, MMT::CopyQKB1_Strd_Trans>;
 
     static constexpr auto staticQkTilingCfg =
-        GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(mmStaticConfigQKOrGVFp16, MATMUL_L1_SIZE);
+        GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(MMT::mmStaticConfigQKOrGVFp16, MMT::MATMUL_L1_SIZE);
     matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T> qkMatmul;
 
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), qkMatmul, (TCubeTiling*)nullptr);
@@ -155,10 +155,10 @@ __aicore__ inline void QGradMatmulTest(GM_ADDR workspace)
     using QK_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half, false>;
     using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, half>;
     using QK_MM_CB_T =
-        matmul::MatmulCallBackFunc<nullptr, nullptr, CopyVGradB1_Strd<half, headNum, headDim>>;
+        matmul::MatmulCallBackFunc<nullptr, nullptr, MMT::CopyVGradB1_Strd>;
 
     static constexpr auto staticQGradTilingCfg =
-        GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(mmStaticConfigQGradFp16, MATMUL_L1_SIZE);
+        GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(MMT::mmStaticConfigQGradFp16, MMT::MATMUL_L1_SIZE);
     matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQGradTilingCfg, QK_MM_CB_T> qGradMatmul;
 
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), qGradMatmul, (TCubeTiling*)nullptr);
@@ -244,7 +244,7 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
     CopyGM2GM(queueTemp, mgmt.gvTemp_, mgmt.scoreGradTemp_, tensorSize);
 
     mgmt.DoKGradMatmul(matmulArgs, true);
-    mgmt.DoQGradMatmul(matmulArgs, true);
+    mgmt.DoQGradMatmul(matmulArgs, 0, true);
     mgmt.DoVGradMatmul(matmulArgs, true);
 
     mgmt.kGradMatmulWait();
@@ -287,7 +287,7 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
     // assert(result == gloden, "GvMatmulTest result 0 ERROR \n");
 
     mgmt.DoKGradMatmul(matmulArgs1, true);
-    mgmt.DoQGradMatmul(matmulArgs1, true);
+    mgmt.DoQGradMatmul(matmulArgs1, 0, true);
     mgmt.DoVGradMatmul(matmulArgs1, true);
 
     mgmt.kGradMatmulWait();
