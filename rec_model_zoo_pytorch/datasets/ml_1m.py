@@ -59,8 +59,7 @@ def load_data(params):
     train_loader = generate_dataloader(train_dataset)
     test_loader = generate_dataloader(test_dataset)
     val_loader = generate_dataloader(val_dataset)
-    spec = {"user_num": user_num, "item_num": item_num}
-    return train_loader, test_loader, val_loader, spec
+    return train_loader, test_loader, val_loader
 
 
 def process_one_batch_data(args, raw_data, usernum, itemnum):
