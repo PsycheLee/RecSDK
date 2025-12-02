@@ -38,6 +38,7 @@
 #include "aclrtlaunch_tlp_lookup_ptr_kernel_with_filter.h"
 #include "aclrtlaunch_host_nano_kernel.h"
 #include "aclrtlaunch_clear_kernel.h"
+#include "aclrtlaunch_rehash_kernel.h"
 #include "aclnnop/aclnn_reduce_sum.h"
 #include "types.h"
 #include "memory_pool.h"
@@ -2055,7 +2056,21 @@ class HashTable : public HashTableBase<K, V, S> {
       return;
     }
 
-    std::cout << "[Unsupport reserve yet]\n";
+    NPU_CHECK(aclrtSynchronizeDevice());
+
+    while (capacity() < new_capacity &&
+           capacity() * 2 <= options_.max_capacity) {
+      double_capacity(&table_, allocator_, block_dim_);
+      sync_table_configuration();
+
+      ACLRT_LAUNCH_KERNEL(rehash_kernel)(
+          block_dim_, stream, d_table_, table_->buckets_num / 2);
+      NPU_CHECK(aclrtSynchronizeDevice());
+    }
+
+    NPU_CHECK(aclrtSynchronizeDevice());
+    reach_max_capacity_ = (capacity() * 2 > options_.max_capacity);
+
     NpuCheckError();
   }
 

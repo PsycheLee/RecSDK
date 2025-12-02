@@ -136,10 +136,10 @@ using Mutex = Lock<>;
 
 template <class K, class V, class S>
 struct Table {
-  Bucket<K, V, S>* buckets;
-  Mutex* locks;                          // mutex for write buckets
-  int* buckets_size;                     // size of each buckets.
-  V** slices;                            // Handles of the HBM/ HMEM slices.
+  __gm__ Bucket<K, V, S>* buckets;
+  __gm__ Mutex* locks;                   // mutex for write buckets
+  __gm__ int* buckets_size;              // size of each buckets.
+  __gm__ V** slices;                     // Handles of the HBM/ HMEM slices.
   size_t dim;                            // Dimension of the `vectors`.
   size_t bytes_per_slice;                // Size by byte of one slice.
   size_t num_of_memory_slices;           // Number of vectors memory slices.
