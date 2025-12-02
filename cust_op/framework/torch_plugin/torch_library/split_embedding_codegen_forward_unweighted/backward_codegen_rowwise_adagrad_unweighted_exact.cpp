@@ -27,7 +27,6 @@ using namespace optim_param_idx_fbgemm_120;
 
 namespace fbgemm_npu_lookups {
 
-/*
 Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
     const Tensor& grad_output,
     const Tensor& dev_weights,
@@ -69,8 +68,6 @@ Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
     double max_norm = 0.0,
     bool use_optimize = true);
 
-*/
-
 class SplitLookupRowwiseAdagrad : public torch::autograd::Function<SplitLookupRowwiseAdagrad> {
 public:
     static constexpr bool isTraceable = true;
@@ -95,7 +92,6 @@ public:
         const Tensor& unique_ids,
         const Tensor& unique_offsets,
         const Tensor& unique_inverse,
-        const Tensor& offset_per_key,
         const Tensor& table_grad_accumulate_offsets,
         const Tensor& offsets,
         const int64_t pooling_mode,
@@ -122,11 +118,6 @@ public:
         double max_norm,
         bool use_optimize) {
         
-        // 计算每张表的indices个数
-        int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
-        at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
-        at::Tensor computed_offset_per_key = offsets.index_select(0, table_offsets.to(at::kLong));
-        
         // 调用前向函数
         auto output = split_embedding_codegen_forward_unweighted_npu(
             dev_weights,
@@ -145,39 +136,19 @@ public:
             output_dtype,
             is_experimental_tbe,
             hash_indices,
-            computed_offset_per_key,  // 使用计算得到的offset_per_key参数
+            at::Tensor(),  // offset_per_key
             rows_per_table);
             
         // 保存反向传播所需的变量
-        torch::autograd::variable_list saved_tensors;
-        saved_tensors.push_back(placeholder_autograd_tensor);
-        saved_tensors.push_back(dev_weights);
-        saved_tensors.push_back(uvm_weights);
-        saved_tensors.push_back(lxu_cache_weights);
-        saved_tensors.push_back(weights_placements);
-        saved_tensors.push_back(weights_offsets);
-        saved_tensors.push_back(D_offsets);
-        saved_tensors.push_back(hash_size_cumsum);
-        saved_tensors.push_back(indices);
-        saved_tensors.push_back(offsets);
-        saved_tensors.push_back(lxu_cache_locations);
-        saved_tensors.push_back(momentum1_dev);
-        saved_tensors.push_back(momentum1_uvm);
-        saved_tensors.push_back(momentum1_placements);
-        saved_tensors.push_back(momentum1_offsets);
-        // 处理可选的grad_accumulate参数
-        auto grad_acc = grad_accumulate.value_or(tensor_list{});
-        for (const auto& tensor : grad_acc) {
-            saved_tensors.push_back(tensor);
-        }
-        saved_tensors.push_back(grad_accumulate_offsets.value_or(at::Tensor()));
-        saved_tensors.push_back(hash_indices);
-        saved_tensors.push_back(unique_ids);
-        saved_tensors.push_back(unique_offsets);
-        saved_tensors.push_back(unique_inverse);
-        saved_tensors.push_back(computed_offset_per_key);  // 保存计算得到的offset_per_key参数
-        saved_tensors.push_back(table_grad_accumulate_offsets);
-        ctx->save_for_backward(saved_tensors);
+        ctx->save_for_backward({
+            grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
+            weights_offsets, D_offsets, hash_size_cumsum, indices, offsets, lxu_cache_locations,
+            momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
+            grad_accumulate.value_or(tensor_list{}), 
+            grad_accumulate_offsets.value_or(at::Tensor()),
+            hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key,
+            table_grad_accumulate_offsets
+        });
         
         ctx->saved_data["max_D"] = max_D;
         ctx->saved_data["total_hash_size_bits"] = total_hash_size_bits;
@@ -247,7 +218,6 @@ public:
         TORCH_CHECK_EQ(grad_outputs.size(), 1);
         
         // 调用反向传播函数
-        /*
         split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
             grad_output,
             dev_weights,
@@ -288,7 +258,6 @@ public:
             weight_decay_mode,
             max_norm,
             use_optimize);
-        */
             
         Tensor grad_placeholder_autograd_tensor;
         return {
@@ -412,6 +381,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     check_param_len(aux_float.size(), AUX_FLOAT_SIZE, "aux_float");
     double max_gradient_ = aux_float[MAX_GRADIENT_INDEX];
 
+    // unpacking from momentum1
     check_param_len(momentum1.size(), MOMENTUM1_SIZE, "momentum1");
     auto& momentum1_dev_ = momentum1[MOMENTUM1_DEV_INDEX];
     auto& momentum1_uvm_ = momentum1[MOMENTUM1_UVM_INDEX];
@@ -424,11 +394,6 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     double learning_rate_ = static_cast<double>(learning_rate_tensor.data_ptr<float>()[0]);
     bool use_optimize = true; // true表示直接更新，不做梯度累积
 
-    // 计算每张表的indices个数
-    int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
-    at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
-    at::Tensor computed_offset_per_key = offsets.index_select(0, table_offsets.to(at::kLong));
-
     return SplitLookupRowwiseAdagrad::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
         weights_offsets, D_offsets, total_D, max_D, hash_size_cumsum, 
@@ -438,7 +403,6 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
         at::empty({0}, at::kLong), // unique_ids
         at::empty({0}, at::kLong), // unique_offsets
         at::empty({0}, at::kLong), // unique_inverse
-        computed_offset_per_key, // 使用计算得到的offset_per_key参数
         at::empty({0}, at::kLong), // table_grad_accumulate_offsets
         offsets, pooling_mode, indice_weights, feature_requires_grad,
         lxu_cache_locations, uvm_cache_stats, gradient_clipping_, max_gradient_, stochastic_rounding_, is_experimental_tbe_,
@@ -537,10 +501,8 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    bool use_optimize = True"
           ") -> Tensor");
 
-    /*
     m.impl(
         "split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda",
         torch::dispatch(c10::DispatchKey::PrivateUse1,
                         TORCH_FN(fbgemm_npu_lookups::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda)));
-    */
 }
