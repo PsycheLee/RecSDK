@@ -164,8 +164,8 @@ public:
         const int64_t acScoreTempOffset = matmulArgs.accumPipeId * blockHeightQ * blockHeightK;
         const int64_t qOutOffset = matmulArgs.accumPipeId  * blockHeightQ * headDim;
         qGradMatmul_.SetTail(matmulArgs.ActureQLen, headDim, matmulArgs.ActureKLen);
-        qGradMatmul_.SetTensorA(scoreGradTemp_[acScoreTempOffset], true);
-        qGradMatmul_.SetTensorB(grad_[matmulArgs.QOrGOffset]);
+        qGradMatmul_.SetTensorA(scoreGradTemp_[acScoreTempOffset]);
+        qGradMatmul_.SetTensorB(k_[matmulArgs.QOrGOffset]);
         qGradMatmul_.template IterateAll<false>(qGradAccumTemp_[qOutOffset], isFirstBlock ? 0 : 1, false, true);
     }
 
