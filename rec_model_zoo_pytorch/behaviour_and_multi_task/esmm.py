@@ -69,10 +69,11 @@ class ESMMHandler(nn.Module):
             idx += 1
             feat = DenseFeat(key, dimension=dim)
             self.feature_columns.append(feat)
+            generator = torch.Generator().manual_seed(idx)
             self.emb_weights[key] = torch.nn.Embedding.from_pretrained(
-                torch.normal(mean=0, std=(2 / 512) ** 0.5, size=(vocab_len + 1, dim))
+                torch.normal(mean=0, std=(2 / 512) ** 0.5, size=(vocab_len + 1, dim), generator=generator)
             ).to(self.params.device)
-
+            
         self.model = SlicelessESMM(
             self.feature_columns,
             tower_dnn_hidden_units=params.tower_dnn_hidden_size,
