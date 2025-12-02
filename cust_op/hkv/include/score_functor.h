@@ -28,11 +28,11 @@ namespace npu {
 namespace hkv {
 using namespace AscendC;
 
-constexpr int EPOCH_BITS = 32;
+constexpr int32_t EPOCH_BITS = 32;
 constexpr uint64_t EPOCH_BITS_MASK = UINT64_C(0xFFFFFFFF00000000);
 constexpr uint64_t SCORE_BITS_MASK = UINT64_C(0xFFFFFFFF);
 constexpr uint64_t SCORE_32BIT_MAX = UINT64_C(0xFFFFFFFF);
-static constexpr int RSHIFT_ON_NANO = 20;
+static constexpr int32_t RSHIFT_ON_NANO = 20;
 
 template <class S>
 __forceinline__ __device__ S make_epoch(const S& epoch) {
@@ -52,14 +52,14 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kLru> {
   using BUCKET = Bucket<K, V, S>;
 
   __forceinline__ __device__ static S desired_when_missed(
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& epoch, const S& cur_cycle) {
     return cur_cycle;
   }
 
   __forceinline__ __device__ static void update(
-      __gm__ BUCKET* __restrict bucket, const int key_pos,
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& desired_score_when_missed, const bool new_insert) {
     auto scores_ptr = (bucket->scores_) + key_pos;
     (void)Simt::AtomicExch(scores_ptr, desired_score_when_missed);
@@ -81,8 +81,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kLru> {
   }
 
   __forceinline__ __device__ static void update_without_missed(
-      __gm__ BUCKET* __restrict bucket, const int key_pos,
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& epoch, const S& cur_cycle) {
     auto scores_ptr = (bucket->scores_) + key_pos;
     (void)Simt::AtomicExch(scores_ptr, cur_cycle);
@@ -92,7 +92,7 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kLru> {
   __forceinline__ __device__ static void update_without_missed(
       __gm__ K* bucket_keys_ptr, const uint32_t bucket_capacity,
       const uint32_t key_pos, __gm__ const S* __restrict const input_scores,
-      const int key_idx, const S& epoch, const S& cur_cycle) {
+      const int32_t key_idx, const S& epoch, const S& cur_cycle) {
     __gm__ S* dst_score_ptr =
         BUCKET::scores(bucket_keys_ptr, bucket_capacity, key_pos);
     // Cache in L2 cache, bypass L1 Cache.
@@ -105,14 +105,14 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kLfu> {
   using BUCKET = Bucket<K, V, S>;
 
   __forceinline__ __device__ static S desired_when_missed(
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& epoch, const S& cur_cycle) {
     return static_cast<S>(MAX_SCORE);
   }
 
   __forceinline__ __device__ static void update(
-      __gm__ BUCKET* __restrict bucket, const int key_pos,
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& desired_score_when_missed, const bool new_insert) {
     if (input_scores == nullptr) {
       return;
@@ -149,8 +149,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kLfu> {
   }
 
   __forceinline__ __device__ static void update_without_missed(
-      __gm__ BUCKET* __restrict bucket, const int key_pos,
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& epoch, const S& cur_cycle) {
     if (input_scores == nullptr) {
       return;
@@ -163,7 +163,7 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kLfu> {
   __forceinline__ __device__ static void update_without_missed(
       __gm__ K* bucket_keys_ptr, const uint32_t bucket_capacity,
       const uint32_t key_pos, __gm__ const S* __restrict const input_scores,
-      const int key_idx, const S& epoch, const S& cur_cycle) {
+      const int32_t key_idx, const S& epoch, const S& cur_cycle) {
     if (input_scores == nullptr) {
       return;
     }
@@ -179,7 +179,7 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLru> {
   using BUCKET = Bucket<K, V, S>;
 
   __forceinline__ __device__ static S desired_when_missed(
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& epoch, const S& cur_cycle) {
     if (epoch == static_cast<S>(IGNORED_GLOBAL_EPOCH) &&
         input_scores != nullptr) {
@@ -189,8 +189,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLru> {
   }
 
   __forceinline__ __device__ static void update(
-      __gm__ BUCKET* __restrict bucket, const int key_pos,
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& desired_score_when_missed, const bool new_insert) {
     auto scores_ptr = (bucket->scores_) + key_pos;
     (void)Simt::AtomicExch(scores_ptr, desired_score_when_missed);
@@ -212,8 +212,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLru> {
   }
 
   __forceinline__ __device__ static void update_without_missed(
-      __gm__ BUCKET* __restrict bucket, const int key_pos,
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& epoch, const S& cur_cycle) {
     auto scores_ptr = (bucket->scores_) + key_pos;
     (void)Simt::AtomicExch(scores_ptr, make_epoch<S>(epoch) | make_nano<S>(cur_cycle));
@@ -223,7 +223,7 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLru> {
   __forceinline__ __device__ static void update_without_missed(
       __gm__ K* bucket_keys_ptr, const uint32_t bucket_capacity,
       const uint32_t key_pos, __gm__ const S* __restrict const input_scores,
-      const int key_idx, const S& epoch, const S& cur_cycle) {
+      const int32_t key_idx, const S& epoch, const S& cur_cycle) {
     __gm__ S* dst_score_ptr =
         BUCKET::scores(bucket_keys_ptr, bucket_capacity, key_pos);
     // Cache in L2 cache, bypass L1 Cache.
@@ -237,7 +237,7 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLfu> {
   using BUCKET = Bucket<K, V, S>;
 
   __forceinline__ __device__ static S desired_when_missed(
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& epoch, const S& cur_cycle) {
     if (epoch == static_cast<S>(IGNORED_GLOBAL_EPOCH)) {
       return input_scores[key_idx];
@@ -246,8 +246,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLfu> {
   }
 
   __forceinline__ __device__ static void update(
-      __gm__ BUCKET* __restrict bucket, const int key_pos,
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& desired_score_when_missed, const bool new_insert) {
     S new_score = desired_score_when_missed;
     auto scores_ptr = (bucket->scores_) + key_pos;
@@ -291,8 +291,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLfu> {
   }
 
   __forceinline__ __device__ static void update_without_missed(
-      __gm__ BUCKET* __restrict bucket, const int key_pos,
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& epoch, const S& cur_cycle) {
     if (input_scores == nullptr) {
       return;
@@ -313,7 +313,7 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLfu> {
   __forceinline__ __device__ static void update_without_missed(
       __gm__ K* bucket_keys_ptr, const uint32_t bucket_capacity,
       const uint32_t key_pos, __gm__ const S* __restrict const input_scores,
-      const int key_idx, const S& epoch, const S& cur_cycle) {
+      const int32_t key_idx, const S& epoch, const S& cur_cycle) {
     if (input_scores == nullptr) {
       return;
     }
@@ -337,14 +337,14 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kCustomized> {
   using BUCKET = Bucket<K, V, S>;
 
   __forceinline__ __device__ static S desired_when_missed(
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& epoch, const S& cur_cycle) {
     return input_scores[key_idx];
   }
 
   __forceinline__ __device__ static void update(
-      __gm__ BUCKET* __restrict bucket, const int key_pos,
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& desired_score_when_missed, const bool new_insert) {
     auto scores_ptr = (bucket->scores_) + key_pos;
     (void)Simt::AtomicExch(scores_ptr, desired_score_when_missed);
@@ -366,8 +366,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kCustomized> {
   }
 
   __forceinline__ __device__ static void update_without_missed(
-      __gm__ BUCKET* __restrict bucket, const int key_pos,
-      __gm__ const S* __restrict const input_scores, const int key_idx,
+      __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
+      __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& epoch, const S& cur_cycle) {
     if (input_scores == nullptr) {
       return;
@@ -380,7 +380,7 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kCustomized> {
   __forceinline__ __device__ static void update_without_missed(
       __gm__ K* bucket_keys_ptr, const uint32_t bucket_capacity,
       const uint32_t key_pos, __gm__ const S* __restrict const input_scores,
-      const int key_idx, const S& epoch, const S& cur_cycle) {
+      const int32_t key_idx, const S& epoch, const S& cur_cycle) {
     if (input_scores == nullptr) {
       return;
     }
