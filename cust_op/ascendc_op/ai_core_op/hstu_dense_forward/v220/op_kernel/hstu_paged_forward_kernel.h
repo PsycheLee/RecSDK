@@ -297,20 +297,19 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     uint32_t preTaskId = 0;
     uint32_t prePreTaskId = 0;
     uint32_t nextTaskId = 0;
-    uint32_t nblk = this->sBlkId;
     uint32_t kSeqId = this->skSeqBlkId;
     uint32_t kSeqNum = 0;
 
-    while(taskId < this->TaskNum) {
+    for (auto blkId = this->sBlkId; blkId <= this->eBlkId; blkId++) {
         kSeqNum = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM].kSeqNum;
         auto deltaQK = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM].deltaQK;
-        nblk = deltaQK / this->blockHeight;
+        auto nblk = deltaQK / this->blockHeight;
         bool isDeltaQK = deltaQK % this->blockHeight != 0;
         int64_t maskOffset1 = deltaQK % this -> blockHeight;
         int64_t maskOffset2 = deltaQK % this -> blockHeight - this -> blockHeight;
 
-
-        for (; kSeqId < kSeqNum && taskId < this->TaskNum; kSeqId++,taskId++) {
+        auto limit = (blkId == this->eBlkId) ? this->ekSeqBlkId : kSeqNum;
+        for (; kSeqId < limit; kSeqId++) {
             auto taskinfo = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
             BlockMaskParams maskinfo = {
                 taskinfo.qSeqId,
@@ -371,8 +370,11 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
             this->computeTaskInfo[nextTaskId] = this->computeTaskInfo[currentTaskId];
             this->computeTaskInfo[nextTaskId].needclear = 0;
             this->maskTaskInfo[nextTaskId] = this->maskTaskInfo[currentTaskId];
+             taskId++;
         }
-
+        if(blkId == this->eBlkId && !this->ekSeqBlkId) {
+            break;
+        }
         this->transTaskInfo[transtaskId % TRANS_PIPE_NUM] = this->computeTaskInfo[currentTaskId];
         if (transtaskId > 1) {
             this->TransResult((transtaskId - 2) % TRANS_PIPE_NUM);

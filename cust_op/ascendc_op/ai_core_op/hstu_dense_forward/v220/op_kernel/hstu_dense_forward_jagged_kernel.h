@@ -78,7 +78,7 @@ struct JaggedTaskArgs {
     int64_t oOffset = 0;         // 该基本块的attnOutput计算偏移
     int32_t deltaQK = 0;         // QK序列长度差
     int64_t pageNum = 0;          // 该基本块存在kvcache中的page个数
-    bool needclear = true;        // 该基本块的sv matmul是否需要清空流水对应空间
+    uint32_t needclear = 1;        // 该基本块的sv matmul是否需要清空流水对应空间
 };
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
@@ -109,13 +109,12 @@ public:
     uint32_t sBlkId{0};
     uint32_t eBlkId{0};
     uint32_t skSeqBlkId{0};
-    uint32_t eKseqBlkId{0};
+    uint32_t ekseqBlkId{0};
     uint32_t batchSize{0};
     uint32_t seqLen{0};
     uint32_t headNum{0};
     uint32_t headDim{0};
     uint32_t headDimV{0};
-    uint32_t TaskNum{0};
     int32_t splitMode{DEFAULT_SPLIT};
 
     BlockMaskParams maskTaskInfo[COMPUTE_PIPE_NUM];
@@ -197,22 +196,20 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     uint32_t preTaskId = 0;
     uint32_t prePreTaskId = 0;
     uint32_t nextTaskId = 0;
-    uint32_t nblk = this->sBlkId;
     uint32_t kSeqId = this->skSeqBlkId;
     uint32_t kSeqNum = 0;
 
     this->AllocQkUbTensor();
 
-    
-    while(taskId < this->TaskNum) {
+    for (auto blkId = this->sBlkId; blkId <= this->eBlkId; blkId++) {
         kSeqNum = computeTaskInfo[taskId % COMPUTE_PIPE_NUM].kSeqNum;
         auto deltaQK = computeTaskInfo[taskId % COMPUTE_PIPE_NUM].deltaQK;
-        nblk = deltaQK / this->blockHeight;
+        auto nblk = deltaQK / this->blockHeight;
         bool isDeltaQK = deltaQK % this->blockHeight != 0;
         int64_t maskOffset1 = deltaQK % this -> blockHeight;
         int64_t maskOffset2 = deltaQK % this -> blockHeight - this -> blockHeight;
-
-        for (; kSeqId < kSeqNum && taskId < this->TaskNum; kSeqId++,taskId++) {
+        auto limit = (blkId == this->eBlkId) ? this->ekSeqBlkId : kSeqNum;
+        for (; kSeqId < limit; kSeqId++) {
             auto taskinfo = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
             BlockMaskParams maskinfo = {
                 taskinfo.qSeqId,
@@ -234,8 +231,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                 break;
             }
             currentTaskId = taskId % COMPUTE_PIPE_NUM;
-            preTaskId = (taskId - 1) % COMPUTE_PIPE_NUM;
-            prePreTaskId = (taskId - 2) % COMPUTE_PIPE_NUM;
+            preTaskId = (taskId + COMPUTE_PIPE_NUM - 1) % COMPUTE_PIPE_NUM;
+            prePreTaskId = (taskId + COMPUTE_PIPE_NUM - 2) % COMPUTE_PIPE_NUM;
             nextTaskId = (taskId + 1) % COMPUTE_PIPE_NUM;
 
             this->maskTaskInfo[currentTaskId] = maskinfo;
@@ -275,9 +272,13 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                 this->WaitSvMatmul();
             }
 
-            computeTaskInfo[nextTaskId] = computeTaskInfo[currentTaskId];
-            computeTaskInfo[nextTaskId].needclear = 0;
+            this->computeTaskInfo[nextTaskId] = this->computeTaskInfo[currentTaskId];
+            this->computeTaskInfo[nextTaskId].needclear = 0;
             maskTaskInfo[nextTaskId] = maskTaskInfo[currentTaskId];
+            taskId++;
+        }
+        if(blkId == this->eBlkId && !ekSeqBlkId) {
+            break;
         }
 
         this->transTaskInfo[transtaskId % TRANS_PIPE_NUM] = this->computeTaskInfo[currentTaskId];
@@ -490,7 +491,7 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQ
 
     this->splitMode = STREAM_K;
     if (this->maxSeqLenK <= BLOCK_M && this->maxSeqLenQ * this->maxSeqLenK <= BLOCK_MN) {
-        this->splitMode = FAST_SPLIT;
+        this->splitMode = FAST_SPLIT_SINGLE;
     }
 
     int blocks[4] = {0}; // start block id, end block id
@@ -514,10 +515,11 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQ
     }
     
     this->skSeqBlkId = blocks[0];
-    this->eKseqBlkId = blocks[1];
+    this->ekSeqBlkId = blocks[1];
     this->sBlkId = blocks[2];
-    this->TaskNum = eKseqBlkId - skSeqBlkId;
-    if (this->skSeqBlkId == this->eKseqBlkId && this->eKseqBlkId == 0) {
+    this->eBlkId = blocks[3];
+    printf("start! validBatchSize:%d skSeqBlkId:%d ekSeqBlkId:%d sBlkId:%d eBlkId:%d\n",validBatchSize,blocks[0],blocks[1],blocks[2],blocks[3]);
+    if (this->skSeqBlkId == this->ekSeqBlkId && this->sBlkId == this->eBlkId && this->sBlkId == 0 && this->skSeqBlkId == 0) {
         return -1;
     }
     return 0;
