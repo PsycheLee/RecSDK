@@ -78,6 +78,72 @@ torch::Tensor gather_embedding(const torch::Tensor& inputs, const torch::Tensor&
     return output;
 }
 
+void find_pointers(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
+                   const size_t n, const at::Tensor keys, at::Tensor values,
+                   at::Tensor founds,
+                   const std::optional<uint64_t> score = std::nullopt) {
+
+  if (n == 0)
+    return;
+  auto stream = c10_npu::getCurrentNPUStream().stream(true);
+  auto values_data_ptr = reinterpret_cast<void **>(values.data_ptr<int64_t>());
+  auto found_tensor_data_ptr = founds.data_ptr<bool>();
+
+  // update score.
+  if (score.has_value()) {
+    void *score_ptr = nullptr;
+    if (table->get_evict_strategy() == EvictStrategy::kCustomized ||
+        table->get_evict_strategy() == EvictStrategy::kLfu) {
+      auto &&option =
+          at::TensorOptions().dtype(at::kUInt64).device(keys.device());
+      // broadcast scores
+      at::Tensor bc_scores = at::empty({static_cast<int64_t>(n)}, option);
+      bc_scores.fill_(score.value());
+      score_ptr = bc_scores.data_ptr();
+    }
+    table->find_pointers(n, keys.data_ptr(), values_data_ptr,
+                         found_tensor_data_ptr, score_ptr, stream);
+  } else {
+    std::shared_ptr<const dyn_emb::DynamicVariableBase> const_table = table;
+    const_table->find_pointers(n, keys.data_ptr(), values_data_ptr,
+                               found_tensor_data_ptr, nullptr, stream);
+  }
+}
+
+torch::Tensor load_from_pointer(const torch::Tensor& pointers, torch::Tensor& dst)
+{
+    auto acl_stream = c10_npu::getCurrentNPUStream().stream(true);
+    // data info
+    int32_t inLength = pointers.size(0);
+    int32_t dataDim = dst.size(1);
+    if (inLength == 0) {
+        return dst;
+    }
+
+    int32_t outLength = inLength * dataDim;
+    int32_t dstLength = dst.numel();
+    TORCH_CHECK(outLength == dstLength, "dst.numel() must equal pointers.numel() * dst.size(1)");
+
+    auto pointers_contin = pointers.contiguous();
+    auto dst_contin = dst.contiguous();
+
+    void* pointers_data = pointers_contin.data_ptr();
+    float* dst_data = dst_contin.data_ptr<float>();
+
+    // tiling info
+    bool isSmall = (outLength <= SMALL_DATA_THRESHOLD);
+    int32_t totalBlocks = (outLength + ELEMENTS_PER_BLOCK - 1) / ELEMENTS_PER_BLOCK;
+    int32_t maxCores = AclSingleton::GetInstance().GetMaxCores();
+    int32_t coreNum = (totalBlocks < maxCores) ? totalBlocks : maxCores;
+
+    int32_t blocksPerCore = totalBlocks / coreNum;    // 每核基础块数
+    int32_t remainderBlocks = totalBlocks % coreNum;  // 余数块数
+
+    ACLRT_LAUNCH_KERNEL(load_from_pointer)(coreNum, acl_stream, pointers_data, dst_data, inLength, dataDim, outLength,
+                                           totalBlocks, blocksPerCore, remainderBlocks, isSmall);
+    return dst;
+}
+
 std::tuple<at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const at::Tensor& key)
 {
     const at::OptionalDeviceGuard guard(device_of(key));
@@ -347,6 +413,14 @@ void bind_dyn_emb_op(py::module& m)
           py::arg("d_table_offsets_in_feature"), py::arg("new_offsets"), py::arg("new_lengths"),
           py::arg("local_batch_size"));
 
+    m.def("find_pointers", &find_pointers,
+        "Find a key-value pair in the table , and return every "
+        "value's ptr",
+        py::arg("table"), py::arg("n"), py::arg("keys"), py::arg("values"),
+        py::arg("founds"), py::arg("score") = py::none());
+
     m.def("gather_embedding", &gather_embedding, "gather_embedding", py::arg("inputs"), py::arg("indices"));
+
+    m.def("load_from_pointer", &load_from_pointer, "load_from_pointer", py::arg("pointers"), py::arg("dst"));
 }
 }  // namespace dyn_emb

@@ -71,6 +71,26 @@ HKVVariable<KeyType, ValueType, Strategy>::get_initializer_args() const {
   return initializer_args_;
 }
 
+template <typename KeyType, typename ValueType, EvictStrategy Strategy>
+void HKVVariable<KeyType, ValueType, Strategy>::find_pointers(
+    const size_t n, const void *keys, void **value_ptrs, bool *founds,
+    void *scores, aclrtStream stream) const {
+  if (n == 0)
+    return;
+  // hkv_table_->find(n, (KeyType *)keys, (ValueType **)value_ptrs, founds,
+  //                  (uint64_t *)scores, stream);
+}
+
+template <typename KeyType, typename ValueType, EvictStrategy Strategy>
+void HKVVariable<KeyType, ValueType, Strategy>::find_pointers(
+    const size_t n, const void *keys, void **value_ptrs, bool *founds,
+    void *scores, aclrtStream stream) {
+  if (n == 0)
+    return;
+  // hkv_table_->find_and_update(n, (KeyType *)keys, (ValueType **)value_ptrs,
+  //                             founds, (uint64_t *)scores, stream);
+}
+
 // 2 × 3 = 6 种组合全部给出实例化
 template class HKVVariable<int64_t,  float, EvictStrategy::kLru>;
 template class HKVVariable<int64_t,  float, EvictStrategy::kCustomized>;

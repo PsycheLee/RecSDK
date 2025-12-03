@@ -47,6 +47,18 @@ public:
 
     const InitializerArgs& get_initializer_args() const override;
 
+    void find_pointers(const size_t n, const void *keys, // (n)
+                    void **values,                    // (n)
+                    bool *founds,                     // (n)
+                    void *scores = nullptr,           // (n)
+                    aclrtStream stream = 0) const override;
+
+    void find_pointers(const size_t n, const void *keys, // (n)
+                        void **values,                    // (n)
+                        bool *founds,                     // (n)
+                        void *scores = nullptr,           // (n)
+                        aclrtStream stream = 0) override;
+
 private:
     size_t dim_;
     size_t max_capacity_;
