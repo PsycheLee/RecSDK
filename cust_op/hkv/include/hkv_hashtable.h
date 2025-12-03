@@ -1992,6 +1992,9 @@ class HashTable : public HashTableBase<K, V, S> {
    * @return The table size.
    */
   size_type size(aclrtStream stream = 0) const {
+    if (stream == 0) {
+      ASSERT_EQ(aclrtCreateStream(&stream), ACL_ERROR_NONE);
+    }
     DeviceTensor input;
     input.init(table_->buckets_size, aclDataType::ACL_INT32,
                {static_cast<int64_t>(table_->buckets_num)});
