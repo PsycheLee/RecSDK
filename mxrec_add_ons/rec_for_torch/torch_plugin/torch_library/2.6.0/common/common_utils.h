@@ -63,7 +63,8 @@ inline void CheckTensorDim(const at::Tensor& tensor, int64_t expectedDim, const 
  * @param msg 列表名称/描述
  * @throw torch::library::Exception 长度不符合预期时抛出异常
  */
-inline void check_param_len(size_t list_size, size_t expect_size, const std::string& msg)
+
+inline void CheckParamLen(size_t list_size, size_t expect_size, const std::string& msg)
 {
-    TORCH_CHECK(list_size == expect_size, " size of param:", msg, " must be ", expect_size, ", but got ", list_size)
+    TORCH_CHECK(list_size == expect_size, " size of param:", msg, " must be ", expect_size, ", but got ", list_size);
 };

@@ -18,6 +18,6 @@ package_name="Ascend-mindxsdk-torchrec-"${VERSION}-npu"-linux-"${ARCH}".tar.gz"
 if [ -f "${package_name}" ]; then
   rm "${package_name}"
 fi
-python3 setup.py bdist_wheel --plat-name linux_"${ARCH}"
+python3 setup.py bdist_wheel --plat-name linux_"${ARCH}" || { echo "Build failed"; exit 1; }
 cp requirements.txt dist/
 tar -czvf "${package_name}" -C dist .

@@ -527,7 +527,7 @@ Tensor split_embedding_codegen_lookup_adam_function_pt2(
     const c10::SymInt max_B_feature_rank = -1,
     const c10::SymInt vbe_output_size = -1)
 {
-    check_param_len(weights.size(), WEIGHTS_SIZE, "weights");
+    CheckParamLen(weights.size(), WEIGHTS_SIZE, "weights");
     // weights data: dev_weights uvm_weights weights_placements weights_offsets lxu_cache_weights
     auto& dev_weights = weights[DEV_WEIGHTS_INDEX];
     auto& uvm_weights = weights[UVM_WEIGHTS_INDEX];
@@ -536,21 +536,21 @@ Tensor split_embedding_codegen_lookup_adam_function_pt2(
     auto& lxu_cache_weights = weights[LXU_CACHE_WEIGHTS_INDEX];
 
     // unpacking from aux_tensor
-    check_param_len(aux_tensor.size(), AUX_TENSOR_SIZE, "aux_tensor");
+    CheckParamLen(aux_tensor.size(), AUX_TENSOR_SIZE, "aux_tensor");
     auto lxu_cache_locations = aux_tensor[LXU_CACHE_LOCATIONS_INDEX].value_or(
         at::empty({0}, dev_weights.options().dtype(at::kInt)));
     auto uvm_cache_stats = aux_tensor[UVM_CACHE_STATS_INDEX].value_or(
         at::empty({0}, dev_weights.options().dtype(at::kInt)));
 
     // unpacking from aux_bool
-    check_param_len(aux_bool.size(), AUX_BOOL_SIZE, "aux_bool");
+    CheckParamLen(aux_bool.size(), AUX_BOOL_SIZE, "aux_bool");
     bool is_experimental_tbe = aux_bool[IS_EXPERIMENTAL_TBE_INDEX];  // there is a diff with original cuda
     bool use_uniq_cache_locations_bwd = aux_bool[USE_UNIQ_CACHE_LOCATIONS_BWD_INDEX];
     bool use_homogeneous_placements = aux_bool[USE_HOMOGENEOUS_PLACEMENTS_INDEX];
     bool gradient_clipping = aux_bool[GRADIENT_CLIPPING_INDEX];
     bool stochastic_rounding = aux_bool[STOCHASTIC_ROUNDING_INDEX];
 
-    check_param_len(aux_float.size(), AUX_FLOAT_SIZE, "aux_float");
+    CheckParamLen(aux_float.size(), AUX_FLOAT_SIZE, "aux_float");
     double max_gradient = aux_float[MAX_GRADIENT_INDEX];
 
     // fake tensor
@@ -564,25 +564,25 @@ Tensor split_embedding_codegen_lookup_adam_function_pt2(
     std::optional<at::Tensor> rows_per_table;
 
     // unpacking from momentum
-    check_param_len(momentum1.size(), MOMENTUM1_SIZE, "momentum1");
+    CheckParamLen(momentum1.size(), MOMENTUM1_SIZE, "momentum1");
     auto& momentum1_dev = momentum1[MOMENTUM1_DEV_INDEX];
     auto& momentum1_uvm = momentum1[MOMENTUM1_UVM_INDEX];
     auto& momentum1_placements = momentum1[MOMENTUM1_PLACEMENTS_INDEX];
     auto& momentum1_offsets = momentum1[MOMENTUM1_OFFSETS_INDEX];
-    check_param_len(momentum2.size(), MOMENTUM1_SIZE, "momentum2");
+    CheckParamLen(momentum2.size(), MOMENTUM1_SIZE, "momentum2");
     auto& momentum2_dev = momentum2[MOMENTUM1_DEV_INDEX];
     auto& momentum2_uvm = momentum2[MOMENTUM1_UVM_INDEX];
     auto& momentum2_placements = momentum2[MOMENTUM1_PLACEMENTS_INDEX];
     auto& momentum2_offsets = momentum2[MOMENTUM1_OFFSETS_INDEX];
 
-    check_param_len(optim_float.size(), OPTIM_FLOAT_SIZE, "optim_float");
+    CheckParamLen(optim_float.size(), OPTIM_FLOAT_SIZE, "optim_float");
     double eps = optim_float[EPS_INDEX];
     double beta1 = optim_float[BETA1_INDEX];
     double beta2 = optim_float[BETA2_INDEX];
 
-    check_param_len(aux_int.size(), AUX_INT_SIZE, "aux_int");
+    CheckParamLen(aux_int.size(), AUX_INT_SIZE, "aux_int");
     int64_t iter = aux_int[0];
-    check_param_len(learning_rate_tensor.numel(), 1, "learning_rate_tensor");
+    CheckParamLen(learning_rate_tensor.numel(), 1, "learning_rate_tensor");
     double learning_rate = static_cast<double>(learning_rate_tensor.data_ptr<float>()[0]);
     bool use_optimize = true;  // true表示直接更新，不做梯度累积
 

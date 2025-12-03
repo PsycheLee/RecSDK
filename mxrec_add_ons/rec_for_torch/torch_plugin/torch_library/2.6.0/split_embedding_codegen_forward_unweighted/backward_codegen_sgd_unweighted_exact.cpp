@@ -423,7 +423,7 @@ Tensor split_embedding_codegen_lookup_sgd_function_pt2(
     const c10::SymInt max_B = -1, const c10::SymInt max_B_feature_rank = -1,
     const c10::SymInt vbe_output_size = -1)
 {
-    check_param_len(weights.size(), WEIGHTS_SIZE, "weights");
+    CheckParamLen(weights.size(), WEIGHTS_SIZE, "weights");
     // weights data: dev_weights uvm_weights weights_placements weights_offsets lxu_cache_weights
     auto& dev_weights = weights[DEV_WEIGHTS_INDEX];
     auto& uvm_weights = weights[UVM_WEIGHTS_INDEX];
@@ -441,23 +441,23 @@ Tensor split_embedding_codegen_lookup_sgd_function_pt2(
     std::optional<at::Tensor> table_offsets;
     std::optional<at::Tensor> rows_per_table;
 
-    check_param_len(aux_tensor.size(), AUX_TENSOR_SIZE, "aux_tensor");
+    CheckParamLen(aux_tensor.size(), AUX_TENSOR_SIZE, "aux_tensor");
     auto lxu_cache_locations = aux_tensor[LXU_CACHE_LOCATIONS_INDEX].value_or(
         at::empty({0}, dev_weights.options().dtype(at::kInt)));
     auto uvm_cache_stats = aux_tensor[UVM_CACHE_STATS_INDEX].value_or(
         at::empty({0}, dev_weights.options().dtype(at::kInt)));
 
-    check_param_len(aux_bool.size(), AUX_BOOL_SIZE, "aux_bool");
+    CheckParamLen(aux_bool.size(), AUX_BOOL_SIZE, "aux_bool");
     bool is_experimental_tbe = aux_bool[IS_EXPERIMENTAL_TBE_INDEX];  // there is a diff with original cuda
     bool use_uniq_cache_locations_bwd = aux_bool[USE_UNIQ_CACHE_LOCATIONS_BWD_INDEX];
     bool use_homogeneous_placements = aux_bool[USE_HOMOGENEOUS_PLACEMENTS_INDEX];
     bool gradient_clipping = aux_bool[GRADIENT_CLIPPING_INDEX];
     bool stochastic_rounding = aux_bool[STOCHASTIC_ROUNDING_INDEX];
 
-    check_param_len(aux_float.size(), AUX_FLOAT_SIZE, "aux_float");
+    CheckParamLen(aux_float.size(), AUX_FLOAT_SIZE, "aux_float");
     double max_gradient = aux_float[MAX_GRADIENT_INDEX];
 
-    check_param_len(learning_rate_tensor.numel(), 1, "learning_rate_tensor");
+    CheckParamLen(learning_rate_tensor.numel(), 1, "learning_rate_tensor");
     double learning_rate = static_cast<double>(learning_rate_tensor.data_ptr<float>()[0]);
     double eps = 0;
     bool is_dynamic = false;
