@@ -137,6 +137,7 @@ at::Tensor split_embedding_codegen_forward_unweighted_npu(const at::Tensor& dev_
 
 }; // namespace fbgemm_npu_lookups
 
+
 TORCH_LIBRARY_FRAGMENT(fbgemm, m)
 {
     m.def("split_embedding_codegen_forward_unweighted_cuda("
