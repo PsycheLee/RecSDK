@@ -139,7 +139,7 @@ tuple<Tensor, Tensor, c10::optional<Tensor>> permute2d_sparse_data_input1D_impl_
     const c10::optional<int64_t> &permuted_lengths_sum)
 {
     check_tensor_dim(lengths, EXPECTED_DIM_1D, "lengths");
-    auto [outLengths, outValues, outWeights] = 
+    auto [outLengths, outValues, outWeights] =
         permute2d_sparse_data_impl_npu(permute,
                                        lengths.view({-1, stride}),
                                        values,

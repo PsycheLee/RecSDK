@@ -40,6 +40,7 @@ EXTRA_T = [1, 0, -1]
 B = [128, 1024, 2048, 20480]
 SHAPE_LIST = list(itertools.product(T, EXTRA_T, B))
 
+
 def get_result(tensors: dict, device: str = 'cpu', is_mxrec: bool = False):
     tensors = {k: torch.from_numpy(v) if isinstance(v, np.ndarray) else v for k, v in tensors.items()}
 
@@ -52,6 +53,7 @@ def get_result(tensors: dict, device: str = 'cpu', is_mxrec: bool = False):
     else:
         results = torch.ops.fbgemm.permute_2D_sparse_data_input1D(**tensors)
     return [x.cpu() if isinstance(x, torch.Tensor) else x for x in results]
+
 
 @pytest.mark.parametrize("types", TYPE_LIST)
 @pytest.mark.parametrize("shapes", SHAPE_LIST)
@@ -96,6 +98,7 @@ def test_permute2d_sparse_data_input1d(types, shapes, enable_permuted_sum, is_mx
         if isinstance(gt, torch.Tensor) and isinstance(pred, torch.Tensor):
             assert torch.allclose(gt, pred, atol=1e-5)
 
+
 @pytest.mark.parametrize("types", TYPE_LIST)
 def test_small_permuted_dim_large_values_length(types):
     """
@@ -129,6 +132,7 @@ def test_small_permuted_dim_large_values_length(types):
         if isinstance(gt, torch.Tensor) and isinstance(pred, torch.Tensor):
             assert torch.allclose(gt, pred, atol=1e-5)
 
+
 @pytest.mark.parametrize("types", TYPE_LIST)
 def test_large_permuted_dim_small_values_length(types):
     """
@@ -161,6 +165,7 @@ def test_large_permuted_dim_small_values_length(types):
         assert type(gt) is type(pred)
         if isinstance(gt, torch.Tensor) and isinstance(pred, torch.Tensor):
             assert torch.allclose(gt, pred, atol=1e-5)
+
 
 @pytest.mark.parametrize("types", TYPE_LIST)
 def test_invalid_stride(types):
