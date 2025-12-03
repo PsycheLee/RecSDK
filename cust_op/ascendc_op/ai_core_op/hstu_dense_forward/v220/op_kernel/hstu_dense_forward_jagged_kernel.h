@@ -449,7 +449,6 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     uint32_t offsetOfBlk = 0;
     int64_t offsetOfSeq = 0;
     int64_t seqGlobalOffset = 0;
-    //  // printf("in GetTaskInfo\n");
     for (auto index = 0; index < this->batchSize * this->headNum; index++) {
         uint32_t batchId = index / this->headNum;
         uint32_t headId = index % this->headNum;
