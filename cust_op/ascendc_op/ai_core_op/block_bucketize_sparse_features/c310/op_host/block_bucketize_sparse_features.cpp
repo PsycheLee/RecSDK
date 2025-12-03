@@ -120,13 +120,9 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     const bool* bucketizePosPtr = attrs->GetAttrPointer<bool>(BUCKETIZE_POS_INDEX);
     OPS_LOG_E_IF_NULL("bucketize_pos attr", bucketizePosPtr, return ge::GRAPH_FAILED);
-    OPS_CHECK(*bucketizePosPtr != false,
-        OPS_LOG_E("[ERROR]", "bucketize_pos=true is not supported yet"), return ge::GRAPH_FAILED);
 
     const bool* sequencePtr = attrs->GetAttrPointer<bool>(SEQUENCE_INDEX);
     OPS_LOG_E_IF_NULL("sequence attr", sequencePtr, return ge::GRAPH_FAILED);
-    OPS_CHECK(*sequencePtr != false,
-        OPS_LOG_E("[ERROR]", "sequence=true is not supported yet"), return ge::GRAPH_FAILED);
 
     const bool* keepOrigIdxPtr = attrs->GetAttrPointer<bool>(KEEP_ORIG_IDX_INDEX);
     OPS_LOG_E_IF_NULL("keep_orig_idx attr", keepOrigIdxPtr, return ge::GRAPH_FAILED);
@@ -180,6 +176,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_mySize(mySize);
     tiling.set_newLengthsSize(newLengthsSize);
     tiling.set_isInt32(lengthsType == ge::DT_INT32);
+    tiling.set_enableSequence(*sequencePtr);
+    const auto* weightsTensor = context->GetInputTensor(WEIGHTS_INPUT_INDEX);
+    tiling.set_enableWeights(weightsTensor != nullptr);
+    tiling.set_enableBucketizePos(*bucketizePosPtr);
 
     context->SetBlockDim(coreNum);
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
@@ -199,6 +199,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
 
     const auto* lengthsShape = context->GetInputShape(LENGTHS_INPUT_INDEX);
     const auto* indicesShape = context->GetInputShape(INDICES_INPUT_INDEX);
+    const auto* weightsShape = context->GetInputShape(WEIGHTS_INPUT_INDEX);
     const auto* attrs = context->GetAttrs();
     OPS_LOG_E_IF_NULL("lengthsShape", lengthsShape, return ge::GRAPH_FAILED);
     OPS_LOG_E_IF_NULL("indicesShape", indicesShape, return ge::GRAPH_FAILED);
@@ -206,12 +207,20 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
 
     auto* newLengthsShape = context->GetOutputShape(OUTPUT_NEW_LENGTHS_INDEX);
     auto* newIndicesShape = context->GetOutputShape(OUTPUT_NEW_INDICES_INDEX);
+    auto* newWeightsShape = context->GetOutputShape(OUTPUT_NEW_WEIGHTS_INDEX);
+    auto* newPosShape = context->GetOutputShape(OUTPUT_NEW_POS_INDEX);
+    auto* unbucketizeShape = context->GetOutputShape(OUTPUT_UNBUCKETIZE_PERMUTE_INDEX);
     OPS_LOG_E_IF_NULL("newLengthsShape", newLengthsShape, return ge::GRAPH_FAILED);
     OPS_LOG_E_IF_NULL("newIndicesShape", newIndicesShape, return ge::GRAPH_FAILED);
 
     const int64_t* mySizePtr = attrs->GetAttrPointer<int64_t>(MY_SIZE_INDEX);
     OPS_LOG_E_IF_NULL("my_size attr NULL", mySizePtr, return ge::GRAPH_FAILED);
     const int64_t mySize = *mySizePtr;
+    const bool* sequencePtr = attrs->GetAttrPointer<bool>(SEQUENCE_INDEX);
+    OPS_LOG_E_IF_NULL("sequence attr NULL", sequencePtr, return ge::GRAPH_FAILED);
+    const bool* bucketizePosPtr = attrs->GetAttrPointer<bool>(BUCKETIZE_POS_INDEX);
+    OPS_LOG_E_IF_NULL("bucketize_pos attr NULL", bucketizePosPtr, return ge::GRAPH_FAILED);
+    const bool hasWeights = (weightsShape != nullptr);
 
     const int64_t lengthsSize = lengthsShape->GetDim(0);
     const int64_t indicesSize = indicesShape->GetDim(0);
@@ -221,6 +230,18 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
 
     newIndicesShape->SetDimNum(EXPECTED_RANK);
     newIndicesShape->SetDim(0, indicesSize);
+    if (newWeightsShape != nullptr) {
+        newWeightsShape->SetDimNum(EXPECTED_RANK);
+        newWeightsShape->SetDim(0, hasWeights ? indicesSize : 0);
+    }
+    if (newPosShape != nullptr) {
+        newPosShape->SetDimNum(EXPECTED_RANK);
+        newPosShape->SetDim(0, (*bucketizePosPtr) ? indicesSize : 0);
+    }
+    if (unbucketizeShape != nullptr) {
+        unbucketizeShape->SetDimNum(EXPECTED_RANK);
+        unbucketizeShape->SetDim(0, (*sequencePtr) ? indicesSize : 0);
+    }
 
     return ge::GRAPH_SUCCESS;
 }
@@ -231,9 +252,13 @@ static ge::graphStatus InferDataType(gert::InferDataTypeContext* context)
 
     auto lengthsDtype = context->GetInputDataType(LENGTHS_INPUT_INDEX);
     auto indicesDtype = context->GetInputDataType(INDICES_INPUT_INDEX);
+    auto weightsDtype = context->GetInputDataType(WEIGHTS_INPUT_INDEX);
 
     context->SetOutputDataType(OUTPUT_NEW_LENGTHS_INDEX, lengthsDtype);
     context->SetOutputDataType(OUTPUT_NEW_INDICES_INDEX, indicesDtype);
+    context->SetOutputDataType(OUTPUT_NEW_WEIGHTS_INDEX, weightsDtype);
+    context->SetOutputDataType(OUTPUT_NEW_POS_INDEX, indicesDtype);
+    context->SetOutputDataType(OUTPUT_UNBUCKETIZE_PERMUTE_INDEX, indicesDtype);
     return ge::GRAPH_SUCCESS;
 }
 

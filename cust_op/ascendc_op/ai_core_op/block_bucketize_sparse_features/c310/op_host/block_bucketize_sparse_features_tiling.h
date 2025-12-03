@@ -28,6 +28,9 @@ BEGIN_TILING_DATA_DEF(BlockBucketizeSparseFeaturesTilingData)
     TILING_DATA_FIELD_DEF(int64_t, mySize);
     TILING_DATA_FIELD_DEF(int64_t, newLengthsSize);
     TILING_DATA_FIELD_DEF(bool, isInt32);
+    TILING_DATA_FIELD_DEF(bool, enableSequence);
+    TILING_DATA_FIELD_DEF(bool, enableWeights);
+    TILING_DATA_FIELD_DEF(bool, enableBucketizePos);
 END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(BlockBucketizeSparseFeatures, BlockBucketizeSparseFeaturesTilingData)

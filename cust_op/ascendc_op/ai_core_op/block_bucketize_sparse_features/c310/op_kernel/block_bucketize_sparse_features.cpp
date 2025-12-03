@@ -24,28 +24,35 @@ using namespace AscendC;
 
 namespace {
 
-#define RUN_SIMT_KERNEL(TYPE)                                                                           \
-    do {                                                                                                \
-        __gm__ TYPE* offsets = reinterpret_cast<__gm__ TYPE*>(GetUserWorkspace(workspace));             \
-        __gm__ TYPE* newOffsets = offsets + (tilingData.lengthsSize + 1);                               \
-        __gm__ TYPE* writeOffsets = newOffsets + (tilingData.newLengthsSize + 1);                       \
-        __gm__ TYPE* blockSums = writeOffsets + (tilingData.newLengthsSize);                            \
-        BlockBucketizeSimt::KernelArgs<TYPE> args{                                                      \
-            reinterpret_cast<__gm__ TYPE*>(lengths),                                                    \
-            reinterpret_cast<__gm__ TYPE*>(indices),                                                    \
-            reinterpret_cast<__gm__ TYPE*>(block_sizes),                                                \
-            reinterpret_cast<__gm__ TYPE*>(new_lengths),                                                \
-            reinterpret_cast<__gm__ TYPE*>(new_indices),                                                \
-            offsets,                                                                                    \
-            newOffsets,                                                                                 \
-            writeOffsets,                                                                               \
-            blockSums,                                                                                  \
-            tilingData.lengthsSize,                                                                     \
-            tilingData.indicesSize,                                                                     \
-            tilingData.batchSize,                                                                       \
-            tilingData.mySize,                                                                          \
-            tilingData.newLengthsSize};                                                                 \
-        BlockBucketizeSimt::RunSimtKernel(args);                                                        \
+#define RUN_SIMT_KERNEL(TYPE)                                                                            \
+    do {                                                                                                 \
+        __gm__ TYPE* offsets = reinterpret_cast<__gm__ TYPE*>(GetUserWorkspace(workspace));              \
+        __gm__ TYPE* newOffsets = offsets + (tilingData.lengthsSize + 1);                                \
+        __gm__ TYPE* writeOffsets = newOffsets + (tilingData.newLengthsSize + 1);                        \
+        __gm__ TYPE* blockSums = writeOffsets + (tilingData.newLengthsSize);                             \
+        BlockBucketizeSimt::KernelArgs<TYPE> args{                                                       \
+            reinterpret_cast<__gm__ TYPE*>(lengths),                                                     \
+            reinterpret_cast<__gm__ TYPE*>(indices),                                                     \
+            reinterpret_cast<__gm__ TYPE*>(block_sizes),                                                 \
+            reinterpret_cast<__gm__ TYPE*>(new_lengths),                                                 \
+            reinterpret_cast<__gm__ TYPE*>(new_indices),                                                 \
+            reinterpret_cast<__gm__ TYPE*>(unbucketize_permute),                                         \
+            reinterpret_cast<__gm__ float*>(weights),                                                    \
+            reinterpret_cast<__gm__ float*>(new_weights),                                                \
+            reinterpret_cast<__gm__ TYPE*>(new_pos),                                                     \
+            offsets,                                                                                     \
+            newOffsets,                                                                                  \
+            writeOffsets,                                                                                \
+            blockSums,                                                                                   \
+            tilingData.lengthsSize,                                                                      \
+            tilingData.indicesSize,                                                                      \
+            tilingData.batchSize,                                                                        \
+            tilingData.mySize,                                                                           \
+            tilingData.newLengthsSize,                                                                   \
+            tilingData.enableSequence,                                                                   \
+            tilingData.enableWeights,                                                                    \
+            tilingData.enableBucketizePos};                                                              \
+        BlockBucketizeSimt::RunSimtKernel(args);                                                         \
     } while (0)
 
 constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
@@ -119,6 +126,10 @@ struct KernelArgs {
     __gm__ IndexT* blockSizes;
     __gm__ IndexT* newLengths;
     __gm__ IndexT* newIndices;
+    __gm__ IndexT* unbucketizePermute;
+    __gm__ float* weights;
+    __gm__ float* newWeights;
+    __gm__ IndexT* newPos;
     __gm__ IndexT* offsets;
     __gm__ IndexT* newOffsets;
     __gm__ IndexT* writeOffsets;
@@ -128,157 +139,10 @@ struct KernelArgs {
     int64_t batchSize;
     int64_t mySize;
     int64_t newLengthsSize;
+    bool sequenceEnabled;
+    bool weightsEnabled;
+    bool bucketizePosEnabled;
 };
-
-template <typename IndexT>
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtExclusiveScan(
-    const __gm__ IndexT* input, __gm__ IndexT* output, __ubuf__ IndexT* sharedMemory, int64_t length)
-{
-    const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
-    const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
-    __ubuf__ IndexT* tileBuffer = sharedMemory;
-    __ubuf__ IndexT* blockState = sharedMemory + blockDim;
-
-    if (threadIdx == 0) {
-        blockState[0] = static_cast<IndexT>(0);
-    }
-    AscendC::Simt::ThreadBarrier();
-
-    for (int64_t tileStart = 0; tileStart < length; tileStart += blockDim) {
-        int32_t remaining = static_cast<int32_t>(length - tileStart);
-        remaining = remaining < 0 ? 0 : remaining;
-        const int32_t activeCount = (remaining > blockDim) ? blockDim : remaining;
-        const bool isActive = (threadIdx < activeCount);
-        const int64_t index = tileStart + threadIdx;
-        IndexT value = static_cast<IndexT>(0);
-        if (isActive) {
-            value = input[index];
-        }
-        tileBuffer[threadIdx] = value;
-        AscendC::Simt::ThreadBarrier();
-
-        for (int32_t offset = 1; offset < blockDim; offset <<= 1) {
-            IndexT temp = static_cast<IndexT>(0);
-            if (isActive && threadIdx >= offset) {
-                temp = tileBuffer[threadIdx - offset];
-            }
-            AscendC::Simt::ThreadBarrier();
-            if (isActive) {
-                tileBuffer[threadIdx] += temp;
-            }
-            AscendC::Simt::ThreadBarrier();
-        }
-
-        const IndexT prefixBase = blockState[0];
-        if (isActive) {
-            const IndexT inclusive = tileBuffer[threadIdx];
-            const IndexT exclusive = prefixBase + inclusive - value;
-            output[index] = exclusive;
-        }
-        AscendC::Simt::ThreadBarrier();
-
-        if (threadIdx == 0) {
-            const IndexT tileSum = (activeCount > 0) ? tileBuffer[activeCount - 1] : static_cast<IndexT>(0);
-            blockState[0] = prefixBase + tileSum;
-        }
-        AscendC::Simt::ThreadBarrier();
-    }
-
-    if (threadIdx == 0) {
-        output[length] = blockState[0];
-    }
-}
-
-template <typename IndexT>
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtFillZeros(
-    __gm__ IndexT* data, int64_t size)
-{
-    const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
-    const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
-    for (int64_t idx = threadIdx; idx < size; idx += blockDim) {
-        data[idx] = static_cast<IndexT>(0);
-    }
-}
-
-template <typename IndexT>
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCopyArray(
-    const __gm__ IndexT* src, __gm__ IndexT* dst, int64_t size)
-{
-    const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
-    const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
-    for (int64_t idx = threadIdx; idx < size; idx += blockDim) {
-        dst[idx] = src[idx];
-    }
-}
-
-template <typename IndexT>
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtComputeNewLengths(
-    const __gm__ IndexT* blockSizes,
-    const __gm__ IndexT* offsets,
-    const __gm__ IndexT* indices,
-    __gm__ IndexT* newLengths,
-    int64_t lengthsSize,
-    int64_t batchSize,
-    int64_t mySize)
-{
-    const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
-    const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
-    const UnsignedIndexT<IndexT> mySizeUnsigned = static_cast<UnsignedIndexT<IndexT>>(static_cast<int64_t>(mySize));
-
-    for (int64_t bt = threadIdx; bt < lengthsSize; bt += blockDim) {
-        const int64_t featureIndex = bt / batchSize;
-        const IndexT blkSizeVal = blockSizes[featureIndex];
-        if (blkSizeVal < 0) {
-            continue;
-        }
-        const int64_t rowStart = static_cast<int64_t>(offsets[bt]);
-        const int64_t rowEnd = static_cast<int64_t>(offsets[bt + 1]);
-        for (int64_t i = rowStart; i < rowEnd; ++i) {
-            const UnsignedIndexT<IndexT> idxUnsigned = static_cast<UnsignedIndexT<IndexT>>(indices[i]);
-            const UnsignedIndexT<IndexT> bucket = ComputeBucketId(idxUnsigned, blkSizeVal, mySizeUnsigned);
-            const int64_t slot = static_cast<int64_t>(bucket) * lengthsSize + bt;
-            newLengths[slot] += static_cast<IndexT>(1);
-        }
-    }
-}
-
-template <typename IndexT>
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatterNewIndices(
-    const __gm__ IndexT* blockSizes,
-    const __gm__ IndexT* offsets,
-    const __gm__ IndexT* indices,
-    __gm__ IndexT* writeOffsets,
-    __gm__ IndexT* newIndices,
-    int64_t lengthsSize,
-    int64_t batchSize,
-    int64_t mySize,
-    int64_t indicesSize)
-{
-    const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
-    const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
-    const UnsignedIndexT<IndexT> mySizeUnsigned = static_cast<UnsignedIndexT<IndexT>>(static_cast<int64_t>(mySize));
-
-    for (int64_t bt = threadIdx; bt < lengthsSize; bt += blockDim) {
-        const int64_t featureIndex = bt / batchSize;
-        const IndexT blkSizeVal = blockSizes[featureIndex];
-        if (blkSizeVal < 0) {
-            continue;
-        }
-        const int64_t rowStart = static_cast<int64_t>(offsets[bt]);
-        const int64_t rowEnd = static_cast<int64_t>(offsets[bt + 1]);
-        for (int64_t i = rowStart; i < rowEnd; ++i) {
-            const UnsignedIndexT<IndexT> idxUnsigned = static_cast<UnsignedIndexT<IndexT>>(indices[i]);
-            const UnsignedIndexT<IndexT> bucket = ComputeBucketId(idxUnsigned, blkSizeVal, mySizeUnsigned);
-            const IndexT mappedIndex = ComputeRemappedIndex(idxUnsigned, blkSizeVal, mySizeUnsigned);
-            const int64_t slot = static_cast<int64_t>(bucket) * lengthsSize + bt;
-            IndexT writeCursor = writeOffsets[slot];
-            if (static_cast<int64_t>(writeCursor) < indicesSize) {
-                newIndices[writeCursor] = mappedIndex;
-                writeOffsets[slot] = writeCursor + static_cast<IndexT>(1);
-            }
-        }
-    }
-}
 
 __aicore__ inline void ComputeWorkRange(int64_t totalSize, int32_t coreId, int32_t coreNum, WorkRange &range)
 {
@@ -391,20 +255,6 @@ __aicore__ inline void RunParallelExclusiveScan(
 }
 
 template <typename IndexT>
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtFillZerosRange(
-    __gm__ IndexT* data, int64_t start, int64_t end)
-{
-    if (end <= start) {
-        return;
-    }
-    const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
-    const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
-    for (int64_t idx = start + threadIdx; idx < end; idx += blockDim) {
-        data[idx] = static_cast<IndexT>(0);
-    }
-}
-
-template <typename IndexT>
 __aicore__ inline void SimdZeroRowsBucketsRange(
     __gm__ IndexT* data, int64_t totalSize, const AscendC::LocalTensor<IndexT>& zeroTile, int64_t tileElems)
 {
@@ -503,14 +353,21 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
     const __gm__ IndexT* blockSizes,
     const __gm__ IndexT* offsets,
     const __gm__ IndexT* indices,
+    const __gm__ float* weights,
+    __gm__ float* newWeights,
+    __gm__ IndexT* newPos,
     __gm__ IndexT* writeOffsets,
     __gm__ IndexT* newIndices,
+    __gm__ IndexT* unbucketizePermute,
     int64_t lengthsSize,
     int64_t batchSize,
     int64_t mySize,
     int64_t indicesSize,
     int64_t rowBegin,
-    int64_t rowEnd)
+    int64_t rowEnd,
+    bool sequenceEnabled,
+    bool weightsEnabled,
+    bool bucketizePosEnabled)
 {
     if (rowEnd <= rowBegin) {
         return;
@@ -518,6 +375,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
     const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
     const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
     const UnsignedIndexT<IndexT> mySizeUnsigned = static_cast<UnsignedIndexT<IndexT>>(static_cast<int64_t>(mySize));
+    const bool writeWeights = weightsEnabled && (weights != nullptr) && (newWeights != nullptr);
+    const bool writePositions = bucketizePosEnabled && (newPos != nullptr);
 
     const int64_t clampedEnd = (rowEnd > lengthsSize) ? lengthsSize : rowEnd;
     for (int64_t bt = rowBegin + threadIdx; bt < clampedEnd; bt += blockDim) {
@@ -537,6 +396,16 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
             if (static_cast<int64_t>(writeCursor) < indicesSize) {
                 newIndices[writeCursor] = mappedIndex;
                 writeOffsets[slot] = writeCursor + static_cast<IndexT>(1);
+                if (sequenceEnabled && (unbucketizePermute != nullptr)) {
+                    unbucketizePermute[i] = writeCursor;
+                }
+                if (writeWeights) {
+                    newWeights[writeCursor] = weights[i];
+                }
+                if (writePositions) {
+                    const int64_t rel = i - rowStart;
+                    newPos[writeCursor] = static_cast<IndexT>(rel);
+                }
             }
         }
     }
@@ -619,14 +488,21 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
         args.blockSizes,
         args.offsets,
         args.indices,
+        args.weights,
+        args.newWeights,
+        args.newPos,
         args.writeOffsets,
         args.newIndices,
+        args.unbucketizePermute,
         args.lengthsSize,
         args.batchSize,
         args.mySize,
         args.indicesSize,
         rowRange.begin,
-        rowRange.end);
+        rowRange.end,
+        args.sequenceEnabled,
+        args.weightsEnabled,
+        args.bucketizePosEnabled);
 }
 
 } // namespace BlockBucketizeSimt
@@ -637,11 +513,21 @@ extern "C" __global__ __aicore__ void block_bucketize_sparse_features(
     GM_ADDR lengths,
     GM_ADDR indices,
     GM_ADDR block_sizes,
+    GM_ADDR weights,
+    GM_ADDR batch_size_per_feature,
+    GM_ADDR block_bucketize_pos,
+    GM_ADDR total_num_blocks,
     GM_ADDR new_lengths,
     GM_ADDR new_indices,
+    GM_ADDR new_weights,
+    GM_ADDR new_pos,
+    GM_ADDR unbucketize_permute,
     GM_ADDR workspace,
     GM_ADDR tiling)
 {
+    (void)batch_size_per_feature;
+    (void)block_bucketize_pos;
+    (void)total_num_blocks;
     GET_TILING_DATA(tilingData, tiling);
     if (tilingData.isInt32) {
         RUN_SIMT_KERNEL(int32_t);

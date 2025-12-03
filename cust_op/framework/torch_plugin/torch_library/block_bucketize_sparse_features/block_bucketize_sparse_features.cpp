@@ -29,8 +29,7 @@ using tensor_list = std::vector<at::Tensor>;
 using namespace at;
 
 constexpr const char* kUnsupportedCombinationMsg =
-    "Current NPU implementation only supports sequence=False, "
-    "bucketize_pos=False, weights=None, keep_orig_idx=False, "
+    "Current NPU implementation only supports keep_orig_idx=False, "
     "max_B=-1, block_bucketize_pos=None, "
     "batch_size_per_feature=None, and total_num_blocks=None.";
 
@@ -60,9 +59,15 @@ void validate_supported_inputs(
       lengths.numel() % block_sizes.numel() == 0,
       "lengths.size(0) must be divisible by block_sizes.size(0).");
 
-  TORCH_CHECK(!bucketize_pos, kUnsupportedCombinationMsg);
-  TORCH_CHECK(!sequence, kUnsupportedCombinationMsg);
-  TORCH_CHECK(!weights.has_value(), kUnsupportedCombinationMsg);
+  if (weights.has_value()) {
+    TORCH_CHECK(weights.value().dim() == 1, "weights must be 1D.");
+    TORCH_CHECK(
+        weights.value().numel() == indices.numel(),
+        "weights must match indices length.");
+    TORCH_CHECK(
+        weights.value().scalar_type() == at::ScalarType::Float,
+        "weights dtype must be float32.");
+  }
   TORCH_CHECK(!batch_size_per_feature.has_value(), kUnsupportedCombinationMsg);
   TORCH_CHECK(max_B == -1, kUnsupportedCombinationMsg);
   TORCH_CHECK(
@@ -101,6 +106,10 @@ block_bucketize_sparse_features_npu(
 
   std::vector<at::Tensor> tensors = {lengths, indices, block_sizes};
   std::vector<std::string> names = {"lengths", "indices", "block_sizes"};
+  if (weights.has_value()) {
+    tensors.push_back(weights.value());
+    names.push_back("weights");
+  }
   check_tensor_npu_device(tensors, names);
   validate_supported_inputs(
       lengths,
@@ -136,8 +145,18 @@ block_bucketize_sparse_features_npu(
     block_bucketize_pos_tensor_list = at::TensorList();
   }
   at::Tensor new_weights_tensor;
+  if (weights.has_value()) {
+        new_weights_tensor = at::empty_like(weights);
+    }
   at::Tensor new_pos_tensor;
   at::Tensor unbucketize_permute_tensor;
+  if (bucketize_pos) {
+    new_pos_tensor = at::empty({indices_contig.numel()}, indices_contig.options());
+  }
+  if (sequence) {
+    unbucketize_permute_tensor =
+        at::empty({indices_contig.numel()}, indices_contig.options());
+  }
 
   EXEC_NPU_CMD(
       aclnnBlockBucketizeSparseFeatures,
@@ -159,7 +178,20 @@ block_bucketize_sparse_features_npu(
       new_pos_tensor,
       unbucketize_permute_tensor);
 
-  return {new_lengths, new_indices, c10::nullopt, c10::nullopt, c10::nullopt};
+  c10::optional<at::Tensor> new_weights_opt = weights.has_value() ? new_weights_tensor : c10::nullopt;
+  c10::optional<at::Tensor> new_pos_opt = bucketize_pos
+      ? c10::optional<at::Tensor>(new_pos_tensor)
+      : c10::nullopt;
+  c10::optional<at::Tensor> unbucketize_output = sequence
+      ? c10::optional<at::Tensor>(unbucketize_permute_tensor)
+      : c10::nullopt;
+
+  return {
+      new_lengths,
+      new_indices,
+      new_weights_opt,
+      new_pos_opt,
+      unbucketize_output};
 }
 
 TORCH_LIBRARY_FRAGMENT(mxrec, m) {
