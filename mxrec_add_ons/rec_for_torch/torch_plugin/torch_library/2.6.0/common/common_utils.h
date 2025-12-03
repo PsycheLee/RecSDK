@@ -54,8 +54,6 @@ inline void CheckTensorDim(const at::Tensor& tensor, int64_t expectedDim, const 
     TORCH_CHECK(tensor.dim() == expectedDim, name, " must be ", expectedDim, "D");
 }
 
-#endif // COMMON_UTILS_H
-
 /**
  * 检查参数列表长度是否符合预期
  * @param list_size 列表长度
@@ -68,3 +66,5 @@ inline void CheckParamLen(size_t list_size, size_t expect_size, const std::strin
 {
     TORCH_CHECK(list_size == expect_size, " size of param:", msg, " must be ", expect_size, ", but got ", list_size);
 };
+
+#endif // COMMON_UTILS_H

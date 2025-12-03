@@ -11,9 +11,9 @@ import torch
 
 import torchrec
 
+from hybrid_torchrec.modules.hash_embedding import HashEmbeddingCollection, EmbeddingConfig
 from hybrid_torchrec.modules.hash_embeddingbag import HashEmbeddingBagCollection, HashEmbeddingBagConfig, \
     HybridHashTable
-from hybrid_torchrec.modules.hash_embedding import HashEmbeddingCollection, EmbeddingConfig
 
 
 # check if is torchrec 1.2.0 version
