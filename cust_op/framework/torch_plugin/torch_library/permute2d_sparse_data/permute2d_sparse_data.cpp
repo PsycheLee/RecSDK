@@ -163,7 +163,7 @@ TORCH_LIBRARY(mxrec, m)
     m.def("permute_2D_sparse_data_input1D(Tensor permute, "
           "                       Tensor lengths, "
           "                       Tensor values, "
-          "                       int64_t stride, "
+          "                       int stride, "
           "                       Tensor? weights=None, "
           "                       SymInt? permuted_lengths_sum=None) -> (Tensor, Tensor, Tensor?)");
 }
