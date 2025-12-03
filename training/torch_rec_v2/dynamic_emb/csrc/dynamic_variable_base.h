@@ -46,6 +46,43 @@ public:
   virtual DataType get_value_type() = 0;
   virtual EvictStrategy get_evict_strategy() const = 0;
   virtual const InitializerArgs &get_initializer_args() const = 0;
+  virtual const int optstate_dim() const = 0;
+  virtual const int get_emb_cols() const = 0;
+  virtual void insert_or_assign(const size_t n,
+                                const void *keys,             // (n)
+                                const void *values,           // (n, DIM)
+                                const void *scores = nullptr, // (n)
+                                bool unique_key = true,
+                                bool ignore_evict_strategy = false) = 0;
+  virtual void export_batch(const size_t n,
+                          const size_t offset,
+                          size_t *d_counter,      //(1)
+                          void *keys,             // (n)
+                          void *values,           // (n, DIM)
+                          void *scores = nullptr // (n)
+                          ) const = 0;
+  virtual void export_batch_matched(uint64_t threshold, const uint64_t n,
+                                    const uint64_t offset, uint64_t *num_matched,
+                                    void *keys,             // (n)
+                                    void *values,           // (n, DIM)
+                                    ) const = 0;
+  virtual void count_matched(uint64_t threshold, uint64_t *num_matched) const = 0;
+  void update(const size_t n,
+                      const void *keys,             // (n)
+                      const void *values,           // (n, DIM)
+                      const void *scores = nullptr, // (n)
+                      bool unique_key = true,
+                      bool ignore_evict_strategy = false) {
+    insert_or_assign(n, keys, values, scores, unique_key, ignore_evict_strategy);
+  }
+  void load(const size_t n,
+                    const void *keys,             // (n)
+                    const void *values,           // (n, DIM)
+                    const void *scores = nullptr, // (n)
+                    bool unique_key = true,
+                    bool ignore_evict_strategy = false) {
+    insert_or_assign(n, keys, values, scores, unique_key, ignore_evict_strategy);
+  }
 };
 
 class VariableFactory {
