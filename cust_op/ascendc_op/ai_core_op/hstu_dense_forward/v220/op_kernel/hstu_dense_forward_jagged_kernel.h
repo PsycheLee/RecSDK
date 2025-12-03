@@ -517,7 +517,6 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQ
     this->ekSeqBlkId = blocks[1];
     this->sBlkId = blocks[2];
     this->eBlkId = blocks[3];
-    printf("start! validBatchSize:%d skSeqBlkId:%d ekSeqBlkId:%d sBlkId:%d eBlkId:%d\n",validBatchSize,blocks[0],blocks[1],blocks[2],blocks[3]);
     if (this->skSeqBlkId == this->ekSeqBlkId && this->sBlkId == this->eBlkId && this->sBlkId == 0 && this->skSeqBlkId == 0) {
         return -1;
     }
