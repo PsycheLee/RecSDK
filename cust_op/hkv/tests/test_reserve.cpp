@@ -64,7 +64,9 @@ TEST(test_reserve, test_reserve_all_hbm) {
 
   Table table;
   table.init(options);
-  EXPECT_EQ(table.size(), 0);
+  aclrtStream stream = nullptr;
+  ASSERT_EQ(aclrtCreateStream(&stream), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(stream), 0);
 
   vector<K> host_keys(key_num, 0);
   vector<V> host_values(key_num * dim, 0);
@@ -88,8 +90,6 @@ TEST(test_reserve, test_reserve_all_hbm) {
                         key_num * sizeof(bool), ACL_MEM_MALLOC_HUGE_FIRST),
             ACL_ERROR_NONE);
 
-  aclrtStream stream = nullptr;
-  ASSERT_EQ(aclrtCreateStream(&stream), ACL_ERROR_NONE);
 
   // 4. 插值
   // 4.1 生产连续值
