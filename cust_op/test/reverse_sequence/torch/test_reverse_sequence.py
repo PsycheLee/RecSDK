@@ -203,7 +203,7 @@ def test_invalid_range_cases(dims):
 
 
 @pytest.mark.parametrize("dims", [[10, 10, 16]])
-@pytest.mark.parametrize("input_dtype", [torch.int64, torch.int32])
+@pytest.mark.parametrize("input_dtype", [torch.int8, torch.int32])
 @pytest.mark.parametrize("seq_len_dtype", [torch.int8])
 def test_invalid_data_type_cases(dims, input_dtype, seq_len_dtype):
     bs, max_seq_len, data_dim = dims
