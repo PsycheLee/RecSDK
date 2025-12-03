@@ -63,7 +63,9 @@
 
   Table table;
   table.init(options);
-  EXPECT_EQ(table.size(), 0);
+  aclrtStream stream = nullptr;
+  ASSERT_EQ(aclrtCreateStream(&stream), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(stream), 0);
 
   vector<K> host_keys(key_num, 0);
   vector<V> host_values(key_num * dim, 0);
@@ -87,8 +89,6 @@
   ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_found),
                         key_num * sizeof(bool), ACL_MEM_MALLOC_HUGE_FIRST),
             ACL_ERROR_NONE);
-  aclrtStream stream = nullptr;
-  ASSERT_EQ(aclrtCreateStream(&stream), ACL_ERROR_NONE);
 
   // 4. 插值
   // 4.1 生产连续值
@@ -103,7 +103,7 @@
   // 4.2 插值
   table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
-  EXPECT_EQ(table.size(), key_num);
+  EXPECT_EQ(table.size(stream), key_num);
 
   // 5. 校验值
   table.find_and_update(key_num, device_keys, device_values_ptr, device_found,
