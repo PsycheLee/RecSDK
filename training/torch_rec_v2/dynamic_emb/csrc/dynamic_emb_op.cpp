@@ -304,10 +304,10 @@ void bind_dyn_emb_op(py::module& m)
         .def("get_initializer_args", &dyn_emb::DynamicVariableBase::get_initializer_args, "Get initializer arguments.")
         .def("optstate_dim", &dyn_emb::DynamicVariableBase::optstate_dim, "Get dim of all optimizer states.")
         .def("get_emb_cols", &dyn_emb::DynamicVariableBase::get_emb_cols, "Get the number of columns in the table.")
-        .def("load", &dyn_emb::DynamicVariableBase::insert_or_assign,
+        .def("load", &dyn_emb::DynamicVariableBase::load,
              "Insert or assign a key-value pair in the table", py::arg("n"), py::arg("keys"), py::arg("values"),
              py::arg("score") = c10::nullopt, py::arg("unique_key") = true, py::arg("ignore_evict_strategy") = false)
-        .def("update", &dyn_emb::DynamicVariableBase::insert_or_assign,
+        .def("update", &dyn_emb::DynamicVariableBase::update,
              "Insert or assign a key-value pair in the table", py::arg("n"), py::arg("keys"), py::arg("values"),
              py::arg("score") = c10::nullopt, py::arg("unique_key") = true, py::arg("ignore_evict_strategy") = false)
         .def("export_batch", &dyn_emb::DynamicVariableBase::export_batch, "export key value from table", py::arg("n"),

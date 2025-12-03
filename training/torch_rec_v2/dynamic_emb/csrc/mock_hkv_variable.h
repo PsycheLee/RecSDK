@@ -47,6 +47,36 @@ public:
 
     const InitializerArgs& get_initializer_args() const override;
 
+    const int optstate_dim() const override;
+
+    const int get_emb_cols() const override;
+
+    void export_batch(const size_t n, const size_t offset,
+                      size_t* d_counter,      //(1)
+                      void* keys,             // (n)
+                      void* values,           // (n, DIM)
+                      void* scores = nullptr  // (n)
+    ) const override;
+
+    void export_batch_matched(uint64_t threshold, const uint64_t n, const uint64_t offset, uint64_t* num_matched,
+                              void* keys,    // (n)
+                              void* values,  // (n, DIM)
+    ) const override;
+
+    void count_matched(uint64_t threshold, uint64_t* num_matched) const override;
+
+    void update(const size_t n,
+                const void* keys,              // (n)
+                const void* values,            // (n, DIM)
+                const void* scores = nullptr,  // (n)
+                bool unique_key = true, bool ignore_evict_strategy = false) override;
+
+    void load(const size_t n,
+              const void* keys,              // (n)
+              const void* values,            // (n, DIM)
+              const void* scores = nullptr,  // (n)
+              bool unique_key = true, bool ignore_evict_strategy = false) override;
+
 private:
     size_t dim_;
     size_t max_capacity_;
