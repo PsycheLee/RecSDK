@@ -79,10 +79,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
     at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
     at::Tensor offset_per_key = offsets.index_select(0, table_offsets.to(at::kLong));
-    
-    // 确保rows_per_table始终被定义且与dev_weights在同一设备上
-    Tensor rows_per_table = at::empty({0}, dev_weights.options().dtype(at::kLong));
-    
+
     // 直接调用前向函数
     auto output = split_embedding_codegen_forward_unweighted_npu(
         dev_weights,
@@ -102,7 +99,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
         is_experimental_tbe,
         at::empty({0}, at::kLong), // hash_indices
         offset_per_key,
-        rows_per_table);
+        Tensor());
     LOG_ENTRY_EXIT("Enter function with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());    
     return output;
 }
