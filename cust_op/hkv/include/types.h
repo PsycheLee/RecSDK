@@ -31,7 +31,7 @@ namespace hkv {
 template <class K, class V, class S>
 struct KVM {
   K key;
-  V* value;
+  __gm__ V* value;
   S score;
 };
 

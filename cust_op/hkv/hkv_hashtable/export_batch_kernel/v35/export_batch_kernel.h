@@ -44,20 +44,21 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
                             __ubuf__ KVM<K, V, S>* block_tuples,
                             __ubuf__ uint32_t* block_acc,
                             __ubuf__ uint32_t* global_acc, uint32_t blockIdx) {
+  if ((!table_gm) || (!buckets_gm) || (!key_gm) || (!val_gm) || (!dump_counter_gm)
+      || (!block_tuples) || (!block_acc) || (!global_acc)) {
+    return;
+  }
+
   __gm__ Table<K, V, S>* __restrict__ table = (__gm__ Table<K, V, S>*)table_gm;
   __gm__ Bucket<K, V, S>* __restrict__ buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
   __gm__ K* __restrict__ d_key = (__gm__ K *)key_gm;
   __gm__ V* __restrict__ d_val = (__gm__ V *)val_gm;
   __gm__ S* __restrict__ d_score = (__gm__ S *)score_gm;
   __gm__ size_t* __restrict__ d_dump_counter = (__gm__ size_t*)dump_counter_gm;
-//   extern __shared__ unsigned char s[];
-//   KVM<K, V, S>* const block_tuples{reinterpret_cast<KVM<K, V, S>*>(s)};
 
   const size_t bucket_max_size{table->bucket_max_size};
   const size_t dim{table->dim};
 
-//   __shared__ size_t block_acc;
-//   __shared__ size_t global_acc;
   size_t tid{blockIdx * blockDim.x + threadIdx.x};
   for (; tid < search_length; tid += total_thread_num) {
     
@@ -65,9 +66,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
         block_acc[0] = 0;
     }
     AscendC::Simt::ThreadBarrier();
-    // __syncthreads();
 
-    // Bucket<K, V, S>* const bucket{&buckets[(tid + offset) / bucket_max_size]};
     __gm__ Bucket<K, V, S>* bucket = buckets + (tid + offset) / bucket_max_size;
     __gm__ K* bucket_keys_ptr = bucket->keys_;
     __gm__ V* bucket_values_ptr = bucket->vectors;
@@ -79,37 +78,29 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
     if (!IS_RESERVED_KEY<K>(key)) {
     size_t local_index{AscendC::Simt::AtomicAdd(block_acc, 1u)};
     block_tuples[local_index].key = key;
-    for (int i{0}; i < static_cast<int>(dim); ++i) {
-        block_tuples[local_index].value[i] = bucket_values_ptr[key_idx * dim + i];
-    }
+    block_tuples[local_index].value = &bucket_values_ptr[key_idx * dim];
     block_tuples[local_index].score = bucket_scores_ptr[key_idx];
-    // block_tuples[local_index] = {
-    //     key, &bucket->vectors[key_idx * dim],
-    //     *(bucket->scores(key_idx))};
     }
-    // block_tuples[local_index] = {
-    //     key, &bucket->vectors[key_idx * dim],
-    //     bucket->scores(key_idx)->load(cuda::std::memory_order_relaxed)};
-    // }
     AscendC::Simt::ThreadBarrier();
-    // __syncthreads();
 
     if (threadIdx.x == 0) {
         global_acc[0] = AscendC::Simt::AtomicAdd(d_dump_counter, static_cast<size_t>(block_acc[0]));
     }
     AscendC::Simt::ThreadBarrier();
-    // __syncthreads();
+
+    if (block_acc[0] == 0) {
+        continue;
+    }
 
     if (threadIdx.x < block_acc[0]) {
         __ubuf__ const KVM<K, V, S>& tuple{block_tuples[threadIdx.x]};
-
         const size_t j{global_acc[0] + threadIdx.x};
         d_key[j] = tuple.key;
         for (int i{0}; i < dim; ++i) {
-        d_val[j * dim + i] = tuple.value[i];
+          d_val[j * dim + i] = tuple.value[i];
         }
         if (d_score != nullptr) {
-        d_score[j] = tuple.score;
+          d_score[j] = tuple.score;
         }
     }
   }
