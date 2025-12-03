@@ -180,7 +180,9 @@ block_bucketize_sparse_features_npu(
         new_pos_tensor,
         unbucketize_permute_tensor);
 
-    c10::optional<at::Tensor> new_weights_opt = weights.has_value() ? new_weights_tensor : c10::nullopt;
+    c10::optional<at::Tensor> new_weights_opt = weights.has_value()
+        ? c10::optional<at::Tensor>(new_weights_tensor)
+        : c10::nullopt;
     c10::optional<at::Tensor> new_pos_opt = bucketize_pos
         ? c10::optional<at::Tensor>(new_pos_tensor)
         : c10::nullopt;
