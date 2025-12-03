@@ -22,7 +22,11 @@
 #include <memory>
 #include <stdexcept>
 #include <torch/extension.h>
+
+#include "acl/acl.h"
+
 #include "utils.h"
+
 namespace dyn_emb {
 
 struct InitializerArgs {
