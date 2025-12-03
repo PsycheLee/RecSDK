@@ -25,6 +25,7 @@
 #include "aclrtlaunch_unique_op.h"
 #include "aclrtlaunch_get_table_range_op.h"
 #include "aclrtlaunch_gather_dim0.h"
+#include "aclrtlaunch_load_from_pointer.h"
 #include "dynamic_variable_base.h"
 #include "acl_singleton.h"
 #include "utils.h"
@@ -76,6 +77,40 @@ torch::Tensor gather_embedding(const torch::Tensor& inputs, const torch::Tensor&
                                      indicesLength, outLength, totalBlocks, blocksPerCore, remainderBlocks, isInt32,
                                      isSmall);
     return output;
+}
+
+torch::Tensor load_from_pointer(const torch::Tensor& pointers, torch::Tensor& dst)
+{
+    auto acl_stream = c10_npu::getCurrentNPUStream().stream(true);
+    // data info
+    int32_t inLength = pointers.size(0);
+    int32_t dataDim = dst.size(1);
+    if (inLength == 0) {
+        return dst;
+    }
+
+    int32_t outLength = inLength * dataDim;
+    int32_t dstLength = dst.numel();
+    TORCH_CHECK(outLength == dstLength, "dst.numel() must equal pointers.numel() * dst.size(1)");
+
+    auto pointers_contin = pointers.contiguous();
+    auto dst_contin = dst.contiguous();
+
+    void* pointers_data = pointers_contin.data_ptr();
+    float* dst_data = dst_contin.data_ptr<float>();
+
+    // tiling info
+    bool isSmall = (outLength <= SMALL_DATA_THRESHOLD);
+    int32_t totalBlocks = (outLength + ELEMENTS_PER_BLOCK - 1) / ELEMENTS_PER_BLOCK;
+    int32_t maxCores = AclSingleton::GetInstance().GetMaxCores();
+    int32_t coreNum = (totalBlocks < maxCores) ? totalBlocks : maxCores;
+
+    int32_t blocksPerCore = totalBlocks / coreNum;    // 每核基础块数
+    int32_t remainderBlocks = totalBlocks % coreNum;  // 余数块数
+
+    ACLRT_LAUNCH_KERNEL(load_from_pointer)(coreNum, acl_stream, pointers_data, dst_data, inLength, dataDim, outLength,
+                                           totalBlocks, blocksPerCore, remainderBlocks, isSmall);
+    return dst;
 }
 
 std::tuple<at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const at::Tensor& key)
@@ -445,8 +480,6 @@ void bind_dyn_emb_op(py::module& m)
           py::arg("d_table_offsets_in_feature"), py::arg("new_offsets"), py::arg("new_lengths"),
           py::arg("local_batch_size"));
 
-    m.def("gather_embedding", &gather_embedding, "gather_embedding", py::arg("inputs"), py::arg("indices"));
-    
     m.def("find_pointers", &find_pointers,
         "Find a key-value pair in the table , and return every "
         "value's ptr",
@@ -468,5 +501,10 @@ void bind_dyn_emb_op(py::module& m)
     m.def("export_batch", &export_batch, "export key value from table",
         py::arg("table"), py::arg("n"), py::arg("offset"), py::arg("d_counter"),
         py::arg("keys"), py::arg("values"), py::arg("score") = c10::nullopt);
+
+    m.def("load_from_pointer", &load_from_pointer, "load_from_pointer", py::arg("pointers"), py::arg("dst"));
+
+    m.def("gather_embedding", &gather_embedding, "gather_embedding", py::arg("inputs"), py::arg("indices"));
+
 }
 }  // namespace dyn_emb
