@@ -37,8 +37,8 @@ struct ReverseSequenceArgs {
 
     uint32_t alignLen;
     uint32_t unAlignLen;
-    uint32_t alignNumerCount;
-    uint32_t overAlignNumerCount;
+    uint32_t alignNumberCount;
+    uint32_t overAlignNumberCount;
 };
 
 template <typename dType, typename tType>
@@ -79,7 +79,7 @@ public:
 
             LocalTensor<dType> localOut = outQueue.AllocTensor<dType>();
             LocalTensor<dType> localInCopy = inQueue.DeQue<dType>();
-            DataCopy(localOut, localInCopy, args->overAlignNumerCount);
+            DataCopy(localOut, localInCopy, args->overAlignNumberCount);
             outQueue.EnQue(localOut);
             LocalTensor<dType> localOutCopy = outQueue.DeQue<dType>();
 
@@ -101,21 +101,21 @@ private:
     template <typename T>
     __aicore__ inline void CpGm2Local(const LocalTensor<T>& lt, const GlobalTensor<T>& gt, int64_t len)
     {
-        DataCopy(lt, gt, args->alignNumerCount);
+        DataCopy(lt, gt, args->alignNumberCount);
         if (args->unAlignLen != 0) {
             const DataCopyExtParams dataCopyExtParams{1, args->unAlignLen, 0, 0, 0};
             const DataCopyPadExtParams<T> dataCopyPadExtParams{false, 0, 0, 0};
-            DataCopyPad(lt[args->alignNumerCount], gt[args->alignNumerCount], dataCopyExtParams, dataCopyPadExtParams);
+            DataCopyPad(lt[args->alignNumberCount], gt[args->alignNumberCount], dataCopyExtParams, dataCopyPadExtParams);
         }
     }
 
     template <typename T>
     __aicore__ inline void CpLocal2Gm(const GlobalTensor<T>& gt, const LocalTensor<T>& lt, int64_t len)
     {
-        DataCopy(gt, lt, args->alignNumerCount);
+        DataCopy(gt, lt, args->alignNumberCount);
         if (args->unAlignLen != 0) {
             const DataCopyExtParams dataCopyExtParams{1, args->unAlignLen, 0, 0, 0};
-            DataCopyPad(gt[args->alignNumerCount], lt[args->alignNumerCount], dataCopyExtParams);
+            DataCopyPad(gt[args->alignNumberCount], lt[args->alignNumberCount], dataCopyExtParams);
         }
     }
 
@@ -153,8 +153,8 @@ extern "C" __global__ __aicore__ void reverse_sequence(GM_ADDR input, GM_ADDR se
                                                      tiling_data.handleTotalCount,
                                                      tiling_data.alignBytes,
                                                      tiling_data.unAlignBytes,
-                                                     tiling_data.alignNumerCount,
-                                                     tiling_data.overAlignNumerCount};
+                                                     tiling_data.alignNumberCount,
+                                                     tiling_data.overAlignNumberCount};
 
     TPipe pipe;
     ReverseSequence_Kernel::ReverseSequence<DTYPE_INPUT, DTYPE_SEQ_LENGTHS> kernel;

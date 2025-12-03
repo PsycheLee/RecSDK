@@ -101,8 +101,8 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     auto oneDataBytes = dataBytes * dataDim;
     uint32_t alignBytes = oneDataBytes / ALIGN_32 * ALIGN_32;
     uint32_t unAlignBytes = oneDataBytes - alignBytes;
-    uint32_t alignNumerCount = alignBytes / dataBytes;
-    uint32_t overAlignNumerCount = (oneDataBytes + ALIGN_32 - 1) / ALIGN_32 * ALIGN_32;
+    uint32_t alignNumberCount = alignBytes / dataBytes;
+    uint32_t overAlignNumberCount = (oneDataBytes + ALIGN_32 - 1) / ALIGN_32 * ALIGN_32;
 
     // 设置分片数据
     ReverseSequenceTilling tilingData;
@@ -114,8 +114,8 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tilingData.set_left(left);
     tilingData.set_alignBytes(alignBytes);
     tilingData.set_unAlignBytes(unAlignBytes);
-    tilingData.set_alignNumerCount(alignNumerCount);
-    tilingData.set_overAlignNumerCount(overAlignNumerCount);
+    tilingData.set_alignNumberCount(alignNumberCount);
+    tilingData.set_overAlignNumberCount(overAlignNumberCount);
 
     // 保存分片数据
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);

@@ -31,8 +31,8 @@ namespace optiling {
     // 单条data数据bytes数为： unAlignBytes + alignBytes
     TILING_DATA_FIELD_DEF(uint32_t, alignBytes);  // 单条data数据对齐32bytes部分的字节
     TILING_DATA_FIELD_DEF(uint32_t, unAlignBytes);  // 单条data数据非对齐32bytes部分的字节
-    TILING_DATA_FIELD_DEF(uint32_t, alignNumerCount);  // 单条data数据对齐32bytes部分有多少个数值
-    TILING_DATA_FIELD_DEF(uint32_t, overAlignNumerCount);  // 单条data数据对齐32bytes向上取整后的数值个数
+    TILING_DATA_FIELD_DEF(uint32_t, alignNumberCount);  // 单条data数据对齐32bytes部分有多少个数值
+    TILING_DATA_FIELD_DEF(uint32_t, overAlignNumberCount);  // 单条data数据对齐32bytes向上取整后的数值个数
 
     END_TILING_DATA_DEF;
 
