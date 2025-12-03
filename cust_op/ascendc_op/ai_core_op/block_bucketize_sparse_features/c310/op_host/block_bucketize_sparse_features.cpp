@@ -23,26 +23,30 @@ See the License for the specific language governing permissions and
 
 namespace {
 
-constexpr int32_t LENGTHS_INPUT_INDEX = 0;
-constexpr int32_t INDICES_INPUT_INDEX = 1;
-constexpr int32_t BLOCK_SIZES_INPUT_INDEX = 2;
-constexpr int32_t WEIGHTS_INPUT_INDEX = 3;
-constexpr int32_t BATCH_SIZE_PER_FEATURE_INPUT_INDEX = 4;
-constexpr int32_t BLOCK_BUCKETIZE_POS_INPUT_INDEX = 5;
-constexpr int32_t TOTAL_NUM_BLOCKS_INPUT_INDEX = 6;
+enum InputIndex : int32_t {
+    INPUT_LENGTHS_INDEX = 0,
+    INPUT_INDICES_INDEX = 1,
+    INPUT_BLOCK_SIZES_INDEX = 2,
+    INPUT_WEIGHTS_INDEX = 3,
+    INPUT_BATCH_SIZE_PER_FEATURE_INDEX = 4,
+    INPUT_BLOCK_BUCKETIZE_POS_INDEX = 5,
+    INPUT_TOTAL_NUM_BLOCKS_INDEX = 6,
+};
 
-constexpr int32_t OUTPUT_NEW_LENGTHS_INDEX = 0;
-constexpr int32_t OUTPUT_NEW_INDICES_INDEX = 1;
-constexpr int32_t OUTPUT_NEW_WEIGHTS_INDEX = 2;
-constexpr int32_t OUTPUT_NEW_POS_INDEX = 3;
-constexpr int32_t OUTPUT_UNBUCKETIZE_PERMUTE_INDEX = 4;
+enum OutputIndex : int32_t {
+    OUTPUT_NEW_LENGTHS_INDEX = 0,
+    OUTPUT_NEW_INDICES_INDEX = 1,
+    OUTPUT_NEW_WEIGHTS_INDEX = 2,
+    OUTPUT_NEW_POS_INDEX = 3,
+    OUTPUT_UNBUCKETIZE_PERMUTE_INDEX = 4,
+};
 
 enum AttrIndex : int32_t {
-    MY_SIZE_INDEX = 0,
-    BUCKETIZE_POS_INDEX = 1,
-    SEQUENCE_INDEX = 2,
-    KEEP_ORIG_IDX_INDEX = 3,
-    MAX_B_INDEX = 4,
+    ATTR_MY_SIZE_INDEX = 0,
+    ATTR_BUCKETIZE_POS_INDEX = 1,
+    ATTR_SEQUENCE_INDEX = 2,
+    ATTR_KEEP_ORIG_IDX_INDEX = 3,
+    ATTR_MAX_B_INDEX = 4,
 };
 
 constexpr int32_t EXPECTED_RANK = 1;
@@ -80,16 +84,16 @@ namespace optiling {
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("lengthsShape", context->GetInputShape(LENGTHS_INPUT_INDEX), return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("indicesShape", context->GetInputShape(INDICES_INPUT_INDEX), return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("blockSizesShape", context->GetInputShape(BLOCK_SIZES_INPUT_INDEX), return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("lengthsTensor", context->GetInputTensor(LENGTHS_INPUT_INDEX), return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("indicesTensor", context->GetInputTensor(INDICES_INPUT_INDEX), return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("blockSizesTensor", context->GetInputTensor(BLOCK_SIZES_INPUT_INDEX), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("lengthsShape", context->GetInputShape(INPUT_LENGTHS_INDEX), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("indicesShape", context->GetInputShape(INPUT_INDICES_INDEX), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("blockSizesShape", context->GetInputShape(INPUT_BLOCK_SIZES_INDEX), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("lengthsTensor", context->GetInputTensor(INPUT_LENGTHS_INDEX), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("indicesTensor", context->GetInputTensor(INPUT_INDICES_INDEX), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("blockSizesTensor", context->GetInputTensor(INPUT_BLOCK_SIZES_INDEX), return ge::GRAPH_FAILED);
 
-    const auto* lengthsShape = context->GetInputShape(LENGTHS_INPUT_INDEX);
-    const auto* indicesShape = context->GetInputShape(INDICES_INPUT_INDEX);
-    const auto* blockSizesShape = context->GetInputShape(BLOCK_SIZES_INPUT_INDEX);
+    const auto* lengthsShape = context->GetInputShape(INPUT_LENGTHS_INDEX);
+    const auto* indicesShape = context->GetInputShape(INPUT_INDICES_INDEX);
+    const auto* blockSizesShape = context->GetInputShape(INPUT_BLOCK_SIZES_INDEX);
     const auto lengthsStorageShape = lengthsShape->GetStorageShape();
     const auto indicesStorageShape = indicesShape->GetStorageShape();
     const auto blockSizesStorageShape = blockSizesShape->GetStorageShape();
@@ -112,31 +116,31 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     auto* attrs = context->GetAttrs();
     OPS_LOG_E_IF_NULL("attrs", attrs, return ge::GRAPH_FAILED);
 
-    const int64_t* mySizePtr = attrs->GetAttrPointer<int64_t>(MY_SIZE_INDEX);
+    const int64_t* mySizePtr = attrs->GetAttrPointer<int64_t>(ATTR_MY_SIZE_INDEX);
     OPS_LOG_E_IF_NULL("my_size attr", mySizePtr, return ge::GRAPH_FAILED);
     const int64_t mySize = *mySizePtr;
     OPS_CHECK(mySize <= 0,
         OPS_LOG_E("[ERROR]", "my_size must be positive"), return ge::GRAPH_FAILED);
 
-    const bool* bucketizePosPtr = attrs->GetAttrPointer<bool>(BUCKETIZE_POS_INDEX);
+    const bool* bucketizePosPtr = attrs->GetAttrPointer<bool>(ATTR_BUCKETIZE_POS_INDEX);
     OPS_LOG_E_IF_NULL("bucketize_pos attr", bucketizePosPtr, return ge::GRAPH_FAILED);
 
-    const bool* sequencePtr = attrs->GetAttrPointer<bool>(SEQUENCE_INDEX);
+    const bool* sequencePtr = attrs->GetAttrPointer<bool>(ATTR_SEQUENCE_INDEX);
     OPS_LOG_E_IF_NULL("sequence attr", sequencePtr, return ge::GRAPH_FAILED);
 
-    const bool* keepOrigIdxPtr = attrs->GetAttrPointer<bool>(KEEP_ORIG_IDX_INDEX);
+    const bool* keepOrigIdxPtr = attrs->GetAttrPointer<bool>(ATTR_KEEP_ORIG_IDX_INDEX);
     OPS_LOG_E_IF_NULL("keep_orig_idx attr", keepOrigIdxPtr, return ge::GRAPH_FAILED);
     OPS_CHECK(*keepOrigIdxPtr != false,
         OPS_LOG_E("[ERROR]", "keep_orig_idx=true is not supported yet"), return ge::GRAPH_FAILED);
 
-    const int64_t* maxBPtr = attrs->GetAttrPointer<int64_t>(MAX_B_INDEX);
+    const int64_t* maxBPtr = attrs->GetAttrPointer<int64_t>(ATTR_MAX_B_INDEX);
     OPS_LOG_E_IF_NULL("max_B attr", maxBPtr, return ge::GRAPH_FAILED);
     OPS_CHECK(*maxBPtr != -1,
         OPS_LOG_E("[ERROR]", "max_B must be -1 in current implementation"), return ge::GRAPH_FAILED);
 
-    const auto lengthsType = context->GetInputTensor(LENGTHS_INPUT_INDEX)->GetDataType();
-    const auto indicesType = context->GetInputTensor(INDICES_INPUT_INDEX)->GetDataType();
-    const auto blockSizesType = context->GetInputTensor(BLOCK_SIZES_INPUT_INDEX)->GetDataType();
+    const auto lengthsType = context->GetInputTensor(INPUT_LENGTHS_INDEX)->GetDataType();
+    const auto indicesType = context->GetInputTensor(INPUT_INDICES_INDEX)->GetDataType();
+    const auto blockSizesType = context->GetInputTensor(INPUT_BLOCK_SIZES_INDEX)->GetDataType();
     OPS_CHECK(lengthsType != indicesType || lengthsType != blockSizesType,
         OPS_LOG_E("[ERROR]", "lengths/indices/block_sizes must share dtype"), return ge::GRAPH_FAILED);
 
@@ -177,7 +181,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_newLengthsSize(newLengthsSize);
     tiling.set_isInt32(lengthsType == ge::DT_INT32);
     tiling.set_enableSequence(*sequencePtr);
-    const auto* weightsTensor = context->GetInputTensor(WEIGHTS_INPUT_INDEX);
+    const auto* weightsTensor = context->GetInputTensor(INPUT_WEIGHTS_INDEX);
     tiling.set_enableWeights(weightsTensor != nullptr);
     tiling.set_enableBucketizePos(*bucketizePosPtr);
 
@@ -197,9 +201,9 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
 
-    const auto* lengthsShape = context->GetInputShape(LENGTHS_INPUT_INDEX);
-    const auto* indicesShape = context->GetInputShape(INDICES_INPUT_INDEX);
-    const auto* weightsShape = context->GetInputShape(WEIGHTS_INPUT_INDEX);
+    const auto* lengthsShape = context->GetInputShape(INPUT_LENGTHS_INDEX);
+    const auto* indicesShape = context->GetInputShape(INPUT_INDICES_INDEX);
+    const auto* weightsShape = context->GetInputShape(INPUT_WEIGHTS_INDEX);
     const auto* attrs = context->GetAttrs();
     OPS_LOG_E_IF_NULL("lengthsShape", lengthsShape, return ge::GRAPH_FAILED);
     OPS_LOG_E_IF_NULL("indicesShape", indicesShape, return ge::GRAPH_FAILED);
@@ -213,12 +217,12 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     OPS_LOG_E_IF_NULL("newLengthsShape", newLengthsShape, return ge::GRAPH_FAILED);
     OPS_LOG_E_IF_NULL("newIndicesShape", newIndicesShape, return ge::GRAPH_FAILED);
 
-    const int64_t* mySizePtr = attrs->GetAttrPointer<int64_t>(MY_SIZE_INDEX);
+    const int64_t* mySizePtr = attrs->GetAttrPointer<int64_t>(ATTR_MY_SIZE_INDEX);
     OPS_LOG_E_IF_NULL("my_size attr NULL", mySizePtr, return ge::GRAPH_FAILED);
     const int64_t mySize = *mySizePtr;
-    const bool* sequencePtr = attrs->GetAttrPointer<bool>(SEQUENCE_INDEX);
+    const bool* sequencePtr = attrs->GetAttrPointer<bool>(ATTR_SEQUENCE_INDEX);
     OPS_LOG_E_IF_NULL("sequence attr NULL", sequencePtr, return ge::GRAPH_FAILED);
-    const bool* bucketizePosPtr = attrs->GetAttrPointer<bool>(BUCKETIZE_POS_INDEX);
+    const bool* bucketizePosPtr = attrs->GetAttrPointer<bool>(ATTR_BUCKETIZE_POS_INDEX);
     OPS_LOG_E_IF_NULL("bucketize_pos attr NULL", bucketizePosPtr, return ge::GRAPH_FAILED);
     const bool hasWeights = (weightsShape != nullptr);
 
@@ -250,9 +254,9 @@ static ge::graphStatus InferDataType(gert::InferDataTypeContext* context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
 
-    auto lengthsDtype = context->GetInputDataType(LENGTHS_INPUT_INDEX);
-    auto indicesDtype = context->GetInputDataType(INDICES_INPUT_INDEX);
-    auto weightsDtype = context->GetInputDataType(WEIGHTS_INPUT_INDEX);
+    auto lengthsDtype = context->GetInputDataType(INPUT_LENGTHS_INDEX);
+    auto indicesDtype = context->GetInputDataType(INPUT_INDICES_INDEX);
+    auto weightsDtype = context->GetInputDataType(INPUT_WEIGHTS_INDEX);
 
     context->SetOutputDataType(OUTPUT_NEW_LENGTHS_INDEX, lengthsDtype);
     context->SetOutputDataType(OUTPUT_NEW_INDICES_INDEX, indicesDtype);
