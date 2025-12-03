@@ -76,7 +76,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
     const K key{bucket_keys_ptr[key_idx]};//
 
     if (!IS_RESERVED_KEY<K>(key)) {
-      size_t local_index{AscendC::Simt::AtomicAdd(block_acc, 1u)};
+      size_t local_index{atomicAdd(block_acc, 1u)};
       block_tuples[local_index].key = key;
       block_tuples[local_index].value = &bucket_values_ptr[key_idx * dim];
       block_tuples[local_index].score = bucket_scores_ptr[key_idx];
@@ -84,7 +84,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
     AscendC::Simt::ThreadBarrier();
 
     if (threadIdx.x == 0) {
-        global_acc[0] = AscendC::Simt::AtomicAdd(d_dump_counter, static_cast<size_t>(block_acc[0]));
+        global_acc[0] = atomicAdd(d_dump_counter, static_cast<size_t>(block_acc[0]));
     }
     AscendC::Simt::ThreadBarrier();
 
@@ -109,4 +109,4 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
 }  // namespace hkv
 }  // namespace npu
 
-#endif  // ASCENDC_FIND_OR_INSERT_PTR_KERNEL_H_
+#endif  // ASCENDC_EXPORT_BATCH_KERNEL_H_
