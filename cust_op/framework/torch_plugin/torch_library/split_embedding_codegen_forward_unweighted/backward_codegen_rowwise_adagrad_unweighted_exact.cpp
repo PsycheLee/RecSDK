@@ -97,7 +97,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
         uvm_cache_stats.value_or(at::empty({0}, uvm_weights.options().dtype(at::kInt))),
         output_dtype,
         is_experimental_tbe,
-        at::empty({0}, at::kLong), // hash_indices
+        Tensor(), // hash_indices
         offset_per_key,
         Tensor());
     LOG_ENTRY_EXIT("Enter function with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());    
