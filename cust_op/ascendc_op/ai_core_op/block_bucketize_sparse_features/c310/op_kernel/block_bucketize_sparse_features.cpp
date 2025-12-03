@@ -447,8 +447,7 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     AscendC::SyncAll();
 
     // 2) 清零 new_lengths
-    SimdZeroRowsBucketsRange<IndexT>(
-        THREAD_CONFIG, args.newLengths, args.newLengthsSize, zeroTile, zeroTileElems);
+    SimdZeroRowsBucketsRange<IndexT>(args.newLengths, args.newLengthsSize, zeroTile, zeroTileElems);
     AscendC::SyncAll();
 
     // 3) 遍历原始 indices，统计各 (bucket,row) 的元素个数

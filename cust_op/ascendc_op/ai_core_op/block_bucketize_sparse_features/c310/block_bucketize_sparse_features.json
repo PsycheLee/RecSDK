@@ -25,7 +25,7 @@
         "name": "weights",
         "param_type": "optional",
         "format": ["ND", "ND"],
-        "type": ["fp16", "bf16", "fp32"]
+        "type": ["fp32", "fp32"]
       },
       {
         "name": "batch_size_per_feature",
@@ -63,7 +63,7 @@
         "name": "new_weights",
         "param_type": "optional",
         "format": ["ND", "ND"],
-        "type": ["fp16", "bf16", "fp32"]
+        "type": ["fp32", "fp32"]
       },
       {
         "name": "new_pos",
