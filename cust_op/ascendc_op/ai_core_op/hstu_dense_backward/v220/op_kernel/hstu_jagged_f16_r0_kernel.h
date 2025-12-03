@@ -27,31 +27,31 @@ using HstuDenseBackward::BlockMaskGenerator;
 
 namespace HstuDenseBackward {
 
-// template <typename oType>
-// __aicore__ inline int64_t GetBatchSizeFromJaggedOffset(GlobalTensor<oType>& seqOffsetData, int32_t seqOffsetLens)
-// {
-//     if (seqOffsetLens <= 0) {
-//         return 0;
-//     }
+template <typename oType>
+__aicore__ inline int64_t GetBatchSizeFromJaggedOffsetThis(GlobalTensor<oType>& seqOffsetData, int32_t seqOffsetLens)
+{
+    if (seqOffsetLens <= 0) {
+        return 0;
+    }
 
-//     // 二分法找出有效batch
-//     int64_t maxValue = seqOffsetData.GetValue(seqOffsetLens - 1);
-//     int64_t left = 0;
-//     int64_t right = seqOffsetLens - 1;
-//     int64_t firstMaxIdx = seqOffsetLens - 1;
-//     while (left <= right) {
-//         int64_t mid = left + (right - left) / 2;  // 二分法除以2找到剩余中间位置
-//         if (seqOffsetData.GetValue(mid) == maxValue) {
-//             firstMaxIdx = mid;
-//             right = mid - 1;
-//         } else if (seqOffsetData.GetValue(mid) < maxValue) {
-//             left = mid + 1;
-//         }
-//     }
+    // 二分法找出有效batch
+    int64_t maxValue = seqOffsetData.GetValue(seqOffsetLens - 1);
+    int64_t left = 0;
+    int64_t right = seqOffsetLens - 1;
+    int64_t firstMaxIdx = seqOffsetLens - 1;
+    while (left <= right) {
+        int64_t mid = left + (right - left) / 2;  // 二分法除以2找到剩余中间位置
+        if (seqOffsetData.GetValue(mid) == maxValue) {
+            firstMaxIdx = mid;
+            right = mid - 1;
+        } else if (seqOffsetData.GetValue(mid) < maxValue) {
+            left = mid + 1;
+        }
+    }
 
-//     int64_t batchSize = static_cast<int64_t>(firstMaxIdx);
-//     return batchSize;
-// }
+    int64_t batchSize = static_cast<int64_t>(firstMaxIdx);
+    return batchSize;
+}
 
 struct JaggedFp8R0TaskInfo {
     int64_t taskId;            // 基本块任务id，参与临时存储块的偏移计算
@@ -128,7 +128,7 @@ public:
     {
         const int blockId = GetBlockIdx();
         seqOffsetsGt_.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(args.seqOffset), this->batchSize_ + 1);
-        this->batchSize_ = GetBatchSizeFromJaggedOffset(seqOffsetsGt_, this->batchSize_ + 1);
+        this->batchSize_ = GetBatchSizeFromJaggedOffsetThis(seqOffsetsGt_, this->batchSize_ + 1);
 
 
         int64_t bxn = this->batchSize_ * headNum;
@@ -417,7 +417,33 @@ public:
                            computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].colLine, useMask);    
     }
 
-        __aicore__ inline void VecScoreImpl(int64_t taskId, int64_t attnBiasOffset, int64_t attnBiasDiagonalOffset,
+    __aicore__ inline void CopyInPadding(LocalTensor<qType> dstTensor, GlobalTensor<qType> srcTensor, int64_t rowNum,
+                                         int64_t colNum, int64_t seqLen)
+    {
+        uint16_t blockCount = rowNum;
+        uint32_t blockLen = colNum * sizeof(qType);
+        uint32_t srcStride = (seqLen - colNum) * sizeof(qType);
+        uint32_t dstStride = (blockHeightQ - colNum) / (DATA_ALIGN_BYTES / sizeof(qType));
+        uint8_t rightPadding = (blockHeightQ - colNum) % (DATA_ALIGN_BYTES / sizeof(qType));
+
+        DataCopyExtParams copyParams{blockCount, blockLen, srcStride, dstStride, 0};
+        DataCopyPadExtParams<qType> padParams{true, 0, rightPadding, 0};
+        DataCopyPad(dstTensor, srcTensor, copyParams, padParams);
+    }
+
+    __aicore__ inline void CopyOutPadding(GlobalTensor<qType> dstTensor, LocalTensor<qType> srcTensor, int64_t rowNum,
+                                          int64_t colNum, int64_t seqLen)
+    {
+        uint16_t blockCount = rowNum;
+        uint32_t blockLen = colNum * sizeof(qType);
+        uint32_t srcStride = (blockHeightQ - colNum) / (DATA_ALIGN_BYTES / sizeof(qType));
+        uint32_t dstStride = (seqLen - colNum) * sizeof(qType);
+
+        DataCopyExtParams copyParams{blockCount, blockLen, srcStride, dstStride, 0};
+        DataCopyPad(dstTensor, srcTensor, copyParams);
+    }
+
+    __aicore__ inline void VecScoreImpl(int64_t taskId, int64_t attnBiasOffset, int64_t attnBiasDiagonalOffset,
                                         int64_t maskOffset, int64_t totalRowNum, int64_t totalColNum, bool useMask)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
