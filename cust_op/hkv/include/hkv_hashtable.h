@@ -767,7 +767,7 @@ class HashTableBase {
    * @param stream The CANN stream that is used to execute the operation.
    * @return The table size.
    */
-  virtual size_type size(aclrtStream stream = 0) const = 0;
+  virtual size_type size(aclrtStream stream) const = 0;
 
   /**
    * @brief Returns the hash table capacity.
@@ -1991,7 +1991,7 @@ class HashTable : public HashTableBase<K, V, S> {
    * @param stream The CANN stream that is used to execute the operation.
    * @return The table size.
    */
-  size_type size(aclrtStream stream = 0) const {
+  size_type size(aclrtStream stream) const {
     DeviceTensor input;
     input.init(table_->buckets_size, aclDataType::ACL_INT32,
                {static_cast<int64_t>(table_->buckets_num)});
