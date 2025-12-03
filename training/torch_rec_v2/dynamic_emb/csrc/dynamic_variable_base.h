@@ -21,7 +21,11 @@
 #include <string>
 #include <memory>
 #include <stdexcept>
+
+#include "acl/acl.h"
+
 #include "utils.h"
+
 namespace dyn_emb {
 
 struct InitializerArgs {
