@@ -354,8 +354,7 @@ private:
         uint32_t workload = 0;
         
         while (workload < taskLimit && batchId < bxn) {
-            auto x = seqTask.Get(maskType);
-            workload += x;
+            workload += seqTask.Get(maskType);
             assignedQBlocks++;
             blockNumber_[batchId]--;
             if (blockNumber_[batchId] == 0) {
