@@ -109,7 +109,7 @@ public:
     uint32_t sBlkId{0};
     uint32_t eBlkId{0};
     uint32_t skSeqBlkId{0};
-    uint32_t ekseqBlkId{0};
+    uint32_t ekSeqBlkId{0};
     uint32_t batchSize{0};
     uint32_t seqLen{0};
     uint32_t headNum{0};
