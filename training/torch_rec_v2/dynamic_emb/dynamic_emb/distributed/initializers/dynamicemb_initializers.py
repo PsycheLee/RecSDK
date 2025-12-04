@@ -16,8 +16,9 @@
 # ==============================================================================
 
 import abc
-import torch
 from typing import Optional
+
+import torch
 
 from dynamic_emb.distributed.dynamicemb_config import DynamicEmbInitializerArgs
 
