@@ -221,7 +221,7 @@ private:
 
     __aicore__ inline void LocateQKseqId(int32_t &QseqId, int32_t &KseqId, bool isDeltaQK, int64_t seqLenQ,
         int64_t seqLenK, int64_t numBlkQ, int64_t numBlkK, int64_t numCtx,
-        int64_t numTg, uint32_t totalTaskNum, uint32_t innerSeqTaskNum) 
+        int64_t numTg, uint32_t totalTaskNum, uint32_t innerSeqTaskNum)
     {
         QseqId = ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ,
             numBlkK, numCtx, numTg, (KseqId - totalTaskNum) % innerSeqTaskNum) +
