@@ -32,7 +32,7 @@ else()
 endif()
 
 # 通用include
-include_directories(${PYTORCH_NPU_INSTALL_PATH}/include/third_party/acl/inc)
+include_directories(SYSTEM ${ASCEND_CANN_PACKAGE_PATH}/include)
 include_directories(${PYTORCH_NPU_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/distributed)

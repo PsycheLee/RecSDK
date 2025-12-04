@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <cstring>
 #include <vector>
+#include <acl/acl.h>
 #include "debug.h"
 #include "utils.h"
 

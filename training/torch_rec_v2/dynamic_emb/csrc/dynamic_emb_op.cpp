@@ -17,7 +17,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <torch/extension.h>
-
+#include "hkv_hashtable.h"
 #include "torch_npu/csrc/core/npu/NPUStream.h"
 #include "tiling/platform/platform_ascendc.h"
 
@@ -249,6 +249,104 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_n
 
     return std::make_tuple(uniqueKeys, inverseIdx, dUniqueIndicesTableRange, hUniqueIndicesTableRange);
 }
+
+void find_pointers(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
+                   const size_t n, const at::Tensor keys, at::Tensor values,
+                   at::Tensor founds,
+                   const std::optional<uint64_t> score = std::nullopt) {
+  if (n == 0) {
+    return;
+  }
+  auto stream = c10_npu::getCurrentNPUStream().stream(true);
+  auto values_data_ptr = reinterpret_cast<void**>(values.data_ptr<int64_t>());
+  auto found_tensor_data_ptr = founds.data_ptr<bool>();
+
+  // update score.
+  if (score.has_value()) {
+    void* score_ptr = nullptr;
+    if (table->get_evict_strategy() == EvictStrategy::kCustomized ||
+        table->get_evict_strategy() == EvictStrategy::kLfu) {
+      auto&& option =
+          at::TensorOptions().dtype(at::kUInt64).device(keys.device());
+      // broadcast scores
+      at::Tensor bc_scores = at::empty({static_cast<int64_t>(n)}, option);
+      bc_scores.fill_(score.value());
+      score_ptr = bc_scores.data_ptr();
+    }
+    table->find_pointers(n, keys.data_ptr(), values_data_ptr,
+                         found_tensor_data_ptr, score_ptr, stream);
+  } else {
+    std::shared_ptr<const dyn_emb::DynamicVariableBase> const_table = table;
+    const_table->find_pointers(n, keys.data_ptr(), values_data_ptr,
+                               found_tensor_data_ptr, nullptr, stream);
+  }
+}
+
+void find_pointers_with_scores(
+    std::shared_ptr<dyn_emb::DynamicVariableBase> table, const size_t n,
+    const at::Tensor keys, at::Tensor values, at::Tensor founds,
+    const std::optional<at::Tensor>& scores = std::nullopt) {
+  if (n == 0) {
+    return;
+  }
+  auto stream = c10_npu::getCurrentNPUStream().stream(true);
+  auto values_data_ptr = reinterpret_cast<void**>(values.data_ptr<int64_t>());
+  auto found_tensor_data_ptr = founds.data_ptr<bool>();
+
+  // update score.
+  if (scores.has_value()) {
+    if (table->get_evict_strategy() == EvictStrategy::kCustomized ||
+        table->get_evict_strategy() == EvictStrategy::kLfu) {
+      table->find_pointers(n, keys.data_ptr(), values_data_ptr,
+                           found_tensor_data_ptr, scores.value().data_ptr(),
+                           stream);
+    } else {
+      table->find_pointers(n, keys.data_ptr(), values_data_ptr,
+                           found_tensor_data_ptr, nullptr, stream);
+    }
+  } else {
+    std::shared_ptr<const dyn_emb::DynamicVariableBase> const_table = table;
+    const_table->find_pointers(n, keys.data_ptr(), values_data_ptr,
+                               found_tensor_data_ptr, nullptr, stream);
+  }
+}
+
+
+void insert_or_assign(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
+                      const size_t n, const at::Tensor keys,
+                      const at::Tensor values,
+                      const c10::optional<at::Tensor>& score = c10::nullopt,
+                      bool unique_key = true,
+                      bool ignore_evict_strategy = false) {
+
+  auto stream = c10_npu::getCurrentNPUStream().stream(true);
+  if (score.has_value()) {
+    at::Tensor score_ = score.value();
+    table->insert_or_assign(n, keys.data_ptr(), values.data_ptr(),
+                            score_.data_ptr(), stream, unique_key,
+                            ignore_evict_strategy);
+  } else {
+    table->insert_or_assign(n, keys.data_ptr(), values.data_ptr(), nullptr,
+                            stream, unique_key, ignore_evict_strategy);
+  }
+}
+
+void export_batch(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
+                  const size_t n, const size_t offset,
+                  const at::Tensor d_counter, const at::Tensor keys,
+                  const at::Tensor values,
+                  const c10::optional<at::Tensor>& score = c10::nullopt) {
+  auto stream = c10_npu::getCurrentNPUStream().stream(true);
+  if (score.has_value()) {
+    at::Tensor score_ = score.value();
+    table->export_batch(n, offset, d_counter.data_ptr<size_t>(),
+                        keys.data_ptr(), values.data_ptr(), score_.data_ptr(),
+                        stream);
+  } else {
+    table->export_batch(n, offset, d_counter.data_ptr<size_t>(),
+                        keys.data_ptr(), values.data_ptr(), nullptr, stream);
+  }
+}
 // PYTHON WARP
 void bind_dyn_emb_op(py::module& m)
 {
@@ -348,5 +446,27 @@ void bind_dyn_emb_op(py::module& m)
           py::arg("local_batch_size"));
 
     m.def("gather_embedding", &gather_embedding, "gather_embedding", py::arg("inputs"), py::arg("indices"));
+    
+    m.def("find_pointers", &find_pointers,
+        "Find a key-value pair in the table , and return every "
+        "value's ptr",
+        py::arg("table"), py::arg("n"), py::arg("keys"), py::arg("values"),
+        py::arg("founds"), py::arg("score") = py::none());
+
+    m.def("find_pointers_with_scores", &find_pointers_with_scores,
+        "Find a key-value pair in the table , and return every "
+        "value's ptr",
+        py::arg("table"), py::arg("n"), py::arg("keys"), py::arg("values"),
+        py::arg("founds"), py::arg("scores") = py::none());
+    
+    m.def("insert_or_assign", &insert_or_assign,
+        "Insert or assign a key-value pair in the table", py::arg("table"),
+        py::arg("n"), py::arg("keys"), py::arg("values"),
+        py::arg("score") = c10::nullopt, py::arg("unique_key") = true,
+        py::arg("ignore_evict_strategy") = false);
+        
+    m.def("export_batch", &export_batch, "export key value from table",
+        py::arg("table"), py::arg("n"), py::arg("offset"), py::arg("d_counter"),
+        py::arg("keys"), py::arg("values"), py::arg("score") = c10::nullopt);
 }
 }  // namespace dyn_emb
