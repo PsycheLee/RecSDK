@@ -19,10 +19,6 @@ import abc
 import torch
 from typing import Optional
 
-from dynamic_emb import (
-    CurandStateContext,
-    normal_init,
-)
 from dynamic_emb.distributes.dynamicemb_config import DynamicEmbInitializerArgs
 
 
@@ -47,7 +43,6 @@ class BaseDynamicEmbInitializer(abc.ABC):
 class NormalInitializer(BaseDynamicEmbInitializer):
     def __init__(self, args: DynamicEmbInitializerArgs):
         super().__init__(args)
-        self._curand_state = CurandStateContext()
 
     def __call__(
         self,
@@ -55,6 +50,14 @@ class NormalInitializer(BaseDynamicEmbInitializer):
         indices: torch.Tensor,
         keys: Optional[torch.Tensor],  # remove it when debug mode is removed
     ) -> None:
-        normal_init(
-            buffer, indices, self._curand_state, self._args.mean, self._args.std_dev
+        init_shape = (len(indices),) + buffer.shape[1:]
+        normal_tensor = torch.normal(
+            mean=self._args.mean,
+            std=self._args.std_dev,
+            size=init_shape,
+            device=buffer.device,
+            dtype=buffer.dtype
         )
+
+        # 4. 将生成的张量赋值到buffer的指定索引位置（原地修改）
+        buffer[indices] = normal_tensor
