@@ -181,7 +181,7 @@ def evaluate_model(model, test_loader, criterion, device):
                             count += 1
                             latency_list.append(latency)
                         total_loss += loss.item()
-                avg_time = round(total_time / count * 1000, 6)
+                avg_time = round(total_time / count, 6)
 
                 latency_list.sort()
                 p90 = 0.0
