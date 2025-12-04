@@ -6,6 +6,7 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 
+import copy
 import os
 from dataclasses import dataclass
 from typing import Any, cast, Dict, List, Optional, Mapping, Union, Type
@@ -31,6 +32,7 @@ from fbgemm_gpu.split_embedding_configs import EmbOptimType
 from fbgemm_gpu.split_table_batched_embeddings_ops_training import (
     SplitTableBatchedEmbeddingBagsCodegen,
 )
+from hybrid_torchrec import IS_TORCH_REC_120
 from hybrid_torchrec.modules.ids_process import IdsMapper
 from hybrid_torchrec.modules.ids_process import HashMapBase
 from hybrid_torchrec.distributed.sharding.post_input_dist import (
@@ -53,6 +55,7 @@ from torchrec.distributed.model_parallel import (
 from torchrec.modules.embedding_configs import EmbeddingBagConfig
 from torchrec.sparse.jagged_tensor import KeyedTensor, KeyedJaggedTensor
 from torchrec.distributed.embedding_types import (
+    EmbeddingComputeKernel,
     ShardingType,
     KJTList,
     ShardedEmbeddingModule,
@@ -71,9 +74,16 @@ from torchrec.distributed.embedding_sharding import (
     EmbeddingShardingInfo,
     EmbeddingShardingContext,
 )
+from torchrec.distributed.utils import (
+    add_params_from_parameter_sharding,
+    convert_to_fbgemm_types,
+    merge_fused_params,
+    optimizer_type_to_emb_opt_type,
+)
 from torchrec.modules.embedding_configs import (
     DataType,
     EmbeddingBagConfig,
+    EmbeddingTableConfig,
     EmbeddingConfig,
     pooling_type_to_str,
     PoolingType,
@@ -88,8 +98,9 @@ from torchrec.distributed.embeddingbag import (
     ShardedEmbeddingBagCollection,
     EmbeddingBagCollectionContext,
     EmbeddingBagCollectionAwaitable,
-    create_sharding_infos_by_sharding,
 )
+if not IS_TORCH_REC_120:
+    from torchrec.distributed.embeddingbag import create_sharding_infos_by_sharding
 
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -376,13 +387,20 @@ class EmbCacheShardedEmbeddingBagCollection(ShardedEmbeddingBagCollection):
         self._env = npu_env
         # output parameters as DTensor in state dict
         self._output_dtensor: bool = npu_env.output_dtensor
-
-        self.sharding_type_to_sharding_infos = create_sharding_infos_by_sharding(
-            module,
-            table_name_to_parameter_sharding,
-            "embedding_bags.",
-            fused_params,
-        )
+        if IS_TORCH_REC_120:
+            self.sharding_type_to_sharding_infos = self.create_grouped_sharding_infos(
+                module,
+                table_name_to_parameter_sharding,
+                "embedding_bags.",
+                fused_params,
+            )
+        else:
+            self.sharding_type_to_sharding_infos = create_sharding_infos_by_sharding(
+                module,
+                table_name_to_parameter_sharding,
+                "embedding_bags.",
+                fused_params,
+            )
         self._sharding_types: List[str] = list(
             self.sharding_type_to_sharding_infos.keys()
         )
@@ -490,6 +508,107 @@ class EmbCacheShardedEmbeddingBagCollection(ShardedEmbeddingBagCollection):
             torch_npu.npu.Stream(priority=-1)
         )
         self._embcache_mgr = self._create_embcache_mgr(module.need_accumulate_offset)
+
+    @classmethod
+    def create_grouped_sharding_infos(
+            cls,
+            module: EmbeddingBagCollectionInterface,
+            table_name_to_parameter_sharding: Dict[str, ParameterSharding],
+            prefix: str,
+            fused_params: Optional[Dict[str, Any]],
+            suffix: Optional[str] = "weight",
+    ) -> Dict[str, List[EmbeddingShardingInfo]]:
+        """
+        convert ParameterSharding (table_name_to_parameter_sharding: Dict[str, ParameterSharding]) to
+        EmbeddingShardingInfo that are grouped by sharding_type, and propagate the configs/parameters
+        """
+
+        if fused_params is None:
+            fused_params = {}
+
+        shared_feature: Dict[str, bool] = {}
+        for embedding_config in module.embedding_bag_configs():
+            if not embedding_config.feature_names:
+                embedding_config.feature_names = [embedding_config.name]
+            for feature_name in embedding_config.feature_names:
+                if feature_name not in shared_feature:
+                    shared_feature[feature_name] = False
+                else:
+                    shared_feature[feature_name] = True
+
+        sharding_type_to_sharding_infos: Dict[str, List[EmbeddingShardingInfo]] = (
+            defaultdict(list)
+        )
+
+        # state_dict returns parameter.Tensor, which loses parameter level attributes
+        parameter_by_name = dict(module.named_parameters())
+        # QuantEBC registers weights as buffers (since they are INT8), and so we need to grab it there
+        state_dict = module.state_dict()
+
+        for config in module.embedding_bag_configs():
+            table_name = config.name
+            parameter_sharding = table_name_to_parameter_sharding[table_name]
+            if parameter_sharding.compute_kernel not in [
+                kernel.value for kernel in EmbeddingComputeKernel
+            ]:
+                raise ValueError(
+                    f"Compute kernel not supported {parameter_sharding.compute_kernel}"
+                )
+            embedding_names: List[str] = []
+            for feature_name in config.feature_names:
+                if shared_feature[feature_name]:
+                    embedding_names.append(feature_name + "@" + config.name)
+                else:
+                    embedding_names.append(feature_name)
+
+            param_name = prefix + table_name
+            if suffix is not None:
+                param_name = f"{param_name}.{suffix}"
+
+            param = parameter_by_name.get(param_name, state_dict[param_name])
+
+            optimizer_params = getattr(param, "_optimizer_kwargs", [{}])
+            optimizer_classes = getattr(param, "_optimizer_classes", [None])
+
+            optimizer_class = optimizer_classes[0]
+            optimizer_params = optimizer_params[0]
+            if optimizer_class:
+                optimizer_params["optimizer"] = optimizer_type_to_emb_opt_type(
+                    optimizer_class
+                )
+
+            per_table_fused_params = merge_fused_params(fused_params, optimizer_params)
+            per_table_fused_params = add_params_from_parameter_sharding(
+                per_table_fused_params, parameter_sharding
+            )
+            per_table_fused_params = convert_to_fbgemm_types(per_table_fused_params)
+
+            sharding_info = EmbeddingShardingInfo(
+                embedding_config=EmbeddingTableConfig(
+                    num_embeddings=config.num_embeddings,
+                    embedding_dim=config.embedding_dim,
+                    name=config.name,
+                    data_type=config.data_type,
+                    feature_names=copy.deepcopy(config.feature_names),
+                    pooling=config.pooling,
+                    is_weighted=module.is_weighted(),
+                    has_feature_processor=False,
+                    embedding_names=embedding_names,
+                    weight_init_max=config.weight_init_max,
+                    weight_init_min=config.weight_init_min,
+                    num_embeddings_post_pruning=(
+                        getattr(config, "num_embeddings_post_pruning", None)
+                        # Note: Need to check if attribute exists for BC
+                    ),
+                ),
+                param_sharding=parameter_sharding,
+                param=param,
+                fused_params=per_table_fused_params,
+            )
+            sharding_type_to_sharding_infos[parameter_sharding.sharding_type].append(
+                sharding_info
+            )
+        return sharding_type_to_sharding_infos
 
     @property
     def embcache_mgr(self):

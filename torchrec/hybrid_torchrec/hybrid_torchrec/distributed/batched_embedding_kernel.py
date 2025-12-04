@@ -31,6 +31,7 @@ from fbgemm_gpu.split_table_batched_embeddings_ops_training_common import (
 )
 
 import hybrid_torchrec.hybrid_lookup_invoke as invokers
+from hybrid_torchrec import IS_TORCH_REC_120
 from hybrid_torchrec.sparse.jagged_tensor_with_looup_helper import (
     KeyedJaggedTensorWithLookHelper,
 )
@@ -220,9 +221,14 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             self._optim_num = 1
         else:
             raise ValueError(f"{optimizer_type} is not support")
+
         table_shapes = []
-        for tid in kwargs['embedding_specs']:
-            table_shapes.append(int(tid[0] * tid[1] / INIT_BUFFER))
+        self.feature_map_dims = []
+        for table_index in self.feature_table_map:
+            table_shape = kwargs['embedding_specs'][table_index]
+            table_shapes.append(int(table_shape[0] * table_shape[1] / INIT_BUFFER))
+            self.feature_map_dims.append(table_shape[1])
+
         self.grad_accum = GradientAccumulator(table_shapes, self.current_device)
         self.use_accumulate = use_accumulate
         self.accumulate_step = accumulate_step
@@ -326,7 +332,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
 
         if self.use_accumulate and self.training:
             self.grad_accum.total_index_size_pre = torch.tensor(self.grad_accum.total_index_size)
-            self.grad_accum.updata_total_index_size(unique_offset, self.dims)
+            self.grad_accum.updata_total_index_size(unique_offset, self.feature_map_dims)
             table_shapes = self.grad_accum.total_index_size
             table_dict = self.grad_accum.store_buffer_shape(table_shapes)
             self.grad_accum.resize_buffer(table_dict)
@@ -381,6 +387,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
             is_experimental=self.is_experimental,
             use_uniq_cache_locations_bwd=self.use_uniq_cache_locations_bwd,
             use_homogeneous_placements=self.use_homogeneous_placements,
+            learning_rate=self.get_learning_rate() if IS_TORCH_REC_120 else 0.0,
             table_offsets=table_offsets,
             grad_accumulate=grad_accumulate,
             grad_accumulate_offsets=grad_accumulate_offsets,
@@ -438,6 +445,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                     is_experimental=self.is_experimental,
                     use_uniq_cache_locations_bwd=self.use_uniq_cache_locations_bwd,
                     use_homogeneous_placements=self.use_homogeneous_placements,
+                    learning_rate=self.get_learning_rate() if IS_TORCH_REC_120 else 0.0,
                     indices_multi_step=indices_multi_step,
                     offsets_multi_step=offsets_multi_step,
                     unique_multi_step=unique_multi_step,
@@ -526,6 +534,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                     is_experimental=self.is_experimental,
                     use_uniq_cache_locations_bwd=self.use_uniq_cache_locations_bwd,
                     use_homogeneous_placements=self.use_homogeneous_placements,
+                    learning_rate=self.get_learning_rate() if IS_TORCH_REC_120 else 0.0,
                     indices_multi_step=indices_multi_step,
                     offsets_multi_step=offsets_multi_step,
                     unique_multi_step=unique_multi_step,
@@ -612,6 +621,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                     is_experimental=self.is_experimental,
                     use_uniq_cache_locations_bwd=self.use_uniq_cache_locations_bwd,
                     use_homogeneous_placements=self.use_homogeneous_placements,
+                    learning_rate=self.get_learning_rate() if IS_TORCH_REC_120 else 0.0,
                     indices_multi_step=indices_multi_step,
                     offsets_multi_step=offsets_multi_step,
                     unique_multi_step=unique_multi_step,

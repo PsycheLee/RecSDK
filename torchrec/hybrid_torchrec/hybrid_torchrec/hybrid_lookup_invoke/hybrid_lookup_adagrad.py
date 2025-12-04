@@ -14,6 +14,7 @@ from fbgemm_gpu.split_embedding_codegen_lookup_invokers.lookup_adagrad import (
 )
 
 from hybrid_torchrec.hybrid_lookup_invoke.hybrid_lookup_args import HybridCommonArgs, HybridCommonArgs_aggregation
+from hybrid_torchrec import IS_TORCH_REC_120
 
 
 def check_unique_valid(common_args: HybridCommonArgs):
@@ -97,7 +98,7 @@ def invoke(
             gradient_clipping=optimizer_args.gradient_clipping,
             max_gradient=optimizer_args.max_gradient,
             stochastic_rounding=optimizer_args.stochastic_rounding,
-            learning_rate=optimizer_args.learning_rate,
+            learning_rate=_get_lr_param(common_args, optimizer_args),
             eps=optimizer_args.eps,
             # momentum1
             momentum1_host=momentum1.host,
@@ -165,7 +166,7 @@ def invoke(
         gradient_clipping=optimizer_args.gradient_clipping,
         max_gradient=optimizer_args.max_gradient,
         stochastic_rounding=optimizer_args.stochastic_rounding,  # if optimizer == none
-        learning_rate=optimizer_args.learning_rate,
+        learning_rate=_get_lr_param(common_args, optimizer_args),
         eps=optimizer_args.eps,
         # momentum1
         momentum1_dev=momentum1.dev,
@@ -189,6 +190,7 @@ def invoke(
         table_offsets=common_args.table_offsets,
     )
     return result
+
 
 
 def invoke_grad_aggregation(
@@ -246,7 +248,7 @@ def invoke_grad_aggregation(
             gradient_clipping=optimizer_args.gradient_clipping,
             max_gradient=optimizer_args.max_gradient,
             stochastic_rounding=optimizer_args.stochastic_rounding,
-            learning_rate=optimizer_args.learning_rate,
+            learning_rate=_get_lr_param(common_args, optimizer_args),
             eps=optimizer_args.eps,
             # momentum1
             momentum1_host=momentum1.host,
@@ -320,7 +322,7 @@ def invoke_grad_aggregation(
         gradient_clipping=optimizer_args.gradient_clipping,
         max_gradient=optimizer_args.max_gradient,
         stochastic_rounding=optimizer_args.stochastic_rounding,  # if optimizer == none
-        learning_rate=optimizer_args.learning_rate,
+        learning_rate=_get_lr_param(common_args, optimizer_args),
         eps=optimizer_args.eps,
         # momentum1
         momentum1_dev=momentum1.dev,
@@ -345,3 +347,7 @@ def invoke_grad_aggregation(
         table_offsets_multi=common_args.table_offsets_multi
     )
     return result
+
+
+def _get_lr_param(common_args, optimizer_args):
+    return common_args.learning_rate if IS_TORCH_REC_120 else optimizer_args.learning_rate

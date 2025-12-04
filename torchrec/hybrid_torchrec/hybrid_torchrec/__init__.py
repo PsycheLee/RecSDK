@@ -9,9 +9,14 @@ import os
 import sysconfig
 import torch
 
+from hybrid_torchrec.modules.hash_embedding import HashEmbeddingCollection, EmbeddingConfig
 from hybrid_torchrec.modules.hash_embeddingbag import HashEmbeddingBagCollection, HashEmbeddingBagConfig, \
     HybridHashTable
-from hybrid_torchrec.modules.hash_embedding import HashEmbeddingCollection, EmbeddingConfig
+
+import torchrec
+
+# check if is torchrec 1.2.0 version
+IS_TORCH_REC_120 = str(torchrec.__version__).startswith("1.2.0")
 
 if os.path.exists(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so"):
     torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
