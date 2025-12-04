@@ -48,15 +48,15 @@ public:
     const InitializerArgs& get_initializer_args() const override;
     
     void find_pointers(const size_t n, const void *keys, // (n)
-                     void **values,                    // (n)
-                     bool *founds,                     // (n)
-                     void *scores = nullptr,           // (n)
+                     void **values,                      // (n)
+                     bool *founds,                       // (n)
+                     void *scores = nullptr,             // (n)
                      aclrtStream stream = 0) const override;
 
     void find_pointers(const size_t n, const void *keys, // (n)
-                     void **values,                    // (n)
-                     bool *founds,                     // (n)
-                     void *scores = nullptr,           // (n)
+                     void **values,                      // (n)
+                     bool *founds,                       // (n)
+                     void *scores = nullptr,             // (n)
                      aclrtStream stream = 0) override;
 
     void insert_or_assign(const size_t n,
@@ -67,7 +67,7 @@ public:
                         bool ignore_evict_strategy = false) override;
     
     void export_batch(const size_t n, const size_t offset,
-                    size_t *d_counter,      //(1)
+                    size_t *d_counter,      // (1)
                     void *keys,             // (n)
                     void *values,           // (n, DIM)
                     void *scores = nullptr, // (n)

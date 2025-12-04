@@ -56,7 +56,7 @@ uint32_t get_optimizer_state_dim(OptimizerType opt_type, uint32_t emb_dim) {
     break;
   }
   case OptimizerType::RowWiseAdaGrad: {
-    optstate_dim = 16 / sizeof(T);
+    optstate_dim = 16 / sizeof(T); // 16 bytes per row
     break;
   }
   default:

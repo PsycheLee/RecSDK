@@ -258,15 +258,15 @@ void find_pointers(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
     return;
   }
   auto stream = c10_npu::getCurrentNPUStream().stream(true);
-  auto values_data_ptr = reinterpret_cast<void **>(values.data_ptr<int64_t>());
+  auto values_data_ptr = reinterpret_cast<void**>(values.data_ptr<int64_t>());
   auto found_tensor_data_ptr = founds.data_ptr<bool>();
 
   // update score.
   if (score.has_value()) {
-    void *score_ptr = nullptr;
+    void* score_ptr = nullptr;
     if (table->get_evict_strategy() == EvictStrategy::kCustomized ||
         table->get_evict_strategy() == EvictStrategy::kLfu) {
-      auto &&option =
+      auto&& option =
           at::TensorOptions().dtype(at::kUInt64).device(keys.device());
       // broadcast scores
       at::Tensor bc_scores = at::empty({static_cast<int64_t>(n)}, option);
@@ -285,12 +285,12 @@ void find_pointers(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
 void find_pointers_with_scores(
     std::shared_ptr<dyn_emb::DynamicVariableBase> table, const size_t n,
     const at::Tensor keys, at::Tensor values, at::Tensor founds,
-    const std::optional<at::Tensor> &scores = std::nullopt) {
+    const std::optional<at::Tensor>& scores = std::nullopt) {
   if (n == 0) {
     return;
   }
   auto stream = c10_npu::getCurrentNPUStream().stream(true);
-  auto values_data_ptr = reinterpret_cast<void **>(values.data_ptr<int64_t>());
+  auto values_data_ptr = reinterpret_cast<void**>(values.data_ptr<int64_t>());
   auto found_tensor_data_ptr = founds.data_ptr<bool>();
 
   // update score.
@@ -315,7 +315,7 @@ void find_pointers_with_scores(
 void insert_or_assign(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
                       const size_t n, const at::Tensor keys,
                       const at::Tensor values,
-                      const c10::optional<at::Tensor> &score = c10::nullopt,
+                      const c10::optional<at::Tensor>& score = c10::nullopt,
                       bool unique_key = true,
                       bool ignore_evict_strategy = false) {
 
@@ -335,7 +335,7 @@ void export_batch(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
                   const size_t n, const size_t offset,
                   const at::Tensor d_counter, const at::Tensor keys,
                   const at::Tensor values,
-                  const c10::optional<at::Tensor> &score = c10::nullopt) {
+                  const c10::optional<at::Tensor>& score = c10::nullopt) {
   auto stream = c10_npu::getCurrentNPUStream().stream(true);
   if (score.has_value()) {
     at::Tensor score_ = score.value();
@@ -464,6 +464,7 @@ void bind_dyn_emb_op(py::module& m)
         py::arg("n"), py::arg("keys"), py::arg("values"),
         py::arg("score") = c10::nullopt, py::arg("unique_key") = true,
         py::arg("ignore_evict_strategy") = false);
+        
     m.def("export_batch", &export_batch, "export key value from table",
         py::arg("table"), py::arg("n"), py::arg("offset"), py::arg("d_counter"),
         py::arg("keys"), py::arg("values"), py::arg("score") = c10::nullopt);

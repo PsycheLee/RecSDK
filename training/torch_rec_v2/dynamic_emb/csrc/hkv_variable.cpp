@@ -44,12 +44,11 @@ HKVVariable<KeyType, ValueType, Strategy>::HKVVariable(
 
         uint32_t deviceCount;
         NPU_CHECK(aclrtGetDeviceCount(&deviceCount));
-        if (device_id >= 0 && device_id < deviceCount) {
-          NPU_CHECK(aclrtSetDevice(static_cast<int32_t>(device_id)));
-        } else {
+        if (device_id < 0 || device_id >= deviceCount) {
           throw std::invalid_argument("Invalid device id, device id is ." + 
             std::to_string(device_id));
         }
+        NPU_CHECK(aclrtSetDevice(static_cast<int32_t>(device_id)));
 
         hkv_table_option_.init_capacity = init_capacity;
         hkv_table_option_.max_capacity = max_capacity;
