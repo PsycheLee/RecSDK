@@ -480,12 +480,73 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
     }
 }
 
+template <typename IndexT>
+__aicore__ inline void SimtScatterNewIndicesRangeSingleCore(
+    const __gm__ IndexT* blockSizes,
+    const __gm__ IndexT* offsets,
+    const __gm__ IndexT* indices,
+    const __gm__ float* weights,
+    __gm__ float* newWeights,
+    __gm__ IndexT* newPos,
+    __gm__ IndexT* writeOffsets,
+    __gm__ IndexT* newIndices,
+    __gm__ IndexT* unbucketizePermute,
+    int64_t lengthsSize,
+    int64_t batchSize,
+    int64_t mySize,
+    int64_t indicesSize,
+    int64_t rowBegin,
+    int64_t rowEnd,
+    bool sequenceEnabled,
+    bool weightsEnabled,
+    bool bucketizePosEnabled)
+{
+    if (rowEnd <= rowBegin) {
+        return;
+    }
+    const UnsignedIndexT<IndexT> mySizeUnsigned = static_cast<UnsignedIndexT<IndexT>>(static_cast<int64_t>(mySize));
+    const bool writeWeights = weightsEnabled && (weights != nullptr) && (newWeights != nullptr);
+    const bool writePositions = bucketizePosEnabled && (newPos != nullptr);
+
+    const int64_t clampedEnd = (rowEnd > lengthsSize) ? lengthsSize : rowEnd;
+    for (int64_t bt = rowBegin; bt < clampedEnd; ++bt) {
+        const int64_t featureIndex = bt / batchSize;
+        const IndexT blkSizeVal = blockSizes[featureIndex];
+        if (blkSizeVal < 0) {
+            continue;
+        }
+        const int64_t rowStart = static_cast<int64_t>(offsets[bt]);
+        const int64_t rowEndRow = static_cast<int64_t>(offsets[bt + 1]);
+        for (int64_t i = rowStart; i < rowEndRow; ++i) {
+            const UnsignedIndexT<IndexT> idxUnsigned = static_cast<UnsignedIndexT<IndexT>>(indices[i]);
+            const UnsignedIndexT<IndexT> bucket = ComputeBucketId(idxUnsigned, blkSizeVal, mySizeUnsigned);
+            const IndexT mappedIndex = ComputeRemappedIndex(idxUnsigned, blkSizeVal, mySizeUnsigned);
+            const int64_t slot = static_cast<int64_t>(bucket) * lengthsSize + bt;
+            IndexT writeCursor = writeOffsets[slot];
+            if (static_cast<int64_t>(writeCursor) < indicesSize) {
+                newIndices[writeCursor] = mappedIndex;
+                writeOffsets[slot] = writeCursor + static_cast<IndexT>(1);
+                if (sequenceEnabled && (unbucketizePermute != nullptr)) {
+                    unbucketizePermute[i] = writeCursor;
+                }
+                if (writeWeights) {
+                    newWeights[writeCursor] = weights[i];
+                }
+                if (writePositions) {
+                    const int64_t rel = i - rowStart;
+                    newPos[writeCursor] = static_cast<IndexT>(rel);
+                }
+            }
+        }
+    }
+}
+
 constexpr bool STAGE1_LENGTH_SUM_SIGCORE = false;
 constexpr bool STAGE2_ZERO_NEW_LENGTH_SIGCORE = false;
 constexpr bool STAGE3_COMPUTE_NEW_LENGTH_SIGCORE = false;
 constexpr bool STAGE4_COMPUTE_NEW_OFFSET_SIGCORE = false;
 constexpr bool STAGE5_COPY_OFFSET_SIGCORE = false;
-constexpr bool STAGE7_COMPUTE_NEW_INDICES_SIGCORE = false;
+constexpr bool STAGE7_COMPUTE_NEW_INDICES_SIGCORE = true;
 
 template <typename IndexT>
 __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
@@ -555,26 +616,50 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     AscendC::SyncAll();
 
     // 7) 再次遍历 indices，按 bucket 顺序写出 new_indices
-    AscendC::Simt::VF_CALL<SimtScatterNewIndicesRange<IndexT>>(
-        THREAD_CONFIG,
-        args.blockSizes,
-        args.offsets,
-        args.indices,
-        args.weights,
-        args.newWeights,
-        args.newPos,
-        args.writeOffsets,
-        args.newIndices,
-        args.unbucketizePermute,
-        args.lengthsSize,
-        args.batchSize,
-        args.mySize,
-        args.indicesSize,
-        rowRange.begin,
-        rowRange.end,
-        args.sequenceEnabled,
-        args.weightsEnabled,
-        args.bucketizePosEnabled);
+    if (STAGE7_COMPUTE_NEW_INDICES_SIGCORE) {
+        if (isLeaderCore) {
+        AscendC::Simt::VF_CALL<SimtScatterNewIndicesRangeSingleCore<IndexT>>(
+                args.blockSizes,
+                args.offsets,
+                args.indices,
+                args.weights,
+                args.newWeights,
+                args.newPos,
+                args.writeOffsets,
+                args.newIndices,
+                args.unbucketizePermute,
+                args.lengthsSize,
+                args.batchSize,
+                args.mySize,
+                args.indicesSize,
+                0,
+                args.lengthsSize,
+                args.sequenceEnabled,
+                args.weightsEnabled,
+                args.bucketizePosEnabled);
+        }
+    } else {
+        AscendC::Simt::VF_CALL<SimtScatterNewIndicesRange<IndexT>>(
+            THREAD_CONFIG,
+            args.blockSizes,
+            args.offsets,
+            args.indices,
+            args.weights,
+            args.newWeights,
+            args.newPos,
+            args.writeOffsets,
+            args.newIndices,
+            args.unbucketizePermute,
+            args.lengthsSize,
+            args.batchSize,
+            args.mySize,
+            args.indicesSize,
+            rowRange.begin,
+            rowRange.end,
+            args.sequenceEnabled,
+            args.weightsEnabled,
+            args.bucketizePosEnabled);
+    }
 }
 
 } // namespace BlockBucketizeSimt
