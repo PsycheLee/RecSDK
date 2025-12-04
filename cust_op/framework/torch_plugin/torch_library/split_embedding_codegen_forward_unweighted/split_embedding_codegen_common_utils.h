@@ -17,6 +17,7 @@
 #include "../common/common_utils.h"
 
 const int ADAGRAD_OPTIM_NUM = 1;
+const int ROWWISE_ADAGRAD_OPTIM_NUM = 1; // Rowwise Adagrad also requires 1 optimizer parameter (momentum)
 const int ADAM_OPTIM_NUM = 2;
 
 
