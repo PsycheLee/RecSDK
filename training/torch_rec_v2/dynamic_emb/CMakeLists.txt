@@ -45,6 +45,7 @@ file(GLOB_RECURSE KERNEL_FILES
     "csrc/ops/*.cc" 
     "csrc/ops/*.cxx"
     "csrc/ops/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../cust_op/hkv/hkv_hashtable/*.cpp"
 )
 message(STATUS "AscendC source files: ${KERNEL_FILES}")
 
@@ -78,6 +79,8 @@ if(MAIN_SOURCE_FILES)
 
     target_include_directories(${PROJECT_NAME} PRIVATE
         ${Python3_INCLUDE_DIRS}
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../../cust_op/hkv/include"
+        "${ASCEND_CANN_PACKAGE_PATH}/include"
     )
 
     target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_17)
@@ -113,6 +116,8 @@ if(MAIN_SOURCE_FILES)
         platform
         ascendalog
         dl
+        opapi
+        nnopbase
         -Wl,--whole-archive  # 开始包含所有符号
         torch_npu
         -Wl,--no-whole-archive  # 结束

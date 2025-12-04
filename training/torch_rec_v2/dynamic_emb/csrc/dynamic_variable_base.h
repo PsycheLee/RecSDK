@@ -20,6 +20,7 @@
 
 #include <string>
 #include <memory>
+#include <stdexcept>
 #include "utils.h"
 namespace dyn_emb {
 
@@ -38,6 +39,32 @@ struct InitializerArgs {
       : InitializerArgs("uniform", 0.0f, 1.0f, 0.0f, 1.0f, 0.0f) {}
 };
 
+template <typename T>
+uint32_t get_optimizer_state_dim(OptimizerType opt_type, uint32_t emb_dim) {
+  uint32_t optstate_dim = 0;
+  switch (opt_type) {
+  case OptimizerType::Null:
+  case OptimizerType::SGD: {
+    break;
+  }
+  case OptimizerType::Adam: {
+    optstate_dim = emb_dim * 2;
+    break;
+  }
+  case OptimizerType::AdaGrad: {
+    optstate_dim = emb_dim;
+    break;
+  }
+  case OptimizerType::RowWiseAdaGrad: {
+    optstate_dim = 16 / sizeof(T); // 16 bytes per row
+    break;
+  }
+  default:
+    throw std::invalid_argument("Unsupported optimizer type.");
+  }
+  return optstate_dim;
+}
+
 class DynamicVariableBase {
 public:
   virtual ~DynamicVariableBase() = default;
@@ -46,6 +73,28 @@ public:
   virtual DataType get_value_type() = 0;
   virtual EvictStrategy get_evict_strategy() const = 0;
   virtual const InitializerArgs &get_initializer_args() const = 0;
+  virtual void find_pointers(const size_t n, const void *keys, // (n)
+                            void **values,                    // (n)
+                            bool *founds,                     // (n)
+                            void *scores = nullptr,           // (n)
+                            aclrtStream stream = 0) const = 0;
+  virtual void find_pointers(const size_t n, const void *keys, // (n)
+                             void **values,                    // (n)
+                             bool *founds,                     // (n)
+                             void *scores = nullptr,           // (n)
+                             aclrtStream stream = 0) = 0;
+  virtual void insert_or_assign(const size_t n,
+                              const void *keys,             // (n)
+                              const void *values,           // (n, DIM)
+                              const void *scores = nullptr, // (n)
+                              aclrtStream stream = 0, bool unique_key = true,
+                              bool ignore_evict_strategy = false) = 0;
+  virtual void export_batch(const size_t n, const size_t offset,
+                            size_t *d_counter,      //(1)
+                            void *keys,             // (n)
+                            void *values,           // (n, DIM)
+                            void *scores = nullptr, // (n)
+                            aclrtStream stream = 0) const = 0;
 };
 
 class VariableFactory {
