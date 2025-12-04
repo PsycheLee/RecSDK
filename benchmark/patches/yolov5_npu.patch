@@ -1,5 +1,5 @@
 diff --git a/detect.py b/detect.py
-index 535e196f..c869edf9 100644
+index 535e196f..975191b9 100644
 --- a/detect.py
 +++ b/detect.py
 @@ -33,10 +33,13 @@ import csv
@@ -81,7 +81,7 @@ index 535e196f..c869edf9 100644
          # Inference
          with dt[1]:
              visualize = increment_path(save_dir / Path(path).stem, mkdir=True) if visualize else False
-@@ -203,121 +221,82 @@ def run(
+@@ -203,121 +221,94 @@ def run(
                          pred = torch.cat((pred, model(image, augment=augment, visualize=visualize).unsqueeze(0)), dim=0)
                  pred = [pred, None]
              else:
@@ -221,7 +221,9 @@ index 535e196f..c869edf9 100644
 +                    print("Inductor MODE YES")
 +
 +                # profiling
-+                if os.environ.get('MODEL_PROFILING_FLAG', "0") == "1":
++                global PROFILING_RAN
++                if os.environ.get('MODEL_PROFILING_FLAG', "0") == "1" and not PROFILING_RAN:
++                    PROFILING_RAN = True
 +                    steps = 10
 +                    with torch_npu.profiler.profile(
 +                        activities=[
@@ -243,7 +245,9 @@ index 535e196f..c869edf9 100644
 +                            prof.step()
 +
 +                # E2E
-+                if os.environ.get('MODEL_E2E_FLAG', "0") == "1":
++                global E2E_RAN
++                if os.environ.get('MODEL_E2E_FLAG', "0") == "1" and not E2E_RAN:
++                    E2E_RAN = True
 +                    total_time = 0.0
 +                    count = 0
 +                    latency_list = []
@@ -272,14 +276,22 @@ index 535e196f..c869edf9 100644
 +                        p99_index = int(len(latency_list) * 0.99)
 +                        p99_index = min(p99_index, len(latency_list) - 1)
 +                        p99 = latency_list[p99_index]
-+                    print(f"E2E time = {avg_time:.4f} ms")
-+                    print(f"P90 latency = {p90:.4f} ms")
-+                    print(f"P99 latency = {p99:.4f} ms")
 +
++                    QPS = batch_size / avg_time * 1000
++
++                    output_log = {
++                            "Batch Size": im_batch.shape[0],
++                            "model_name": "Yolov5",
++                            "QPS": float(f"{QPS:.6f}"),
++                            "AVG Latency": float(f"{avg_time:.6f}"),
++                            "P99 Latency": float(f"{p99:.6f}"),
++                            "P90 Latency": float(f"{p90:.6f}")
++                    }                   
++                    LOGGER.info(output_log)
  
  
  def parse_opt():
-@@ -365,6 +344,7 @@ def parse_opt():
+@@ -365,6 +356,7 @@ def parse_opt():
          ```
      """
      parser = argparse.ArgumentParser()
@@ -287,7 +299,7 @@ index 535e196f..c869edf9 100644
      parser.add_argument("--weights", nargs="+", type=str, default=ROOT / "yolov5s.pt", help="model path or triton URL")
      parser.add_argument("--source", type=str, default=ROOT / "data/images", help="file/dir/URL/glob/screen/0(webcam)")
      parser.add_argument("--data", type=str, default=ROOT / "data/coco128.yaml", help="(optional) dataset.yaml path")
-@@ -372,7 +352,7 @@ def parse_opt():
+@@ -372,7 +364,7 @@ def parse_opt():
      parser.add_argument("--conf-thres", type=float, default=0.25, help="confidence threshold")
      parser.add_argument("--iou-thres", type=float, default=0.45, help="NMS IoU threshold")
      parser.add_argument("--max-det", type=int, default=1000, help="maximum detections per image")
