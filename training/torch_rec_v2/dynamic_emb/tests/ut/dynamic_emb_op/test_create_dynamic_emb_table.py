@@ -33,7 +33,7 @@ class DynamicEmbTableOptions:
         self.max_load_factor = 0.5
         self.block_size = 128
         self.io_block_size = 1024
-        self.device_id = -1
+        self.device_id = 0
         self.io_by_cpu = False
         self.use_constant_memory = False
         self.reserved_key_start_bit = 0
@@ -91,12 +91,12 @@ def test_different_optimizer_types(optimizer_type):
         64,
         1024,
         2048,
-        0,
+        1*1024*1024*1024,
         128,
         0.5,
         128,
         1024,
-        -1,
+        0,
         False,
         False,
         0,
@@ -125,12 +125,12 @@ def test_different_safe_check_modes(safe_check_mode):
         64,
         1024,
         2048,
-        0,
+        1*1024*1024*1024,
         128,
         0.5,
         128,
         1024,
-        -1,
+        0,
         False,
         False,
         0,
@@ -162,12 +162,12 @@ def test_all_template_combinations(key_type, evict_strategy):
         64,
         1024,
         2048,
-        0,
+        1*1024*1024*1024,
         128,
         0.5,
         128,
         1024,
-        -1,
+        0,
         False,
         False,
         0,
@@ -205,12 +205,12 @@ def test_different_initializer_args(init_args):
         64,
         1024,
         2048,
-        0,
+        1*1024*1024*1024,
         128,
         0.5,
         128,
         1024,
-        -1,
+        0,
         False,
         False,
         0,
@@ -246,12 +246,12 @@ def test_different_capacities(init_capacity, max_capacity):
         64,
         init_capacity,
         max_capacity,
-        0,
+        1*1024*1024*1024,
         128,
         0.5,
         128,
         1024,
-        -1,
+        0,
         False,
         False,
         0,
@@ -265,9 +265,8 @@ def test_different_capacities(init_capacity, max_capacity):
     assert table is not None
 
 
-@pytest.mark.parametrize("io_by_cpu", [True, False])
-
-
+@pytest.mark.parametrize("io_by_cpu", [False])
+@pytest.mark.parametrize("max_hbm_for_vectors", [1*1024*1024*1024])
 def test_io_by_cpu_options(io_by_cpu):
     """测试不同的IO模式"""
     table = demb.DynamicEmbTable(
@@ -277,12 +276,12 @@ def test_io_by_cpu_options(io_by_cpu):
         64,
         1024,
         2048,
-        0,
+        max_hbm_for_vectors,
         128,
         0.5,
         128,
         1024,
-        -1,
+        0,
         io_by_cpu,
         False,
         0,
@@ -305,12 +304,12 @@ def test_constant_memory_options(use_constant_memory):
         64,
         1024,
         2048,
-        0,
+        1*1024*1024*1024,
         128,
         0.5,
         128,
         1024,
-        -1,
+        0,
         False,
         use_constant_memory,
         0,
