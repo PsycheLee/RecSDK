@@ -27,9 +27,6 @@ sys.modules["dynamic_emb"] = mock_dynamicemb
 from dynamic_emb.distributed.batched_dynamicemb_function import (
     DynamicEmbeddingFunctionV2,
 )
-from dynamic_emb.distributed.key_value_table import (
-    KeyValueTableFunction,
-)
 
 
 class MockStorage:

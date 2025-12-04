@@ -29,7 +29,7 @@ from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 mock_dynamicemb = MagicMock()
 import sys
 sys.modules["dynamic_emb"] = mock_dynamicemb
-from torch_rec_v2.distributed.sharding.rw_sharding import (
+from dynamic_emb.distributed.sharding.rw_sharding import (
     bucketize_kjt_before_all2all,
     DynamicEmbRwSparseFeaturesDist,
 )
@@ -64,7 +64,7 @@ class TestBucketizeKjtBeforeAll2All(unittest.TestCase):
         pos = None
         unbucketize_permute = torch.tensor([0,2,4,6,8,10,12,14,16,18,1,3,5,7,9,11,13,15,17,19], device="cpu")
 
-        with patch("torch_rec_v2.distributed.sharding.rw_sharding.block_bucketize_sparse_features")\
+        with patch("dynamic_emb.distributed.sharding.rw_sharding.block_bucketize_sparse_features")\
                 as mocked_block_bucketize_sparse_features:
             mocked_block_bucketize_sparse_features.return_value = (
                 bucketized_lengths,
@@ -101,7 +101,7 @@ class TestBucketizeKjtBeforeAll2All(unittest.TestCase):
         pos = None
         unbucketize_permute = torch.tensor([], device="cpu")
 
-        with patch("torch_rec_v2.distributed.sharding.rw_sharding.block_bucketize_sparse_features") \
+        with patch("dynamic_emb.distributed.sharding.rw_sharding.block_bucketize_sparse_features") \
                 as mocked_block_bucketize_sparse_features:
             mocked_block_bucketize_sparse_features.return_value = (
                 bucketized_lengths,
@@ -188,8 +188,8 @@ class TestRwSparseFeaturesDist(unittest.TestCase):
         outer_future = Future()
         outer_future.set_result(inner_future)
         mock_kjt_all_to_all_instance.side_effect = [outer_future]
-        with patch('torch_rec_v2.distributed.sharding.rw_sharding.KJTAllToAll') as MockKJTAllToAll:
-            with patch("torch_rec_v2.distributed.sharding.rw_sharding.block_bucketize_sparse_features") \
+        with patch('dynamic_emb.distributed.sharding.rw_sharding.KJTAllToAll') as MockKJTAllToAll:
+            with patch("dynamic_emb.distributed.sharding.rw_sharding.block_bucketize_sparse_features") \
                     as mocked_block_bucketize_sparse_features:
                 mocked_block_bucketize_sparse_features.return_value = (
                     bucketized_lengths,

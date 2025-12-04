@@ -111,8 +111,6 @@ class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
 
         mock_tensor = torch.ones(10, dtype=torch.float32)
 
-        from torch_rec_v2.distributed.batched_dynamicemb_function import DynamicEmbeddingFunctionV2
-
         with patch("dynamic_emb.distributed.batched_dynamicemb_table.DynamicEmbeddingFunctionV2.apply") as mock_apply:
             mock_apply.return_value = (mock_tensor)
             indices = torch.tensor([1, 2], dtype=torch.int64)
