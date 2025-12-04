@@ -136,8 +136,8 @@ public:
 
         auto info_B_num_bits = max_B_;
         auto info_B_mask = T;
-
         at::Tensor offset_per_key = compute_offset_per_key(offsets, weights_offsets, D_offsets);
+
         std::vector<at::Tensor> saved_tensors;
         saved_tensors.push_back(dev_weights);
         saved_tensors.push_back(uvm_weights);
