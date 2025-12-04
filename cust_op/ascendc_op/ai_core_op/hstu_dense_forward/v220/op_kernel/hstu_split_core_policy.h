@@ -142,7 +142,7 @@ public:
             uint32_t innerSeqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
             if (totalTaskNum + innerSeqTaskNum * headNum >= result[0] && signSBlk) {
                 result[2] = totalTaskBlock + ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ,
-                    numBlkK, numCtx , numTg, (result[0] - totalTaskNum) % innerSeqTaskNum) +
+                    numBlkK, numCtx, numTg, (result[0] - totalTaskNum) % innerSeqTaskNum) +
                     (result[0] - totalTaskNum) / innerSeqTaskNum * numBlkQ;
                 
                 result[0] = (result[0] - totalTaskNum) % innerSeqTaskNum;
@@ -168,7 +168,7 @@ public:
             }
             if (totalTaskNum + innerSeqTaskNum * headNum >= result[1]) {
                 result[3] = totalTaskBlock + ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ,
-                    numBlkK, numCtx , numTg, (result[1] - totalTaskNum) % innerSeqTaskNum) +
+                    numBlkK, numCtx, numTg, (result[1] - totalTaskNum) % innerSeqTaskNum) +
                     (result[1] - totalTaskNum) / innerSeqTaskNum * numBlkQ;
 
                 result[1] = (result[1] - totalTaskNum) % innerSeqTaskNum;
