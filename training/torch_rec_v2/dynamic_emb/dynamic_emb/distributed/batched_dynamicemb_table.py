@@ -145,12 +145,12 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         **kwargs,
     ) -> None:
         super().__init__()
-        assert len(table_options) >= 1
+        if len(table_options) == 0:
+            raise ValueError("table_options size must be greater than 0")
         table_option = table_options[0]
         for other_option in table_options:
-            assert (
-                table_option == other_option
-            ), "All tables must match in grouped keys."
+            if table_option != other_option:
+                raise ValueError("All tables must match in grouped keys.")
         self._dynamicemb_options = table_options
         self.initializer_args = table_option.initializer_args
         self.index_type = table_option.index_type
@@ -168,7 +168,8 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
             if device is not None:
                 self.device_id = int(str(device)[-1])
             else:
-                assert torch_npu.npu.is_available(), "No available npu device."
+                if not torch_npu.npu.is_available():
+                    raise ValueError("No available npu device.")
                 self.device_id = torch_npu.npu.current_device()
             if table_option.device_id is None:
                 for option in self._dynamicemb_options:
@@ -184,23 +185,23 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
                 mixed_D = True
                 break
         if mixed_D:
-            assert (
-                self.pooling_mode != DynamicEmbPoolingMode.NONE
-            ), "Mixed dimension tables only supported for pooling tables."
+            if self.pooling_mode == DynamicEmbPoolingMode.NONE:
+                raise ValueError("Mixed dimension tables only supported for pooling tables.")
 
         # physical table number.
         T_ = len(self._dynamicemb_options)
-        assert T_ > 0
+        if T_ == 0:
+            raise ValueError(f"T_ ({T_}) must be greater than 0")
         self.feature_table_map: List[int] = (
             feature_table_map if feature_table_map is not None else list(range(T_))
         )
         # logical table number.
         T = len(self.feature_table_map)
-        assert T_ <= T
+        if T_ > T:
+            raise ValueError(f"T_ ({T_}) must not be greater than T ({T})! Please ensure T_ ≤ T.")
         table_has_feature = [False] * T_
         for t in self.feature_table_map:
             table_has_feature[t] = True
-        assert all(table_has_feature), "Each table must have at least one feature!"
 
         feature_dims = [self.dims[t] for t in self.feature_table_map]
         D_offsets = [0] + list(accumulate(feature_dims))
@@ -208,7 +209,6 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         self.max_D: int = max(self.dims)
 
         self.feature_num = len(self.feature_table_map)
-        # TODO:deal with shuffeld feature_table_map
         self.table_offsets_in_feature: List[int] = []
         old_table_id = -1
         for idx, table_id in enumerate(self.feature_table_map):
@@ -253,7 +253,6 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         self._eval_initializers = []
         self._create_initializers()
 
-        # TODO:1->10
         self._empty_tensor = nn.Parameter(
             torch.empty(
                 10,
@@ -264,7 +263,6 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         )
 
         # new a unique op
-        # TODO: in our case maybe we can use torch.uint32
         if self.pooling_mode == DynamicEmbPoolingMode.NONE:
             count_dtype = torch.long
         else:
@@ -299,12 +297,11 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
     def _create_initializers(self) -> None:
         def _get_initializer(initializer_args):
             mode = initializer_args.mode
-            if mode == DynamicEmbInitializerMode.NORMAL:
-                initializer = NormalInitializer(initializer_args)
-            else:
+            if mode != DynamicEmbInitializerMode.NORMAL:
                 raise ValueError(
                     f"Not supported initializer type({mode}) {type(mode)} {mode.value}."
                 )
+            initializer = NormalInitializer(initializer_args)
             return initializer
 
         for option in self._dynamicemb_options:
@@ -386,14 +383,12 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
             momentum=momentum,
         )
         self._optimizer_args = optimizer_args
-        if optimizer_type == EmbOptimType.ADAM:
-            self._optimizer = AdamDynamicEmbeddingOptimizerV2(
-                optimizer_args,
-            )
-        else:
+        if optimizer_type != EmbOptimType.ADAM:
             raise ValueError(
                 f"Not supported optimizer type ,optimizer type = {optimizer_type} {type(optimizer_type)} {optimizer_type.value}."
             )
+        self._optimizer = AdamDynamicEmbeddingOptimizerV2(optimizer_args)
+
 
     def split_embedding_weights(self) -> List[Tensor]:
         """
@@ -431,11 +426,6 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
 
     @property
     def tables(self) -> List[KeyValueTable]:
-        # if use external PS, the users should not get the KeyValueTables
-        # if self._storage_externel:
-        #     raise RuntimeError(
-        #         "Should not get the internal tables when using external storage."
-        #     )
         return self._storages
 
     @property
@@ -547,10 +537,8 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
             if table_score == 0:
                 raise ValueError(f"Can't set table's score to 0.")
             index = self._table_names.index(table_name)
-            assert (
-                self._dynamicemb_options[index].score_strategy
-                == DynamicEmbScoreStrategy.CUSTOMIZED
-            ), "Can only set score for table whose score_strategy is DynamicEmbScoreStrategy.CUSTOMIZED."
+            if self._dynamicemb_options[index].score_strategy != DynamicEmbScoreStrategy.CUSTOMIZED:
+                raise ValueError("Can only set score for table whose score_strategy is DynamicEmbScoreStrategy.CUSTOMIZED.")
 
             if table_name in self._scores and self._scores[table_name] > table_score:
                 if warning_for_cstm_score():
