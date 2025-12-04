@@ -173,3 +173,334 @@ TEST_F(ScoreFunctorTest, desired_lru) {
   });
   EXPECT_EQ(result, cycle);
 }
+
+TEST_F(ScoreFunctorTest, desired_lfu) {
+    S result = run_single([&](void* out) {
+      ACLRT_LAUNCH_KERNEL(test_desired_when_missed_kernel)(
+          1, stream_, EvictStrategyInternal::kLfu, 0, 0, 0, 0, out);
+    });
+    EXPECT_EQ(result, MAX_SCORE);
+  }
+  
+  TEST_F(ScoreFunctorTest, desired_epoch_lru) {
+    S epoch = 5;
+    S cycle = 0x100000000UL;
+    S result = run_single([&](void* out) {
+      ACLRT_LAUNCH_KERNEL(test_desired_when_missed_kernel)(
+          1, stream_, EvictStrategyInternal::kEpochLru, 0, 0, epoch, cycle, out);
+    });
+    EXPECT_EQ(result, (epoch << 32) | ((cycle >> 20) & 0xFFFFFFFFUL));
+  }
+  
+  TEST_F(ScoreFunctorTest, desired_epoch_lfu) {
+    DeviceMem in(sizeof(S));
+    in.copy_from(vector<S>{100});
+    S epoch = 7;
+    S result = run_single([&](void* out) {
+      ACLRT_LAUNCH_KERNEL(test_desired_when_missed_kernel)(
+          1, stream_, EvictStrategyInternal::kEpochLfu, in.get(), 0, epoch, 0, out);
+    });
+    EXPECT_EQ(result, (epoch << 32) | 100);
+  }
+  
+  TEST_F(ScoreFunctorTest, desired_customized) {
+    DeviceMem in(sizeof(S));
+    in.copy_from(vector<S>{12345});
+    S result = run_single([&](void* out) {
+      ACLRT_LAUNCH_KERNEL(test_desired_when_missed_kernel)(
+          1, stream_, EvictStrategyInternal::kCustomized, in.get(), 0, 0, 0, out);
+    });
+    EXPECT_EQ(result, 12345);
+  }
+  
+  // update (使用 BUCKET* 参数)
+  TEST_F(ScoreFunctorTest, update_lru) {
+    auto bucket = alloc_bucket();
+    S desired = 123456;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_kernel)(
+        1, stream_, EvictStrategyInternal::kLru, bucket, 0, 0, 0, desired, false);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], desired);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_lfu) {
+    DeviceMem in(sizeof(S));
+    in.copy_from(vector<S>{999});
+    auto bucket = alloc_bucket();
+    
+    // 新插入
+    ACLRT_LAUNCH_KERNEL(test_update_kernel)(
+        1, stream_, EvictStrategyInternal::kLfu, bucket, 0, in.get(), 0, 111, true);
+    aclrtSynchronizeStream(stream_);
+    EXPECT_EQ(read_scores(bucket)[0], 999);
+    
+    // 累加
+    ACLRT_LAUNCH_KERNEL(test_update_kernel)(
+        1, stream_, EvictStrategyInternal::kLfu, bucket, 0, in.get(), 0, MAX_SCORE - 1, false);
+    aclrtSynchronizeStream(stream_);
+    EXPECT_EQ(read_scores(bucket)[0], 999 + 999);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_epoch_lru) {
+    auto bucket = alloc_bucket();
+    S desired = (5UL << 32) | 123;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_kernel)(
+        1, stream_, EvictStrategyInternal::kEpochLru, bucket, 0, 0, 0, desired, false);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], desired);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_epoch_lfu) {
+    auto bucket = alloc_bucket();
+    S desired = (7UL << 32) | 200;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_kernel)(
+        1, stream_, EvictStrategyInternal::kEpochLfu, bucket, 0, 0, 0, desired, true);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], desired);
+  
+    ACLRT_LAUNCH_KERNEL(test_update_kernel)(
+        1, stream_, EvictStrategyInternal::kEpochLfu, bucket, 0, 0, 0, desired, false);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], (7UL << 32) | 400);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_customized) {
+    auto bucket = alloc_bucket();
+    S desired = 88888;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_kernel)(
+        1, stream_, EvictStrategyInternal::kCustomized, bucket, 0, 0, 0, desired, false);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], desired);
+    free_bucket(bucket);
+  }
+  
+  // update_with_digest (使用 K* bucket_keys 参数)
+  TEST_F(ScoreFunctorTest, update_with_digest_lru) {
+    auto bucket = alloc_bucket();
+    auto keys = get_keys_from_bucket(bucket);
+    S desired = 123;
+    D digest = 0x55;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_with_digest_kernel)(
+        1, stream_, EvictStrategyInternal::kLru, keys, 0, 0, 0, desired, CAP, digest, false);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], desired);
+    EXPECT_EQ(read_digests(bucket)[0], digest);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_with_digest_lfu) {
+    DeviceMem in(sizeof(S));
+    in.copy_from(vector<S>{333});
+    auto bucket = alloc_bucket();
+    auto keys = get_keys_from_bucket(bucket);
+    D digest = 0xAA;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_with_digest_kernel)(
+        1, stream_, EvictStrategyInternal::kLfu, keys, 0, in.get(), 0, 0, CAP, digest, true);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], 333);
+    EXPECT_EQ(read_digests(bucket)[0], digest);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_with_digest_epoch_lru) {
+    auto bucket = alloc_bucket();
+    auto keys = get_keys_from_bucket(bucket);
+    S desired = (3UL << 32) | 456;
+    D digest = 0xBB;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_with_digest_kernel)(
+        1, stream_, EvictStrategyInternal::kEpochLru, keys, 0, 0, 0, desired, CAP, digest, false);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], desired);
+    EXPECT_EQ(read_digests(bucket)[0], digest);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_with_digest_epoch_lfu) {
+    auto bucket = alloc_bucket();
+    auto keys = get_keys_from_bucket(bucket);
+    S desired = (9UL << 32) | 777;
+    D digest = 0xCC;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_with_digest_kernel)(
+        1, stream_, EvictStrategyInternal::kEpochLfu, keys, 0, 0, 0, desired, CAP, digest, false);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], desired);
+    EXPECT_EQ(read_digests(bucket)[0], digest);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_with_digest_customized) {
+    auto bucket = alloc_bucket();
+    auto keys = get_keys_from_bucket(bucket);
+    S desired = 99999;
+    D digest = 0xDD;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_with_digest_kernel)(
+        1, stream_, EvictStrategyInternal::kCustomized, keys, 0, 0, 0, desired, CAP, digest, false);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], desired);
+    EXPECT_EQ(read_digests(bucket)[0], digest);
+    free_bucket(bucket);
+  }
+  
+  // update_without_missed - bucket 版本 (使用 BUCKET* 参数)
+  TEST_F(ScoreFunctorTest, update_without_missed_bucket_lru) {
+    auto bucket = alloc_bucket();
+    S cycle = 555555;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_without_missed_bucket_kernel)(
+        1, stream_, EvictStrategyInternal::kLru, bucket, 0, 0, 0, 0, cycle);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], cycle);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_without_missed_bucket_lfu) {
+    auto bucket = alloc_bucket();
+    write_scores(bucket, vector<S>(CAP, 10));
+    DeviceMem in(sizeof(S));
+    in.copy_from(vector<S>{20});
+    
+    ACLRT_LAUNCH_KERNEL(test_update_without_missed_bucket_kernel)(
+        1, stream_, EvictStrategyInternal::kLfu, bucket, 0, in.get(), 0, 0, 0);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], 10 + 20);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_without_missed_bucket_epoch_lru) {
+    auto bucket = alloc_bucket();
+    S epoch = 11;
+    S cycle = 0x200000000UL;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_without_missed_bucket_kernel)(
+        1, stream_, EvictStrategyInternal::kEpochLru, bucket, 0, 0, 0, epoch, cycle);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], (epoch << 32) | ((cycle >> 20) & 0xFFFFFFFFUL));
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_without_missed_bucket_epoch_lfu) {
+    auto bucket = alloc_bucket();
+    S epoch = 13;
+    write_scores(bucket, vector<S>(CAP, (epoch << 32) | 50));
+    DeviceMem in(sizeof(S));
+    in.copy_from(vector<S>{20});
+    
+    ACLRT_LAUNCH_KERNEL(test_update_without_missed_bucket_kernel)(
+        1, stream_, EvictStrategyInternal::kEpochLfu, bucket, 0, in.get(), 0, epoch, 0);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0] & 0xFFFFFFFFUL, 70);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_without_missed_bucket_customized) {
+    DeviceMem in(sizeof(S));
+    in.copy_from(vector<S>{77777});
+    auto bucket = alloc_bucket();
+    
+    ACLRT_LAUNCH_KERNEL(test_update_without_missed_bucket_kernel)(
+        1, stream_, EvictStrategyInternal::kCustomized, bucket, 0, in.get(), 0, 0, 0);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], 77777);
+    free_bucket(bucket);
+  }
+  
+  // update_without_missed - ptr 版本 (使用 K* bucket_keys 参数)
+  TEST_F(ScoreFunctorTest, update_without_missed_ptr_lru) {
+    auto bucket = alloc_bucket();
+    auto keys = get_keys_from_bucket(bucket);
+    S cycle = 666666;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_without_missed_ptr_kernel)(
+        1, stream_, EvictStrategyInternal::kLru, keys, CAP, 0, 0, 0, 0, cycle);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], cycle);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_without_missed_ptr_lfu) {
+    auto bucket = alloc_bucket();
+    auto keys = get_keys_from_bucket(bucket);
+    write_scores(bucket, vector<S>(CAP, 20));
+    DeviceMem in(sizeof(S));
+    in.copy_from(vector<S>{20});
+    
+    ACLRT_LAUNCH_KERNEL(test_update_without_missed_ptr_kernel)(
+        1, stream_, EvictStrategyInternal::kLfu, keys, CAP, 0, in.get(), 0, 0, 0);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], 20 + 20);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_without_missed_ptr_epoch_lru) {
+    auto bucket = alloc_bucket();
+    auto keys = get_keys_from_bucket(bucket);
+    S epoch = 15;
+    S cycle = 0x300000000UL;
+    
+    ACLRT_LAUNCH_KERNEL(test_update_without_missed_ptr_kernel)(
+        1, stream_, EvictStrategyInternal::kEpochLru, keys, CAP, 0, 0, 0, epoch, cycle);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], (epoch << 32) | ((cycle >> 20) & 0xFFFFFFFFUL));
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_without_missed_ptr_epoch_lfu) {
+    auto bucket = alloc_bucket();
+    auto keys = get_keys_from_bucket(bucket);
+    S epoch = 17;
+    write_scores(bucket, vector<S>(CAP, (epoch << 32) | 60));
+    DeviceMem in(sizeof(S));
+    in.copy_from(vector<S>{20});
+    
+    ACLRT_LAUNCH_KERNEL(test_update_without_missed_ptr_kernel)(
+        1, stream_, EvictStrategyInternal::kEpochLfu, keys, CAP, 0, in.get(), 0, epoch, 0);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0] & 0xFFFFFFFFUL, 80);
+    free_bucket(bucket);
+  }
+  
+  TEST_F(ScoreFunctorTest, update_without_missed_ptr_customized) {
+    DeviceMem in(sizeof(S));
+    in.copy_from(vector<S>{88888});
+    auto bucket = alloc_bucket();
+    auto keys = get_keys_from_bucket(bucket);
+    
+    ACLRT_LAUNCH_KERNEL(test_update_without_missed_ptr_kernel)(
+        1, stream_, EvictStrategyInternal::kCustomized, keys, CAP, 0, in.get(), 0, 0, 0);
+    aclrtSynchronizeStream(stream_);
+    
+    EXPECT_EQ(read_scores(bucket)[0], 88888);
+    free_bucket(bucket);
+  }
