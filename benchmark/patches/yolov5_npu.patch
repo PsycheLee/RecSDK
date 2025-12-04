@@ -1,5 +1,5 @@
 diff --git a/detect.py b/detect.py
-index 535e196f..975191b9 100644
+index 535e196f..01808b84 100644
 --- a/detect.py
 +++ b/detect.py
 @@ -33,10 +33,13 @@ import csv
@@ -63,7 +63,7 @@ index 535e196f..975191b9 100644
              im = im.half() if model.fp16 else im.float()  # uint8 to fp16/32
              im /= 255  # 0 - 255 to 0.0 - 1.0
              if len(im.shape) == 3:
-@@ -191,6 +198,17 @@ def run(
+@@ -191,6 +198,19 @@ def run(
              if model.xml and im.shape[0] > 1:
                  ims = torch.chunk(im, im.shape[0], 0)
  
@@ -78,10 +78,12 @@ index 535e196f..975191b9 100644
 +                continue
 +            im_batch = torch.cat(batch_im, 0).contiguous()
 +            batch_im, batch_path, batch_im0s, batch_vid_caps, batch_s = [], [], [], [], []
++            PROFILING_RAN = False
++            E2E_RAN = False
          # Inference
          with dt[1]:
              visualize = increment_path(save_dir / Path(path).stem, mkdir=True) if visualize else False
-@@ -203,121 +221,94 @@ def run(
+@@ -203,121 +223,92 @@ def run(
                          pred = torch.cat((pred, model(image, augment=augment, visualize=visualize).unsqueeze(0)), dim=0)
                  pred = [pred, None]
              else:
@@ -221,7 +223,6 @@ index 535e196f..975191b9 100644
 +                    print("Inductor MODE YES")
 +
 +                # profiling
-+                global PROFILING_RAN
 +                if os.environ.get('MODEL_PROFILING_FLAG', "0") == "1" and not PROFILING_RAN:
 +                    PROFILING_RAN = True
 +                    steps = 10
@@ -245,7 +246,6 @@ index 535e196f..975191b9 100644
 +                            prof.step()
 +
 +                # E2E
-+                global E2E_RAN
 +                if os.environ.get('MODEL_E2E_FLAG', "0") == "1" and not E2E_RAN:
 +                    E2E_RAN = True
 +                    total_time = 0.0
