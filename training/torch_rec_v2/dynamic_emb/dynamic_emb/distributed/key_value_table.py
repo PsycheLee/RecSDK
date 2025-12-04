@@ -188,7 +188,8 @@ class KeyValueTable(
         grads: torch.Tensor,
         return_missing: bool = True,
     ) -> Tuple[Optional[int], Optional[torch.Tensor], Optional[torch.Tensor]]:
-        assert self._score_update == False, "update is called only in backward."
+        if self._score_update:
+            raise RuntimeError("update is called only in backward.")
 
         batch = keys.size(0)
 
@@ -397,23 +398,5 @@ class KeyValueTableFunction:
         if storage.enable_update():
             storage.update(unique_keys, unique_grads, return_missing=False)
             return
-
-        emb_dtype = storage.embedding_dtype()
-        val_dim = storage.value_dim()
-        h_num_toatl = unique_keys.numel()
-        unique_values = torch.empty(
-            h_num_toatl, val_dim, device=unique_keys.device, dtype=emb_dtype
-        )
-        founds = torch.empty(h_num_toatl, device=unique_keys.device, dtype=torch.bool)
-        _, _, _ = storage.find(unique_keys, unique_values, founds=founds)
-
-        keys_for_storage = unique_keys[founds].contiguous()
-        values_for_storage = unique_values[founds, :].contiguous()
-        grads_for_storage = unique_grads[founds, :].contiguous()
-        optimizer.fused_update(
-            grads_for_storage,
-            values_for_storage,
-        )
-        storage.insert(keys_for_storage, values_for_storage)
-
-        return
+        else:
+            raise RuntimeError("KeyValueTableFunction update only support enable_update mode")
