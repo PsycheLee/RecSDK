@@ -19,7 +19,7 @@
 #define MOCK_HKV_VARIABLE_H
 
 #include "dynamic_variable_base.h"
-
+#include <torch/extension.h>
 #include <string>
 
 namespace dyn_emb {
@@ -46,6 +46,27 @@ public:
     int64_t get_max_capacity() override;
 
     const InitializerArgs& get_initializer_args() const override;
+
+    int optstate_dim() const override;
+
+    int get_emb_cols() const override;
+
+    void export_batch(const size_t n, const size_t offset, const torch::Tensor d_counter, const torch::Tensor keys,
+                      const torch::Tensor values,
+                      const c10::optional<torch::Tensor>& score = c10::nullopt) const override;
+
+    void export_batch_matched(const uint64_t threshold, const uint64_t n, const uint64_t offset, at::Tensor num_matched,
+                              at::Tensor keys, at::Tensor values) const override;
+
+    void count_matched(const uint64_t threshold, at::Tensor num_matched) const override;
+
+    void update(const size_t n, const torch::Tensor keys, const torch::Tensor values,
+                const c10::optional<torch::Tensor>& score = c10::nullopt, bool unique_key = true,
+                bool ignore_evict_strategy = false) override;
+
+    void load(const size_t n, const torch::Tensor keys, const torch::Tensor values,
+              const c10::optional<torch::Tensor>& score = c10::nullopt, bool unique_key = true,
+              bool ignore_evict_strategy = false) override;
 
 private:
     size_t dim_;
