@@ -277,7 +277,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
             maskTaskInfo[nextTaskId] = maskTaskInfo[currentTaskId];
             taskId++;
         }
-        if(blkId == this->eBlkId && !ekSeqBlkId) {
+        if (blkId == this->eBlkId && !ekSeqBlkId) {
             break;
         }
 
@@ -517,7 +517,8 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQ
     this->ekSeqBlkId = blocks[1];
     this->sBlkId = blocks[2];
     this->eBlkId = blocks[3];
-    if (this->skSeqBlkId == this->ekSeqBlkId && this->sBlkId == this->eBlkId && this->sBlkId == 0 && this->skSeqBlkId == 0) {
+    if (this->skSeqBlkId == this->ekSeqBlkId && this->sBlkId == this->eBlkId
+         && this->sBlkId == 0 && this->skSeqBlkId == 0) {
         return -1;
     }
     return 0;
