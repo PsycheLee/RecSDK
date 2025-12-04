@@ -42,3 +42,33 @@ target_link_libraries(test_aclnn_helper PRIVATE
   -lpthread
 )
 add_test(NAME test_aclnn_helper COMMAND test_aclnn_helper)
+
+# test_score_functor
+if("${RUN_MODE}" STREQUAL "npu" OR "${RUN_MODE}" STREQUAL "sim")
+  set(TEST_KERNEL_FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_score_functor/test_desired_when_missed_kernel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_score_functor/test_update_kernel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_score_functor/test_update_with_digest_kernel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_score_functor/test_update_without_missed_bucket_kernel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_score_functor/test_update_without_missed_ptr_kernel.cpp
+  )
+
+  ascendc_library(test_score_functor_kernels_${RUN_MODE} STATIC ${TEST_KERNEL_FILES})
+endif()
+
+# 编译测试可执行文件
+add_executable(test_score_functor
+  ${CMAKE_CURRENT_SOURCE_DIR}/test_score_functor/test_score_functor.cpp
+)
+target_link_libraries(test_score_functor PRIVATE
+  $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
+  $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:ascendcl>>
+  $<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:test_score_functor_kernels_${RUN_MODE}>
+  ascendc_kernels_${RUN_MODE}
+  hkv_includes
+  tiling_api
+  platform
+  opapi
+  nnopbase
+)
+add_test(NAME test_score_functor COMMAND test_score_functor)
