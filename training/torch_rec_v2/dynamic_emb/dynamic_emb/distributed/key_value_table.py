@@ -203,23 +203,16 @@ class KeyValueTable(
 
         if return_missing:
             missing = torch.logical_not(founds)
-            num_missing_0: torch.Tensor = torch.empty(
-                1, dtype=torch.long, device=device
-            )
-            num_missing_1: torch.Tensor = torch.empty(
-                1, dtype=torch.long, device=device
-            )
-            missing_keys: torch.Tensor = torch.empty_like(keys)
-            missing_indices: torch.Tensor = torch.empty(
-                batch, dtype=torch.long, device=device
-            )
-            select(missing, keys, missing_keys, num_missing_0)
-            select_index(missing, missing_indices, num_missing_1)
+
+            missing_keys = torch.masked_select(keys, missing)
+            num_missing_0 = torch.tensor([missing_keys.numel()], dtype=torch.long, device=device)
+            missing_indices = torch.nonzero(missing, as_tuple=True)[0]
+
             h_num_missing = num_missing_0.cpu().item()
             return (
                 h_num_missing,
-                missing_keys[:h_num_missing],
-                missing_indices[:h_num_missing],
+                missing_keys,
+                missing_indices,
             )
         return None, None, None
 
