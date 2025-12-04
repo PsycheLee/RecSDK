@@ -118,7 +118,7 @@ public:
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                 
                 // Rowwise Adagrad计算逻辑 - 计算整行的平方和
-                RegTensor<float> rowSumSquares;
+                LocalTensor<float> rowSumSquares = queOut.AllocTensor<float>();;
                 Duplicate(rowSumSquares, (float)0.0, theArgs.embedDim);
                 
                 // 计算行的平方和
@@ -134,7 +134,7 @@ public:
                 Adds<float>(outLt[thisGradIndex], outLt[thisGradIndex], eps, theArgs.embedDim);
                 Duplicate<float>(outLt[thisMomentIndex], learning_rate, theArgs.embedDim);
                 Div<float>(outLt[thisGradIndex], outLt[thisMomentIndex], outLt[thisGradIndex], theArgs.embedDim);
-
+                queOut.FreeTensor(rowSumSquares);
                 // 将相同的自适应学习率应用于行的所有元素
                 Mul<float>(outLt[thisGradIndex], outLt[thisGradIndex], newInputLt[thisGradIndex], theArgs.embedDim);
                 Muls<float>(outLt[thisGradIndex], outLt[thisGradIndex], -1, theArgs.embedDim);
