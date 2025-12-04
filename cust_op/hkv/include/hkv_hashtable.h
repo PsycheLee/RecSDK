@@ -1836,26 +1836,14 @@ class HashTable : public HashTableBase<K, V, S> {
                     score_type* scores = nullptr,  // (n)
                     aclrtStream stream = 0) const {
     NPU_CHECK(aclrtMemset(d_counter, sizeof(size_type), 0, sizeof(size_type)));
-    // NPU_CHECK(cudaMemsetAsync(d_counter, 0, sizeof(size_type), stream));
     if (offset >= table_->capacity) {
       return;
     }
     n = std::min(table_->capacity - offset, n);
 
-    // size_type shared_size;
-    // size_type block_size;
-    // std::tie(shared_size, block_size) =
-    //     dump_kernel_shared_memory_size<K, V, S>(shared_mem_size_);
-
-    // const size_t grid_size = SAFE_GET_GRID_SIZE(n, block_size);
-
     ACLRT_LAUNCH_KERNEL(dump_kernel)(
             block_dim_, stream, d_table_, table_->buckets,
             keys, values, scores, offset, n, d_counter);
-    // dump_kernel<key_type, value_type, score_type>
-    //     <<<grid_size, block_size, shared_size, stream>>>(
-    //         d_table_, table_->buckets, keys, values, scores, offset, n,
-    //         d_counter);
     NpuCheckError();
   }
 
@@ -1870,16 +1858,12 @@ class HashTable : public HashTableBase<K, V, S> {
     auto d_counter{dev_ws.get<size_type*>(0)};
 
     NPU_CHECK(aclrtMemset(d_counter, sizeof(size_type), 0, sizeof(size_type)));
-    // NPU_CHECK(cudaMemsetAsync(d_counter, 0, sizeof(size_type), stream));
     export_batch(n, offset, d_counter, keys, values, scores, stream);
 
     size_type counter = 0;
     NPU_CHECK(aclrtMemcpy(&counter, sizeof(size_type), d_counter,
                           sizeof(size_type),
                           ACL_MEMCPY_DEVICE_TO_HOST));
-    // NPU_CHECK(cudaMemcpyAsync(&counter, d_counter, sizeof(size_type),
-    //                            cudaMemcpyDeviceToHost, stream));
-    // NPU_CHECK(cudaStreamSynchronize(stream));
     return counter;
   }
 

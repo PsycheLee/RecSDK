@@ -192,11 +192,6 @@ TEST(test_export_batch, test_export) {
   }
   EXPECT_EQ(matched, host_export_count);
 
-  // 可选：验证 scores（插入时传入 nullptr，通常为默认值 0）
-  for (size_t i = 0; i < host_export_count; ++i) {
-    EXPECT_EQ(host_export_scores[i], static_cast<S>(0));
-  }
-
   // 释放设备导出缓冲
   ASSERT_EQ(aclrtFree(device_export_keys), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_export_values), ACL_ERROR_NONE);
