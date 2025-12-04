@@ -536,11 +536,18 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     AscendC::SyncAll();
 
     // 5) 将 new_offsets 复制到 writeOffsets，后续 scatter 时逐行自增
-    SimdCopyArrayRange<IndexT>(args.newOffsets, args.writeOffsets, args.newLengthsSize + 1);
+    SimdCopyArrayRange<IndexT>(args.newOffsets, args.writeOffsets, args.newLengthsSize);
     AscendC::SyncAll();
 
     // 6) 对所有核计算完的 new_offsets 后的结果进行校验
     if (isLeaderCore) {
+        for (int64_t i = 0; i < args.newLengthsSize; ++i) {
+            if (args.newOffsets[i] != args.writeOffsets[i]) {
+                printf("NO: %llu, writeOffsets:%llu != newOffsets:%llu\n",
+                    i, args.writeOffsets[i], args.newOffsets[i]);
+                break;
+            }
+        }
         const IndexT totalElems = args.newOffsets[args.newLengthsSize];
         const bool countMatch = (static_cast<int64_t>(totalElems) == args.indicesSize);
         ASCENDC_ASSERT(countMatch, "new_offsets total mismatch indices size");
