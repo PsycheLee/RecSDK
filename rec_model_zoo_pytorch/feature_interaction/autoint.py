@@ -14,6 +14,7 @@
 # ==============================================================================
 import sys
 import os
+import functools
 
 root_path = os.path.abspath(__file__)
 root_path = os.path.sep.join(root_path.split(os.path.sep)[:-2])
