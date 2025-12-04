@@ -299,8 +299,8 @@ public:
             .DataType({ge::DT_INT32, ge::DT_INT64})
             .Format({ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
-        this->Input("block_bucketize_pos")
-            .ParamType(OPTIONAL)
+        this->Input("block_bucketize_pos_list")
+            .ParamType(DYNAMIC)
             .DataType({ge::DT_INT32, ge::DT_INT64})
             .Format({ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});

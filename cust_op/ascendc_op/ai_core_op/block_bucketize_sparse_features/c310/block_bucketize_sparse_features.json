@@ -34,8 +34,8 @@
         "type": ["int32", "int64"]
       },
       {
-        "name": "block_bucketize_pos",
-        "param_type": "optional",
+        "name": "block_bucketize_pos_list",
+        "param_type": "dynamic",
         "format": ["ND", "ND"],
         "type": ["int32", "int64"]
       },

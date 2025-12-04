@@ -509,6 +509,7 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
 } // namespace
 
 extern "C" __global__ __aicore__ void block_bucketize_sparse_features(
+    /* input */
     GM_ADDR lengths,
     GM_ADDR indices,
     GM_ADDR block_sizes,
@@ -516,6 +517,7 @@ extern "C" __global__ __aicore__ void block_bucketize_sparse_features(
     GM_ADDR batch_size_per_feature,
     GM_ADDR block_bucketize_pos,
     GM_ADDR total_num_blocks,
+    /* output */
     GM_ADDR new_lengths,
     GM_ADDR new_indices,
     GM_ADDR new_weights,

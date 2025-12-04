@@ -28,11 +28,6 @@ See the License for the specific language governing permissions and
 using tensor_list = std::vector<at::Tensor>;
 using namespace at;
 
-constexpr const char* kUnsupportedCombinationMsg =
-    "Current NPU implementation only supports keep_orig_idx=False, "
-    "max_B=-1, block_bucketize_pos=None, "
-    "batch_size_per_feature=None, and total_num_blocks=None.";
-
 void validate_supported_inputs(
     const at::Tensor& lengths,
     const at::Tensor& indices,
@@ -68,14 +63,18 @@ void validate_supported_inputs(
             weights.value().scalar_type() == at::ScalarType::Float,
             "weights dtype must be float32.");
     }
-    TORCH_CHECK(!batch_size_per_feature.has_value(), kUnsupportedCombinationMsg);
-    TORCH_CHECK(max_B == -1, kUnsupportedCombinationMsg);
-    TORCH_CHECK(
-        !block_bucketize_pos.has_value() ||
-            block_bucketize_pos.value().empty(),
-        kUnsupportedCombinationMsg);
-    TORCH_CHECK(!keep_orig_idx, kUnsupportedCombinationMsg);
-    TORCH_CHECK(!total_num_blocks.has_value(), kUnsupportedCombinationMsg);
+
+    if (batch_size_per_feature.has_value()) {
+        TORCH_CHECK(batch_size_per_feature.value().dim() == 1, "batch_size_per_feature must be 1D.");
+        TORCH_CHECK(
+            batch_size_per_feature.value().scalar_type() == lengths.scalar_type(),
+            "batch_size_per_feature dtype must match lengths.");
+    }
+
+    if (total_num_blocks.has_value()) {
+        TORCH_CHECK(total_num_blocks.value().dim() == 1, "total_num_blocks must be 1D.");
+        TORCH_CHECK(total_num_blocks.value().scalar_type() == indices.scalar_type(), "total_num_blocks dtype must match indices.");
+    }
 }
 
 std::tuple<
@@ -136,59 +135,58 @@ block_bucketize_sparse_features_npu(
         at::empty({new_lengths_size}, lengths_contig.options());
     auto new_indices =
         at::empty({indices_contig.numel()}, indices_contig.options());
-    tensor_list block_bucketize_pos_storage;
-    at::TensorList block_bucketize_pos_tensor_list;
-    if (block_bucketize_pos.has_value()) {
-        block_bucketize_pos_storage = block_bucketize_pos.value();
-        block_bucketize_pos_tensor_list = at::TensorList(block_bucketize_pos_storage);
-    } else {
-        block_bucketize_pos_tensor_list = at::TensorList();
-    }
-    at::Tensor new_weights_tensor;
-    at::Tensor weight_contig;
-    if (weights.has_value()) {
-        weight_contig = weights.value().contiguous();
-        new_weights_tensor = at::empty({weight_contig.numel()}, weight_contig.options());
-    }
-    at::Tensor new_pos_tensor;
-    at::Tensor unbucketize_permute_tensor;
-    if (bucketize_pos) {
-        new_pos_tensor = at::empty({indices_contig.numel()}, indices_contig.options());
-    }
-    if (sequence) {
-        unbucketize_permute_tensor =
-            at::empty({indices_contig.numel()}, indices_contig.options());
-    }
+
+    // Prepare reusable empty tensors to simplify logic for optional inputs/outputs
+    auto empty_float_tensor = at::empty({0}, indices_contig.options().dtype(at::kFloat));
+    auto empty_indices_tensor = at::empty({0}, indices_contig.options());
+
+    // Prepare input tensors
+    auto weight_contig = weights.has_value() ?
+        weights.value().contiguous() : empty_float_tensor;
+    auto batch_size_per_feature_contig = batch_size_per_feature.has_value() ?
+        batch_size_per_feature.value().contiguous() : empty_indices_tensor;
+    auto total_num_blocks_contig = total_num_blocks.has_value() ?
+        total_num_blocks.value().contiguous() : empty_indices_tensor;
+    tensor_list block_bucketize_pos_list = block_bucketize_pos.has_value() ?
+        block_bucketize_pos.value() : tensor_list{};
+
+    // Prepare output tensors
+    auto new_weights_tensor = weights.has_value() ?
+        at::empty({weight_contig.numel()}, weight_contig.options()) : empty_float_tensor;
+    auto new_pos_tensor = bucketize_pos ?
+        at::empty({indices_contig.numel()}, indices_contig.options()) : empty_indices_tensor;
+    auto unbucketize_permute_tensor = sequence ?
+        at::empty({indices_contig.numel()}, indices_contig.options()) : empty_indices_tensor;
 
     EXEC_NPU_CMD(
         aclnnBlockBucketizeSparseFeatures,
+        /* input - Tensor */
         lengths_contig,
         indices_contig,
         block_sizes_contig,
-        weights,
-        batch_size_per_feature,
-        block_bucketize_pos_tensor_list,
-        total_num_blocks,
+        weight_contig,
+        batch_size_per_feature_contig,
+        block_bucketize_pos_list,
+        total_num_blocks_contig,
+        /* input - attr */
         my_size,
         bucketize_pos,
         sequence,
         keep_orig_idx,
         max_B,
+        /* output */
         new_lengths,
         new_indices,
         new_weights_tensor,
         new_pos_tensor,
         unbucketize_permute_tensor);
 
-    c10::optional<at::Tensor> new_weights_opt = weights.has_value()
-        ? c10::optional<at::Tensor>(new_weights_tensor)
-        : c10::nullopt;
-    c10::optional<at::Tensor> new_pos_opt = bucketize_pos
-        ? c10::optional<at::Tensor>(new_pos_tensor)
-        : c10::nullopt;
-    c10::optional<at::Tensor> unbucketize_output = sequence
-        ? c10::optional<at::Tensor>(unbucketize_permute_tensor)
-        : c10::nullopt;
+    c10::optional<at::Tensor> new_weights_opt = weights.has_value() ?
+        c10::optional<at::Tensor>(new_weights_tensor) : c10::nullopt;
+    c10::optional<at::Tensor> new_pos_opt = bucketize_pos ?
+        c10::optional<at::Tensor>(new_pos_tensor) : c10::nullopt;
+    c10::optional<at::Tensor> unbucketize_output = sequence ?
+        c10::optional<at::Tensor>(unbucketize_permute_tensor) : c10::nullopt;
 
     return {
         new_lengths,
