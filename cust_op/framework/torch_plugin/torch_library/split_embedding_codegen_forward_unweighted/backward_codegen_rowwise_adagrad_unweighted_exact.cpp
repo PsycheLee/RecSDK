@@ -81,10 +81,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     const std::optional<at::Tensor>& table_grad_accumulate_offsets,
     const std::optional<Tensor>& rows_per_table)
 {
-    // 计算每张表的indices个数
-    int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
-    at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
-    at::Tensor offset_per_key = offsets.index_select(0, table_offsets.to(at::kLong));
+    at::Tensor offset_per_key = compute_offset_per_key(offsets, weights_offsets, D_offsets);
 
     // 直接调用前向函数
     auto output = split_embedding_codegen_forward_unweighted_npu(
@@ -152,10 +149,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
     check_param_len(aux_bool.size(), AUX_BOOL_SIZE, "aux_bool");
     bool is_experimental_tbe = aux_bool[IS_EXPERIMENTAL_TBE_INDEX];  // there is a diff with original cuda
 
-    // 计算每张表的indices个数
-    int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
-    at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
-    at::Tensor offset_per_key = offsets.index_select(0, table_offsets.to(at::kLong));
+    at::Tensor offset_per_key = compute_offset_per_key(offsets, weights_offsets, D_offsets);
 
     // 直接调用前向函数
     auto output = split_embedding_codegen_forward_unweighted_npu(
