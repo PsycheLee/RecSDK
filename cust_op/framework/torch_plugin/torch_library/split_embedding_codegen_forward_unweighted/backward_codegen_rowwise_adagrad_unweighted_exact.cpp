@@ -47,10 +47,10 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     const bool gradient_clipping,
     const double max_gradient,
     const bool stochastic_rounding,
-    Tensor momentum1_dev, 
-    Tensor momentum1_uvm, 
-    Tensor momentum1_placements, 
-    Tensor momentum1_offsets, 
+    Tensor momentum1_dev,
+    Tensor momentum1_uvm,
+    Tensor momentum1_placements,
+    Tensor momentum1_offsets,
     double eps,
     double learning_rate,
     double weight_decay,
@@ -194,10 +194,18 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    Tensor? indice_weights, "
           "    Tensor? feature_requires_grad, "
           "    Tensor lxu_cache_locations, "
-          "    bool gradient_clipping, float max_gradient, "
+          "    bool gradient_clipping, "
+          "    float max_gradient, "
           "    bool stochastic_rounding, "
-          "    Tensor momentum1_dev, Tensor momentum1_uvm, Tensor momentum1_placements, Tensor momentum1_offsets, "
-          "    float eps = 0, float learning_rate = 0, float weight_decay = 0.0, int weight_decay_mode = 0.0, float max_norm = 0.0, "
+          "    Tensor momentum1_dev, "
+          "    Tensor momentum1_uvm, "
+          "    Tensor momentum1_placements, "
+          "    Tensor momentum1_offsets, "
+          "    float eps = 0, "
+          "    float learning_rate = 0, "
+          "    float weight_decay = 0.0, "
+          "    int weight_decay_mode = 0.0, "
+          "    float max_norm = 0.0, "
           "    int output_dtype=0, "
           "    Tensor? B_offsets=None, "
           "    Tensor? vbe_output_offsets_feature_rank=None, "
