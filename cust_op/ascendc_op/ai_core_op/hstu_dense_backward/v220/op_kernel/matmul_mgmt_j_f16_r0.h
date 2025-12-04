@@ -116,7 +116,7 @@ public:
             reinterpret_cast<__gm__ float*>(reinterpret_cast<__gm__ uint8_t*>(workspace) +
                                             aivNum * totalTempSpaceForOneVec + globalOffset * sizeof(float)),
             clearLen);
-        // InitGlobalMemory(thisBlockQGrad, clearLen, static_cast<float>(0));
+        InitGlobalMemory(thisBlockQGrad, clearLen, static_cast<float>(0));
         SyncAll();
     }
 
@@ -164,7 +164,7 @@ public:
         const int64_t acScoreTempOffset = matmulArgs.scoreMidPipeId * blockHeightQ * blockHeightK;
         qGradMatmul_.SetTail(matmulArgs.ActureQLen, headDim, matmulArgs.ActureKLen);
         qGradMatmul_.SetTensorA(scoreGradTemp_[acScoreTempOffset]);
-        qGradMatmul_.SetTensorB(k_[matmulArgs.QOrGOffset]);
+        qGradMatmul_.SetTensorB(k_[matmulArgs.KOrVOffset]);
         qGradMatmul_.template IterateAll<false>(qGradAccumTemp_[qGradOutoffset], isFirstBlock ? 0 : 1, false, true);
     }
 

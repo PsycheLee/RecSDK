@@ -349,7 +349,7 @@ public:
             .ActureQLen = computeTaskInfo_[curTaskId].rowLine,
             .ActureKLen = computeTaskInfo_[curTaskId].colLine,
         };
-        mm_mgmt_.DoQGradMatmul(matmulArgs, outOffset, isNew);
+        mm_mgmt_.DoQGradMatmul(matmulArgs, outOffset, false);
     }
 
     __aicore__ inline void DoJaggedKGradMatmul(int64_t taskId)
