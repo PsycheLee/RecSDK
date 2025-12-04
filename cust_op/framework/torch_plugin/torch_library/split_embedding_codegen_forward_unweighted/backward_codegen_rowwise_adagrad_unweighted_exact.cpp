@@ -82,8 +82,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     const std::optional<Tensor>& rows_per_table)
 {
     at::Tensor offset_per_key = compute_offset_per_key(offsets, weights_offsets, D_offsets);
-
-    // 直接调用前向函数
+    
     auto output = split_embedding_codegen_forward_unweighted_npu(
         dev_weights,
         uvm_weights,
@@ -147,11 +146,10 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
         at::empty({0}, dev_weights.options().dtype(at::kInt)));
     // unpacking from aux_bool
     check_param_len(aux_bool.size(), AUX_BOOL_SIZE, "aux_bool");
-    bool is_experimental_tbe = aux_bool[IS_EXPERIMENTAL_TBE_INDEX];  // there is a diff with original cuda
+    bool is_experimental_tbe = aux_bool[IS_EXPERIMENTAL_TBE_INDEX];
 
     at::Tensor offset_per_key = compute_offset_per_key(offsets, weights_offsets, D_offsets);
 
-    // 直接调用前向函数
     auto output = split_embedding_codegen_forward_unweighted_npu(
         dev_weights,
         uvm_weights,
