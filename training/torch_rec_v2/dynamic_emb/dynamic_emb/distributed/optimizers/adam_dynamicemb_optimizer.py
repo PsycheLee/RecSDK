@@ -17,8 +17,10 @@
 # ==============================================================================
 
 from typing import Any, Dict, Tuple, Optional
+
 import torch
-from dynamic_emb.distributes.optimizers.base_dynamicemb_optimizer import (
+
+from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     BaseDynamicEmbeddingOptimizerV2,
     OptimizerArgs,
     get_required_arg,

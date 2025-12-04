@@ -313,7 +313,6 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                     unique_num, dtype=torch.int64, device=indices.device
                 )
 
-                # TODO: check non_blocking=True is valid for device tensor to device tensor
                 for i in range(table_num):
                     start_pos = h_unique_offsets[i].item()
                     end_pos = h_unique_offsets[i + 1].item()

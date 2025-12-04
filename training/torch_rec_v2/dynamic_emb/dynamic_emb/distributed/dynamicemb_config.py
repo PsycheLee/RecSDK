@@ -29,7 +29,7 @@ from dynamic_emb import (
     DynamicEmbTable,
     DynamicEmbDataType,
 )
-from dynamic_emb.distributes.types import Storage
+from dynamic_emb.distributed.types import Storage
 
 
 DynamicEmbKernel = "DynamicEmb"
@@ -44,7 +44,7 @@ def get_optimizer_state_dim(optimizer_type, dim, dtype):
     if optimizer_type == OptimizerType.Adam:
         return dim * 2
     else:
-        return 0
+        raise ValueError(f"Unsupported OptimizerType: {optimizer_type}")
 
 class DynamicEmbPoolingMode(enum.IntEnum):
     SUM = 0

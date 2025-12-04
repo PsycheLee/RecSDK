@@ -48,13 +48,6 @@ class GroupedEmbeddingsLookup(_GroupedEmbeddingsLookup):
             fallback to base class
             """
             return super()._create_embedding_kernel(config=config, pg=pg, device=device)
-        else:
-            self._need_prefetch = True
-            return BatchedDynamicEmbedding(
-                config=config,
-                pg=pg,
-                device=device,
-            )
 
 class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
     """

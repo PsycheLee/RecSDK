@@ -44,12 +44,11 @@ def string_to_opt_type(optimizer_str: str) -> EmbOptimType:
         raise ValueError(f"'{optimizer_str}' is not a valid EmbOptimType.")
 
 def convert_optimizer_type(optimizer: EmbOptimType) -> OptimizerType:
-    if optimizer == EmbOptimType.ADAM:
-        return OptimizerType.Adam
-    else:
+    if optimizer != EmbOptimType.ADAM:
         raise ValueError(
             f"Not supported optimizer type ,optimizer type = {optimizer} {type(optimizer)} {optimizer.value}."
         )
+    return OptimizerType.Adam
 
 @dataclass
 class OptimizerArgs:
@@ -116,7 +115,7 @@ class BaseDynamicEmbeddingOptimizerV2(abc.ABC):
         Get the state dim.
         """
 
-    def set_learning_rate(self, new_lr) -> None:
+    def set_learning_rate(self, new_lr: float) -> None:
         self._opt_args.learning_rate = new_lr
         return
 
