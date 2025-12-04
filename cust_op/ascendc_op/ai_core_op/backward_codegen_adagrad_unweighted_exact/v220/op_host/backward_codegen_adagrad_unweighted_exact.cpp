@@ -62,10 +62,12 @@ constexpr int UNIQUE_ADAGRAD = 4;
 constexpr int NORMAL_ADAM = 2;
 constexpr int UNIQUE_ADAM = 5;
 constexpr int NORMAL_SGD = 3;
+constexpr int ROWWISE_ADAGRAD = 6;  // 添加Rowwise Adagrad Tiling Key
 // optimize type
 constexpr int ADAGRAD = 1;
 constexpr int ADAM = 2;
 constexpr int SGD = 3;
+constexpr int ROWWISE_ADAGRAD_OPT = 6;  // 添加Rowwise Adagrad优化器类型
 
 static ge::graphStatus UniqueTilingFunc(gert::TilingContext* context,
                                         BackwardCodegenAdagradUnweightedExactTilingData& tilingData)
@@ -132,6 +134,8 @@ static ge::graphStatus NormalTilingKey(gert::TilingContext* context, const int &
         context->SetTilingKey(NORMAL_ADAGRAD);
     } else if (optimType == SGD) {
         context->SetTilingKey(NORMAL_SGD);
+    } else if (optimType == ROWWISE_ADAGRAD_OPT) {
+        context->SetTilingKey(ROWWISE_ADAGRAD);
     }
     return ge::GRAPH_SUCCESS;
 }
