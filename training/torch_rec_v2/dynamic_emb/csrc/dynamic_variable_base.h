@@ -48,8 +48,8 @@ public:
   virtual DataType get_value_type() = 0;
   virtual EvictStrategy get_evict_strategy() const = 0;
   virtual const InitializerArgs &get_initializer_args() const = 0;
-  virtual const int optstate_dim() const = 0;
-  virtual const int get_emb_cols() const = 0;
+  virtual int optstate_dim() const = 0;
+  virtual int get_emb_cols() const = 0;
   virtual void export_batch(const size_t n, const size_t offset, const torch::Tensor d_counter,
                             const torch::Tensor keys, const torch::Tensor values,
                             const c10::optional<torch::Tensor>& score = c10::nullopt) const = 0;

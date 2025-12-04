@@ -91,10 +91,10 @@ int HKVVariable<KeyType, ValueType, Strategy>::get_emb_cols() const
 template <typename KeyType, typename ValueType, EvictStrategy Strategy>
 void HKVVariable<KeyType, ValueType, Strategy>::export_batch(
     const size_t n, const size_t offset, const torch::Tensor d_counter, const torch::Tensor keys,
-    const torch::Tensor values, const c10::optional<torch::Tensor>& score = c10::nullopt) const
+    const torch::Tensor values, const c10::optional<torch::Tensor>& score) const
 {
     // select score data pointer:
-    // torch::Tensor scores_ = score.has_value() ? score.value().data_ptr() : nullptr;
+    // void *scores_ = score.has_value() ? score.value().data_ptr() : nullptr;
     // Mock implementation:
     // hkv_table_.export_batch(n, offset, d_counter.data_ptr(), keys.data_ptr(), values.data_ptr(), scores.data_ptr());
     std::cout << "Mock export_batch called with n=" << n << ", offset=" << offset << std::endl;
@@ -121,11 +121,11 @@ void HKVVariable<KeyType, ValueType, Strategy>::count_matched(const uint64_t thr
 template <typename KeyType, typename ValueType, EvictStrategy Strategy>
 void HKVVariable<KeyType, ValueType, Strategy>::load(const size_t n, const torch::Tensor keys,
                                                      const torch::Tensor values,
-                                                     const c10::optional<torch::Tensor>& score = c10::nullopt,
+                                                     const c10::optional<torch::Tensor>& score,
                                                      bool unique_key, bool ignore_evict_strategy)
 {
     // select score data pointer:
-    // torch::Tensor scores_ = score.has_value() ? score.value().data_ptr() : nullptr;
+    // void *scores_ = score.has_value() ? score.value().data_ptr() : nullptr;
     // Mock implementation:
     // hkv_table_.load(n, keys.data_ptr(), values.data_ptr(), scores_, ignore_evict_strategy);
     std::cout << "Mock load called with n=" << n << std::endl;
@@ -134,11 +134,11 @@ void HKVVariable<KeyType, ValueType, Strategy>::load(const size_t n, const torch
 template <typename KeyType, typename ValueType, EvictStrategy Strategy>
 void HKVVariable<KeyType, ValueType, Strategy>::update(const size_t n, const torch::Tensor keys,
                                                        const torch::Tensor values,
-                                                       const c10::optional<torch::Tensor>& score = c10::nullopt,
+                                                       const c10::optional<torch::Tensor>& score,
                                                        bool unique_key, bool ignore_evict_strategy)
 {
     // select score data pointer:
-    // torch::Tensor scores_ = score.has_value() ? score.value().data_ptr() : nullptr;
+    // void *scores_ = score.has_value() ? score.value().data_ptr() : nullptr;
     // Mock implementation:
     // hkv_table_.update(n, keys.data_ptr(), values.data_ptr(), scores_, unique_key, ignore_evict_strategy);
     std::cout << "Mock update called with n=" << n << std::endl;

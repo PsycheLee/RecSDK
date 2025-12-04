@@ -47,9 +47,9 @@ public:
 
     const InitializerArgs& get_initializer_args() const override;
 
-    const int optstate_dim() const override;
+    int optstate_dim() const override;
 
-    const int get_emb_cols() const override;
+    int get_emb_cols() const override;
 
     void export_batch(const size_t n, const size_t offset, const torch::Tensor d_counter, const torch::Tensor keys,
                       const torch::Tensor values,
