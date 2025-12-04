@@ -21,7 +21,6 @@ See the License for the specific language governing permissions and
 
 #include "hstu_dense_backward_jagged_kernel.h"
 #include "hstu_dense_backward_kernel.h"
-#include "test_matmul.h" 
 
 extern "C" __global__ __aicore__ void hstu_dense_backward(GM_ADDR grad, GM_ADDR q, GM_ADDR k, GM_ADDR v, GM_ADDR mask,
                                                           GM_ADDR attnBias, GM_ADDR seqOffset, GM_ADDR numContext,
@@ -54,7 +53,7 @@ extern "C" __global__ __aicore__ void hstu_dense_backward(GM_ADDR grad, GM_ADDR 
         HstuDenseBackward::HstuDenseBackwardKernel<half> kernel;
         kernel.Compute(args);
     } else if (TILING_KEY_IS(6)) {
-        HstuDenseBackward::HstuJaggedF16R0Kernel<half, int64_t,256, 256, 4, 128> kernel;
+        HstuDenseBackward::HstuJaggedF16R0Kernel<bfloat16_t, int64_t,256, 256, 4, 128> kernel;
         kernel.Compute(args);
     }
 }

@@ -302,7 +302,8 @@ public:
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         int64_t midResultIdx = taskId % MID_USE_TIMES;
         MatmulArgs matmulArgs = {
-            .accumPipeId = midResultIdx,
+            .scoreMidPipeId = midResultIdx,
+            .accumPipeId = -1,
             .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
             .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
             .ActureQLen = computeTaskInfo_[curTaskId].rowLine,
@@ -318,7 +319,8 @@ public:
         int64_t outOffset = midResultIdx * blockHeightQ * blockHeightQ;
 
         MatmulArgs matmulArgs = {
-            .accumPipeId = midResultIdx,
+            .scoreMidPipeId = midResultIdx,
+            .accumPipeId = -1,
             .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
             .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
             .ActureQLen = computeTaskInfo_[curTaskId].rowLine,
@@ -331,16 +333,16 @@ public:
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         int64_t midAccumIdx = computeTaskInfo_[curTaskId].accumId % MID_USE_TIMES;
-        int64_t qGradRightOffset = computeTaskInfo_[curTaskId].qGradRightOffset;
+        int64_t scoreMidPipeId = computeTaskInfo_[curTaskId].taskId % MID_USE_TIMES;
 
         int64_t outOffset = seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].batchId) * headNum * headDim +
                     computeTaskInfo_[curTaskId].headId * computeTaskInfo_[curTaskId].curSeqLen * headDim +
                     computeTaskInfo_[curTaskId].rowId * blockHeightQ * headDim;
-        qGradRightOffset = computeTaskInfo_[curTaskId].qGradRightOffset;
 
         bool isNew = computeTaskInfo_[curTaskId].colId == 0;
 
         MatmulArgs matmulArgs = {
+            .scoreMidPipeId = scoreMidPipeId,
             .accumPipeId = midAccumIdx,
             .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
             .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
@@ -354,6 +356,7 @@ public:
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         int64_t midAccumIdx = computeTaskInfo_[curTaskId].accumId % MID_USE_TIMES;
+        int64_t scoreMidPipeId = computeTaskInfo_[curTaskId].taskId % MID_USE_TIMES;
         int64_t outOffset = midAccumIdx * blockHeightQ * headDim;
 
         bool isNew = false;
@@ -361,6 +364,7 @@ public:
         isNew = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
 
         MatmulArgs matmulArgs = {
+            .scoreMidPipeId = scoreMidPipeId,
             .accumPipeId = midAccumIdx,
             .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
             .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
@@ -375,6 +379,7 @@ public:
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         int64_t midResultIdx = taskId % MID_USE_TIMES;
         int64_t midAccumIdx = computeTaskInfo_[curTaskId].accumId % MID_USE_TIMES;
+        int64_t scoreMidPipeId = computeTaskInfo_[curTaskId].taskId % MID_USE_TIMES;
 
         int64_t scoreTempOffset = midResultIdx * blockHeightQ * blockHeightQ;
         int64_t outOffset = midAccumIdx * blockHeightQ * headDim;
@@ -384,6 +389,7 @@ public:
         isNew = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
 
         MatmulArgs matmulArgs = {
+            .scoreMidPipeId = scoreMidPipeId,
             .accumPipeId = midAccumIdx,
             .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
             .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,

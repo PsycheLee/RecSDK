@@ -21,6 +21,7 @@ See the License for the specific language governing permissions and
 #include "matmul_j_f16_r0_const.h"
 
 struct MatmulArgs {
+    const int64_t scoreMidPipeId;
     const int64_t accumPipeId;
     const int64_t QOrGOffset; // Q和G的位置是一样的，所以可以复用
     const int64_t KOrVOffset; // K和V的位置是一样的，所以可以复用
@@ -122,7 +123,7 @@ public:
 
     __aicore__ inline void DoQkMatmul(const MatmulArgs& matmulArgs)
     {
-        const int64_t actureOutOffset = matmulArgs.accumPipeId * blockHeightQ * blockHeightK;
+        const int64_t actureOutOffset = matmulArgs.scoreMidPipeId * blockHeightQ * blockHeightK;
         qkOrGvMatmul_.SetTail(matmulArgs.ActureQLen, matmulArgs.ActureKLen, headDim);
         qkOrGvMatmul_.SetTensorA(q_[matmulArgs.QOrGOffset]);
         qkOrGvMatmul_.SetTensorB(k_[matmulArgs.KOrVOffset], true);
@@ -131,7 +132,7 @@ public:
 
     __aicore__ inline void DoGvMatmul(const MatmulArgs& matmulArgs)
     {
-        const int64_t actureOutOffset = matmulArgs.accumPipeId * blockHeightQ * blockHeightK;
+        const int64_t actureOutOffset = matmulArgs.scoreMidPipeId * blockHeightQ * blockHeightK;
         qkOrGvMatmul_.SetTail(matmulArgs.ActureQLen, matmulArgs.ActureKLen, headDim);
         qkOrGvMatmul_.SetTensorA(grad_[matmulArgs.QOrGOffset]);   
         qkOrGvMatmul_.SetTensorB(v_[matmulArgs.KOrVOffset], true);
@@ -140,7 +141,7 @@ public:
 
     __aicore__ inline void DoKGradMatmul(const MatmulArgs& matmulArgs, bool isFirstBlock)
     {
-        const int64_t acScoreTempOffset = matmulArgs.accumPipeId * blockHeightQ * blockHeightK;
+        const int64_t acScoreTempOffset = matmulArgs.scoreMidPipeId * blockHeightQ * blockHeightK;
         const int64_t kOutOffset = matmulArgs.accumPipeId  * blockHeightK * headDim;
         kGradMatmul_.SetTail(matmulArgs.ActureKLen, headDim, matmulArgs.ActureQLen);
         kGradMatmul_.SetTensorA(scoreGradTemp_[acScoreTempOffset], true);
@@ -150,7 +151,7 @@ public:
 
     __aicore__ inline void DoVGradMatmul(const MatmulArgs& matmulArgs, bool isFirstBlock)
     {
-        const int64_t acScoreTempOffset = matmulArgs.accumPipeId * blockHeightQ * blockHeightK;
+        const int64_t acScoreTempOffset = matmulArgs.scoreMidPipeId * blockHeightQ * blockHeightK;
         const int64_t vOutOffset = matmulArgs.accumPipeId  * blockHeightK * headDim;
         vGradMatmul_.SetTail(matmulArgs.ActureKLen, headDim, matmulArgs.ActureQLen);
         vGradMatmul_.SetTensorA(scoreTemp_[acScoreTempOffset], true);
@@ -160,8 +161,7 @@ public:
 
     __aicore__ inline void DoQGradMatmul(const MatmulArgs& matmulArgs, int64_t qGradOutoffset, bool isFirstBlock)
     {
-        const int64_t acScoreTempOffset = matmulArgs.accumPipeId * blockHeightQ * blockHeightK;
-        const int64_t qOutOffset = matmulArgs.accumPipeId  * blockHeightQ * headDim;
+        const int64_t acScoreTempOffset = matmulArgs.scoreMidPipeId * blockHeightQ * blockHeightK;
         qGradMatmul_.SetTail(matmulArgs.ActureQLen, headDim, matmulArgs.ActureKLen);
         qGradMatmul_.SetTensorA(scoreGradTemp_[acScoreTempOffset]);
         qGradMatmul_.SetTensorB(k_[matmulArgs.QOrGOffset]);

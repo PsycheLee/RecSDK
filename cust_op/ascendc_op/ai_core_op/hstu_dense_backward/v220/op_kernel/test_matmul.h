@@ -203,8 +203,8 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), mgmt.qkOrGvMatmul_, 
     (TCubeTiling*)nullptr, mgmt.vGradMatmul_, (TCubeTiling*)nullptr, mgmt.qGradMatmul_, (TCubeTiling*)nullptr, mgmt.kGradMatmul_, (TCubeTiling*)nullptr);
 
-    MatmulArgs matmulArgs = {0, 0, 0, seqLen, seqLen};
-    MatmulArgs matmulArgs1 = {1, headDim, headDim, seqLen, seqLen};
+    MatmulArgs matmulArgs = {0,0, 0, 0, seqLen, seqLen};
+    MatmulArgs matmulArgs1 = {1,1, headDim, headDim, seqLen, seqLen};
     mgmt.DoQkMatmul(matmulArgs);
     mgmt.DoGvMatmul(matmulArgs);
     mgmt.DoQkMatmul(matmulArgs1);
