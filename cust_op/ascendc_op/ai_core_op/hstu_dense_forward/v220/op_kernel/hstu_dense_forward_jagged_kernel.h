@@ -147,10 +147,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     }
 
     this->DoSvMatmulImpl(computeTaskInfo[taskId].vOffset, taskId, computeTaskInfo[taskId].transTaskId, isAtomic,
-                         computeTaskInfo[
-                            
-                            
-                            taskId].computeASeqLen,
+                         computeTaskInfo[taskId].computeASeqLen,
                          this->headDimV, computeTaskInfo[taskId].computeBSeqLen);
 }
 
