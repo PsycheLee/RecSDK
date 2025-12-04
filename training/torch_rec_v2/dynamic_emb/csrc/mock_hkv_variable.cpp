@@ -94,7 +94,12 @@ void HKVVariable<KeyType, ValueType, Strategy>::export_batch(
     const torch::Tensor values, const c10::optional<torch::Tensor>& score) const
 {
     // select score data pointer:
-    // void *scores_ = score.has_value() ? score.value().data_ptr() : nullptr;
+    void *scores_ = score.has_value() ? score.value().data_ptr() : nullptr;
+    if (scores_ != nullptr) {
+        std::cout << "Score tensor is provided." << std::endl;
+    } else {
+        std::cout << "Score tensor is not provided." << std::endl;
+    }
     // Mock implementation:
     // hkv_table_.export_batch(n, offset, d_counter.data_ptr(), keys.data_ptr(), values.data_ptr(), scores.data_ptr());
     std::cout << "Mock export_batch called with n=" << n << ", offset=" << offset << std::endl;
@@ -125,7 +130,12 @@ void HKVVariable<KeyType, ValueType, Strategy>::load(const size_t n, const torch
                                                      bool unique_key, bool ignore_evict_strategy)
 {
     // select score data pointer:
-    // void *scores_ = score.has_value() ? score.value().data_ptr() : nullptr;
+    void *scores_ = score.has_value() ? score.value().data_ptr() : nullptr;
+    if (scores_ != nullptr) {
+        std::cout << "Score tensor is provided." << std::endl;
+    } else {
+        std::cout << "Score tensor is not provided." << std::endl;
+    }
     // Mock implementation:
     // hkv_table_.load(n, keys.data_ptr(), values.data_ptr(), scores_, ignore_evict_strategy);
     std::cout << "Mock load called with n=" << n << std::endl;
@@ -138,7 +148,12 @@ void HKVVariable<KeyType, ValueType, Strategy>::update(const size_t n, const tor
                                                        bool unique_key, bool ignore_evict_strategy)
 {
     // select score data pointer:
-    // void *scores_ = score.has_value() ? score.value().data_ptr() : nullptr;
+    void *scores_ = score.has_value() ? score.value().data_ptr() : nullptr;
+    if (scores_ != nullptr) {
+        std::cout << "Score tensor is provided." << std::endl;
+    } else {
+        std::cout << "Score tensor is not provided." << std::endl;
+    }
     // Mock implementation:
     // hkv_table_.update(n, keys.data_ptr(), values.data_ptr(), scores_, unique_key, ignore_evict_strategy);
     std::cout << "Mock update called with n=" << n << std::endl;
