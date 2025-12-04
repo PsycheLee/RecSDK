@@ -142,13 +142,13 @@ public:
             uint32_t innerSeqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
             if (signSBlk && totalTaskNum + innerSeqTaskNum * headNum >= result[0]) {
                 LocateQKseqId(result[2], result[0], isDeltaQK, seqLenQ, seqLenK,
-                        numBlkQ, numBlkK, numCtx, numTg, totalTaskNum, innerSeqTaskNum);
+                    numBlkQ, numBlkK, numCtx, numTg, totalTaskNum, innerSeqTaskNum);
                 result[2] += totalTaskBlock;
                 signSBlk = false;
             }
             if (totalTaskNum + innerSeqTaskNum * headNum >= result[1]) {
                 LocateQKseqId(result[3], result[1], isDeltaQK, seqLenQ, seqLenK,
-                        numBlkQ, numBlkK, numCtx, numTg, totalTaskNum, innerSeqTaskNum);
+                    numBlkQ, numBlkK, numCtx, numTg, totalTaskNum, innerSeqTaskNum);
                 result[3] += totalTaskBlock;
                 break;
             }
@@ -187,7 +187,8 @@ private:
             if (seqTaskNum < CeilDiv(seqLenQ - numTg, blockLen)) {
                 return 0;
             }
-            seqTaskNum -= CeilDiv(seqLenQ - numTg, blockLen) - 1;// -1避免重复计算
+            // -1避免重复计算
+            seqTaskNum -= CeilDiv(seqLenQ - numTg, blockLen) - 1;
         }
         for (int64_t numBlkidx = 1; numBlkidx < numBlkQ;numBlkidx++) {
             if (seqTaskNum < numBlkidx * (1 + numBlkidx) / 2) {
@@ -220,10 +221,11 @@ private:
 
     __aicore__ inline void LocateQKseqId(int32_t &QseqId, int32_t &KseqId, bool isDeltaQK, int64_t seqLenQ,
         int64_t seqLenK, int64_t numBlkQ, int64_t numBlkK, int64_t numCtx,
-        int64_t numTg, uint32_t totalTaskNum, uint32_t innerSeqTaskNum) {
+        int64_t numTg, uint32_t totalTaskNum, uint32_t innerSeqTaskNum) 
+    {
         QseqId = ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ,
-                    numBlkK, numCtx, numTg, (KseqId - totalTaskNum) % innerSeqTaskNum) +
-                    (KseqId - totalTaskNum) / innerSeqTaskNum * numBlkQ;
+            numBlkK, numCtx, numTg, (KseqId - totalTaskNum) % innerSeqTaskNum) +
+            (KseqId - totalTaskNum) / innerSeqTaskNum * numBlkQ;
         KseqId = (KseqId - totalTaskNum) % innerSeqTaskNum;
         if constexpr (maskType != CausalMaskT::MASK_TRIL) {
             KseqId %= numBlkK;
