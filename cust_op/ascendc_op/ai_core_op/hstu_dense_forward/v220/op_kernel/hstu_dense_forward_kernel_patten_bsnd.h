@@ -594,7 +594,7 @@ public:
         }
     }
 
-    // 创建matmul对象
+    // 创建matmul对象1
     matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQKTilingCfg, QK_MM_CB_T> qkMatmul;
     matmul::Matmul<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T, staticSVTilingCfg, SV_MM_CB_T> svMatmul;
     /*matmul::Matmul<matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
