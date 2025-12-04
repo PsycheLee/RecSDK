@@ -79,7 +79,8 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     const std::optional<at::Tensor>& unique_offsets,
     const std::optional<at::Tensor>& unique_inverse,
     const std::optional<at::Tensor>& table_grad_accumulate_offsets,
-    const std::optional<Tensor>& rows_per_table) {
+    const std::optional<Tensor>& rows_per_table)
+{
     // 计算每张表的indices个数
     int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
     at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
@@ -132,8 +133,8 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
     std::vector<double> optim_float,
     const c10::SymInt max_B = -1,
     const c10::SymInt max_B_feature_rank = -1,
-    const c10::SymInt vbe_output_size = -1
-) {
+    const c10::SymInt vbe_output_size = -1)
+{
     check_param_len(weights.size(), WEIGHTS_SIZE, "weights");
     auto& dev_weights = weights[DEV_WEIGHTS_INDEX];
     auto& uvm_weights = weights[UVM_WEIGHTS_INDEX];
@@ -150,7 +151,6 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
     // unpacking from aux_bool
     check_param_len(aux_bool.size(), AUX_BOOL_SIZE, "aux_bool");
     bool is_experimental_tbe = aux_bool[IS_EXPERIMENTAL_TBE_INDEX];  // there is a diff with original cuda
-
 
     // 计算每张表的indices个数
     int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
@@ -179,7 +179,6 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
         Tensor());
     return output;
 }
-
 };  // namespace fbgemm_npu_lookups
 
 // dispatch FBGEMM interface to NPU op
