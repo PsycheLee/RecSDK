@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -25,12 +25,7 @@ import torch.nn.functional as F
 import numpy as np
 
 from test_target_mask import ScoreShapeParam, compute_target_mask_each_block_concat
-
-torch.npu.config.allow_internal_format = False
-torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
-
-MAX_NUM_TARGET = 512
-device_id: int = 0
+from test_common_utils import allclose, MaskType, MAX_NUM_TARGET
 
 
 def cached_create_causal_mask(param: ScoreShapeParam) -> torch.Tensor:
@@ -81,7 +76,7 @@ def jagged_data_gen(
 
     bias = torch.empty(batch_size, num_heads, max_seq_len, max_seq_len, dtype=data_type).uniform_(-1, 1)
 
-    if mask_type == 0:
+    if mask_type == MaskType.TRIL:
         if num_context is None and num_target is None:
             mask = torch.tril(torch.ones(batch_size, num_heads, max_seq_len, max_seq_len))
         else:
@@ -99,17 +94,14 @@ def jagged_data_gen(
                 mask_tensor = cached_create_causal_mask(parm)
                 mask[sample_id, :, :seq_len, :seq_len] = mask_tensor
             mask = mask.to(data_type)
-    elif mask_type == 1:
+    elif mask_type == MaskType.TRIU:
         mask = torch.triu(torch.ones(batch_size, num_heads, max_seq_len, max_seq_len, dtype=data_type))
-    elif mask_type == 2:
+    elif mask_type == MaskType.NONE:
         mask = None
     else:
         mask = torch.empty(batch_size, num_heads, max_seq_len, max_seq_len, dtype=data_type).uniform_(-1, 1)
 
     return grad, q, k, v, bias, mask, max_seq_len, seq_offset
-
-
-torch.npu.set_device(device_id)
 
 
 class TestHstuJaggedDemo:
@@ -143,7 +135,7 @@ class TestHstuJaggedDemo:
             seq_lens[i] = seq_offset[i + 1] - seq_offset[i]
 
         for batch, seq_len in enumerate(seq_lens):
-            equal = torch.allclose(
+            equal = allclose(
                 bias_grad[batch, :, :seq_len, :seq_len],
                 bias_grad_golden[batch, :, :seq_len, :seq_len],
                 loss,
@@ -174,20 +166,20 @@ class TestHstuJaggedDemo:
         alpha,
     ):
         batch_size = len(seq_offset) - 1
-        grad_npu = grad.to(f"npu:{device_id}")
-        q_npu = q.to(f"npu:{device_id}")
-        k_npu = k.to(f"npu:{device_id}")
-        v_npu = v.to(f"npu:{device_id}")
-        seq_offset = torch.LongTensor(seq_offset).to(f"npu:{device_id}")
+        grad_npu = grad.to("npu")
+        q_npu = q.to("npu")
+        k_npu = k.to("npu")
+        v_npu = v.to("npu")
+        seq_offset = torch.LongTensor(seq_offset).to("npu")
         if (num_context is not None):
-            num_context = torch.LongTensor([num_context for _ in range(batch_size)]).to(f"npu:{device_id}")
+            num_context = torch.LongTensor([num_context for _ in range(batch_size)]).to("npu")
         if (num_target is not None):
-            num_target = torch.LongTensor([num_target for _ in range(batch_size)]).to(f"npu:{device_id}")
-        bias_npu = bias.to(f"npu:{device_id}")
+            num_target = torch.LongTensor([num_target for _ in range(batch_size)]).to("npu")
+        bias_npu = bias.to("npu")
 
         mask_npu = None
         if mask_type == 3:
-            mask_npu = mask.to(f"npu:{device_id}")
+            mask_npu = mask.to("npu")
 
         if enable_bias:
             q_grad, k_grad, v_grad, bias_grad = torch.ops.mxrec.hstu_jagged_backward(
@@ -253,11 +245,11 @@ class TestHstuJaggedDemo:
         for batch_id in range(batch_size):
             seq_lens[batch_id] = seq_offset[batch_id + 1] - seq_offset[batch_id]
 
-        grad_dens = self.jagged_to_dense(grad, seq_lens, max_seq_len, head_nums, head_dim).to(f"npu:{device_id}")
-        q_dens = self.jagged_to_dense(q, seq_lens, max_seq_len, head_nums, head_dim).to(f"npu:{device_id}")
-        k_dens = self.jagged_to_dense(k, seq_lens, max_seq_len, head_nums, head_dim).to(f"npu:{device_id}")
-        v_dens = self.jagged_to_dense(v, seq_lens, max_seq_len, head_nums, head_dim).to(f"npu:{device_id}")
-        actual_seq_lens = torch.from_numpy(seq_lens).reshape(batch_size, 1, 1, 1).to(f"npu:{device_id}")
+        grad_dens = self.jagged_to_dense(grad, seq_lens, max_seq_len, head_nums, head_dim).to("npu")
+        q_dens = self.jagged_to_dense(q, seq_lens, max_seq_len, head_nums, head_dim).to("npu")
+        k_dens = self.jagged_to_dense(k, seq_lens, max_seq_len, head_nums, head_dim).to("npu")
+        v_dens = self.jagged_to_dense(v, seq_lens, max_seq_len, head_nums, head_dim).to("npu")
+        actual_seq_lens = torch.from_numpy(seq_lens).reshape(batch_size, 1, 1, 1).to("npu")
         actual_seq_lens = torch.broadcast_to(actual_seq_lens, bias.shape)
 
         qk = torch.matmul(q_dens.permute(0, 2, 1, 3), k_dens.permute(0, 2, 3, 1))
@@ -268,11 +260,11 @@ class TestHstuJaggedDemo:
         bias = bias.float()
 
         if mask_type == 0 or mask_type == 3:
-            mask = mask.to(f"npu:{device_id}")
+            mask = mask.to("npu")
             mask = mask.float()
 
         if enable_bias:
-            bias = bias.to(f"npu:{device_id}")
+            bias = bias.to("npu")
             bias = bias.float()
             qkb = qk + bias
         else:
@@ -377,35 +369,38 @@ class TestHstuJaggedDemo:
         elif data_type == torch.bfloat16:
             loss = 1e-2
 
-        q_res = torch.allclose(q_grad, q_grad_golden, loss, loss)
-        k_res = torch.allclose(k_grad, k_grad_golden, loss, loss)
-        v_res = torch.allclose(v_grad, v_grad_golden, loss, loss)
+        q_res = allclose(q_grad, q_grad_golden, loss, loss)
+        k_res = allclose(k_grad, k_grad_golden, loss, loss)
+        v_res = allclose(v_grad, v_grad_golden, loss, loss)
         bias_res = not enable_bias or self.compare_jagged_bias(attn_bias_grad, attn_bias_grad_golden, seq_offset, loss)
 
         assert q_res and k_res and v_res and bias_res
 
-    @pytest.mark.parametrize("batch_size", [2, 4])
-    @pytest.mark.parametrize("max_seq_len", [256, 257, 1024, 1234])
-    @pytest.mark.parametrize("head_num", [2, 4])
-    @pytest.mark.parametrize("head_dim", [32, 128])
+    @pytest.mark.parametrize("batch_size", [1, 4])  # 范围: [1, 2048]
+    @pytest.mark.parametrize("head_num", [1, 16])  # 范围: [1, 16]
+    @pytest.mark.parametrize("head_dim", [16, 32])  # 范围: [16, 512]，必须是16的倍数
     @pytest.mark.parametrize("mask_type", [0, 2, 3])
     @pytest.mark.parametrize("silu_scale", [0.0, 1.0 / 256])
     @pytest.mark.parametrize("enable_bias", [True, False])
     @pytest.mark.parametrize("data_type", [torch.float16, torch.float32, torch.bfloat16])
-    @pytest.mark.parametrize("num_context", [None])
-    @pytest.mark.parametrize("num_target", [None])
-    @pytest.mark.parametrize("target_group_size", [None])
+    @pytest.mark.parametrize("max_seq_len,num_context,num_target,target_group_size", [
+        (1, None, None, None),
+        (257, 1, 1, 1),
+        (512, 128, 0, 1),
+        (1234, 0, 512, 3),
+        (1234, 128, 512, 3)
+    ])
     @pytest.mark.parametrize("alpha", [0.5])
     def test_hstu_dens_jagged(
         self,
         batch_size,
-        max_seq_len,
         head_num,
         head_dim,
         mask_type,
         silu_scale,
         enable_bias,
         data_type,
+        max_seq_len,
         num_context,
         num_target,
         target_group_size,

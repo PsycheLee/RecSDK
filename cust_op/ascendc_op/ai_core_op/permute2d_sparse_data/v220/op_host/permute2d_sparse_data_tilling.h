@@ -30,6 +30,9 @@ namespace optiling {
     TILING_DATA_FIELD_DEF(int64_t, valuesOutDim);
     TILING_DATA_FIELD_DEF(bool, enableWeights);
 
+    // 判断是否传入totalOffset, 传入totalOffset时，采用行内分核方案
+    TILING_DATA_FIELD_DEF(bool, enableTotalOffset);
+
     TILING_DATA_FIELD_DEF(int64_t, totalBatch);
     TILING_DATA_FIELD_DEF(int64_t, baseBatchLen);
     TILING_DATA_FIELD_DEF(int64_t, tailSplitIndex);

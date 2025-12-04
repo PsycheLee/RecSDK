@@ -49,6 +49,10 @@ dense_to_jagged
 hstu_dense_forward_fuxi
 hstu_dense_backward_fuxi
 disetangle_attention
+dense_embedding_codegen_lookup_function
+dense_embedding_codegen_lookup_function_grad
+hstu_dense_forward
+hstu_dense_backward
 "
 support_310p_list="gather_for_rank1
 hstu_dense_forward_fuxi
@@ -79,45 +83,41 @@ function compile_ops_v220() {
         cd "$ops_path"
         if [ -d "$dir" ]; then
             dir_name=$(basename "$dir")
-            # Skip dense_embedding_codegen_lookup_function and dense_embedding_codegen_lookup_function_grad
-            if [[ "$dir_name" == "dense_embedding_codegen_lookup_function" || 
-                "$dir_name" == "dense_embedding_codegen_lookup_function_grad" ]]; then
-                echo "Skipping $dir_name"
-                continue
-            fi
             if [[ "$dir_name" == "cmake" || "$dir_name" == "common" ]]; then
                 continue
             fi
             cur_ver_op_dir=${dir_name}/${BUILD_VER}
-            echo "Entering directory: $dir_name, DIR: $dir"
-            cd "$cur_ver_op_dir"
-            for item in $support_310p_list; do
-                if [ "$item" == "$dir_name" ]; then
-                    bash ./run.sh ai_core-Ascend310P3
-                    new_op_name=mxrec_opp_"${dir_name}_310p".run
-                    cd "$dir_name"
-                    cp ./build_out/custom_opp*.run  "${new_op_name}"
-                    mv "${new_op_name}" "${opp_output_path}"
-                fi
-            done
-            cd "$ops_path"
-            cd "$cur_ver_op_dir"
-            for item in $support_A3_list; do
-                if [ "$item" == "$dir_name" ]; then
-                    bash ./run.sh ai_core-Ascend910_93
-                    new_op_name=mxrec_opp_"${dir_name}_A3".run
-                    cd "$dir_name"
-                    cp ./build_out/custom_opp*.run  "${new_op_name}"
-                    mv "${new_op_name}" "${opp_output_path}"
-                fi
-            done
-            cd "$ops_path"
-            cd "$cur_ver_op_dir"
-            bash ./run.sh ai_core-Ascend910B1
-            new_op_name=mxrec_opp_"${dir_name}".run
-            cd "$dir_name"
-            cp ./build_out/custom_opp*.run  "${new_op_name}"
-            mv "${new_op_name}" "${opp_output_path}"
+            if [ -d "$cur_ver_op_dir" ]; then
+                echo "Entering directory: $dir_name, DIR: $dir"
+                cd "$cur_ver_op_dir"
+                for item in $support_310p_list; do
+                    if [ "$item" == "$dir_name" ]; then
+                        bash ./run.sh ai_core-Ascend310P3
+                        new_op_name=mxrec_opp_"${dir_name}_310p".run
+                        cd "$dir_name"
+                        cp ./build_out/custom_opp*.run  "${new_op_name}"
+                        mv "${new_op_name}" "${opp_output_path}"
+                    fi
+                done
+                cd "$ops_path"
+                cd "$cur_ver_op_dir"
+                for item in $support_A3_list; do
+                    if [ "$item" == "$dir_name" ]; then
+                        bash ./run.sh ai_core-Ascend910_93
+                        new_op_name=mxrec_opp_"${dir_name}_A3".run
+                        cd "$dir_name"
+                        cp ./build_out/custom_opp*.run  "${new_op_name}"
+                        mv "${new_op_name}" "${opp_output_path}"
+                    fi
+                done
+                cd "$ops_path"
+                cd "$cur_ver_op_dir"
+                bash ./run.sh ai_core-Ascend910B1
+                new_op_name=mxrec_opp_"${dir_name}".run
+                cd "$dir_name"
+                cp ./build_out/custom_opp*.run  "${new_op_name}"
+                mv "${new_op_name}" "${opp_output_path}"
+            fi
         fi
     done
 }

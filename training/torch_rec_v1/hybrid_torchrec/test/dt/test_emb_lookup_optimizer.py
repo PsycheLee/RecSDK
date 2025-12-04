@@ -237,7 +237,6 @@ class TestHybridOps(unittest.TestCase):
             max_B=4,
             output_size=6
         )
-
         # 测试vbe分支
         new_args = replace(self.args, vbe_metadata=vbe_metadata)
 
