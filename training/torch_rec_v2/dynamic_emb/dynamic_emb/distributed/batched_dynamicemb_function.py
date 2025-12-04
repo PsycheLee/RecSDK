@@ -52,11 +52,13 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
         *args,
     ):
         table_num = len(storages)
-        assert table_num != 0
+        if table_num == 0:
+            raise ValueError("table_num must be greater than 0")
         emb_dtype = storages[0].embedding_dtype()
         emb_dim = storages[0].embedding_dim()
         caching = caches[0] is not None
         indices_table_range = get_table_range(offsets, feature_offsets)
+        inverse = torch.tensor([], dtype=torch.int64, device=indices.device)
         if training or caching:
             (
                 unique_indices,
@@ -64,7 +66,6 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
                 unique_indices_table_range,
                 h_unique_indices_table_range,
             ) = segmented_unique(indices, indices_table_range, unique_op)
-            # TODO: only return device unique_indices_table_range
             # h_unique_indices_table_range = unique_indices_table_range.cpu()
         else:
             h_unique_indices_table_range = indices_table_range.cpu()
@@ -123,19 +124,12 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
         indices_table_range = ctx.indices_table_range
         h_indices_table_range = ctx.h_indices_table_range
         h_unique_indices_table_range = ctx.h_unique_indices_table_range
-        ctx.unique_indices_table_range
         caches = ctx.caches
         storages = ctx.storages
         optimizer = ctx.optimizer
         caching = caches[0] is not None
 
-        input_dist_dedup = ctx.input_dist_dedup
-        if input_dist_dedup:
-            unique_indices = ctx.unique_indices
-            unique_embs = ctx.unique_embs
-            ctx.inverse
-
-        unique_indices, unique_embs = reduce_grads(
+        unique_grads_indices, unique_grads = reduce_grads(
             indices, grads, indices_table_range, h_indices_table_range
         )
 
@@ -144,13 +138,13 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
         for i in range(table_num):
             begin = h_unique_indices_table_range[i]
             end = h_unique_indices_table_range[i + 1]
-            unique_indices_per_table = unique_indices[begin:end]
-            unique_embs_per_table = unique_embs[begin:end, :]
+            unique_grads_indices_per_table = unique_grads_indices[begin:end]
+            unique_grads_per_table = unique_grads[begin:end, :]
 
             KeyValueTableFunction.update(
                 storages[i],
-                unique_indices_per_table,
-                unique_embs_per_table,
+                unique_grads_indices_per_table,
+                unique_grads_per_table,
                 optimizer,
             )
         return (None,) * 13
