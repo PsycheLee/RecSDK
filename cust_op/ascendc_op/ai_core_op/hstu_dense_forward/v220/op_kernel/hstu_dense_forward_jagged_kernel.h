@@ -78,7 +78,7 @@ struct JaggedTaskArgs {
     int64_t oOffset = 0;         // 该基本块的attnOutput计算偏移
     int32_t deltaQK = 0;         // QK序列长度差
     int64_t pageNum = 0;          // 该基本块存在kvcache中的page个数
-    uint32_t needclear = 1;        // 该基本块的sv matmul是否需要清空流水对应空间
+    uint32_t needClear = 1;        // 该基本块的sv matmul是否需要清空流水对应空间
 };
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
@@ -142,7 +142,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     uint32_t taskId)
 {
     int isAtomic = 1;
-    if (computeTaskInfo[taskId].needclear) {
+    if (computeTaskInfo[taskId].needClear) {
         isAtomic = 0;
     }
 
@@ -270,7 +270,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
             }
 
             this->computeTaskInfo[nextTaskId] = this->computeTaskInfo[currentTaskId];
-            this->computeTaskInfo[nextTaskId].needclear = 0;
+            this->computeTaskInfo[nextTaskId].needClear = 0;
             maskTaskInfo[nextTaskId] = maskTaskInfo[currentTaskId];
             taskId++;
         }
@@ -437,7 +437,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                 computeTaskInfo[taskId].headId * this->headDimV;
         computeTaskInfo[taskId].computeASeqLen = computeASeqLen;
     }
-    computeTaskInfo[taskId].needclear = 1;
+    computeTaskInfo[taskId].needClear = 1;
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
