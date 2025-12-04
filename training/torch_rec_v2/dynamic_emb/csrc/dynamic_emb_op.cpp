@@ -25,6 +25,7 @@
 #include "aclrtlaunch_unique_op.h"
 #include "aclrtlaunch_get_table_range_op.h"
 #include "aclrtlaunch_gather_dim0.h"
+#include "aclrtlaunch_block_bucketsize_sparse_features.h"
 #include "dynamic_variable_base.h"
 #include "acl_singleton.h"
 #include "utils.h"
@@ -34,6 +35,7 @@ namespace dyn_emb {
 constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
 constexpr int32_t MAX_ELEMENTS_PER_THREAD = 4;
 constexpr int32_t SMALL_DATA_THRESHOLD = 44 * MAX_THREADS_PER_BLOCK;
+constexpr int32_t SMALL_DATA_THRESHOLD_32 = 24 * MAX_THREADS_PER_BLOCK;
 constexpr int32_t ELEMENTS_PER_BLOCK = MAX_THREADS_PER_BLOCK * MAX_ELEMENTS_PER_THREAD;
 constexpr float HASH_TABLE_FACTOR = 1.5f;
 constexpr int64_t MIN_HASH_TABLE_CAPACITY = 1;
@@ -76,6 +78,103 @@ torch::Tensor gather_embedding(const torch::Tensor& inputs, const torch::Tensor&
                                      indicesLength, outLength, totalBlocks, blocksPerCore, remainderBlocks, isInt32,
                                      isSmall);
     return output;
+}
+
+std::tuple<at::Tensor, at::Tensor, c10::optional<at::Tensor>, c10::optional<at::Tensor>, c10::optional<at::Tensor>>
+block_bucketsize_sparse_features_npu(const at::Tensor& lengths, const at::Tensor& indices, bool bucketizePos,
+                                     bool sequence, const at::Tensor& distTypePerFeature, const at::Tensor& blockSizes,
+                                     int32_t mySize, const c10::optional<at::Tensor>& weights)
+{
+    const at::OptionalDeviceGuard guard(device_of(lengths));
+    at::ScalarType targetIntDtype = indices.scalar_type();
+    auto lengthsContig = lengths.to(targetIntDtype).contiguous();
+    auto indicesContig = indices.to(targetIntDtype).contiguous();
+    auto blockSizesContig = blockSizes.to(targetIntDtype).contiguous();
+    auto distTypeContig = distTypePerFeature.to(targetIntDtype).contiguous();
+
+    int32_t lengthSize = lengths.size(0);
+    int32_t indicesSize = indices.size(0);
+    int32_t T = blockSizes.size(0);
+    int32_t B = lengthSize / T;
+    auto offsetsContig = at::cumsum(lengthsContig, 0).contiguous();
+    auto intOptions = at::TensorOptions().dtype(targetIntDtype).device(lengthsContig.device());
+    auto newLengths = at::zeros({lengthSize * mySize}, intOptions);
+    auto newIndices = at::empty({indicesSize}, intOptions);
+
+    // 权重
+    c10::optional<at::Tensor> newWeights = c10::nullopt;
+    at::Tensor weightsContig;
+    if (weights.has_value()) {
+        weightsContig = weights.value().contiguous();
+        newWeights = at::empty_like(weightsContig);
+    } else {
+        weightsContig = at::Tensor();
+    }
+
+    // 分桶位置
+    c10::optional<at::Tensor> newPos = c10::nullopt;
+    at::Tensor newPosTensor;
+    if (bucketizePos) {
+        newPos = at::empty({indicesSize}, intOptions);
+        newPosTensor = newPos.value();
+    } else {
+        newPosTensor = at::Tensor();
+    }
+
+    // 反桶化
+    c10::optional<at::Tensor> unbucketizePermute = c10::nullopt;
+    at::Tensor unbucketizePermuteTensor;
+    if (sequence) {
+        unbucketizePermute = at::empty({indicesSize}, intOptions);
+        unbucketizePermuteTensor = unbucketizePermute.value();
+    } else {
+        unbucketizePermuteTensor = at::Tensor();
+    }
+
+    // 分配工作空间（current_offsets）
+    bool isInt32 = (targetIntDtype == torch::kInt32);
+    size_t elemSize = isInt32 ? sizeof(int32_t) : sizeof(int64_t);
+    size_t currentOffsetsSize = lengthSize * mySize * elemSize;
+    size_t alignedWorkSpaceSize = ((currentOffsetsSize + CACHE_ALIGN - 1) / CACHE_ALIGN) * CACHE_ALIGN;
+
+    // blocksum的累加和的空间
+    size_t newLengthsTotalSize = lengthSize * mySize;
+    bool isSmall = (newLengthsTotalSize <= (isInt32 ? SMALL_DATA_THRESHOLD_32 : SMALL_DATA_THRESHOLD));
+    size_t elementsPerBlock4NewLength = isSmall ? MAX_THREADS_PER_BLOCK : ELEMENTS_PER_BLOCK;
+    size_t totalBlocksForCusum = (newLengthsTotalSize + elementsPerBlock4NewLength - 1) / elementsPerBlock4NewLength;
+    int32_t stride = CACHE_ALIGN / (isInt32 ? sizeof(int32_t) : sizeof(int64_t));
+    size_t blockSumsSize = totalBlocksForCusum * stride * elemSize;
+    alignedWorkSpaceSize += ((blockSumsSize + CACHE_ALIGN - 1) / CACHE_ALIGN) * CACHE_ALIGN;
+    at::Tensor workspace =
+        at::empty({static_cast<int64_t>(alignedWorkSpaceSize)}, lengthsContig.options().dtype(torch::kUInt8));
+    void* currentOffsetsPtr = workspace.data_ptr<uint8_t>();
+
+    // 计算核心数
+    int32_t maxCores = AclSingleton::GetInstance().GetMaxCores();
+    size_t coreNum = std::min(totalBlocksForCusum, static_cast<size_t>(maxCores));
+    coreNum = std::max(coreNum, static_cast<size_t>(MIN_CORE_NUM));
+
+    void* lengthsPtr = lengthsContig.data_ptr();
+    void* indicesPtr = indicesContig.data_ptr();
+    void* weightsPtr = weightsContig.defined() ? weightsContig.data_ptr() : nullptr;
+    void* offsetsPtr = offsetsContig.data_ptr();
+    void* distTypePtr = distTypeContig.data_ptr();
+    void* blockSizesPtr = blockSizesContig.data_ptr();
+    void* newlengthsPtr = newLengths.data_ptr();
+    void* newIndicesPtr = newIndices.data_ptr();
+    void* newweightsPtr = newWeights.has_value() ? newWeights.value().data_ptr() : nullptr;
+    void* newPosPtr = newPosTensor.defined() ? newPosTensor.data_ptr() : nullptr;
+    void* unbucketizePermutePtr = unbucketizePermuteTensor.defined() ? unbucketizePermuteTensor.data_ptr() : nullptr;
+
+    aclrtStream stream = c10_npu::getCurrentNPUStream().stream(true);
+    ACLRT_LAUNCH_KERNEL(block_bucketsize_sparse_features)
+    (coreNum, stream, lengthsPtr, indicesPtr, weightsPtr, offsetsPtr, distTypePtr, blockSizesPtr, newlengthsPtr,
+     newIndicesPtr, newweightsPtr, newPosPtr, unbucketizePermutePtr, currentOffsetsPtr,
+     static_cast<int32_t>(lengthSize), static_cast<int32_t>(indicesSize), static_cast<int32_t>(mySize),
+     static_cast<int32_t>(B), static_cast<int32_t>(isInt32), static_cast<int32_t>(weights.has_value()),
+     static_cast<int32_t>(sequence), static_cast<int32_t>(bucketizePos));
+
+    return std::make_tuple(newLengths, newIndices, newWeights, newPos, unbucketizePermute);
 }
 
 std::tuple<at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const at::Tensor& key)
@@ -249,6 +348,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_n
 
     return std::make_tuple(uniqueKeys, inverseIdx, dUniqueIndicesTableRange, hUniqueIndicesTableRange);
 }
+
 // PYTHON WARP
 void bind_dyn_emb_op(py::module& m)
 {
@@ -348,5 +448,10 @@ void bind_dyn_emb_op(py::module& m)
           py::arg("local_batch_size"));
 
     m.def("gather_embedding", &gather_embedding, "gather_embedding", py::arg("inputs"), py::arg("indices"));
+
+    m.def("block_bucketsize_sparse_features", &block_bucketsize_sparse_features_npu,
+          "NPU-accelerated bucketize operation for sparse features", py::arg("lengths"), py::arg("indices"),
+          py::arg("bucketizePos"), py::arg("sequence"), py::arg("distTypePerFeature"), py::arg("blockSizes"),
+          py::arg("mySize"), py::arg("weights") = c10::nullopt);
 }
 }  // namespace dyn_emb
