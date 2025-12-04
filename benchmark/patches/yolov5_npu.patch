@@ -1,5 +1,5 @@
 diff --git a/detect.py b/detect.py
-index 535e196f..c5d897e0 100644
+index 535e196f..7f0c1f01 100644
 --- a/detect.py
 +++ b/detect.py
 @@ -33,10 +33,16 @@ import csv
@@ -66,7 +66,7 @@ index 535e196f..c5d897e0 100644
              im = im.half() if model.fp16 else im.float()  # uint8 to fp16/32
              im /= 255  # 0 - 255 to 0.0 - 1.0
              if len(im.shape) == 3:
-@@ -191,6 +201,19 @@ def run(
+@@ -191,6 +201,17 @@ def run(
              if model.xml and im.shape[0] > 1:
                  ims = torch.chunk(im, im.shape[0], 0)
  
@@ -81,12 +81,10 @@ index 535e196f..c5d897e0 100644
 +                continue
 +            im_batch = torch.cat(batch_im, 0).contiguous()
 +            batch_im, batch_path, batch_im0s, batch_vid_caps, batch_s = [], [], [], [], []
-+            PROFILING_RAN = False
-+            E2E_RAN = False
          # Inference
          with dt[1]:
              visualize = increment_path(save_dir / Path(path).stem, mkdir=True) if visualize else False
-@@ -203,121 +226,94 @@ def run(
+@@ -203,121 +224,94 @@ def run(
                          pred = torch.cat((pred, model(image, augment=augment, visualize=visualize).unsqueeze(0)), dim=0)
                  pred = [pred, None]
              else:
@@ -296,7 +294,7 @@ index 535e196f..c5d897e0 100644
  
  
  def parse_opt():
-@@ -365,6 +361,7 @@ def parse_opt():
+@@ -365,6 +359,7 @@ def parse_opt():
          ```
      """
      parser = argparse.ArgumentParser()
@@ -304,7 +302,7 @@ index 535e196f..c5d897e0 100644
      parser.add_argument("--weights", nargs="+", type=str, default=ROOT / "yolov5s.pt", help="model path or triton URL")
      parser.add_argument("--source", type=str, default=ROOT / "data/images", help="file/dir/URL/glob/screen/0(webcam)")
      parser.add_argument("--data", type=str, default=ROOT / "data/coco128.yaml", help="(optional) dataset.yaml path")
-@@ -372,7 +369,7 @@ def parse_opt():
+@@ -372,7 +367,7 @@ def parse_opt():
      parser.add_argument("--conf-thres", type=float, default=0.25, help="confidence threshold")
      parser.add_argument("--iou-thres", type=float, default=0.45, help="NMS IoU threshold")
      parser.add_argument("--max-det", type=int, default=1000, help="maximum detections per image")
