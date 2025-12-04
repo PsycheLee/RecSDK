@@ -142,10 +142,12 @@ public:
             uint32_t innerSeqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
             if (totalTaskNum + innerSeqTaskNum * headNum >= result[0] && signSBlk) {
                 LocateQKseqId(result[0],result[2]);
+                result[2] += totalTaskBlock;
                 signSBlk = false;
             }
             if (totalTaskNum + innerSeqTaskNum * headNum >= result[1]) {
                 LocateQKseqId(result[1],result[3]);
+                result[3] += totalTaskBlock;
                 break;
             }
             totalTaskNum += headNum * innerSeqTaskNum;
@@ -217,7 +219,7 @@ private:
     __aicore__ inline void LocateQKseqId(int32_t &QseqId, int32_t &KseqId, bool isDeltaQK, int64_t seqLenQ,
         int64_t seqLenK, int64_t numBlkQ, int64_t numBlkK, int64_t numCtx,
         int64_t numTg, uint32_t totalTaskNum, uint32_t innerSeqTaskNum) {
-        QseqId = totalTaskBlock + ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ,
+        QseqId = ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ,
                     numBlkK, numCtx, numTg, (KseqId - totalTaskNum) % innerSeqTaskNum) +
                     (KseqId - totalTaskNum) / innerSeqTaskNum * numBlkQ;
         KseqId = (KseqId - totalTaskNum) % innerSeqTaskNum;
