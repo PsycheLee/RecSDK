@@ -501,7 +501,8 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::GetTaskInfo(uint32_t sBlkId)
+__aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::GetTaskInfo(
+    uint32_t sBlkId)
 {
     uint32_t offsetOfBlk = 0;
     int64_t offsetOfSeq = 0;

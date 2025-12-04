@@ -141,9 +141,9 @@ public:
             bool isDeltaQK = DeltaQK % this->blockLen != 0;
             uint32_t innerSeqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
             if (totalTaskNum + innerSeqTaskNum * headNum >= result[0] && signSBlk) {
-                result[2] = totalTaskBlock + ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, 
-                            numBlkK, numCtx , numTg, (result[0] - totalTaskNum) % innerSeqTaskNum) +
-                            (result[0] - totalTaskNum) / innerSeqTaskNum * numBlkQ;
+                result[2] = totalTaskBlock + ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ,
+                    numBlkK, numCtx , numTg, (result[0] - totalTaskNum) % innerSeqTaskNum) +
+                    (result[0] - totalTaskNum) / innerSeqTaskNum * numBlkQ;
                 
                 result[0] = (result[0] - totalTaskNum) % innerSeqTaskNum;
                 if constexpr (maskType == CausalMaskT::MASK_TRIL) {
@@ -167,9 +167,9 @@ public:
                 signSBlk = false;
             }
             if (totalTaskNum + innerSeqTaskNum * headNum >= result[1]) {
-                result[3] = totalTaskBlock + ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, 
-                            numBlkK, numCtx , numTg, (result[1] - totalTaskNum) % innerSeqTaskNum) + 
-                            (result[1] - totalTaskNum) / innerSeqTaskNum * numBlkQ;
+                result[3] = totalTaskBlock + ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ,
+                    numBlkK, numCtx , numTg, (result[1] - totalTaskNum) % innerSeqTaskNum) +
+                    (result[1] - totalTaskNum) / innerSeqTaskNum * numBlkQ;
 
                 result[1] = (result[1] - totalTaskNum) % innerSeqTaskNum;
                 if constexpr (maskType == CausalMaskT::MASK_TRIL) {
@@ -239,7 +239,7 @@ private:
     }
 
     __aicore__ inline uint32_t ComputeSeqTaskNum(bool isDeltaQK, int64_t seqLenQ, int64_t seqLenK,
-                                                int64_t numBlkQ, int64_t numBlkK,int64_t numCtx, int64_t numTg)
+                                                int64_t numBlkQ, int64_t numBlkK, int64_t numCtx, int64_t numTg)
     {
         uint32_t seqTaskNum;
         if constexpr (maskType == CausalMaskT::MASK_TRIL) {
