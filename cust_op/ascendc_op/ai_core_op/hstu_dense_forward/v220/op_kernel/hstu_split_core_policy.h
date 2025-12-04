@@ -213,7 +213,7 @@ private:
         if constexpr (maskType == CausalMaskT::MASK_TRIL) {
             if (isDeltaQK) {
                 const int64_t step = CeilDiv(seqLenK - seqLenQ, blockLen) + 1;
-                for (int numBlkidx = 1; numBlkidx < numBlkQ; numBlkidx++) {
+                for (int64_t numBlkidx = 1; numBlkidx < numBlkQ; numBlkidx++) {
                     if (seqTaskNum < numBlkidx * (step + step + numBlkidx - 1) / 2) {
                         return numBlkidx - 1;
                     }
@@ -224,9 +224,9 @@ private:
                     if (seqTaskNum < CeilDiv(seqLenQ - numTg, blockLen)) {
                         return 0;
                     }
-                    seqTaskNum -= CeilDiv(seqLenQ - numTg, blockLen) - 1;  // -1避免重复计算
+                    seqTaskNum -= CeilDiv(seqLenQ - numTg, blockLen) - 1;// -1避免重复计算
                 }
-                for (int numBlkidx = 1; numBlkidx < numBlkQ;numBlkidx++) {
+                for (int64_t numBlkidx = 1; numBlkidx < numBlkQ;numBlkidx++) {
                     if (seqTaskNum < numBlkidx * (1 + numBlkidx) / 2) {
                         return numBlkidx - 1;
                     }

@@ -372,7 +372,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
             this->maskTaskInfo[nextTaskId] = this->maskTaskInfo[currentTaskId];
             taskId++;
         }
-        if (blkId == this->eBlkId && !this->ekSeqBlkId) {
+        if (blkId == this->eBlkId && this->ekSeqBlkId == 0) {
             break;
         }
         this->transTaskInfo[transtaskId % TRANS_PIPE_NUM] = this->computeTaskInfo[currentTaskId];
