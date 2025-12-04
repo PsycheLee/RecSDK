@@ -267,7 +267,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     uint32_t taskId)
 {
     int isAtomic = 1;
-    if (this->computeTaskInfo[taskId].needclear) {
+    if (this->computeTaskInfo[taskId].needClear) {
         isAtomic = 0;
     }
 
@@ -368,7 +368,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
             }
 
             this->computeTaskInfo[nextTaskId] = this->computeTaskInfo[currentTaskId];
-            this->computeTaskInfo[nextTaskId].needclear = 0;
+            this->computeTaskInfo[nextTaskId].needClear = 0;
             this->maskTaskInfo[nextTaskId] = this->maskTaskInfo[currentTaskId];
             taskId++;
         }
@@ -497,7 +497,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
             this->computeTaskInfo[taskId].headId * this->headDimV;
         this->computeTaskInfo[taskId].computeASeqLen = computeASeqLen;
     }
-    this->computeTaskInfo[taskId].needclear = 1;
+    this->computeTaskInfo[taskId].needClear = 1;
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
