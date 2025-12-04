@@ -21,6 +21,7 @@
 #include "acl/acl.h"
 #include "hkv_hashtable.h"
 #include "test_util.h"
+#include <unordered_map>
 
 using namespace std;
 using namespace npu::hkv;
@@ -133,6 +134,67 @@ TEST(test_export_batch, test_export) {
   table.export_batch(key_num, 0, device_export_count, device_export_keys, device_export_values,
                      device_export_scores, stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
+  // 读取并验证 export_batch 的输出（先把设备数据拷回 host）
+  size_t host_export_count = 0;
+  ASSERT_EQ(aclrtMemcpy(&host_export_count, sizeof(size_t), device_export_count, sizeof(size_t),
+                        ACL_MEMCPY_DEVICE_TO_HOST),
+            ACL_ERROR_NONE);
+
+  // 导出条目数应该不超过我们请求的 key_num
+  ASSERT_LE(host_export_count, key_num);
+
+  std::vector<K> host_export_keys(host_export_count);
+  std::vector<V> host_export_values(host_export_count * dim);
+  std::vector<S> host_export_scores(host_export_count);
+
+  if (host_export_count > 0) {
+    ASSERT_EQ(aclrtMemcpy(host_export_keys.data(), host_export_count * sizeof(K),
+                          device_export_keys, host_export_count * sizeof(K),
+                          ACL_MEMCPY_DEVICE_TO_HOST),
+              ACL_ERROR_NONE);
+
+    ASSERT_EQ(aclrtMemcpy(host_export_values.data(), host_export_count * dim * sizeof(V),
+                          device_export_values, host_export_count * dim * sizeof(V),
+                          ACL_MEMCPY_DEVICE_TO_HOST),
+              ACL_ERROR_NONE);
+
+    ASSERT_EQ(aclrtMemcpy(host_export_scores.data(), host_export_count * sizeof(S),
+                          device_export_scores, host_export_count * sizeof(S),
+                          ACL_MEMCPY_DEVICE_TO_HOST),
+              ACL_ERROR_NONE);
+  }
+
+  // 构建 map: key -> vector
+  std::unordered_map<K, std::vector<V>> export_map;
+  export_map.reserve(host_export_count * 2);
+  for (size_t i = 0; i < host_export_count; ++i) {
+    std::vector<V> vec(dim);
+    std::copy(host_export_values.begin() + i * dim,
+              host_export_values.begin() + (i + 1) * dim, vec.begin());
+    export_map.emplace(host_export_keys[i], std::move(vec));
+  }
+
+  // 验证每个插入的 key 是否存在于导出结果中且向量相等
+  size_t matched = 0;
+  for (size_t i = 0; i < key_num; ++i) {
+    K expect_k = host_keys[i];
+    auto it = export_map.find(expect_k);
+    if (it == export_map.end()) {
+      ADD_FAILURE() << "Exported keys do not contain expected key: " << expect_k;
+      continue;
+    }
+    std::vector<V> expect_vec(host_values.begin() + i * dim, host_values.begin() + i * dim + dim);
+    EXPECT_EQ(it->second, expect_vec) << "Values mismatch for key " << expect_k;
+    ++matched;
+  }
+  EXPECT_EQ(matched, host_export_count);
+
+  // 可选：验证 scores（插入时传入 nullptr，通常为默认值 0）
+  for (size_t i = 0; i < host_export_count; ++i) {
+    EXPECT_EQ(host_export_scores[i], static_cast<S>(0));
+  }
+
+  // 释放设备导出缓冲
   ASSERT_EQ(aclrtFree(device_export_keys), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_export_values), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_export_scores), ACL_ERROR_NONE);

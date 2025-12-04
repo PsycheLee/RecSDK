@@ -44,8 +44,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
                             __ubuf__ KVM<K, V, S>* block_tuples,
                             __ubuf__ uint32_t* block_acc,
                             __ubuf__ uint32_t* global_acc, uint32_t blockIdx) {
-  if ((!table_gm) || (!buckets_gm) || (!key_gm) || (!val_gm) || (!dump_counter_gm)
-      || (!block_tuples) || (!block_acc) || (!global_acc)) {
+  if ((!table_gm) || (!buckets_gm) || (!key_gm) || (!val_gm) || (!dump_counter_gm)) {
     return;
   }
 
