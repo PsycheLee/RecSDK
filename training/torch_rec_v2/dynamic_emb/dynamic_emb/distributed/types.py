@@ -1,3 +1,5 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 # Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #

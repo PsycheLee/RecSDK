@@ -39,8 +39,6 @@ from dynamic_emb import (
     find_pointers,
     insert_or_assign,
     load_from_pointers,
-    select,
-    select_index,
 )
 
 
@@ -94,8 +92,10 @@ class KeyValueTable(
             )
 
         batch = unique_keys.size(0)
-        assert unique_embs.dim() == 2
-        assert unique_embs.size(0) == batch
+        if unique_embs.dim() != 2:
+            raise RuntimeError("unique_embs dims not equal 2")
+        if unique_embs.size(0) != batch:
+            raise RuntimeError("unique_embs dim0  size not equal batch size")
 
         load_dim = unique_embs.size(1)
 
@@ -105,7 +105,6 @@ class KeyValueTable(
         pointers = torch.empty(batch, dtype=torch.long, device=device)
 
         if self._score_update:
-            # TODO: support score
             find_pointers(self.table, batch, unique_keys, pointers, founds, self.score)
         else:
             find_pointers(self.table, batch, unique_keys, pointers, founds)
@@ -116,14 +115,10 @@ class KeyValueTable(
             load_from_pointers(pointers, unique_embs, self.table)
 
         missing = torch.logical_not(founds)
-        num_missing_0: torch.Tensor = torch.empty(1, dtype=torch.long, device=device)
-        num_missing_1: torch.Tensor = torch.empty(1, dtype=torch.long, device=device)
-        missing_keys: torch.Tensor = torch.empty_like(unique_keys)
-        missing_indices: torch.Tensor = torch.empty(
-            batch, dtype=torch.long, device=device
-        )
-        select(missing, unique_keys, missing_keys, num_missing_0)
-        select_index(missing, missing_indices, num_missing_1)
+
+        missing_keys = torch.masked_select(unique_keys, missing)
+        num_missing_0 = torch.tensor([missing_keys.numel()], dtype=torch.long, device=device)
+        missing_indices = torch.nonzero(missing, as_tuple=True)[0]
 
         if self._record_cache_metrics:
             self._cache_metrics[0] = batch
@@ -132,8 +127,8 @@ class KeyValueTable(
         h_num_missing = num_missing_0.cpu().item()
         return (
             h_num_missing,
-            missing_keys[:h_num_missing],
-            missing_indices[:h_num_missing],
+            missing_keys,
+            missing_indices,
         )
 
     def find_embeddings(
@@ -354,7 +349,8 @@ class KeyValueTableFunction:
         initializer: Callable,
         training: bool,
     ) -> None:
-        assert unique_keys.dim() == 1
+        if unique_keys.dim() != 1:
+            raise RuntimeError("unique_keys dim not equal 1")
         h_num_toatl = unique_keys.numel()
         emb_dim = storage.embedding_dim()
         emb_dtype = storage.embedding_dtype()
@@ -371,14 +367,13 @@ class KeyValueTableFunction:
         ) = storage.find_embeddings(unique_keys, unique_embs, founds=founds)
 
         # 2. initialize missing embeddings
-        if h_num_missing_in_storage != 0:
-            initializer(
-                unique_embs,
-                missing_indices_in_storage,
-                unique_keys,
-            )
-        else:
+        if h_num_missing_in_storage == 0:
             return
+
+        initializer(
+            unique_embs,
+            missing_indices_in_storage,
+            unique_keys)
 
         # 3. insert missing values into table.
         if training:
