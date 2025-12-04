@@ -25,25 +25,25 @@ mock_dynamicemb = MagicMock()
 import sys
 sys.modules["dynamic_emb"] = mock_dynamicemb
 
-from dynamic_emb.distributes.batched_dynamicemb_table import (
+from dynamic_emb.distributed.batched_dynamicemb_table import (
     BatchedDynamicEmbeddingTablesV2,
     WeightDecayMode,
 )
-from dynamic_emb.distributes.dynamicemb_config import (
+from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbPoolingMode,
     DynamicEmbScoreStrategy,
     DynamicEmbInitializerArgs,
     DynamicEmbInitializerMode,
 )
-from dynamic_emb.distributes.optimizers.base_dynamicemb_optimizer import EmbOptimType
+from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import EmbOptimType
 
 
 class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
     def setUp(self):
         self.mock_table = MagicMock()
-        with patch("dynamic_emb.distributes.batched_dynamicemb_table.device_timestamp") as mocked_device_timestamp, \
-        patch("dynamic_emb.distributes.key_value_table.create_dynamicemb_table", return_value=self.mock_table):
+        with patch("dynamic_emb.distributed.batched_dynamicemb_table.device_timestamp") as mocked_device_timestamp, \
+        patch("dynamic_emb.distributed.key_value_table.create_dynamicemb_table", return_value=self.mock_table):
             mocked_device_timestamp.return_value = (5)
             dynamicemb_options_list: List[Dict[str, Any]] = []
             dynamicemb_options_list.append(
@@ -111,9 +111,9 @@ class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
 
         mock_tensor = torch.ones(10, dtype=torch.float32)
 
-        from torch_rec_v2.distributes.batched_dynamicemb_function import DynamicEmbeddingFunctionV2
+        from torch_rec_v2.distributed.batched_dynamicemb_function import DynamicEmbeddingFunctionV2
 
-        with patch("dynamic_emb.distributes.batched_dynamicemb_table.DynamicEmbeddingFunctionV2.apply") as mock_apply:
+        with patch("dynamic_emb.distributed.batched_dynamicemb_table.DynamicEmbeddingFunctionV2.apply") as mock_apply:
             mock_apply.return_value = (mock_tensor)
             indices = torch.tensor([1, 2], dtype=torch.int64)
             offsets = torch.tensor([0, 2], dtype=torch.int64)
@@ -137,7 +137,7 @@ class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
             DynamicEmbTableOptions(score_strategy=DynamicEmbScoreStrategy.TIMESTAMP)
         ]
         mock_timestamp = 200
-        with patch("dynamic_emb.distributes.batched_dynamicemb_table.device_timestamp", return_value=mock_timestamp):
+        with patch("dynamic_emb.distributed.batched_dynamicemb_table.device_timestamp", return_value=mock_timestamp):
             self.emb_module._update_score()
 
         new_scores = self.emb_module.get_score()

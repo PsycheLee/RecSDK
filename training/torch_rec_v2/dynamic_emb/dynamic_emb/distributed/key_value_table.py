@@ -25,14 +25,14 @@ import torch
 import torch_npu
 import torch.distributed as dist
 
-from dynamic_emb.distributes.dynamicemb_config import (
+from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
     create_dynamicemb_table,
     dyn_emb_to_torch,
     torch_to_dyn_emb,
 )
-from dynamic_emb.distributes.optimizers.base_dynamicemb_optimizer import BaseDynamicEmbeddingOptimizerV2
-from dynamic_emb.distributes.types import Cache, Storage
+from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import BaseDynamicEmbeddingOptimizerV2
+from dynamic_emb.distributed.types import Cache, Storage
 from dynamic_emb import (
     EvictStrategy,
     clear,

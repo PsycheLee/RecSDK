@@ -24,10 +24,10 @@ mock_dynamicemb = MagicMock()
 import sys
 sys.modules["dynamic_emb"] = mock_dynamicemb
 
-from dynamic_emb.distributes.batched_dynamicemb_function import (
+from dynamic_emb.distributed.batched_dynamicemb_function import (
     DynamicEmbeddingFunctionV2,
 )
-from dynamic_emb.distributes.key_value_table import (
+from dynamic_emb.distributed.key_value_table import (
     KeyValueTableFunction,
 )
 
@@ -101,11 +101,11 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
             output_embs.fill_(1.0)
 
         # 创建多个patch上下文
-        with patch("dynamic_emb.distributes.key_value_table.KeyValueTableFunction.lookup", side_effect=set_val_fun1), \
-             patch("dynamic_emb.distributes.batched_dynamicemb_function.gather_embedding", side_effect=set_val_fun2), \
-             patch("dynamic_emb.distributes.batched_dynamicemb_function.get_table_range",
+        with patch("dynamic_emb.distributed.key_value_table.KeyValueTableFunction.lookup", side_effect=set_val_fun1), \
+             patch("dynamic_emb.distributed.batched_dynamicemb_function.gather_embedding", side_effect=set_val_fun2), \
+             patch("dynamic_emb.distributed.batched_dynamicemb_function.get_table_range",
                    return_value=torch.tensor([0, 1], dtype=torch.long)) as mocked_get_table_range, \
-                patch("dynamic_emb.distributes.batched_dynamicemb_function.segmented_unique", return_value=(
+                patch("dynamic_emb.distributed.batched_dynamicemb_function.segmented_unique", return_value=(
                         torch.tensor([5], device="cpu"),
                         torch.tensor([0], device="cpu"),
                         torch.tensor([0, 1], device="cpu"),
@@ -170,8 +170,8 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
         )
         grads = torch.tensor([[1.0, 1.0]], device="cpu")
 
-        with patch("dynamic_emb.distributes.key_value_table.KeyValueTableFunction.update") as mocked_update, \
-            patch("dynamic_emb.distributes.batched_dynamicemb_function.reduce_grads", return_value=(
+        with patch("dynamic_emb.distributed.key_value_table.KeyValueTableFunction.update") as mocked_update, \
+            patch("dynamic_emb.distributed.batched_dynamicemb_function.reduce_grads", return_value=(
                 torch.tensor([5], device="cpu"),
                 torch.tensor([[1.0, 1.0]], dtype=torch.float32)
             )) as mocked_reduce_grads:
