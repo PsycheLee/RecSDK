@@ -80,9 +80,6 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     const std::optional<at::Tensor>& unique_inverse,
     const std::optional<at::Tensor>& table_grad_accumulate_offsets,
     const std::optional<Tensor>& rows_per_table) {
-    
-    LOG_ENTRY_EXIT("Enter function with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());
-    
     // 计算每张表的indices个数
     int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
     at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
@@ -108,7 +105,6 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
         hash_indices.value_or(Tensor()),
         offset_per_key,
         rows_per_table.value_or(Tensor()));
-    LOG_ENTRY_EXIT("Enter function with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());    
     return output;
 }
 
@@ -138,7 +134,6 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
     const c10::SymInt max_B_feature_rank = -1,
     const c10::SymInt vbe_output_size = -1
 ) {
-    LOG_ENTRY_EXIT("Enter function");
     check_param_len(weights.size(), WEIGHTS_SIZE, "weights");
     auto& dev_weights = weights[DEV_WEIGHTS_INDEX];
     auto& uvm_weights = weights[UVM_WEIGHTS_INDEX];
@@ -182,7 +177,6 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
         Tensor(),
         offset_per_key,
         Tensor());
-    LOG_ENTRY_EXIT("Enter function with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());    
     return output;
 }
 
@@ -247,7 +241,7 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
                            TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_rowwise_adagrad_function)));
 }
 
-
+// dispatch FBGEMM1.2.0 interface to NPU op
 TORCH_LIBRARY_FRAGMENT(fbgemm, m)
 {
     m.impl("split_embedding_codegen_lookup_rowwise_adagrad_function_pt2",

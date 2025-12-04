@@ -15,17 +15,6 @@
 #include <string>
 #include <vector>
 #include <algorithm>
-#include <iostream>
-
-// 日志开关宏，可通过编译参数 -DENABLE_LOGGING 启用或禁用日志
-#define ENABLE_LOGGING
-#ifdef ENABLE_LOGGING
-#define LOG_ENTRY_EXIT(msg) \
-    std::cout << "[LOG] " << __FILE__ << ":" << __LINE__ << " " << __FUNCTION__ << " " << msg << std::endl;
-#else
-#define LOG_ENTRY_EXIT(msg)
-#endif
-
 /**
  * @file common_utils.h
  * @brief 常用张量检查工具函数

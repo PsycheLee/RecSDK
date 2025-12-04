@@ -101,7 +101,6 @@ at::Tensor split_embedding_codegen_forward_unweighted_npu(const at::Tensor& dev_
                                                           const at::Tensor& offset_per_key,
                                                           const at::Tensor& rows_per_table)
 {
-    LOG_ENTRY_EXIT("Enter forward with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());
     const int64_t totalD = total_D.guard_int(__FILE__, __LINE__);
     const int64_t maxD = max_D.guard_int(__FILE__, __LINE__);
 
@@ -131,12 +130,10 @@ at::Tensor split_embedding_codegen_forward_unweighted_npu(const at::Tensor& dev_
     EXEC_NPU_CMD(aclnnSplitEmbeddingCodegenForwardUnweighted, dev_weights, uvm_weights, lxu_cache_weights,
                  weights_placements, weights_offsets, D_offsets, indices, offsets, lxu_cache_locations, hash_indices,
                  offset_per_key, rows_per_table, totalD, maxD, pooling_mode, output_dtype, experimental, output);
-    LOG_ENTRY_EXIT("Enter forward with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());
     return output;
 }
 
 }; // namespace fbgemm_npu_lookups
-
 
 TORCH_LIBRARY_FRAGMENT(fbgemm, m)
 {
