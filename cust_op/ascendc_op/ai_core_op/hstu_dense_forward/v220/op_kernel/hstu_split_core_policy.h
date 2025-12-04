@@ -141,12 +141,14 @@ public:
             bool isDeltaQK = DeltaQK % this->blockLen != 0;
             uint32_t innerSeqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
             if (totalTaskNum + innerSeqTaskNum * headNum >= result[0] && signSBlk) {
-                LocateQKseqId(result[0],result[2]);
+                LocateQKseqId(result[0], result[2], isDeltaQK, seqLenQ, seqLenK,
+                        numBlkQ, numBlkK, numCtx, numTg, totalTaskNum, innerSeqTaskNum);
                 result[2] += totalTaskBlock;
                 signSBlk = false;
             }
             if (totalTaskNum + innerSeqTaskNum * headNum >= result[1]) {
-                LocateQKseqId(result[1],result[3]);
+                LocateQKseqId(result[1], result[3], isDeltaQK, seqLenQ, seqLenK,
+                        numBlkQ, numBlkK, numCtx, numTg, totalTaskNum, innerSeqTaskNum);
                 result[3] += totalTaskBlock;
                 break;
             }
