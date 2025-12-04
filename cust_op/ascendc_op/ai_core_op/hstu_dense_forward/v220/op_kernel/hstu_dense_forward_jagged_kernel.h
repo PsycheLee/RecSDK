@@ -480,7 +480,8 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQ
     numTargetGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->numTarget), this->batchSize);
 
     bool fastMode = false;
-    if (this->maxSeqLenK <= BLOCK_M && this->maxSeqLenQ * this->maxSeqLenK <= BLOCK_MN) {
+    if (this->maxSeqLenQ <= BLOCK_N && this->maxSeqLenK <= BLOCK_M &&
+    this->maxSeqLenQ * this->maxSeqLenK <= BLOCK_MN) {
         fastMode = true;
     }
     int blocks[2] = {0}; // start block id, end block id
