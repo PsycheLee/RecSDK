@@ -49,7 +49,4 @@ include_directories(${PYTORCH_NPU_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/distributed)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/api/include)
-include_directories(${ASCEND_DRIVER_PATH}/kernel/libc_sec/include) 
-
-# 添加securec.h包含路径
-include_directories(${ASCEND_TOOLKIT_PATH}/x86_64-linux/include)
+include_directories(${ASCEND_DRIVER_PATH}/kernel/libc_sec/include)
