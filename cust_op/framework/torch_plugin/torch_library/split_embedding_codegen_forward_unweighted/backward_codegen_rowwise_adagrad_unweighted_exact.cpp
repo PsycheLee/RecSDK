@@ -71,7 +71,15 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     const int64_t iter,
     const bool apply_global_weight_decay,
     const double gwd_lower_bound,
-    const bool mixed_D) {
+    const bool mixed_D,
+    const std::optional<tensor_list>& grad_accumulate,
+    const std::optional<at::Tensor>& grad_accumulate_offsets,
+    const std::optional<Tensor>& hash_indices,
+    const std::optional<at::Tensor>& unique_ids,
+    const std::optional<at::Tensor>& unique_offsets,
+    const std::optional<at::Tensor>& unique_inverse,
+    const std::optional<at::Tensor>& table_grad_accumulate_offsets,
+    const std::optional<Tensor>& rows_per_table) {
     
     LOG_ENTRY_EXIT("Enter function with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());
     
@@ -97,7 +105,81 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
         uvm_cache_stats.value_or(at::empty({0}, uvm_weights.options().dtype(at::kInt))),
         output_dtype,
         is_experimental_tbe,
-        Tensor(), // hash_indices
+        hash_indices.value_or(Tensor()),
+        offset_per_key,
+        rows_per_table.value_or(Tensor()));
+    LOG_ENTRY_EXIT("Enter function with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());    
+    return output;
+}
+
+Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
+    const Tensor& placeholder_autograd_tensor,
+    const at::TensorList weights,
+    const Tensor& D_offsets,
+    const c10::SymInt total_D,
+    const c10::SymInt max_D,
+    const Tensor& hash_size_cumsum,
+    const int64_t total_hash_size_bits,
+    const Tensor& indices,
+    const Tensor& offsets,
+    const int64_t pooling_mode,
+    const std::optional<Tensor>& indice_weights,
+    const std::optional<Tensor>& feature_requires_grad,
+    const int64_t output_dtype,
+    const std::vector<std::optional<at::Tensor>>& aux_tensor,
+    const std::vector<int64_t>& aux_int,
+    const std::vector<double>& aux_float,
+    c10::List<bool> aux_bool,
+    at::TensorList momentum1,
+    Tensor learning_rate_tensor,
+    std::vector<int64_t> optim_int,
+    std::vector<double> optim_float,
+    const c10::SymInt max_B = -1,
+    const c10::SymInt max_B_feature_rank = -1,
+    const c10::SymInt vbe_output_size = -1
+) {
+    LOG_ENTRY_EXIT("Enter function");
+    check_param_len(weights.size(), WEIGHTS_SIZE, "weights");
+    auto& dev_weights = weights[DEV_WEIGHTS_INDEX];
+    auto& uvm_weights = weights[UVM_WEIGHTS_INDEX];
+    auto& weights_placements = weights[WEIGHTS_PLACEMENTS_INDEX];
+    auto& weights_offsets = weights[WEIGHTS_OFFSETS_INDEX];
+    auto& lxu_cache_weights = weights[LXU_CACHE_WEIGHTS_INDEX];
+
+    // unpacking from aux_tensor
+    check_param_len(aux_tensor.size(), AUX_TENSOR_SIZE, "aux_tensor");
+    auto lxu_cache_locations = aux_tensor[LXU_CACHE_LOCATIONS_INDEX].value_or(
+        at::empty({0}, dev_weights.options().dtype(at::kInt)));
+    auto uvm_cache_stats = aux_tensor[UVM_CACHE_STATS_INDEX].value_or(
+        at::empty({0}, dev_weights.options().dtype(at::kInt)));
+    // unpacking from aux_bool
+    check_param_len(aux_bool.size(), AUX_BOOL_SIZE, "aux_bool");
+    bool is_experimental_tbe = aux_bool[IS_EXPERIMENTAL_TBE_INDEX];  // there is a diff with original cuda
+
+
+    // 计算每张表的indices个数
+    int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
+    at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
+    at::Tensor offset_per_key = offsets.index_select(0, table_offsets.to(at::kLong));
+
+    // 直接调用前向函数
+    auto output = split_embedding_codegen_forward_unweighted_npu(
+        dev_weights,
+        uvm_weights,
+        lxu_cache_weights,
+        weights_placements,
+        weights_offsets,
+        D_offsets,
+        total_D,
+        max_D,
+        indices,
+        offsets,
+        pooling_mode,
+        lxu_cache_locations,
+        uvm_cache_stats,
+        output_dtype,
+        is_experimental_tbe,
+        Tensor(),
         offset_per_key,
         Tensor());
     LOG_ENTRY_EXIT("Enter function with weights_offsets size: " << weights_offsets.sizes() << ", offsets size: " << offsets.sizes());    
@@ -145,7 +227,15 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "    Tensor? prev_iter_dev=None, int iter=0, "
           "    bool apply_global_weight_decay=False, "
           "    float gwd_lower_bound=0, "
-          "    bool mixed_D=True "
+          "    bool mixed_D=True, "
+          "    Tensor[]? grad_accumulate = None, "
+          "    Tensor? grad_accumulate_offsets = None, "
+          "    Tensor? hash_indices = None, "
+          "    Tensor? unique_ids = None, "
+          "    Tensor? unique_offsets = None, "
+          "    Tensor? unique_inverse = None, "
+          "    Tensor? table_grad_accumulate_offsets = None, "
+          "    Tensor? rows_per_table=None "
           ") -> Tensor");
 
     m.impl("split_embedding_codegen_lookup_rowwise_adagrad_function",
@@ -155,4 +245,16 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
     m.impl("split_embedding_codegen_lookup_rowwise_adagrad_function",
            torch::dispatch(c10::DispatchKey::PrivateUse1,
                            TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_rowwise_adagrad_function)));
+}
+
+
+TORCH_LIBRARY_FRAGMENT(fbgemm, m)
+{
+    m.impl("split_embedding_codegen_lookup_rowwise_adagrad_function_pt2",
+           torch::dispatch(c10::DispatchKey::Autograd,
+                           TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_rowwise_adagrad_function_pt2)));
+
+    m.impl("split_embedding_codegen_lookup_rowwise_adagrad_function_pt2",
+           torch::dispatch(c10::DispatchKey::PrivateUse1,
+                           TORCH_FN(fbgemm_npu_lookups::split_embedding_codegen_lookup_rowwise_adagrad_function_pt2)));
 }
