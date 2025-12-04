@@ -298,6 +298,46 @@ __aicore__ inline void SimdZeroRowsBucketsRange(
 }
 
 template <typename IndexT>
+__aicore__ inline void CpGm2Local(const LocalTensor<IndexT>& lt, const GlobalTensor<IndexT>& gt, int64_t len)
+{
+    uint32_t alignLen = len * sizeof(IndexT) / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES;
+    uint32_t unAlignLen = len * sizeof(IndexT) - alignLen;
+
+    GlobalTensor<uint16_t> uint16Gt;
+    uint16Gt.SetGlobalBuffer((__gm__ uint16_t*)gt.GetPhyAddr(), len * sizeof(IndexT) / 2);
+    LocalTensor<uint16_t> uint16Lt = lt.template ReinterpretCast<uint16_t>();
+
+    if (alignLen != 0) {
+        DataCopy(uint16Lt, uint16Gt, alignLen/2);
+    }
+
+    if (unAlignLen != 0) {
+        const DataCopyExtParams dataCopyExtParams{1, unAlignLen, 0, 0, 0};
+        const DataCopyPadExtParams<uint16_t> dataCopyPadExtParams{false, 0, 0, 0};
+        DataCopyPad(uint16Lt[alignLen/2], uint16Gt[alignLen/2], dataCopyExtParams, dataCopyPadExtParams);
+    }
+}
+
+template <typename IndexT>
+__aicore__ inline void CpLocal2Gm(const GlobalTensor<IndexT>& gt, const LocalTensor<IndexT>& lt, int64_t len)
+{
+    uint32_t alignLen = len * sizeof(IndexT) / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES;
+    uint32_t unAlignLen = len * sizeof(IndexT) - alignLen;
+
+    GlobalTensor<uint16_t> uint16Gt;
+    uint16Gt.SetGlobalBuffer((__gm__ uint16_t*)gt.GetPhyAddr(), len * sizeof(IndexT) / 2);
+    LocalTensor<uint16_t> uint16Lt = lt.template ReinterpretCast<uint16_t>();
+
+    if (alignLen != 0) {
+        DataCopy(uint16Gt, uint16Lt, alignLen/2);
+    }
+    if (unAlignLen != 0) {
+        const DataCopyExtParams dataCopyExtParams{1, unAlignLen, 0, 0, 0};
+        DataCopyPad(uint16Gt[alignLen/2], uint16Lt[alignLen/2], dataCopyExtParams);
+    }
+}
+
+template <typename IndexT>
 __aicore__ inline void SimdCopyArrayRange(const __gm__ IndexT* src, __gm__ IndexT* dst, int64_t length)
 {
     if (length <= 0) {
@@ -324,35 +364,15 @@ __aicore__ inline void SimdCopyArrayRange(const __gm__ IndexT* src, __gm__ Index
     srcTensor.SetGlobalBuffer(const_cast<__gm__ IndexT*>(src + startOffset), myLength);
     AscendC::GlobalTensor<IndexT> dstTensor;
     dstTensor.SetGlobalBuffer(dst + startOffset, myLength);
-    const DataCopyPadExtParams<IndexT> padExtParams{false, 0, 0, 0};
 
     int64_t remaining = myLength;
     while (remaining > 0) {
         const int64_t chunkElems = (remaining > tileElems) ? tileElems : remaining;
         LocalTensor<IndexT> localTile = copyQueue.AllocTensor<IndexT>();
-        const int64_t alignedElems = GetAlignedSimdLength<IndexT>(chunkElems);
-        if (alignedElems > 0) {
-            DataCopy(localTile, srcTensor, alignedElems);
-        }
-        if (chunkElems > alignedElems) {
-            const uint32_t tailBytes = GetTailCopyBytes<IndexT>(chunkElems - alignedElems);
-            if (tailBytes > 0) {
-                const DataCopyExtParams copyParams{1, tailBytes, 0, 0, 0};
-                DataCopyPad(localTile[alignedElems], srcTensor[alignedElems], copyParams, padExtParams);
-            }
-        }
+        CpGm2Local(localTile, srcTensor, chunkElems);
         copyQueue.EnQue(localTile);
         LocalTensor<IndexT> localOut = copyQueue.DeQue<IndexT>();
-        if (alignedElems > 0) {
-            DataCopy(dstTensor, localOut, alignedElems);
-        }
-        if (chunkElems > alignedElems) {
-            const uint32_t tailBytes = GetTailCopyBytes<IndexT>(chunkElems - alignedElems);
-            if (tailBytes > 0) {
-                const DataCopyExtParams copyParams{1, tailBytes, 0, 0, 0};
-                DataCopyPad(dstTensor[alignedElems], localOut[alignedElems], copyParams);
-            }
-        }
+        CpLocal2Gm(dstTensor, localOut, chunkElems);
         copyQueue.FreeTensor(localOut);
         srcTensor = srcTensor[chunkElems];
         dstTensor = dstTensor[chunkElems];
