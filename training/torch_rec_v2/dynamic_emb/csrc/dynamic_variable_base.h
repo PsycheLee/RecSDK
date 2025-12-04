@@ -20,6 +20,8 @@
 
 #include <string>
 #include <memory>
+#include <torch/extension.h>
+
 #include "utils.h"
 namespace dyn_emb {
 
@@ -46,6 +48,20 @@ public:
   virtual DataType get_value_type() = 0;
   virtual EvictStrategy get_evict_strategy() const = 0;
   virtual const InitializerArgs &get_initializer_args() const = 0;
+  virtual int optstate_dim() const = 0;
+  virtual int get_emb_cols() const = 0;
+  virtual void export_batch(const size_t n, const size_t offset, const torch::Tensor d_counter,
+                            const torch::Tensor keys, const torch::Tensor values,
+                            const c10::optional<torch::Tensor>& score = c10::nullopt) const = 0;
+  virtual void export_batch_matched(const uint64_t threshold, const uint64_t n, const uint64_t offset,
+                                    at::Tensor num_matched, at::Tensor keys, at::Tensor values) const = 0;
+  virtual void count_matched(const uint64_t threshold, at::Tensor num_matched) const = 0;
+  virtual void update(const size_t n, const torch::Tensor keys, const torch::Tensor values,
+                      const c10::optional<torch::Tensor>& score = c10::nullopt, bool unique_key = true,
+                      bool ignore_evict_strategy = false) = 0;
+  virtual void load(const size_t n, const torch::Tensor keys, const torch::Tensor values,
+                    const c10::optional<torch::Tensor>& score = c10::nullopt, bool unique_key = true,
+                    bool ignore_evict_strategy = false) = 0;
 };
 
 class VariableFactory {
