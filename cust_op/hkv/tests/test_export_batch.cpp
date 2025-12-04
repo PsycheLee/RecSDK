@@ -106,32 +106,35 @@ TEST(test_export_batch, test_export) {
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
 
   //4.3 导出
+  // 注意: export_batch 的第一个参数表示扫描的槽（slot）数量而不是预期导出条数。
+  // 为保证能导出表中所有键，使用 table.capacity() 作为扫描长度 (scan_len)。
+  const size_t scan_len = table.capacity();
   K* device_export_keys = nullptr;
   V* device_export_values = nullptr;
   S* device_export_scores = nullptr;
   ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_export_keys),
-                        key_num * each_key_size, ACL_MEM_MALLOC_HUGE_FIRST),
+                        scan_len * each_key_size, ACL_MEM_MALLOC_HUGE_FIRST),
             ACL_ERROR_NONE);
   ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_export_values),
-                        key_num * each_value_size * dim, ACL_MEM_MALLOC_HUGE_FIRST),
+                        scan_len * each_value_size * dim, ACL_MEM_MALLOC_HUGE_FIRST),
             ACL_ERROR_NONE);
   ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_export_scores),
-                        key_num * each_score_size, ACL_MEM_MALLOC_HUGE_FIRST),
+                        scan_len * each_score_size, ACL_MEM_MALLOC_HUGE_FIRST),
             ACL_ERROR_NONE);
-  ASSERT_EQ(aclrtMemset(device_export_keys, key_num * each_key_size, 0,
-                        key_num * each_key_size),
-            ACL_ERROR_NONE);
-  ASSERT_EQ(aclrtMemset(device_export_values, key_num * each_value_size * dim, 0,
-                        key_num * each_value_size * dim), ACL_ERROR_NONE);
-  ASSERT_EQ(aclrtMemset(device_export_scores, key_num * each_score_size, 0,
-                        key_num * each_score_size), ACL_ERROR_NONE);
+  ASSERT_EQ(aclrtMemset(device_export_keys, scan_len * each_key_size, 0,
+                        scan_len * each_key_size), ACL_ERROR_NONE);
+  ASSERT_EQ(aclrtMemset(device_export_values, scan_len * each_value_size * dim, 0,
+                        scan_len * each_value_size * dim), ACL_ERROR_NONE);
+  ASSERT_EQ(aclrtMemset(device_export_scores, scan_len * each_score_size, 0,
+                        scan_len * each_score_size), ACL_ERROR_NONE);
   size_t* device_export_count = nullptr;
   ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_export_count),
                         sizeof(size_t), ACL_MEM_MALLOC_HUGE_FIRST),
             ACL_ERROR_NONE);
   ASSERT_EQ(aclrtMemset(device_export_count, sizeof(size_t), 0,
                         sizeof(size_t)), ACL_ERROR_NONE);
-  table.export_batch(key_num, 0, device_export_count, device_export_keys, device_export_values,
+  // 使用 scan_len 作为要扫描的槽数量，保证覆盖整个表
+  table.export_batch(scan_len, 0, device_export_count, device_export_keys, device_export_values,
                      device_export_scores, stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
   // 读取并验证 export_batch 的输出（先把设备数据拷回 host）
