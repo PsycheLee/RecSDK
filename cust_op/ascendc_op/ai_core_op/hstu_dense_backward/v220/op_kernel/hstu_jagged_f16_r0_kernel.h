@@ -300,103 +300,45 @@ public:
     __aicore__ inline void DoJaggedQKMatmul(int64_t taskId)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t midResultIdx = taskId % MID_USE_TIMES;
-        MatmulArgs matmulArgs = {
-            .scoreMidPipeId = midResultIdx,
-            .accumPipeId = -1,
-            .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
-            .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
-            .ActureQLen = computeTaskInfo_[curTaskId].rowLine,
-            .ActureKLen = computeTaskInfo_[curTaskId].colLine,
-        };
-        mm_mgmt_.DoQkMatmul(matmulArgs);
+        int64_t midScoreOffset = (taskId % MID_USE_TIMES) * blockHeightQ * blockHeightK;
+        mm_mgmt_.DoQkMatmul(midScoreOffset, computeTaskInfo_[curTaskId].qkLeftOffset, computeTaskInfo_[curTaskId].qkRightOffset, computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].colLine);
     }
 
     __aicore__ inline void DoJaggedGVMatmul(int64_t taskId)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t midResultIdx = taskId % MID_USE_TIMES;
-        int64_t outOffset = midResultIdx * blockHeightQ * blockHeightQ;
-
-        MatmulArgs matmulArgs = {
-            .scoreMidPipeId = midResultIdx,
-            .accumPipeId = -1,
-            .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
-            .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
-            .ActureQLen = computeTaskInfo_[curTaskId].rowLine,
-            .ActureKLen = computeTaskInfo_[curTaskId].colLine,
-        };
-        mm_mgmt_.DoGvMatmul(matmulArgs);
+        int64_t midScoreOffset = (taskId % MID_USE_TIMES) * blockHeightQ * blockHeightK;
+        mm_mgmt_.DoGvMatmul(midScoreOffset, computeTaskInfo_[curTaskId].qkLeftOffset, computeTaskInfo_[curTaskId].qkRightOffset, computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].colLine);
     }
 
     __aicore__ inline void DoJaggedQGradMatmul(int64_t taskId)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t midAccumIdx = computeTaskInfo_[curTaskId].accumId % MID_USE_TIMES;
-        int64_t scoreMidPipeId = computeTaskInfo_[curTaskId].taskId % MID_USE_TIMES;
+        int64_t midScoreOffset = (taskId % MID_USE_TIMES) * blockHeightQ * blockHeightK;
 
-        int64_t outOffset = seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].batchId) * headNum * headDim +
+        int64_t qGradOutOffset = seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].batchId) * headNum * headDim +
                     computeTaskInfo_[curTaskId].headId * computeTaskInfo_[curTaskId].curSeqLen * headDim +
                     computeTaskInfo_[curTaskId].rowId * blockHeightQ * headDim;
 
-        bool isNew = computeTaskInfo_[curTaskId].colId == 0;
-
-        MatmulArgs matmulArgs = {
-            .scoreMidPipeId = scoreMidPipeId,
-            .accumPipeId = midAccumIdx,
-            .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
-            .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
-            .ActureQLen = computeTaskInfo_[curTaskId].rowLine,
-            .ActureKLen = computeTaskInfo_[curTaskId].colLine,
-        };
-        mm_mgmt_.DoQGradMatmul(matmulArgs, outOffset, false);
+        mm_mgmt_.DoQGradMatmul(qGradOutOffset, midScoreOffset, computeTaskInfo_[curTaskId].qkRightOffset, computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].colLine);
     }
 
     __aicore__ inline void DoJaggedKGradMatmul(int64_t taskId)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t midAccumIdx = computeTaskInfo_[curTaskId].accumId % MID_USE_TIMES;
-        int64_t scoreMidPipeId = computeTaskInfo_[curTaskId].taskId % MID_USE_TIMES;
-        int64_t outOffset = midAccumIdx * blockHeightQ * headDim;
-
-        bool isNew = false;
-        // 注意：这里应该根据maskType判断，但当前实现只支持MASK_TRIL
-        isNew = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
-
-        MatmulArgs matmulArgs = {
-            .scoreMidPipeId = scoreMidPipeId,
-            .accumPipeId = midAccumIdx,
-            .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
-            .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
-            .ActureQLen = computeTaskInfo_[curTaskId].colLine,
-            .ActureKLen = computeTaskInfo_[curTaskId].rowLine,
-        };
-        mm_mgmt_.DoKGradMatmul(matmulArgs, isNew);
+        int64_t midScoreOffset = (computeTaskInfo_[curTaskId].taskId % MID_USE_TIMES) * blockHeightQ * blockHeightK;
+        int64_t kAccumOffset = (computeTaskInfo_[curTaskId].accumId % MID_USE_TIMES) * blockHeightK * headDim;
+        bool isFirstBlock = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
+        mm_mgmt_.DoKGradMatmul(kAccumOffset, midScoreOffset, computeTaskInfo_[curTaskId].qkLeftOffset, computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].colLine, isFirstBlock);
     }
 
     __aicore__ inline void DoJaggedVGradMatmul(int64_t taskId)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t midResultIdx = taskId % MID_USE_TIMES;
-        int64_t midAccumIdx = computeTaskInfo_[curTaskId].accumId % MID_USE_TIMES;
-        int64_t scoreMidPipeId = computeTaskInfo_[curTaskId].taskId % MID_USE_TIMES;
-
-        int64_t scoreTempOffset = midResultIdx * blockHeightQ * blockHeightQ;
-        int64_t outOffset = midAccumIdx * blockHeightQ * headDim;
-
-        bool isNew = false;
-        // 注意：这里应该根据maskType判断，但当前实现只支持MASK_TRIL
-        isNew = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
-
-        MatmulArgs matmulArgs = {
-            .scoreMidPipeId = scoreMidPipeId,
-            .accumPipeId = midAccumIdx,
-            .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
-            .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
-            .ActureQLen = computeTaskInfo_[curTaskId].colLine,
-            .ActureKLen = computeTaskInfo_[curTaskId].rowLine,
-        };
-        mm_mgmt_.DoVGradMatmul(matmulArgs, isNew);
+        int64_t midScoreOffset = (computeTaskInfo_[curTaskId].taskId % MID_USE_TIMES) * blockHeightQ * blockHeightK;
+        int64_t kAccumOffset = (computeTaskInfo_[curTaskId].accumId % MID_USE_TIMES) * blockHeightK * headDim;
+        bool isFirstBlock = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
+        mm_mgmt_.DoVGradMatmul(vAccumOffset, midScoreOffset, computeTaskInfo_[curTaskId].qkLeftOffset, computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].colLine, isFirstBlock);
     }
 
     __aicore__ inline void VecScoreJagged(int64_t taskId)

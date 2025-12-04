@@ -120,6 +120,13 @@ public:
         SyncAll();
     }
 
+    __aicore__ inline void DoQkMatmul(const int64_t scoreMidOffset, const int64_t QOrGOffset, const int64_t KOrVOffset, const int64_t actureQLen, const int64_t actureKLen)
+    {
+        qkOrGvMatmul_.SetTail(actureQLen, actureKLen, headDim);
+        qkOrGvMatmul_.SetTensorA(q_[QOrGOffset]);
+        qkOrGvMatmul_.SetTensorB(k_[KOrVOffset], true);
+        qkOrGvMatmul_.template IterateAll<false>(qkTemp_[scoreMidOffset], 0, false, true);
+    }
 
     __aicore__ inline void DoQkMatmul(const MatmulArgs& matmulArgs)
     {
@@ -130,6 +137,14 @@ public:
         qkOrGvMatmul_.template IterateAll<false>(qkTemp_[actureOutOffset], 0, false, true);
     }
 
+    __aicore__ inline void DoGvMatmul(const int64_t scoreMidOffset, const int64_t QOrGOffset, const int64_t KOrVOffset, const int64_t actureQLen, const int64_t actureKLen)
+    {
+        qkOrGvMatmul_.SetTail(actureQLen, actureKLen, headDim);
+        qkOrGvMatmul_.SetTensorA(grad_[QOrGOffset]);   
+        qkOrGvMatmul_.SetTensorB(v_[KOrVOffset], true);
+        qkOrGvMatmul_.template IterateAll<false>(gvTemp_[scoreMidOffset], 0, false, true);
+    }
+
     __aicore__ inline void DoGvMatmul(const MatmulArgs& matmulArgs)
     {
         const int64_t actureOutOffset = matmulArgs.scoreMidPipeId * blockHeightQ * blockHeightK;
@@ -137,6 +152,14 @@ public:
         qkOrGvMatmul_.SetTensorA(grad_[matmulArgs.QOrGOffset]);   
         qkOrGvMatmul_.SetTensorB(v_[matmulArgs.KOrVOffset], true);
         qkOrGvMatmul_.template IterateAll<false>(gvTemp_[actureOutOffset], 0, false, true);
+    }
+
+    __aicore__ inline void DoKGradMatmul(const int64_t accumOffset, const int64_t scoreMidOffset, const int64_t QOrGOffset, const int64_t actureQLen, const int64_t actureKLen, const bool isFirstBlock)
+    {
+        kGradMatmul_.SetTail(actureKLen, headDim, actureQLen);
+        kGradMatmul_.SetTensorA(scoreGradTemp_[scoreMidOffset], true);
+        kGradMatmul_.SetTensorB(q_[QOrGOffset]);
+        kGradMatmul_.template IterateAll<false>(kGradAccumTemp_[accumOffset], isFirstBlock ? 0 : 1, false, true);
     }
 
     __aicore__ inline void DoKGradMatmul(const MatmulArgs& matmulArgs, bool isFirstBlock)
@@ -149,6 +172,14 @@ public:
         kGradMatmul_.template IterateAll<false>(kGradAccumTemp_[kOutOffset], isFirstBlock ? 0 : 1, false, true);
     }
 
+    __aicore__ inline void DoVGradMatmul(const int64_t accumOffset, const int64_t scoreMidOffset, const int64_t QOrGOffset,  const int64_t ActureQLen, const int64_t ActureKLen, const bool isFirstBlock)
+    {
+        vGradMatmul_.SetTail(actureKLen, headDim, actureQLen);
+        vGradMatmul_.SetTensorA(scoreTemp_[scoreMidOffset], true);
+        vGradMatmul_.SetTensorB(grad_[QOrGOffset]);
+        vGradMatmul_.template IterateAll<false>(vGradAccumTemp_[accumOffset], isFirstBlock ? 0 : 1, false, true);
+    }
+
     __aicore__ inline void DoVGradMatmul(const MatmulArgs& matmulArgs, bool isFirstBlock)
     {
         const int64_t acScoreTempOffset = matmulArgs.scoreMidPipeId * blockHeightQ * blockHeightK;
@@ -157,6 +188,14 @@ public:
         vGradMatmul_.SetTensorA(scoreTemp_[acScoreTempOffset], true);
         vGradMatmul_.SetTensorB(grad_[matmulArgs.QOrGOffset]);
         vGradMatmul_.template IterateAll<false>(vGradAccumTemp_[vOutOffset], isFirstBlock ? 0 : 1, false, true);
+    }
+
+    __aicore__ inline void DoQGradMatmul(const int64_t qGradOutoffset, const int64_t scoreMidOffset, const int64_t KOrVOffset, const int64_t ActureQLen, const int64_t ActureKLen)
+    {
+        qGradMatmul_.SetTail(actureQLen, headDim, actureKLen);
+        qGradMatmul_.SetTensorA(scoreGradTemp_[scoreMidOffset]);
+        qGradMatmul_.SetTensorB(k_[KOrVOffset]);
+        qGradMatmul_.template IterateAll<false>(qGradAccumTemp_[qGradOutoffset], 1, false, true);
     }
 
     __aicore__ inline void DoQGradMatmul(const MatmulArgs& matmulArgs, int64_t qGradOutoffset, bool isFirstBlock)
