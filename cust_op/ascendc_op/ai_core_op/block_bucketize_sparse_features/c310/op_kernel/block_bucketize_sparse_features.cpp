@@ -298,16 +298,65 @@ __aicore__ inline void SimdZeroRowsBucketsRange(
 }
 
 template <typename IndexT>
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCopyArrayRange(
-    const __gm__ IndexT* src, __gm__ IndexT* dst, int64_t start, int64_t end)
+__aicore__ inline void SimdCopyArrayRange(const __gm__ IndexT* src, __gm__ IndexT* dst, int64_t length)
 {
-    if (end <= start) {
+    if (length <= 0) {
         return;
     }
-    const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
-    const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
-    for (int64_t idx = start + threadIdx; idx < end; idx += blockDim) {
-        dst[idx] = src[idx];
+    constexpr int32_t COPY_QUEUE_DEPTH = 2;
+    AscendC::TPipe pipe;
+    TQueBind<QuePosition::VECIN, QuePosition::VECOUT, COPY_QUEUE_DEPTH> copyQueue;
+    pipe.InitBuffer(copyQueue, COPY_QUEUE_DEPTH, SIMD_TILE_BYTES);
+    const int64_t tileElems = SIMD_TILE_BYTES / static_cast<int64_t>(sizeof(IndexT));
+    const int32_t coreNumRaw = static_cast<int32_t>(AscendC::GetBlockNum());
+    const int32_t coreNum = (coreNumRaw <= 0) ? 1 : coreNumRaw;
+    const int32_t coreId = static_cast<int32_t>(AscendC::GetBlockIdx());
+
+    const int64_t elemsPerCore = length / coreNum;
+    const int64_t remainder = length % coreNum;
+    const int64_t myLength = elemsPerCore + ((coreId < remainder) ? 1 : 0);
+    if (myLength <= 0) {
+        return;
+    }
+    const int64_t startOffset = coreId * elemsPerCore + ((coreId < remainder) ? coreId : remainder);
+
+    AscendC::GlobalTensor<IndexT> srcTensor;
+    srcTensor.SetGlobalBuffer(const_cast<__gm__ IndexT*>(src + startOffset), myLength);
+    AscendC::GlobalTensor<IndexT> dstTensor;
+    dstTensor.SetGlobalBuffer(dst + startOffset, myLength);
+    const DataCopyPadExtParams<IndexT> padExtParams{false, 0, 0, 0};
+
+    int64_t remaining = myLength;
+    while (remaining > 0) {
+        const int64_t chunkElems = (remaining > tileElems) ? tileElems : remaining;
+        LocalTensor<IndexT> localTile = copyQueue.AllocTensor<IndexT>();
+        const int64_t alignedElems = GetAlignedSimdLength<IndexT>(chunkElems);
+        if (alignedElems > 0) {
+            DataCopy(localTile, srcTensor, alignedElems);
+        }
+        if (chunkElems > alignedElems) {
+            const uint32_t tailBytes = GetTailCopyBytes<IndexT>(chunkElems - alignedElems);
+            if (tailBytes > 0) {
+                const DataCopyExtParams copyParams{1, tailBytes, 0, 0, 0};
+                DataCopyPad(localTile[alignedElems], srcTensor[alignedElems], copyParams, padExtParams);
+            }
+        }
+        copyQueue.EnQue(localTile);
+        LocalTensor<IndexT> localOut = copyQueue.DeQue<IndexT>();
+        if (alignedElems > 0) {
+            DataCopy(dstTensor, localOut, alignedElems);
+        }
+        if (chunkElems > alignedElems) {
+            const uint32_t tailBytes = GetTailCopyBytes<IndexT>(chunkElems - alignedElems);
+            if (tailBytes > 0) {
+                const DataCopyExtParams copyParams{1, tailBytes, 0, 0, 0};
+                DataCopyPad(dstTensor[alignedElems], localOut[alignedElems], copyParams);
+            }
+        }
+        copyQueue.FreeTensor(localOut);
+        srcTensor = srcTensor[chunkElems];
+        dstTensor = dstTensor[chunkElems];
+        remaining -= chunkElems;
     }
 }
 
@@ -439,8 +488,6 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
 
     WorkRange rowRange = {0};
     ComputeWorkRange(args.lengthsSize, coreId, coreNum, rowRange);
-    WorkRange copyRange = {0};
-    ComputeWorkRange(args.newLengthsSize, coreId, coreNum, copyRange);
 
     // 1) 对 lengths 做前缀和得到 offsets
     RunParallelExclusiveScan(args.lengths, args.offsets, args.blockSums, sharedMemory, args.lengthsSize);
@@ -469,8 +516,7 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     AscendC::SyncAll();
 
     // 5) 将 new_offsets 复制到 writeOffsets，后续 scatter 时逐行自增
-    AscendC::Simt::VF_CALL<SimtCopyArrayRange<IndexT>>(
-        THREAD_CONFIG, args.newOffsets, args.writeOffsets, copyRange.begin, copyRange.end);
+    SimdCopyArrayRange<IndexT>(args.newOffsets, args.writeOffsets, args.newLengthsSize + 1);
     AscendC::SyncAll();
 
     // 6) 对所有核计算完的 new_offsets 后的结果进行校验
