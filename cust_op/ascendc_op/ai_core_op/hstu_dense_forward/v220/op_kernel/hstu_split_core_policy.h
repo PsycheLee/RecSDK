@@ -52,7 +52,6 @@ public:
         this->seqOffsetsKGt = seqOffsetsKGt;
         this->numContextGt = numContextGt;
         this->numTargetGt = numTargetGt;
-
         this->bxn = batchSize * headNum;
         this->splitMode = splitMode;
     }
@@ -125,7 +124,7 @@ public:
             result[1] = 0;
             result[2] = 0;
             result[3] = 0;
-        }   
+        }
 
         int64_t eachCoreTaskNumLimit = CeilDiv(totalTaskNum, this->coreNum);
         totalTaskNum = 0;
@@ -143,21 +142,21 @@ public:
             uint32_t innerSeqTaskNum = ComputeSeqTaskNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, numBlkK, numCtx, numTg);
             if (totalTaskNum + innerSeqTaskNum * headNum >= result[0] && signSBlk) {
                 result[2] = totalTaskBlock + ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, 
-                        numBlkK, numCtx , numTg, (result[0] - totalTaskNum) % innerSeqTaskNum)
-                         + (result[0] - totalTaskNum) / innerSeqTaskNum * numBlkQ;
+                            numBlkK, numCtx , numTg, (result[0] - totalTaskNum) % innerSeqTaskNum) +
+                            (result[0] - totalTaskNum) / innerSeqTaskNum * numBlkQ;
                 
                 result[0] = (result[0] - totalTaskNum) % innerSeqTaskNum;
                 if constexpr (maskType == CausalMaskT::MASK_TRIL) {
                     if (numCtx == 0) {
                         int64_t step = CeilDiv(seqLenK - seqLenQ, blockLen) + 1;
-                        while( result[0] >= step) {
+                        while (result[0] >= step) {
                             result[0] -= step;
                             step++;
                         }
-                    } else if (result[0] >= CeilDiv(seqLenQ - numTg, blockLen)){
+                    } else if (result[0] >= CeilDiv(seqLenQ - numTg, blockLen)) {
                         result[0] -= CeilDiv(seqLenQ - numTg, blockLen) - 1;
                         int64_t step = 1;
-                        while( result[0] >= step) {
+                        while (result[0] >= step) {
                             result[0] -= step;
                             step++;
                         }
@@ -165,28 +164,25 @@ public:
                 } else {
                     result[0] %= numBlkK;
                 }
-
                 signSBlk = false;
             }
-
-
             if (totalTaskNum + innerSeqTaskNum * headNum >= result[1]) {
                 result[3] = totalTaskBlock + ComputeSeqTaskBlockNum(isDeltaQK, seqLenQ, seqLenK, numBlkQ, 
-                        numBlkK, numCtx , numTg, (result[1] - totalTaskNum) % innerSeqTaskNum)
-                         + (result[1] - totalTaskNum) / innerSeqTaskNum * numBlkQ;
+                            numBlkK, numCtx , numTg, (result[1] - totalTaskNum) % innerSeqTaskNum) + 
+                            (result[1] - totalTaskNum) / innerSeqTaskNum * numBlkQ;
 
                 result[1] = (result[1] - totalTaskNum) % innerSeqTaskNum;
                 if constexpr (maskType == CausalMaskT::MASK_TRIL) {
                     if (numCtx == 0) {
                         int64_t step = CeilDiv(seqLenK - seqLenQ, blockLen) + 1;
-                        while( result[1] >= step) {
+                        while (result[1] >= step) {
                             result[1] -= step;
                             step++;
                         }
-                    } else if (result[1] >= CeilDiv(seqLenQ - numTg, blockLen)){
+                    } else if (result[1] >= CeilDiv(seqLenQ - numTg, blockLen)) {
                         result[1] -= CeilDiv(seqLenQ - numTg, blockLen) - 1;
                         int64_t step = 1;
-                        while( result[1] >= step) {
+                        while (result[1] >= step) {
                             result[1] -= step;
                             step++;
                         }
@@ -196,7 +192,6 @@ public:
                 }
                 break;
             }
-            
             totalTaskNum += headNum * innerSeqTaskNum;
             totalTaskBlock += headNum * numBlkQ;
         }
@@ -212,13 +207,13 @@ public:
     }
 
 private:
-    __aicore__ inline uint32_t ComputeSeqTaskBlockNum(bool isDeltaQK, int64_t seqLenQ, int64_t seqLenK, int64_t numBlkQ, 
-                            int64_t numBlkK, int64_t numCtx, int64_t numTg, uint32_t seqTaskNum)
+    __aicore__ inline uint32_t ComputeSeqTaskBlockNum(bool isDeltaQK, int64_t seqLenQ, int64_t seqLenK,
+                             int64_t numBlkQ, int64_t numBlkK, int64_t numCtx, int64_t numTg, uint32_t seqTaskNum)
     {
         if constexpr (maskType == CausalMaskT::MASK_TRIL) {
             if (isDeltaQK) {
                 const int64_t step = CeilDiv(seqLenK - seqLenQ, blockLen) + 1;
-                for(int numBlkidx = 1; numBlkidx < numBlkQ; numBlkidx++) {
+                for (int numBlkidx = 1; numBlkidx < numBlkQ; numBlkidx++) {
                     if (seqTaskNum < numBlkidx * (step + step + numBlkidx - 1) / 2) {
                         return numBlkidx - 1;
                     }
@@ -231,7 +226,7 @@ private:
                     }
                     seqTaskNum -= CeilDiv(seqLenQ - numTg, blockLen) - 1;  // -1避免重复计算
                 }
-                for(int numBlkidx = 1; numBlkidx < numBlkQ;numBlkidx++) {
+                for (int numBlkidx = 1; numBlkidx < numBlkQ;numBlkidx++) {
                     if (seqTaskNum < numBlkidx * (1 + numBlkidx) / 2) {
                         return numBlkidx - 1;
                     }
@@ -243,15 +238,15 @@ private:
         }
     }
 
-    __aicore__ inline uint32_t ComputeSeqTaskNum(bool isDeltaQK, int64_t seqLenQ, int64_t seqLenK, int64_t numBlkQ, int64_t numBlkK,
-                                                 int64_t numCtx, int64_t numTg)
+    __aicore__ inline uint32_t ComputeSeqTaskNum(bool isDeltaQK, int64_t seqLenQ, int64_t seqLenK,
+                                                int64_t numBlkQ, int64_t numBlkK,int64_t numCtx, int64_t numTg)
     {
         uint32_t seqTaskNum;
         if constexpr (maskType == CausalMaskT::MASK_TRIL) {
             if (isDeltaQK) {
                 const int64_t step = CeilDiv(seqLenK - seqLenQ, blockLen) + 1;
-                seqTaskNum = (numBlkQ - 1) * (2 * step + numBlkQ - 2) / 2; //full blocks
-                seqTaskNum += CeilDiv(seqLenK, blockLen); //last row
+                seqTaskNum = (numBlkQ - 1) * (2 * step + numBlkQ - 2) / 2; // 完整行
+                seqTaskNum += CeilDiv(seqLenK, blockLen); // 处理最后一行，可能存在缺角
             } else {
                 seqTaskNum = numBlkQ * (1 + numBlkQ) / 2;
                 if (numCtx > 0) {
@@ -272,13 +267,6 @@ private:
     uint32_t bxn;  // 总序列数
     uint32_t splitMode;
 
-
-
-
-
-
-
-    
     GlobalTensor<oType> seqOffsetsQGt;
     GlobalTensor<oType> seqOffsetsKGt;
     GlobalTensor<oType> numContextGt;

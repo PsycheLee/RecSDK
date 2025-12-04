@@ -370,7 +370,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
             this->computeTaskInfo[nextTaskId] = this->computeTaskInfo[currentTaskId];
             this->computeTaskInfo[nextTaskId].needclear = 0;
             this->maskTaskInfo[nextTaskId] = this->maskTaskInfo[currentTaskId];
-             taskId++;
+            taskId++;
         }
         if (blkId == this->eBlkId && !this->ekSeqBlkId) {
             break;
