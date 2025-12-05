@@ -49,6 +49,7 @@ public:
         tailPerLoopLen_ = tilingData->tailPerLoopLen;
         formerRemain_ = tilingData->formerRemain;
         tailRemain_ = tilingData->tailRemain;
+        buffseSize_ = tilingData->bufferSize;
 
         uint32_t xOffset = 0;
         uint32_t fomerLen = formerSingleLen_ * kShape_;
@@ -91,72 +92,89 @@ public:
         xGM.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(x + xOffset * sizeof(T)), tileLength_);
         weightGM.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(weight), nShape_ * kShape_);
         biasGM.SetGlobalBuffer(reinterpret_cast<__gm__ float*>(bias), nShape_);
-
+        mmOutGM.SetGlobalBuffer(reinterpret_cast<__gm__ CT*>(usrWorkspace + buffseSize_ * 2 * coreId_));
         // gm 出参大小初始化
         userGM.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(user + uOffset * sizeof(T)), uLen);
         valueGM.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(value + vOffset * sizeof(T)), vLen);
         queryGM.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(query + qOffset * sizeof(T)), qLen);
         keyGM.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(key + kOffset * sizeof(T)), kLen);
-
         pipe_->InitBuffer(mmOutQue, 1, localLen);
         pipe_->InitBuffer(siluOutQue, 1, localLen);
     }
 
     __aicore__ inline void Process()
     {
-        if (coreId_ < formerNum_) {
-            for (uint32_t i = 0; i < formerLoop_; ++i) {
-                MatmulCompute(i, formerPerLoopLen_, formerPerLoopLen_);
-                SiluCompute(formerPerLoopLen_);
-                CopyOut(i, formerPerLoopLen_, formerPerLoopLen_);
+        // 统一变量名
+        size_t loopCount = (coreId_ < formerNum_) ? formerLoop_ : tailLoop_;
+        size_t perLoopLen = (coreId_ < formerNum_) ? formerPerLoopLen_ : tailPerLoopLen_;
+        size_t remain = (coreId_ < formerNum_) ? formerRemain_ : tailRemain_;
+
+        for (uint32_t i = 0; i <= loopCount; ++i) {
+            uint32_t currentIdx = i % 2;         // 当前的idx对应的mmout缓冲块
+            uint32_t previousIdx = (i - 1) % 2;  // 上一个循环对应的缓冲块
+            // 等待并处理前一个矩阵乘法的结果
+            if (i > 0) {
+                WaitMatmul();
+                SiluCompute(perLoopLen, previousIdx);
+                CopyOut(i - 1, perLoopLen, perLoopLen);
             }
-            if (formerRemain_ > 0) {
-                MatmulCompute(formerLoop_, formerPerLoopLen_, formerRemain_);
-                SiluCompute(formerRemain_);
-                CopyOut(formerLoop_, formerPerLoopLen_, formerRemain_);
+
+            // 启动新的矩阵乘法
+            if (i < loopCount) {
+                MatmulCompute(i, perLoopLen, perLoopLen, currentIdx);
             }
-        } else {
-            for (uint32_t i = 0; i < tailLoop_; ++i) {
-                MatmulCompute(i, tailPerLoopLen_, tailPerLoopLen_);
-                SiluCompute(tailPerLoopLen_);
-                CopyOut(i, tailPerLoopLen_, tailPerLoopLen_);
-            }
-            if (tailRemain_ > 0) {
-                MatmulCompute(tailLoop_, tailPerLoopLen_, tailRemain_);
-                SiluCompute(tailRemain_);
-                CopyOut(tailLoop_, tailPerLoopLen_, tailRemain_);
-            }
+        }
+
+        // 处理剩余部分
+        if (remain > 0) {
+            MatmulCompute(loopCount, perLoopLen, remain, 0);
+            WaitMatmul();
+            SiluCompute(remain, 0);
+            CopyOut(loopCount, perLoopLen, remain);
         }
     }
 
+    TPipe* pipe_;
+    using XType = matmul::MatmulType<TPosition::GM, CubeFormat::ND, T>;
+    using WeightType = matmul::MatmulType<TPosition::GM, CubeFormat::ND, T, true>;
+    using OutType = matmul::MatmulType<TPosition::VECIN, CubeFormat::ND, CT>;
+    using BiasType = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float>;
+    using MatmulObj = matmul::Matmul<XType, WeightType, OutType, BiasType>;
+    MatmulObj mm;
 private:
-    __aicore__ inline void MatmulCompute(uint32_t idx, uint32_t offset, uint32_t length)
+    __aicore__ inline void MatmulCompute(uint32_t idx, uint32_t offset, uint32_t perLoopLen, uint32_t currentIdx)
     {
-        mm.SetTail(length, nShape_, kShape_);
+        mm.SetTail(perLoopLen, nShape_, kShape_);
         mm.SetTensorA(xGM[idx * offset * kShape_]);
         mm.SetTensorB(weightGM, true);
         mm.SetBias(biasGM);
-        mmOutLocal = mmOutQue.AllocTensor<CT>();
-        mm.template IterateAll<true>(mmOutLocal, 0);
-        mm.End();
-        mmOutQue.EnQue(mmOutLocal);
+        mm.template IterateAll<false>(mmOutGM[currentIdx * perLoopLen * nShape_], 0, false, true);
     }
 
-    __aicore__ inline void SiluCompute(uint32_t m)
+    __aicore__ inline void WaitMatmul()
     {
+        mm.WaitIterateAll();
+        mm.End();
+    }
+
+    __aicore__ inline void SiluCompute(uint32_t perLoopLen, uint32_t previousIdx)
+    {
+        mmOutLocal = mmOutQue.AllocTensor<CT>();
+        DataCopy(mmOutLocal, mmOutGM[previousIdx * perLoopLen * nShape_], perLoopLen * nShape_);
+        mmOutQue.EnQue(mmOutLocal);
         mmOutLocal = mmOutQue.DeQue<CT>();
         siluOutLocal = siluOutQue.AllocTensor<CT>();
-        Silu(siluOutLocal, mmOutLocal, m * nShape_);
+        Silu(siluOutLocal, mmOutLocal, perLoopLen * nShape_);
         siluOutQue.EnQue(siluOutLocal);
         mmOutQue.FreeTensor(mmOutLocal);
     }
 
-    __aicore__ inline void CopyOut(uint32_t idx, uint32_t offsetM, uint32_t loop)
+    __aicore__ inline void CopyOut(uint32_t idx, uint32_t offset, uint32_t loop)
     {
-        uint32_t uIdx = idx * offsetM * uLength_;
-        uint32_t vIdx = idx * offsetM * vLength_;
-        uint32_t qIdx = idx * offsetM * qLength_;
-        uint32_t kIdx = idx * offsetM * kLength_;
+        uint32_t uIdx = idx * offset * uLength_;
+        uint32_t vIdx = idx * offset * vLength_;
+        uint32_t qIdx = idx * offset * qLength_;
+        uint32_t kIdx = idx * offset * kLength_;
         siluOutLocal = siluOutQue.DeQue<CT>();
         if constexpr (IsSameType<T, CT>::value) {
             for (uint32_t l = 0; l < loop; ++l) {
@@ -183,22 +201,11 @@ private:
         siluOutQue.FreeTensor(siluOutLocal);
     }
 
-public:
-    TPipe* pipe_;
-    using XType = matmul::MatmulType<TPosition::GM, CubeFormat::ND, T>;
-    using WeightType = matmul::MatmulType<TPosition::GM, CubeFormat::ND, T, true>;
-    using OutType = matmul::MatmulType<TPosition::VECIN, CubeFormat::ND, CT>;
-    using BiasType = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float>;
-    using MatmulObj = matmul::Matmul<XType, WeightType, OutType, BiasType>;
-    MatmulObj mm;
-
-private:
     TQue<TPosition::VECIN, 1> mmOutQue;
     TQue<TPosition::VECOUT, 1> siluOutQue;
-
     GlobalTensor<T> xGM, weightGM, userGM, valueGM, queryGM, keyGM;
+    GlobalTensor<CT> mmOutGM;
     GlobalTensor<float> biasGM;
-
     LocalTensor<CT> mmOutLocal;
     LocalTensor<CT> siluOutLocal;
 
@@ -222,6 +229,7 @@ private:
     uint32_t tailRemain_;
     uint32_t blockDim_;
     uint32_t tileLength_;
+    uint32_t buffseSize_;
 };
 }  // namespace kernels
 
