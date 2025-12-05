@@ -18,9 +18,10 @@
  * \file dump_kernel.cpp
  * \brief dump_kernel
  */
+#include "./v35/export_batch_kernel.h"
 
 #include <cstdint>
-#include "./v35/export_batch_kernel.h"
+
 #include "kernel_operator.h"
 
 using namespace npu::hkv;
