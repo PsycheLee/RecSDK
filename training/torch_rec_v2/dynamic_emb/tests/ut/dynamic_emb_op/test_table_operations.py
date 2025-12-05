@@ -17,8 +17,7 @@
 
 import pytest
 import torch
-import dynamic_emb as demb
-import dynamic_emb_extensions
+import dynamic_emb_extensions as demb
 
 
 class DynamicEmbTableOptions:
@@ -85,14 +84,14 @@ def test_insert_or_assign_basic(dynamic_table):
     values = torch.randn(n, dim, dtype=torch.float32, device='npu:0')
     
     # 插入键值对
-    dynamic_emb_extensions.insert_or_assign(
-        dynamic_table, n, keys, values, None, True, False
+    dynamic_table.load(
+        n, keys, values, None, True, False
     )
     
     # 验证插入成功（通过查找验证）
     values_out = torch.zeros(n, dtype=torch.int64, device='npu:0')
     founds = torch.zeros(n, dtype=torch.bool, device='npu:0')
-    dynamic_emb_extensions.find_pointers(
+    demb.find_pointers(
         dynamic_table, n, keys, values_out, founds, None
     )
 
@@ -110,14 +109,14 @@ def test_insert_or_assign_with_score(dynamic_table):
     scores = torch.randint(1, 100, (n,), dtype=torch.int64, device='npu:0')
     
     # 插入带score的键值对
-    dynamic_emb_extensions.insert_or_assign(
-        dynamic_table, n, keys, values, scores, True, False
+    dynamic_table.load(
+        n, keys, values, scores, True, False
     )
     
     # 验证插入成功
     values_out = torch.zeros(n, dtype=torch.int64, device='npu:0')
     founds = torch.zeros(n, dtype=torch.bool, device='npu:0')
-    dynamic_emb_extensions.find_pointers(
+    demb.find_pointers(
         dynamic_table, n, keys, values_out, founds, None
     )
     
@@ -136,20 +135,20 @@ def test_insert_or_assign_unique_key(dynamic_table):
     values2 = torch.randn(n, dim, dtype=torch.float32, device='npu:0')
     
     # 第一次插入
-    dynamic_emb_extensions.insert_or_assign(
-        dynamic_table, n, keys, values1, None, True, False
+    dynamic_table.load(
+        n, keys, values1, None, True, False
     )
     
     # 第二次插入相同键（应该更新）
-    dynamic_emb_extensions.insert_or_assign(
-        dynamic_table, n, keys, values2, None, True, False
+    dynamic_table.update(
+        n, keys, values2, None, True, False
     )
     
     # 验证键存在
     values_out = torch.zeros(n, dtype=torch.int64, device='npu:0')
     founds = torch.zeros(n, dtype=torch.bool, device='npu:0')
     print(f"values_out1 = {values_out}")
-    dynamic_emb_extensions.find_pointers(
+    demb.find_pointers(
         dynamic_table, n, keys, values_out, founds, None
     )
 
@@ -165,14 +164,14 @@ def test_find_pointers_basic(dynamic_table):
     # 先插入一些键值对
     keys_insert = torch.randint(0, 1000, (n,), dtype=torch.int64, device='npu:0')
     values_insert = torch.randn(n, dim, dtype=torch.float32, device='npu:0')
-    dynamic_emb_extensions.insert_or_assign(
-        dynamic_table, n, keys_insert, values_insert, None, True, False
+    dynamic_table.load(
+        n, keys_insert, values_insert, None, True, False
     )
     
     # 查找这些键
     values_out = torch.zeros(n, dtype=torch.int64, device='npu:0')
     founds = torch.zeros(n, dtype=torch.bool, device='npu:0')
-    dynamic_emb_extensions.find_pointers(
+    demb.find_pointers(
         dynamic_table, n, keys_insert, values_out, founds, None
     )
     
@@ -189,15 +188,15 @@ def test_find_pointers_not_found(dynamic_table):
     # 插入一些键
     keys_insert = torch.randint(0, 100, (5,), dtype=torch.int64, device='npu:0')
     values_insert = torch.randn(5, dim, dtype=torch.float32, device='npu:0')
-    dynamic_emb_extensions.insert_or_assign(
-        dynamic_table, 5, keys_insert, values_insert, None, True, False
+    dynamic_table.load(
+        5, keys_insert, values_insert, None, True, False
     )
     
     # 查找不存在的键
     keys_not_found = torch.randint(1000, 2000, (n,), dtype=torch.int64, device='npu:0')
     values_out = torch.zeros(n, dtype=torch.int64, device='npu:0')
     founds = torch.zeros(n, dtype=torch.bool, device='npu:0')
-    dynamic_emb_extensions.find_pointers(
+    demb.find_pointers(
         dynamic_table, n, keys_not_found, values_out, founds, None
     )
     
@@ -231,14 +230,14 @@ def test_insert_and_find_different_strategies(evict_strategy):
     if evict_strategy != demb.EvictStrategy.kLru:
         scores = torch.randint(1, 100, (n,), dtype=torch.int64, device='npu:0')
     
-    dynamic_emb_extensions.insert_or_assign(
-        table, n, keys, values, scores, True, False
+    table.load(
+        n, keys, values, scores, True, False
     )
     
     # 查找
     values_out = torch.zeros(n, dtype=torch.int64, device='npu:0')
     founds = torch.zeros(n, dtype=torch.bool, device='npu:0')
-    dynamic_emb_extensions.find_pointers(
+    demb.find_pointers(
         table, n, keys, values_out, founds, None
     )
     
@@ -254,7 +253,7 @@ def test_empty_table_operations(dynamic_table):
     keys = torch.randint(0, 1000, (n,), dtype=torch.int64, device='npu:0')
     values_out = torch.zeros(n, dtype=torch.int64, device='npu:0')
     founds = torch.zeros(n, dtype=torch.bool, device='npu:0')
-    dynamic_emb_extensions.find_pointers(
+    demb.find_pointers(
         dynamic_table, n, keys, values_out, founds, None
     )
     
@@ -272,14 +271,14 @@ def test_insert_or_assign_ignore_evict_strategy(dynamic_table):
     values = torch.randn(n, dim, dtype=torch.float32, device='npu:0')
     
     # 插入时忽略淘汰策略
-    dynamic_emb_extensions.insert_or_assign(
-        dynamic_table, n, keys, values, None, True, True
+    dynamic_table.load(
+        n, keys, values, None, True, True
     )
     
     # 验证插入成功
     values_out = torch.zeros(n, dtype=torch.int64, device='npu:0')
     founds = torch.zeros(n, dtype=torch.bool, device='npu:0')
-    dynamic_emb_extensions.find_pointers(
+    demb.find_pointers(
         dynamic_table, n, keys, values_out, founds, None
     )
     

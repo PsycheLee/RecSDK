@@ -313,43 +313,6 @@ void find_pointers_with_scores(
   }
 }
 
-
-void insert_or_assign(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
-                      const size_t n, const at::Tensor keys,
-                      const at::Tensor values,
-                      const c10::optional<at::Tensor>& score = c10::nullopt,
-                      bool unique_key = true,
-                      bool ignore_evict_strategy = false) {
-
-  auto stream = c10_npu::getCurrentNPUStream().stream(true);
-  if (score.has_value()) {
-    at::Tensor score_ = score.value();
-    table->insert_or_assign(n, keys.data_ptr(), values.data_ptr(),
-                            score_.data_ptr(), stream, unique_key,
-                            ignore_evict_strategy);
-  } else {
-    table->insert_or_assign(n, keys.data_ptr(), values.data_ptr(), nullptr,
-                            stream, unique_key, ignore_evict_strategy);
-  }
-}
-
-void export_batch(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
-                  const size_t n, const size_t offset,
-                  const at::Tensor d_counter, const at::Tensor keys,
-                  const at::Tensor values,
-                  const c10::optional<at::Tensor>& score = c10::nullopt) {
-  auto stream = c10_npu::getCurrentNPUStream().stream(true);
-  if (score.has_value()) {
-    at::Tensor score_ = score.value();
-    table->export_batch(n, offset, d_counter.data_ptr<size_t>(),
-                        keys.data_ptr(), values.data_ptr(), score_.data_ptr(),
-                        stream);
-  } else {
-    table->export_batch(n, offset, d_counter.data_ptr<size_t>(),
-                        keys.data_ptr(), values.data_ptr(), nullptr, stream);
-  }
-}
-
 class DeviceTimestamp {
 public:
     DeviceTimestamp() {
@@ -437,7 +400,24 @@ void bind_dyn_emb_op(py::module& m)
              "Get evict strategy of Dynamic Emb Table.")
         .def("get_max_capacity", &dyn_emb::DynamicVariableBase::get_max_capacity,
              "Get max capacity of Dynamic Emb Table.")
-        .def("get_initializer_args", &dyn_emb::DynamicVariableBase::get_initializer_args, "Get initializer arguments.");
+        .def("get_initializer_args", &dyn_emb::DynamicVariableBase::get_initializer_args, "Get initializer arguments.")
+        .def("optstate_dim", &dyn_emb::DynamicVariableBase::optstate_dim, "Get dim of all optimizer states.")
+        .def("get_emb_cols", &dyn_emb::DynamicVariableBase::get_emb_cols, "Get the number of columns in the table.")
+        .def("load", &dyn_emb::DynamicVariableBase::load,
+             "Insert or assign a key-value pair in the table", py::arg("n"), py::arg("keys"), py::arg("values"),
+             py::arg("score") = c10::nullopt, py::arg("unique_key") = true, py::arg("ignore_evict_strategy") = false)
+        .def("update", &dyn_emb::DynamicVariableBase::update,
+             "Insert or assign a key-value pair in the table", py::arg("n"), py::arg("keys"), py::arg("values"),
+             py::arg("score") = c10::nullopt, py::arg("unique_key") = true, py::arg("ignore_evict_strategy") = false)
+        .def("export_batch", &dyn_emb::DynamicVariableBase::export_batch, "export key value from table", py::arg("n"),
+             py::arg("offset"), py::arg("d_counter"), py::arg("keys"), py::arg("values"),
+             py::arg("score") = c10::nullopt)
+        .def("export_batch_matched", &dyn_emb::DynamicVariableBase::export_batch_matched,
+             "Export KV-pairs within [offset, offset + n) whose score > threshold", py::arg("threshold"), py::arg("n"),
+             py::arg("offset"), py::arg("num_matched"), py::arg("keys"), py::arg("values"))
+        .def("count_matched", &dyn_emb::DynamicVariableBase::count_matched,
+             "Count the KV-pairs whose score > threshold in the whole table.", py::arg("threshold"),
+             py::arg("num_matched"));
 
     py::enum_<dyn_emb::DataType>(m, "DynamicEmbDataType")
         .value("Float32", dyn_emb::DataType::Float32)
@@ -496,17 +476,6 @@ void bind_dyn_emb_op(py::module& m)
         "value's ptr",
         py::arg("table"), py::arg("n"), py::arg("keys"), py::arg("values"),
         py::arg("founds"), py::arg("scores") = py::none());
-
-    m.def("insert_or_assign", &insert_or_assign,
-        "Insert or assign a key-value pair in the table", py::arg("table"),
-        py::arg("n"), py::arg("keys"), py::arg("values"),
-        py::arg("score") = c10::nullopt, py::arg("unique_key") = true,
-        py::arg("ignore_evict_strategy") = false);
-
-    m.def("export_batch", &export_batch, "export key value from table",
-        py::arg("table"), py::arg("n"), py::arg("offset"), py::arg("d_counter"),
-        py::arg("keys"), py::arg("values"), py::arg("score") = c10::nullopt);
-
     m.def("device_timestamp", &device_timestamp, "device_timestamp");
 }
 }  // namespace dyn_emb
