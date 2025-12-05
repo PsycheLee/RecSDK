@@ -61,6 +61,13 @@ class DeviceTimestamp : public OpDef {
 public:
     explicit DeviceTimestamp(const char* name) : OpDef(name)
     {
+        // 设置输入
+        this->Input("dummyInput")
+            .ParamType(REQUIRED)
+            .DataType({ge::DT_INT64})
+            .FormatList({ge::FORMAT_ND});
+        
+        // 设置输出
         this->Output("timestamp")
             .ParamType(REQUIRED)
             .DataType({ge::DT_INT64})
