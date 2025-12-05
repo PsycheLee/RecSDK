@@ -37,31 +37,31 @@ extern "C" __global__ __aicore__ void dump_kernel(
 
   AscendC::TPipe pipe;
 
-  AscendC::TBuf<AscendC::TPosition::VECCALC> sharedMem;
-  pipe.InitBuffer(sharedMem, THREAD_NUM * sizeof(KVM<K, V, S>));
-  AscendC::LocalTensor<KVM<K, V, S>> sharedTensor =
-      sharedMem.Get<KVM<K, V, S>>();
-  __ubuf__ KVM<K, V, S>* sharedMemory =
-      reinterpret_cast<__ubuf__ KVM<K, V, S>*>(sharedTensor.GetPhyAddr());
+  AscendC::TBuf<AscendC::TPosition::VECCALC> shared_kvs_mem;
+  pipe.InitBuffer(shared_kvs_mem, THREAD_NUM * sizeof(KVM<K, V, S>));
+  AscendC::LocalTensor<KVM<K, V, S>> shared_kvs_tensor =
+      shared_kvs_mem.Get<KVM<K, V, S>>();
+  __ubuf__ KVM<K, V, S>* ub_shared_kvs_mem =
+      reinterpret_cast<__ubuf__ KVM<K, V, S>*>(shared_kvs_tensor.GetPhyAddr());
 
   AscendC::TBuf<AscendC::TPosition::VECCALC> block_acc;
   pipe.InitBuffer(block_acc, sizeof(uint32_t));
-  AscendC::LocalTensor<uint32_t> sharedTensorOfBlockAcc =
+  AscendC::LocalTensor<uint32_t> shared_block_acc_tensor =
       block_acc.Get<uint32_t>();
-  __ubuf__ uint32_t* sharedMemoryOfBlockAcc =
-      reinterpret_cast<__ubuf__ uint32_t*>(sharedTensorOfBlockAcc.GetPhyAddr());
+  __ubuf__ uint32_t* ub_shared_block_acc_mem =
+      reinterpret_cast<__ubuf__ uint32_t*>(shared_block_acc_tensor.GetPhyAddr());
 
   AscendC::TBuf<AscendC::TPosition::VECCALC> global_acc;
   pipe.InitBuffer(global_acc, sizeof(uint32_t));
-  AscendC::LocalTensor<uint32_t> sharedTensorOfGlobalAcc =
+  AscendC::LocalTensor<uint32_t> shared_global_acc_tensor =
       global_acc.Get<uint32_t>();
-  __ubuf__ uint32_t* sharedMemoryOfGlobalAcc =
+  __ubuf__ uint32_t* ub_shared_global_acc_mem =
       reinterpret_cast<__ubuf__ uint32_t*>(
-          sharedTensorOfGlobalAcc.GetPhyAddr());
+          shared_global_acc_tensor.GetPhyAddr());
 
   Simt::VF_CALL<dump_kernel_vf<K, V, S>>(
       Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, table, buckets, keys, vals,
       scores, offset, search_length, total_thread_num, dump_counter,
-      sharedMemory, sharedMemoryOfBlockAcc, sharedMemoryOfGlobalAcc,
+      ub_shared_kvs_mem, ub_shared_block_acc_mem, ub_shared_global_acc_mem,
       GetBlockIdx());
 }

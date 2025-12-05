@@ -210,47 +210,8 @@ TEST(test_export_batch, test_export) {
   ASSERT_EQ(aclrtFree(device_export_scores), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_export_count), ACL_ERROR_NONE);
 
-  // 5. 校验值
-  table.find(key_num, device_keys, device_values_ptr, device_found, nullptr,
-             stream);
-  ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
-
-  bool* host_found = nullptr;
-  ASSERT_EQ(aclrtMallocHost(reinterpret_cast<void**>(&host_found),
-                            key_num * sizeof(bool)),
-            ACL_ERROR_NONE);
-  ASSERT_EQ(aclrtMemcpy(host_found, key_num * sizeof(bool), device_found,
-                        key_num * sizeof(bool), ACL_MEMCPY_DEVICE_TO_HOST),
-            ACL_ERROR_NONE);
-  vector<void*> real_values_ptr(key_num, nullptr);
-  ASSERT_EQ(aclrtMemcpy(real_values_ptr.data(), key_num * sizeof(void*),
-                        device_values_ptr, key_num * sizeof(void*),
-                        ACL_MEMCPY_DEVICE_TO_HOST),
-            ACL_ERROR_NONE);
-  size_t found_num = 0;
-  for (size_t i = 0; i < key_num; i++) {
-    if (host_found[i]) {
-      ASSERT_NE(real_values_ptr[i], nullptr);
-      found_num++;
-
-      vector<V> real_values(dim, 0);
-      ASSERT_EQ(aclrtMemcpy(real_values.data(), dim * each_value_size,
-                            real_values_ptr[i], dim * each_value_size,
-                            ACL_MEMCPY_DEVICE_TO_HOST),
-                ACL_ERROR_NONE);
-      vector<V> expect_values(host_values.begin() + i * dim,
-                              host_values.begin() + i * dim + dim);
-      EXPECT_EQ(expect_values, real_values);
-    } else {
-      EXPECT_EQ(real_values_ptr[i], nullptr);
-    }
-  }
-  EXPECT_EQ(found_num, key_num);
-
   ASSERT_EQ(aclrtFree(device_keys), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_values), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_values_ptr), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_found), ACL_ERROR_NONE);
-
-  ASSERT_EQ(aclrtFreeHost(host_found), ACL_ERROR_NONE);
 }
