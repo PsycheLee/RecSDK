@@ -230,7 +230,7 @@ private:
 
         // shape
         uint32_t meanShape[2] = {rowCount, 1};
-        uint32_t shape[2] = {rowCount, rLengthWithPadding};
+        uint32_t shape[2] = {rowCount, rLength};
         // 计算reducesum, isReuseSource=false不能设置为true，否则会修改inputXLocal
         AscendC::ReduceSum<float, AscendC::Pattern::Reduce::AR, false>(meanLocal, inputXLocal, shape, true);
         AscendC::PipeBarrier<PIPE_ALL>();
