@@ -62,15 +62,14 @@ def get_op_loss(x_np, weight_np, bias_np, attr_dict, device):
     )
     return result[0].cpu()
 
-@pytest.mark.parametrize("M", [138 * 7400])
-@pytest.mark.parametrize("K", [128])
-@pytest.mark.parametrize("N", [512])
-@pytest.mark.parametrize("device", ["npu:3"])
+@pytest.mark.parametrize("M", [256, 512, 2048, 20480])
+@pytest.mark.parametrize("K,N", [(16, 256), (32, 1024), (48, 2304), (64, 4096)])
+@pytest.mark.parametrize("device", ["npu:0"])
 def test_in_linear_silu(M, K, N, device):
     x = np.random.uniform(0, 1, [M, K]).astype(np.float32)
     weight = np.random.uniform(0, 1, [4 * N, K]).astype(np.float32)
     bias = np.random.uniform(0, 1, [4 * N]).astype(np.float32)
-    attr_dict = [512, 512, 512, 512]
+    attr_dict = [N, N, N, N]
     (user, value, query, key) = get_global_loss(x, weight, bias, attr_dict)
     user1 = get_op_loss(x, weight, bias, attr_dict, device)
     for i in range(user1.size(0)):

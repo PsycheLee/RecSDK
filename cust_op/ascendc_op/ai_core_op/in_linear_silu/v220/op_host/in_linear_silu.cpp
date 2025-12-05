@@ -25,7 +25,7 @@ namespace {
 static const uint64_t BLOCK_SIZE = 32;
 static const uint64_t HALF_SIZE = 2;
 static const uint64_t FLOAT_SIZE = 4;
-
+static const uint64_t GM_ALIGN = 512;
 }  // namespace
 
 namespace optiling {
@@ -45,7 +45,7 @@ ge::graphStatus DoLibApiTiling(InLinearSiluTilingData& tiling, gert::TilingConte
     matmul_tiling::MatmulApiTiling cubeTiling;
     cubeTiling.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, dataType);
     cubeTiling.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, dataType, true);
-    cubeTiling.SetBType(matmul_tiling::TPosition::VECIN, matmul_tiling::CubeFormat::ND, cDataType);
+    cubeTiling.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, cDataType);
     cubeTiling.SetBiasType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND,
                            matmul_tiling::DataType::DT_FLOAT);
     cubeTiling.SetShape(tiling.get_formerSingleLen(), tiling.get_nShape(),
@@ -124,7 +124,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         blockDim = (m + 1) / 2;
         aivNum = m;
     }
-    OPS_LOG_E_IF(aivNum != 0, context, return ge::GRAPH_FAILED, "[ERROR] aivNum must be greater than 0");
+    OPS_LOG_E_IF(aivNum == 0, context, return ge::GRAPH_FAILED, "[ERROR] aivNum must be greater than 0");
     formerNum = m % aivNum;
     if (formerNum == 0) {
         formerNum = aivNum;
@@ -189,8 +189,13 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     context->SetBlockDim(blockDim);
     uint32_t sysWorkspaceSize = ascendcPlatform.GetLibApiWorkSpaceSize();
     size_t* currentWorkspace = context->GetWorkspaceSizes(1);
+
+    // GM双缓存mmout数据
+    int32_t bufferSize = (ubLength * dtypeSize + GM_ALIGN - 1) / GM_ALIGN * GM_ALIGN;
+    tiling.set_bufferSize(bufferSize);
     OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
-    currentWorkspace[0] = sysWorkspaceSize;
+    size_t userSize = static_cast<size_t>(aivNum * bufferSize * 2);
+    currentWorkspace[0] = userSize + sysWorkspaceSize;
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
