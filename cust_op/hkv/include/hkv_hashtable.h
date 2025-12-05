@@ -38,7 +38,6 @@
 #include "aclrtlaunch_tlp_lookup_ptr_kernel_with_filter.h"
 #include "aclrtlaunch_host_nano_kernel.h"
 #include "aclrtlaunch_clear_kernel.h"
-#include "aclrtlaunch_dump_kernel.h"
 #include "aclnnop/aclnn_reduce_sum.h"
 #include "types.h"
 #include "memory_pool.h"
@@ -1841,9 +1840,9 @@ class HashTable : public HashTableBase<K, V, S> {
     }
     n = std::min(table_->capacity - offset, n);
 
-    ACLRT_LAUNCH_KERNEL(dump_kernel)(
-            block_dim_, stream, d_table_, table_->buckets,
-            keys, values, scores, offset, n, d_counter);
+    ACLRT_LAUNCH_KERNEL(dump_kernel)(block_dim_, stream, d_table_,
+                                     table_->buckets, keys, values, scores,
+                                     offset, n, d_counter);
     NpuCheckError();
   }
 
@@ -1852,8 +1851,6 @@ class HashTable : public HashTableBase<K, V, S> {
                          value_type* values,            // (n, DIM)
                          score_type* scores = nullptr,  // (n)
                          aclrtStream stream = 0) const {
-    //size_type counter = 0;
-    std::cout << "[Unsupport export_batch yet]\n";
     auto dev_ws{dev_mem_pool_->get_workspace<1>(sizeof(size_type), stream)};
     auto d_counter{dev_ws.get<size_type*>(0)};
 
@@ -1862,8 +1859,7 @@ class HashTable : public HashTableBase<K, V, S> {
 
     size_type counter = 0;
     NPU_CHECK(aclrtMemcpy(&counter, sizeof(size_type), d_counter,
-                          sizeof(size_type),
-                          ACL_MEMCPY_DEVICE_TO_HOST));
+                          sizeof(size_type), ACL_MEMCPY_DEVICE_TO_HOST));
     return counter;
   }
 

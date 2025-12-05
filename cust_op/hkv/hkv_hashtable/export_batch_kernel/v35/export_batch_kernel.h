@@ -34,25 +34,23 @@ using namespace AscendC;
 constexpr uint32_t THREAD_NUM = 512;
 
 template <class K, class V, class S>
-__simt_vf__ __aicore__
-LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
-                            GM_ADDR buckets_gm, GM_ADDR key_gm,
-                            GM_ADDR val_gm, GM_ADDR score_gm,
-                            const size_t offset, const size_t search_length,
-                            const uint64_t total_thread_num,
-                            GM_ADDR dump_counter_gm,
-                            __ubuf__ KVM<K, V, S>* block_tuples,
-                            __ubuf__ uint32_t* block_acc,
-                            __ubuf__ uint32_t* global_acc, uint32_t blockIdx) {
-  if ((!table_gm) || (!buckets_gm) || (!key_gm) || (!val_gm) || (!dump_counter_gm)) {
+__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(
+    GM_ADDR table_gm, GM_ADDR buckets_gm, GM_ADDR key_gm, GM_ADDR val_gm,
+    GM_ADDR score_gm, const size_t offset, const size_t search_length,
+    const uint64_t total_thread_num, GM_ADDR dump_counter_gm,
+    __ubuf__ KVM<K, V, S>* block_tuples, __ubuf__ uint32_t* block_acc,
+    __ubuf__ uint32_t* global_acc, uint32_t blockIdx) {
+  if ((!table_gm) || (!buckets_gm) || (!key_gm) || (!val_gm) ||
+      (!dump_counter_gm)) {
     return;
   }
 
   __gm__ Table<K, V, S>* __restrict__ table = (__gm__ Table<K, V, S>*)table_gm;
-  __gm__ Bucket<K, V, S>* __restrict__ buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
-  __gm__ K* __restrict__ d_key = (__gm__ K *)key_gm;
-  __gm__ V* __restrict__ d_val = (__gm__ V *)val_gm;
-  __gm__ S* __restrict__ d_score = (__gm__ S *)score_gm;
+  __gm__ Bucket<K, V, S>* __restrict__ buckets =
+      (__gm__ Bucket<K, V, S>*)buckets_gm;
+  __gm__ K* __restrict__ d_key = (__gm__ K*)key_gm;
+  __gm__ V* __restrict__ d_val = (__gm__ V*)val_gm;
+  __gm__ S* __restrict__ d_score = (__gm__ S*)score_gm;
   __gm__ size_t* __restrict__ d_dump_counter = (__gm__ size_t*)dump_counter_gm;
 
   const size_t bucket_max_size{table->bucket_max_size};
@@ -60,9 +58,8 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
 
   size_t tid{blockIdx * blockDim.x + threadIdx.x};
   for (; tid < search_length; tid += total_thread_num) {
-    
     if (threadIdx.x == 0) {
-        block_acc[0] = 0;
+      block_acc[0] = 0;
     }
     AscendC::Simt::ThreadBarrier();
 
@@ -72,7 +69,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
     __gm__ S* bucket_scores_ptr = bucket->scores_;
 
     const int key_idx{static_cast<int>((tid + offset) % bucket_max_size)};
-    const K key{bucket_keys_ptr[key_idx]};//
+    const K key{bucket_keys_ptr[key_idx]};
 
     if (!IS_RESERVED_KEY<K>(key)) {
       size_t local_index{atomicAdd(block_acc, 1u)};
@@ -83,12 +80,13 @@ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(GM_ADDR table_gm,
     AscendC::Simt::ThreadBarrier();
 
     if (threadIdx.x == 0) {
-        global_acc[0] = atomicAdd(d_dump_counter, static_cast<size_t>(block_acc[0]));
+      global_acc[0] =
+          atomicAdd(d_dump_counter, static_cast<size_t>(block_acc[0]));
     }
     AscendC::Simt::ThreadBarrier();
 
     if (block_acc[0] == 0) {
-        continue;
+      continue;
     }
 
     if (threadIdx.x < block_acc[0]) {

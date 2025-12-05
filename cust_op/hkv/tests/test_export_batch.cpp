@@ -17,11 +17,11 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 #include "acl/acl.h"
 #include "hkv_hashtable.h"
 #include "test_util.h"
-#include <unordered_map>
 
 using namespace std;
 using namespace npu::hkv;
@@ -92,7 +92,8 @@ TEST(test_export_batch, test_export) {
 
   // 4. 插值
   // 4.1 生产连续值
-  create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, nullptr, key_num);
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, nullptr,
+                                       key_num);
   ASSERT_EQ(aclrtMemcpy(device_keys, key_num * each_key_size, host_keys.data(),
                         key_num * each_key_size, ACL_MEMCPY_HOST_TO_DEVICE),
             ACL_ERROR_NONE);
@@ -105,9 +106,10 @@ TEST(test_export_batch, test_export) {
   table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
 
-  //4.3 导出
-  // 注意: export_batch 的第一个参数表示扫描的槽（slot）数量而不是预期导出条数。
-  // 为保证能导出表中所有键，使用 table.capacity() 作为扫描长度 (scan_len)。
+  // 4.3 导出
+  //  注意: export_batch
+  //  的第一个参数表示扫描的槽（slot）数量而不是预期导出条数。
+  //  为保证能导出表中所有键，使用 table.capacity() 作为扫描长度 (scan_len)。
   const size_t scan_len = table.capacity();
   K* device_export_keys = nullptr;
   V* device_export_values = nullptr;
@@ -115,56 +117,64 @@ TEST(test_export_batch, test_export) {
   ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_export_keys),
                         scan_len * each_key_size, ACL_MEM_MALLOC_HUGE_FIRST),
             ACL_ERROR_NONE);
-  ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_export_values),
-                        scan_len * each_value_size * dim, ACL_MEM_MALLOC_HUGE_FIRST),
-            ACL_ERROR_NONE);
+  ASSERT_EQ(
+      aclrtMalloc(reinterpret_cast<void**>(&device_export_values),
+                  scan_len * each_value_size * dim, ACL_MEM_MALLOC_HUGE_FIRST),
+      ACL_ERROR_NONE);
   ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_export_scores),
                         scan_len * each_score_size, ACL_MEM_MALLOC_HUGE_FIRST),
             ACL_ERROR_NONE);
   ASSERT_EQ(aclrtMemset(device_export_keys, scan_len * each_key_size, 0,
-                        scan_len * each_key_size), ACL_ERROR_NONE);
-  ASSERT_EQ(aclrtMemset(device_export_values, scan_len * each_value_size * dim, 0,
-                        scan_len * each_value_size * dim), ACL_ERROR_NONE);
+                        scan_len * each_key_size),
+            ACL_ERROR_NONE);
+  ASSERT_EQ(aclrtMemset(device_export_values, scan_len * each_value_size * dim,
+                        0, scan_len * each_value_size * dim),
+            ACL_ERROR_NONE);
   ASSERT_EQ(aclrtMemset(device_export_scores, scan_len * each_score_size, 0,
-                        scan_len * each_score_size), ACL_ERROR_NONE);
+                        scan_len * each_score_size),
+            ACL_ERROR_NONE);
   size_t* device_export_count = nullptr;
   ASSERT_EQ(aclrtMalloc(reinterpret_cast<void**>(&device_export_count),
                         sizeof(size_t), ACL_MEM_MALLOC_HUGE_FIRST),
             ACL_ERROR_NONE);
-  ASSERT_EQ(aclrtMemset(device_export_count, sizeof(size_t), 0,
-                        sizeof(size_t)), ACL_ERROR_NONE);
+  ASSERT_EQ(aclrtMemset(device_export_count, sizeof(size_t), 0, sizeof(size_t)),
+            ACL_ERROR_NONE);
   // 使用 scan_len 作为要扫描的槽数量，保证覆盖整个表
-  table.export_batch(scan_len, 0, device_export_count, device_export_keys, device_export_values,
-                     device_export_scores, stream);
+  table.export_batch(scan_len, 0, device_export_count, device_export_keys,
+                     device_export_values, device_export_scores, stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
   // 读取并验证 export_batch 的输出（先把设备数据拷回 host）
   size_t host_export_count = 0;
-  ASSERT_EQ(aclrtMemcpy(&host_export_count, sizeof(size_t), device_export_count, sizeof(size_t),
-                        ACL_MEMCPY_DEVICE_TO_HOST),
+  ASSERT_EQ(aclrtMemcpy(&host_export_count, sizeof(size_t), device_export_count,
+                        sizeof(size_t), ACL_MEMCPY_DEVICE_TO_HOST),
             ACL_ERROR_NONE);
 
-  // 导出条目数应该不超过我们请求的 key_num
-  ASSERT_LE(host_export_count, key_num);
+  // 导出条目数应该等于我们请求的 key_num
+  ASSERT_EQ(host_export_count, key_num);
 
   std::vector<K> host_export_keys(host_export_count);
   std::vector<V> host_export_values(host_export_count * dim);
   std::vector<S> host_export_scores(host_export_count);
 
   if (host_export_count > 0) {
-    ASSERT_EQ(aclrtMemcpy(host_export_keys.data(), host_export_count * sizeof(K),
-                          device_export_keys, host_export_count * sizeof(K),
-                          ACL_MEMCPY_DEVICE_TO_HOST),
-              ACL_ERROR_NONE);
+    ASSERT_EQ(
+        aclrtMemcpy(host_export_keys.data(), host_export_count * sizeof(K),
+                    device_export_keys, host_export_count * sizeof(K),
+                    ACL_MEMCPY_DEVICE_TO_HOST),
+        ACL_ERROR_NONE);
 
-    ASSERT_EQ(aclrtMemcpy(host_export_values.data(), host_export_count * dim * sizeof(V),
-                          device_export_values, host_export_count * dim * sizeof(V),
-                          ACL_MEMCPY_DEVICE_TO_HOST),
-              ACL_ERROR_NONE);
+    ASSERT_EQ(
+        aclrtMemcpy(host_export_values.data(),
+                    host_export_count * dim * sizeof(V), device_export_values,
+                    host_export_count * dim * sizeof(V),
+                    ACL_MEMCPY_DEVICE_TO_HOST),
+        ACL_ERROR_NONE);
 
-    ASSERT_EQ(aclrtMemcpy(host_export_scores.data(), host_export_count * sizeof(S),
-                          device_export_scores, host_export_count * sizeof(S),
-                          ACL_MEMCPY_DEVICE_TO_HOST),
-              ACL_ERROR_NONE);
+    ASSERT_EQ(
+        aclrtMemcpy(host_export_scores.data(), host_export_count * sizeof(S),
+                    device_export_scores, host_export_count * sizeof(S),
+                    ACL_MEMCPY_DEVICE_TO_HOST),
+        ACL_ERROR_NONE);
   }
 
   // 构建 map: key -> vector
@@ -183,10 +193,12 @@ TEST(test_export_batch, test_export) {
     K expect_k = host_keys[i];
     auto it = export_map.find(expect_k);
     if (it == export_map.end()) {
-      ADD_FAILURE() << "Exported keys do not contain expected key: " << expect_k;
+      ADD_FAILURE() << "Exported keys do not contain expected key: "
+                    << expect_k;
       continue;
     }
-    std::vector<V> expect_vec(host_values.begin() + i * dim, host_values.begin() + i * dim + dim);
+    std::vector<V> expect_vec(host_values.begin() + i * dim,
+                              host_values.begin() + i * dim + dim);
     EXPECT_EQ(it->second, expect_vec) << "Values mismatch for key " << expect_k;
     ++matched;
   }
@@ -199,8 +211,8 @@ TEST(test_export_batch, test_export) {
   ASSERT_EQ(aclrtFree(device_export_count), ACL_ERROR_NONE);
 
   // 5. 校验值
-  table.find(key_num, device_keys, device_values_ptr, device_found,
-             nullptr, stream);
+  table.find(key_num, device_keys, device_values_ptr, device_found, nullptr,
+             stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
 
   bool* host_found = nullptr;
