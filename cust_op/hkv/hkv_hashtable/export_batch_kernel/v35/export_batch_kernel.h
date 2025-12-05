@@ -45,13 +45,15 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(
     return;
   }
 
-  __gm__ Table<K, V, S>* __restrict__ table = (__gm__ Table<K, V, S>*)table_gm;
+  __gm__ Table<K, V, S>* __restrict__ table =
+      reinterpret_cast<__gm__ Table<K, V, S>*>(table_gm);
   __gm__ Bucket<K, V, S>* __restrict__ buckets =
-      (__gm__ Bucket<K, V, S>*)buckets_gm;
-  __gm__ K* __restrict__ d_key = (__gm__ K*)key_gm;
-  __gm__ V* __restrict__ d_val = (__gm__ V*)val_gm;
-  __gm__ S* __restrict__ d_score = (__gm__ S*)score_gm;
-  __gm__ size_t* __restrict__ d_dump_counter = (__gm__ size_t*)dump_counter_gm;
+      reinterpret_cast<__gm__ Bucket<K, V, S>*>(buckets_gm);
+  __gm__ K* __restrict__ d_key = reinterpret_cast<__gm__ K*>(key_gm);
+  __gm__ V* __restrict__ d_val = reinterpret_cast<__gm__ V*>(val_gm);
+  __gm__ S* __restrict__ d_score = reinterpret_cast<__gm__ S*>(score_gm);
+  __gm__ size_t* __restrict__ d_dump_counter =
+      reinterpret_cast<__gm__ size_t*>(dump_counter_gm);
 
   const size_t bucket_max_size{table->bucket_max_size};
   const size_t dim{table->dim};
