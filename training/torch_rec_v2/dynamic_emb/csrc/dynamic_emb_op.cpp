@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2025. Huawei Technologies Co., Ltd. All rights reserved.
+ * Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +26,7 @@
 #include "aclrtlaunch_unique_op.h"
 #include "aclrtlaunch_get_table_range_op.h"
 #include "aclrtlaunch_gather_dim0.h"
+#include "aclrtlaunch_device_timestamp.h"
 #include "dynamic_variable_base.h"
 #include "acl_singleton.h"
 #include "utils.h"
@@ -347,6 +349,42 @@ void export_batch(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
                         keys.data_ptr(), values.data_ptr(), nullptr, stream);
   }
 }
+
+class DeviceTimestamp {
+public:
+    DeviceTimestamp() {
+        // 申请内存, d-device
+        aclrtMalloc((void**)&d_timestamp, sizeof(int64_t), ACL_MEM_MALLOC_HUGE_FIRST);
+    }
+
+    ~DeviceTimestamp() {
+        aclrtFree(d_timestamp);
+    }
+
+    int64_t get(const aclrtStream &stream) {
+        // 调用算子，参数顺序：（blockDim, acl_stream, d_timestamp）
+        ACLRT_LAUNCH_KERNEL(device_timestamp)(1, stream, d_timestamp);
+        // 将调用结果从设备内存复制到主机内存
+        aclrtMemcpyAsync(&h_timestamp, sizeof(int64_t), d_timestamp, sizeof(int64_t), ACL_MEMCPY_DEVICE_TO_HOST, stream);
+        // 等待流中的所有操作完成
+        aclrtSynchronizeStream(stream);
+        return h_timestamp;
+    }
+
+private:
+    int64_t *d_timestamp{nullptr};
+    int64_t h_timestamp{0};
+};
+
+int64_t device_timestamp()
+{
+    // 获取当前流
+    auto stream = c10_npu::getCurrentNPUStream().stream(true);
+    // 创建线程内共享对象，每个线程一个，每个线程只创建一次
+    thread_local DeviceTimestamp deviceTimestamp;
+    return deviceTimestamp.get(stream);
+}
+
 // PYTHON WARP
 void bind_dyn_emb_op(py::module& m)
 {
@@ -446,7 +484,7 @@ void bind_dyn_emb_op(py::module& m)
           py::arg("local_batch_size"));
 
     m.def("gather_embedding", &gather_embedding, "gather_embedding", py::arg("inputs"), py::arg("indices"));
-    
+
     m.def("find_pointers", &find_pointers,
         "Find a key-value pair in the table , and return every "
         "value's ptr",
@@ -458,15 +496,17 @@ void bind_dyn_emb_op(py::module& m)
         "value's ptr",
         py::arg("table"), py::arg("n"), py::arg("keys"), py::arg("values"),
         py::arg("founds"), py::arg("scores") = py::none());
-    
+
     m.def("insert_or_assign", &insert_or_assign,
         "Insert or assign a key-value pair in the table", py::arg("table"),
         py::arg("n"), py::arg("keys"), py::arg("values"),
         py::arg("score") = c10::nullopt, py::arg("unique_key") = true,
         py::arg("ignore_evict_strategy") = false);
-        
+
     m.def("export_batch", &export_batch, "export key value from table",
         py::arg("table"), py::arg("n"), py::arg("offset"), py::arg("d_counter"),
         py::arg("keys"), py::arg("values"), py::arg("score") = c10::nullopt);
+
+    m.def("device_timestamp", &device_timestamp, "device_timestamp");
 }
 }  // namespace dyn_emb
