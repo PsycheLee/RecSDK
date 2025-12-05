@@ -117,6 +117,9 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
                        slice_real_size);
       (*table)->remaining_hbm_for_vectors -= slice_real_size;
     } else {
+      HKV_CHECK(false,
+                "Unsupport using host memory yet, please set "
+                "max_hbm_for_vectors to a sufficiently large value.");
       (*table)->is_pure_hbm = false;
       allocator->alloc(MemoryType::Pinned, (void**)&((*table)->slices[i]),
                        slice_real_size);
