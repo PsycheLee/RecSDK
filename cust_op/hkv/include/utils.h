@@ -23,7 +23,6 @@
 #include <cstring>
 #include <exception>
 #include <string>
-#include <tuple>
 #include "cuda2npu.h"
 #if (!defined(__CCE__))
 #include <acl/acl.h>
