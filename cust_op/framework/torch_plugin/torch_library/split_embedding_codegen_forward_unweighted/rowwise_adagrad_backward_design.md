@@ -71,6 +71,110 @@ Host        Kernel
 3. NPU算子分发器根据参数选择合适的Ascend C算子(v220版本)
 4. Host端进行Tiling计算和资源分配
 5. Kernel端执行实际的计算逻辑
+ 
+### 4.2 PTA层实现
+
+PTA层的主要作用是在PyTorch环境中封装Ascend C算子，提供Python接口。对于Rowwise Adagrad，我们需要在现有Adagrad实现的基础上进行扩展。
+
+#### 4.2.1 注册机制
+
+目前PTA层通过`EXEC_NPU_CMD`宏调用Ascend C算子，通过[optim_type](file:///home/RecSDK/cust_op/ascendc_op/ai_core_op/embedding_backward_split_async/op_host/embedding_backward_split_async_tiling.h#L34-L34)参数区分不同的优化器类型。我们需要添加一个新的优化器类型枚举值`ROWWISE_ADAGRAD`。
+
+在PTA层代码中，我们将创建一个新的函数`split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda`，该函数与FBGEMM CUDA版本的同名函数具有相同的函数签名，但在内部调用Ascend C算子时传递`ROWWISE_ADAGRAD`作为[optim_type](file:///home/RecSDK/cust_op/ascendc_op/ai_core_op/embedding_backward_split_async/op_host/embedding_backward_split_async_tiling.h#L34-L34)参数。
+
+具体修改如下：
+1. 在[OptimizerType](file:///home/RecSDK/cust_op/framework/torch_plugin/torch_library/split_embedding_ops_backward_cpu.cpp#L35-L45)枚举中添加`ROWWISE_ADAGRAD`值
+2. 创建新的函数`split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda`，与FBGEMM CUDA版本具有相同签名
+3. 在`SplitEmbeddingCodegenRowwiseAdagradUnweightedExactFunction::backward`函数中调用新的`split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda`算子
+
+这种方式可以保持接口的一致性，同时明确区分不同的优化器类型。
+
+#### 4.2.2 函数签名设计
+
+通过对比Adagrad和CUDA版本的函数签名，我们可以看出Rowwise Adagrad的函数签名应包含所有必要的参数，与CUDA版本完全一致：
+
+``cpp
+Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
+    const Tensor& grad_output, 
+    const Tensor& dev_weights, 
+    const Tensor& uvm_weights, 
+    const Tensor& lxu_cache_weights,
+    const Tensor& weights_placements, 
+    const Tensor& weights_offsets, 
+    const Tensor& D_offsets, 
+    const c10::SymInt max_D,
+    const Tensor& hash_size_cumsum, 
+    const int64_t total_hash_size_bits, 
+    const Tensor& indices, 
+    const Tensor& offsets,
+    const int64_t pooling_mode, 
+    const Tensor& lxu_cache_locations, 
+    const int64_t BT_block_size,
+    const int64_t max_segment_length_per_warp, 
+    const bool stochastic_rounding, 
+    const int64_t info_B_num_bits,
+    const int64_t info_B_mask_int64, 
+    const bool use_uniq_cache_locations, 
+    const bool use_homogeneous_placements,
+    Tensor momentum1_dev, 
+    Tensor momentum1_uvm, 
+    Tensor momentum1_placements, 
+    Tensor momentum1_offsets,
+    const tensor_list& grad_accumulate, 
+    const Tensor& grad_accumulate_offsets, 
+    const Tensor& hash_indices,
+    const Tensor& unique_ids, 
+    const Tensor& unique_offsets, 
+    const Tensor& unique_inverse,
+    const Tensor& offset_per_key, 
+    const Tensor& table_grad_accumulate_offsets, 
+    double eps = 0, 
+    double learning_rate = 0,
+    bool use_optimize = true);
+```
+
+这个签名与FBGEMM CUDA版本完全一致，确保了接口的统一性和兼容性。所有参数都是必需的，以保证与上游CUDA实现的完全兼容。
+
+#### 4.2.3 自定义Function实现
+
+需要创建一个新的自定义Function类`SplitLookupRowwiseAdagrad`，类似于`SplitLookupAdagrad`，但在backward方法中调用`split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda`函数。
+
+```
+class SplitLookupRowwiseAdagrad : public torch::autograd::Function<SplitLookupRowwiseAdagrad> {
+public:
+    static torch::autograd::variable_list forward(
+        torch::autograd::AutogradContext* ctx, /* 参数列表与SplitLookupAdagrad相同 */)
+    {
+        // forward实现与SplitLookupAdagrad基本相同
+        // 保存上下文等操作保持一致
+    }
+
+    static torch::autograd::variable_list backward(torch::autograd::AutogradContext* ctx,
+                                                   torch::autograd::variable_list grad_outputs)
+    {
+        // 从上下文中恢复变量
+        // ... 与SplitLookupAdagrad类似 ...
+        
+        // 调用Rowwise Adagrad的反向实现
+        static auto embedding_codegen_unweighted_backward_op =
+            torch::Dispatcher::singleton()
+                .findSchemaOrThrow("fbgemm::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda", "")
+                .typed<decltype(split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda)>();
+
+        const auto grad_dev_weights = embedding_codegen_unweighted_backward_op.call(
+            grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
+            max_D, hash_size_cumsum, total_hash_size_bits, indices, offsets, pooling_mode, lxu_cache_locations,
+            BT_block_size, max_segment_length_per_warp, stochastic_rounding, info_B_num_bits, info_B_mask_int64,
+            use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev, momentum1_uvm,
+            momentum1_placements, momentum1_offsets, grad_accumulate, grad_accumulate_offsets, hash_indices, unique_ids,
+            unique_offsets, unique_inverse, offset_per_key, table_grad_accumulate_offsets, eps, learning_rate,
+            use_optimize);
+            
+        // 返回梯度
+        return {/* 梯度列表 */};
+    }
+};
+```
 
 ## 5. 参数分析
 
@@ -142,7 +246,7 @@ Host        Kernel
 创建一个新的PyTorch自动微分函数类 `SplitLookupRowwiseAdagrad`，继承自 `torch::autograd::Function<SplitLookupRowwiseAdagrad>`。
 
 #### 6.1.1 前向传播函数
-```cpp
+``cpp
 static torch::autograd::variable_list forward(
     torch::autograd::AutogradContext* ctx,
     const at::Tensor& placeholder_autograd_tensor,
@@ -168,7 +272,7 @@ static torch::autograd::variable_list forward(
 ```
 
 #### 6.1.2 反向传播函数
-```cpp
+``cpp
 static torch::autograd::variable_list backward(
     torch::autograd::AutogradContext* ctx,
     torch::autograd::variable_list grad_outputs);
@@ -178,14 +282,218 @@ static torch::autograd::variable_list backward(
 
 实现NPU算子接口函数 `split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu`，负责调用Ascend C算子。
 
-```cpp
+``cpp
 at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu(
     const at::Tensor& grad_output,
     const at::Tensor& dev_weights,
-    // ... 其他参数 ...
+    const at::Tensor& uvm_weights,
+    const at::Tensor& lxu_cache_weights,
+    const at::Tensor& weights_placements,
+    const at::Tensor& weights_offsets,
+    const at::Tensor& D_offsets,
+    const c10::SymInt max_D,
+    const at::Tensor& hash_size_cumsum,
+    const int64_t total_hash_size_bits,
+    const at::Tensor& indices,
+    const at::Tensor& offsets,
+    const int64_t pooling_mode,
+    const at::Tensor& lxu_cache_locations,
+    const int64_t BT_block_size,
+    const int64_t max_segment_length_per_warp,
+    const bool stochastic_rounding,
+    const int64_t info_B_num_bits,
+    const int64_t info_B_mask_int64,
+    const bool use_uniq_cache_locations,
+    const bool use_homogeneous_placements,
+    at::Tensor& momentum1_dev,
+    at::Tensor& momentum1_uvm,
+    const at::Tensor& momentum1_placements,
+    const at::Tensor& momentum1_offsets,
+    const tensor_list& grad_accumulate,
+    const at::Tensor& grad_accumulate_offsets,
+    const at::Tensor& hash_indices,
+    const at::Tensor& unique_ids,
+    const at::Tensor& unique_offsets,
+    const at::Tensor& unique_inverse,
+    const at::Tensor& offset_per_key,
+    const at::Tensor& table_grad_accumulate_offsets,
     double eps,
     double learning_rate,
-    const at::Tensor& momentum1_dev);
+    bool use_optimize);
+```
+
+### 6.3 参数说明
+
+Rowwise Adagrad反向传播函数的参数与普通Adagrad基本一致，确保了接口的一致性：
+
+| 参数 | 类型 | 描述 |
+|------|------|------|
+| `grad_output` | Tensor | 输出梯度 |
+| `dev_weights`, `uvm_weights`, `lxu_cache_weights` | Tensor | 不同存储介质的权重 |
+| `weights_placements`, `weights_offsets`, `D_offsets` | Tensor | 权重布局参数 |
+| `max_D` | SymInt | 最大D维度 |
+| `hash_size_cumsum` | Tensor | 哈希大小累积和 |
+| `total_hash_size_bits` | int64_t | 总哈希大小位数 |
+| `indices`, `offsets` | Tensor | 索引和偏移量 |
+| `pooling_mode` | int64_t | 池化模式 |
+| `lxu_cache_locations` | Tensor | LxU缓存位置 |
+| `BT_block_size`, `max_segment_length_per_warp` | int64_t | 性能调优参数 |
+| `stochastic_rounding` | bool | 随机舍入开关 |
+| `info_B_num_bits`, `info_B_mask_int64` | int64_t | B相关信息 |
+| `use_uniq_cache_locations`, `use_homogeneous_placements` | bool | 缓存和放置选项 |
+| `momentum1_*` | Tensor | 一阶动量相关参数 |
+| `grad_accumulate`, `grad_accumulate_offsets` | tensor_list, Tensor | 梯度累积参数 |
+| `hash_indices`, `unique_ids`, `unique_offsets`, `unique_inverse` | Tensor | 哈希和去重参数 |
+| `offset_per_key`, `table_grad_accumulate_offsets` | Tensor | 表级偏移量信息 |
+| `eps` | double | 平滑项epsilon |
+| `learning_rate` | double | 学习率 |
+| `use_optimize` | bool | 是否启用优化 |
+
+### 6.4 注册机制
+
+PTA层通过`EXEC_NPU_CMD`宏调用Ascend C算子，通过`optim_type`参数区分不同的优化器类型。我们需要在现有的`OptimizerType`枚举中添加`ROWWISE_ADAGRAD`值：
+
+``cpp
+enum class OptimizerType {
+    EXACT_SGD = 0,
+    ADAGRAD = 1,
+    ADAM = 2,
+    SGD = 3,
+    UNIQUE_ADAM = 5,
+    ROWWISE_ADAGRAD = 6
+};
+```
+
+在`SplitEmbeddingCodegenRowwiseAdagradUnweightedExactFunction::backward`函数中，调用新的`split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu`算子，并传递`ROWWISE_ADAGRAD`作为优化器类型：
+
+```
+int optim_type = static_cast<int>(OptimizerType::ROWWISE_ADAGRAD);
+
+std::vector<IValue> inputs = {
+    // ... 输入参数 ...
+    static_cast<int64_t>(optim_type),
+    static_cast<double>(eps),
+    static_cast<double>(learning_rate),
+    // ... 其他参数 ...
+};
+
+std::vector<at::Tensor> outputs = {
+    at::zeros_like(grad_output),
+    momentum1_dev,
+    dev_weights
+};
+
+EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact, inputs, outputs);
+```
+
+这种设计可以保持接口的一致性，同时明确区分不同的优化器类型。
+
+### 6.5 自定义Function实现
+
+`SplitLookupRowwiseAdagrad`类需要完整实现前向和反向传播逻辑：
+
+``cpp
+class SplitLookupRowwiseAdagrad : public torch::autograd::Function<SplitLookupRowwiseAdagrad> {
+public:
+    static torch::autograd::variable_list forward(
+        torch::autograd::AutogradContext* ctx,
+        const at::Tensor& placeholder_autograd_tensor,
+        const at::Tensor& dev_weights,
+        const c10::optional<at::Tensor>& uvm_weights,
+        const c10::optional<at::Tensor>& lxu_cache_weights,
+        const at::Tensor& weights_placements,
+        const at::Tensor& weights_offsets,
+        const at::Tensor& D_offsets,
+        int64_t total_D,
+        int64_t max_D,
+        const at::Tensor& hash_size_cumsum,
+        int64_t total_hash_size_bits,
+        const at::Tensor& indices,
+        const at::Tensor& offsets,
+        int64_t pooling_mode,
+        const c10::optional<at::Tensor>& indice_weights,
+        const c10::optional<at::Tensor>& feature_requires_grad,
+        const at::Tensor& lxu_cache_locations,
+        bool gradient_clipping,
+        double max_gradient,
+        bool stochastic_rounding) {
+        
+        // 保存上下文信息用于反向传播
+        ctx->saved_data["total_D"] = total_D;
+        ctx->saved_data["max_D"] = max_D;
+        ctx->saved_data["hash_size_cumsum"] = hash_size_cumsum;
+        ctx->saved_data["total_hash_size_bits"] = total_hash_size_bits;
+        ctx->saved_data["indices"] = indices;
+        ctx->saved_data["offsets"] = offsets;
+        ctx->saved_data["pooling_mode"] = pooling_mode;
+        ctx->saved_data["gradient_clipping"] = gradient_clipping;
+        ctx->saved_data["max_gradient"] = max_gradient;
+        ctx->saved_data["stochastic_rounding"] = stochastic_rounding;
+        
+        // 调用前向传播算子
+        auto output = split_embedding_codegen_lookup_rowwise_adagrad_function(
+            placeholder_autograd_tensor, dev_weights, uvm_weights, lxu_cache_weights,
+            weights_placements, weights_offsets, D_offsets, total_D, max_D,
+            hash_size_cumsum, total_hash_size_bits, indices, offsets, pooling_mode,
+            indice_weights, feature_requires_grad, lxu_cache_locations,
+            gradient_clipping, max_gradient, stochastic_rounding);
+            
+        return {output};
+    }
+
+    static torch::autograd::variable_list backward(
+        torch::autograd::AutogradContext* ctx,
+        torch::autograd::variable_list grad_outputs) {
+        
+        // 获取保存的上下文信息
+        const auto& saved_data = ctx->saved_data;
+        auto total_D = saved_data["total_D"].toInt();
+        auto max_D = saved_data["max_D"].toInt();
+        auto hash_size_cumsum = saved_data["hash_size_cumsum"].toTensor();
+        auto total_hash_size_bits = saved_data["total_hash_size_bits"].toInt();
+        auto indices = saved_data["indices"].toTensor();
+        auto offsets = saved_data["offsets"].toTensor();
+        auto pooling_mode = saved_data["pooling_mode"].toInt();
+        auto gradient_clipping = saved_data["gradient_clipping"].toBool();
+        auto max_gradient = saved_data["max_gradient"].toDouble();
+        auto stochastic_rounding = saved_data["stochastic_rounding"].toBool();
+        
+        // 获取输入张量
+        auto grad_output = grad_outputs[0];
+        auto placeholder_autograd_tensor = ctx->get_materialized_args()[0].toTensor();
+        auto dev_weights = ctx->get_materialized_args()[1].toTensor();
+        auto uvm_weights = ctx->get_materialized_args()[2].toOptional<at::Tensor>();
+        auto lxu_cache_weights = ctx->get_materialized_args()[3].toOptional<at::Tensor>();
+        auto weights_placements = ctx->get_materialized_args()[4].toTensor();
+        auto weights_offsets = ctx->get_materialized_args()[5].toTensor();
+        auto D_offsets = ctx->get_materialized_args()[6].toTensor();
+        auto hash_size_cumsum = ctx->get_materialized_args()[9].toTensor();
+        auto indices = ctx->get_materialized_args()[12].toTensor();
+        auto offsets = ctx->get_materialized_args()[13].toTensor();
+        auto lxu_cache_locations = ctx->get_materialized_args()[16].toTensor();
+        
+        // 调用反向传播算子
+        auto result = split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu(
+            grad_output, dev_weights, uvm_weights.value_or(at::Tensor()),
+            lxu_cache_weights.value_or(at::Tensor()), weights_placements, weights_offsets,
+            D_offsets, max_D, hash_size_cumsum, total_hash_size_bits, indices, offsets,
+            pooling_mode, lxu_cache_locations, /*BT_block_size*/ 0,
+            /*max_segment_length_per_warp*/ 0, stochastic_rounding,
+            /*info_B_num_bits*/ 0, /*info_B_mask_int64*/ 0, /*use_uniq_cache_locations*/ false,
+            /*use_homogeneous_placements*/ false, momentum1_dev, momentum1_uvm,
+            momentum1_placements, momentum1_offsets, grad_accumulate,
+            grad_accumulate_offsets, hash_indices, unique_ids, unique_offsets,
+            unique_inverse, offset_per_key, table_grad_accumulate_offsets, eps,
+            learning_rate, use_optimize);
+            
+        // 返回梯度
+        torch::autograd::variable_list grads(27);
+        grads[0] = Variable(); // placeholder_autograd_tensor梯度
+        grads[1] = result; // dev_weights梯度
+        
+        return grads;
+    }
+};
 ```
 
 ## 7. Ascend C算子实现 (v220)
@@ -195,7 +503,7 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
 ### 7.1 算子配置
 
 在JSON配置文件中添加新的优化器类型:
-```json
+``json
 {
   "name": "optim_type",
   "type": "Attr",
@@ -213,7 +521,7 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
 在Host端代码中添加对Rowwise Adagrad的支持:
 
 #### 7.2.1 添加Tiling Key
-```cpp
+``cpp
 // tilling key index
 constexpr int NORMAL_ADAGRAD = 1;
 constexpr int UNIQUE_ADAGRAD = 4;
@@ -224,7 +532,7 @@ constexpr int ROWWISE_ADAGRAD = 6;  // Rowwise Adagrad Tiling Key
 ```
 
 #### 7.2.2 注册算子
-```cpp
+``cpp
 // 注册算子
 REGISTER_CUSTOM_ASCENDC_OP(backward_codegen_adagrad_unweighted_exact, BackwardCodegenAdagradUnweightedExact)
     .FrameworkType(PROTO_TYPE_TENSORFLOW)              
@@ -251,7 +559,7 @@ REGISTER_CUSTOM_ASCENDC_OP(backward_codegen_adagrad_unweighted_exact, BackwardCo
 #### 7.3.2 核心算法实现
 在Kernel中需要实现按行进行梯度累积的算法逻辑：
 
-```cpp
+``cpp
 template <typename T>
 __aicore__ inline void RowwiseAdagradCompute(__local_mem__ T* dstGrad, __local_mem__ T* dstMoment,
                                             __local_mem__ T* srcGrad, __local_mem__ T* srcMoment,
@@ -296,7 +604,7 @@ __aicore__ inline void RowwiseAdagradCompute(__local_mem__ T* dstGrad, __local_m
 
 #### 7.3.3 主Kernel文件修改
 在主Kernel文件中添加对Rowwise Adagrad的分支处理：
-```cpp
+``cpp
 extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(/* 参数 */)
 {
     GET_TILING_DATA(tiling_data, tiling);
@@ -333,7 +641,7 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
 
 ### 9.1 编译部署
 使用现有的编译脚本进行编译部署:
-```bash
+``bash
 cd /home/RecSDK/cust_op/ascendc_op/ai_core_op/backward_codegen_adagrad_unweighted_exact/v220
 bash run.sh
 ```
@@ -414,7 +722,7 @@ SGD 实现了随机梯度下降算法：
 
 在主入口文件 [backward_codegen_adagrad_unweighted_exact.cpp](file:///home/RecSDK/cust_op/ascendc_op/ai_core_op/backward_codegen_adagrad_unweighted_exact/v220/op_kernel/backward_codegen_adagrad_unweighted_exact.cpp) 中，通过Tiling Key来选择不同的优化器：
 
-```cpp
+```
 if (TILING_KEY_IS(1)) {  // NORMAL_ADAGRAD
     // 使用Adagrad
 } else if (TILING_KEY_IS(2)) {  // NORMAL_ADAM
@@ -527,13 +835,13 @@ Rowwise Adagrad与普通Adagrad在参数上基本一致，但在算法实现上�
 ### 8.2 Rowwise Adagrad反向传播验证难点
 
 从测试代码中可以看到，第161行和第211行有如下代码：
-```python
+```
 if params.optim == RowWiseAdagrad:
     continue
 ```
 
 这表明当前测试框架在处理RowWiseAdagrad时跳过了反向传播的验证过程。结合第315行的注释：
-```python
+```
 if params.optim == RowWiseAdagrad:
     return
 ```
@@ -679,21 +987,43 @@ TorchRec通过两种方式验证RowWiseAdagrad的正确性：
 
 ### 9.3 Host端实现
 
-在Host端实现中，需要添加对Rowwise Adagrad的支持。主要修改点包括：
-1. 在Tiling计算中识别Rowwise Adagrad模式
-2. 添加Rowwise Adagrad特有的参数处理逻辑
-3. 在算子注册中添加对Rowwise Adagrad的支持
+Host端负责算子的注册、Tiling策略配置等工作。需要在Host端添加Rowwise Adagrad相关的枚举值和Tiling Key。
 
-#### 9.3.1 Tiling Key定义
-需要添加一个新的Tiling Key来标识Rowwise Adagrad模式：
+#### 9.3.1 枚举值定义
+
+在Host端代码中添加以下枚举值：
+
 ```cpp
-constexpr int ROWWISE_ADAGRAD = 6;
-constexpr int ROWWISE_ADAGRAD_OPT = 4; // 优化器类型标识
+// tilling key index
+constexpr int ROWWISE_ADAGRAD = 6;  // Rowwise Adagrad Tiling Key
+
+// optimize type
+constexpr int ROWWISE_ADAGRAD_OPT = 6;  // Rowwise Adagrad优化器类型标识
+```
+
+#### 9.3.2 NormalTilingKey函数修改
+
+修改[NormalTilingKey](file:///home/RecSDK/cust_op/ascendc_op/ai_core_op/backward_codegen_adagrad_unweighted_exact/c310/op_host/backward_codegen_adagrad_unweighted_exact.cpp#L126-L137)函数，增加对Rowwise Adagrad的支持：
+
+```cpp
+static ge::graphStatus NormalTilingKey(gert::TilingContext* context, const int &optimType)
+{
+    if (optimType == ADAM) {
+        context->SetTilingKey(NORMAL_ADAM);
+    } else if (optimType == ADAGRAD || optimType == ROWWISE_ADAGRAD_OPT) {
+        context->SetTilingKey(NORMAL_ADAGRAD);
+    } else if (optimType == SGD) {
+        context->SetTilingKey(NORMAL_SGD);
+    } else if (optimType == ROWWISE_ADAGRAD_OPT) {
+        context->SetTilingKey(ROWWISE_ADAGRAD);
+    }
+    return ge::GRAPH_SUCCESS;
+}
 ```
 
 #### 9.3.2 优化器类型处理
 在Host端需要能够识别Rowwise Adagrad优化器类型，并为其分配正确的Tiling Key：
-```cpp
+``cpp
 static ge::graphStatus UniqueTilingKey(gert::TilingContext* context, const int &optimType)
 {
     if (optimType == ADAM) {
@@ -734,7 +1064,7 @@ Kernel端需要实现Rowwise Adagrad的核心算法逻辑：
 #### 9.4.2 核心算法实现
 在Kernel中需要实现按行进行梯度累积的算法逻辑：
 
-```cpp
+``cpp
 template <typename T>
 __aicore__ inline void RowwiseAdagradCompute(__local_mem__ T* dstGrad, __local_mem__ T* dstMoment,
                                             __local_mem__ T* srcGrad, __local_mem__ T* srcMoment,
@@ -779,7 +1109,7 @@ __aicore__ inline void RowwiseAdagradCompute(__local_mem__ T* dstGrad, __local_m
 
 #### 9.4.3 主Kernel文件修改
 在主Kernel文件中添加对Rowwise Adagrad的分支处理：
-```cpp
+``cpp
 extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(/* 参数 */)
 {
     GET_TILING_DATA(tiling_data, tiling);
@@ -806,7 +1136,7 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
 
 在`backward_codegen_rowwise_adagrad_unweighted_exact.cpp`中添加反向传播函数:
 
-```cpp
+``cpp
 at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu(
     const Tensor& grad_output,
     const Tensor& dev_weights,
@@ -870,7 +1200,7 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
 - `use_optimize`: 是否启用优化
 
 ### 10.3 调用Ascend C算子
-```cpp
+``cpp
 int optim_type = static_cast<int>(OptimizerType::ROWWISE_ADAGRAD);
 
 EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact, 
@@ -947,7 +1277,7 @@ EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact,
 
 ### 13.1 编译脚本
 实现`run.sh`脚本用于算子编译:
-```bash
+```
 #!/bin/bash
 # 编译Ascend C算子
 # 设置环境变量

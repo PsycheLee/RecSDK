@@ -19,7 +19,7 @@ enum class OptimizerType {
     ADAGRAD = 1,
     ADAM = 2,
     SGD = 3,
-    ROWWISE_ADAGRAD = 4
+    ROWWISE_ADAGRAD = 6
 };
 
 enum class SparseType {
