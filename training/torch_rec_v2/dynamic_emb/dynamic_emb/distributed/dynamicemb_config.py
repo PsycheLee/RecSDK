@@ -18,7 +18,7 @@
 
 import enum
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Optional, Dict
 
 import torch
 

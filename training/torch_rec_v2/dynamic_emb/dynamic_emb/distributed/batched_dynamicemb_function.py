@@ -18,9 +18,9 @@
 
 from typing import List, Optional
 import torch
-from dynamic_emb.distributes.initializers.dynamicemb_initializers import BaseDynamicEmbInitializer
-from dynamic_emb.distributes.optimizers.base_dynamicemb_optimizer import BaseDynamicEmbeddingOptimizerV2
-from dynamic_emb.distributes.key_value_table import (
+from dynamic_emb.distributed.initializers.dynamicemb_initializers import BaseDynamicEmbInitializer
+from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import BaseDynamicEmbeddingOptimizerV2
+from dynamic_emb.distributed.key_value_table import (
     KeyValueTableFunction,
 )
 from dynamic_emb import (
@@ -30,7 +30,7 @@ from dynamic_emb import (
     gather_embedding,
     reduce_grads,
 )
-from dynamic_emb.distributes.types import Cache, Storage
+from dynamic_emb.distributed.types import Cache, Storage
 
 
 class DynamicEmbeddingFunctionV2(torch.autograd.Function):

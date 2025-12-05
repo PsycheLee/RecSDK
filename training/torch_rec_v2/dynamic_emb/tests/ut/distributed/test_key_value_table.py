@@ -24,11 +24,11 @@ mock_dynamicemb = MagicMock()
 import sys
 sys.modules["dynamic_emb"] = mock_dynamicemb
 
-from dynamic_emb.distributes.key_value_table import (
+from dynamic_emb.distributed.key_value_table import (
     KeyValueTable,
     KeyValueTableFunction,
 )
-from dynamic_emb.distributes.dynamicemb_config import (
+from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbPoolingMode,
     DynamicEmbScoreStrategy,
@@ -36,7 +36,7 @@ from dynamic_emb.distributes.dynamicemb_config import (
     DynamicEmbInitializerMode,
     DynamicEmbDataType,
 )
-from dynamic_emb.distributes.optimizers.base_dynamicemb_optimizer import (
+from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     EmbOptimType,
     OptimizerArgs,
     BaseDynamicEmbeddingOptimizerV2,
@@ -104,12 +104,12 @@ class TestKeyValueTable(unittest.TestCase):
         expected_missing_keys = torch.tensor([102, 104])
         expected_missing_indices = torch.tensor([1, 3])
 
-        with patch("dynamic_emb.distributes.key_value_table.create_dynamicemb_table", return_value=self.mock_table), \
-             patch("dynamic_emb.distributes.key_value_table.EvictStrategy") as mock_evict_strategy, \
-                patch("dynamic_emb.distributes.key_value_table.find_pointers") as mock_find_pointers, \
-                patch("dynamic_emb.distributes.key_value_table.load_from_pointers") as mock_load_from_pointers, \
-                patch("dynamic_emb.distributes.key_value_table.select") as mock_select, \
-                patch("dynamic_emb.distributes.key_value_table.select_index") as mock_select_index:
+        with patch("dynamic_emb.distributed.key_value_table.create_dynamicemb_table", return_value=self.mock_table), \
+             patch("dynamic_emb.distributed.key_value_table.EvictStrategy") as mock_evict_strategy, \
+                patch("dynamic_emb.distributed.key_value_table.find_pointers") as mock_find_pointers, \
+                patch("dynamic_emb.distributed.key_value_table.load_from_pointers") as mock_load_from_pointers, \
+                patch("dynamic_emb.distributed.key_value_table.select") as mock_select, \
+                patch("dynamic_emb.distributed.key_value_table.select_index") as mock_select_index:
 
             # 配置EvictStrategy mock：模拟非KLru策略（让_use_score=True）
             mock_evict_strategy.KLru = "KLru"
@@ -154,9 +154,9 @@ class TestKeyValueTable(unittest.TestCase):
         expected_score_value = 42
         self.options.score = expected_score_value # 假设 score 从 options 中获取
 
-        with patch("dynamic_emb.distributes.key_value_table.create_dynamicemb_table", return_value=self.mock_table), \
-             patch("dynamic_emb.distributes.key_value_table.EvictStrategy") as mock_evict_strategy, \
-                patch("dynamic_emb.distributes.key_value_table.insert_or_assign") as mock_insert_or_assign:
+        with patch("dynamic_emb.distributed.key_value_table.create_dynamicemb_table", return_value=self.mock_table), \
+             patch("dynamic_emb.distributed.key_value_table.EvictStrategy") as mock_evict_strategy, \
+                patch("dynamic_emb.distributed.key_value_table.insert_or_assign") as mock_insert_or_assign:
 
             mock_evict_strategy.KLru = "KLru"
             self.mock_table.evict_strategy.return_value = mock_evict_strategy.LRU # 不是 KLru
@@ -199,11 +199,11 @@ class TestKeyValueTable(unittest.TestCase):
         expected_missing_keys = torch.tensor([102, 104])
         expected_missing_indices = torch.tensor([1, 3])
 
-        with patch("dynamic_emb.distributes.key_value_table.create_dynamicemb_table", return_value=self.mock_table), \
-             patch("dynamic_emb.distributes.key_value_table.EvictStrategy") as mock_evict_strategy, \
-                patch("dynamic_emb.distributes.key_value_table.find_pointers") as mock_find_pointers, \
-                patch("dynamic_emb.distributes.key_value_table.select") as mock_select, \
-                patch("dynamic_emb.distributes.key_value_table.select_index") as mock_select_index:
+        with patch("dynamic_emb.distributed.key_value_table.create_dynamicemb_table", return_value=self.mock_table), \
+             patch("dynamic_emb.distributed.key_value_table.EvictStrategy") as mock_evict_strategy, \
+                patch("dynamic_emb.distributed.key_value_table.find_pointers") as mock_find_pointers, \
+                patch("dynamic_emb.distributed.key_value_table.select") as mock_select, \
+                patch("dynamic_emb.distributed.key_value_table.select_index") as mock_select_index:
 
             mock_evict_strategy.KLru = "KLru"
             self.mock_table.evict_strategy.return_value = mock_evict_strategy.LRU
