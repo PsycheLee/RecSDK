@@ -487,7 +487,8 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQ
     numTargetGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->numTarget), this->batchSize);
 
     this->splitMode = STREAM_K;
-    if (this->maxSeqLenK <= BLOCK_M && this->maxSeqLenQ * this->maxSeqLenK <= BLOCK_MN) {
+    if (this->maxSeqLenQ <= BLOCK_N && this->maxSeqLenK <= BLOCK_M &&
+        this->maxSeqLenQ * this->maxSeqLenK <= BLOCK_MN) {
         this->splitMode = FAST_SPLIT_SINGLE;
     }
 
