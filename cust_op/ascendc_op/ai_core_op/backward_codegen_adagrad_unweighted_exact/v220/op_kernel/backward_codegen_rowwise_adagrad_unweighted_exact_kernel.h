@@ -127,7 +127,8 @@ public:
                 Add<float>(rowSumSquares, rowSumSquares, outLt[thisGradIndex], theArgs.embedDim);
                 
                 // 计算行均方值
-                Muls<float>(rowSumSquares, rowSumSquares, (float)(1.0 / theArgs.embedDim), theArgs.embedDim);
+                float scale = 1.0f / static_cast<float>(theArgs.embedDim);
+                Muls<float>(rowSumSquares, rowSumSquares, scale, theArgs.embedDim);
                 
                 // 计算基于行的自适应学习率
                 Sqrt<float>(outLt[thisGradIndex], rowSumSquares, theArgs.embedDim);
