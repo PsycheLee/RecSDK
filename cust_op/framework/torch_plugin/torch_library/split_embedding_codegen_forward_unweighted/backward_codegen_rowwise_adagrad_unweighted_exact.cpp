@@ -303,9 +303,16 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     const std::optional<Tensor>& table_grad_accumulate_offsets,
     const std::optional<Tensor>& rows_per_table)
 {
-    at::Tensor offset_per_key = compute_offset_per_key(offsets, weights_offsets, D_offsets);
+    // 将TensorList转换为vector<Tensor>以匹配SplitLookupRowwiseAdagrad::forward的参数类型
+    std::optional<std::vector<at::Tensor>> grad_accumulate_vector = std::nullopt;
+    if (grad_accumulate.has_value()) {
+        grad_accumulate_vector = std::vector<at::Tensor>(grad_accumulate.value().begin(), grad_accumulate.value().end());
+    }
     
-    auto output = split_embedding_codegen_forward_unweighted_npu(
+    // 使用SplitLookupRowwiseAdagrad::apply方式调用
+    return SplitLookupRowwiseAdagrad::apply(
+        placeholder_autograd_tensor,
+        output_dtype,
         dev_weights,
         uvm_weights,
         lxu_cache_weights,
@@ -314,17 +321,37 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
         D_offsets,
         total_D,
         max_D,
+        hash_size_cumsum,
+        rows_per_table,
+        total_hash_size_bits,
         indices,
+        hash_indices,
+        unique_ids,
+        unique_offsets,
+        unique_inverse,
+        table_grad_accumulate_offsets,
         offsets,
         pooling_mode,
+        indice_weights,
+        feature_requires_grad,
         lxu_cache_locations,
-        uvm_cache_stats.value_or(at::empty({0}, uvm_weights.options().dtype(at::kInt))),
-        output_dtype,
+        uvm_cache_stats,
+        gradient_clipping,
+        max_gradient,
+        stochastic_rounding,
         is_experimental_tbe,
-        hash_indices.value_or(Tensor()),
-        offset_per_key,
-        rows_per_table.value_or(Tensor()));
-    return output;
+        use_uniq_cache_locations_bwd,
+        use_homogeneous_placements,
+        momentum1_dev,
+        momentum1_uvm,
+        momentum1_placements,
+        momentum1_offsets,
+        grad_accumulate_vector,
+        grad_accumulate_offsets,
+        eps,
+        learning_rate,
+        true // use_optimize
+    );
 }
 
 at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu(
@@ -420,9 +447,20 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
     check_param_len(aux_bool.size(), AUX_BOOL_SIZE, "aux_bool");
     bool is_experimental_tbe = aux_bool[IS_EXPERIMENTAL_TBE_INDEX];
 
-    at::Tensor offset_per_key = compute_offset_per_key(offsets, weights_offsets, D_offsets);
+    // unpacking from momentum1
+    check_param_len(momentum1.size(), MOMENTUM1_SIZE, "momentum1");
+    auto& momentum1_dev = momentum1[MOMENTUM1_DEV_INDEX];
+    auto& momentum1_uvm = momentum1[MOMENTUM1_UVM_INDEX];
+    auto& momentum1_placements = momentum1[MOMENTUM1_PLACEMENTS_INDEX];
+    auto& momentum1_offsets = momentum1[MOMENTUM1_OFFSETS_INDEX];
 
-    auto output = split_embedding_codegen_forward_unweighted_npu(
+    double learning_rate = learning_rate_tensor.item().toDouble();
+    double eps = optim_float[EPS_INDEX];
+
+    // 使用SplitLookupRowwiseAdagrad::apply方式调用
+    return SplitLookupRowwiseAdagrad::apply(
+        placeholder_autograd_tensor,
+        output_dtype,
         dev_weights,
         uvm_weights,
         lxu_cache_weights,
@@ -431,17 +469,37 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
         D_offsets,
         total_D,
         max_D,
+        hash_size_cumsum,
+        std::nullopt, // rows_per_table
+        total_hash_size_bits,
         indices,
+        std::nullopt, // hash_indices
+        std::nullopt, // unique_ids
+        std::nullopt, // unique_offsets
+        std::nullopt, // unique_inverse
+        std::nullopt, // table_grad_accumulate_offsets
         offsets,
         pooling_mode,
+        indice_weights,
+        feature_requires_grad,
         lxu_cache_locations,
         uvm_cache_stats,
-        output_dtype,
+        false, // gradient_clipping
+        0.0,   // max_gradient
+        true,  // stochastic_rounding
         is_experimental_tbe,
-        Tensor(),
-        offset_per_key,
-        Tensor());
-    return output;
+        false, // use_uniq_cache_locations_bwd
+        true,  // use_homogeneous_placements
+        momentum1_dev,
+        momentum1_uvm,
+        momentum1_placements,
+        momentum1_offsets,
+        std::nullopt, // grad_accumulate
+        std::nullopt, // grad_accumulate_offsets
+        eps,
+        learning_rate,
+        true // use_optimize
+    );
 }
 };  // namespace fbgemm_npu_lookups
 
