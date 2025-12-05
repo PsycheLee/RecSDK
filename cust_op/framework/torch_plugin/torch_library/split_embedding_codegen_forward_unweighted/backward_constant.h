@@ -23,11 +23,12 @@ constexpr int64_t WEIGHTS_OFFSETS_INDEX = 3;
 constexpr int64_t LXU_CACHE_WEIGHTS_INDEX = 4;
 
 // aux_tensor: B_offsets, vbe_output_offsets_feature_rank, vbe_B_offsets_rank_per_feature, lxu_cache_locations,
-//             uvm_cache_stats, prev_iter_dev
+//             uvm_cache_stats, prev_iter_dev, rows_per_table
 // used by Adam, AdaGrad, SGD.
-constexpr size_t AUX_TENSOR_SIZE = 6;
+constexpr size_t AUX_TENSOR_SIZE = 7;
 constexpr int64_t LXU_CACHE_LOCATIONS_INDEX = 3;
 constexpr int64_t UVM_CACHE_STATS_INDEX = 4;
+constexpr int64_t ROWS_PER_TABLE_INDEX = 6; // Index for the new rows_per_table tensor in aux_tensor list.
 
 // aux_bool: is_experimental_tbe, use_uniq_cache_locations_bwd, use_homogeneous_placements, apply_global_weight_decay,
 //           gradient_clipping, stochastic_rounding, mixed_D

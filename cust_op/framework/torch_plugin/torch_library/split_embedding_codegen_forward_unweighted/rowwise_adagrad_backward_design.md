@@ -1303,4 +1303,232 @@ EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact,
 4. 确保良好的错误处理和参数验证
 5. 严格遵守Tiling机制和流水线编程范式
 6. 注意内存对齐和数据搬移优化
+<!--
+ Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ Description: Rowwise Adagrad反向算子详细设计文档
+-->
+# Rowwise Adagrad反向算子详细设计文档
+
+## 1. 方案概述
+
+### 1.1 背景
+在推荐系统训练场景中，稀疏Embedding是核心算子之一，其性能直接影响整体训练效率。Rowwise Adagrad是一种针对稀疏场景优化的Adagrad变体，通过在嵌入行级别共享动量值，减少内存占用并提升训练效率。
+
+### 1.2 目标
+基于现有的Adagrad实现，为[split_embedding_codegen_lookup_rowwise_adagrad_function](file:///home/RecSDK/cust_op/framework/torch_plugin/torch_library/split_embedding_codegen_forward_unweighted/backward_codegen_rowwise_adagrad_unweighted_exact.cpp#L32-L97)添加反向实现，参考CUDA标杆代码及Ascend C结构，实现高性能NPU版本。
+
+### 1.3 架构设计
+采用分层架构，继承[BackwardCodegenUnweightedExactKernel](file:///home/RecSDK/cust_op/ascendc_op/ai_core_op/backward_codegen_adagrad_unweighted_exact/v220/op_kernel/backward_codegen_adagrad_unweighted_exact.cpp#L39-L274)基类，复用内存管理、数据搬运等基础设施，仅重写RowwiseAdagrad特有的计算逻辑。通过Tiling Key实现运行时分支选择。
+
+## 2. 核心设计
+
+### 2.1 参数规格
+
+#### 2.1.1 前向传播函数
+函数签名：
+```cpp
+Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
+    const Tensor& placeholder_autograd_tensor,
+    const Tensor& dev_weights,
+    const Tensor& uvm_weights,
+    const Tensor& lxu_cache_weights,
+    const Tensor& weights_placements,
+    const Tensor& weights_offsets,
+    const Tensor& D_offsets,
+    const c10::SymInt total_D,
+    const c10::SymInt max_D,
+    const Tensor& hash_size_cumsum,
+    const int64_t total_hash_size_bits,
+    const Tensor& indices,
+    const Tensor& offsets,
+    const int64_t pooling_mode,
+    const std::optional<Tensor>& indice_weights,
+    const std::optional<Tensor>& feature_requires_grad,
+    const Tensor& lxu_cache_locations,
+    const bool gradient_clipping,
+    const double max_gradient,
+    const bool stochastic_rounding,
+    Tensor momentum1_dev, 
+    Tensor momentum1_uvm, 
+    Tensor momentum1_placements, 
+    Tensor momentum1_offsets, 
+    double eps,
+    double learning_rate,
+    double weight_decay,
+    int64_t weight_decay_mode,
+    double max_norm,
+    const int64_t output_dtype,
+    const std::optional<Tensor>& B_offsets,
+    const std::optional<Tensor>& vbe_output_offsets_feature_rank,
+    const std::optional<Tensor>& vbe_B_offsets_rank_per_feature,
+    const c10::SymInt max_B,
+    const c10::SymInt max_B_feature_rank,
+    const c10::SymInt vbe_output_size,
+    const bool is_experimental_tbe,
+    const bool use_uniq_cache_locations_bwd,
+    const bool use_homogeneous_placements,
+    const std::optional<Tensor>& uvm_cache_stats,
+    const std::optional<Tensor>& prev_iter_dev,
+    const int64_t iter,
+    const bool apply_global_weight_decay,
+    const double gwd_lower_bound,
+    const bool mixed_D,
+    const std::optional<tensor_list>& grad_accumulate,
+    const std::optional<at::Tensor>& grad_accumulate_offsets,
+    const std::optional<Tensor>& hash_indices,
+    const std::optional<at::Tensor>& unique_ids,
+    const std::optional<at::Tensor>& unique_offsets,
+    const std::optional<at::Tensor>& unique_inverse,
+    const std::optional<at::Tensor>& table_grad_accumulate_offsets,
+    const std::optional<Tensor>& rows_per_table)
+```
+
+函数签名（FBGEMM 1.2.0接口）：
+```cpp
+Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
+    const Tensor& placeholder_autograd_tensor,
+    const at::TensorList weights,
+    const Tensor& D_offsets,
+    const c10::SymInt total_D,
+    const c10::SymInt max_D,
+    const Tensor& hash_size_cumsum,
+    const int64_t total_hash_size_bits,
+    const Tensor& indices,
+    const Tensor& offsets,
+    const int64_t pooling_mode,
+    const std::optional<Tensor>& indice_weights,
+    const std::optional<Tensor>& feature_requires_grad,
+    const int64_t output_dtype,
+    const std::vector<std::optional<at::Tensor>>& aux_tensor,
+    const std::vector<int64_t>& aux_int,
+    const std::vector<double>& aux_float,
+    c10::List<bool> aux_bool,
+    at::TensorList momentum1,
+    Tensor learning_rate_tensor,
+    std::vector<int64_t> optim_int,
+    std::vector<double> optim_float,
+    const c10::SymInt max_B = -1,
+    const c10::SymInt max_B_feature_rank = -1,
+    const c10::SymInt vbe_output_size = -1)
+```
+
+#### 2.1.2 反向传播函数
+函数签名：
+```cpp
+Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda(
+    Tensor grad_output,
+    Tensor(a!) dev_weights,
+    Tensor(b!) uvm_weights,
+    Tensor lxu_cache_weights,
+    Tensor weights_placements,
+    Tensor weights_offsets,
+    Tensor D_offsets,
+    SymInt max_D,
+    Tensor hash_size_cumsum,
+    int total_hash_size_bits,
+    Tensor indices,
+    Tensor offsets,
+    int pooling_mode,
+    Tensor lxu_cache_locations,
+    int BT_block_size,
+    int max_segment_length_per_warp,
+    bool stochastic_rounding,
+    int info_B_num_bits,
+    int info_B_mask_int64,
+    bool use_uniq_cache_locations,
+    bool use_homogeneous_placements,
+    Tensor momentum1_dev, 
+    Tensor momentum1_uvm, 
+    Tensor momentum1_placements, 
+    Tensor momentum1_offsets,
+    Tensor[] grad_accumulate,
+    Tensor grad_accumulate_offsets,
+    Tensor hash_indices = None,
+    Tensor unique_ids = None,
+    Tensor unique_offsets = None,
+    Tensor unique_inverse = None,
+    Tensor offset_per_key = None,
+    Tensor table_grad_accumulate_offsets = None,
+    float eps = 0, 
+    float learning_rate = 0,
+    bool use_optimize = True) -> Tensor
+```
+
+### 2.2 共享机制
+Rowwise优化器在同一嵌入行内共享动量值，通过行级梯度统计量计算聚合值并广播更新整行参数。
+
+### 2.3 代码复用原则
+设计文档仅展示核心差异代码，实际实现应优先通过继承复用通用功能，禁止复制粘贴。
+
+## 3. 关键参数处理
+
+### 3.1 offset_per_key计算
+`offset_per_key`必须动态计算并传递非空张量，计算逻辑为：
+```cpp
+int64_t batchs = (offsets.numel() - 1) / weights_offsets.numel();
+at::Tensor table_offsets = torch::arange(D_offsets.size(0), offsets.device()) * batchs;
+at::Tensor offset_per_key = offsets.index_select(0, table_offsets.to(at::kLong));
+```
+
+计算逻辑已封装为公共内联函数，统一放置在[split_embedding_codegen_common_utils.h](file:///home/RecSDK/cust_op/framework/torch_plugin/torch_library/split_embedding_codegen_forward_unweighted/split_embedding_codegen_common_utils.h)中，所有实现文件调用该函数，禁止重复实现。
+
+## 4. PyTorch自定义Function开发规范
+
+### 4.1 采用CRTP模式
+```cpp
+class CustomFunction : public torch::autograd::Function<CustomFunction>
+```
+
+### 4.2 实现静态forward和backward方法
+通过apply触发前向计算
+
+### 4.3 禁止使用brace-enclosed initializer list
+在[save_for_backward](file:///home/RecSDK/cust_op/framework/torch_plugin/torch_library/split_embedding_codegen_forward_unweighted/backward_codegen_adagrad_unweighted_exact.cpp#L74-L83)中应显式构造[torch::autograd::variable_list](file:///usr/local/python3.11.0/lib/python3.11/site-packages/torch/include/torch/csrc/autograd/variable.h#L25-L25)
+
+### 4.4 处理可能为None的参数
+使用[tensor_list{}](file:///usr/local/python3.11.0/lib/python3.11/site-packages/torch/include/ATen/core/List.h#L40-L41)或[at::empty({0}, options)](file:///usr/local/python3.11.0/lib/python3.11/site-packages/torch/include/ATen/Functions.h#L5178-L5183)创建已定义空张量，保持设备和dtype一致，禁止使用未定义张量或虚假有效数据绕过校验
+
+## 5. 构建与依赖管理规范
+
+### 5.1 编译顺序
+Ascend C算子必须先于PyTorch插件编译，确保符号链接正确
+
+### 5.2 依赖路径
+依赖第三方库需正确设置ASCEND_TOOLKIT_PATH和链接路径
+
+### 5.3 Python版本
+构建时指定PYTHON_EXECUTABLE指向Python 3.11，建议设置环境变量：
+```bash
+export PYTHON_EXECUTABLE=/usr/local/python3.11.0/bin/python3.11
+```
+
+### 5.4 C++17特性
+[C++17](file:///usr/local/python3.11.0/lib/python3.11/site-packages/torch/include/ATen/core/ivalue.h#L25-L25)特性（如std::optional）需显式包含头文件（#include <optional>），禁止修改源码修复编译问题
+
+## 6. HOST端实现要点
+
+### 6.1 枚举值定义
+在Host端代码中，[ROWWISE_ADAGRAD](file:///home/RecSDK/cust_op/framework/torch_plugin/torch_library/split_embedding_codegen_forward_unweighted/split_embedding_codegen_forward_unweighted.h#L21-L21)优化器类型枚举值定义为6：
+```cpp
+enum class OptimizerType {
+    ADAGRAD = 1,
+    ADAM = 2,
+    SGD = 3,
+    ROWWISE_ADAGRAD = 6
+};
+```
+
+### 6.2 Tiling Key常量
+定义对应的Tiling Key常量：
+```cpp
+static const int32_t ROWWISE_ADAGRAD_OPTIM_NUM = 6;
+```
+
+### 6.3 NormalTilingKey函数
+更新[NormalTilingKey](file:///home/RecSDK/cust_op/ascendc_op/ai_core_op/backward_codegen_adagrad_unweighted_exact/c310/op_host/backward_codegen_adagrad_unweighted_exact.cpp#L140-L162)等分支选择函数以支持新类型：
+```cpp
+int32_t NormalTilingKey(const std::string &socVersion, aclrtStream stream) {
+    uint32_t blockDim = 1;
+    int32_t optimType = static_cast<int32_t>(OptimizerType::ROWWISE_ADAGRAD);
+
 7. 确保与PyTorch自动微分系统的无缝集成
