@@ -275,35 +275,37 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     Tensor momentum1_uvm,
     Tensor momentum1_placements,
     Tensor momentum1_offsets,
-    const c10::optional<tensor_list>& grad_accumulate = std::nullopt,
-    const c10::optional<at::Tensor>& grad_accumulate_offsets = std::nullopt,
-    const c10::optional<Tensor>& hash_indices = c10::optional<Tensor>(),
-    const c10::optional<at::Tensor>& unique_ids = c10::optional<at::Tensor>(),
-    const c10::optional<at::Tensor>& unique_offsets = c10::optional<at::Tensor>(),
-    const c10::optional<at::Tensor>& unique_inverse = c10::optional<at::Tensor>(),
-    const c10::optional<at::Tensor>& table_grad_accumulate_offsets = c10::optional<at::Tensor>(),
-    double eps = 0,
-    double learning_rate = 0,
-    const int64_t output_dtype = static_cast<int64_t>(SparseType::FP32),
-    const std::optional<Tensor>& B_offsets = c10::nullopt,
-    const std::optional<Tensor>& vbe_output_offsets_feature_rank = c10::nullopt,
-    const std::optional<Tensor>& vbe_B_offsets_rank_per_feature = c10::nullopt,
-    const c10::SymInt max_B = -1,
-    const c10::SymInt max_B_feature_rank = -1,
-    const c10::SymInt vbe_output_size = -1,
-    const bool is_experimental_tbe = false,  // formerly named is_experimental
-    const bool use_uniq_cache_locations_bwd = false,
-    const bool use_homogeneous_placements = false,
-    const std::optional<Tensor>& uvm_cache_stats = c10::nullopt,
-    const std::optional<Tensor>& prev_iter_dev = c10::nullopt,
-    const int64_t iter = 0,
-    const bool apply_global_weight_decay = false,
-    const double gwd_lower_bound = 0,
-    bool use_optimize = true,
-    const std::optional<Tensor>& rows_per_table = c10::optional<at::Tensor>())
+    double eps,
+    double learning_rate,
+    const int64_t output_dtype,
+    const std::optional<Tensor>& B_offsets,
+    const std::optional<Tensor>& vbe_output_offsets_feature_rank,
+    const std::optional<Tensor>& vbe_B_offsets_rank_per_feature,
+    const c10::SymInt max_B,
+    const c10::SymInt max_B_feature_rank,
+    const c10::SymInt vbe_output_size,
+    const bool is_experimental_tbe,
+    const bool use_uniq_cache_locations_bwd,
+    const bool use_homogeneous_placements,
+    const std::optional<Tensor>& uvm_cache_stats,
+    const std::optional<Tensor>& prev_iter_dev,
+    const int64_t iter,
+    const bool apply_global_weight_decay,
+    const double gwd_lower_bound,
+    bool use_optimize,
+    const std::optional<Tensor>& rows_per_table)
 {
     // Set to experimental if either the feature is enabled in JK, or the user specifies to use TBEv2
     const auto is_experimental = is_experimental_tbe;
+    
+    // 定义缺失的变量
+    std::optional<at::Tensor> hash_indices;
+    std::optional<at::Tensor> unique_ids;
+    std::optional<at::Tensor> unique_offsets;
+    std::optional<at::Tensor> unique_inverse;
+    std::optional<at::Tensor> table_grad_accumulate_offsets;
+    std::optional<tensor_list> grad_accumulate;
+    std::optional<at::Tensor> grad_accumulate_offsets;
 
     return SplitLookupRowwiseAdagrad::apply(
         placeholder_autograd_tensor, output_dtype, dev_weights, uvm_weights, lxu_cache_weights, weights_placements,
