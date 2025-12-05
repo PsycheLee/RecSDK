@@ -26,6 +26,7 @@
 #include <tuple>
 #include "cuda2npu.h"
 #if (!defined(__CCE__))
+#include <acl/acl.h>
 #include "debug.h"
 #endif
 
