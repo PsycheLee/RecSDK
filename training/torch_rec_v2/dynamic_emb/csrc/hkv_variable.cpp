@@ -124,23 +124,90 @@ void HKVVariable<KeyType, ValueType, Strategy>::find_pointers(
 }
 
 template <typename KeyType, typename ValueType, EvictStrategy Strategy>
-void HKVVariable<KeyType, ValueType, Strategy>::insert_or_assign(
-    const size_t n, const void *keys, const void *values, const void *scores,
-    aclrtStream stream, bool unique_key, bool ignore_evict_strategy) {
-  hkv_table_->insert_or_assign(n, (KeyType *)keys, (ValueType *)values,
-                               (uint64_t *)scores, stream, unique_key,
-                               ignore_evict_strategy);
+int HKVVariable<KeyType, ValueType, Strategy>::optstate_dim() const
+{
+    // Mock implementation: hkv_table_.optstate_dim();
+    std::cout << "Mock optstate_dim called." << std::endl;
+    return 0;
 }
-
 
 template <typename KeyType, typename ValueType, EvictStrategy Strategy>
-void HKVVariable<KeyType, ValueType, Strategy>::export_batch(
-    const size_t n, const size_t offset, size_t *d_counter, void *keys,
-    void *values, void *scores, aclrtStream stream) const {
-
-  hkv_table_->export_batch(n, offset, d_counter, (KeyType *)keys,
-                           (ValueType *)values, (uint64_t *)scores, stream);
+int HKVVariable<KeyType, ValueType, Strategy>::get_emb_cols() const
+{
+    // Mock implementation: hkv_table_.cols();
+    std::cout << "Mock cols called." << std::endl;
+    return 0;
 }
+
+template <typename KeyType, typename ValueType, EvictStrategy Strategy>
+void HKVVariable<KeyType, ValueType, Strategy>::export_batch(const size_t n, const size_t offset,
+                                                             const torch::Tensor d_counter, const torch::Tensor keys,
+                                                             const torch::Tensor values,
+                                                             const c10::optional<torch::Tensor>& score) const
+{
+    auto stream = c10_npu::getCurrentNPUStream().stream(true);
+    if (score.has_value()) {
+        at::Tensor score_ = score.value();
+        hkv_table_->export_batch(n, offset, d_counter.data_ptr<size_t>(), keys.data_ptr(), values.data_ptr(),
+                                 score_.data_ptr(), stream);
+    } else {
+        hkv_table_->export_batch(n, offset, d_counter.data_ptr<size_t>(), keys.data_ptr(), values.data_ptr(), nullptr,
+                                 stream);
+    }
+}
+
+template <typename KeyType, typename ValueType, EvictStrategy Strategy>
+void HKVVariable<KeyType, ValueType, Strategy>::export_batch_matched(const uint64_t threshold, const uint64_t n,
+                                                                     const uint64_t offset, at::Tensor num_matched,
+                                                                     at::Tensor keys, at::Tensor values) const
+{
+    // Mock implementation:
+    // hkv_table_.export_batch_matched(threshold, n, offset, num_matched, keys.data_ptr(), values.data_ptr());
+    std::cout << "Mock export_batch_matched called with threshold=" << threshold << ", n=" << n << std::endl;
+}
+
+template <typename KeyType, typename ValueType, EvictStrategy Strategy>
+void HKVVariable<KeyType, ValueType, Strategy>::count_matched(const uint64_t threshold, at::Tensor num_matched) const
+{
+    // Mock implementation:
+    // hkv_table_.count_matched(threshold, num_matched.data_ptr());
+    std::cout << "Mock count_matched called with threshold=" << threshold << std::endl;
+}
+
+template <typename KeyType, typename ValueType, EvictStrategy Strategy>
+void HKVVariable<KeyType, ValueType, Strategy>::load(const size_t n, const torch::Tensor keys,
+                                                     const torch::Tensor values,
+                                                     const c10::optional<torch::Tensor>& score, bool unique_key,
+                                                     bool ignore_evict_strategy)
+{
+    auto stream = c10_npu::getCurrentNPUStream().stream(true);
+    if (score.has_value()) {
+        at::Tensor score_ = score.value();
+        hkv_table_->insert_or_assign(n, keys.data_ptr(), values.data_ptr(), score_.data_ptr(), stream, unique_key,
+                                     ignore_evict_strategy);
+    } else {
+        hkv_table_->insert_or_assign(n, keys.data_ptr(), values.data_ptr(), nullptr, stream, unique_key,
+                                     ignore_evict_strategy);
+    }
+}
+
+template <typename KeyType, typename ValueType, EvictStrategy Strategy>
+void HKVVariable<KeyType, ValueType, Strategy>::update(const size_t n, const torch::Tensor keys,
+                                                       const torch::Tensor values,
+                                                       const c10::optional<torch::Tensor>& score, bool unique_key,
+                                                       bool ignore_evict_strategy)
+{
+    auto stream = c10_npu::getCurrentNPUStream().stream(true);
+    if (score.has_value()) {
+        at::Tensor score_ = score.value();
+        hkv_table_->insert_or_assign(n, keys.data_ptr(), values.data_ptr(), score_.data_ptr(), stream, unique_key,
+                                     ignore_evict_strategy);
+    } else {
+        hkv_table_->insert_or_assign(n, keys.data_ptr(), values.data_ptr(), nullptr, stream, unique_key,
+                                     ignore_evict_strategy);
+    }
+}
+
 // 2 × 3 = 6 种组合全部给出实例化
 template class HKVVariable<int64_t,  float, EvictStrategy::kLru>;
 template class HKVVariable<int64_t,  float, EvictStrategy::kCustomized>;
