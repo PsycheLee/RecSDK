@@ -40,6 +40,7 @@ TILING_DATA_FIELD_DEF(uint32_t, tailPerLoopLen);
 TILING_DATA_FIELD_DEF(uint32_t, formerRemain);
 TILING_DATA_FIELD_DEF(uint32_t, tailRemain);
 TILING_DATA_FIELD_DEF(uint32_t, blockDim);
+TILING_DATA_FIELD_DEF(uint32_t, bufferSize);
 END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(InLinearSilu, InLinearSiluTilingData)
