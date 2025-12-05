@@ -19,6 +19,8 @@
 from typing import Dict, List, Optional, Tuple, Union, Any
 
 import torch
+from torch import distributed as dist
+from torchrec.distributed.embedding_kernel import BaseEmbedding
 from torchrec.distributed.embedding_sharding import (
     BaseSparseFeaturesDist,
     EmbeddingShardingInfo,
@@ -30,6 +32,8 @@ from torchrec.distributed.sharding.rw_sequence_sharding import (
 from torchrec.distributed.embedding_types import (
     BaseEmbeddingLookup,
     BaseGroupedFeatureProcessor,
+    GroupedEmbeddingConfig,
+    EmbeddingComputeKernel,
 )
 from torchrec.distributed.types import QuantizedCommCodecs, ShardingEnv
 from torchrec.distributed.embedding_lookup import (
