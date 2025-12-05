@@ -16,7 +16,7 @@
  */
 
 #include "dynamic_variable_base.h"
-#include "mock_hkv_variable.h"
+#include "hkv_variable.h"
 namespace dyn_emb {
 
 std::shared_ptr<DynamicVariableBase> VariableFactory::Create(

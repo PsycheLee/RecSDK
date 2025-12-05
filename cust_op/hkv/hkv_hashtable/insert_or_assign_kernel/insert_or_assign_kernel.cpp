@@ -21,7 +21,7 @@ using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void insert_or_assign_kernel(
     GM_ADDR buckets, GM_ADDR buckets_size, uint64_t buckets_num,
-    uint32_t bucket_capacity, uint32_t dim, GM_ADDR keys, GM_ADDR values,
+    size_t bucket_max_size, size_t dim, GM_ADDR keys, GM_ADDR values,
     GM_ADDR scores, uint64_t n, uint64_t global_epoch) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
@@ -34,6 +34,6 @@ extern "C" __global__ __aicore__ void insert_or_assign_kernel(
   Simt::VF_CALL<
       insert_or_assign_kernel_vf<uint64_t, float, uint64_t, Strategy>>(
       Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, buckets, buckets_size,
-      buckets_num, bucket_capacity, dim, keys, values, scores, cur_score, n,
+      buckets_num, bucket_max_size, dim, keys, values, scores, cur_score, n,
       thread_all, global_epoch, GetBlockIdx());
 }

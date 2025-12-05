@@ -110,17 +110,17 @@ struct Bucket {
 
   K** keys_addr() { return reinterpret_cast<K**>(&keys_); }
 
-  static __forceinline__ __device__ K* keys(K* keys, uint32_t offset) {
-    return reinterpret_cast<K*>(keys) + offset;
+  static __forceinline__ __device__ __gm__ K* keys(__gm__ K* keys, uint32_t offset) {
+    return reinterpret_cast<__gm__ K*>(keys) + offset;
   }
 
-  static D* digests(K* keys, uint32_t bucket_capacity, uint32_t offset) {
+  static __forceinline__ __device__ __gm__ D* digests(__gm__ K* keys, uint32_t bucket_capacity, uint32_t offset) {
     bucket_capacity = bucket_capacity > 128U ? bucket_capacity : 128U;
-    return reinterpret_cast<D*>(keys) - bucket_capacity + offset;
+    return reinterpret_cast<__gm__ D*>(keys) - bucket_capacity + offset;
   }
 
-  static S* scores(K* keys, uint32_t bucket_capacity, uint32_t offset) {
-    return reinterpret_cast<S*>(keys + bucket_capacity) + offset;
+  static __forceinline__ __device__ __gm__ S* scores(__gm__ K* keys, uint32_t bucket_capacity, uint32_t offset) {
+    return reinterpret_cast<__gm__ S*>(keys + bucket_capacity) + offset;
   }
 };
 
@@ -136,10 +136,10 @@ using Mutex = Lock<>;
 
 template <class K, class V, class S>
 struct Table {
-  Bucket<K, V, S>* buckets;
-  Mutex* locks;                          // mutex for write buckets
-  int* buckets_size;                     // size of each buckets.
-  V** slices;                            // Handles of the HBM/ HMEM slices.
+  __gm__ Bucket<K, V, S>* buckets;
+  __gm__ Mutex* locks;                   // mutex for write buckets
+  __gm__ int* buckets_size;              // size of each buckets.
+  __gm__ V** slices;                     // Handles of the HBM/ HMEM slices.
   size_t dim;                            // Dimension of the `vectors`.
   size_t bytes_per_slice;                // Size by byte of one slice.
   size_t num_of_memory_slices;           // Number of vectors memory slices.

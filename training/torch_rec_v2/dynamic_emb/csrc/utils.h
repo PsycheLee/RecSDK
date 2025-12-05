@@ -21,7 +21,7 @@
 #include <cstdint>
 #include <stdio.h>
 #include <stdlib.h>
-
+#include <acl/acl.h>
 namespace dyn_emb {
 
 // 计算大于等于value的最小2的幂
