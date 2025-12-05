@@ -32,27 +32,27 @@ from dynamic_emb import (
     UniqueOp,
     OptimizerType,
 )
-from dynamic_emb.distributes.optimizers.base_dynamicemb_optimizer import (
+from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     BaseDynamicEmbeddingOptimizerV2,
     OptimizerArgs,
     EmbOptimType,
     convert_optimizer_type,
     OptimizerType,
 )
-from dynamic_emb.distributes.optimizers.adam_dynamicemb_optimizer import AdamDynamicEmbeddingOptimizerV2
-from dynamic_emb.distributes.dynamicemb_config import (
+from dynamic_emb.distributed.optimizers.adam_dynamicemb_optimizer import AdamDynamicEmbeddingOptimizerV2
+from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbPoolingMode,
     DynamicEmbInitializerMode,
     DynamicEmbScoreStrategy,
     DynamicEmbEvictStrategy,
 )
-from dynamic_emb.distributes.batched_dynamicemb_function import (
+from dynamic_emb.distributed.batched_dynamicemb_function import (
     DynamicEmbeddingFunctionV2,
 )
-from dynamic_emb.distributes.types import Cache, Storage
-from dynamic_emb.distributes.key_value_table import KeyValueTable
-from dynamic_emb.distributes.initializers.dynamicemb_initializers import NormalInitializer
+from dynamic_emb.distributed.types import Cache, Storage
+from dynamic_emb.distributed.key_value_table import KeyValueTable
+from dynamic_emb.distributed.initializers.dynamicemb_initializers import NormalInitializer
 
 
 class WeightDecayMode(enum.IntEnum):
