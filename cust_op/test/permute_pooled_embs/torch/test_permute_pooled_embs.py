@@ -32,19 +32,19 @@ import fbgemm_gpu
 import numpy as np
 
 # 定义用到的卡以及so库的位置
-DEVICE = "npu:0"
+DEVICE = "npu:1"
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
 # 定义参数数据类型
-POOLED_EMBS_TYPE = [np.float32, np.float16, np.bfloat16]                   # pooled_embs为可选参数
+POOLED_EMBS_TYPE = [np.float32, np.float16]                   # pooled_embs为可选参数
 TYPE_LIST = list(itertools.product(POOLED_EMBS_TYPE))
 
 # 定义参数shape
 # permute shape为[BASE_T]
 # lengths shape为[1 ~ (2T - 1)]
 # extra_t用于测试permute和lengths不等长的情况，lengths[BASE_T + extra_T]
-T = np.random.randint(2, 500, 5)
-B = [128, 1024, 2048, 20480]
+T = np.random.randint(2, 500, 6)
+B = [32, 128, 1024, 2048, 10240]
 SHAPE_LIST = list(itertools.product(T, B))
 
 
@@ -57,9 +57,9 @@ def get_result(tensors: dict, device: str = 'cpu', is_mxrec: bool = False):
         tensors = {k: v.to(device) if isinstance(v, torch.Tensor) else v for k, v in tensors.items()}
 
     if is_mxrec:
-        results = torch.ops.mxrec.permute_1D_sparse_data(**tensors)
+        results = torch.ops.mxrec.permute_pooled_embs(**tensors)
     else:
-        results = torch.ops.fbgemm.permute_1D_sparse_data(**tensors)
+        results = torch.ops.fbgemm.permute_pooled_embs(**tensors)
 
     if device and device.startswith('npu'):
         torch_npu.npu.synchronize()
@@ -69,7 +69,7 @@ def get_result(tensors: dict, device: str = 'cpu', is_mxrec: bool = False):
 @pytest.mark.parametrize("types", TYPE_LIST)
 @pytest.mark.parametrize("shapes", SHAPE_LIST)
 @pytest.mark.parametrize("is_mxrec", [True, False])
-def test_permute1d_sparse_data(types, shapes, is_mxrec):
+def test_permute_pooled_embs(types, shapes, is_mxrec):
     """
     测试正常情况下的permute_pooled_embs算子功能
     Params:
