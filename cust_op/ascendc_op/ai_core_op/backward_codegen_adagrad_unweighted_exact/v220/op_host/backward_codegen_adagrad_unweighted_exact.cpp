@@ -20,6 +20,16 @@ See the License for the specific language governing permissions and
 #include "register/op_def_registry.h"
 #include "tiling/platform/platform_ascendc.h"
 #include "ops_log.h"
+// 自定义日志宏，用于Host层调试
+#define HOST_LOG_INFO(fmt, ...) do { \
+    fprintf(stdout, "[HOST_INFO][%s:%d][%s] " fmt "\n", __FILE__, __LINE__, __FUNCTION__, ##__VA_ARGS__); \
+    fflush(stdout); \
+} while (0)
+
+#define HOST_LOG_ERROR(fmt, ...) do { \
+    fprintf(stderr, "[HOST_ERROR][%s:%d][%s] " fmt "\n", __FILE__, __LINE__, __FUNCTION__, ##__VA_ARGS__); \
+    fflush(stderr); \
+} while (0)
 
 namespace optiling {
 constexpr int DATA_TYPE_FLOAT32 = 0;
@@ -128,21 +138,21 @@ static ge::graphStatus UniqueTilingKey(gert::TilingContext* context, const int &
 
 static ge::graphStatus NormalTilingKey(gert::TilingContext* context, const int &optimType)
 {
-    OPS_LOG_I("NormalTilingKey", "Setting tiling key for optimizer type: %d", optimType);
+    HOST_LOG_INFO("Setting tiling key for optimizer type: %d", optimType);
     if (optimType == ADAM) {
         context->SetTilingKey(NORMAL_ADAM);
-        OPS_LOG_I("NormalTilingKey", "Set tiling key to NORMAL_ADAM (%d)", NORMAL_ADAM);
+        HOST_LOG_INFO("Set tiling key to NORMAL_ADAM (%d)", NORMAL_ADAM);
     } else if (optimType == ADAGRAD) {
         context->SetTilingKey(NORMAL_ADAGRAD);
-        OPS_LOG_I("NormalTilingKey", "Set tiling key to NORMAL_ADAGRAD (%d)", NORMAL_ADAGRAD);
+        HOST_LOG_INFO("Set tiling key to NORMAL_ADAGRAD (%d)", NORMAL_ADAGRAD);
     } else if (optimType == SGD) {
         context->SetTilingKey(NORMAL_SGD);
-        OPS_LOG_I("NormalTilingKey", "Set tiling key to NORMAL_SGD (%d)", NORMAL_SGD);
+        HOST_LOG_INFO("Set tiling key to NORMAL_SGD (%d)", NORMAL_SGD);
     } else if (optimType == ROWWISE_ADAGRAD_OPT) {
         context->SetTilingKey(ROWWISE_ADAGRAD);
-        OPS_LOG_I("NormalTilingKey", "Set tiling key to ROWWISE_ADAGRAD (%d)", ROWWISE_ADAGRAD);
+        HOST_LOG_INFO("Set tiling key to ROWWISE_ADAGRAD (%d)", ROWWISE_ADAGRAD);
     } else {
-        OPS_LOG_E("NormalTilingKey", "Unsupported optimizer type: %d", optimType);
+        HOST_LOG_ERROR("Unsupported optimizer type: %d", optimType);
         return ge::GRAPH_FAILED;
     }
     return ge::GRAPH_SUCCESS;

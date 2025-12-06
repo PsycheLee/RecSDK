@@ -68,7 +68,7 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
         indiceSizeCumsum, out,       momentum1DevOut, momentum2DevOut,   weightsDevOut,  workspace, tiling};
     GET_TILING_DATA(tiling_data, tiling);
     
-    KERNEL_LOG_INFO("Tiling data loaded. Tiling key: %d", TILING_KEY_GET());
+    KERNEL_LOG_INFO("Tiling data loaded");
     
     if (TILING_KEY_IS(1)) {  // NORMAL_ADAGRAD
         KERNEL_LOG_INFO("Executing NORMAL_ADAGRAD branch");
@@ -137,7 +137,7 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
             kernel.Compute(args);
         }
     } else {
-        KERNEL_LOG_ERROR("Unknown tiling key: %d", TILING_KEY_GET());
+        KERNEL_LOG_ERROR("Unknown tiling key");
     }
     
     KERNEL_LOG_INFO("Kernel completed: backward_codegen_adagrad_unweighted_exact");
