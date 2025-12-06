@@ -146,6 +146,7 @@ TEST(test_insert_or_assign, test_insert) {
   table.clear(stream);
   EXPECT_EQ(table.size(stream), 0);
 
+  ASSERT_EQ(aclrtDestroyStream(stream), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_keys), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_values), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_values_ptr), ACL_ERROR_NONE);

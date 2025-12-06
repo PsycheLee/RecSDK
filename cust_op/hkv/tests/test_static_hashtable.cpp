@@ -200,7 +200,8 @@ TEST(test_static_table, lookup_or_insert) {
                         ACL_MEMCPY_DEVICE_TO_HOST),
             ACL_ERROR_NONE);
 
-  // 6. 释放内存
+  // 6. 释放stream和内存
+  ASSERT_EQ(aclrtDestroyStream(stream), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_keys), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_values), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(workspace), ACL_ERROR_NONE);

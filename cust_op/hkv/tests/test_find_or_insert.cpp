@@ -169,7 +169,8 @@ TEST(test_find_or_insert, basic_function) {
     }
   }
 
-  // 6. 释放内存
+  // 6. 释放stream和内存
+  ASSERT_EQ(aclrtDestroyStream(stream), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFreeHost(host_found), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFreeHost(host_found_again), ACL_ERROR_NONE);
 

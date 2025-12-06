@@ -1988,14 +1988,12 @@ class HashTable : public HashTableBase<K, V, S> {
   /**
    * @brief Returns the hash table size.
    *
-   * @param stream The CANN stream that is used to execute the operation.
+   * @param input_stream The CANN stream that is used to execute the operation.
    * @return The table size.
    */
-  size_type size(aclrtStream stream = 0) const {
-    if (stream == 0) {
-      auto ret = aclrtCreateStream(&stream);
-      NPU_CHECK(ret);
-    }
+  size_type size(aclrtStream input_stream = 0) const {
+    ScopedStream scoped_stream(input_stream);
+    aclrtStream stream = scoped_stream.get();
     DeviceTensor input;
     input.init(table_->buckets_size, aclDataType::ACL_INT32,
                {static_cast<int64_t>(table_->buckets_num)});
@@ -2198,14 +2196,17 @@ class HashTable : public HashTableBase<K, V, S> {
    * capacity control. But it's not suitable for end-users.
    *
    * @param delta A hypothetical upcoming change on table size.
-   * @param stream The CANN stream used to execute the operation.
+   * @param input_stream The CANN stream used to execute the operation.
    * @param need_lock If lock is needed.
    *
    * @return The evaluated load factor
    */
   inline float fast_load_factor(const size_type delta = 0,
-                                aclrtStream stream = 0,
+                                aclrtStream input_stream = 0,
                                 const bool need_lock = true) const {
+    ScopedStream scoped_stream(input_stream);
+    aclrtStream stream = scoped_stream.get();
+
     size_t N = std::min(table_->buckets_num, 1024UL);
 
     DeviceTensor input;

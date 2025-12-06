@@ -182,6 +182,7 @@ TEST(test_reserve, test_reserve_all_hbm) {
   table.clear(stream);
   EXPECT_EQ(table.size(stream), 0);
 
+  ASSERT_EQ(aclrtDestroyStream(stream), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_keys), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_values), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_values_ptr), ACL_ERROR_NONE);
