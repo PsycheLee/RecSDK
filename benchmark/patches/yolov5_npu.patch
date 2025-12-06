@@ -1,5 +1,5 @@
 diff --git a/detect.py b/detect.py
-index 535e196f..52e40008 100644
+index 535e196f..fb387e11 100644
 --- a/detect.py
 +++ b/detect.py
 @@ -33,10 +33,16 @@ import csv
@@ -281,7 +281,7 @@ index 535e196f..52e40008 100644
 +                    QPS = int(batch_size / avg_time * 1000)
 +
 +                    output_log = {
-+                            "Batch Size": im_batch.shape[0],
++                            "Batch_size": im_batch.shape[0],
 +                            "model_name": "Yolov5",
 +                            "QPS": QPS,
 +                            "AVG Latency": float(f"{avg_time:.6f}"),
