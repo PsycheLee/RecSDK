@@ -95,9 +95,9 @@ def test_permute_pooled_embs(types, shapes, is_mxrec):
     params = {
         'pooled_embs': pooled_embs,
         'offset_dim_list': offset_dim_list,
-        'permute': permute,
+        'permute_list': permute,
         'inv_offset_dim_list': inv_offset_dim_list,
-        'inv_permute': inv_permute,
+        'inv_permute_list': inv_permute,
     }
 
     golden = get_result(params)
