@@ -98,7 +98,7 @@ at::Tensor permute_pooled_embs_impl_npu(
 
 
 
-TORCH_LIBRARY(mxrec, m) {
+TORCH_LIBRARY_FRAGMENT(mxrec, m) {
   m.def("permute_pooled_embs(Tensor pooled_embs, "
         "                    Tensor offset_dim_list, "
         "                    Tensor permute_list, "
