@@ -389,8 +389,14 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
     const auto grad_output_conti = grad_output.contiguous();
     
     // 添加调用前的日志
-    std::cout << "[PTA] Calling aclnnBackwardCodegenAdagradUnweightedExact with optim_type: " 
-              << optim_type << ", eps: " << eps << ", learning_rate: " << learning_rate << std::endl;
+    std::cout << "[PTA_BACKWARD] Calling aclnnBackwardCodegenAdagradUnweightedExact with:" << std::endl
+              << "  optim_type: " << optim_type << std::endl
+              << "  eps: " << eps << std::endl
+              << "  learning_rate: " << learning_rate << std::endl
+              << "  beta1: " << beta << std::endl
+              << "  beta2: " << beta << std::endl
+              << "  iter: " << iter << std::endl
+              << "  use_optimize: " << use_optimize << std::endl;
               
     EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact, grad_output_conti, dev_weights, uvm_weights, lxu_cache_weights,
                  weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
@@ -402,7 +408,7 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
                  eps, learning_rate, beta, beta, iter, use_optimize, output, momentum1_dev, _unused, dev_weights);
                  
     // 添加调用后的日志
-    std::cout << "[PTA] Finished aclnnBackwardCodegenAdagradUnweightedExact call" << std::endl;
+    std::cout << "[PTA_BACKWARD] Finished aclnnBackwardCodegenAdagradUnweightedExact call" << std::endl;
 
     // 拷贝输出至grad_accumulate
     if (!use_optimize) {

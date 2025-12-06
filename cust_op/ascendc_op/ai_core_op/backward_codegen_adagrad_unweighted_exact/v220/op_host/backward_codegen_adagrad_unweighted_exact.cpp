@@ -22,12 +22,12 @@ See the License for the specific language governing permissions and
 #include "ops_log.h"
 // 自定义日志宏，用于Host层调试
 #define HOST_LOG_INFO(fmt, ...) do { \
-    fprintf(stdout, "[HOST_INFO][%s:%d][%s] " fmt "\n", __FILE__, __LINE__, __FUNCTION__, ##__VA_ARGS__); \
+    fprintf(stdout, "[HOST][INFO][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
     fflush(stdout); \
 } while (0)
 
 #define HOST_LOG_ERROR(fmt, ...) do { \
-    fprintf(stderr, "[HOST_ERROR][%s:%d][%s] " fmt "\n", __FILE__, __LINE__, __FUNCTION__, ##__VA_ARGS__); \
+    fprintf(stderr, "[HOST][ERROR][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
     fflush(stderr); \
 } while (0)
 
