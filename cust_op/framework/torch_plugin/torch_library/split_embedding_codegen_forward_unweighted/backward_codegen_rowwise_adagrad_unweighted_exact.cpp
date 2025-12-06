@@ -385,7 +385,9 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
     double beta = 0;
     int64_t iter = 0;
 
-    EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact, grad_output, dev_weights, uvm_weights, lxu_cache_weights,
+    // 确保grad_output是连续的，以满足NPU算子的要求
+    const auto grad_output_conti = grad_output.contiguous();
+    EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact, grad_output_conti, dev_weights, uvm_weights, lxu_cache_weights,
                  weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
                  lxu_cache_locations, momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
                  _unused, _unused, _unused, _unused,
