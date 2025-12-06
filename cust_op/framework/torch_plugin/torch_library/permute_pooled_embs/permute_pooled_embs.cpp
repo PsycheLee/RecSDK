@@ -5,12 +5,7 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
-#include <ATen/ATen.h>
-#include <ATen/NamedTensorUtils.h>
-#include <ATen/Operators.h>
-#include <ATen/core/op_registration/op_registration_plan.h>
-#include <torch/library.h>
-#include <torch/torch.h>
+
 #include <string>
 #include <algorithm>
 #include <torch/csrc/autograd/custom_function.h>
@@ -18,9 +13,12 @@
 #include "../common/pytorch_npu_helper.hpp"
 #include "../common/common_utils.h"
 
-#include <c10/util/Optional.h>
+using torch::autograd::AutogradContext;
+using torch::autograd::Function;
+using tensor_list = std::vector<at::Tensor>;
+using namespace at;
+using namespace std;
 
-namespace mxrec {
 
 void validate_permute_pooled_embs_inputs(
     const at::Tensor& pooled_embs,
@@ -95,7 +93,7 @@ at::Tensor permute_pooled_embs_impl_npu(
     return output;
 }
 
-}  // namespace mxrec
+
 
 TORCH_LIBRARY(mxrec, m) {
   m.def("permute_pooled_embs(Tensor pooled_embs, "
