@@ -90,6 +90,10 @@ public:
         
         KERNEL_LOG_INFO("Start processing loop, total=%ld, indicesNumOneBlock=%d", total, indicesNumOneBlock);
         
+        // 初始化用于rowSumSquares的专用队列
+        TQue<TPosition::VECOUT, 1> queRowSumSquares;
+        pipe.InitBuffer(queRowSumSquares, 1, maxD * sizeof(float));
+        
         int loopCount = 0;
         while (remain > 0) {
             KERNEL_LOG_INFO("Loop iteration %d, remain=%ld", loopCount, remain);
@@ -150,7 +154,7 @@ public:
                 
                 // Rowwise Adagrad计算逻辑 - 计算整行的平方和
                 KERNEL_LOG_INFO("About to allocate rowSumSquares tensor for index %ld with embedDim %ld", i, theArgs.embedDim);
-                LocalTensor<float> rowSumSquares = queOut.AllocTensor<float>();
+                LocalTensor<float> rowSumSquares = queRowSumSquares.AllocTensor<float>();
                 KERNEL_LOG_INFO("Successfully allocated rowSumSquares tensor");
                 Duplicate(rowSumSquares, (float)0.0, theArgs.embedDim);
                 KERNEL_LOG_INFO("Initialized rowSumSquares tensor with zeros");
@@ -178,7 +182,7 @@ public:
                 KERNEL_LOG_INFO("Duplicated learning rate");
                 Div<float>(outLt[thisGradIndex], outLt[thisMomentIndex], outLt[thisGradIndex], theArgs.embedDim);
                 KERNEL_LOG_INFO("Computed adaptive learning rate");
-                queOut.FreeTensor(rowSumSquares);
+                queRowSumSquares.FreeTensor(rowSumSquares);
                 KERNEL_LOG_INFO("Freed rowSumSquares tensor");
                 // 将相同的自适应学习率应用于行的所有元素
                 Mul<float>(outLt[thisGradIndex], outLt[thisGradIndex], newInputLt[thisGradIndex], theArgs.embedDim);
