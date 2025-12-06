@@ -88,7 +88,7 @@ public:
             indicesNumOneBlock = MAX_ARGS_PIPE_LEN;
         }
         
-        KERNEL_LOG_INFO("Start processing loop, total=%ld", total);
+        KERNEL_LOG_INFO("Start processing loop, total=%ld, indicesNumOneBlock=%d", total, indicesNumOneBlock);
         
         int loopCount = 0;
         while (remain > 0) {
@@ -149,32 +149,46 @@ public:
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                 
                 // Rowwise Adagrad计算逻辑 - 计算整行的平方和
+                KERNEL_LOG_INFO("About to allocate rowSumSquares tensor for index %ld with embedDim %ld", i, theArgs.embedDim);
                 LocalTensor<float> rowSumSquares = queOut.AllocTensor<float>();
+                KERNEL_LOG_INFO("Successfully allocated rowSumSquares tensor");
                 Duplicate(rowSumSquares, (float)0.0, theArgs.embedDim);
+                KERNEL_LOG_INFO("Initialized rowSumSquares tensor with zeros");
                 
                 KERNEL_LOG_INFO("Processing index %ld, embedDim=%ld", i, theArgs.embedDim);
                 
                 // 计算行的平方和
                 Mul<float>(outLt[thisGradIndex], newInputLt[thisGradIndex], newInputLt[thisGradIndex],
                            theArgs.embedDim);
+                KERNEL_LOG_INFO("Computed square of gradients");
                 Add<float>(rowSumSquares, rowSumSquares, outLt[thisGradIndex], theArgs.embedDim);
+                KERNEL_LOG_INFO("Added to row sum squares");
                 
                 // 计算行均方值
                 float scale = 1.0f / static_cast<float>(theArgs.embedDim);
                 Muls<float>(rowSumSquares, rowSumSquares, scale, theArgs.embedDim);
+                KERNEL_LOG_INFO("Computed mean square");
                 
                 // 计算基于行的自适应学习率
                 Sqrt<float>(outLt[thisGradIndex], rowSumSquares, theArgs.embedDim);
+                KERNEL_LOG_INFO("Computed sqrt of mean square");
                 Adds<float>(outLt[thisGradIndex], outLt[thisGradIndex], eps, theArgs.embedDim);
+                KERNEL_LOG_INFO("Added epsilon");
                 Duplicate<float>(outLt[thisMomentIndex], learning_rate, theArgs.embedDim);
+                KERNEL_LOG_INFO("Duplicated learning rate");
                 Div<float>(outLt[thisGradIndex], outLt[thisMomentIndex], outLt[thisGradIndex], theArgs.embedDim);
+                KERNEL_LOG_INFO("Computed adaptive learning rate");
                 queOut.FreeTensor(rowSumSquares);
+                KERNEL_LOG_INFO("Freed rowSumSquares tensor");
                 // 将相同的自适应学习率应用于行的所有元素
                 Mul<float>(outLt[thisGradIndex], outLt[thisGradIndex], newInputLt[thisGradIndex], theArgs.embedDim);
+                KERNEL_LOG_INFO("Multiplied adaptive learning rate with gradient");
                 Muls<float>(outLt[thisGradIndex], outLt[thisGradIndex], -1, theArgs.embedDim);
+                KERNEL_LOG_INFO("Applied negative sign");
 
                 Mul<float>(outLt[thisMomentIndex], newInputLt[thisGradIndex], newInputLt[thisGradIndex],
                            theArgs.embedDim);
+                KERNEL_LOG_INFO("Computed squared gradient for moment");
             }
             
             KERNEL_LOG_INFO("Completed computation loop");
