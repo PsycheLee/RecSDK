@@ -72,12 +72,13 @@ constexpr int UNIQUE_ADAGRAD = 4;
 constexpr int NORMAL_ADAM = 2;
 constexpr int UNIQUE_ADAM = 5;
 constexpr int NORMAL_SGD = 3;
-constexpr int ROWWISE_ADAGRAD = 6;  // 添加Rowwise Adagrad Tiling Key
+constexpr int UNIQUE_SGD = 6;
+constexpr int ROWWISE_ADAGRAD = 7;  // 添加Rowwise Adagrad Tiling Key
 // optimize type
 constexpr int ADAGRAD = 1;
 constexpr int ADAM = 2;
 constexpr int SGD = 3;
-constexpr int ROWWISE_ADAGRAD_OPT = 6;  // 添加Rowwise Adagrad优化器类型
+constexpr int ROWWISE_ADAGRAD_OPT = 7;  // 添加Rowwise Adagrad优化器类型
 
 static ge::graphStatus UniqueTilingFunc(gert::TilingContext* context,
                                         BackwardCodegenAdagradUnweightedExactTilingData& tilingData)
@@ -230,13 +231,13 @@ static ge::graphStatus ShapeTilingFunc(gert::TilingContext* context,
 
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
-    OPS_LOG_I("TilingFunc", "Starting tiling function");
+    HOST_LOG_INFO("TilingFunc", "Starting tiling function");
     OPS_CHECK_PTR_NULL(context, return ge::GRAPH_FAILED);
     BackwardCodegenAdagradUnweightedExactTilingData tiling;
 
     OPS_LOG_E_IF_NULL("GetAttrs()", context->GetAttrs(), return ge::GRAPH_FAILED);
     int64_t total_hash_size_bits = *context->GetAttrs()->GetInt(TOTAL_HASH_SIZE_BITS);
-    OPS_LOG_I("TilingFunc", "Total hash size bits: %ld", total_hash_size_bits);
+    HOST_LOG_INFO("TilingFunc", "Total hash size bits: %ld", total_hash_size_bits);
 
     // Shape and dType
     ge::graphStatus ret = ShapeTilingFunc(context, tiling);
@@ -245,7 +246,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         return ret;
     }
     
-    OPS_LOG_I("TilingFunc", "ShapeTilingFunc succeeded");
+    HOST_LOG_INFO("TilingFunc", "ShapeTilingFunc succeeded");
     
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t* currentWorkspace = context->GetWorkspaceSizes(1);
@@ -286,13 +287,13 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_useOptimize(useOptimize);
 
     context->SetBlockDim(coreNum);
-    OPS_LOG_I("TilingFunc", "Set block dim to %zu", coreNum);
+    HOST_LOG_INFO("TilingFunc", "Set block dim to %zu", coreNum);
 
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
     
-    OPS_LOG_I("TilingFunc", "Tiling function completed successfully");
+    HOST_LOG_INFO("TilingFunc", "Tiling function completed successfully");
     return ge::GRAPH_SUCCESS;
 }
 }  // namespace optiling

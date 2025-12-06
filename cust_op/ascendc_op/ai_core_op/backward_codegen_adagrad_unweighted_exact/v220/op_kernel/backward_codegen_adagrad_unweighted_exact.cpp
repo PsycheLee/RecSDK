@@ -25,11 +25,11 @@ See the License for the specific language governing permissions and
 
 // 自定义日志宏，用于Kernel层调试
 #define KERNEL_LOG_INFO(fmt, ...) do { \
-    printf("[INFO][%s:%d][%s] " fmt "\n", __FILE__, __LINE__, __FUNCTION__, ##__VA_ARGS__); \
+    printf("[KERNEL][INFO][%s:%d][%s] " fmt "\n", __FILE__, __LINE__, __FUNCTION__, ##__VA_ARGS__); \
 } while (0)
 
 #define KERNEL_LOG_ERROR(fmt, ...) do { \
-    printf("[ERROR][%s:%d][%s] " fmt "\n", __FILE__, __LINE__, __FUNCTION__, ##__VA_ARGS__); \
+    printf("[KERNEL][ERROR][%s:%d][%s] " fmt "\n", __FILE__, __LINE__, __FUNCTION__, ##__VA_ARGS__); \
 } while (0)
 
 extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(GM_ADDR gradOutput,
