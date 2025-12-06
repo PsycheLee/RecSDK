@@ -103,10 +103,13 @@ public:
         bshLength_ = args->perCoreComputeRows * args->xDim2WithPadding;
         bsLength_ = args->perCoreComputeRows;
 
+        // xGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->x), args->xDim0 * args->xDim1 * args->xDim2);
+        // xTGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->x_t), args->xDim0 * args->xDim1 * args->xDim2);
         xGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->x), bshLength_);
         xTGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->x_t), bshLength_);
         gammaGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->gamma), args->xDim2WithPadding);
         betaGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->beta), args->xDim2WithPadding);
+        // yGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->y), args->xDim0 * args->xDim1 * args->xDim2);
         yGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->y), bshLength_);
         pipe->InitBuffer(inQueue, 1, bshLength_ * sizeof(T));
         pipe->InitBuffer(inTQueue, 1, bshLength_ * sizeof(T));
@@ -127,13 +130,13 @@ public:
         }
         for (uint32_t i = 0; i < loopCount_; ++i) {
             CopyIn(i, args->perCoreComputeRows);
-            Compute(args->perCoreComputeRows);
+            Compute(i, args->perCoreComputeRows);
             CopyOut(i, args->perCoreComputeRows);
         }
         // 处理剩余行
         if (remainRows_ > 0) {
             CopyIn(loopCount_, remainRows_);
-            Compute(remainRows_);
+            Compute(0, remainRows_);
             CopyOut(loopCount_, remainRows_);
         }
     }
@@ -146,18 +149,23 @@ private:
         uint32_t copyLen = rowCount * args->xDim2;
 
         LocalTensor<T> xLocal = inQueue.AllocTensor<T>();
+        Duplicate(xLocal, 0.0f, bshLength_);
         LocalTensor<T> xTLocal = inTQueue.AllocTensor<T>();
+        Duplicate(xTLocal, 0.0f, bshLength_);
         LocalTensor<T> gammaLocal = inQueueGamma.AllocTensor<T>();
         LocalTensor<T> betaLocal = inQueueBeta.AllocTensor<T>();
-
+        PipeBarrier<PIPE_ALL>();
+        
         if (args->xDim2 == args->xDim2WithPadding) {
             CpGm2Local(xLocal, xGT[offsetInCore], copyLen);
             CpGm2Local(xTLocal, xTGT[offsetInCore], copyLen);
         } else {
-            // 对齐的单位为H,在H后会补齐32字节
+            uint32_t xDataLen = args->xDim2 * sizeof(float);
+            DataCopyExtParams params{1, xDataLen, 0, 0, 0};
+            DataCopyPadExtParams<float> padParams{true, 0, 0, 0};
             for (uint32_t i = 0; i < rowCount; ++i) {
-                CpGm2Local(xLocal[i * args->xDim2WithPadding], xGT[offsetInCore + i * args->xDim2], args->xDim2);
-                CpGm2Local(xTLocal[i * args->xDim2WithPadding], xTGT[offsetInCore + i * args->xDim2], args->xDim2);
+                DataCopyPad(xLocal[i * args->xDim2WithPadding], xGT[offsetInCore + i * args->xDim2], params, padParams);
+                DataCopyPad(xTLocal[i * args->xDim2WithPadding], xTGT[offsetInCore + i * args->xDim2], params, padParams);
             }
         }
         CpGm2Local(gammaLocal, gammaGT, args->xDim2);
@@ -168,7 +176,7 @@ private:
         inQueueBeta.EnQue(betaLocal);
     }
 
-    __aicore__ inline void Compute(uint32_t rowCount)
+    __aicore__ inline void Compute(uint32_t iterIdx, uint32_t rowCount)
     {
         LocalTensor<T> xLocal = inQueue.DeQue<T>();
         LocalTensor<T> xTLocal = inTQueue.DeQue<T>();
@@ -183,36 +191,65 @@ private:
         Duplicate(oneLocal, 1.0f, rowCount);
 
         Add(addTmpLocal, xLocal, xTLocal, bshLength_);
+        PipeBarrier<PIPE_ALL>();
         // shape
         uint32_t meanShape[2] = {rowCount, 1};
+#ifdef SUPPORT_C310
+        uint32_t shape[2] = {rowCount, args->xDim2WithPadding};
+#else
         uint32_t shape[2] = {rowCount, args->xDim2};
+#endif
 
         // layerNorm拆分
         // 计算Reduce
-        ReduceSum<float, Pattern::Reduce::AR, false>(meanLocal, addTmpLocal, shape, false);
+        ReduceSum<float, Pattern::Reduce::AR, false>(meanLocal, addTmpLocal, shape, true);
+        PipeBarrier<PIPE_ALL>();
         // 计算平均值mean
         Muls(meanLocal, meanLocal, 1.0f / args->xDim2, rowCount);
+
+        PipeBarrier<PIPE_ALL>();
         // broadcast mean[rowCount] -> [rowCount, xDim2WithPadding]
         uint32_t trueShape[2] = {rowCount, args->xDim2WithPadding};
         Broadcast<float, 2, 1>(tmpLocal, meanLocal, trueShape, meanShape);
+        if (args->xDim2 < args->xDim2WithPadding) {
+            for (uint32_t i = 0; i < rowCount; ++i) {
+                for (uint32_t j = args->xDim2; j < args->xDim2WithPadding; ++j) {
+                    tmpLocal.SetValue(i * args->xDim2WithPadding + j, 0.0f);
+                }
+            }
+        }
+        PipeBarrier<PIPE_ALL>();
         // (x-mean) * (x-mean)
         Sub(tmpLocal, addTmpLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+        PipeBarrier<PIPE_ALL>();
         Mul(yLocal, tmpLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+        PipeBarrier<PIPE_ALL>();
         // 计算var
-        ReduceSum<float, Pattern::Reduce::AR, false>(rstdLocal, yLocal, shape, false);
+        ReduceSum<float, Pattern::Reduce::AR, false>(rstdLocal, yLocal, shape, true);
+        PipeBarrier<PIPE_ALL>();
         Muls(rstdLocal, rstdLocal, 1.0f / args->xDim2, rowCount);
+        PipeBarrier<PIPE_ALL>();
         // 计算rstd=1/sqrt(var+epsilon)
         Adds(rstdLocal, rstdLocal, args->epsilon, rowCount);
+        PipeBarrier<PIPE_ALL>();
         Sqrt(rstdLocal, rstdLocal, rowCount);
+        PipeBarrier<PIPE_ALL>();
         Div(rstdLocal, oneLocal, rstdLocal, rowCount);
+        PipeBarrier<PIPE_ALL>();
         Broadcast<float, 2, 1>(yLocal, rstdLocal, trueShape, meanShape);
+        PipeBarrier<PIPE_ALL>();
         // 计算layernorm=(rstd*(x-mean))*gamma+beta
         Mul(yLocal, yLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+        PipeBarrier<PIPE_ALL>();
         uint32_t gammaShape[2] = {1, args->xDim2WithPadding};
         Broadcast<float, 2, 0>(tmpLocal, gammaLocal, trueShape, gammaShape);
+        PipeBarrier<PIPE_ALL>();
         Mul(yLocal, yLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+        PipeBarrier<PIPE_ALL>();
         Broadcast<float, 2, 0>(tmpLocal, betaLocal, trueShape, gammaShape);
+        PipeBarrier<PIPE_ALL>();
         Add(yLocal, yLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+        PipeBarrier<PIPE_ALL>();
 
         outQueue.EnQue<T>(yLocal);
 
