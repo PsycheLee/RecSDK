@@ -231,13 +231,13 @@ static ge::graphStatus ShapeTilingFunc(gert::TilingContext* context,
 
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
-    HOST_LOG_INFO("TilingFunc", "Starting tiling function");
+    HOST_LOG_INFO("Starting tiling function");
     OPS_CHECK_PTR_NULL(context, return ge::GRAPH_FAILED);
     BackwardCodegenAdagradUnweightedExactTilingData tiling;
 
     OPS_LOG_E_IF_NULL("GetAttrs()", context->GetAttrs(), return ge::GRAPH_FAILED);
     int64_t total_hash_size_bits = *context->GetAttrs()->GetInt(TOTAL_HASH_SIZE_BITS);
-    HOST_LOG_INFO("TilingFunc", "Total hash size bits: %ld", total_hash_size_bits);
+    HOST_LOG_INFO("Total hash size bits: %ld", total_hash_size_bits);
 
     // Shape and dType
     ge::graphStatus ret = ShapeTilingFunc(context, tiling);
@@ -246,7 +246,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         return ret;
     }
     
-    HOST_LOG_INFO("TilingFunc", "ShapeTilingFunc succeeded");
+    HOST_LOG_INFO("ShapeTilingFunc succeeded");
     
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t* currentWorkspace = context->GetWorkspaceSizes(1);
@@ -287,13 +287,13 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_useOptimize(useOptimize);
 
     context->SetBlockDim(coreNum);
-    HOST_LOG_INFO("TilingFunc", "Set block dim to %zu", coreNum);
+    HOST_LOG_INFO("Set block dim to %zu", coreNum);
 
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
     
-    HOST_LOG_INFO("TilingFunc", "Tiling function completed successfully");
+    HOST_LOG_INFO("Tiling function completed successfully");
     return ge::GRAPH_SUCCESS;
 }
 }  // namespace optiling
