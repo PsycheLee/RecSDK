@@ -73,12 +73,12 @@ constexpr int NORMAL_ADAM = 2;
 constexpr int UNIQUE_ADAM = 5;
 constexpr int NORMAL_SGD = 3;
 constexpr int UNIQUE_SGD = 6;
-constexpr int ROWWISE_ADAGRAD = 7;  // 添加Rowwise Adagrad Tiling Key
+constexpr int ROWWISE_ADAGRAD = 6;  // 修改Rowwise Adagrad Tiling Key为6，与Kernel层保持一致
 // optimize type
 constexpr int ADAGRAD = 1;
 constexpr int ADAM = 2;
 constexpr int SGD = 3;
-constexpr int ROWWISE_ADAGRAD_OPT = 7;  // 添加Rowwise Adagrad优化器类型
+constexpr int ROWWISE_ADAGRAD_OPT = 6;  // 修改Rowwise Adagrad优化器类型为6，与PTA层保持一致
 
 static ge::graphStatus UniqueTilingFunc(gert::TilingContext* context,
                                         BackwardCodegenAdagradUnweightedExactTilingData& tilingData)

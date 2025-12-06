@@ -1,22 +1,14 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/**
+ * @file backward_codegen_rowwise_adagrad_unweighted_exact_kernel.h
+ *
+ * Copyright (C) 2025. Huawei Technologies Co., Ltd. All rights reserved.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-        http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-        limitations under the License.
-==============================================================================*/
-
-#ifndef BACKWARD_CODEGEN_ROWWISE_ADAGRAD_UNWEIGHTED_EXACT_KERNEL_KERNEL_FUN_H
-#define BACKWARD_CODEGEN_ROWWISE_ADAGRAD_UNWEIGHTED_EXACT_KERNEL_KERNEL_FUN_H
-
-#include <cstdint>
+#ifndef BACKWARD_CODEGEN_ROWWISE_ADAGRAD_UNWEIGHTED_EXACT_KERNEL_H
+#define BACKWARD_CODEGEN_ROWWISE_ADAGRAD_UNWEIGHTED_EXACT_KERNEL_H
 
 #include "kernel_operator.h"
 #include "backward_codegen_unweighted_exact_kernel.h"
@@ -26,29 +18,18 @@ using namespace BackwardCodegenUnweightedExact;
 
 namespace BackwardCodegenRowwiseAdagradUnweightedExact {
 
-// 定义更新参数结构体
 struct UpdateArgs {
     int64_t embedDim;
     int64_t thisOutOffset;
 };
 
-// 自定义日志宏，用于Kernel层调试
-#define KERNEL_LOG_INFO(fmt, ...) do { \
-    printf("[INFO][%s:%d][%s] " fmt "\n", __FILE__, __LINE__, __FUNCTION__, ##__VA_ARGS__); \
-} while (0)
-
-#define KERNEL_LOG_ERROR(fmt, ...) do { \
-    printf("[ERROR][%s:%d][%s] " fmt "\n", __FILE__, __LINE__, __FUNCTION__, ##__VA_ARGS__); \
-} while (0)
-
 class BackwardCodegenRowwiseAdagradUnweightedExactKernel : public BackwardCodegenUnweightedExactKernel {
 public:
     __aicore__ inline BackwardCodegenRowwiseAdagradUnweightedExactKernel() {}
+    __aicore__ inline ~BackwardCodegenRowwiseAdagradUnweightedExactKernel() {}
 
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
-        KERNEL_LOG_INFO("UpdateEmbedRowwiseAda started");
-        
         __gm__ int32_t* dOffsetsPtr = (__gm__ int32_t*)dOffsets;
         __gm__ int64_t* weightsOffsetsPtr = (__gm__ int64_t*)weightsOffsets;
         __gm__ int64_t* offsetsPtr = (__gm__ int64_t*)offsets;
@@ -68,8 +49,6 @@ public:
             thisTableLen = aCoreTableLen + 1;
             thisTableOffset = GetBlockIdx() * (aCoreTableLen + 1);
         }
-        
-        KERNEL_LOG_INFO("BlockIdx: %d, TableLen: %ld, TableOffset: %ld", GetBlockIdx(), thisTableLen, thisTableOffset);
 
         int64_t tableIndex = 0;
         for (int64_t i = weightsOffsetsDim0; i >= 0; i--) {
@@ -89,8 +68,6 @@ public:
         if (indicesNumOneBlock >= MAX_ARGS_PIPE_LEN) {
             indicesNumOneBlock = MAX_ARGS_PIPE_LEN;
         }
-        
-        KERNEL_LOG_INFO("Processing loop started. Total: %ld, Remain: %ld", total, remain);
         
         while (remain > 0) {
             int64_t thisLen = 0;
@@ -115,8 +92,6 @@ public:
 
                 thisLen += 1;
             }
-            
-            KERNEL_LOG_INFO("Inner loop completed. thisLen: %ld", thisLen);
 
             LocalTensor<float> inputLt = queIn.AllocTensor<float>();
             for (int64_t i = 0; i < thisLen; i++) {
@@ -136,7 +111,7 @@ public:
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                 
                 // Rowwise Adagrad计算逻辑 - 计算整行的平方和
-                LocalTensor<float> rowSumSquares = queOut.AllocTensor<float>();;
+                LocalTensor<float> rowSumSquares = queOut.AllocTensor<float>();
                 Duplicate(rowSumSquares, (float)0.0, theArgs.embedDim);
                 
                 // 计算行的平方和
@@ -176,13 +151,10 @@ public:
             SetAtomicNone();
             queOut.FreeTensor(newOutLt);
         }
-        
-        KERNEL_LOG_INFO("UpdateEmbedRowwiseAda completed");
     }
 
     __aicore__ inline void Compute(Args args)
     {
-        KERNEL_LOG_INFO("Compute started");
         Init(args);
 
         ClearGT(workspaceGT, totalHashSize);
@@ -193,8 +165,6 @@ public:
         ComputeGrad();
         pipe_barrier(PIPE_ALL);
         SyncAll();
-        
-        KERNEL_LOG_INFO("Compute completed");
     }
 };
 }  // namespace BackwardCodegenRowwiseAdagradUnweightedExact
