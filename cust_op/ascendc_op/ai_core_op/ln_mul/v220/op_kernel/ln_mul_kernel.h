@@ -208,6 +208,7 @@ private:
         }
         CpGm2Local(gammaLocal, gammGlobal, rLength);
         CpGm2Local(betaLocal, betaGlobal, rLength);
+        AscendC::PipeBarrier<PIPE_ALL>();
 
         inQueueX.EnQue(inputXLocal);
         inQueueU.EnQue(inputULocal);
