@@ -387,6 +387,11 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
 
     // 确保grad_output是连续的，以满足NPU算子的要求
     const auto grad_output_conti = grad_output.contiguous();
+    
+    // 添加调用前的日志
+    std::cout << "[PTA] Calling aclnnBackwardCodegenAdagradUnweightedExact with optim_type: " 
+              << optim_type << ", eps: " << eps << ", learning_rate: " << learning_rate << std::endl;
+              
     EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact, grad_output_conti, dev_weights, uvm_weights, lxu_cache_weights,
                  weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
                  lxu_cache_locations, momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
@@ -395,6 +400,9 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
                  total_hash_size_bits, pooling_mode, BT_block_size, max_segment_length_per_warp, stochastic_rounding,
                  info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements, optim_type,
                  eps, learning_rate, beta, beta, iter, use_optimize, output, momentum1_dev, _unused, dev_weights);
+                 
+    // 添加调用后的日志
+    std::cout << "[PTA] Finished aclnnBackwardCodegenAdagradUnweightedExact call" << std::endl;
 
     // 拷贝输出至grad_accumulate
     if (!use_optimize) {
