@@ -64,7 +64,11 @@ at::Tensor permute_pooled_embs_impl_npu(
     const at::Tensor& permute_list,
     const at::Tensor& inv_offset_dim_list,
     const at::Tensor& inv_permute_list) {
-  validate_permute_pooled_embs_inputs(pooled_embs, offset_dim_list, permute_list, inv_offset_dim_list, inv_permute_list);
+    try {
+        validate_permute_pooled_embs_inputs(pooled_embs, offset_dim_list, permute_list, inv_offset_dim_list, inv_permute_list);
+    } catch (const std::exception& e) {
+        TORCH_CHECK(false, e.what());
+    }
 
     auto pooled_embs_conti = pooled_embs.contiguous();
     auto offset_dim_list_conti = offset_dim_list.contiguous();
@@ -73,17 +77,14 @@ at::Tensor permute_pooled_embs_impl_npu(
     auto inv_permute_list_conti = inv_permute_list.contiguous();
 
     auto output = at::empty_like(pooled_embs_conti);
-    // auto num_cols = pooled_embs_conti.size(1);
-    auto T = permute_list_conti.numel();
-    auto permute = permute_list_conti.cpu().data_ptr<int64_t>();
-    auto offset = offset_dim_list_conti.cpu().data_ptr<int64_t>();
-    // auto cols = at::empty({num_cols}, permute_list_conti.options());
+    int64_t T = permute_list_conti.numel();
     std::vector<int64_t> cols;
-    for (int i = 0; i < T; i++) {
-        int64_t p = permute[i];
-        TORCH_CHECK(p >= 0 && p < T, "permute_list must be a permutation of 0 to ", T);
-        int64_t start = offset[p];
-        int64_t end = offset[p + 1];
+
+    for (int64_t i = 0; i < T; i++) {
+        int64_t p = permute_list_conti[i].item<int64_t>();
+        TORCH_CHECK(p >= 0 && p < T, "permute_list must be a permutation of 0 to ", T, " but got ", p);
+        int64_t start = offset_dim_list_conti[p].item<int64_t>();
+        int64_t end = offset_dim_list_conti[p + 1].item<int64_t>();
         for (int64_t j = start; j < end; j++) {
             cols.push_back(j);
         }

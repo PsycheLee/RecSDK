@@ -35,9 +35,6 @@ import numpy as np
 DEVICE = "npu:1"
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
-# 定义参数数据类型
-POOLED_EMBS_TYPE = [np.float32, np.float16]                   # pooled_embs为可选参数
-TYPE_LIST = list(itertools.product(POOLED_EMBS_TYPE))
 
 # 定义参数shape
 # permute shape为[BASE_T]
@@ -66,7 +63,7 @@ def get_result(tensors: dict, device: str = 'cpu', is_mxrec: bool = False):
     return [x.cpu() if isinstance(x, torch.Tensor) else x for x in results]
 
 
-@pytest.mark.parametrize("types", TYPE_LIST)
+@pytest.mark.parametrize("types", [np.float32, np.float16])
 @pytest.mark.parametrize("shapes", SHAPE_LIST)
 @pytest.mark.parametrize("is_mxrec", [True, False])
 def test_permute_pooled_embs(types, shapes, is_mxrec):
@@ -79,19 +76,19 @@ def test_permute_pooled_embs(types, shapes, is_mxrec):
         inv_permute: (T) dtype=int64
         inv_offset_dim: (T + 1) dtype=int64
     """
-    etype = types
+    etype = types[0] if isinstance(types, tuple) else types
     t, b = shapes
 
-    #pooled_embs = np.random.randint(200, 2000, size=t, dtype=etype)
     embs_dims = np.random.randint(2, 2000, size=t, dtype=np.int64)
-    offset_dim_list = [0] + list(itertools.accumulate(embs_dims), dtype=np.int64)
-    permute = np.random.choice(t, t).astype(dtype=np.int64)
-    inv_permute = [0] * len(permute)
+    offset_dim_list = np.concatenate(([0], np.cumsum(embs_dims))).astype(np.int64)
+    permute = np.arange(t, dtype=np.int64)
+    np.random.shuffle(permute)
+    inv_permute = np.empty_like(permute)
     for i, p in enumerate(permute):
         inv_permute[p] = i
     inv_permute = inv_permute.astype(np.int64)
     inv_embs_dims = [embs_dims[i] for i in permute]
-    inv_offset_dim_list = [0] + list(itertools.accumulate(inv_embs_dims), dtype=np.int64)
+    inv_offset_dim_list = np.concatenate(([0], np.cumsum(inv_embs_dims))).astype(np.int64)
     pooled_embs = np.arange(0, embs_dims.sum() * b, dtype=etype).reshape(b, -1)
 
 
