@@ -13,6 +13,19 @@
 #include "kernel_operator.h"
 #include "backward_codegen_unweighted_exact_kernel.h"
 
+// 自定义日志宏，用于Kernel层调试，只在GetBlockIdx()为0时打印日志
+#define KERNEL_LOG_INFO(fmt, ...) do { \
+    if (GetBlockIdx() == 0) { \
+        printf("[KERNEL][INFO][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
+    } \
+} while (0)
+
+#define KERNEL_LOG_ERROR(fmt, ...) do { \
+    if (GetBlockIdx() == 0) { \
+        printf("[KERNEL][ERROR][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
+    } \
+} while (0)
+
 using namespace AscendC;
 using namespace BackwardCodegenUnweightedExact;
 
@@ -30,6 +43,8 @@ public:
 
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
+        KERNEL_LOG_INFO("Enter UpdateEmbedRowwiseAda");
+        
         __gm__ int32_t* dOffsetsPtr = (__gm__ int32_t*)dOffsets;
         __gm__ int64_t* weightsOffsetsPtr = (__gm__ int64_t*)weightsOffsets;
         __gm__ int64_t* offsetsPtr = (__gm__ int64_t*)offsets;
@@ -50,6 +65,8 @@ public:
             thisTableOffset = GetBlockIdx() * (aCoreTableLen + 1);
         }
 
+        KERNEL_LOG_INFO("thisTableLen=%ld, thisTableOffset=%ld", thisTableLen, thisTableOffset);
+
         int64_t tableIndex = 0;
         for (int64_t i = weightsOffsetsDim0; i >= 0; i--) {
             if (thisTableOffset >= hashSizeCumsumGT.GetValue(i)) {
@@ -57,6 +74,8 @@ public:
                 break;
             }
         }
+
+        KERNEL_LOG_INFO("tableIndex=%ld", tableIndex);
 
         int64_t total = thisTableLen;
         int64_t remain = total;
@@ -69,7 +88,13 @@ public:
             indicesNumOneBlock = MAX_ARGS_PIPE_LEN;
         }
         
+        KERNEL_LOG_INFO("Start processing loop, total=%ld", total);
+        
+        int loopCount = 0;
         while (remain > 0) {
+            KERNEL_LOG_INFO("Loop iteration %d, remain=%ld", loopCount, remain);
+            loopCount++;
+            
             int64_t thisLen = 0;
             while (thisLen < indicesNumOneBlock && remain > 0) {
                 int64_t thisIndForTotalTable = thisTableOffset + total - remain;
@@ -92,8 +117,17 @@ public:
 
                 thisLen += 1;
             }
+            
+            KERNEL_LOG_INFO("Processed indices, thisLen=%ld", thisLen);
+
+            if (thisLen <= 0) {
+                KERNEL_LOG_INFO("No valid indices to process, skipping tensor operations");
+                continue;
+            }
 
             LocalTensor<float> inputLt = queIn.AllocTensor<float>();
+            KERNEL_LOG_INFO("Allocated input tensor");
+            
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
@@ -101,9 +135,13 @@ public:
                          theArgs.embedDim);
             }
             queIn.EnQue(inputLt);
+            
+            KERNEL_LOG_INFO("Copied data to input queue");
 
             LocalTensor<float> newInputLt = queIn.DeQue<float>();
             LocalTensor<float> outLt = queOut.AllocTensor<float>();
+            
+            KERNEL_LOG_INFO("Dequeued input tensor and allocated output tensor");
 
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
@@ -113,6 +151,8 @@ public:
                 // Rowwise Adagrad计算逻辑 - 计算整行的平方和
                 LocalTensor<float> rowSumSquares = queOut.AllocTensor<float>();
                 Duplicate(rowSumSquares, (float)0.0, theArgs.embedDim);
+                
+                KERNEL_LOG_INFO("Processing index %ld, embedDim=%ld", i, theArgs.embedDim);
                 
                 // 计算行的平方和
                 Mul<float>(outLt[thisGradIndex], newInputLt[thisGradIndex], newInputLt[thisGradIndex],
@@ -136,6 +176,8 @@ public:
                 Mul<float>(outLt[thisMomentIndex], newInputLt[thisGradIndex], newInputLt[thisGradIndex],
                            theArgs.embedDim);
             }
+            
+            KERNEL_LOG_INFO("Completed computation loop");
 
             queOut.EnQue(outLt);
             queIn.FreeTensor(newInputLt);
@@ -150,11 +192,17 @@ public:
             }
             SetAtomicNone();
             queOut.FreeTensor(newOutLt);
+            
+            KERNEL_LOG_INFO("Completed tensor operations for this batch");
         }
+        
+        KERNEL_LOG_INFO("Exit UpdateEmbedRowwiseAda");
     }
 
     __aicore__ inline void Compute(Args args)
     {
+        KERNEL_LOG_INFO("Enter Compute");
+        
         Init(args);
 
         ClearGT(workspaceGT, totalHashSize);
@@ -165,6 +213,8 @@ public:
         ComputeGrad();
         pipe_barrier(PIPE_ALL);
         SyncAll();
+        
+        KERNEL_LOG_INFO("Exit Compute");
     }
 };
 }  // namespace BackwardCodegenRowwiseAdagradUnweightedExact
