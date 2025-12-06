@@ -75,13 +75,15 @@ at::Tensor permute_pooled_embs_impl_npu(
     auto output = at::empty_like(pooled_embs_conti);
     // auto num_cols = pooled_embs_conti.size(1);
     auto T = permute_list_conti.numel();
+    auto permute = permute_list_conti.cpu().data_ptr<int64_t>();
+    auto offset = offset_dim_list_conti.cpu().data_ptr<int64_t>();
     // auto cols = at::empty({num_cols}, permute_list_conti.options());
     std::vector<int64_t> cols;
     for (int i = 0; i < T; i++) {
-        int64_t p = permute_list_conti[i];
+        int64_t p = permute[i];
         TORCH_CHECK(p >= 0 && p < T, "permute_list must be a permutation of 0 to ", T);
-        int64_t start = offset_dim_list_conti[p];
-        int64_t end = offset_dim_list_conti[p + 1];
+        int64_t start = offset[p];
+        int64_t end = offset[p + 1];
         for (int64_t j = start; j < end; j++) {
             cols.push_back(j);
         }
