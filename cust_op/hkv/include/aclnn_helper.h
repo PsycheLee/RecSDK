@@ -247,28 +247,24 @@ class WorkspaceDeleter {
 
 class ScopedStream {
   public:
-   explicit ScopedStream(aclrtStream external_stream) : stream_(external_stream), owned_(false) {
-      if (stream_ == nullptr) {
-        auto ret = aclrtCreateStream(&stream_);
-        NPU_CHECK(ret);
-      }
+  explicit ScopedStream(aclrtStream external_stream) : stream_(external_stream), owned_(false) {
+    if (stream_ == nullptr) {
+      auto ret = aclrtCreateStream(&stream_);
+      NPU_CHECK(ret);
+      owned_ = true;
     }
-
-    ~ScopedStream() {
+  }
+ 
+  ~ScopedStream() {
+    if (owned_ && stream_ != nullptr) {
       auto ret = aclrtDestroyStream(stream_);
       NPU_CHECK(ret);
     }
-
-   ScopedStream(const ScopedStream&) = delete;
-   ScopedStream& operator=(const ScopedStream&) = delete;
- 
-   aclrtStream get() const {
-    return stream_;
   }
- 
+
   private:
-   aclrtStream stream_;
-   bool owned_;
+    aclrtStream stream_;
+    bool owned_;
 };
 
 #define GET_WORKSPACE_SIZE_FUNC(aclnn_api) aclnn_api##GetWorkspaceSize
