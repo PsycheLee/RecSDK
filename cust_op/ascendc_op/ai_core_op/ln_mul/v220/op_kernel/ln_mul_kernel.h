@@ -182,13 +182,13 @@ private:
         uint32_t copyLen = rowCount * rLength;
 
         AscendC::LocalTensor<float> inputXLocal = inQueueX.AllocTensor<float>();
-        AscendC::Duplicate(inputXLocal, 0.0f, arLength);
         AscendC::LocalTensor<float> inputULocal = inQueueU.AllocTensor<float>();
-        AscendC::Duplicate(inputULocal, 0.0f, arLength);
         AscendC::LocalTensor<float> gammaLocal = inQueueGamma.AllocTensor<float>();
         AscendC::LocalTensor<float> betaLocal = inQueueBeta.AllocTensor<float>();
         uint32_t offset = startRow * rLength + iterIdx * perCoreComputeRows * rLength;
-        AscendC::PipeBarrier<PIPE_ALL>();
+        AscendC::Duplicate(inputXLocal, 0.0f, arLength);
+        AscendC::Duplicate(inputULocal, 0.0f, arLength);
+        AscendC::PipeBarrier<PIPE_MTE2>();
 
         if (rLength == rLengthWithPadding) {
             CpGm2Local(inputXLocal, inputXGlobal[offset], copyLen);
@@ -234,10 +234,9 @@ private:
         uint32_t shape[2] = {rowCount, rLength};
         // 计算reducesum, isReuseSource=false不能设置为true，否则会修改inputXLocal
         AscendC::ReduceSum<float, AscendC::Pattern::Reduce::AR, false>(meanLocal, inputXLocal, shape, true);
-        AscendC::PipeBarrier<PIPE_ALL>();
+        AscendC::PipeBarrier<PIPE_V>();
         // 计算平均值mean
         AscendC::Muls(meanLocal, meanLocal, 1.0f / rLength, rowCount);
-        AscendC::PipeBarrier<PIPE_ALL>();
         // broadcast mean [rowCount] -> [rowCount, rLengthWithPadding]
         uint32_t trueShape[2] = {rowCount, rLengthWithPadding};
         AscendC::Broadcast<float, 2, 1>(tmpLocal, meanLocal, trueShape, meanShape);
@@ -249,45 +248,32 @@ private:
                 }
             }
         }
-        AscendC::PipeBarrier<PIPE_ALL>();
         // 计算tmpLocal=x-mean
         AscendC::Sub(tmpLocal, inputXLocal, tmpLocal, rowCount * rLengthWithPadding);
-        AscendC::PipeBarrier<PIPE_ALL>();
         // 计算(x-mean) * (x-mean)
         AscendC::Mul(outputLocal, tmpLocal, tmpLocal, rowCount * rLengthWithPadding);
-        AscendC::PipeBarrier<PIPE_ALL>();
         // 计算var
         AscendC::ReduceSum<float, AscendC::Pattern::Reduce::AR, false>(rstdLocal, outputLocal, shape, true);
-        AscendC::PipeBarrier<PIPE_ALL>();
+        AscendC::PipeBarrier<PIPE_V>();
         AscendC::Muls(rstdLocal, rstdLocal, 1.0f / rLength, rowCount);
-        AscendC::PipeBarrier<PIPE_ALL>();
         // 计算rstd=1/sqrt(var+epsilon)
         AscendC::Adds(rstdLocal, rstdLocal, epsilon, rowCount);
-        AscendC::PipeBarrier<PIPE_ALL>();
         AscendC::Sqrt(rstdLocal, rstdLocal, rowCount);
-        AscendC::PipeBarrier<PIPE_ALL>();
         AscendC::Div(rstdLocal, oneLocal, rstdLocal, rowCount);
-        AscendC::PipeBarrier<PIPE_ALL>();
         AscendC::Broadcast<float, 2, 1>(outputLocal, rstdLocal, trueShape, meanShape);
-        AscendC::PipeBarrier<PIPE_ALL>();
         // 计算layernorm=rstd*(x-mean)
         AscendC::Mul(outputLocal, outputLocal, tmpLocal, rowCount * rLengthWithPadding);
-        AscendC::PipeBarrier<PIPE_ALL>();
         // 计算layernorm * gamma + beta
         uint32_t gammaShape[2] = {1, rLengthWithPadding};
         // 加入gamma，将gamma broadcast成{rowCount, rLengthWithPadding}
         AscendC::Broadcast<float, 2, 0>(tmpLocal, gammaLocal, trueShape, gammaShape);
-        AscendC::PipeBarrier<PIPE_ALL>();
         AscendC::Mul(outputLocal, outputLocal, tmpLocal, rowCount * rLengthWithPadding);
-        AscendC::PipeBarrier<PIPE_ALL>();
         // 加入beta，将beta broadcast成{rowCount, rLengthWithPadding}
         AscendC::Broadcast<float, 2, 0>(tmpLocal, betaLocal, trueShape, gammaShape);
-        AscendC::PipeBarrier<PIPE_ALL>();
         AscendC::Add(outputLocal, outputLocal, tmpLocal, rowCount * rLengthWithPadding);
-        AscendC::PipeBarrier<PIPE_ALL>();
         // 计算layernorm * U
         AscendC::Mul(outputLocal, outputLocal, inputULocal, rowCount * rLengthWithPadding);
-        AscendC::PipeBarrier<PIPE_ALL>();
+        AscendC::PipeBarrier<PIPE_V>();
 
         outQueue.EnQue<float>(outputLocal);
 
