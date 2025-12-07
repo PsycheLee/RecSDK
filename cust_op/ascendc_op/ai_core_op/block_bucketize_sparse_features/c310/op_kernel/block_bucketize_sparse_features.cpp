@@ -20,7 +20,7 @@ See the License for the specific language governing permissions and
         __gm__ TYPE* offsets = reinterpret_cast<__gm__ TYPE*>(GetUserWorkspace(workspace));              \
         __gm__ TYPE* newOffsets = offsets + (tilingData.lengthsSize + 1);                                \
         __gm__ TYPE* writeOffsets = newOffsets + (tilingData.newLengthsSize + 1);                        \
-        BlockBucketizeSimt::KernelArgs<TYPE> args{                                                       \
+        BlockBucketizeSparseFeaturesKernel<TYPE>::KernelArgs args{                                                       \
             reinterpret_cast<__gm__ TYPE*>(lengths),                                                     \
             reinterpret_cast<__gm__ TYPE*>(indices),                                                     \
             reinterpret_cast<__gm__ TYPE*>(block_sizes),                                                 \
@@ -41,8 +41,8 @@ See the License for the specific language governing permissions and
             tilingData.enableSequence,                                                                   \
             tilingData.enableWeights,                                                                    \
             tilingData.enableBucketizePos};                                                              \
-        BlockBucketizeSparseFeaturesKernel kernel;                                                       \
-        kernel.Process(args);                                                                            \
+        BlockBucketizeSparseFeaturesKernel<TYPE> kernel(args);                                           \
+        kernel.Process();                                                                                \
     } while (0)
 
 extern "C" __global__ __aicore__ void block_bucketize_sparse_features(

@@ -60,27 +60,27 @@ public:
         int64_t end;
     };
 
-    __aicore__ inline BlockBucketizeSparseFeaturesKernel(KernelArgs<IndexT>& args)
-        : lengths(args.lengths),
-          indices(args.indices),
-          blockSizes(args.blockSizes),
-          newLengths(args.newLengths),
-          newIndices(args.newIndices),
-          unbucketizePermute(args.unbucketizePermute),
-          weights(args.weights),
-          newWeights(args.newWeights),
-          newPos(args.newPos),
-          offsets(args.offsets),
-          newOffsets(args.newOffsets),
-          writeOffsets(args.writeOffsets),
-          lengthsSize(args.lengthsSize),
-          indicesSize(args.indicesSize),
-          batchSize(args.batchSize),
-          mySize(args.mySize),
-          newLengthsSize(args.newLengthsSize),
-          sequenceEnabled(args.sequenceEnabled),
-          weightsEnabled(args.weightsEnabled),
-          bucketizePosEnabled(args.bucketizePosEnabled)
+    __aicore__ inline BlockBucketizeSparseFeaturesKernel(KernelArgs& args) :
+        lengths(args.lengths),
+        indices(args.indices),
+        blockSizes(args.blockSizes),
+        newLengths(args.newLengths),
+        newIndices(args.newIndices),
+        unbucketizePermute(args.unbucketizePermute),
+        weights(args.weights),
+        newWeights(args.newWeights),
+        newPos(args.newPos),
+        offsets(args.offsets),
+        newOffsets(args.newOffsets),
+        writeOffsets(args.writeOffsets),
+        lengthsSize(args.lengthsSize),
+        indicesSize(args.indicesSize),
+        batchSize(args.batchSize),
+        mySize(args.mySize),
+        newLengthsSize(args.newLengthsSize),
+        sequenceEnabled(args.sequenceEnabled),
+        weightsEnabled(args.weightsEnabled),
+        bucketizePosEnabled(args.bucketizePosEnabled)
     {
         pipe.InitBuffer(sharedMem, (MAX_THREADS_PER_BLOCK + 1) * sizeof(IndexT));
         sharedTensor = sharedMem.Get<IndexT>();
