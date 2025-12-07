@@ -17,7 +17,6 @@ See the License for the specific language governing permissions and
 #include <type_traits>
 #include <limits>
 
-#include "asynchronous_complete_cumsum_kernel.h"
 #include "kernel_operator.h"
 
 using namespace AscendC;
@@ -29,7 +28,6 @@ namespace {
         __gm__ TYPE* offsets = reinterpret_cast<__gm__ TYPE*>(GetUserWorkspace(workspace));              \
         __gm__ TYPE* newOffsets = offsets + (tilingData.lengthsSize + 1);                                \
         __gm__ TYPE* writeOffsets = newOffsets + (tilingData.newLengthsSize + 1);                        \
-        __gm__ TYPE* blockSums = writeOffsets + (tilingData.newLengthsSize);                             \
         BlockBucketizeSimt::KernelArgs<TYPE> args{                                                       \
             reinterpret_cast<__gm__ TYPE*>(lengths),                                                     \
             reinterpret_cast<__gm__ TYPE*>(indices),                                                     \
@@ -43,7 +41,6 @@ namespace {
             offsets,                                                                                     \
             newOffsets,                                                                                  \
             writeOffsets,                                                                                \
-            blockSums,                                                                                   \
             tilingData.lengthsSize,                                                                      \
             tilingData.indicesSize,                                                                      \
             tilingData.batchSize,                                                                        \
@@ -65,6 +62,7 @@ constexpr int32_t DATA_ALIGN_BYTES = 32;
 template <typename IndexT>
 using UnsignedIndexT = typename std::make_unsigned<IndexT>::type;
 
+// 计算SIMD对齐后的元素数量
 template <typename IndexT>
 __aicore__ inline int64_t GetAlignedSimdLength(int64_t elementCount)
 {
@@ -73,12 +71,14 @@ __aicore__ inline int64_t GetAlignedSimdLength(int64_t elementCount)
     return alignedBytes / static_cast<int64_t>(sizeof(IndexT));
 }
 
+// 计算尾部元素的字节数
 template <typename IndexT>
 __aicore__ inline uint32_t GetTailCopyBytes(int64_t tailElements)
 {
     return static_cast<uint32_t>(tailElements * static_cast<int64_t>(sizeof(IndexT)));
 }
 
+// 计算bucket ID
 template <typename IndexT>
 __aicore__ inline UnsignedIndexT<IndexT> ComputeBucketId(
     UnsignedIndexT<IndexT> idx, IndexT blkSize, UnsignedIndexT<IndexT> mySize)
@@ -91,12 +91,10 @@ __aicore__ inline UnsignedIndexT<IndexT> ComputeBucketId(
     }
     const UnsignedIndexT<IndexT> blkSizeUnsigned = static_cast<UnsignedIndexT<IndexT>>(static_cast<int64_t>(blkSize));
     const UnsignedIndexT<IndexT> globalIdxSize = blkSizeUnsigned * mySize;
-    if (blkSizeUnsigned != 0 && idx < globalIdxSize) {
-        return idx / blkSizeUnsigned;
-    }
-    return idx % mySize;
+    return (blkSizeUnsigned != 0 && idx < globalIdxSize) ? (idx / blkSizeUnsigned) : (idx % mySize);
 }
 
+// 计算重映射后的索引
 template <typename IndexT>
 __aicore__ inline IndexT ComputeRemappedIndex(
     UnsignedIndexT<IndexT> idx, IndexT blkSize, UnsignedIndexT<IndexT> mySize)
@@ -133,7 +131,6 @@ struct KernelArgs {
     __gm__ IndexT* offsets;
     __gm__ IndexT* newOffsets;
     __gm__ IndexT* writeOffsets;
-    __gm__ IndexT* blockSums;
     int64_t lengthsSize;
     int64_t indicesSize;
     int64_t batchSize;
@@ -144,6 +141,7 @@ struct KernelArgs {
     bool bucketizePosEnabled;
 };
 
+// SIMT线程的前缀和扫描（独占扫描）
 template <typename IndexT>
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtExclusiveScan(
     const __gm__ IndexT* input, __gm__ IndexT* output, __ubuf__ IndexT* sharedMemory, int64_t length)
@@ -203,6 +201,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtExclu
     }
 }
 
+// 获取当前core的工作范围
 __aicore__ inline void ComputeWorkRange(int64_t totalSize, int32_t coreId, int32_t coreNum, WorkRange &range)
 {
     if (totalSize <= 0 || coreNum <= 0 || coreId < 0 || coreId >= coreNum) {
@@ -211,13 +210,25 @@ __aicore__ inline void ComputeWorkRange(int64_t totalSize, int32_t coreId, int32
     }
     const int64_t base = totalSize / coreNum;
     const int64_t remainder = totalSize % coreNum;
-    const int64_t extra = (coreId < remainder) ? 1 : 0;
     const int64_t begin = coreId * base + ((coreId < remainder) ? coreId : remainder);
-
-    range = {begin, begin + base + extra};
-    return;
+    range = {begin, begin + base + ((coreId < remainder) ? 1 : 0)};
 }
 
+// 获取core分配信息（用于SIMD操作）
+__aicore__ inline void GetCoreInfo(int32_t& coreNum, int32_t& coreId, int64_t totalSize, 
+                                    int64_t& myLength, int64_t& startOffset)
+{
+    const int32_t coreNumRaw = static_cast<int32_t>(AscendC::GetBlockNum());
+    coreNum = (coreNumRaw <= 0) ? 1 : coreNumRaw;
+    coreId = static_cast<int32_t>(AscendC::GetBlockIdx());
+    
+    const int64_t elemsPerCore = totalSize / coreNum;
+    const int64_t remainder = totalSize % coreNum;
+    myLength = elemsPerCore + ((coreId < remainder) ? 1 : 0);
+    startOffset = coreId * elemsPerCore + ((coreId < remainder) ? coreId : remainder);
+}
+
+// 使用SIMD将数据范围清零
 template <typename IndexT>
 __aicore__ inline void SimdZeroRowsBucketsRange(
     __gm__ IndexT* data, int64_t totalSize, const AscendC::LocalTensor<IndexT>& zeroTile, int64_t tileElems)
@@ -226,17 +237,13 @@ __aicore__ inline void SimdZeroRowsBucketsRange(
         return;
     }
 
-    const int32_t coreNumRaw = static_cast<int32_t>(AscendC::GetBlockNum());
-    const int32_t coreNum = (coreNumRaw <= 0) ? 1 : coreNumRaw;
-    const int32_t coreId = static_cast<int32_t>(AscendC::GetBlockIdx());
-
-    const int64_t elemsPerCore = totalSize / coreNum;
-    const int64_t remainder = totalSize % coreNum;
-    const int64_t myLength = elemsPerCore + ((coreId < remainder) ? 1 : 0);
+    int32_t coreNum, coreId;
+    int64_t myLength, startOffset;
+    GetCoreInfo(coreNum, coreId, totalSize, myLength, startOffset);
     if (myLength <= 0) {
         return;
     }
-    const int64_t startOffset = coreId * elemsPerCore + ((coreId < remainder) ? coreId : remainder);
+
     AscendC::GlobalTensor<IndexT> dstTensor;
     dstTensor.SetGlobalBuffer(data + startOffset, myLength);
 
@@ -261,46 +268,50 @@ __aicore__ inline void SimdZeroRowsBucketsRange(
     }
 }
 
+// 从Global Memory复制到Local Memory（支持非对齐数据）
 template <typename IndexT>
 __aicore__ inline void CpGm2Local(const LocalTensor<IndexT>& lt, const GlobalTensor<IndexT>& gt, int64_t len)
 {
-    uint32_t alignLen = len * sizeof(IndexT) / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES;
-    uint32_t unAlignLen = len * sizeof(IndexT) - alignLen;
+    const uint32_t totalBytes = len * sizeof(IndexT);
+    const uint32_t alignLen = (totalBytes / DATA_ALIGN_BYTES) * DATA_ALIGN_BYTES;
+    const uint32_t unAlignLen = totalBytes - alignLen;
 
     GlobalTensor<uint16_t> uint16Gt;
-    uint16Gt.SetGlobalBuffer((__gm__ uint16_t*)gt.GetPhyAddr(), len * sizeof(IndexT) / 2);
+    uint16Gt.SetGlobalBuffer((__gm__ uint16_t*)gt.GetPhyAddr(), totalBytes / 2);
     LocalTensor<uint16_t> uint16Lt = lt.template ReinterpretCast<uint16_t>();
 
-    if (alignLen != 0) {
-        DataCopy(uint16Lt, uint16Gt, alignLen/2);
+    if (alignLen > 0) {
+        DataCopy(uint16Lt, uint16Gt, alignLen / 2);
     }
-
-    if (unAlignLen != 0) {
+    if (unAlignLen > 0) {
         const DataCopyExtParams dataCopyExtParams{1, unAlignLen, 0, 0, 0};
         const DataCopyPadExtParams<uint16_t> dataCopyPadExtParams{false, 0, 0, 0};
-        DataCopyPad(uint16Lt[alignLen/2], uint16Gt[alignLen/2], dataCopyExtParams, dataCopyPadExtParams);
+        DataCopyPad(uint16Lt[alignLen / 2], uint16Gt[alignLen / 2], dataCopyExtParams, dataCopyPadExtParams);
     }
 }
 
+// 从Local Memory复制到Global Memory（支持非对齐数据）
 template <typename IndexT>
 __aicore__ inline void CpLocal2Gm(const GlobalTensor<IndexT>& gt, const LocalTensor<IndexT>& lt, int64_t len)
 {
-    uint32_t alignLen = len * sizeof(IndexT) / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES;
-    uint32_t unAlignLen = len * sizeof(IndexT) - alignLen;
+    const uint32_t totalBytes = len * sizeof(IndexT);
+    const uint32_t alignLen = (totalBytes / DATA_ALIGN_BYTES) * DATA_ALIGN_BYTES;
+    const uint32_t unAlignLen = totalBytes - alignLen;
 
     GlobalTensor<uint16_t> uint16Gt;
-    uint16Gt.SetGlobalBuffer((__gm__ uint16_t*)gt.GetPhyAddr(), len * sizeof(IndexT) / 2);
+    uint16Gt.SetGlobalBuffer((__gm__ uint16_t*)gt.GetPhyAddr(), totalBytes / 2);
     LocalTensor<uint16_t> uint16Lt = lt.template ReinterpretCast<uint16_t>();
 
-    if (alignLen != 0) {
-        DataCopy(uint16Gt, uint16Lt, alignLen/2);
+    if (alignLen > 0) {
+        DataCopy(uint16Gt, uint16Lt, alignLen / 2);
     }
-    if (unAlignLen != 0) {
+    if (unAlignLen > 0) {
         const DataCopyExtParams dataCopyExtParams{1, unAlignLen, 0, 0, 0};
-        DataCopyPad(uint16Gt[alignLen/2], uint16Lt[alignLen/2], dataCopyExtParams);
+        DataCopyPad(uint16Gt[alignLen / 2], uint16Lt[alignLen / 2], dataCopyExtParams);
     }
 }
 
+// 使用SIMD复制数组范围
 template <typename IndexT>
 __aicore__ inline void SimdCopyArrayRange(const __gm__ IndexT* src, __gm__ IndexT* dst, int64_t length)
 {
@@ -312,17 +323,13 @@ __aicore__ inline void SimdCopyArrayRange(const __gm__ IndexT* src, __gm__ Index
     TQueBind<QuePosition::VECIN, QuePosition::VECOUT, COPY_QUEUE_DEPTH> copyQueue;
     pipe.InitBuffer(copyQueue, COPY_QUEUE_DEPTH, SIMD_TILE_BYTES);
     const int64_t tileElems = SIMD_TILE_BYTES / static_cast<int64_t>(sizeof(IndexT));
-    const int32_t coreNumRaw = static_cast<int32_t>(AscendC::GetBlockNum());
-    const int32_t coreNum = (coreNumRaw <= 0) ? 1 : coreNumRaw;
-    const int32_t coreId = static_cast<int32_t>(AscendC::GetBlockIdx());
-
-    const int64_t elemsPerCore = length / coreNum;
-    const int64_t remainder = length % coreNum;
-    const int64_t myLength = elemsPerCore + ((coreId < remainder) ? 1 : 0);
+    
+    int32_t coreNum, coreId;
+    int64_t myLength, startOffset;
+    GetCoreInfo(coreNum, coreId, length, myLength, startOffset);
     if (myLength <= 0) {
         return;
     }
-    const int64_t startOffset = coreId * elemsPerCore + ((coreId < remainder) ? coreId : remainder);
 
     AscendC::GlobalTensor<IndexT> srcTensor;
     srcTensor.SetGlobalBuffer(const_cast<__gm__ IndexT*>(src + startOffset), myLength);
@@ -344,6 +351,7 @@ __aicore__ inline void SimdCopyArrayRange(const __gm__ IndexT* src, __gm__ Index
     }
 }
 
+// 计算新的lengths（统计各bucket的元素个数）
 template <typename IndexT>
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtComputeNewLengthsRange(
     const __gm__ IndexT* blockSizes,
@@ -376,11 +384,12 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCompu
             const UnsignedIndexT<IndexT> idxUnsigned = static_cast<UnsignedIndexT<IndexT>>(indices[i]);
             const UnsignedIndexT<IndexT> bucket = ComputeBucketId(idxUnsigned, blkSizeVal, mySizeUnsigned);
             const int64_t slot = static_cast<int64_t>(bucket) * lengthsSize + bt;
-			AtomicAdd(newLengths + slot, static_cast<IndexT>(1));
+            AtomicAdd(newLengths + slot, static_cast<IndexT>(1));
         }
     }
 }
 
+// 按bucket顺序scatter新的indices（使用原子操作）
 template <typename IndexT>
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatterNewIndicesRowsAtomic(
     const __gm__ IndexT* blockSizes,
@@ -444,13 +453,6 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
     }
 }
 
-constexpr bool STAGE1_LENGTH_SUM_SIGCORE = false;
-constexpr bool STAGE2_ZERO_NEW_LENGTH_SIGCORE = false;
-constexpr bool STAGE3_COMPUTE_NEW_LENGTH_SIGCORE = false;
-constexpr bool STAGE4_COMPUTE_NEW_OFFSET_SIGCORE = false;
-constexpr bool STAGE5_COPY_OFFSET_SIGCORE = false;
-constexpr bool STAGE7_COMPUTE_NEW_INDICES_SIGCORE = false;
-
 template <typename IndexT>
 __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
 {
@@ -473,18 +475,18 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     WorkRange rowRange = {0};
     ComputeWorkRange(args.lengthsSize, coreId, coreNum, rowRange);
 
-    // 1) 对 lengths 做前缀和得到 offsets
+    // Stage 1: 对lengths做前缀和得到offsets
     if (isLeaderCore) {
         AscendC::Simt::VF_CALL<SimtExclusiveScan<IndexT>>(
-        THREAD_CONFIG, args.lengths, args.offsets, sharedMemory, args.lengthsSize);
+            THREAD_CONFIG, args.lengths, args.offsets, sharedMemory, args.lengthsSize);
     }
     AscendC::SyncAll();
 
-    // 2) 清零 new_lengths
+    // Stage 2: 清零new_lengths
     SimdZeroRowsBucketsRange<IndexT>(args.newLengths, args.newLengthsSize, zeroTile, zeroTileElems);
     AscendC::SyncAll();
 
-    // 3) 遍历原始 indices，统计各 (bucket,row) 的元素个数
+    // Stage 3: 遍历原始indices，统计各(bucket,row)的元素个数
     AscendC::Simt::VF_CALL<SimtComputeNewLengthsRange<IndexT>>(
         THREAD_CONFIG,
         args.blockSizes,
@@ -498,18 +500,18 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
         rowRange.end);
     AscendC::SyncAll();
 
-    // 4) 对 new_lengths 做前缀和，得到 bucket 化后的 offsets
+    // Stage 4: 对new_lengths做前缀和，得到bucket化后的offsets
     if (isLeaderCore) {
         AscendC::Simt::VF_CALL<SimtExclusiveScan<IndexT>>(
             THREAD_CONFIG, args.newLengths, args.newOffsets, sharedMemory, args.newLengthsSize);
     }
     AscendC::SyncAll();
 
-    // 5) 将 new_offsets 复制到 writeOffsets，后续 scatter 时逐行自增
+    // Stage 5: 将new_offsets复制到writeOffsets，后续scatter时逐行自增
     SimdCopyArrayRange<IndexT>(args.newOffsets, args.writeOffsets, args.newLengthsSize);
     AscendC::SyncAll();
 
-    // 6) 对所有核计算完的 new_offsets 后的结果进行校验
+    // Stage 6: 校验new_offsets总数是否匹配indices大小
     if (isLeaderCore) {
         const IndexT totalElems = args.newOffsets[args.newLengthsSize];
         const bool countMatch = (static_cast<int64_t>(totalElems) == args.indicesSize);
@@ -517,7 +519,7 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     }
     AscendC::SyncAll();
 
-    // 7) 再次遍历 indices，按 bucket 顺序写出 new_indices
+    // Stage 7: 再次遍历indices，按bucket顺序写出new_indices
     AscendC::Simt::VF_CALL<SimtScatterNewIndicesRowsAtomic<IndexT>>(
         THREAD_CONFIG,
         args.blockSizes,
