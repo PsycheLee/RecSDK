@@ -46,6 +46,8 @@ bool TilingPolicyNormal::TilingShape(gert::TilingContext* context, optiling::Hst
     tiling.set_dim(dim);
     int64_t headNumK = kShape.GetDim(2);
     tiling.set_headNumK(headNumK);
+    int64_t vDim = vShape.GetDim(3);
+    tiling.set_vDim(vDim);
 
     OPS_CHECK(!GeneralShapeCheck(batchSize, seqLen, headNum, dim), OPS_LOG_E("", "Shape Check failed"), return false);
     return true;
@@ -53,7 +55,7 @@ bool TilingPolicyNormal::TilingShape(gert::TilingContext* context, optiling::Hst
 
 bool TilingPolicyNormal::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
-    context->SetTilingKey(NORMAL_TILING_KEY);
-    return true;
+    uint32_t typeTilingKey = NORMAL_TILING_KEY & 0x3;
+    return TilingKeySetImpl(context, tiling, typeTilingKey);
 }
 }  // namespace HstuDenseForward

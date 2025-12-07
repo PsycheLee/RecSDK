@@ -30,8 +30,8 @@ at::Tensor hstu_deltaq_forward_impl_npu(const at::Tensor& q,
 {
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
-    auto acSeqOffset = seqOffset;
-    auto acSeqOffsetK = seqOffsetK;
+    auto acSeqOffset = seqOffset.to(torch::kInt64);
+    auto acSeqOffsetK = seqOffsetK.to(torch::kInt64);
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
     TORCH_CHECK(acSeqOffsetK.size(0) >= CONST_2, "acSeqOffsetK params error should have at least two element.");
 
@@ -45,7 +45,7 @@ at::Tensor hstu_deltaq_forward_impl_npu(const at::Tensor& q,
     TORCH_CHECK(MaxSeqLenCheck(maxSeqLenK), "maxSeqLenK check failed");
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
 
-    auto attnOutput = at::empty_like(denseQ);
+    auto attnOutput = at::zeros({denseQ.size(0), denseQ.size(1), denseV.size(2)}, denseQ.options());
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
     const auto _acSeqOffsetT = at::Tensor();

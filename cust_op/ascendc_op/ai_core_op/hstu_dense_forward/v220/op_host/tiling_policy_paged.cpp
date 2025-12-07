@@ -34,7 +34,7 @@ bool TilingPolicyPaged::TilingWorkSpace(gert::TilingContext* context, optiling::
     int64_t oneBlockMidElem = BLOCK_HEIGHT * BLOCK_HEIGHT * COMPUTE_PIPE_NUM;
     int64_t oneCoreMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidElem;
 
-    int64_t oneBlockMidTransElem = BLOCK_HEIGHT * tiling.get_dim() * TRANS_PIPE_NUM;
+    int64_t oneBlockMidTransElem = BLOCK_HEIGHT * MAX_DIM * TRANS_PIPE_NUM;
     int64_t oneCoreTransMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
     // 3: midk midv attnscore
     int64_t workspaceSize = (oneCoreMidElem + oneCoreTransMidElem * 3) * sizeof(float);
@@ -52,6 +52,7 @@ bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::Hstu
     int64_t seqLensK;
     int64_t headNumK;
     int64_t headDimK;
+    int64_t headDimV;
     int64_t maxSeqLensK;
 
     auto seqOffsetQShape = context->GetOptionalInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX)->GetStorageShape();
@@ -82,6 +83,9 @@ bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::Hstu
     tiling.set_headNum(headNumQ);
     tiling.set_dim(headDimQ);
     tiling.set_seqLen(maxSeqLensQ);
+
+    headDimV = vShape.GetDim(2);
+    tiling.set_vDim(headDimV);
 
     OPS_CHECK(kShape != vShape, OPS_LOG_E("", "K, V shape mismatch"), return false);
     OPS_CHECK(seqLensQ > seqLensK, OPS_LOG_E("", "Q, K, V seqlen mismatch"), return false);
@@ -167,7 +171,7 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
 
 bool TilingPolicyPaged::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
-    context->SetTilingKey(PAGED_TILING_KEY);
-    return true;
+    uint32_t typeTilingKey = PAGED_TILING_KEY & 0x3;
+    return TilingKeySetImpl(context, tiling, typeTilingKey);
 }
 }
