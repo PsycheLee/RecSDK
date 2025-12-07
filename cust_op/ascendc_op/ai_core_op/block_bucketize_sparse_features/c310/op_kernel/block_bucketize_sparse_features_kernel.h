@@ -31,6 +31,8 @@ public:
     static constexpr int32_t SIMD_TILE_BYTES = 4096;
     static constexpr int32_t SIMD_COPY_ALIGN_BYTES = 32;
     static constexpr int32_t DATA_ALIGN_BYTES = 32;
+    static constexpr int32_t COPY_QUEUE_DEPTH = 2;
+    static constexpr int64_t tileElems = SIMD_TILE_BYTES / static_cast<int64_t>(sizeof(IndexT));
 
     struct KernelArgs {
         __gm__ IndexT* lengths;
@@ -90,6 +92,8 @@ public:
         zeroTile = zeroBufHolder.Get<IndexT>();
         const int64_t zeroTileElems = SIMD_TILE_BYTES / static_cast<int64_t>(sizeof(IndexT));
         Duplicate(zeroTile, static_cast<IndexT>(0), static_cast<int32_t>(zeroTileElems));
+
+        pipe.InitBuffer(copyQueue, COPY_QUEUE_DEPTH, SIMD_TILE_BYTES);
     }
 
     __aicore__ inline void Process()
@@ -197,6 +201,7 @@ private:
     __ubuf__ IndexT* sharedMemory;
     TBuf<TPosition::VECCALC> zeroBufHolder;
     LocalTensor<IndexT> zeroTile;
+    TQueBind<QuePosition::VECIN, QuePosition::VECOUT, COPY_QUEUE_DEPTH> copyQueue;
 
     __aicore__ static inline int64_t GetAlignedSimdLength(int64_t elementCount)
     {
@@ -403,11 +408,6 @@ private:
         if (length <= 0) {
             return;
         }
-        constexpr int32_t COPY_QUEUE_DEPTH = 2;
-        TPipe copyPipe;
-        TQueBind<QuePosition::VECIN, QuePosition::VECOUT, COPY_QUEUE_DEPTH> copyQueue;
-        copyPipe.InitBuffer(copyQueue, COPY_QUEUE_DEPTH, SIMD_TILE_BYTES);
-        const int64_t tileElems = SIMD_TILE_BYTES / static_cast<int64_t>(sizeof(IndexT));
 
         int32_t coreNum, coreId;
         int64_t myLength, startOffset;
