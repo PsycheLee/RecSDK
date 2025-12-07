@@ -15,12 +15,35 @@ See the License for the specific language governing permissions and
 
 #include "block_bucketize_sparse_features_kernel.h"
 
-#define DTYPE_DISPATCH(isInt32, DTYPE, BODY) \
-    do { \
-        if (isInt32) { using DTYPE = int32_t; BODY; } \
-        else { using DTYPE = int64_t; BODY; } \
+#define RUN_SIMT_KERNEL(TYPE)                                                                            \
+    do {                                                                                                 \
+        __gm__ TYPE* offsets = reinterpret_cast<__gm__ TYPE*>(GetUserWorkspace(workspace));              \
+        __gm__ TYPE* newOffsets = offsets + (tilingData.lengthsSize + 1);                                \
+        __gm__ TYPE* writeOffsets = newOffsets + (tilingData.newLengthsSize + 1);                        \
+        BlockBucketizeSimt::KernelArgs<TYPE> args{                                                       \
+            reinterpret_cast<__gm__ TYPE*>(lengths),                                                     \
+            reinterpret_cast<__gm__ TYPE*>(indices),                                                     \
+            reinterpret_cast<__gm__ TYPE*>(block_sizes),                                                 \
+            reinterpret_cast<__gm__ TYPE*>(new_lengths),                                                 \
+            reinterpret_cast<__gm__ TYPE*>(new_indices),                                                 \
+            reinterpret_cast<__gm__ TYPE*>(unbucketize_permute),                                         \
+            reinterpret_cast<__gm__ float*>(weights),                                                    \
+            reinterpret_cast<__gm__ float*>(new_weights),                                                \
+            reinterpret_cast<__gm__ TYPE*>(new_pos),                                                     \
+            offsets,                                                                                     \
+            newOffsets,                                                                                  \
+            writeOffsets,                                                                                \
+            tilingData.lengthsSize,                                                                      \
+            tilingData.indicesSize,                                                                      \
+            tilingData.batchSize,                                                                        \
+            tilingData.mySize,                                                                           \
+            tilingData.newLengthsSize,                                                                   \
+            tilingData.enableSequence,                                                                   \
+            tilingData.enableWeights,                                                                    \
+            tilingData.enableBucketizePos};                                                              \
+        BlockBucketizeSparseFeaturesKernel kernel;                                                       \
+        kernel.Process(args);                                                                            \
     } while (0)
-
 
 extern "C" __global__ __aicore__ void block_bucketize_sparse_features(
     /* input */
@@ -45,32 +68,9 @@ extern "C" __global__ __aicore__ void block_bucketize_sparse_features(
     (void)total_num_blocks;
     GET_TILING_DATA(tilingData, tiling);
 
-    DTYPE_DISPATCH(tilingData.isInt32, TYPE, {
-        using Kernel = BlockBucketizeSparseFeaturesKernel;
-        __gm__ TYPE* offsets = reinterpret_cast<__gm__ TYPE*>(GetUserWorkspace(workspace));
-        __gm__ TYPE* newOffsets = offsets + (tilingData.lengthsSize + 1);
-        __gm__ TYPE* writeOffsets = newOffsets + (tilingData.newLengthsSize + 1);
-        Kernel::KernelArgs<TYPE> args{
-            reinterpret_cast<__gm__ TYPE*>(lengths),
-            reinterpret_cast<__gm__ TYPE*>(indices),
-            reinterpret_cast<__gm__ TYPE*>(block_sizes),
-            reinterpret_cast<__gm__ TYPE*>(new_lengths),
-            reinterpret_cast<__gm__ TYPE*>(new_indices),
-            reinterpret_cast<__gm__ TYPE*>(unbucketize_permute),
-            reinterpret_cast<__gm__ float*>(weights),
-            reinterpret_cast<__gm__ float*>(new_weights),
-            reinterpret_cast<__gm__ TYPE*>(new_pos),
-            offsets,
-            newOffsets,
-            writeOffsets,
-            tilingData.lengthsSize,
-            tilingData.indicesSize,
-            tilingData.batchSize,
-            tilingData.mySize,
-            tilingData.newLengthsSize,
-            tilingData.enableSequence,
-            tilingData.enableWeights,
-            tilingData.enableBucketizePos};
-        Kernel::RunSimtKernel(args);
-    });
+    if (tilingData.isInt32) {
+        RUN_SIMT_KERNEL(int32_t);
+    } else {
+        RUN_SIMT_KERNEL(int64_t);
+    }
 }
