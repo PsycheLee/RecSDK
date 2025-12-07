@@ -144,6 +144,65 @@ struct KernelArgs {
     bool bucketizePosEnabled;
 };
 
+template <typename IndexT>
+__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtExclusiveScan(
+    const __gm__ IndexT* input, __gm__ IndexT* output, __ubuf__ IndexT* sharedMemory, int64_t length)
+{
+    const int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
+    const int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
+    __ubuf__ IndexT* tileBuffer = sharedMemory;
+    __ubuf__ IndexT* blockState = sharedMemory + blockDim;
+
+    if (threadIdx == 0) {
+        blockState[0] = static_cast<IndexT>(0);
+    }
+    AscendC::Simt::ThreadBarrier();
+
+    for (int64_t tileStart = 0; tileStart < length; tileStart += blockDim) {
+        int32_t remaining = static_cast<int32_t>(length - tileStart);
+        remaining = remaining < 0 ? 0 : remaining;
+        const int32_t activeCount = (remaining > blockDim) ? blockDim : remaining;
+        const bool isActive = (threadIdx < activeCount);
+        const int64_t index = tileStart + threadIdx;
+        IndexT value = static_cast<IndexT>(0);
+        if (isActive) {
+            value = input[index];
+        }
+        tileBuffer[threadIdx] = value;
+        AscendC::Simt::ThreadBarrier();
+
+        for (int32_t offset = 1; offset < blockDim; offset <<= 1) {
+            IndexT temp = static_cast<IndexT>(0);
+            if (isActive && threadIdx >= offset) {
+                temp = tileBuffer[threadIdx - offset];
+            }
+            AscendC::Simt::ThreadBarrier();
+            if (isActive) {
+                tileBuffer[threadIdx] += temp;
+            }
+            AscendC::Simt::ThreadBarrier();
+        }
+
+        const IndexT prefixBase = blockState[0];
+        if (isActive) {
+            const IndexT inclusive = tileBuffer[threadIdx];
+            const IndexT exclusive = prefixBase + inclusive - value;
+            output[index] = exclusive;
+        }
+        AscendC::Simt::ThreadBarrier();
+
+        if (threadIdx == 0) {
+            const IndexT tileSum = (activeCount > 0) ? tileBuffer[activeCount - 1] : static_cast<IndexT>(0);
+            blockState[0] = prefixBase + tileSum;
+        }
+        AscendC::Simt::ThreadBarrier();
+    }
+
+    if (threadIdx == 0) {
+        output[length] = blockState[0];
+    }
+}
+
 __aicore__ inline void ComputeWorkRange(int64_t totalSize, int32_t coreId, int32_t coreNum, WorkRange &range)
 {
     if (totalSize <= 0 || coreNum <= 0 || coreId < 0 || coreId >= coreNum) {
@@ -157,101 +216,6 @@ __aicore__ inline void ComputeWorkRange(int64_t totalSize, int32_t coreId, int32
 
     range = {begin, begin + base + extra};
     return;
-}
-
-constexpr int32_t SMALL_DATA_THRESHOLD_INT32 = 24 * MAX_THREADS_PER_BLOCK;
-constexpr int32_t SMALL_DATA_THRESHOLD_INT64 = 44 * MAX_THREADS_PER_BLOCK;
-
-template <typename IndexT>
-__aicore__ inline void RunParallelExclusiveScan(
-    __gm__ IndexT* input, __gm__ IndexT* output, __gm__ IndexT* blockSums, __ubuf__ IndexT* sharedMemory, int64_t length)
-{
-    if (length <= 0) {
-        if (AscendC::GetBlockIdx() == 0) {
-            output[0] = static_cast<IndexT>(0);
-        }
-        return;
-    }
-
-    constexpr int32_t BLOCK_THREADS = MAX_THREADS_PER_BLOCK;
-    constexpr int32_t ELEMENTS_PER_THREAD = AsynchronousCompleteCumsumSimt::MAX_ELEMENTS_PER_THREAD;
-    const int64_t int32Limit = static_cast<int64_t>(std::numeric_limits<int32_t>::max());
-    ASCENDC_ASSERT(length <= int32Limit, "RunParallelExclusiveScan only supports length within int32 range");
-    const bool isInt32Type = std::is_same<IndexT, int32_t>::value;
-    const int64_t smallThreshold = isInt32Type ? SMALL_DATA_THRESHOLD_INT32 : SMALL_DATA_THRESHOLD_INT64;
-    const int32_t totalLength = static_cast<int32_t>(length);
-    const bool isSmall = (length <= smallThreshold);
-    const int64_t perBlockCapacitySmall = static_cast<int64_t>(BLOCK_THREADS);
-    const int64_t perBlockCapacityLarge = static_cast<int64_t>(BLOCK_THREADS) * ELEMENTS_PER_THREAD;
-
-    const int32_t totalBlocksSmall =
-        static_cast<int32_t>((length + perBlockCapacitySmall - 1) / perBlockCapacitySmall);
-    const int32_t totalBlocksLarge =
-        static_cast<int32_t>((length + perBlockCapacityLarge - 1) / perBlockCapacityLarge);
-
-    int32_t totalBlocks = isSmall ? totalBlocksSmall : totalBlocksLarge;
-    if (totalBlocks <= 0) {
-        if (AscendC::GetBlockIdx() == 0) {
-            output[0] = static_cast<IndexT>(0);
-        }
-        return;
-    }
-
-    int32_t coreNum = static_cast<int32_t>(AscendC::GetBlockNum());
-    coreNum = (coreNum <= 0) ? 1 : coreNum;
-    const int32_t coreId = static_cast<int32_t>(AscendC::GetBlockIdx());
-    const bool useSmallMode = isSmall && (coreNum >= totalBlocks);
-
-    if (useSmallMode) {
-        AscendC::Simt::VF_CALL<AsynchronousCompleteCumsumSimt::SimtSmallDataCompute<IndexT>>(
-            THREAD_CONFIG, input, output, blockSums, sharedMemory, totalLength, totalBlocks);
-        if (totalBlocks > 1) {
-            AscendC::SyncAll();
-            AscendC::Simt::VF_CALL<AsynchronousCompleteCumsumSimt::SimtSmallDataUpdate<IndexT>>(
-                THREAD_CONFIG, output, blockSums, totalLength, totalBlocks);
-        }
-        return;
-    }
-
-    if (isSmall) {
-        totalBlocks = totalBlocksLarge;
-        if (totalBlocks <= 0) {
-            if (AscendC::GetBlockIdx() == 0) {
-                output[0] = static_cast<IndexT>(0);
-            }
-            return;
-        }
-    }
-
-    const int32_t blocksPerCore = totalBlocks / coreNum;
-    const int32_t remainderBlocks = totalBlocks % coreNum;
-    const int32_t curBlocksCount = (coreId < remainderBlocks) ? (blocksPerCore + 1) : blocksPerCore;
-    const int32_t blockStartIdx =
-        coreId * blocksPerCore + ((coreId < remainderBlocks) ? coreId : remainderBlocks);
-
-    if (curBlocksCount > 0) {
-        AscendC::Simt::VF_CALL<AsynchronousCompleteCumsumSimt::SimtLargeDataCompute<IndexT>>(
-            THREAD_CONFIG,
-            input,
-            output,
-            blockSums,
-            sharedMemory,
-            totalLength,
-            totalBlocks,
-            blockStartIdx,
-            curBlocksCount);
-    }
-    AscendC::SyncAll();
-    if (curBlocksCount > 0) {
-        AscendC::Simt::VF_CALL<AsynchronousCompleteCumsumSimt::SimtLargeDataUpdate<IndexT>>(
-            THREAD_CONFIG,
-            output,
-            blockSums,
-            totalLength,
-            totalBlocks,
-            blockStartIdx,
-            curBlocksCount);
-    }
 }
 
 template <typename IndexT>
@@ -412,13 +376,13 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCompu
             const UnsignedIndexT<IndexT> idxUnsigned = static_cast<UnsignedIndexT<IndexT>>(indices[i]);
             const UnsignedIndexT<IndexT> bucket = ComputeBucketId(idxUnsigned, blkSizeVal, mySizeUnsigned);
             const int64_t slot = static_cast<int64_t>(bucket) * lengthsSize + bt;
-            newLengths[slot] += static_cast<IndexT>(1);
+			AtomicAdd(newLengths + slot, static_cast<IndexT>(1));
         }
     }
 }
 
 template <typename IndexT>
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatterNewIndicesRange(
+__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatterNewIndicesRowsAtomic(
     const __gm__ IndexT* blockSizes,
     const __gm__ IndexT* offsets,
     const __gm__ IndexT* indices,
@@ -448,6 +412,9 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
     const bool writePositions = bucketizePosEnabled && (newPos != nullptr);
 
     const int64_t clampedEnd = (rowEnd > lengthsSize) ? lengthsSize : rowEnd;
+    const int64_t validMySize = (mySize < 0) ? 0 : mySize;
+    const UnsignedIndexT<IndexT> mySizeUnsigned = static_cast<UnsignedIndexT<IndexT>>(static_cast<int64_t>(validMySize));
+
     for (int64_t bt = rowBegin + threadIdx; bt < clampedEnd; bt += blockDim) {
         const int64_t featureIndex = bt / batchSize;
         const IndexT blkSizeVal = blockSizes[featureIndex];
@@ -461,71 +428,10 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
             const UnsignedIndexT<IndexT> bucket = ComputeBucketId(idxUnsigned, blkSizeVal, mySizeUnsigned);
             const IndexT mappedIndex = ComputeRemappedIndex(idxUnsigned, blkSizeVal, mySizeUnsigned);
             const int64_t slot = static_cast<int64_t>(bucket) * lengthsSize + bt;
-            IndexT writeCursor = writeOffsets[slot];
+            const IndexT writeCursor =
+                AtomicAdd(writeOffsets + slot, static_cast<IndexT>(1));
             if (static_cast<int64_t>(writeCursor) < indicesSize) {
                 newIndices[writeCursor] = mappedIndex;
-                writeOffsets[slot] = writeCursor + static_cast<IndexT>(1);
-                if (sequenceEnabled && (unbucketizePermute != nullptr)) {
-                    unbucketizePermute[i] = writeCursor;
-                }
-                if (writeWeights) {
-                    newWeights[writeCursor] = weights[i];
-                }
-                if (writePositions) {
-                    const int64_t rel = i - rowStart;
-                    newPos[writeCursor] = static_cast<IndexT>(rel);
-                }
-            }
-        }
-    }
-}
-
-template <typename IndexT>
-__aicore__ inline void SimtScatterNewIndicesRangeSingleCore(
-    const __gm__ IndexT* blockSizes,
-    const __gm__ IndexT* offsets,
-    const __gm__ IndexT* indices,
-    const __gm__ float* weights,
-    __gm__ float* newWeights,
-    __gm__ IndexT* newPos,
-    __gm__ IndexT* writeOffsets,
-    __gm__ IndexT* newIndices,
-    __gm__ IndexT* unbucketizePermute,
-    int64_t lengthsSize,
-    int64_t batchSize,
-    int64_t mySize,
-    int64_t indicesSize,
-    int64_t rowBegin,
-    int64_t rowEnd,
-    bool sequenceEnabled,
-    bool weightsEnabled,
-    bool bucketizePosEnabled)
-{
-    if (rowEnd <= rowBegin) {
-        return;
-    }
-    const UnsignedIndexT<IndexT> mySizeUnsigned = static_cast<UnsignedIndexT<IndexT>>(static_cast<int64_t>(mySize));
-    const bool writeWeights = weightsEnabled && (weights != nullptr) && (newWeights != nullptr);
-    const bool writePositions = bucketizePosEnabled && (newPos != nullptr);
-
-    const int64_t clampedEnd = (rowEnd > lengthsSize) ? lengthsSize : rowEnd;
-    for (int64_t bt = rowBegin; bt < clampedEnd; ++bt) {
-        const int64_t featureIndex = bt / batchSize;
-        const IndexT blkSizeVal = blockSizes[featureIndex];
-        if (blkSizeVal < 0) {
-            continue;
-        }
-        const int64_t rowStart = static_cast<int64_t>(offsets[bt]);
-        const int64_t rowEndRow = static_cast<int64_t>(offsets[bt + 1]);
-        for (int64_t i = rowStart; i < rowEndRow; ++i) {
-            const UnsignedIndexT<IndexT> idxUnsigned = static_cast<UnsignedIndexT<IndexT>>(indices[i]);
-            const UnsignedIndexT<IndexT> bucket = ComputeBucketId(idxUnsigned, blkSizeVal, mySizeUnsigned);
-            const IndexT mappedIndex = ComputeRemappedIndex(idxUnsigned, blkSizeVal, mySizeUnsigned);
-            const int64_t slot = static_cast<int64_t>(bucket) * lengthsSize + bt;
-            IndexT writeCursor = writeOffsets[slot];
-            if (static_cast<int64_t>(writeCursor) < indicesSize) {
-                newIndices[writeCursor] = mappedIndex;
-                writeOffsets[slot] = writeCursor + static_cast<IndexT>(1);
                 if (sequenceEnabled && (unbucketizePermute != nullptr)) {
                     unbucketizePermute[i] = writeCursor;
                 }
@@ -546,7 +452,7 @@ constexpr bool STAGE2_ZERO_NEW_LENGTH_SIGCORE = false;
 constexpr bool STAGE3_COMPUTE_NEW_LENGTH_SIGCORE = false;
 constexpr bool STAGE4_COMPUTE_NEW_OFFSET_SIGCORE = false;
 constexpr bool STAGE5_COPY_OFFSET_SIGCORE = false;
-constexpr bool STAGE7_COMPUTE_NEW_INDICES_SIGCORE = true;
+constexpr bool STAGE7_COMPUTE_NEW_INDICES_SIGCORE = false;
 
 template <typename IndexT>
 __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
@@ -571,7 +477,10 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     ComputeWorkRange(args.lengthsSize, coreId, coreNum, rowRange);
 
     // 1) 对 lengths 做前缀和得到 offsets
-    RunParallelExclusiveScan(args.lengths, args.offsets, args.blockSums, sharedMemory, args.lengthsSize);
+    if (isLeaderCore) {
+        AscendC::Simt::VF_CALL<SimtExclusiveScan<IndexT>>(
+        THREAD_CONFIG, args.lengths, args.offsets, sharedMemory, args.lengthsSize);
+    }
     AscendC::SyncAll();
 
     // 2) 清零 new_lengths
@@ -593,7 +502,10 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     AscendC::SyncAll();
 
     // 4) 对 new_lengths 做前缀和，得到 bucket 化后的 offsets
-    RunParallelExclusiveScan(args.newLengths, args.newOffsets, args.blockSums, sharedMemory, args.newLengthsSize);
+    if (isLeaderCore) {
+        AscendC::Simt::VF_CALL<SimtExclusiveScan<IndexT>>(
+            THREAD_CONFIG, args.newLengths, args.newOffsets, sharedMemory, args.newLengthsSize);
+    }
     AscendC::SyncAll();
 
     // 5) 将 new_offsets 复制到 writeOffsets，后续 scatter 时逐行自增
@@ -602,13 +514,6 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
 
     // 6) 对所有核计算完的 new_offsets 后的结果进行校验
     if (isLeaderCore) {
-        for (int64_t i = 0; i < args.newLengthsSize; ++i) {
-            if (args.newOffsets[i] != args.writeOffsets[i]) {
-                printf("NO: %llu, writeOffsets:%llu != newOffsets:%llu\n",
-                    i, args.writeOffsets[i], args.newOffsets[i]);
-                break;
-            }
-        }
         const IndexT totalElems = args.newOffsets[args.newLengthsSize];
         const bool countMatch = (static_cast<int64_t>(totalElems) == args.indicesSize);
         ASCENDC_ASSERT(countMatch, "new_offsets total mismatch indices size");
@@ -616,30 +521,8 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     AscendC::SyncAll();
 
     // 7) 再次遍历 indices，按 bucket 顺序写出 new_indices
-    if (STAGE7_COMPUTE_NEW_INDICES_SIGCORE) {
-        if (isLeaderCore) {
-        AscendC::Simt::VF_CALL<SimtScatterNewIndicesRangeSingleCore<IndexT>>(
-                args.blockSizes,
-                args.offsets,
-                args.indices,
-                args.weights,
-                args.newWeights,
-                args.newPos,
-                args.writeOffsets,
-                args.newIndices,
-                args.unbucketizePermute,
-                args.lengthsSize,
-                args.batchSize,
-                args.mySize,
-                args.indicesSize,
-                0,
-                args.lengthsSize,
-                args.sequenceEnabled,
-                args.weightsEnabled,
-                args.bucketizePosEnabled);
-        }
-    } else {
-        AscendC::Simt::VF_CALL<SimtScatterNewIndicesRange<IndexT>>(
+    if (lengthsRange.begin < lengthsRange.end) {
+        AscendC::Simt::VF_CALL<SimtScatterNewIndicesRowsAtomic<IndexT>>(
             THREAD_CONFIG,
             args.blockSizes,
             args.offsets,
