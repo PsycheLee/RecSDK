@@ -410,10 +410,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
     const UnsignedIndexT<IndexT> mySizeUnsigned = static_cast<UnsignedIndexT<IndexT>>(static_cast<int64_t>(mySize));
     const bool writeWeights = weightsEnabled && (weights != nullptr) && (newWeights != nullptr);
     const bool writePositions = bucketizePosEnabled && (newPos != nullptr);
-
+    const bool writeUnbucketizePermute = sequenceEnabled && (unbucketizePermute != nullptr);
     const int64_t clampedEnd = (rowEnd > lengthsSize) ? lengthsSize : rowEnd;
-    const int64_t validMySize = (mySize < 0) ? 0 : mySize;
-    const UnsignedIndexT<IndexT> mySizeUnsigned = static_cast<UnsignedIndexT<IndexT>>(static_cast<int64_t>(validMySize));
 
     for (int64_t bt = rowBegin + threadIdx; bt < clampedEnd; bt += blockDim) {
         const int64_t featureIndex = bt / batchSize;
@@ -432,15 +430,14 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
                 AtomicAdd(writeOffsets + slot, static_cast<IndexT>(1));
             if (static_cast<int64_t>(writeCursor) < indicesSize) {
                 newIndices[writeCursor] = mappedIndex;
-                if (sequenceEnabled && (unbucketizePermute != nullptr)) {
+                if (writeUnbucketizePermute) {
                     unbucketizePermute[i] = writeCursor;
                 }
                 if (writeWeights) {
                     newWeights[writeCursor] = weights[i];
                 }
                 if (writePositions) {
-                    const int64_t rel = i - rowStart;
-                    newPos[writeCursor] = static_cast<IndexT>(rel);
+                    newPos[writeCursor] = static_cast<IndexT>(i - rowStart);
                 }
             }
         }
@@ -521,28 +518,26 @@ __aicore__ inline void RunSimtKernel(KernelArgs<IndexT>& args)
     AscendC::SyncAll();
 
     // 7) 再次遍历 indices，按 bucket 顺序写出 new_indices
-    if (lengthsRange.begin < lengthsRange.end) {
-        AscendC::Simt::VF_CALL<SimtScatterNewIndicesRowsAtomic<IndexT>>(
-            THREAD_CONFIG,
-            args.blockSizes,
-            args.offsets,
-            args.indices,
-            args.weights,
-            args.newWeights,
-            args.newPos,
-            args.writeOffsets,
-            args.newIndices,
-            args.unbucketizePermute,
-            args.lengthsSize,
-            args.batchSize,
-            args.mySize,
-            args.indicesSize,
-            rowRange.begin,
-            rowRange.end,
-            args.sequenceEnabled,
-            args.weightsEnabled,
-            args.bucketizePosEnabled);
-    }
+    AscendC::Simt::VF_CALL<SimtScatterNewIndicesRowsAtomic<IndexT>>(
+        THREAD_CONFIG,
+        args.blockSizes,
+        args.offsets,
+        args.indices,
+        args.weights,
+        args.newWeights,
+        args.newPos,
+        args.writeOffsets,
+        args.newIndices,
+        args.unbucketizePermute,
+        args.lengthsSize,
+        args.batchSize,
+        args.mySize,
+        args.indicesSize,
+        rowRange.begin,
+        rowRange.end,
+        args.sequenceEnabled,
+        args.weightsEnabled,
+        args.bucketizePosEnabled);
 }
 
 } // namespace BlockBucketizeSimt
