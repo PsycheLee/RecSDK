@@ -589,13 +589,13 @@ public:
                                           uint32_t k)
     {
         if constexpr (isFirst) {
-            DataCopy(scmTensor, qGt[qOffset], m * k, intriParams);
+            DataCopy(scmQKTensor, qGt[qOffset], m * k, intriParams);
         }
 
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outOffset = midResultIdx * blockHeight * blockHeight;
 
-        qkMatmul.SetTensorA(scmTensor);
+        qkMatmul.SetTensorA(scmQKTensor);
         qkMatmul.SetTensorB(kGt[kOffset], true);
         qkMatmul.SetTail(m, n, k);
         qkMatmul.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
@@ -620,10 +620,6 @@ public:
     __aicore__ inline void DoSvMatmulImpl(int64_t vOffset, uint32_t taskId, uint32_t transTaskId, int isAtomicAdd,
                                           uint32_t m, uint32_t n, uint32_t k)
     {
-        if constexpr (isFirst) {
-            DataCopy(scmTensor, qGt[qOffset], m * k);
-        }
-
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
         int64_t outOffset = outMidIndex * blockHeight * MAX_BLOCK_DIM;
@@ -792,7 +788,7 @@ public:
     TQue<TPosition::VECOUT, USE_QUEUE_NUM> queOut;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInA;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInB;
-    TSCM<GM, 1> scm;
+    TSCM<TPosition::GM, 1> scm;
 
     // Gt
     GlobalTensor<qType> qGt;
@@ -807,7 +803,6 @@ public:
     LocalTensor<qType> qkUbA;
     LocalTensor<qType> qkUbB;
     LocalTensor<qType> scmQKTensor;
-    LocalTensor<qType> scmSVTensor;
 
     Nd2NzParams intriParams;
 
