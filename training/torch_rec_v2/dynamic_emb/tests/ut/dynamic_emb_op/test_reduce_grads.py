@@ -90,8 +90,8 @@ def test_reduce_grads_case1(length, seg):
         assert torch.allclose(sorted_grad, exp_grads)
 
 # 随机值
-@pytest.mark.paramtrize('length', [10, 100, 1000])
-@pytest.mark.paramtrize('seg', [5, 10, 15])
+@pytest.mark.parametrize('length', [10, 100, 1000])
+@pytest.mark.parametrize('seg', [5, 10, 15])
 def test_reduce_grads_case2(length, seg):
     torch.npu.set_device(0)
 

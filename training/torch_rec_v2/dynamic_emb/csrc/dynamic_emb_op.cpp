@@ -117,7 +117,7 @@ torch::Tensor load_from_pointer(const torch::Tensor& pointers, torch::Tensor& ds
     return dst;
 }
 
-std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const at::Tensor& key)
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> unique_op_impl(const at::Tensor& key)
 {
     const at::OptionalDeviceGuard guard(device_of(key));
     TORCH_CHECK(key.dtype() == torch::kInt64, "unique_op only supports int64 dtype for key");
@@ -160,6 +160,12 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const a
     count = count.narrow(0, 0, valid_count);
 
     return std::make_tuple(unique_key, restore_index, count, uniqueSrcIndices);
+}
+
+std::tuple<at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const at::Tensor& keys)
+{
+    auto result = unique_op_impl(keys);
+    return std::make_tuple(std::get<0>(result), std::get<1>(result), std::get<2>(result));
 }
 
 at::Tensor get_table_range_npu(const at::Tensor& offsets, const at::Tensor& featureOffsets)
@@ -263,7 +269,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tenso
         } else {
             at::Tensor tmpIndices = keys.slice(0, indicesBegin, indicesEnd).contiguous();
             at::Tensor tmpInverseIdx = inverseIdx.slice(0, indicesBegin, indicesEnd);
-            auto [tmpUnique, tmpRestoreIndex, tmpCount, tmpPos] = unique_op_npu(tmpIndices);
+            auto [tmpUnique, tmpRestoreIndex, tmpCount, tmpPos] = unique_op_impl(tmpIndices);
             tmpInverseIdx.copy_(tmpRestoreIndex);
 
             int64_t tmpUniqueNum = tmpUnique.size(0);
@@ -607,6 +613,6 @@ void bind_dyn_emb_op(py::module& m)
     m.def("device_timestamp", &device_timestamp, "device_timestamp");
 
     m.def("load_from_pointer", &load_from_pointer, "load_from_pointer", py::arg("pointers"), py::arg("dst"));
-    m.deg("reduce_grads", &reduce_grads, "reduce grads", py::arg("keys"), py::arg("grads"), py::arg("segments"));
+    m.def("reduce_grads", &reduce_grads, "reduce grads", py::arg("keys"), py::arg("grads"), py::arg("segments"));
 }
 }  // namespace dyn_emb
