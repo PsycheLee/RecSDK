@@ -26,6 +26,7 @@
 #include "aclrtlaunch_unique_op.h"
 #include "aclrtlaunch_get_table_range_op.h"
 #include "aclrtlaunch_gather_dim0.h"
+#include "aclrtlaunch_reduce_grad_op.h"
 #include "aclrtlaunch_device_timestamp.h"
 #include "dynamic_variable_base.h"
 #include "acl_singleton.h"
@@ -80,7 +81,7 @@ torch::Tensor gather_embedding(const torch::Tensor& inputs, const torch::Tensor&
     return output;
 }
 
-std::tuple<at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const at::Tensor& key)
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const at::Tensor& key)
 {
     const at::OptionalDeviceGuard guard(device_of(key));
     TORCH_CHECK(key.dtype() == torch::kInt64, "unique_op only supports int64 dtype for key");
@@ -107,19 +108,22 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const at::Tensor& k
     coreNum = std::max(coreNum, static_cast<size_t>(MIN_CORE_NUM));
 
     auto unique_key = at::empty_like(input_key);
+    auto uniqueSrcIndices = at::empty(input_key.sizes(), input_key.options().dtype(torch::kInt32));
     auto restore_index = at::empty(input_key.sizes(), input_key.options().dtype(torch::kLong));
     auto count = at::zeros_like(unique_key, input_key.options().dtype(torch::kLong));
 
     auto stream = c10_npu::getCurrentNPUStream().stream(true);
     ACLRT_LAUNCH_KERNEL(unique_op)(coreNum, stream, input_key.data_ptr<int64_t>(), unique_key.data_ptr<int64_t>(),
                                    restore_index.data_ptr<int64_t>(), count.data_ptr<int64_t>(),
-                                   workspace.data_ptr<uint8_t>(), hashTableCapacity, static_cast<int32_t>(key_numel));
+                                   workspace.data_ptr<uint8_t>(), hashTableCapacity, static_cast<int32_t>(key_numel),
+                                   uniqueSrcIndices.data_ptr<int32_t>());
 
     auto valid_count = at::nonzero(count > 0).numel();
     unique_key = unique_key.narrow(0, 0, valid_count);
+    uniqueSrcIndices = uniqueSrcIndices.narrow(0, 0, valid_count);
     count = count.narrow(0, 0, valid_count);
 
-    return std::make_tuple(unique_key, restore_index, count);
+    return std::make_tuple(unique_key, restore_index, count, uniqueSrcIndices);
 }
 
 at::Tensor get_table_range_npu(const at::Tensor& offsets, const at::Tensor& featureOffsets)
@@ -188,8 +192,8 @@ void get_new_length_and_offsets_npu(const at::Tensor& dUniqueOffsets, const at::
         newOffsets.data_ptr(), newLengths.data_ptr(), tableNum, newLengthsSize, localBatchSize, isInt32);
 }
 
-std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_npu(const at::Tensor& keys,
-                                                                                   const at::Tensor& segmentRange)
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op(
+    const at::Tensor& keys, const at::Tensor& segmentRange)
 {
     TORCH_CHECK(keys.dtype() == torch::kInt64, "segmented_unique_op_npu only supports int64 dtype for keys");
     int64_t keysNum = keys.size(0);
@@ -200,6 +204,8 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_n
 
     int tableNum = segmentRange.size(0) - 1;
     std::vector<at::Tensor> tmpUniqueIndices(tableNum);
+    std::vector<at::Tensor> uniquePosVec(tableNum);
+    std::vector<at::Tensor> uniqueCntVec(tableNum);
     for (int i = 0; i < tableNum; ++i) {
         tmpUniqueIndices[i] = at::empty_like(keys);
     }
@@ -221,11 +227,13 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_n
         } else {
             at::Tensor tmpIndices = keys.slice(0, indicesBegin, indicesEnd).contiguous();
             at::Tensor tmpInverseIdx = inverseIdx.slice(0, indicesBegin, indicesEnd);
-            auto [tmpUnique, tmpRestoreIndex, tmpCount] = unique_op_npu(tmpIndices);
+            auto [tmpUnique, tmpRestoreIndex, tmpCount, tmpPos] = unique_op_npu(tmpIndices);
             tmpInverseIdx.copy_(tmpRestoreIndex);
 
             int64_t tmpUniqueNum = tmpUnique.size(0);
             tmpUniqueIndices[i].narrow(0, 0, tmpUniqueNum).copy_(tmpUnique);
+            uniquePosVec[i] = tmpPos;
+            uniqueCntVec[i] = tmpCount;
             dUniqueNums.slice(0, i, i + 1).fill_(tmpUniqueNum);
             hUniqueIndicesTableRange[i + 1] = hUniqueIndicesTableRange[i] + tmpUniqueNum;
         }
@@ -237,6 +245,8 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_n
     // 合并所有分段的唯一 keys
     int64_t numUniqueTotal = hUniqueIndicesTableRange[tableNum].item<int64_t>();
     at::Tensor uniqueKeys = at::empty(numUniqueTotal, keys.options());
+    at::Tensor uniqueSrcIndices = at::empty(numUniqueTotal, keys.options().dtype(torch::kInt32));
+    at::Tensor uniqueCnts = at::empty(numUniqueTotal, keys.options().dtype(torch::kLong));
     int64_t uniqueEmbsOffset = 0;
 
     for (int i = 0; i < tableNum; ++i) {
@@ -245,11 +255,89 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_n
         if (tmpUniqueNum != 0) {
             uniqueKeys.slice(0, uniqueEmbsOffset, uniqueEmbsOffset + tmpUniqueNum)
                 .copy_(tmpUniqueIndices[i].slice(0, 0, tmpUniqueNum));
+            uniqueSrcIndices.slice(0, uniqueEmbsOffset, uniqueEmbsOffset + tmpUniqueNum)
+                .copy_(uniquePosVec[i].slice(0, 0, tmpUniqueNum));
+            uniqueCnts.slice(0, uniqueEmbsOffset, uniqueEmbsOffset + tmpUniqueNum)
+                .copy_(uniqueCntVec[i].slice(0, 0, tmpUniqueNum));
             uniqueEmbsOffset += tmpUniqueNum;
         }
     }
 
-    return std::make_tuple(uniqueKeys, inverseIdx, dUniqueIndicesTableRange, hUniqueIndicesTableRange);
+    return std::make_tuple(uniqueKeys, inverseIdx, dUniqueIndicesTableRange, hUniqueIndicesTableRange,
+        uniqueCnts, uniqueSrcIndices);
+}
+
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_npu(
+    const at::Tensor& keys, const at::Tensor& segmentRange)
+{
+    auto result = segment_unique_op(keys, segmentRange);
+    return std::make_tuple(std::get<0>(result), std::get<1>(result), std::get<2>(result), std::get<3>(result));
+}
+
+at::Tensor segment_reduce_grad_op(const at::Tensor& grads, const at::Tensor& srcSegs,
+    const at::Tensor& uniqueSrcIndices, const at::Tensor& uniqueCnts, const at::Tensor& uniqueSegs)
+{
+    int num = uniqueSrcInidices.size(0);
+    int dim = grads.size(1);
+    at::Tensor uniqueGrads = at::empty({num, dim}, grads.options());
+    int maxCores = AclSingleton::GetInstance().GetMaxCores();
+    int segNum = uniqueSegs.size(0) - 1;
+    auto stream = c10_npu::getCurrentNPUStream().stream(true);
+
+    for (int i = 0; i < segNum; ++i) {
+        int beg = uniqueSegs[i].item().toInt();
+        int end = uniqueSegs[i + 1].item().toInt();
+        int len = end - beg;
+        int begTbl = srcSegs[i].item().toInt();
+        int endTbl = srcSegs[i].item().toInt();
+
+        if (len == 0) {
+            continue;
+        }
+
+        int elemPerThd = MAX_THREADS_PER_BLOCK;
+        int blkNum = (len * dim + elemPerThd - 1) / elemPerThd;
+        int coreNum = (blkNum < maxCore) ? blkNum : maxCore;
+        int baseBlk = blkNum / coreNum;
+        int remainBlk = blkNum % coreNum;
+        at::Tensor segGrads = grads.slice(0, begTbl, endTbl).contiguous();
+        at::Tensor segUniqueIds = uniqueSrcIndices.slice(0, beg, end).contiguos();
+        at::Tensor segUniqueCnts = uniqueCnts.slice(0, beg, end).contiguos();
+        at::Tensor segUniqueGrads = uniqueGrads.slice(0, beg, end).contiguos();
+
+        ACLRT_LAUNCH_KERNEL(reduce_grad_op)(coreNum, stream,
+            segGrads.data_ptr(),
+            segUniqueIds.data_ptr(),
+            segUniqueCnts.data_ptr(),
+            len, dim, baseBlk, remainBlk,
+            segUniqueGrads.data_ptr());
+
+        if (!uniqueGrads.is_contiguous()) {
+            // 如何内存不连续，contiguos会分配新内存
+            uniqueGrads.slice(0, beg, end).copy_(segUniqueGrads);
+        }
+    }
+
+    return unqiueGrads;
+}
+
+std::tuple<at::Tensor, at::Tensor> reduce_grads(
+    const at::Tensor& srcKeys,
+    const at::Tensor& srcGrads,
+    const at::Tensor& srcSegs
+)
+{
+    TORCH_CHECK(srcKeys.dtype() == torch::kInt64, "reduce_grads only supports int64 dtype for keys");
+
+    auto result = segment_unique_op(srcKeys, srcSegs);
+    at::Tensor uniqueKeys = std::get<0>(result);
+    at::Tensor uniqueSrcIndices = std::get<5>(result);
+    at::Tensor uniqueCnts = std::get<4>(result);
+    at::Tensor uniqueSegs = std::get<3>(result);
+
+    at::Tensor uniqueGrads = segment_reduce_grad_op(srcGrads, srcSegs, uniqueSrcIndices, uniqueCnts, uniqueSegs);
+
+    return std::make_tuple(uniqueKeys, uniqueGrads);
 }
 
 void find_pointers(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
@@ -477,5 +565,9 @@ void bind_dyn_emb_op(py::module& m)
         py::arg("table"), py::arg("n"), py::arg("keys"), py::arg("values"),
         py::arg("founds"), py::arg("scores") = py::none());
     m.def("device_timestamp", &device_timestamp, "device_timestamp");
+    m.deg("reduce_grads", &reduce_grads, "reduce grads",
+        py::arg("keys"),
+        py::arg("grads"),
+        py::arg("segments"));
 }
 }  // namespace dyn_emb
