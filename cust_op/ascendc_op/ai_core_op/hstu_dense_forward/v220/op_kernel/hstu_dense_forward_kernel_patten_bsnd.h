@@ -237,11 +237,6 @@ public:
         
         pipe->InitBuffer(scm, 1, BLOCK_N * BLOCK_M * sizeof(qType));
         
-        intriParams = {
-                1, static_cast<uint16_t>(useK), static_cast<uint16_t>(useN), 0,
-                static_cast<uint16_t>(dim * headNumK), static_cast<uint16_t>(alignOfK), 1, 0
-            };
-
         if constexpr (!isQkUseUb) {
             // Init pipe total 32K * 5 = 160K
             transUbBlockElem = vectorScoreUbBlockElem;
@@ -589,7 +584,18 @@ public:
                                           uint32_t k)
     {
         if constexpr (isFirst) {
-            DataCopy(scmQKTensor, qGt[qOffset], m * k, intriParams);
+            HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
+            int64_t dim = tilingP->dim;
+            int64_t headNum = tilingP->headNum;
+            int32_t baseM = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicM : mmStaticConfigQKFp16.basicM;
+            int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK : mmStaticConfigQKFp16.basicK;
+
+            auto alignOfM = AlignUp(m, ALIGN_16);
+            Nd2NzParams param = {
+                1, static_cast<uint16_t>(m), static_cast<uint16_t>(k), 0,
+                static_cast<uint16_t>(dim * headNum), static_cast<uint16_t>(alignOfM), 1, 0
+            };
+            DataCopy(scmQKTensor, qGt[qOffset], m * k, param);
         }
 
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
@@ -803,8 +809,6 @@ public:
     LocalTensor<qType> qkUbA;
     LocalTensor<qType> qkUbB;
     LocalTensor<qType> scmQKTensor;
-
-    Nd2NzParams intriParams;
 
     // Matmul
     using QK_MM_A_T = matmul::MatmulType<TPosition::TSCM, CubeFormat::NZ, qType, false>;
