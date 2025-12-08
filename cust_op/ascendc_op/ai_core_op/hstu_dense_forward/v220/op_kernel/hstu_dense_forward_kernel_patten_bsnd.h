@@ -594,7 +594,7 @@ public:
                 1, static_cast<uint16_t>(m), static_cast<uint16_t>(k), 0,
                 static_cast<uint16_t>(dim * headNum), static_cast<uint16_t>(alignOfM), 1, 0
             };
-            DataCopy(scmQKTensor, qGt[qOffset], m * k, param);
+            DataCopy(scmQKTensor, qGt[qOffset], param);
         }
 
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;

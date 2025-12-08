@@ -243,7 +243,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
             };
             
             // 在下三角下跳过运算
-            if constexpr (maskType == CausalMaskT::TRIL) {
+            if constexpr (maskType == CausalMaskT::MASK_TRIL) {
                 if (maskinfo.NoComputation(maskType)) {
                     break;
                 }
