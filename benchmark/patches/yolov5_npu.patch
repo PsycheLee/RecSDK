@@ -1,5 +1,5 @@
 diff --git a/detect.py b/detect.py
-index 535e196f..3a62806e 100644
+index 535e196f..a9c76fe1 100644
 --- a/detect.py
 +++ b/detect.py
 @@ -33,10 +33,16 @@ import csv
@@ -40,7 +40,7 @@ index 535e196f..3a62806e 100644
  
      # Load model
      device = select_device(device)
-+    torch.npu.select_device(device.index)
++    torch.npu.set_device(device.index)
      model = DetectMultiBackend(weights, device=device, dnn=dnn, data=data, fp16=half)
      stride, names, pt = model.stride, model.names, model.pt
      imgsz = check_img_size(imgsz, s=stride)  # check image size
