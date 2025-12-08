@@ -48,6 +48,7 @@ from dynamic_emb.distributed.embedding import DynamicEmbeddingCollectionSharder
 from dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
 from dynamic_emb.distributed.planner.planners import DynamicEmbeddingShardingPlanner
 from dynamic_emb.distributed.planner.enumerators import DynamicEmbeddingEnumerator
+from dynamic_emb.distributed.dump_load import DynamicEmbDump, DynamicEmbLoad
 
 
 # Finally, uniformly check the external interfaces.
@@ -61,4 +62,6 @@ __all__ = [
     DynamicEmbParameterConstraints,
     DynamicEmbeddingShardingPlanner,
     DynamicEmbeddingEnumerator,
+    DynamicEmbDump,
+    DynamicEmbLoad,
 ]
