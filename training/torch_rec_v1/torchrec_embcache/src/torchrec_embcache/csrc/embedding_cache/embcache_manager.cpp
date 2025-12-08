@@ -392,55 +392,6 @@ void EmbcacheManager::CreateMomentumDir(const std::string& pathPrefix,
 
 void EmbcacheManager::Save(const std::string& path, const int rank)
 {
-    auto fileSystemPtr = GetFileSystem(path);
-    Check4Write(fileSystemPtr, path, rank);
-    for (int32_t i = 0; i < embNum_; i++) {
-        std::string tableName = embConfigs_[i].tableName;
-        std::string pathPrefix = path + "/" + tableName + RANK_STR_PATH + std::to_string(rank);
-        std::string embDataFile = pathPrefix + EMBEDDING_STR_PATH + SLICE_DATA_PATH;
-        fileSystemPtr->CreateFileDir(embDataFile);
-        std::string keyDataFile = pathPrefix + KEY_STR_PATH + SLICE_DATA_PATH;
-        fileSystemPtr->CreateFileDir(keyDataFile);
-        CreateMomentumDir(pathPrefix, fileSystemPtr);
-
-        size_t count = 0;
-        std::vector<int64_t> saveKeys;
-        LOG_INFO("Start save table:{}.", tableName);
-        auto embDim = embConfigs_[i].embDim;
-        embeddingTables_[i]->ForEachKey([&](const int64_t key, const float* value) {
-            ++count;
-            // 1. write key
-            WriteData(fileSystemPtr, keyDataFile, reinterpret_cast<const char*>(&key), sizeof(int64_t));
-            if (embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled()) {
-                saveKeys.emplace_back(key);
-            }
-            // 2. write embedding
-            WriteData(fileSystemPtr, embDataFile, reinterpret_cast<const char*>(value), embDim * sizeof(float));
-            LOG_TRACE("In save, table:{}, key:{}, embedding.dim:{}.", tableName, key, embDim);
-
-            // 3. write momentum
-            if (optimNum_ > 0) {
-                std::string momentum1DataFile = pathPrefix + MOMENTUM1_STR_PATH + SLICE_DATA_PATH;
-                WriteData(fileSystemPtr, momentum1DataFile, reinterpret_cast<const char*>(value + embDim),
-                          embDim * sizeof(float));
-            }
-            if (optimNum_ > 1) {
-                std::string momentum2DataFile = pathPrefix + MOMENTUM2_STR_PATH + SLICE_DATA_PATH;
-                WriteData(fileSystemPtr, momentum2DataFile, reinterpret_cast<const char*>(value + optimNum_ * embDim),
-                          embDim * sizeof(float));
-            }
-        });
-        WriteAttributeFile(i, pathPrefix, count, fileSystemPtr);
-
-        // save feature filter related data
-        SaveFeatureAdmitAndEvictInfo(fileSystemPtr, i, pathPrefix, saveKeys);
-        LOG_INFO("In save, table:{}, save data shape: [{}, {}].", tableName, count, embDim);
-    }
-}
-
-
-void EmbcacheManager::Save(const std::string& path, const int rank)
-{
     LOG_INFO("open file once for a table");
     auto fileSystemPtr = GetFileSystem(path);
     Check4Write(fileSystemPtr, path, rank);
@@ -502,7 +453,6 @@ void EmbcacheManager::Save(const std::string& path, const int rank)
         LOG_INFO("In save, table:{}, save data shape: [{}, {}].", tableName, count, embDim);
     }
 }
-
 
 void EmbcacheManager::Check4Write(const std::shared_ptr<FileSystem>& fileSystemPtr, const std::string& filePath,
                                   int rank)
