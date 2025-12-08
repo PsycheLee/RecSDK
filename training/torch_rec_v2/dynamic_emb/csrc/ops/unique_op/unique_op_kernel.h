@@ -92,7 +92,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void HashUniqu
     const int64_t hashTableCapacity,   // 哈希表容量
     const KeyType emptyKey,            // 哈希表空key标记
     int32_t coreNum,
-    __gm__ int32_t* uniqueKeyToIdx)
+    __gm__ int32_t* uniqueSrcIndices)
 {
     int32_t coreId = AscendC::Simt::GetBlockIdx();
     int32_t tid = AscendC::Simt::GetThreadIdx<0>();
@@ -137,7 +137,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void HashUniqu
                     int64_t oldCount = AscendC::Simt::AtomicAdd<int64_t>(globalCounterGm, 1LL);
                     uniqueIdx = oldCount;
                     uniqueKeyGm[uniqueIdx] = targetKey;
-                    uniqueKeyToIdx[uniqueIdx] = idx;
+                    uniqueSrcIndices[uniqueIdx] = idx;
                     countGm[uniqueIdx] = 1LL;
                     AscendC::Simt::ThreadFence();
                     slotUniqueIdx = uniqueIdx;
