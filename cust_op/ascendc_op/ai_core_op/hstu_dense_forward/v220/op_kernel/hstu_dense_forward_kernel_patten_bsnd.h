@@ -666,8 +666,11 @@ public:
         dstCopyParams.dstStride = (xDim2 * vDim - vDim) * sizeof(qType) / DATA_ALIGN_BYTES;
 
         int64_t copyLenEachLoopAlignHeadDim = transUbBlockElem / vDim * vDim;
-
-        AscendC::SetAtomicNone();
+        
+        if constexpr (maskType == CausalMaskT::MASK_TRIL) {
+            AscendC::SetAtomicNone();
+        }
+        
         while (remain > 0) {
             int64_t thisLen = copyLenEachLoopAlignHeadDim;
             if (remain < thisLen) {
@@ -697,11 +700,15 @@ public:
             dstCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
             int64_t thisLineOffset = (total - remain) / vDim;
             int64_t outOffset = outStartOffset + thisLineOffset * xDim2 * vDim;
-            AscendC::SetAtomicAdd<qType>();
-            AscendC::SetAtomicType<qType>();
-            DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
-            AscendC::SetAtomicNone();
-
+            if constexpr (maskType == CausalMaskT::MASK_TRIL) {
+                AscendC::SetAtomicAdd<qType>();
+                AscendC::SetAtomicType<qType>();
+                DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
+                AscendC::SetAtomicNone();
+            }
+            else {
+                DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
+            }
             queOut.FreeTensor(newOutLt);
             remain = remain - thisLen;
         }

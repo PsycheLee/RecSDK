@@ -154,9 +154,16 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeQkMatmul(
     uint32_t taskId)
-{
-    this->DoQkMatmulImpl(computeTaskInfo[taskId].iOffset, computeTaskInfo[taskId].kOffset, taskId,
+{   
+    if(computeTaskInfo[taskId].needClear) {
+        this->template DoQkMatmulImpl<true>(computeTaskInfo[taskId].iOffset, computeTaskInfo[taskId].kOffset, taskId,
                          computeTaskInfo[taskId].computeASeqLen, computeTaskInfo[taskId].computeBSeqLen, this->headDim);
+    }
+    else {
+        this->template DoQkMatmulImpl<false>(computeTaskInfo[taskId].iOffset, computeTaskInfo[taskId].kOffset, taskId,
+                         computeTaskInfo[taskId].computeASeqLen, computeTaskInfo[taskId].computeBSeqLen, this->headDim);
+
+    }
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
@@ -207,26 +214,29 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
         int64_t maskOffset2 = deltaQK % this -> blockHeight - this -> blockHeight;
         auto limit = (blkId == this->eBlkId) ? this->ekSeqBlkId : kSeqNum;
         for (; kSeqId < limit; kSeqId++) {
-            auto taskinfo = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
-            BlockMaskParams maskinfo = {
-                taskinfo.qSeqId,
-                kSeqId,
-                taskinfo.actualSeqLen,
-                taskinfo.actualSeqLenK,
-                this->blockHeight,
-                taskinfo.numContext,
-                taskinfo.numTarget,
-                this->targetGroupSize,
-                taskinfo.scale,
-                maskOffset1,
-                maskOffset2,
-                nblk,
-                isDeltaQK
-            };
-            // 在下三角下跳过运算
-            if (maskinfo.NoComputation(maskType)) {
-                break;
+            if constexpr (maskType == CausalMaskT::TRIL) {
+                auto taskinfo = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
+                BlockMaskParams maskinfo = {
+                    taskinfo.qSeqId,
+                    kSeqId,
+                    taskinfo.actualSeqLen,
+                    taskinfo.actualSeqLenK,
+                    this->blockHeight,
+                    taskinfo.numContext,
+                    taskinfo.numTarget,
+                    this->targetGroupSize,
+                    taskinfo.scale,
+                    maskOffset1,
+                    maskOffset2,
+                    nblk,
+                    isDeltaQK
+                };
+                // 在下三角下跳过运算
+                if (maskinfo.NoComputation(maskType)) {
+                    break;
+                }
             }
+            
             currentTaskId = taskId % COMPUTE_PIPE_NUM;
             preTaskId = (taskId + COMPUTE_PIPE_NUM - 1) % COMPUTE_PIPE_NUM;
             prePreTaskId = (taskId + COMPUTE_PIPE_NUM - 2) % COMPUTE_PIPE_NUM;
