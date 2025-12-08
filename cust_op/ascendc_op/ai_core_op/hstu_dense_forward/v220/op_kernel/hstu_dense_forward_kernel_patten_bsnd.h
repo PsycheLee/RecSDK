@@ -234,7 +234,15 @@ public:
         svResultGt.SetGlobalBuffer(
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
             oneBlockMidTransElem);
-
+        sync_gm.SetGlobalBuffer(
+            reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem);
+        
+        AscendC::SyncAll<false>();
+        auto zeroBuff = tmpBuff.AllocTensor<int32_t>();
+        Duplicate<half>(zeroBuff, 0, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
+        DataCopy(sync_gm, zeroBuff, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
+        AscendC::SyncAll<false>();
+        
         if constexpr (!isQkUseUb) {
             // Init pipe total 32K * 5 = 160K
             transUbBlockElem = vectorScoreUbBlockElem;
@@ -784,6 +792,7 @@ public:
     GlobalTensor<qType> attnBiasGt;
     GlobalTensor<qType> attnMaskGt;
     GlobalTensor<float> svResultGt;
+    GlobalTensor<int32_t> sync_gm;
 
     LocalTensor<qType> qkUbA;
     LocalTensor<qType> qkUbB;
