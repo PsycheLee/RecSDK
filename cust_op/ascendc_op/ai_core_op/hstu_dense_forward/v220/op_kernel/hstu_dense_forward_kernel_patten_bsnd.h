@@ -234,6 +234,13 @@ public:
         svResultGt.SetGlobalBuffer(
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
             oneBlockMidTransElem);
+        
+        pipe->InitBuffer(scm, 1, BLOCK_N * BLOCK_M * sizeof(qType));
+        
+        intriParams = {
+                1, static_cast<uint16_t>(useK), static_cast<uint16_t>(useN), 0,
+                static_cast<uint16_t>(dim * headNumK), static_cast<uint16_t>(alignOfK), 1, 0
+            };
 
         if constexpr (!isQkUseUb) {
             // Init pipe total 32K * 5 = 160K
@@ -253,6 +260,8 @@ public:
             pipe->InitBuffer(qkQueInA, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
             pipe->InitBuffer(qkQueInB, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
         }
+
+        
     }
 
     __aicore__ inline void CastQtype2Float(LocalTensor<float> distTensor, LocalTensor<qType> srcTensor,
@@ -579,10 +588,14 @@ public:
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k)
     {
+        if constexpr (isFirst) {
+            DataCopy(scmTensor, qGt[qOffset], m * k);
+        }
+
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outOffset = midResultIdx * blockHeight * blockHeight;
 
-        qkMatmul.SetTensorA(qGt[qOffset]);
+        qkMatmul.SetTensorA(scmTensor);
         qkMatmul.SetTensorB(kGt[kOffset], true);
         qkMatmul.SetTail(m, n, k);
         qkMatmul.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
@@ -607,6 +620,10 @@ public:
     __aicore__ inline void DoSvMatmulImpl(int64_t vOffset, uint32_t taskId, uint32_t transTaskId, int isAtomicAdd,
                                           uint32_t m, uint32_t n, uint32_t k)
     {
+        if constexpr (isFirst) {
+            DataCopy(scmTensor, qGt[qOffset], m * k);
+        }
+
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
         int64_t outOffset = outMidIndex * blockHeight * MAX_BLOCK_DIM;
@@ -775,6 +792,7 @@ public:
     TQue<TPosition::VECOUT, USE_QUEUE_NUM> queOut;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInA;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInB;
+    TSCM<GM, 1> scm;
 
     // Gt
     GlobalTensor<qType> qGt;
@@ -788,9 +806,13 @@ public:
 
     LocalTensor<qType> qkUbA;
     LocalTensor<qType> qkUbB;
+    LocalTensor<qType> scmQKTensor;
+    LocalTensor<qType> scmSVTensor;
+
+    Nd2NzParams intriParams{1, BLOCK_N, BLOCK_M, 0, 32, 32, 1, 0};
 
     // Matmul
-    using QK_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
+    using QK_MM_A_T = matmul::MatmulType<TPosition::TSCM, CubeFormat::ND, qType, false>;
     using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
     using QK_MM_C_T = matmul::MatmulType<qkMMCPos, CubeFormat::ND, qType, false>;
     using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;

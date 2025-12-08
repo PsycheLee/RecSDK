@@ -106,6 +106,8 @@ public:
 
     __aicore__ inline void TransResult(uint32_t transtaskId);
 
+    __aicore__ inline void TailPostProcess();
+
     uint32_t sBlkId{0};
     uint32_t eBlkId{0};
     uint32_t skSeqBlkId{0};
@@ -190,12 +192,22 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::TailPostProcess()
+{
+    this->FreeQkUbTensor();
+    this->scm.FreeTensor<qType>(this->scmQKTensor);
+    this->scm.FreeTensor<qType>(this->scmSVTensor);
+}
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeAllBlock()
 {
+    this->scmQKTensor = scm.AllocTensor<qType>();
+    this->scmSVTensor = scm.AllocTensor<qType>();
     GetTaskInfo(this->sBlkId);
 
     uint32_t transtaskId = 0;
     uint32_t taskId = 0;
+
     uint32_t currentTaskId = 0;
     uint32_t preTaskId = 0;
     uint32_t prePreTaskId = 0;
@@ -299,7 +311,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     }
 
     if (taskId == 0) {
-        this->FreeQkUbTensor();
+        TailPostProcess();
         return;
     }
 
@@ -311,7 +323,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
         this->WaitSvMatmul();
 
         this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
-        this->FreeQkUbTensor();
+        TailPostProcess();
         return;
     }
 
@@ -325,7 +337,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
         this->ComputeSvMatmul(currentTaskId);
         this->WaitSvMatmul();
         this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
-        this->FreeQkUbTensor();
+        TailPostProcess();
         return;
     }
 
@@ -340,7 +352,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 
     this->TransResult((transtaskId - 2) % TRANS_PIPE_NUM);
     this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
-    this->FreeQkUbTensor();
+    TailPostProcess();
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
