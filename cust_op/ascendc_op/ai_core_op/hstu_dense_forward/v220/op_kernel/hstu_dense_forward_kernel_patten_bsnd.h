@@ -589,7 +589,7 @@ public:
                                           uint32_t k)
     {
         if constexpr (isFirst) {
-            DataCopy(scmTensor, qGt[qOffset], m * k);
+            DataCopy(scmTensor, qGt[qOffset], m * k, intriParams);
         }
 
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
@@ -809,10 +809,10 @@ public:
     LocalTensor<qType> scmQKTensor;
     LocalTensor<qType> scmSVTensor;
 
-    Nd2NzParams intriParams{1, BLOCK_N, BLOCK_M, 0, 32, 32, 1, 0};
+    Nd2NzParams intriParams;
 
     // Matmul
-    using QK_MM_A_T = matmul::MatmulType<TPosition::TSCM, CubeFormat::ND, qType, false>;
+    using QK_MM_A_T = matmul::MatmulType<TPosition::TSCM, CubeFormat::NZ, qType, false>;
     using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
     using QK_MM_C_T = matmul::MatmulType<qkMMCPos, CubeFormat::ND, qType, false>;
     using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
