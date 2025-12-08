@@ -36,7 +36,7 @@ def reduce_grads(keys, grads):
 
     return exp_keys, exp_grads
 
-def test_reduce_grads_case1(length, seg):
+def test_reduce_grads_case1():
     torch.npu.set_device(0)
 
     k2v = {1:[1.0, 1.1, 1.2], 2:[2.0, 2.2, 2.3], 3:[3.3, 3.4, 3.5]}
