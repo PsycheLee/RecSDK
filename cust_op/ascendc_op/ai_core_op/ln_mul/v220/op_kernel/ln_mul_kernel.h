@@ -273,7 +273,6 @@ private:
         AscendC::Add(outputLocal, outputLocal, tmpLocal, rowCount * rLengthWithPadding);
         // 计算layernorm * U
         AscendC::Mul(outputLocal, outputLocal, inputULocal, rowCount * rLengthWithPadding);
-        AscendC::PipeBarrier<PIPE_V>();
 
         outQueue.EnQue<float>(outputLocal);
 
