@@ -195,12 +195,12 @@ template <typename qType, typename oType, bool enableBias, bool isQkUseUb, Causa
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::TailPostProcess()
 {
     this->FreeQkUbTensor();
-    this->scm.FreeTensor<qType>(this->scmQKTensor);
+    this->scm.template FreeTensor<qType>(this->scmQKTensor);
 }
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeAllBlock()
 {
-    this->scmQKTensor = this->scm.AllocTensor<qType>();
+    this->scmQKTensor = this->scm.template AllocTensor<qType>();
     GetTaskInfo(this->sBlkId);
 
     uint32_t transtaskId = 0;

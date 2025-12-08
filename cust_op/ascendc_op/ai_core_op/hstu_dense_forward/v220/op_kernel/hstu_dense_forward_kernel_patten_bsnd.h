@@ -584,8 +584,8 @@ public:
                                           uint32_t k)
     {
         if constexpr (isFirst) {
-            int64_t dim = xdim3;
-            int64_t headNum = xdim2;
+            int64_t dim = xDim3;
+            int64_t headNum = xDim2;
             int32_t baseM = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicM : mmStaticConfigQKFp16.basicM;
             int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK : mmStaticConfigQKFp16.basicK;
 

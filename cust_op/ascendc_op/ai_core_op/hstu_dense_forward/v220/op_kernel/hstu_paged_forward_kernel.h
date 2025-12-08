@@ -288,7 +288,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeAllBlock()
 {
-    this->scmQKTensor = this->scm.AllocTensor<qType>();
+    this->scmQKTensor = this->scm.template AllocTensor<qType>();
     GetTaskInfo(this->sBlkId);
 
     uint32_t taskId = 0;
@@ -393,7 +393,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     uint32_t taskId, uint32_t currentTaskId, uint32_t preTaskId, uint32_t transtaskId)
 {
     if (taskId == 0) {
-        this->scm.FreeTensor<qType>(this->scmQKTensor);
+        this->needClearascm.template FreeTensor<qType>(this->scmQKTensor);
         return;
     }
 
@@ -405,7 +405,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
         this->WaitSvMatmul();
 
         this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
-        this->scm.FreeTensor<qType>(this->scmQKTensor);
+        this->needClearascm.template FreeTensor<qType>(this->scmQKTensor);
         return;
     }
 
@@ -419,8 +419,8 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
         this->ComputeSvMatmul(currentTaskId);
         this->WaitSvMatmul();
         this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
-        this->scm.FreeTensor<qType>(this->scmQKTensor);
-        this->scm.FreeTensor<qType>(this->scmSVTensor);
+        this->needClearascm.template FreeTensor<qType>(this->scmQKTensor);
+        this->needClearascm.template FreeTensor<qType>(this->scmSVTensor);
         return;
     }
 
@@ -435,7 +435,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
 
     this->TransResult((transtaskId - 2) % TRANS_PIPE_NUM);
     this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
-    this->scm.FreeTensor<qType>(this->scmQKTensor);
+    this->needClearascm.template FreeTensor<qType>(this->scmQKTensor);
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
