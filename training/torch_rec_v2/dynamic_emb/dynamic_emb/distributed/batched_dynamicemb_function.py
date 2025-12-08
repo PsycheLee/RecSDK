@@ -23,7 +23,7 @@ from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import BaseDyn
 from dynamic_emb.distributed.key_value_table import (
     KeyValueTableFunction,
 )
-from dynamic_emb import (
+from dynamic_emb_extensions import (
     UniqueOp,
     get_table_range,
     segmented_unique,

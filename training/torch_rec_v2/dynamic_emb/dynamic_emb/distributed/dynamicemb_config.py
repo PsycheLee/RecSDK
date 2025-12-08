@@ -22,7 +22,7 @@ from typing import Optional, Dict
 
 import torch
 
-from dynamic_emb import (
+from dynamic_emb_extensions import (
     InitializerArgs,
     OptimizerType,
     EvictStrategy,

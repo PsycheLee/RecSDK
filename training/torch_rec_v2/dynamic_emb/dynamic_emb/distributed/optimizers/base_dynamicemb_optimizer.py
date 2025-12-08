@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Tuple, Optional
 
 import torch
-from dynamic_emb import (
+from dynamic_emb_extensions import (
     OptimizerType,
     DynamicEmbTable,
 )
