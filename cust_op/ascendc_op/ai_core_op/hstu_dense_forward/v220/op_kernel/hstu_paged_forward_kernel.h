@@ -420,7 +420,6 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
         this->WaitSvMatmul();
         this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
         this->scm.template FreeTensor<qType>(this->scmQKTensor);
-        this->scm.template FreeTensor<qType>(this->scmSVTensor);
         return;
     }
 
