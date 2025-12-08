@@ -438,6 +438,72 @@ void EmbcacheManager::Save(const std::string& path, const int rank)
     }
 }
 
+
+void EmbcacheManager::Save(const std::string& path, const int rank)
+{
+    LOG_INFO("open file once for a table");
+    auto fileSystemPtr = GetFileSystem(path);
+    Check4Write(fileSystemPtr, path, rank);
+    for (int32_t i = 0; i < embNum_; i++) {
+        std::string tableName = embConfigs_[i].tableName;
+        std::string pathPrefix = path + "/" + tableName + RANK_STR_PATH + std::to_string(rank);
+        std::string embDataFile = pathPrefix + EMBEDDING_STR_PATH + SLICE_DATA_PATH;
+        fileSystemPtr->CreateFileDir(embDataFile);
+        std::string keyDataFile = pathPrefix + KEY_STR_PATH + SLICE_DATA_PATH;
+        fileSystemPtr->CreateFileDir(keyDataFile);
+        CreateMomentumDir(pathPrefix, fileSystemPtr);
+
+        auto keyFd = open(keyDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+        auto embFd = open(embDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+        if (embFd == -1) {
+            throw std::runtime_error("Failed to open embedding file.");
+        }
+        auto m1Fd = open(momentum1DataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+        if (m1Fd == -1) {
+            throw std::runtime_error("Failed to open momentum1 file.");
+        }
+        auto m2Fd = open(momentum2DataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+        if (m2Fd == -1) {
+            throw std::runtime_error("Failed to open momentum2 file.");
+        }
+
+        size_t count = 0;
+        std::vector<int64_t> saveKeys;
+        LOG_INFO("Start save table:{}.", tableName);
+        auto embDim = embConfigs_[i].embDim;
+        embeddingTables_[i]->ForEachKey([&](const int64_t key, const float* value) {
+            ++count;
+            // 1. write key
+            WriteData(fileSystemPtr, keyDataFile, reinterpret_cast<const char*>(&key), sizeof(int64_t), keyFd);
+            ssize_t ret = write(keyFd, )
+            if (embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled()) {
+                saveKeys.emplace_back(key);
+            }
+            // 2. write embedding
+            WriteData(fileSystemPtr, embDataFile, reinterpret_cast<const char*>(value), embDim * sizeof(float), embFd);
+            LOG_TRACE("In save, table:{}, key:{}, embedding.dim:{}.", tableName, key, embDim);
+
+            // 3. write momentum
+            if (optimNum_ > 0) {
+                std::string momentum1DataFile = pathPrefix + MOMENTUM1_STR_PATH + SLICE_DATA_PATH;
+                WriteData(fileSystemPtr, momentum1DataFile, reinterpret_cast<const char*>(value + embDim),
+                          embDim * sizeof(float), m1Fd);
+            }
+            if (optimNum_ > 1) {
+                std::string momentum2DataFile = pathPrefix + MOMENTUM2_STR_PATH + SLICE_DATA_PATH;
+                WriteData(fileSystemPtr, momentum2DataFile, reinterpret_cast<const char*>(value + optimNum_ * embDim),
+                          embDim * sizeof(float), m2Fd);
+            }
+        });
+        WriteAttributeFile(i, pathPrefix, count, fileSystemPtr);
+
+        // save feature filter related data
+        SaveFeatureAdmitAndEvictInfo(fileSystemPtr, i, pathPrefix, saveKeys);
+        LOG_INFO("In save, table:{}, save data shape: [{}, {}].", tableName, count, embDim);
+    }
+}
+
+
 void EmbcacheManager::Check4Write(const std::shared_ptr<FileSystem>& fileSystemPtr, const std::string& filePath,
                                   int rank)
 {
@@ -469,6 +535,21 @@ void EmbcacheManager::WriteData(const std::shared_ptr<FileSystem>& fileSystemPtr
         throw std::runtime_error(errMsg);
     }
 }
+
+void EmbcacheManager::WriteData(const std::shared_ptr<FileSystem>& fileSystemPtr, const std::string& filePath,
+                                const char* dataAddr, size_t dataSize, int fd)
+{
+    auto writeBytes = fileSystemPtr->Write(filePath, dataAddr, dataSize, fd);
+    if (writeBytes != static_cast<ssize_t>(dataSize)) {
+        auto errMsg = Logger::Format(
+            "Write data to file error, expect write bytes:{}, actual write bytes:{}, file:{}."
+            " Please check whether the available disk space is sufficient.",
+            dataSize, writeBytes, filePath);
+        LOG_ERROR(errMsg);
+        throw std::runtime_error(errMsg);
+    }
+}
+
 
 void EmbcacheManager::WriteAttributeFile(int32_t tableIndex, const std::string& pathPrefix, size_t count,
                                          const std::shared_ptr<FileSystem>& fileSystemPtr)
