@@ -505,7 +505,6 @@ void EmbcacheManager::WriteData(const std::shared_ptr<FileSystem>& fileSystemPtr
     }
 }
 
-
 void EmbcacheManager::WriteAttributeFile(int32_t tableIndex, const std::string& pathPrefix, size_t count,
                                          const std::shared_ptr<FileSystem>& fileSystemPtr)
 {
