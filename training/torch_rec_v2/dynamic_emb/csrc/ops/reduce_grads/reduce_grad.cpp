@@ -24,18 +24,18 @@ extern "C" __global__ __aicore__ void reduce_grad_op(
     GM_ADDR uniqueGrads)
 {
     int blockId = AscendC::GetBlockIdx();
-    int blockCnt = (blockId < remaindBlk) ? (baseBlk + 1) : baseBlk;
-    int blockStart = blockId * baseBlk + ((blockId < remaindBlk) ? blockId : remaindBlk);
+    int blockCnt = (blockId < remainBlk) ? (baseBlk + 1) : baseBlk;
+    int blockStart = blockId * baseBlk + ((blockId < remainBlk) ? blockId : remainBlk);
 
     __gm__ const float* pGrads = reinterpret_cast<__gm__ const float*>(srcGrads);
-    __gm__ const int32_t* pUniqueSrcIndices = reinterpret_cast<__gm__ int32_t*>(uniqueSrcIndices);
-    __gm__ const int64_t* pUniqueCnts = reinterpret_cast<__gm__ int64_t*>(uniqueCnts);
+    __gm__ const int32_t* pUniqueSrcIndices = reinterpret_cast<__gm__ const int32_t*>(uniqueSrcIndices);
+    __gm__ const int64_t* pUniqueCnts = reinterpret_cast<__gm__ const int64_t*>(uniqueCnts);
     __gm__ float* pUniqueGrads = reinterpret_cast<__gm__ float*>(uniqueGrads);
 
-    Simt::VF_CALL<DynamicEmbeddingReduceGradOPSimt::ReduceGradCompute>(
-        Simt::Dim3{DynamicEmbeddingHashUniqueOPSimt::MAX_THREADS_PER_BLOCK, 1, 1},
+    AscendC::Simt::VF_CALL<DynamicEmbeddingReduceGradOPSimt::ReduceGradCompute>(
+        AscendC::Simt::Dim3{DynamicEmbeddingReduceGradOPSimt::MAX_THREADS_PER_BLOCK, 1, 1},
         pGrads, pUniqueSrcIndices, pUniqueCnts,
         len, dim, blockStart, blockCnt, pUniqueGrads);
 
-    SyncAll();
+    AscendC::SyncAll();
 }

@@ -306,17 +306,17 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tenso
 std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_npu(
     const at::Tensor& keys, const at::Tensor& segmentRange)
 {
-    auto result = segment_unique_op(keys, segmentRange);
+    auto result = segmented_unique_op(keys, segmentRange);
     return std::make_tuple(std::get<0>(result), std::get<1>(result), std::get<2>(result), std::get<3>(result));
 }
 
 at::Tensor segment_reduce_grad_op(const at::Tensor& grads, const at::Tensor& srcSegs,
     const at::Tensor& uniqueSrcIndices, const at::Tensor& uniqueCnts, const at::Tensor& uniqueSegs)
 {
-    int num = uniqueSrcInidices.size(0);
+    int num = uniqueSrcIndices.size(0);
     int dim = grads.size(1);
     at::Tensor uniqueGrads = at::empty({num, dim}, grads.options());
-    int maxCores = AclSingleton::GetInstance().GetMaxCores();
+    int maxCore = AclSingleton::GetInstance().GetMaxCores();
     int segNum = uniqueSegs.size(0) - 1;
     auto stream = c10_npu::getCurrentNPUStream().stream(true);
 
@@ -325,7 +325,7 @@ at::Tensor segment_reduce_grad_op(const at::Tensor& grads, const at::Tensor& src
         int end = uniqueSegs[i + 1].item().toInt();
         int len = end - beg;
         int begTbl = srcSegs[i].item().toInt();
-        int endTbl = srcSegs[i].item().toInt();
+        int endTbl = srcSegs[i + 1].item().toInt();
 
         if (len == 0) {
             continue;
@@ -337,9 +337,9 @@ at::Tensor segment_reduce_grad_op(const at::Tensor& grads, const at::Tensor& src
         int baseBlk = blkNum / coreNum;
         int remainBlk = blkNum % coreNum;
         at::Tensor segGrads = grads.slice(0, begTbl, endTbl).contiguous();
-        at::Tensor segUniqueIds = uniqueSrcIndices.slice(0, beg, end).contiguos();
-        at::Tensor segUniqueCnts = uniqueCnts.slice(0, beg, end).contiguos();
-        at::Tensor segUniqueGrads = uniqueGrads.slice(0, beg, end).contiguos();
+        at::Tensor segUniqueIds = uniqueSrcIndices.slice(0, beg, end).contiguous();
+        at::Tensor segUniqueCnts = uniqueCnts.slice(0, beg, end).contiguous();
+        at::Tensor segUniqueGrads = uniqueGrads.slice(0, beg, end).contiguous();
 
         ACLRT_LAUNCH_KERNEL(reduce_grad_op)(coreNum, stream,
             segGrads.data_ptr(),
@@ -349,23 +349,22 @@ at::Tensor segment_reduce_grad_op(const at::Tensor& grads, const at::Tensor& src
             segUniqueGrads.data_ptr());
 
         if (!uniqueGrads.is_contiguous()) {
-            // 如何内存不连续，contiguos会分配新内存
+            // 如何内存不连续，contiguous会分配新内存
             uniqueGrads.slice(0, beg, end).copy_(segUniqueGrads);
         }
     }
 
-    return unqiueGrads;
+    return uniqueGrads;
 }
 
 std::tuple<at::Tensor, at::Tensor> reduce_grads(
     const at::Tensor& srcKeys,
     const at::Tensor& srcGrads,
-    const at::Tensor& srcSegs
-)
+    const at::Tensor& srcSegs)
 {
     TORCH_CHECK(srcKeys.dtype() == torch::kInt64, "reduce_grads only supports int64 dtype for keys");
 
-    auto result = segment_unique_op(srcKeys, srcSegs);
+    auto result = segmented_unique_op(srcKeys, srcSegs);
     at::Tensor uniqueKeys = std::get<0>(result);
     at::Tensor uniqueSrcIndices = std::get<5>(result);
     at::Tensor uniqueCnts = std::get<4>(result);

@@ -35,14 +35,14 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void ReduceGra
     int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
 
     #pragma unroll
-    for (int i = 0; i < blockCnt, ++i) {
+    for (int i = 0; i < blockCnt; ++i) {
         int index = (blockStart + i) * MAX_THREADS_PER_BLOCK + threadIdx;
         int keyIdx = index / gradDim;
         if (keyIdx >= len) {
             continue;
         }
 
-        int dimIdx = index % / gradDim;
+        int dimIdx = index % gradDim;
         int dstIdx = keyIdx * gradDim + dimIdx;
         int srcIdx = uniqueSrcIndices[keyIdx] * gradDim + dimIdx;
         uniqueGrads[dstIdx] = srcGrads[srcIdx] * uniqueCnts[keyIdx];

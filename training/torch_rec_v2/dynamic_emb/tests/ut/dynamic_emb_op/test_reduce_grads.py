@@ -40,7 +40,6 @@ def test_reduce_grads_case1(length, seg):
     torch.npu.set_device(0)
 
     k2v = {1:[1.0, 1.1, 1.2], 2:[2.0, 2.2, 2.3], 3:[3.3, 3.4, 3.5]}
-    valid_keys = [1, 2, 3]
 
     ks = [1, 2, 2, 3, 3, 3]
     vs = [k2v[i] for i in ks]
@@ -88,7 +87,7 @@ def test_reduce_grads_case1(length, seg):
         logging.debug(f'ret grads:\n{sorted_grad}')
 
         assert torch.equal(sorted_key, exp_keys)
-        assert torch.allclose(sorted_grads, exp_grads)
+        assert torch.allclose(sorted_grad, exp_grads)
 
 # 随机值
 @pytest.mark.paramtrize('length', [10, 100, 1000])
@@ -150,4 +149,4 @@ def test_reduce_grads_case2(length, seg):
         logging.debug(f'ret grads:\n{sorted_grad}')
 
         assert torch.equal(sorted_key, exp_keys)
-        assert torch.allclose(sorted_grads, exp_grads)
+        assert torch.allclose(sorted_grad, exp_grads)
