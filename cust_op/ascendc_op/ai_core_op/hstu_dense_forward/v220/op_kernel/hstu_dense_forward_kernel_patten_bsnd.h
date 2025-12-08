@@ -575,6 +575,7 @@ public:
         tmpBuff.FreeTensor(tmpLt);
     }
 
+    template <bool isFrist>
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k)
     {
