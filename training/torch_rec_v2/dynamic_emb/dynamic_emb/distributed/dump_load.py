@@ -281,23 +281,3 @@ def DynamicEmbLoad(
         torch_npu.npu.synchronize()
 
     return
-
-
-
-    
-
-    
-
-    
-    
-
-
-
-
-
-
-
-
-
-
-
