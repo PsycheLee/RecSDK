@@ -579,14 +579,13 @@ public:
         tmpBuff.FreeTensor(tmpLt);
     }
 
-    template <bool isFrist>
+    template <bool isFirst>
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k)
     {
         if constexpr (isFirst) {
-            HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
-            int64_t dim = tilingP->dim;
-            int64_t headNum = tilingP->headNum;
+            int64_t dim = xdim3;
+            int64_t headNum = xdim2;
             int32_t baseM = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicM : mmStaticConfigQKFp16.basicM;
             int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK : mmStaticConfigQKFp16.basicK;
 
