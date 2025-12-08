@@ -31,10 +31,12 @@ from dynamic_emb_extensions import (
     unique_op,
     get_table_range_op,
     segmented_unique_op,
-    get_new_length_and_offsets_op
+    get_new_length_and_offsets_op,
+    find_pointers,
+    load_from_pointer,
+    gather_embedding,
 )
 
-from torch.ops import mxrec
 from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbInitializerMode,
     DynamicEmbInitializerArgs,
@@ -50,13 +52,6 @@ from dynamic_emb.distributed.planner.enumerators import DynamicEmbeddingEnumerat
 
 # Finally, uniformly check the external interfaces.
 __all__ = [
-    InitializerArgs,
-    DynamicEmbTable,
-    DynamicEmbDataType,
-    EvictStrategy,
-    SafeCheckMode,
-    OptimizerType,
-    mxrec.device_timestamp,
     DynamicEmbInitializerMode,
     DynamicEmbInitializerArgs,
     DynamicEmbCheckMode,
