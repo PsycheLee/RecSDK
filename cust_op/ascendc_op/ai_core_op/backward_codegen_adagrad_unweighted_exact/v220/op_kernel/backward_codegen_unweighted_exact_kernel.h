@@ -141,6 +141,7 @@ public:
         outDim0 = tilingData.outDim0;
         maxD = tilingData.maxD;
         enableHash = tilingData.enableHash;
+        momentumDim0 = tilingData.momentumDim0; // 添加对momentumDim0的支持
     }
 
     __aicore__ inline void InitDataType()
@@ -176,10 +177,10 @@ public:
         // tensor
         gradOutputGT.SetGlobalBuffer((__gm__ float*)gradOutput, gradOutputDim0 * gradOutputDim1);
         devWeightsGT.SetGlobalBuffer((__gm__ float*)devWeights, devWeightsDim0);
-        momentum1DevGT.SetGlobalBuffer((__gm__ float*)momentum1Dev, outDim0);
+        momentum1DevGT.SetGlobalBuffer((__gm__ float*)momentum1Dev, momentumDim0); // 使用momentumDim0而不是outDim0
 
         outGT.SetGlobalBuffer((__gm__ float*)out, outDim0);  // InitGlobalMemory
-        momentum1DevOutGT.SetGlobalBuffer((__gm__ float*)momentum1DevOut, outDim0);
+        momentum1DevOutGT.SetGlobalBuffer((__gm__ float*)momentum1DevOut, momentumDim0); // 使用momentumDim0而不是outDim0
         weightsDevOutGT.SetGlobalBuffer((__gm__ float*)weightsDevOut, outDim0);
         hashSizeCumsumGT.SetGlobalBuffer((__gm__ int64_t*)hashSizeCumsum, weightsOffsetsDim0 + 1);
 
@@ -460,6 +461,7 @@ public:
     int64_t offsetsDim0;
     int64_t outDim0;
     int64_t totalHashSize;
+    int64_t momentumDim0; // 添加momentumDim0字段
 
     // DataType
     int64_t bytesOfDataType;

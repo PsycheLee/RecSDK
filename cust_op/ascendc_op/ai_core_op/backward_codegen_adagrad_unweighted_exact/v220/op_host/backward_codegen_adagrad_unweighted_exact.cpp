@@ -49,6 +49,7 @@ constexpr int D_OFFSETS_INDEX = 6;
 constexpr int INDICES_INDEX = 8;
 constexpr int OFFSETS_INDEX = 9;
 constexpr int LXU_CACHE_LOCATIONS_INDEX = 10;
+constexpr int MOMENTUM1_DEV_INDEX = 11; // momentum1_dev的索引
 constexpr int HASH_INDICES_INDEX = 19;
 constexpr int UNIQUE_ID_INDEX = 20;
 constexpr int UNIQUE_HASH_SIZE_INDEX = 21;
@@ -200,6 +201,19 @@ static ge::graphStatus ShapeTilingFunc(gert::TilingContext* context,
 
     int optimType = *context->GetAttrs()->GetInt(OPTIM_TYPE_INDEX);
     auto uniqueId = context->GetOptionalInputTensor(UNIQUE_ID_INDEX);
+
+    // 添加对rowwise adagrad的支持，设置momentumDim0
+    if (optimType == ROWWISE_ADAGRAD_OPT) {
+        // 对于rowwise adagrad，从momentum1_dev获取正确的维度
+        OPS_LOG_E_IF_NULL("momentum1DevIndexShape", context->GetInputShape(MOMENTUM1_DEV_INDEX), return ge::GRAPH_FAILED);
+        int64_t momentumDim0 = context->GetInputShape(MOMENTUM1_DEV_INDEX)->GetStorageShape().GetDim(0);
+        tilingData.set_momentumDim0(momentumDim0);
+        HOST_LOG_INFO("Rowwise Adagrad momentumDim0: %ld", momentumDim0);
+    } else {
+        // 对于其他优化器类型，保持原有逻辑
+        tilingData.set_momentumDim0(outDim0);
+        HOST_LOG_INFO("Standard optimizer momentumDim0: %ld", outDim0);
+    }
 
     tilingData.set_gradOutputDim0(gradOutputDim0);
     tilingData.set_gradOutputDim1(gradOutputDim1);

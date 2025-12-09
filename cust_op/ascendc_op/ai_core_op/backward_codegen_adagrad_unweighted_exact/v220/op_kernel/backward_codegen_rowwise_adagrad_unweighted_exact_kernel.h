@@ -104,6 +104,10 @@ public:
     __aicore__ inline int64_t min_int64(int64_t a, int64_t b) {
         return (a < b) ? a : b;
     }
+    
+    // 为rowwise adagrad添加专用的momentum队列
+    TQue<TPosition::VECOUT, 1> queMomentum; 
+    
     __aicore__ inline void InitAddr(Args& args, BackwardCodegenAdagradUnweightedExactTilingData& tilingData)
     {
         // ADDR
@@ -134,6 +138,16 @@ public:
         maxD = tilingData.maxD;
         enableHash = tilingData.enableHash;
         momentumDim0 = tilingData.momentumDim0;
+    }
+    
+    __aicore__ inline void InitPipe()
+    {
+        // 调用父类的InitPipe方法初始化基本队列
+        BackwardCodegenUnweightedExactKernel::InitPipe();
+        
+        // 为rowwise adagrad初始化专用的momentum队列
+        // 注意：rowwise adagrad中momentum只需要number_embedding大小，而不是number_embedding*dim
+        pipe.InitBuffer(queMomentum, 1, this->maxD * sizeof(float));
     }
 
     __aicore__ inline void UpdateEmbedRowwiseAda()
@@ -233,8 +247,10 @@ public:
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
+                // 对于rowwise adagrad，momentum只需要拷贝一个值（每个embedding一行一个momentum值）
+                // 而不是拷贝整个embedDim长度的数据
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisOutOffset],
-                         theArgs.embedDim);
+                         1);  // 只拷贝一个元素
             }
             queIn.EnQue(inputLt);
             
@@ -276,8 +292,14 @@ public:
                     sumSqTensor, gradSq, srcShape, false);
                 float sum_sq = sumSqTensor.GetValue(0);
                 float mean_sq = sum_sq / static_cast<float>(embedDim);
-                float adaptive_lr = learning_rate / (sqrt(mean_sq) + eps);
-                KERNEL_LOG_INFO("sum_sq=%f, mean_sq=%f, adaptive_lr=%f", sum_sq, mean_sq, adaptive_lr);
+                
+                // 获取当前embedding对应的momentum值
+                float current_momentum = newInputLt.GetValue(thisMomentIndex);
+                float new_momentum = current_momentum + mean_sq;  // rowwise更新公式
+                
+                float adaptive_lr = learning_rate / (sqrt(new_momentum) + eps);
+                KERNEL_LOG_INFO("sum_sq=%f, mean_sq=%f, current_momentum=%f, new_momentum=%f, adaptive_lr=%f", 
+                                sum_sq, mean_sq, current_momentum, new_momentum, adaptive_lr);
 
                 // Step 3: 计算 delta = -adaptive_lr * grad
                 Muls(outLt[thisGradIndex], newInputLt[thisGradIndex], -adaptive_lr, embedDim);
@@ -285,8 +307,9 @@ public:
                 KERNEL_DUMP_TENSOR(outLt[thisGradIndex], 8, "outLt[thisGradIndex] (after delta)");
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex] (after delta)");
 
-                // Step 4: 更新 momentum = old_momentum + grad^2
-                Add(outLt[thisMomentIndex], newInputLt[thisMomentIndex], gradSq, embedDim);
+                // Step 4: 更新 momentum = old_momentum + mean_sq
+                // 对于rowwise adagrad，只需要更新一个值
+                outLt.SetValue(thisMomentIndex, new_momentum);
                 KERNEL_LOG_INFO("After updating momentum for index %ld:", thisMomentIndex);
                 KERNEL_DUMP_TENSOR(outLt[thisGradIndex], 8, "outLt[thisGradIndex] (after momentum)");
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex] (after momentum)");
@@ -308,7 +331,8 @@ public:
                 int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
-                DataCopy(momentum1DevOutGT[theArgs.thisOutOffset], newOutLt[thisMomentIndex], theArgs.embedDim);
+                // 对于rowwise adagrad，只需要拷贝一个momentum值
+                DataCopy(momentum1DevOutGT[theArgs.thisOutOffset], newOutLt[thisMomentIndex], 1);  // 只拷贝一个元素
             }
             SetAtomicNone();
             queOut.FreeTensor(newOutLt);
