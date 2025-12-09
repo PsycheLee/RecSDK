@@ -47,7 +47,7 @@ from torchrec.distributed.sharding.sequence_sharding import SequenceShardingCont
 from dynamic_emb.distributed.dynamicemb_config import DynamicEmbScoreStrategy
 from dynamic_emb.distributed.sharding.rw_sequence_sharding import RwSequenceDynamicEmbeddingSharding
 from dynamic_emb.distributed.planner.planners import DynamicEmbParameterSharding
-from dynamic_emb import (
+from dynamic_emb_extensions import (
     dedup_input_indices,
     UniqueOp,
 )
