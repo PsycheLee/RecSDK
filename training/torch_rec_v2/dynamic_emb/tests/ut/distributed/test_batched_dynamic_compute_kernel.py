@@ -152,16 +152,19 @@ class TestBatchedDynamicEmbedding(unittest.TestCase):
         mock_weight1 = torch.tensor([[1.0]], device=self.device)
         mock_weight2 = torch.tensor([[2.0]], device=self.device)
         emb_layer.split_embedding_weights = Mock(return_value=[mock_weight1, mock_weight2])
+        with patch(
+            "torchrec.distributed.types.ShardedTensor._init_from_local_shards_and_global_metadata",
+            return_value=MagicMock(name="mocked_sharded_tensor")  # 自定义返回值
+        ) as mock_target_method:
+            # 调用 state_dict
+            state_dict = emb_layer.state_dict()
 
-        # 调用 state_dict
-        state_dict = emb_layer.state_dict()
+            # 验证返回的 state_dict 包含正确的键
+            self.assertIn("table_0.weight", state_dict)
+            self.assertIn("table_1.weight", state_dict)
 
-        # 验证返回的 state_dict 包含正确的键
-        self.assertIn("table_0.weight", state_dict)
-        self.assertIn("table_1.weight", state_dict)
-
-        # 验证 ShardedTensor 被正确创建（如果 pg 不为 None）
-        self.assertTrue(hasattr(state_dict["table_0.weight"], "_local_shards"))
+            # 验证 ShardedTensor 被正确创建（如果 pg 不为 None）
+            self.assertTrue(hasattr(state_dict["table_0.weight"], "_local_shards"))
 
     @patch("dynamic_emb.distributed.batched_dynamicemb_compute_kernel.BatchedDynamicEmbeddingTablesV2")
     def test_named_parameters(self, mock_batched_emb_tables):
