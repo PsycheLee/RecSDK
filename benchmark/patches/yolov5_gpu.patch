@@ -1,8 +1,8 @@
 diff --git a/detect.py b/detect.py
-index 535e196f..f57b02da 100644
+index 535e196f..2e0eb2f7 100644
 --- a/detect.py
 +++ b/detect.py
-@@ -33,10 +33,15 @@ import csv
+@@ -33,10 +33,16 @@ import csv
  import os
  import platform
  import sys
@@ -12,6 +12,7 @@ index 535e196f..f57b02da 100644
 +import logging
  import torch
  
++SAVE_TENSOR = False
 +PROFILING_RAN = False
 +E2E_RAN = False
 +torch.backends.cuda.matmul.allow_tf32=True
@@ -19,7 +20,7 @@ index 535e196f..f57b02da 100644
  FILE = Path(__file__).resolve()
  ROOT = FILE.parents[0]  # YOLOv5 root directory
  if str(ROOT) not in sys.path:
-@@ -65,9 +70,15 @@ from utils.general import (
+@@ -65,9 +71,15 @@ from utils.general import (
  )
  from utils.torch_utils import select_device, smart_inference_mode
  
@@ -35,7 +36,7 @@ index 535e196f..f57b02da 100644
      weights=ROOT / "yolov5s.pt",  # model path or triton URL
      source=ROOT / "data/images",  # file/dir/URL/glob/screen/0(webcam)
      data=ROOT / "data/coco128.yaml",  # dataset.yaml path
-@@ -162,12 +173,12 @@ def run(
+@@ -162,12 +174,12 @@ def run(
  
      # Load model
      device = select_device(device)
@@ -49,7 +50,7 @@ index 535e196f..f57b02da 100644
      if webcam:
          view_img = check_imshow(warn=True)
          dataset = LoadStreams(source, img_size=imgsz, stride=stride, auto=pt, vid_stride=vid_stride)
-@@ -176,21 +187,33 @@ def run(
+@@ -176,21 +188,33 @@ def run(
          dataset = LoadScreenshots(source, img_size=imgsz, stride=stride, auto=pt)
      else:
          dataset = LoadImages(source, img_size=imgsz, stride=stride, auto=pt, vid_stride=vid_stride)
@@ -85,7 +86,7 @@ index 535e196f..f57b02da 100644
          # Inference
          with dt[1]:
              visualize = increment_path(save_dir / Path(path).stem, mkdir=True) if visualize else False
-@@ -203,122 +226,97 @@ def run(
+@@ -203,122 +227,100 @@ def run(
                          pred = torch.cat((pred, model(image, augment=augment, visualize=visualize).unsqueeze(0)), dim=0)
                  pred = [pred, None]
              else:
@@ -110,87 +111,8 @@ index 535e196f..f57b02da 100644
 -                if not file_exists:
 -                    writer.writeheader()
 -                writer.writerow(data)
-+                #compile
-+                if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
-+                    model = torch.compile(model, dynamic=False, backend="inductor")
-+                    logger.info("Inductor MODE YES")
-+
-+                if os.environ.get("SAVE_TENSOR_FLAG", "0") == "1":
-+                    pred = model(im, augment=augment, visualize=visualize)
-+                    process_predictions(pred)
-+
-+                # profiling
-+                global PROFILING_RAN
-+                if os.environ.get('MODEL_PROFILING_FLAG', "0") == "1" and not PROFILING_RAN:
-+                    PROFILING_RAN = True
-+                    steps = 10
-+                    with torch.profiler.profile(
-+                        activities=[
-+                            torch.profiler.ProfilerActivity.CPU,
-+                            torch.profiler.ProfilerActivity.CUDA
-+                            ],
-+                        schedule=torch.profiler.schedule(wait=1, warmup=0, active=1, repeat=1, skip_first=1),
-+                        on_trace_ready=torch.profiler.tensorboard_trace_handler("./result"),
-+                        record_shapes=False,
-+                        profile_memory=False,
-+                        with_stack=True,
-+                        with_modules=True,
-+                        with_flops=False,
-+                        ) as prof:
-+                        LOGGER.info("profiling start...")
-+                        for step in range(steps):
-+                            torch.cuda.synchronize()
-+                            LOGGER.info(f"profiling steps == {step}")
-+                            pred = model(im_batch, augment=augment, visualize=visualize)
-+                            torch.cuda.synchronize()
-+                            prof.step()
-+
-+# E2E
-+                global E2E_RAN
-+                if os.environ.get('MODEL_E2E_FLAG', "0") == "1" and not E2E_RAN:
-+                    E2E_RAN = True
-+                    total_time = 0.0
-+                    count = 0
-+                    latency_list = []
-+                    warmup_steps = 50
-+                    total_steps = 100
-+                    for i in range(total_steps):
-+                        start_time = time.time()
-+                        pred = model(im_batch, augment=augment, visualize=visualize)
-+                        end_time = time.time()
-+                        latency = (end_time - start_time) * 1000
-+                        if i >= warmup_steps:
-+                            total_time += latency
-+                            count += 1
-+                            latency_list.append(latency)
-+                    avg_time = total_time / count
-+
-+                    latency_list.sort()
-+                    p90 = 0.0
-+                    p99 = 0.0
-+
-+                    if len(latency_list) > 0:
-+                        p90_index = int(len(latency_list) * 0.9)
-+                        p90_index = min(p90_index, len(latency_list) - 1)
-+                        p90 = latency_list[p90_index]
-+
-+                        p99_index = int(len(latency_list) * 0.99)
-+                        p99_index = min(p99_index, len(latency_list) - 1)
-+                        p99 = latency_list[p99_index]
-+
-+                    QPS = batch_size / avg_time * 1000
-+
-+                    output_log = {
-+                            "Batch Size": im_batch.shape[0],
-+                            "model_name": "Yolov5",
-+                            "QPS": float(f"{QPS:.6f}"),
-+                            "AVG Latency": float(f"{avg_time:.6f}"),
-+                            "P99 Latency": float(f"{p99:.6f}"),
-+                            "P90 Latency": float(f"{p90:.6f}")
-+                    }
-+                    LOGGER.info(output_log)
- 
-         # Process predictions
+-
+-        # Process predictions
 -        for i, det in enumerate(pred):  # per image
 -            seen += 1
 -            if webcam:  # batch_size >= 1
@@ -283,12 +205,97 @@ index 535e196f..f57b02da 100644
 -        LOGGER.info(f"Results saved to {colorstr('bold', save_dir)}{s}")
 -    if update:
 -        strip_optimizer(weights[0])  # update model (to fix SourceChangeWarning)
+-
++                # compile
++                if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
++                    model = torch.compile(model, dynamic=False, backend="inductor")
++                    logger.info("Inductor MODE YES")
++
++                # save tensor
++                global SAVE_TENSOR
++                if os.environ.get("SAVE_TENSOR_FLAG", "0") == "1" and not SAVE_TENSOR:
++                    SAVE_TENSOR = True
++                    pred = model(im, augment=augment, visualize=visualize)
++                    process_predictions(pred)
++
++                # profiling
++                global PROFILING_RAN
++                if os.environ.get('MODEL_PROFILING_FLAG', "0") == "1" and not PROFILING_RAN:
++                    PROFILING_RAN = True
++                    steps = 10
++                    with torch.profiler.profile(
++                        activities=[
++                            torch.profiler.ProfilerActivity.CPU,
++                            torch.profiler.ProfilerActivity.CUDA
++                            ],
++                        schedule=torch.profiler.schedule(wait=6, warmup=0, active=1, repeat=1, skip_first=1),
++                        on_trace_ready=torch.profiler.tensorboard_trace_handler("./result"),
++                        record_shapes=False,
++                        profile_memory=False,
++                        with_stack=True,
++                        with_modules=True,
++                        with_flops=False,
++                        ) as prof:
++                        LOGGER.info("profiling start...")
++                        for step in range(steps):
++                            torch.cuda.synchronize()
++                            LOGGER.info(f"profiling steps == {step}")
++                            pred = model(im_batch, augment=augment, visualize=visualize)
++                            torch.cuda.synchronize()
++                            prof.step()
++
++                # E2E
++                global E2E_RAN
++                if os.environ.get('MODEL_E2E_FLAG', "0") == "1" and not E2E_RAN:
++                    E2E_RAN = True
++                    total_time = 0.0
++                    count = 0
++                    latency_list = []
++                    warmup_steps = 50
++                    total_steps = 100
++                    for i in range(total_steps):
++                        start_time = time.time()
++                        pred = model(im_batch, augment=augment, visualize=visualize)
++                        end_time = time.time()
++                        latency = (end_time - start_time) * 1000
++                        if i >= warmup_steps:
++                            total_time += latency
++                            count += 1
++                            latency_list.append(latency)
++                    avg_time = total_time / count
++
++                    latency_list.sort()
++                    p90 = 0.0
++                    p99 = 0.0
++
++                    if len(latency_list) > 0:
++                        p90_index = int(len(latency_list) * 0.9)
++                        p90_index = min(p90_index, len(latency_list) - 1)
++                        p90 = latency_list[p90_index]
++
++                        p99_index = int(len(latency_list) * 0.99)
++                        p99_index = min(p99_index, len(latency_list) - 1)
++                        p99 = latency_list[p99_index]
++
++                    QPS = batch_size / avg_time * 1000
++
++                    output_log = {
++                            "Batch Size": im_batch.shape[0],
++                            "model_name": "Yolov5",
++                            "QPS": float(f"{QPS:.6f}"),
++                            "AVG Latency": float(f"{avg_time:.6f}"),
++                            "P99 Latency": float(f"{p99:.6f}"),
++                            "P90 Latency": float(f"{p90:.6f}")
++                    }
++                    LOGGER.info(output_log)
++
++# Process predictions
 +def process_predictions(pred):
 +    for det in pred:  # per image
 +        if isinstance(det, torch.Tensor):
 +            tensor_to_save = det.detach().cpu()
 +            print(f"save tensor type: {type(tensor_to_save)}")
- 
++
 +        if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
 +            torch.save(tensor_to_save, f"det_gpu_inductor.pth")
 +        else:
@@ -296,7 +303,7 @@ index 535e196f..f57b02da 100644
  
  def parse_opt():
      """Parse command-line arguments for YOLOv5 detection, allowing custom inference options and model configurations.
-@@ -365,6 +363,7 @@ def parse_opt():
+@@ -365,6 +367,7 @@ def parse_opt():
          ```
      """
      parser = argparse.ArgumentParser()
@@ -304,7 +311,7 @@ index 535e196f..f57b02da 100644
      parser.add_argument("--weights", nargs="+", type=str, default=ROOT / "yolov5s.pt", help="model path or triton URL")
      parser.add_argument("--source", type=str, default=ROOT / "data/images", help="file/dir/URL/glob/screen/0(webcam)")
      parser.add_argument("--data", type=str, default=ROOT / "data/coco128.yaml", help="(optional) dataset.yaml path")
-@@ -404,6 +403,97 @@ def parse_opt():
+@@ -404,6 +407,97 @@ def parse_opt():
      print_args(vars(opt))
      return opt
  
@@ -402,7 +409,7 @@ index 535e196f..f57b02da 100644
  
  def main(opt):
      """Executes YOLOv5 model inference based on provided command-line arguments, validating dependencies before running.
-@@ -429,7 +519,11 @@ def main(opt):
+@@ -429,7 +523,11 @@ def main(opt):
      """
      check_requirements(ROOT / "requirements.txt", exclude=("tensorboard", "thop"))
      run(**vars(opt))
