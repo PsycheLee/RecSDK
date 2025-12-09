@@ -129,7 +129,7 @@ index 535e196f..f57b02da 100644
 +                            torch.profiler.ProfilerActivity.CPU,
 +                            torch.profiler.ProfilerActivity.CUDA
 +                            ],
-+                        schedule=torch.profiler.schedule(wait=1, warmup=0, active=1, repeat=1, skip_first=1),
++                        schedule=torch.profiler.schedule(wait=6, warmup=0, active=1, repeat=1, skip_first=1),
 +                        on_trace_ready=torch.profiler.tensorboard_trace_handler("./result"),
 +                        record_shapes=False,
 +                        profile_memory=False,
