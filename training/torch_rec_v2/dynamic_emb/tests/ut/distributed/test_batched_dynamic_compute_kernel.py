@@ -48,6 +48,21 @@ def mock_dist_pg():
     pg.rank.return_value = 0
     return pg
 
+class MockBatchedDynamicEmbeddingTablesV2:
+    """模拟 BatchedDynamicEmbeddingTablesV2 的核心属性结构"""
+    def __init__(self, embedding_dtype, _dynamicemb_options):
+        self.embedding_dtype = embedding_dtype  # 真实类的属性名
+        self._dynamicemb_options = _dynamicemb_options  # 核心属性
+        # 补充其他必要属性（根据真实类的结构）
+        self.table_names = []
+        self.device = None
+
+    # 模拟真实类的必要方法（如果有）
+    def flush(self):
+        pass
+
+    def reset_c(self):
+        pass
 
 class TestBatchedDynamicEmbedding(unittest.TestCase):
     def setUp(self):
@@ -69,6 +84,7 @@ class TestBatchedDynamicEmbedding(unittest.TestCase):
         self.mock_config = Mock(spec=GroupedEmbeddingConfig)
         self.mock_config.embedding_tables = [self.mock_table1, self.mock_table2]
         self.mock_config.data_type = DataType.FP32
+
         self.mock_config.fused_params = {
             "optimizer": "sgd",
             "learning_rate": 0.01
@@ -86,8 +102,13 @@ class TestBatchedDynamicEmbedding(unittest.TestCase):
     def test_initialization(self, mock_batched_emb_tables, mock_optimizer):
         """测试 BatchedDynamicEmbedding 初始化逻辑"""
         # 配置 mock 返回值
-        mock_emb_module = Mock()
+        mock_emb_module = MagicMock(spec_set=MockBatchedDynamicEmbeddingTablesV2)
+        # 强制绑定属性，确保代码中能直接访问
         mock_emb_module.embedding_dtype = torch.float32
+        mock_emb_module._dynamicemb_options = self.mock_dynamicemb_options  # 你的动态配置列表
+        mock_emb_module._dynamicemb_options.__len__.return_value = len(self.mock_dynamicemb_options)  # 支持 len() 遍历
+        mock_emb_module._dynamicemb_options.__iter__.return_value = iter(self.mock_dynamicemb_options)  # 支持遍历
+
         mock_batched_emb_tables.return_value = mock_emb_module
 
         # 初始化被测试类
