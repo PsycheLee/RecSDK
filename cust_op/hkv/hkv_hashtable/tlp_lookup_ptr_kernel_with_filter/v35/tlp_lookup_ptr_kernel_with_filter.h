@@ -134,7 +134,6 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kerne
 
           if (update_score) {
             auto current_key_ptr = BUCKET::keys(bucket_keys_ptr, possible_pos);
-            // ★ 直接使用目标key作为CAS的期望值
             auto try_key = AscendC::Simt::AtomicCas(current_key_ptr, key, LOCKED_KEY);
             if (try_key == key) {
               occupy_result = OccupyResult::DUPLICATE;
