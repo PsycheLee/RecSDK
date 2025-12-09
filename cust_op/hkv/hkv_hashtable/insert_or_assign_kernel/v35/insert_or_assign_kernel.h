@@ -86,6 +86,7 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
     __gm__ K* bucket_keys = bucket->keys_;
     __gm__ V* bucket_values = bucket->vectors;
     __gm__ S* bucket_scores = bucket->scores_;
+    __gm__ D* bucket_digests = bucket->digests_;
 
     // 3. 遍历桶，找key
     size_t target_pos = INVALID_KEY_POS;
@@ -101,6 +102,7 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
           target_pos = current_pos;
           // 当前仅支持lru模式
           bucket_scores[target_pos] = cur_score;
+          bucket_digests[target_pos] = get_digest<K>(key);
           break;
         }
         // 3.2 找到空位
@@ -111,6 +113,7 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
           target_pos = current_pos;
           // 当前仅支持lru模式
           bucket_scores[target_pos] = cur_score;
+          bucket_digests[target_pos] = get_digest<K>(key);
           atomicAdd(bucket_size, 1);
           break;
         }
@@ -142,6 +145,7 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
               // 当前仅支持lru模式
               target_pos = min_pos;
               bucket_scores[target_pos] = cur_score;
+              bucket_digests[target_pos] = get_digest<K>(key); 
             } else {
               (void)Simt::AtomicExch(current_key_ptr, current_key);
             }
