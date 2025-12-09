@@ -14,11 +14,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import logging
+import random
+
 import pytest
 import torch
+
 import dynamic_emb_extensions
-import random
-import logging
 
 # 计算预期值
 def reduce_grads(keys, grads):
