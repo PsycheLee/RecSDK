@@ -111,8 +111,92 @@ index 535e196f..2e0eb2f7 100644
 -                if not file_exists:
 -                    writer.writeheader()
 -                writer.writerow(data)
+<<<<<<< HEAD
 -
 -        # Process predictions
+=======
++                #compile
++                if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
++                    model = torch.compile(model, dynamic=False, backend="inductor")
++                    logger.info("Inductor MODE YES")
++
++                if os.environ.get("SAVE_TENSOR_FLAG", "0") == "1":
++                    pred = model(im, augment=augment, visualize=visualize)
++                    process_predictions(pred)
++
++                # profiling
++                global PROFILING_RAN
++                if os.environ.get('MODEL_PROFILING_FLAG', "0") == "1" and not PROFILING_RAN:
++                    PROFILING_RAN = True
++                    steps = 10
++                    with torch.profiler.profile(
++                        activities=[
++                            torch.profiler.ProfilerActivity.CPU,
++                            torch.profiler.ProfilerActivity.CUDA
++                            ],
++                        schedule=torch.profiler.schedule(wait=6, warmup=0, active=1, repeat=1, skip_first=1),
++                        on_trace_ready=torch.profiler.tensorboard_trace_handler("./result"),
++                        record_shapes=False,
++                        profile_memory=False,
++                        with_stack=True,
++                        with_modules=True,
++                        with_flops=False,
++                        ) as prof:
++                        LOGGER.info("profiling start...")
++                        for step in range(steps):
++                            torch.cuda.synchronize()
++                            LOGGER.info(f"profiling steps == {step}")
++                            pred = model(im_batch, augment=augment, visualize=visualize)
++                            torch.cuda.synchronize()
++                            prof.step()
++
++# E2E
++                global E2E_RAN
++                if os.environ.get('MODEL_E2E_FLAG', "0") == "1" and not E2E_RAN:
++                    E2E_RAN = True
++                    total_time = 0.0
++                    count = 0
++                    latency_list = []
++                    warmup_steps = 50
++                    total_steps = 100
++                    for i in range(total_steps):
++                        start_time = time.time()
++                        pred = model(im_batch, augment=augment, visualize=visualize)
++                        end_time = time.time()
++                        latency = (end_time - start_time) * 1000
++                        if i >= warmup_steps:
++                            total_time += latency
++                            count += 1
++                            latency_list.append(latency)
++                    avg_time = total_time / count
++
++                    latency_list.sort()
++                    p90 = 0.0
++                    p99 = 0.0
++
++                    if len(latency_list) > 0:
++                        p90_index = int(len(latency_list) * 0.9)
++                        p90_index = min(p90_index, len(latency_list) - 1)
++                        p90 = latency_list[p90_index]
++
++                        p99_index = int(len(latency_list) * 0.99)
++                        p99_index = min(p99_index, len(latency_list) - 1)
++                        p99 = latency_list[p99_index]
++
++                    QPS = batch_size / avg_time * 1000
++
++                    output_log = {
++                            "Batch Size": im_batch.shape[0],
++                            "model_name": "Yolov5",
++                            "QPS": float(f"{QPS:.6f}"),
++                            "AVG Latency": float(f"{avg_time:.6f}"),
++                            "P99 Latency": float(f"{p99:.6f}"),
++                            "P90 Latency": float(f"{p90:.6f}")
++                    }
++                    LOGGER.info(output_log)
+ 
+         # Process predictions
+>>>>>>> 465ef2cd3526a8bdd6d0c641bc1506047bf3ba9f
 -        for i, det in enumerate(pred):  # per image
 -            seen += 1
 -            if webcam:  # batch_size >= 1
