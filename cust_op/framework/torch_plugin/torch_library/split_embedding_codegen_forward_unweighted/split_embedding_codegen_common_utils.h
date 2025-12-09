@@ -20,6 +20,91 @@ const int ADAGRAD_OPTIM_NUM = 1;
 const int ROWWISE_ADAGRAD_OPTIM_NUM = 1; // Rowwise Adagrad also requires 1 optimizer parameter (momentum)
 const int ADAM_OPTIM_NUM = 2;
 
+inline void print_tensor_summary(const at::Tensor& tensor, const std::string& name = "tensor") {
+    if (!tensor.defined()) {
+        std::cout << name << ": undefined" << std::endl;
+        return;
+    }
+
+    // 转为 CPU、float、连续
+    auto t = tensor.to(torch::kCPU).to(torch::kFloat).contiguous();
+    auto sizes = t.sizes();
+    int64_t numel = t.numel();
+    const float* data = t.data_ptr<float>();
+
+    std::cout << name << " (shape=" << sizes
+            << ", dtype=float"
+            << ", device=" << tensor.device()
+            << ", numel=" << numel
+            << ", data_ptr=" << static_cast<const void*>(data)  // 安全转换
+            << "):\n";
+
+    if (numel == 0) {
+        std::cout << "  []\n";
+        return;
+    }
+    constexpr int64_t k = 4; // 每行前后各打印 k 个
+
+    if (sizes.size() == 1) {
+        // 1D: 整体打印
+        if (numel <= 2 * k) {
+            std::cout << "  [";
+            for (int64_t i = 0; i < numel; ++i) {
+                std::cout << data[i];
+                if (i != numel - 1) std::cout << ", ";
+            }
+            std::cout << "]\n";
+        } else {
+            std::cout << "  [";
+            for (int64_t i = 0; i < k; ++i) {
+                std::cout << data[i] << ", ";
+            }
+            std::cout << "..., ";
+            for (int64_t i = numel - k; i < numel; ++i) {
+                std::cout << data[i];
+                if (i != numel - 1) std::cout << ", ";
+            }
+            std::cout << "]\n";
+        }
+    }
+    else if (sizes.size() == 2) {
+        // 2D: 按行打印
+        int64_t rows = sizes[0];
+        int64_t cols = sizes[1];
+
+        for (int64_t r = 0; r < rows; ++r) {
+            std::cout << "  ["; // 缩进表示行
+            if (cols <= 2 * k) {
+                // 列数少，全打
+                for (int64_t c = 0; c < cols; ++c) {
+                    std::cout << data[r * cols + c];
+                    if (c != cols - 1) std::cout << ", ";
+                }
+            } else {
+                // 打印前 k 个
+                for (int64_t c = 0; c < k; ++c) {
+                    std::cout << data[r * cols + c] << ", ";
+                }
+                std::cout << "..., ";
+                // 打印后 k 个
+                for (int64_t c = cols - k; c < cols; ++c) {
+                    std::cout << data[r * cols + c];
+                    if (c != cols - 1) std::cout << ", ";
+                }
+            }
+            std::cout << "]\n";
+        }
+    }
+    else {
+        // >2D: 提示不支持，或 flatten 最后两维（可选）
+        std::cout << "  [Skipping print for " << sizes.size() << "D tensor (only 1D/2D supported)]\n";
+        // 可选：打印统计信息
+        float mean = t.mean().item<float>();
+        float max_val = t.max().item<float>();
+        float min_val = t.min().item<float>();
+        std::cout << "  Stats: mean=" << mean << ", min=" << min_val << ", max=" << max_val << "\n";
+    }
+}
 
 namespace fbgemm_npu_lookups {
     inline at::Tensor compute_offset_per_key(
