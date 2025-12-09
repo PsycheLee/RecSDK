@@ -237,12 +237,12 @@ public:
         sync_gm.SetGlobalBuffer(
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem);
         
-        AscendC::SyncAll<false>();
-        auto zeroBuff = tmpBuff.AllocTensor<int32_t>();
-        Duplicate<int32_t>(zeroBuff, 0, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
-        DataCopy(sync_gm, zeroBuff, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
-        AscendC::SyncAll<false>();
-        pipe.InitBuffer(vecIn, 1, 8 * sizeof(int32_t));
+        // AscendC::SyncAll<false>();
+        // auto zeroBuff = tmpBuff.AllocTensor<int32_t>();
+        // Duplicate<int32_t>(zeroBuff, 0, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
+        // DataCopy(sync_gm, zeroBuff, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
+        // AscendC::SyncAll<false>();
+        // pipe.InitBuffer(vecIn, 1, 8 * sizeof(int32_t));
         if constexpr (!isQkUseUb) {
             // Init pipe total 32K * 5 = 160K
             transUbBlockElem = vectorScoreUbBlockElem;
