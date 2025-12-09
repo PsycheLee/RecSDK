@@ -26,6 +26,7 @@
 #include <cstdint>
 #include "../../../include/types.h"
 #include "../../../include/utils.h"
+#include "../../../include/score_functor.h"
 
 namespace npu {
 namespace hkv {
@@ -56,10 +57,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
   if (!founds_gm) {
     return;
   }
-  // 当前仅支持lru模式
-  if (Strategy != npu::hkv::EvictStrategyInternal::kLru) {
-    return;
-  }
+  using ScoreFunctor = ScoreFunctor<K, V, S, Strategy>;
 
   __gm__ Bucket<K, V, S>* __restrict__ buckets =
       reinterpret_cast<__gm__ Bucket<K, V, S>*>(buckets_gm);
@@ -72,6 +70,8 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
   __gm__ K* __gm__* __restrict__ key_ptrs =
       reinterpret_cast<__gm__ K * __gm__*>(key_ptrs_gm);
   __gm__ bool* __restrict__ founds = reinterpret_cast<__gm__ bool*>(founds_gm);
+  __gm__ S* __restrict__ scores_ptr = reinterpret_cast<__gm__ S*>(scores);
+  S score{static_cast<S>(EMPTY_SCORE)};
 
   for (uint64_t kv_idx = blockIdx * blockDim.x + threadIdx.x; kv_idx < n;
        kv_idx += thread_all) {
@@ -82,6 +82,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
       value_ptrs[kv_idx] = nullptr;
       continue;
     }
+    score = ScoreFunctor::desired_when_missed(scores_ptr, kv_idx, global_epoch, cur_score);
 
     // 2. 计算key的hash值 && 定位key
     const K hashed_key = Murmur3HashDevice(key);
@@ -107,8 +108,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
         // 3.1 找到现有键
         found = true;
         target_pos = current_pos;
-        // 当前仅支持lru模式
-        bucket_scores_ptr[target_pos] = cur_score;
+        // 当前还不支持digest，所以传0
+        ScoreFunctor::update_with_digest(bucket_keys_ptr, target_pos, scores_ptr,
+          kv_idx, score, bucket_capacity, 0, false);
         break;
       } else if (key_val == EMPTY_KEY) {
         // 3.2 找到空位，尝试插入
@@ -118,8 +120,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
         if (try_key == expected) {
           target_pos = current_pos;
           *current_key_ptr = key;
-          // 当前仅支持lru模式
-          bucket_scores_ptr[target_pos] = cur_score;
+          // 当前还不支持digest，所以传0
+          ScoreFunctor::update_with_digest(bucket_keys_ptr, target_pos, scores_ptr,
+            kv_idx, score, bucket_capacity, 0, true);
           atomicAdd(bucket_size_ptr, 1);
           found = true;
           break;
@@ -141,7 +144,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
         }
       }
       // 4.2 分数不足，无法准入
-      if (cur_score > min_score) {
+      if (score > min_score) {
         auto current_key_ptr = bucket_keys_ptr + min_pos;
         auto current_key = *current_key_ptr;
         if (current_key != LOCKED_KEY) {
@@ -151,7 +154,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
             if (min_score >= bucket_scores_ptr[min_pos]) {
               // 当前仅支持lru模式
               target_pos = min_pos;
-              bucket_scores_ptr[target_pos] = cur_score;
+              // 当前还不支持digest，所以传0
+              ScoreFunctor::update_with_digest(bucket_keys_ptr, target_pos, scores_ptr,
+                kv_idx, score, bucket_capacity, 0, true);
               *current_key_ptr = key;
             } else {
               (void)Simt::AtomicExch(current_key_ptr, current_key);
