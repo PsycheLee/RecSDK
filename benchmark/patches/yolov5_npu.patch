@@ -1,25 +1,34 @@
 diff --git a/detect.py b/detect.py
-index 535e196f..a9c76fe1 100644
+index 535e196f..49954161 100644
 --- a/detect.py
 +++ b/detect.py
-@@ -33,10 +33,16 @@ import csv
+@@ -33,9 +33,16 @@ import csv
  import os
  import platform
  import sys
 +import time
  from pathlib import Path
- 
+-
++import logging
  import torch
 +import torch_npu
- 
++
++SAVE_TENSOR = False
 +PROFILING_RAN = False
 +E2E_RAN = False
-+
 +torch_npu.npu.matmul.allow_hf32 = True
+ 
  FILE = Path(__file__).resolve()
  ROOT = FILE.parents[0]  # YOLOv5 root directory
- if str(ROOT) not in sys.path:
-@@ -68,6 +74,7 @@ from utils.torch_utils import select_device, smart_inference_mode
+@@ -65,9 +72,15 @@ from utils.general import (
+ )
+ from utils.torch_utils import select_device, smart_inference_mode
+ 
++logging.basicConfig(
++    level=logging.INFO,
++    format='%(asctime)s - %(levelname)s - %(message)s',
++)
++logger = logging.getLogger(__name__)
  
  @smart_inference_mode()
  def run(
@@ -27,7 +36,7 @@ index 535e196f..a9c76fe1 100644
      weights=ROOT / "yolov5s.pt",  # model path or triton URL
      source=ROOT / "data/images",  # file/dir/URL/glob/screen/0(webcam)
      data=ROOT / "data/coco128.yaml",  # dataset.yaml path
-@@ -75,7 +82,7 @@ def run(
+@@ -75,7 +88,7 @@ def run(
      conf_thres=0.25,  # confidence threshold
      iou_thres=0.45,  # NMS IOU threshold
      max_det=1000,  # maximum detections per image
@@ -36,7 +45,7 @@ index 535e196f..a9c76fe1 100644
      view_img=False,  # show results
      save_txt=False,  # save results to *.txt
      save_format=0,  # save boxes coordinates in YOLO format or Pascal-VOC format (0 for YOLO and 1 for Pascal-VOC)
-@@ -162,12 +169,12 @@ def run(
+@@ -162,12 +175,12 @@ def run(
  
      # Load model
      device = select_device(device)
@@ -50,7 +59,7 @@ index 535e196f..a9c76fe1 100644
      if webcam:
          view_img = check_imshow(warn=True)
          dataset = LoadStreams(source, img_size=imgsz, stride=stride, auto=pt, vid_stride=vid_stride)
-@@ -176,14 +183,18 @@ def run(
+@@ -176,14 +189,18 @@ def run(
          dataset = LoadScreenshots(source, img_size=imgsz, stride=stride, auto=pt)
      else:
          dataset = LoadImages(source, img_size=imgsz, stride=stride, auto=pt, vid_stride=vid_stride)
@@ -70,7 +79,7 @@ index 535e196f..a9c76fe1 100644
              im = im.half() if model.fp16 else im.float()  # uint8 to fp16/32
              im /= 255  # 0 - 255 to 0.0 - 1.0
              if len(im.shape) == 3:
-@@ -191,6 +202,17 @@ def run(
+@@ -191,6 +208,17 @@ def run(
              if model.xml and im.shape[0] > 1:
                  ims = torch.chunk(im, im.shape[0], 0)
  
@@ -88,7 +97,7 @@ index 535e196f..a9c76fe1 100644
          # Inference
          with dt[1]:
              visualize = increment_path(save_dir / Path(path).stem, mkdir=True) if visualize else False
-@@ -203,121 +225,94 @@ def run(
+@@ -203,122 +231,112 @@ def run(
                          pred = torch.cat((pred, model(image, augment=augment, visualize=visualize).unsqueeze(0)), dim=0)
                  pred = [pred, None]
              else:
@@ -207,37 +216,44 @@ index 535e196f..a9c76fe1 100644
 -        LOGGER.info(f"Results saved to {colorstr('bold', save_dir)}{s}")
 -    if update:
 -        strip_optimizer(weights[0])  # update model (to fix SourceChangeWarning)
-+                experimental_config = torch_npu.profiler._ExperimentalConfig(
-+                export_type=[
-+                    torch_npu.profiler.ExportType.Text,
-+                    torch_npu.profiler.ExportType.Db
-+                    ],
-+                profiler_level=torch_npu.profiler.ProfilerLevel.Level0,
-+                msprof_tx=False,
-+                aic_metrics=torch_npu.profiler.AiCMetrics.AiCoreNone,
-+                l2_cache=False,
-+                op_attr=False,
-+                data_simplification=False,
-+                record_op_args=False,
-+                gc_detect_threshold=None
-+                )
-+
+-
++                # compile
 +                if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1" and not hasattr(model, '_compiled'):
 +                    model = torch.compile(model, dynamic=False, backend="inductor")
 +                    model._compiled = True
-+                    print("Inductor MODE YES")
++                    logger.info("Inductor MODE YES")
++
++                # save tensor
++                global SAVE_TENSOR
++                if os.environ.get("SAVE_TENSOR_FLAG", "0") == "1" and not SAVE_TENSOR:
++                    pred = model(im, augment=augment, visualize=visualize)
++                    process_predictions(pred)
 +
 +                # profiling
 +                global PROFILING_RAN
 +                if os.environ.get('MODEL_PROFILING_FLAG', "0") == "1" and not PROFILING_RAN:
 +                    PROFILING_RAN = True
 +                    steps = 10
++                    experimental_config = torch_npu.profiler._ExperimentalConfig(
++                    export_type=[
++                        torch_npu.profiler.ExportType.Text,
++                        torch_npu.profiler.ExportType.Db
++                        ],
++                    profiler_level=torch_npu.profiler.ProfilerLevel.Level0,
++                    msprof_tx=False,
++                    aic_metrics=torch_npu.profiler.AiCMetrics.AiCoreNone,
++                    l2_cache=False,
++                    op_attr=False,
++                    data_simplification=False,
++                    record_op_args=False,
++                    gc_detect_threshold=None
++                    )
 +                    with torch_npu.profiler.profile(
 +                        activities=[
 +                            torch_npu.profiler.ProfilerActivity.CPU,
 +                            torch_npu.profiler.ProfilerActivity.NPU
 +                        ],
-+                        schedule=torch_npu.profiler.schedule(wait=1, warmup=0, active=1, repeat=1, skip_first=1),
++                        schedule=torch_npu.profiler.schedule(wait=6, warmup=0, active=1, repeat=1, skip_first=1),
 +                        on_trace_ready=torch_npu.profiler.tensorboard_trace_handler("./result"),
 +                        record_shapes=False,
 +                        profile_memory=False,
@@ -270,7 +286,7 @@ index 535e196f..a9c76fe1 100644
 +                            count += 1
 +                            latency_list.append(latency)
 +                    avg_time = total_time / count
-+                    
++
 +                    latency_list.sort()
 +                    p90 = 0.0
 +                    p99 = 0.0
@@ -293,12 +309,24 @@ index 535e196f..a9c76fe1 100644
 +                            "AVG Latency": float(f"{avg_time:.6f}"),
 +                            "P99 Latency": float(f"{p99:.6f}"),
 +                            "P90 Latency": float(f"{p90:.6f}")
-+                    }                   
-+                    LOGGER.info(output_log)
- 
++                    }
++                    logger.info(output_log)
++
++# Process predictions
++def process_predictions(pred):
++    for det in pred:
++        if isinstance(det, torch.Tensor):
++            tensor_to_save = det.detach().cpu()
++            logger.info(f"save tensor type: {type(tensor_to_save)}")
++
++        if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
++            torch.save(tensor_to_save, f"det_npu_inductor.pt")
++        else:
++            torch.save(tensor_to_save, f"det_npu.pt")
  
  def parse_opt():
-@@ -365,6 +360,7 @@ def parse_opt():
+     """Parse command-line arguments for YOLOv5 detection, allowing custom inference options and model configurations.
+@@ -365,6 +383,7 @@ def parse_opt():
          ```
      """
      parser = argparse.ArgumentParser()
@@ -306,7 +334,7 @@ index 535e196f..a9c76fe1 100644
      parser.add_argument("--weights", nargs="+", type=str, default=ROOT / "yolov5s.pt", help="model path or triton URL")
      parser.add_argument("--source", type=str, default=ROOT / "data/images", help="file/dir/URL/glob/screen/0(webcam)")
      parser.add_argument("--data", type=str, default=ROOT / "data/coco128.yaml", help="(optional) dataset.yaml path")
-@@ -372,7 +368,7 @@ def parse_opt():
+@@ -372,7 +391,7 @@ def parse_opt():
      parser.add_argument("--conf-thres", type=float, default=0.25, help="confidence threshold")
      parser.add_argument("--iou-thres", type=float, default=0.45, help="NMS IoU threshold")
      parser.add_argument("--max-det", type=int, default=1000, help="maximum detections per image")
@@ -315,6 +343,117 @@ index 535e196f..a9c76fe1 100644
      parser.add_argument("--view-img", action="store_true", help="show results")
      parser.add_argument("--save-txt", action="store_true", help="save results to *.txt")
      parser.add_argument(
+@@ -404,6 +423,98 @@ def parse_opt():
+     print_args(vars(opt))
+     return opt
+ 
++def load_tensor(path):
++    try:
++        tensor = torch.load(path, map_location="cpu", weights_only=False)
++        logger.info(f"{str(path)}：成功加载 tensor")
++        return tensor
++    except Exception as e:
++        logger.info(f"{str(path)}：加载失败 -> {e}")
++        return None
++
++def compare_accuracy_diff(npu_output, gpu_output, tolerance=1e-2, verbose=True):
++
++    # 计算各种误差指标
++    results = {}
++
++    # 绝对误差
++    abs_error = torch.abs(npu_output - gpu_output)
++    results['max_abs_error'] = abs_error.max().item()
++    results['mean_abs_error'] = abs_error.mean().item()
++    results['median_abs_error'] = torch.median(abs_error).item()
++
++    # 相对误差
++    eps = 1e-8
++    rel_error = abs_error / (torch.abs(npu_output) + eps)
++    results['max_rel_error'] = rel_error.max().item()
++    results['mean_rel_error'] = rel_error.mean().item()
++
++    # 均方误差
++    mse = torch.mean((npu_output - gpu_output) ** 2)
++    rmse = torch.sqrt(mse)
++    results['mse'] = mse.item()
++    results['rmse'] = rmse.item()
++
++    # 余弦相似度
++    cos_sim = torch.nn.functional.cosine_similarity(
++        npu_output.flatten(),
++        gpu_output.flatten(),
++        dim=0
++    )
++    results['cosine_similarity'] = cos_sim.item()
++
++    # 分位数统计
++    quantiles = [0, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99, 1.0]
++    abs_error_flat = abs_error.flatten()
++    quantile_values = torch.quantile(abs_error_flat, torch.tensor(quantiles))
++    results['error_quantiles'] = {q: v.item() for q, v in zip(quantiles, quantile_values)}
++
++    # 检查是否在容忍范围内
++    within_tolerance = (abs_error < tolerance).all()
++    results['within_tolerance'] = within_tolerance.item() if isinstance(within_tolerance, torch.Tensor) else within_tolerance
++
++    if not within_tolerance:
++        exceed_count = (abs_error >= tolerance).sum().item()
++        results['exceed_count'] = exceed_count
++        results['total_elements'] = abs_error.numel()
++
++    if verbose:
++        logger.info("GPU-CPU精度对比结果:")
++        logger.info(f"最大绝对误差: {results['max_abs_error']:.6e}")
++        logger.info(f"平均绝对误差: {results['mean_abs_error']:.6e}")
++        logger.info(f"最大相对误差: {results['max_rel_error']:.6e}")
++        logger.info(f"均方根误差(RMSE): {results['rmse']:.6e}")
++        logger.info(f"余弦相似度: {results['cosine_similarity']:.10f}")
++        logger.info(f"是否在{tolerance}误差范围内: {results['within_tolerance']}")
++
++        if not results['within_tolerance']:
++            logger.info(f"超出容忍度的元素: {results['exceed_count']}/{results['total_elements']}")
++
++    return results
++
++def compare_result(
++        tensor1,
++        tensor2,
++        rel_error_threshold: float = 1e-2,
++        abs_error_threshold: float = 1e-2,
++):
++    logger.info(f"loading tensor1{tensor1}\nloading tensor2{tensor2}")
++    tensor_1 = load_tensor(tensor1)
++    tensor_2 = load_tensor(tensor2)
++
++    if tensor_1 is not None and tensor_2 is not None:
++        try:
++            torch.testing.assert_close(
++                tensor_1, tensor_2,
++                rtol = rel_error_threshold,
++                atol = abs_error_threshold,
++                equal_nan = True
++            )
++            logger.info("精度结果对齐")
++            logger.info(compare_accuracy_diff(tensor_1, tensor_2))
++        except AssertionError as e:
++            logger.info("精度结果未对齐")
++            logger.info(compare_accuracy_diff(tensor_1, tensor_2))
+ 
+ def main(opt):
+     """Executes YOLOv5 model inference based on provided command-line arguments, validating dependencies before running.
+@@ -429,6 +540,11 @@ def main(opt):
+     """
+     check_requirements(ROOT / "requirements.txt", exclude=("tensorboard", "thop"))
+     run(**vars(opt))
++    if os.environ.get("COMPARE_ACCURACY_FLAG", "0") == "1":
++        if os.environ.get('MODEL_COMPILE_FLAG', "0") == "1":
++            compare_result(tensor1 = "det_npu.pth", tensor2 = "det_npu_inductor.pth")
++        else:
++            compare_result(tensor1 = "det_npu.pt", tensor2 = "det_gpu.pt")
+ 
+ 
+ if __name__ == "__main__":
 diff --git a/utils/torch_utils.py b/utils/torch_utils.py
 index 1640f8a6..272970e8 100644
 --- a/utils/torch_utils.py
