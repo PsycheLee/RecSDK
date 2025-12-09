@@ -61,8 +61,9 @@ class TestBatchedDynamicEmbedding(unittest.TestCase):
         self.mock_table1.global_metadata = ShardedTensorMetadata(
             shard_metadata=[ShardMetadata(shard_offsets=[0, 0], shard_sizes=[1, 1])])
         self.mock_table1.global_metadata.tensor_properties = Mock()
-        self.mock_table1.num_feature = Mock(return_value=1)
+        self.mock_table1.num_features = Mock(return_value=1)
         self.mock_table1.num_embeddings = 1024
+        self.mock_table1.feature_names = ["t0"]
 
         self.mock_table2 = Mock(spec=ShardedEmbeddingTable)
         self.mock_table2.name = "table_1"
@@ -70,8 +71,9 @@ class TestBatchedDynamicEmbedding(unittest.TestCase):
         self.mock_table2.global_metadata = ShardedTensorMetadata(
             shard_metadata=[ShardMetadata(shard_offsets=[0, 0], shard_sizes=[1, 1])])
         self.mock_table2.global_metadata.tensor_properties = Mock()
-        self.mock_table1.num_feature = Mock(return_value=1)
-        self.mock_table1.num_embeddings = 1024
+        self.mock_table2.num_features = Mock(return_value=1)
+        self.mock_table2.num_embeddings = 1024
+        self.mock_table2.feature_names = ["t1"]
 
         self.mock_config = Mock(spec=GroupedEmbeddingConfig)
         self.mock_config.embedding_tables = [self.mock_table1, self.mock_table2]
