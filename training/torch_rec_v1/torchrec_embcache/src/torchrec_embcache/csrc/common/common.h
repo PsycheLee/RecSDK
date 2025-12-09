@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <string>
+#include <map>
 
 #include "constants.h"
 
@@ -51,6 +52,12 @@ enum class BeforeRemoveFuncState {
     BEFORE_FAIL,
 };
 
+
+struct ScoringParams {
+    float a = 1.0;
+    float b = 0.0;
+};
+
 struct AdmitAndEvictConfig {
     int64_t admitThreshold = INVALID_KEY;
     float notAdmittedDefaultValue = 0.0;
@@ -58,13 +65,18 @@ struct AdmitAndEvictConfig {
     uint64_t evictThreshold = 0;  // unit: seconds
     uint64_t evictStepInterval = 0;
 
+    ScoringParams score_param;
+    float score_decay = -1.0;
+
     AdmitAndEvictConfig() = default;
     AdmitAndEvictConfig(int64_t admitThreshold, float notAdmittedDefaultValue, uint64_t evictThreshold,
-                        uint64_t evictStepInterval)
+                        uint64_t evictStepInterval, ScoringParams score_param, float score_decay)
         : admitThreshold(admitThreshold),
           notAdmittedDefaultValue(notAdmittedDefaultValue),
           evictThreshold(evictThreshold),
-          evictStepInterval(evictStepInterval) {};
+          evictStepInterval(evictStepInterval),
+          score_param(std::move(score_param)),
+          score_decay(score_decay) {};
 
     bool IsAdmitEnabled() const
     {
@@ -79,6 +91,11 @@ struct AdmitAndEvictConfig {
     bool IsFeatureFilterEnabled() const
     {
         return IsAdmitEnabled() || IsEvictEnabled();
+    }
+
+    bool IsScoreFilter() const
+    {
+        return score_decay > 0.0;
     }
 };
 

@@ -24,6 +24,10 @@ from hybrid_torchrec.modules.hash_embeddingbag import check_embedding_config_val
 _DEFAULT_ADMIT_THRESHOLD: int = -1
 _DEFAULT_EVICT_THRESHOLD: int = 0
 
+@dataclass
+class ScoringParams:
+    a: float = 1.0
+    b: float = 0.0
 
 @dataclass
 class AdmitAndEvictConfig:
@@ -47,6 +51,9 @@ class AdmitAndEvictConfig:
 
     evict_threshold: Optional[int] = _DEFAULT_EVICT_THRESHOLD  # unit: seconds
     evict_step_interval: Optional[int] = 0
+
+    score_param: ScoringParams = field(default_factory=lambda: ScoringParams(a=1.0, b=0.0))
+    score_decay: float = -1.0
 
     def __post_init__(self):
         """后置校验函数，确保参数类型和值的正确性"""

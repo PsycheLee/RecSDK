@@ -220,7 +220,11 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
         # 动态设置字段属性
         if self._fields:
             tensor = field_tensors.get(self._fields, extra)
-            if tensor is not None and values.size() != tensor.size():
+            if tensor is not None and tensor.dim() == 2:
+                tensor_size = tensor[0].size()
+            elif tensor is not None:
+                tensor_size = tensor.size()
+            if tensor is not None and values.size() != tensor_size:
                 raise ValueError(
                     f"Field '{self._fields}' size must match values size, "
                     f"but got tensor size: {tensor.size()}, values size: {values.size()}"

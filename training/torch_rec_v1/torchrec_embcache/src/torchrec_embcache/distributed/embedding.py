@@ -69,6 +69,7 @@ from torchrec_embcache.embcache_pybind import (
     InitializerType as CppInitType,
     SwapInfo,
     restore_async,
+    ScoringParams
 )
 from torchrec.distributed.embedding import (
     ShardedEmbeddingCollection,
@@ -725,11 +726,16 @@ class EmbCacheShardedEmbeddingCollection(ShardedEmbeddingCollection):
     def _build_admit_and_evict_config(cache_ec_config: EmbCacheEmbeddingConfig):
         aaec_py = cache_ec_config.admit_and_evict_config
         logging.info("admit_and_evict_config info:%s", aaec_py)
+        aaec_score_params = ScoringParams()
+        aaec_score_params.a = aaec_py.score_param.a
+        aaec_score_params.b = aaec_py.score_param.b
         aaec = AdmitAndEvictConfig(
             admit_threshold=aaec_py.admit_threshold,
             not_admitted_default_value=aaec_py.not_admitted_default_value,
             evict_threshold=aaec_py.evict_threshold,
             evict_step_interval=aaec_py.evict_step_interval,
+            scoring_params=aaec_score_params,
+            score_decay=aaec_py.score_decay,
         )
         return aaec
 
@@ -873,6 +879,8 @@ class EmbCacheShardedEmbeddingCollection(ShardedEmbeddingCollection):
             self._embcache_mgr.record_timestamp(
                 features.values(), features.offset_per_key(), features.timestamps
             )
+        else:
+            self._embcache_mgr.record_score(features.values(), features.offset_per_key())
 
     def forward(self, *args, **kwargs) -> LazyAwaitable[Out]:
         """

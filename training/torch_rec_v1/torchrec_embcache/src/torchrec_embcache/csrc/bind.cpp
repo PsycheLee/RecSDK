@@ -30,6 +30,8 @@ void AddEmbCacheManager(pybind11::module_& m)
              py::arg("swapout_embs"), py::arg("swapout_optims"), py::arg("table_indices") = std::vector<int32_t>{})
         .def("record_timestamp", &EmbcacheManager::RecordTimestamp, py::arg("batch_keys"), py::arg("jagged_offs"),
              py::arg("batch_timestamps"), py::arg("table_indices") = std::vector<int32_t>{})
+        .def("record_score", &EmbcacheManager::RecordScore, py::arg("batch_keys"), py::arg("jagged_offs"),
+            py::arg("table_indices") = std::vector<int32_t>{})
         .def("evict_features", &EmbcacheManager::EvictFeatures)
         .def("statistics_key_count", &EmbcacheManager::StatisticsKeyCount, py::arg("batch_keys"), py::arg("offset"),
              py::arg("batch_key_counts"), py::arg("table_index"))
@@ -75,11 +77,18 @@ PYBIND11_MODULE(embcache_pybind, m)
 {
     AddInitializerType(m);
 
+    py::class_<ScoringParams>(m, "ScoringParams")
+        .def(py::init<>())
+        .def_readwrite("a", &ScoringParams::a)
+        .def_readwrite("b", &ScoringParams::b);
+
     py::class_<AdmitAndEvictConfig>(m, "AdmitAndEvictConfig")
         .def(py::init<>())
-        .def(py::init<int64_t, float, uint64_t, uint64_t>(), py::arg("admit_threshold") = INVALID_KEY,
+        .def(py::init<int64_t, float, uint64_t, uint64_t, ScoringParams, float>(), 
+             py::arg("admit_threshold") = INVALID_KEY,
              py::arg("not_admitted_default_value") = 0.0, py::arg("evict_threshold") = 0,
-             py::arg("evict_step_interval") = 0)
+             py::arg("evict_step_interval") = 0, py::arg("scoring_params") = ScoringParams(), 
+             py::arg("score_decay") = -1.0)
         .def_readwrite("admit_threshold", &AdmitAndEvictConfig::admitThreshold)
         .def_readwrite("not_admitted_default_value", &AdmitAndEvictConfig::notAdmittedDefaultValue)
         .def_readwrite("evict_threshold", &AdmitAndEvictConfig::evictThreshold)

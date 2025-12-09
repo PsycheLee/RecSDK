@@ -64,7 +64,9 @@ EmbcacheManager::EmbcacheManager(const std::vector<EmbConfig>& embConfigs, bool 
                 embConfigs[i].tableName,
                 aaeConfig.admitThreshold,
                 aaeConfig.evictThreshold,
-                aaeConfig.evictStepInterval);
+                aaeConfig.evictStepInterval,
+                aaeConfig.score_param,
+                aaeConfig.score_decay);
         }
     }
     TORCH_CHECK(embConfigs.size() > 0, "ERROR, Size of embConfigs must > 0")
@@ -238,6 +240,9 @@ SwapinTensor EmbcacheManager::EmbeddingLookup(const std::vector<std::vector<int6
         }
 
         int32_t idx = curTableIndices[i];
+        int64_t embDim = embConfigs_[idx].embDim;
+        const auto& keys = swapinKeys[i];
+        float* baseEmbPtr = swapinTensor.swapinEmbs.data_ptr<float>() + jaggedOffsPtr[i];
         TORCH_CHECK(idx >= 0 && idx < embeddingTables_.size(),
                     "table index {} is out of range [0, {})", idx, embeddingTables_.size());
         embeddingTables_[idx]->FindOrInsert(swapinKeys[i], swapinTensor.swapinEmbs.data_ptr<float>() + jaggedOffsPtr[i],
@@ -712,6 +717,39 @@ void EmbcacheManager::RecordTimestamp(const at::Tensor& batchKeys, const std::ve
     LOG_INFO("RecordTimestamp execution time: {} ms", recordTimestampTC.ElapsedMS());
 }
 
+
+void EmbcacheManager::RecordScore(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
+                                    const std::vector<int32_t>& tableIndices)
+{
+    LOG_INFO("Start invoke mgmt RecordScore");
+    TimeCost recordScoreTC;
+    const auto* keyPtr = batchKeys.data_ptr<int64_t>();
+
+    TORCH_CHECK(keyPtr != nullptr, "keyPtr should not be nullptr");
+    const std::vector<int32_t>& curTableIndices = tableIndices.empty() ? embTableIndies_ : tableIndices;
+    TORCH_CHECK(curTableIndices.size() == embTableIndies_.size(),
+                "tableIndices size must be equal to embTableIndies_ size");
+    TORCH_CHECK(curTableIndices.size() + 1 == offsetPerKey.size(),
+                "tableIndices size+1 must be equal to offsetPerKey size");
+
+    for (int64_t i = 0; i < curTableIndices.size(); ++i) {
+        int32_t idx = curTableIndices[i];
+        TORCH_CHECK(idx >= 0 && idx < embNum_, "table index {} is out of range [0, {})", idx, embNum_);
+
+        if (embConfigs_[idx].admitAndEvictConfig.IsEvictEnabled()) {
+            if (featureFilters_[idx]) {
+                auto startIndex = offsetPerKey[i];
+                auto endIndex = offsetPerKey[i + 1];
+                TORCH_CHECK(startIndex >= 0, "startIndex should >= 0");
+                TORCH_CHECK(endIndex >= startIndex, "endIndex should >= startIndex");
+                TORCH_CHECK(endIndex <= batchKeys.numel(), "endIndex should <= batchKeys.numel()");
+                featureFilters_[idx]->RecordFeatureScore(keyPtr, startIndex, endIndex);
+            }
+        }
+    }
+    LOG_INFO("RecordScore execution time: {} ms", recordScoreTC.ElapsedMS());
+}
+
 void EmbcacheManager::EvictFeatures()
 {
     LOG_INFO("Start invoke EvictFeatures method, ComputeSwapInfo execute times: {}", swapCount_);
@@ -823,9 +861,12 @@ void EmbcacheManager::StatisticsKeyCount(const at::Tensor& batchKeys, const torc
 
     bool isCountDataEmpty = batchKeyCounts.numel() == 0;
     if (!isCountDataEmpty) {
-        TORCH_CHECK(batchKeys.numel() == batchKeyCounts.numel(),
+        int64_t countNum = batchKeys.numel();
+        int64_t countNumFromCounts = countNum * batchKeyCounts.dim();
+        TORCH_CHECK(batchKeys.numel() == countNumFromCounts,
                     "batchKeys length should equal with batchKeyCounts length when batchKeyCounts is not empty.")
     }
+
     auto* featureDataPtr = batchKeys.data_ptr<int64_t>();
     auto* countDataPtr = batchKeyCounts.data_ptr<int64_t>();
     auto* offsetDataPtr = offset.data_ptr<int64_t>();
@@ -845,8 +886,8 @@ void EmbcacheManager::StatisticsKeyCount(const at::Tensor& batchKeys, const torc
     if (!featureFilters_[tableIndex]) {
         return;
     }
-
-    featureFilters_[tableIndex]->StatisticsKeyCount(featureDataPtr, countDataPtr, start, end, isCountDataEmpty);
+    int64_t countDim = batchKeyCounts.dim();
+    featureFilters_[tableIndex]->StatisticsKeyCount(featureDataPtr, countDataPtr, start, end, isCountDataEmpty, countDim);
 }
 
 void EmbcacheManager::SaveFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSystem>& fileSystemPtr,
@@ -858,7 +899,12 @@ void EmbcacheManager::SaveFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
         SaveFeatureCount(fileSystemPtr, tableIndex, filePrefix, saveKeys);
     }
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsEvictEnabled()) {
-        SaveFeatureTimestamp(fileSystemPtr, tableIndex, filePrefix);
+        if(embConfigs_[tableIndex].admitAndEvictConfig.IsScoreFilter()){
+            SaveFeatureScore(fileSystemPtr, tableIndex, filePrefix);
+        }
+        else{
+            SaveFeatureTimestamp(fileSystemPtr, tableIndex, filePrefix);
+        }
     }
     LOG_INFO("saveFeatureFilterDataTC(ms):", saveFeatureFilterDataTC.ElapsedMS());
 }
@@ -902,6 +948,48 @@ void EmbcacheManager::SaveFeatureTimestamp(const std::shared_ptr<FileSystem>& fi
         loopCount++;
     }
 }
+
+
+void EmbcacheManager::SaveFeatureScore(const std::shared_ptr<FileSystem>& fileSystemPtr,
+                                           int32_t tableIndex, const std::string& filePrefix)
+{
+    // 时间戳数据 key数量和当前卡的key不一样；需要单独保存key数据
+    auto& scoreRecordMap = featureFilters_[tableIndex]->GetScoreRecordMap();
+
+    // write attribute
+    std::string attributeFile = filePrefix + EVICT_STR_PATH + SLICE_ATTR_PATH;
+    fileSystemPtr->CreateFileDir(attributeFile);
+    std::vector<int64_t> attrVec = {sizeof(int64_t), static_cast<long>(scoreRecordMap.size())};
+    WriteData(fileSystemPtr, attributeFile, reinterpret_cast<const char*>(attrVec.data()),
+              attrVec.size() * sizeof(int64_t));
+
+    // write evict record key
+    std::string evictKeyFile = filePrefix + EVICT_STR_PATH + SLICE_EVICT_KEY_DATA_PATH;
+    fileSystemPtr->CreateFileDir(evictKeyFile);
+    std::vector<int64_t> evictRecordKeys;
+    evictRecordKeys.reserve(ONE_TIME_IO_WRITE);
+    // write evict record timestamp
+    std::string evictTsFile = filePrefix + EVICT_STR_PATH + SLICE_EVICT_TS_DATA_PATH;
+    fileSystemPtr->CreateFileDir(evictTsFile);
+    std::vector<int64_t> evictRecordTs;
+    evictRecordTs.reserve(ONE_TIME_IO_WRITE);
+
+    size_t loopCount = 0;
+    for (auto iter : scoreRecordMap) {
+        evictRecordKeys.emplace_back(iter.first);
+        evictRecordTs.emplace_back(static_cast<int64_t>(iter.second));
+        if (loopCount > 0 && (loopCount % ONE_TIME_IO_WRITE == 0 || loopCount == (scoreRecordMap.size() - 1))) {
+            WriteData(fileSystemPtr, evictKeyFile, reinterpret_cast<const char*>(evictRecordKeys.data()),
+                      evictRecordKeys.size() * sizeof(int64_t));
+            evictRecordKeys.clear();
+            WriteData(fileSystemPtr, evictTsFile, reinterpret_cast<const char*>(evictRecordTs.data()),
+                      evictRecordTs.size() * sizeof(int64_t));
+            evictRecordTs.clear();
+        }
+        loopCount++;
+    }
+}
+
 
 void EmbcacheManager::SaveFeatureCount(const std::shared_ptr<FileSystem>& fileSystemPtr,
                                        int32_t tableIndex, const std::string& filePrefix,
@@ -969,7 +1057,12 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
         ReadKeysData(fileSystemPtr, keyTimestampVec, keyAttrFile, evictTsDataFile);
 
         // data load
-        featureFilters_[tableIndex]->LoadTimestampRecords(keysVec, keyTimestampVec);
+        if(embConfigs_[tableIndex].admitAndEvictConfig.IsScoreFilter()){
+            featureFilters_[tableIndex]->LoadScoreRecords(keysVec, keyTimestampVec);
+        }
+        else{
+            featureFilters_[tableIndex]->LoadTimestampRecords(keysVec, keyTimestampVec);
+        }
     }
     LOG_INFO("The loadFeatureFilterDataTC(ms):{}.", loadFeatureFilterDataTC.ElapsedMS());
 }

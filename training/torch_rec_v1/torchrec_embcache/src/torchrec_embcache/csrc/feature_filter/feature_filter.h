@@ -13,22 +13,39 @@
 #include <unordered_map>
 #include <vector>
 #include <string>
+#include <map>
 
 #include "evict_feature_record.h"
 #include "common/constants.h"
+#include "common/common.h"
 
 namespace Embcache {
 
 struct FeatureRecord {
     uint64_t count;
+    uint64_t label;
+    double score;
 };
 
 class FeatureFilter {
 public:
-    FeatureFilter(const std::string& tableName, int64_t admitThreshold, uint64_t evictThreshold,
-                  uint64_t evictStepInterval);
+    FeatureFilter(
+        const std::string& tableName, 
+        int64_t admitThreshold, 
+        uint64_t evictThreshold,
+        uint64_t evictStepInterval,
+        const ScoringParams& params = {},
+        float score_decay = -1.0f
+    ):
+        tableName_(tableName), 
+        admitThreshold_(admitThreshold),
+        evictThreshold_(evictThreshold), 
+        evictStepInterval_(evictStepInterval),
+        scoreParams_(params),
+        score_decay_(score_decay) {}
+
     void StatisticsKeyCount(const int64_t* featureDataPtr, const int64_t* countDataPtr, int64_t startIndex,
-                            int64_t endIndex, bool isCountDataEmpty);
+                            int64_t endIndex, bool isCountDataEmpty, int64_t countDim);
     void CountFilter(int64_t* featureDataPtr, int64_t startIndex, int64_t endIndex);
     void RecordTimestamp(const int64_t* featureDataPtr, int64_t startIndex, int64_t endIndex,
                          const int64_t* timestampDataPtr);
@@ -39,9 +56,14 @@ public:
 
     const std::unordered_map<int64_t, FeatureRecord>& GetFeatureCountMap();
     const std::unordered_map<int64_t, std::time_t>& GetFeatureTimestampMap();
+    const std::unordered_map<int64_t, double>& FeatureFilter::GetScoreRecordMap()
 
     void LoadFeatureRecords(const std::vector<int64_t>& keys, std::vector<uint64_t>& counts);
     void LoadTimestampRecords(const std::vector<int64_t>& keys, std::vector<int64_t>& timestamps);
+
+    void RecordFeatureScore(const int64_t* featureDataPtr, int64_t startIndex, int64_t endIndex);
+    const std::unordered_map<int64_t, uint64_t>& GetFeatureScoreMap();
+    void LoadScoreRecords(const std::vector<int64_t>& keys, std::vector<int64_t>& scores);
 
 private:
     std::string tableName_;
@@ -56,8 +78,10 @@ private:
     uint64_t recordTsBatchId_ = 0;
     std::time_t latestTimestamp_ = 0;                              // 当前表最新的时间戳，用于判断淘汰
     std::unordered_map<int64_t, std::time_t> timestampRecordMap_;  // 淘汰，记录key时间戳
-
+    std::unordered_map<int64_t, double> scoreRecordMap_;         // 淘汰，记录key分数
     bool IsAdmitEnabled() const;
+    ScoringParams scoreParams_;
+    float score_decay_ = -1.0f;
 };
 
 }  // namespace Embcache

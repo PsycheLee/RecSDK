@@ -145,6 +145,9 @@ public:
     void RecordTimestamp(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
                          const at::Tensor& timestamps, const std::vector<int32_t>& tableIndices);
 
+    void RecordScore(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
+                         const std::vector<int32_t>& tableIndices);
+
     void StatisticsKeyCount(const at::Tensor& batchKeys, const torch::Tensor& offset, const at::Tensor& batchKeyCounts,
                             int64_t tableIndex);
 
@@ -199,6 +202,8 @@ private:
     void SaveFeatureCount(const std::shared_ptr<FileSystem>& fileSystemPtr,
                           int32_t tableIndex, const std::string& filePrefix, const std::vector<int64_t>& saveKeys);
     void SaveFeatureTimestamp(const std::shared_ptr<FileSystem>& fileSystemPtr,
+                              int32_t tableIndex, const std::string& filePrefix);
+    void SaveFeatureScore(const std::shared_ptr<FileSystem>& fileSystemPtr,
                               int32_t tableIndex, const std::string& filePrefix);
     void LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSystem>& fileSystemPtr,
                                       int32_t tableIndex, const std::string& filePrefix,
