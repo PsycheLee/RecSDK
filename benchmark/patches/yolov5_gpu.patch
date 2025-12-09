@@ -1,5 +1,5 @@
 diff --git a/detect.py b/detect.py
-index 535e196f..2e0eb2f7 100644
+index 535e196f..0fd5cc09 100644
 --- a/detect.py
 +++ b/detect.py
 @@ -33,10 +33,16 @@ import csv
@@ -311,7 +311,7 @@ index 535e196f..2e0eb2f7 100644
      parser.add_argument("--weights", nargs="+", type=str, default=ROOT / "yolov5s.pt", help="model path or triton URL")
      parser.add_argument("--source", type=str, default=ROOT / "data/images", help="file/dir/URL/glob/screen/0(webcam)")
      parser.add_argument("--data", type=str, default=ROOT / "data/coco128.yaml", help="(optional) dataset.yaml path")
-@@ -404,6 +407,97 @@ def parse_opt():
+@@ -404,6 +407,98 @@ def parse_opt():
      print_args(vars(opt))
      return opt
  
@@ -403,13 +403,14 @@ index 535e196f..2e0eb2f7 100644
 +                equal_nan = True
 +            )
 +            logger.info("精度结果对齐")
++            logger.info(compare_accuracy_diff(tensor_1, tensor_2))
 +        except AssertionError as e:
 +            logger.info("精度结果未对齐")
 +            logger.info(compare_accuracy_diff(tensor_1, tensor_2))
  
  def main(opt):
      """Executes YOLOv5 model inference based on provided command-line arguments, validating dependencies before running.
-@@ -429,7 +523,11 @@ def main(opt):
+@@ -429,7 +524,11 @@ def main(opt):
      """
      check_requirements(ROOT / "requirements.txt", exclude=("tensorboard", "thop"))
      run(**vars(opt))
