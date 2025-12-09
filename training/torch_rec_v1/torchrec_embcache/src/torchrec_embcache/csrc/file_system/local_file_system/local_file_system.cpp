@@ -18,7 +18,6 @@ See the License for the specific language governing permissions and
 #include <iostream>
 #include <dirent.h>
 #include <sys/stat.h>
-#include <fcntl.h>
 #include <fstream>
 #include <filesystem>
 #include <unistd.h>
