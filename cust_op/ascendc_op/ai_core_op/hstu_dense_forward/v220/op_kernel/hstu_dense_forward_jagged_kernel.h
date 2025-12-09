@@ -130,11 +130,22 @@ template <typename qType, typename oType, bool enableBias, bool isQkUseUb, Causa
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::Compute(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
-    int ret = PreInit(tilingDataPtr);
-    if (ret == -1) {
-        return; // no task
+    // int ret = PreInit(tilingDataPtr);
+    // if (ret == -1) {
+    //     return; // no task
+    // }
+    // ComputeAllBlock();
+    if (blockIdx == 1) {
+        auto sync_buf = this->vecIn.AllocTensor<int32_t>();
+        AscendC::IBWait(this->ync_gm, sync_buf, 0, 0);
+        this->vecIn.FreeTensor(sync_buf);
     }
-    ComputeAllBlock();
+    printf("%d\n",GetBlockIdx());
+    if (blockIdx == 0) {
+        auto sync_buf = this->vecIn.AllocTensor<int32_t>();
+        AscendC::IBSet(this->sync_gm, sync_buf, 0, 0);
+        this->vecIn.FreeTensor(sync_buf);
+    }
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>

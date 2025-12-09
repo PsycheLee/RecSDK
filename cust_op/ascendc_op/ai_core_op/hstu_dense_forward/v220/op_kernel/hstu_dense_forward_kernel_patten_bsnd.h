@@ -239,10 +239,10 @@ public:
         
         AscendC::SyncAll<false>();
         auto zeroBuff = tmpBuff.AllocTensor<int32_t>();
-        Duplicate<half>(zeroBuff, 0, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
+        Duplicate<qType>(zeroBuff, 0, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
         DataCopy(sync_gm, zeroBuff, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
         AscendC::SyncAll<false>();
-        
+        pipe.InitBuffer(vecIn, 1, 8 * sizeof(int32_t));
         if constexpr (!isQkUseUb) {
             // Init pipe total 32K * 5 = 160K
             transUbBlockElem = vectorScoreUbBlockElem;
@@ -782,6 +782,7 @@ public:
     TQue<TPosition::VECOUT, USE_QUEUE_NUM> queOut;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInA;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInB;
+    TQue<TPosition::VECIN, 1> vecIn;
 
     // Gt
     GlobalTensor<qType> qGt;
