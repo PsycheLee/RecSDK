@@ -252,7 +252,7 @@ public:
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                 int64_t embedDim = theArgs.embedDim;
 
-                // ✅ GlobalTensor: 使用 
+
                 KERNEL_DUMP_TENSOR(outLt[thisGradIndex], 8, "outLt[thisGradIndex]");
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex]");
 
