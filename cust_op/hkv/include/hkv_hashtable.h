@@ -1682,8 +1682,7 @@ class HashTable : public HashTableBase<K, V, S> {
     }
     */
     check_evict_strategy(scores);
-    // 最小桶容量为16，先与NV保持一致，后续digist支持后再修改
-    constexpr uint32_t MinBucketCapacityFilter = 16; 
+    constexpr uint32_t MinBucketCapacityFilter = sizeof(VecD_LOAD) / sizeof(D);
     if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
       ACLRT_LAUNCH_KERNEL(tlp_lookup_ptr_kernel_with_filter)
       (block_dim_, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,

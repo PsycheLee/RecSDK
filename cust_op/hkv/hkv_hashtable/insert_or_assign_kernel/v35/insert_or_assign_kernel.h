@@ -87,6 +87,7 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
     __gm__ K* bucket_keys = bucket->keys_;
     __gm__ V* bucket_values = bucket->vectors;
     __gm__ S* bucket_scores = bucket->scores_;
+    __gm__ D* bucket_digests = bucket->digests_;
 
     // 3. 遍历桶，找key
     size_t target_pos = INVALID_KEY_POS;
@@ -100,9 +101,8 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
         // 抢占成功
         if (try_key == current_key) {
           target_pos = current_pos;
-          // 当前还不支持digest，所以传0
           ScoreFunctor::update_with_digest(bucket_keys, target_pos, scores,
-            kv_idx, score, bucket_max_size, 0, false);
+            kv_idx, score, bucket_max_size, get_digest<K>(key), false);
           break;
         }
         // 3.2 找到空位
@@ -111,9 +111,8 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
         // 抢占成功
         if (try_key == EMPTY_KEY) {
           target_pos = current_pos;
-          // 当前还不支持digest，所以传0
           ScoreFunctor::update_with_digest(bucket_keys, target_pos, scores,
-            kv_idx, score, bucket_max_size, 0, true);
+            kv_idx, score, bucket_max_size, get_digest<K>(key), true);
           atomicAdd(bucket_size, 1);
           break;
         }
@@ -143,9 +142,8 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
           if (try_key == current_key) {
             if (min_score >= bucket_scores[min_pos]) {
               target_pos = min_pos;
-              // 当前还不支持digest，所以传0
               ScoreFunctor::update_with_digest(bucket_keys, target_pos, scores,
-                kv_idx, score, bucket_max_size, 0, true);
+                kv_idx, score, bucket_max_size, get_digest<K>(key), true);
             } else {
               (void)Simt::AtomicExch(current_key_ptr, current_key);
             }

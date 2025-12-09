@@ -21,7 +21,7 @@
 #include <cstdint>
 #include <limits>
 #include "cuda2npu.h"
-
+#include "utils.h"
 namespace npu {
 namespace hkv {
 
@@ -35,13 +35,32 @@ struct KVM {
   S score;
 };
 
+struct uint4_t {
+  uint32_t x;
+  uint32_t y;
+  uint32_t z;
+  uint32_t w;
+};
+
+struct uint2_t {
+  uint32_t x;
+  uint32_t y;
+};
+
 // Storage size.
+using byte16 = uint4_t;
+using byte8 = uint2_t;
 using byte4 = uint32_t;
 using byte2 = uint16_t;
 using byte = uint8_t;
 
 // Digest.
 using D = byte;
+// Vector Type of digests for memory access.
+using VecD_Load = byte16;
+// Vector Type of digests for computation.
+using VecD_Comp = byte4;
+
 constexpr uint64_t DEFAULT_EMPTY_KEY = UINT64_C(0xFFFFFFFFFFFFFFFF);
 constexpr uint64_t DEFAULT_RECLAIM_KEY = UINT64_C(0xFFFFFFFFFFFFFFFE);
 constexpr uint64_t DEFAULT_LOCKED_KEY = UINT64_C(0xFFFFFFFFFFFFFFFD);
@@ -66,6 +85,56 @@ constexpr uint64_t VACANT_KEY_MASK_2 = DEFAULT_VACANT_KEY_MASK;
 constexpr uint32_t INVALID_KEY_POS = std::numeric_limits<uint32_t>::max();
 
 constexpr int MAX_RESERVED_KEY_BIT = 62;
+
+template <typename K>
+__forceinline__ __device__ D empty_digest() {
+  const K hashed_key = Murmur3HashDevice(static_cast<K>(EMPTY_KEY));
+  return static_cast<D>(hashed_key >> 32);
+}
+
+__forceinline__ __device__ uint32_t vcmpeq4(uint32_t a, uint32_t b) {
+  uint32_t eq = ~(a ^ b);
+  uint32_t mask0 = ((eq >> 0) & 0xFF) == 0xFF ? 0x000000FF : 0;
+  uint32_t mask1 = ((eq >> 8) & 0xFF) == 0xFF ? 0x0000FF00 : 0;
+  uint32_t mask2 = ((eq >> 16) & 0xFF) == 0xFF ? 0x00FF0000 : 0;
+  uint32_t mask3 = ((eq >> 24) & 0xFF) == 0xFF ? 0xFF000000 : 0;
+
+  return mask0 | mask1 | mask2 | mask3;
+}
+
+template <typename K>
+__forceinline__ __device__ D get_digest(const K& key) {
+  const K hashed_key = Murmur3HashDevice(key);
+  return static_cast<D>(hashed_key >> 32);
+}
+
+template <typename K>
+__forceinline__ __device__ VecD_Comp digests_from_hashed(const K& hashed_key) {
+  D digest = static_cast<D>(hashed_key >> 32);
+  // Set every byte in VecD_Comp to `digest`.
+  return static_cast<VecD_Comp>(digest) * 0x01010101U;
+}
+
+template <typename K>
+__forceinline__ __device__ VecD_Comp empty_digests() {
+  D digest = empty_digest<K>();
+  // Set every byte in VecD_Comp to `digest`.
+  return static_cast<VecD_Comp>(digest) * 0x01010101U;
+}
+
+// Position alignment.
+template <uint32_t ALIGN_SIZE>
+__forceinline__ __device__ uint32_t align_to(uint32_t& pos) {
+  constexpr uint32_t MASK = 0xffffffffU - (ALIGN_SIZE - 1);
+  return pos & MASK;
+}
+
+__forceinline__ __device__ uint32_t get_start_position(
+    const uint64_t& global_idx, const uint64_t& bucket_capacity) {
+  uint32_t start_idx = global_idx & (bucket_capacity - 1);
+  start_idx -= start_idx % 4;
+  return start_idx;
+}
 
 #if defined(__CCE__)
 template <class K>
@@ -110,16 +179,21 @@ struct Bucket {
 
   K** keys_addr() { return reinterpret_cast<K**>(&keys_); }
 
-  static __forceinline__ __device__ __gm__ K* keys(__gm__ K* keys, uint32_t offset) {
+  static __forceinline__ __device__ __gm__ K* keys(__gm__ K* keys,
+                                                   uint32_t offset) {
     return reinterpret_cast<__gm__ K*>(keys) + offset;
   }
 
-  static __forceinline__ __device__ __gm__ D* digests(__gm__ K* keys, uint32_t bucket_capacity, uint32_t offset) {
+  static __forceinline__ __device__ __gm__ D* digests(__gm__ K* keys,
+                                                      uint32_t bucket_capacity,
+                                                      uint32_t offset) {
     bucket_capacity = bucket_capacity > 128U ? bucket_capacity : 128U;
     return reinterpret_cast<__gm__ D*>(keys) - bucket_capacity + offset;
   }
 
-  static __forceinline__ __device__ __gm__ S* scores(__gm__ K* keys, uint32_t bucket_capacity, uint32_t offset) {
+  static __forceinline__ __device__ __gm__ S* scores(__gm__ K* keys,
+                                                     uint32_t bucket_capacity,
+                                                     uint32_t offset) {
     return reinterpret_cast<__gm__ S*>(keys + bucket_capacity) + offset;
   }
 };
