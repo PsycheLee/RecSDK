@@ -93,9 +93,7 @@ __forceinline__ __device__ D empty_digest() {
 }
 
 __forceinline__ __device__ uint32_t vcmpeq4(uint32_t a, uint32_t b) {
-  uint32_t eq = ~(a ^ b);  // 相等的 bit 为 1，但我们需要按字节判断全等
-
-  // 检查每个字节是否全为 1（即原字节相等）
+  uint32_t eq = ~(a ^ b);
   uint32_t mask0 = ((eq >> 0) & 0xFF) == 0xFF ? 0x000000FF : 0;
   uint32_t mask1 = ((eq >> 8) & 0xFF) == 0xFF ? 0x0000FF00 : 0;
   uint32_t mask2 = ((eq >> 16) & 0xFF) == 0xFF ? 0x00FF0000 : 0;
