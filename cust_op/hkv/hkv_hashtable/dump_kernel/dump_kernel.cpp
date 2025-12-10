@@ -18,17 +18,18 @@
  * \file dump_kernel.cpp
  * \brief dump_kernel
  */
-#include "./v35/export_batch_kernel.h"
+#include "./v35/dump_kernel.h"
 
 #include <cstdint>
 
 #include "kernel_operator.h"
+#include "../../include/simt_vf_dispatcher.h"
 
 using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void dump_kernel(
     GM_ADDR table, GM_ADDR buckets, GM_ADDR keys, GM_ADDR vals, GM_ADDR scores,
-    const size_t offset, const size_t search_length, GM_ADDR dump_counter) {
+    const size_t offset, const size_t search_length, GM_ADDR dump_counter, size_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   using K = uint64_t;
@@ -42,9 +43,6 @@ extern "C" __global__ __aicore__ void dump_kernel(
   pipe.InitBuffer(shared_kvs_mem, THREAD_NUM * sizeof(KVM<K, V, S>));
   AscendC::LocalTensor<KVM<K, V, S>> shared_kvs_tensor =
       shared_kvs_mem.Get<KVM<K, V, S>>();
-  __ubuf__ KVM<K, V, S>* ub_shared_kvs_mem =
-      reinterpret_cast<__ubuf__ KVM<K, V, S>*>(shared_kvs_tensor.GetPhyAddr());
-
   AscendC::TBuf<AscendC::TPosition::VECCALC> block_acc;
   pipe.InitBuffer(block_acc, sizeof(uint32_t));
   AscendC::LocalTensor<uint32_t> shared_block_acc_tensor =
@@ -60,9 +58,11 @@ extern "C" __global__ __aicore__ void dump_kernel(
       reinterpret_cast<__ubuf__ uint32_t*>(
           shared_global_acc_tensor.GetPhyAddr());
 
-  Simt::VF_CALL<dump_kernel_vf<K, V, S>>(
-      Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, table, buckets, keys, vals,
-      scores, offset, search_length, total_thread_num, dump_counter,
-      ub_shared_kvs_mem, ub_shared_block_acc_mem, ub_shared_global_acc_mem,
-      GetBlockIdx());
+  DISPATCH_VALUE_SIZE(
+      value_size,
+      (Simt::VF_CALL<dump_kernel_vf<K, DTYPE, S>>(
+          Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, table, buckets, keys,
+          vals, scores, offset, search_length, total_thread_num, dump_counter,
+          shared_kvs_tensor.GetPhyAddr(), ub_shared_block_acc_mem, ub_shared_global_acc_mem,
+          GetBlockIdx())));
 }
