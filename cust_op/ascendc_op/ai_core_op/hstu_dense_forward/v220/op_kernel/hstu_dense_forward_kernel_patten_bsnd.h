@@ -592,7 +592,7 @@ public:
         tmpBuff.FreeTensor(tmpLt);
     }
 
-    template<bool isFirst>
+    template<bool isFirst = true>
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k)
     {
@@ -621,13 +621,28 @@ public:
         qkMatmul.template IterateAll<false>(attnScoreGt[outOffset], 0, false, true);
     }
 
+    template<bool isFirst = true>
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k, const GlobalTensor<qType>& midkGt)
     {
+        if constexpr (isFirst) {
+            int64_t dim = xDim3;
+            int64_t headNum = xDim2;
+            int32_t baseM = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicM : mmStaticConfigQKFp16.basicM;
+            int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK : mmStaticConfigQKFp16.basicK;
+
+            auto alignOfM = AlignUp(m, ALIGN_16);
+            Nd2NzParams param = {
+                1, static_cast<uint16_t>(m), static_cast<uint16_t>(k), 0,
+                static_cast<uint16_t>(dim * headNum), static_cast<uint16_t>(alignOfM), 1, 0
+            };
+            DataCopy(scmQKTensor, qGt[qOffset], param);
+        }
+
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outOffset = midResultIdx * blockHeight * blockHeight;
 
-        qkMatmul.SetTensorA(qGt[qOffset]);
+        qkMatmul.SetTensorA(scmQKTensor);
         qkMatmul.SetTensorB(midkGt[kOffset], true);
         qkMatmul.SetTail(m, n, k);
         qkMatmul.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
