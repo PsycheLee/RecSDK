@@ -7,7 +7,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/HLLM/HLLM.yaml b/code/HLLM/HLLM.yaml
 --- a/code/HLLM/HLLM.yaml	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/HLLM/HLLM.yaml	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/HLLM/HLLM.yaml	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -3,4 +3,8 @@
  item_llm_init: True
  user_pretrain_dir: user_pretrain_dir
@@ -27,7 +27,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/model/HLLM/baichuan/modeling_baichuan.py b/code/REC/model/HLLM/baichuan/modeling_baichuan.py
 --- a/code/REC/model/HLLM/baichuan/modeling_baichuan.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/REC/model/HLLM/baichuan/modeling_baichuan.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/REC/model/HLLM/baichuan/modeling_baichuan.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -66,7 +66,7 @@
      xformers_swiglu = None
  
@@ -44,7 +44,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/model/HLLM/flash_self_attn.py b/code/REC/model/HLLM/flash_self_attn.py
 --- a/code/REC/model/HLLM/flash_self_attn.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/REC/model/HLLM/flash_self_attn.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/REC/model/HLLM/flash_self_attn.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -20,7 +20,15 @@
      flash_attn_qkvpacked_func,
      flash_attn_varlen_qkvpacked_func,
@@ -113,6 +113,137 @@ diff --git a/code/REC/model/HLLM/flash_self_attn.py b/code/REC/model/HLLM/flash_
          )
          # out: [num_unmasked_tokens, num_attention_heads, attn_head_size]
  
+Index: code/REC/model/HLLM/flash_self_attn_npu.py
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/code/REC/model/HLLM/flash_self_attn_npu.py b/code/REC/model/HLLM/flash_self_attn_npu.py
+new file mode 100644
+--- /dev/null	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
++++ b/code/REC/model/HLLM/flash_self_attn_npu.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
+@@ -0,0 +1,121 @@
++from typing import Optional
++
++import torch
++import torch_npu
++import torch._dynamo as dynamo
++
++
++@dynamo.disable
++def compute_flash_attention(
++    q: torch.Tensor,
++    k: torch.Tensor,
++    v: torch.Tensor,
++    attention_mask: Optional[torch.Tensor] = None,
++    cu_input_lens: Optional[torch.Tensor] = None,
++    causal: bool = True,
++    training: bool = False,
++    attention_dropout: float = 0.0,
++):
++    """Modified from https://github.com/LAION-AI/Open-Assistant/blob/main/model/model_training/models/patching_utils.py"""
++    # q, k, v: [bs, seq_len, num_attention_heads, attn_head_size]
++    # attention_mask (float): [bs, seq_len]
++    if q.dtype not in (torch.float16, torch.bfloat16):
++        q = q.to(torch.bfloat16)
++        k = k.to(torch.bfloat16)
++        v = v.to(torch.bfloat16)
++    batch_size, max_len = q.size(0), q.size(1)
++
++    qkv = torch.stack([q, k, v], dim=2)  # [bs, seq_len, 3, num_attention_heads, attn_head_size]
++
++    if cu_input_lens is not None:
++        qkv.squeeze_(0)
++        cu_seqlens = cu_input_lens.cumsum(dim=0, dtype=torch.int32)
++
++        S = cu_input_lens.max().item()
++        N = q.shape[1]
++        causal_mask = torch.triu(torch.ones(S, S, device=q.device, dtype=torch.bool), diagonal=1) if causal else None
++        cu_seqlens_array = cu_seqlens.cpu().numpy().tolist()
++        softmax_scale = 1 / (q.shape[-1] ** 0.5)
++
++        return torch_npu.npu_fused_infer_attention_score(
++            query=q,
++            key=k,
++            value=v,
++            input_layout="TND",
++            num_heads=N,
++            num_key_value_heads=N,
++            scale=softmax_scale,
++            actual_seq_lengths=cu_seqlens_array,
++            actual_seq_lengths_kv=cu_seqlens_array,
++            sparse_mode=0,
++            atten_mask=causal_mask,
++            pre_tokens=S,
++            next_tokens=0,
++        )[0]
++    elif attention_mask is None:
++        S = q.shape[1]
++        N = q.shape[2]
++        causal_mask = torch.triu(torch.ones(S, S, device=q.device, dtype=torch.bool), diagonal=1) if causal else None
++        softmax_scale = 1 / (q.shape[-1] ** 0.5)
++        return torch_npu.npu_fused_infer_attention_score(
++            query=q,
++            key=k,
++            value=v,
++            input_layout="TND",
++            num_heads=N,
++            scale=softmax_scale,
++            sparse_mode=0,
++            atten_mask=causal_mask,
++            pre_tokens=S,
++            next_tokens=0,
++        )[0]
++    else:
++        # Limitation: non-contiguous attention mask will not be handled correctly
++        # model will be able to pay attention between the first and last non-masked token, i.e. left- and right-side padding is supported.
++        cur_mask = attention_mask >= 0
++        csums = cur_mask.cumsum(dim=1, dtype=torch.int32)
++        ends = csums.argmax(dim=1) + 1
++        starts = ends - csums.max(dim=1).values
++        seqlens = ends - starts
++
++        # qkv = torch.cat([qkv[i, starts[i] : ends[i]] for i in range(batch_size)], dim=0)
++        qkv = qkv.view(batch_size*max_len, *qkv.size()[2:])
++        cur_mask_idx = cur_mask.flatten().nonzero().squeeze()
++        qkv = torch.index_select(qkv, dim=0, index=cur_mask_idx)
++        cu_seqlens = seqlens.cumsum(dim=0, dtype=torch.int32)
++
++        S = torch.max(seqlens).item()
++        N = qkv.shape[-2]
++        cu_seqlens_array = cu_seqlens.cpu().numpy().tolist()
++        softmax_scale = 1 / (q.shape[-1] ** 0.5)
++        causal_tri = torch.triu(
++            torch.ones(2048, 2048, device=q.device, dtype=torch.bool), diagonal=1) if causal else None
++        out = torch_npu.npu_fused_infer_attention_score(
++            query=qkv[:, 0, :, :],
++            key=qkv[:, 1, :, :],
++            value=qkv[:, 2, :, :],
++            input_layout="TND",
++            num_heads=N,
++            num_key_value_heads=N,
++            scale=softmax_scale,
++            actual_seq_lengths=cu_seqlens_array,
++            actual_seq_lengths_kv=cu_seqlens_array,
++            sparse_mode=3,
++            atten_mask=causal_tri,
++            pre_tokens=S,
++            next_tokens=0,
++        )[0]
++        D = out.shape[-1]
++        seqlens = ends - starts
++        batch_indices = torch.repeat_interleave(torch.arange(batch_size, device=out.device), seqlens)
++        start_offsets = torch.repeat_interleave(starts, seqlens)
++        base_offsets = torch.arange(seqlens.sum().item(), device=out.device)
++        offsets = base_offsets - torch.repeat_interleave(
++            torch.cat([torch.tensor([0], device=out.device), seqlens.cumsum(0)[:-1]]),
++            seqlens
++        )
++        seq_indices = start_offsets + offsets
++        out_rebuilt = torch.zeros((batch_size * S, N * D), device=out.device, dtype=out.dtype)
++        out_rebuilt.index_put_([batch_indices * S + seq_indices], out.view(-1, N * D))
++
++        return out_rebuilt.view(batch_size, S, N, D)
 Index: code/REC/model/HLLM/hllm.py
 IDEA additional info:
 Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
@@ -120,7 +251,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/model/HLLM/hllm.py b/code/REC/model/HLLM/hllm.py
 --- a/code/REC/model/HLLM/hllm.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/REC/model/HLLM/hllm.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/REC/model/HLLM/hllm.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -34,7 +34,7 @@
      def __init__(self, config, dataload):
          super(HLLM, self).__init__()
@@ -212,7 +343,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/model/HLLM/hllm_creator.py b/code/REC/model/HLLM/hllm_creator.py
 --- a/code/REC/model/HLLM/hllm_creator.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/REC/model/HLLM/hllm_creator.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/REC/model/HLLM/hllm_creator.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -37,7 +37,7 @@
          self.logger = getLogger()
          self.config = config
@@ -258,6 +389,34 @@ diff --git a/code/REC/model/HLLM/hllm_creator.py b/code/REC/model/HLLM/hllm_crea
          else:
              return AutoModelForCausalLM.from_pretrained(pretrain_dir, config=hf_config)
  
+Index: code/REC/model/HLLM/import_flash_attn.py
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/code/REC/model/HLLM/import_flash_attn.py b/code/REC/model/HLLM/import_flash_attn.py
+new file mode 100644
+--- /dev/null	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
++++ b/code/REC/model/HLLM/import_flash_attn.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
+@@ -0,0 +1,18 @@
++import os
++
++def _load_flash_attention():
++    device_type = os.getenv('DEVICE_TYPE', 'cpu')
++    try:
++        if device_type == 'npu':
++            print("DEVICE_TYPE type is npu, try import flash_self_attn_npu")
++            from .flash_self_attn_npu import compute_flash_attention
++            return compute_flash_attention
++        else:
++            print(f"DEVICE_TYPE type is {device_type}, import flash_self_attn")
++            from .flash_self_attn import compute_flash_attention
++            return compute_flash_attention
++    except ImportError as e:
++        print(f"DEVICE_TYPE type is {device_type}, import flash_self_attn error: {e}")
++        return None
++
++compute_flash_attention = _load_flash_attention()
 Index: code/REC/model/HLLM/modeling_bert.py
 IDEA additional info:
 Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
@@ -265,7 +424,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/model/HLLM/modeling_bert.py b/code/REC/model/HLLM/modeling_bert.py
 --- a/code/REC/model/HLLM/modeling_bert.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/REC/model/HLLM/modeling_bert.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/REC/model/HLLM/modeling_bert.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -54,7 +54,7 @@
  from transformers.configuration_utils import PretrainedConfig
  
@@ -282,7 +441,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/model/HLLM/modeling_llama.py b/code/REC/model/HLLM/modeling_llama.py
 --- a/code/REC/model/HLLM/modeling_llama.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/REC/model/HLLM/modeling_llama.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/REC/model/HLLM/modeling_llama.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -47,7 +47,7 @@
  )
  
@@ -328,7 +487,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/model/HLLM/modeling_mistral.py b/code/REC/model/HLLM/modeling_mistral.py
 --- a/code/REC/model/HLLM/modeling_mistral.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/REC/model/HLLM/modeling_mistral.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/REC/model/HLLM/modeling_mistral.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -42,10 +42,9 @@
      replace_return_docstrings,
  )
@@ -348,7 +507,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/model/IDNet/llmidrec.py b/code/REC/model/IDNet/llmidrec.py
 --- a/code/REC/model/IDNet/llmidrec.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/REC/model/IDNet/llmidrec.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/REC/model/IDNet/llmidrec.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -32,7 +32,7 @@
      def __init__(self, config, dataload):
          super(LLMIDRec, self).__init__()
@@ -383,7 +542,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/trainer/trainer.py b/code/REC/trainer/trainer.py
 --- a/code/REC/trainer/trainer.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/REC/trainer/trainer.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/REC/trainer/trainer.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -16,31 +16,58 @@
  import numpy as np
  import torch
@@ -857,8 +1016,8 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/trainer/trainer_npu.py b/code/REC/trainer/trainer_npu.py
 new file mode 100644
---- /dev/null	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
-+++ b/code/REC/trainer/trainer_npu.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
+--- /dev/null	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
++++ b/code/REC/trainer/trainer_npu.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -0,0 +1,757 @@
 +# Copyright (c) 2024 westlake-repl
 +# Copyright (c) 2024 Bytedance Ltd. and/or its affiliate
@@ -1624,7 +1783,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/utils/__init__.py b/code/REC/utils/__init__.py
 --- a/code/REC/utils/__init__.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/REC/utils/__init__.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/REC/utils/__init__.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -1,6 +1,7 @@
  from .logger import init_logger, set_color
  from .utils import get_local_time, ensure_dir, get_model, \
@@ -1649,7 +1808,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/utils/logger.py b/code/REC/utils/logger.py
 --- a/code/REC/utils/logger.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/REC/utils/logger.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/REC/utils/logger.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -65,7 +65,13 @@
          ensure_dir(dir_name)
          model_name = os.path.join(dir_name, config['model'])
@@ -1672,7 +1831,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/REC/utils/utils.py b/code/REC/utils/utils.py
 --- a/code/REC/utils/utils.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/REC/utils/utils.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/REC/utils/utils.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -5,10 +5,41 @@
  import importlib
  import os
@@ -1754,8 +1913,8 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/launch_gpu.sh b/code/launch_gpu.sh
 new file mode 100644
---- /dev/null	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
-+++ b/code/launch_gpu.sh	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
+--- /dev/null	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
++++ b/code/launch_gpu.sh	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -0,0 +1,25 @@
 +# 设置设备
 +export DEVICE_TYPE="cuda"
@@ -1789,8 +1948,8 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/launch_npu.sh b/code/launch_npu.sh
 new file mode 100644
---- /dev/null	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
-+++ b/code/launch_npu.sh	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
+--- /dev/null	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
++++ b/code/launch_npu.sh	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -0,0 +1,32 @@
 +# 设置设备
 +export DEVICE_TYPE="npu"
@@ -1831,7 +1990,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/overall/LLM_deepspeed.yaml b/code/overall/LLM_deepspeed.yaml
 --- a/code/overall/LLM_deepspeed.yaml	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/overall/LLM_deepspeed.yaml	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/overall/LLM_deepspeed.yaml	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -35,7 +35,7 @@
  }
  
@@ -1848,7 +2007,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 diff --git a/code/run.py b/code/run.py
 --- a/code/run.py	(revision 864f17221c04a2d3082d9a072df00616bc7e6dab)
-+++ b/code/run.py	(revision 18de84adc170f9b0e333029a492d2b5a40f12486)
++++ b/code/run.py	(revision fb6619e096b7b3a00a88e34f6daff9e000afa55e)
 @@ -15,7 +15,6 @@
  from REC.data import *
  from REC.config import Config
