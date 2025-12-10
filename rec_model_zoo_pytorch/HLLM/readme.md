@@ -4,7 +4,18 @@
 **Python:** 3.12
 **Pytorch:** 2.7
 
-# 运行
+
+## 原代码
+https://github.com/bytedance/HLLM.git
+
+## patch 使用
+进入HLLM原项目目录
+ ```shell
+ git checkout 3f4fc3e5
+ git apply HLLM.patch
+ ```
+
+## 运行
 使用code目录下的运行脚本launch_gpu.sh或launch_npu.sh开始推理
  ```shell
  bash launch_npu.sh
