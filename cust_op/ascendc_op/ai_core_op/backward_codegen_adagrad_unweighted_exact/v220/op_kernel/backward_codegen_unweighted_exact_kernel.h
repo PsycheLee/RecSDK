@@ -74,6 +74,7 @@ struct UpdateArgs {
     int64_t inputOffset;
     int64_t embedDim;
     int64_t thisOutOffset;
+    int64_t thisMomentumOffset; // 添加动量偏移量字段
 };
 
 __aicore__ inline int64_t GetOffset(GM_ADDR offsetAddr, int64_t index)

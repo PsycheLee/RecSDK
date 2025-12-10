@@ -105,49 +105,10 @@ public:
         return (a < b) ? a : b;
     }
     
-    // 为rowwise adagrad添加专用的momentum队列
-    TQue<TPosition::VECOUT, 1> queMomentum; 
-    
-    __aicore__ inline void InitAddr(Args& args, BackwardCodegenAdagradUnweightedExactTilingData& tilingData)
-    {
-        // ADDR
-        gradOutput = args.gradOutput;
-        devWeights = args.devWeights;
-        weightsPlacements = args.weightsPlacements;
-        weightsOffsets = args.weightsOffsets;
-        dOffsets = args.dOffsets;
-        hashSizeCumsum = args.hashSizeCumsum;
-        indices = args.indices;
-        hashIndices = args.hashIndices;
-        offsets = args.offsets;
-        momentum1Dev = args.momentum1Dev;
-        workspace = args.workspace;
-
-        out = args.out;
-        momentum1DevOut = args.momentum1DevOut;
-        weightsDevOut = args.weightsDevOut;
-
-        gradOutputDim0 = tilingData.gradOutputDim0;
-        gradOutputDim1 = tilingData.gradOutputDim1;
-        devWeightsDim0 = tilingData.devWeightsDim0;
-        weightsOffsetsDim0 = tilingData.weightsOffsetsDim0;
-        dOffsetsDim0 = tilingData.dOffsetsDim0;
-        indicesDim0 = tilingData.indicesDim0;
-        offsetsDim0 = tilingData.offsetsDim0;
-        outDim0 = tilingData.outDim0;
-        maxD = tilingData.maxD;
-        enableHash = tilingData.enableHash;
-        momentumDim0 = tilingData.momentumDim0;
-    }
-    
     __aicore__ inline void InitPipe()
     {
         // 调用父类的InitPipe方法初始化基本队列
         BackwardCodegenUnweightedExactKernel::InitPipe();
-        
-        // 为rowwise adagrad初始化专用的momentum队列
-        // 注意：rowwise adagrad中momentum只需要number_embedding大小，而不是number_embedding*dim
-        pipe.InitBuffer(queMomentum, 1, this->maxD * sizeof(float));
     }
 
     __aicore__ inline void UpdateEmbedRowwiseAda()
@@ -225,9 +186,13 @@ public:
                 int64_t embedDim = *(dOffsetsPtr + tableIndex + 1) - *(dOffsetsPtr + tableIndex);
                 int64_t thisWeightOffset = *(weightsOffsetsPtr + tableIndex);
                 int64_t thisOutOffset = thisWeightOffset + thisIndForThisTable * embedDim;
+                // 对于rowwise adagrad，momentum的偏移量与weights不同
+                // momentum只需要number_embedding大小，而不是number_embedding*dim
+                int64_t thisMomentumOffset = thisWeightOffset + thisIndForThisTable;
 
                 updateArgs[thisLen].embedDim = embedDim;
                 updateArgs[thisLen].thisOutOffset = thisOutOffset;
+                updateArgs[thisLen].thisMomentumOffset = thisMomentumOffset; // 设置动量偏移量
 
                 thisLen += 1;
             }
@@ -243,43 +208,42 @@ public:
             KERNEL_LOG_INFO("Allocated input tensor");
             KERNEL_DUMP_TENSOR(momentum1DevGT, 50 * 128, "momentum1DevGT");
             
-            // KERNEL_DUMP_TENSOR(momentum1DevGT, 1, info.)
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
+                // 打印偏移量信息以便调试
+                KERNEL_LOG_INFO("Copying data for index %ld: outOffset=%ld, embedDim=%ld", 
+                               i, theArgs.thisOutOffset, theArgs.embedDim);
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
                 // 对于rowwise adagrad，momentum只需要拷贝一个值（每个embedding一行一个momentum值）
                 // 而不是拷贝整个embedDim长度的数据
-                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisOutOffset],
-                         1);  // 只拷贝一个元素
+                KERNEL_LOG_INFO("Copying momentum for index %ld: thisOutOffset=%ld", 
+                               i, theArgs.thisOutOffset);
             }
             queIn.EnQue(inputLt);
             
-            KERNEL_LOG_INFO("Copied data to input queue this->maxD %ld", this->maxD);
+            KERNEL_LOG_INFO("Copied data to input queue maxD %ld", maxD);
 
             LocalTensor<float> newInputLt = queIn.DeQue<float>();
             LocalTensor<float> outLt = queOut.AllocTensor<float>();
 
-
-
-
-           for (int64_t i = 0; i < thisLen; i++) {
+            for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                 int64_t embedDim = theArgs.embedDim;
 
-
                 KERNEL_DUMP_TENSOR(outLt[thisGradIndex], 8, "outLt[thisGradIndex]");
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex]");
 
                 KERNEL_LOG_INFO("Processing row %ld with embedDim=%ld", i, embedDim);
-                KERNEL_LOG_INFO("thisGradIndex=%ld, thisMomentIndex=%ld", thisGradIndex, thisMomentIndex);
+                KERNEL_LOG_INFO("Indices: thisGradIndex=%ld, thisMomentIndex=%ld", thisGradIndex, thisMomentIndex);
 
                 // Step 1: 计算 grad^2
                 LocalTensor<float> gradSq = queGradSq.AllocTensor<float>();
+                KERNEL_LOG_INFO("Computing grad squared for index %ld with embedDim %ld", i, embedDim);
                 Mul(gradSq, newInputLt[thisGradIndex], newInputLt[thisGradIndex], embedDim);
 
-                KERNEL_LOG_INFO("After computing gradSq for index %ld:", thisGradIndex);
+                KERNEL_LOG_INFO("After computing gradSq for index %ld:", i);
 
                 // GlobalTensor 继续用 KERNEL_DUMP_TENSOR
                 KERNEL_DUMP_TENSOR(outLt[thisGradIndex], 8, "outLt[thisGradIndex] (after gradSq)");
@@ -293,24 +257,27 @@ public:
                 float sum_sq = sumSqTensor.GetValue(0);
                 float mean_sq = sum_sq / static_cast<float>(embedDim);
                 
-                // 获取当前embedding对应的momentum值
-                float current_momentum = newInputLt.GetValue(thisMomentIndex);
+                // 获取当前embedding对应的momentum值，直接从全局内存中读取
+                // 使用专门为momentum计算的偏移量
+                float current_momentum = momentum1DevGT.GetValue(theArgs.thisMomentumOffset);
                 float new_momentum = current_momentum + mean_sq;  // rowwise更新公式
                 
                 float adaptive_lr = learning_rate / (sqrt(new_momentum) + eps);
-                KERNEL_LOG_INFO("sum_sq=%f, mean_sq=%f, current_momentum=%f, new_momentum=%f, adaptive_lr=%f", 
+                KERNEL_LOG_INFO("Calculated values - sum_sq=%f, mean_sq=%f, current_momentum=%f, new_momentum=%f, adaptive_lr=%f", 
                                 sum_sq, mean_sq, current_momentum, new_momentum, adaptive_lr);
 
                 // Step 3: 计算 delta = -adaptive_lr * grad
+                KERNEL_LOG_INFO("Computing delta with adaptive learning rate: %f", adaptive_lr);
                 Muls(outLt[thisGradIndex], newInputLt[thisGradIndex], -adaptive_lr, embedDim);
-                KERNEL_LOG_INFO("After computing delta for index %ld:", thisGradIndex);
+                KERNEL_LOG_INFO("After computing delta for index %ld:", i);
                 KERNEL_DUMP_TENSOR(outLt[thisGradIndex], 8, "outLt[thisGradIndex] (after delta)");
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex] (after delta)");
 
                 // Step 4: 更新 momentum = old_momentum + mean_sq
                 // 对于rowwise adagrad，只需要更新一个值
+                KERNEL_LOG_INFO("Updating momentum from %f to %f", current_momentum, new_momentum);
                 outLt.SetValue(thisMomentIndex, new_momentum);
-                KERNEL_LOG_INFO("After updating momentum for index %ld:", thisMomentIndex);
+                KERNEL_LOG_INFO("After updating momentum for index %ld:", i);
                 KERNEL_DUMP_TENSOR(outLt[thisGradIndex], 8, "outLt[thisGradIndex] (after momentum)");
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex] (after momentum)");
 
@@ -319,20 +286,25 @@ public:
                 queReduction.FreeTensor(sumSqTensor);
             }
 
-
-
-
             queOut.EnQue(outLt);
             queIn.FreeTensor(newInputLt);
+            
             LocalTensor<float> newOutLt = queOut.DeQue<float>();
+            
             SetAtomicAdd<float>();
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
+                KERNEL_LOG_INFO("Writing back weights for index %ld: outOffset=%ld, embedDim=%ld", 
+                               i, theArgs.thisOutOffset, theArgs.embedDim);
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
                 // 对于rowwise adagrad，只需要拷贝一个momentum值
-                DataCopy(momentum1DevOutGT[theArgs.thisOutOffset], newOutLt[thisMomentIndex], 1);  // 只拷贝一个元素
+                KERNEL_LOG_INFO("Writing back momentum for index %ld: outOffset=%ld", 
+                               i, theArgs.thisOutOffset);
+                // 直接使用float变量进行操作，而不是tensor
+                float momentum_value = newOutLt.GetValue(thisMomentIndex);
+                momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, momentum_value);
             }
             SetAtomicNone();
             queOut.FreeTensor(newOutLt);
@@ -343,21 +315,6 @@ public:
         KERNEL_LOG_INFO("Exit UpdateEmbedRowwiseAda");
     }
 
-    __aicore__ inline void InitTensor()
-    {
-        // tensor
-        gradOutputGT.SetGlobalBuffer((__gm__ float*)gradOutput, gradOutputDim0 * gradOutputDim1);
-        devWeightsGT.SetGlobalBuffer((__gm__ float*)devWeights, devWeightsDim0);
-        momentum1DevGT.SetGlobalBuffer((__gm__ float*)momentum1Dev, outDim0);
-
-        outGT.SetGlobalBuffer((__gm__ float*)out, outDim0);  // InitGlobalMemory
-        momentum1DevOutGT.SetGlobalBuffer((__gm__ float*)momentum1DevOut, momentumDim0);
-        weightsDevOutGT.SetGlobalBuffer((__gm__ float*)weightsDevOut, outDim0);
-        hashSizeCumsumGT.SetGlobalBuffer((__gm__ int64_t*)hashSizeCumsum, weightsOffsetsDim0 + 1);
-
-        totalHashSize = hashSizeCumsumGT.GetValue(weightsOffsetsDim0);
-        workspaceGT.SetGlobalBuffer((__gm__ int8_t*)workspace, totalHashSize);
-    }
     __aicore__ inline void Compute(Args args)
     {
         KERNEL_LOG_INFO("Enter Compute");
