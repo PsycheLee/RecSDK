@@ -21,7 +21,7 @@ constexpr int32_t BLOCK_THREADS = AdamUpdateSimt::MAX_THREADS_PER_BLOCK;
 
 extern "C" __global__ __aicore__ void adam_update(GM_ADDR grads, GM_ADDR values, int32_t gradDim, int32_t inLength,
                                                     float lr, float beta1, float beta2, float eps, float weightDecay,
-                                                    int32_t iterNum, int32_t totalBlocks, int32_t blocksPerCore, 
+                                                    int32_t iterNum, int32_t totalBlocks, int32_t blocksPerCore,
                                                     int32_t remainderBlocks, bool isSmall)
 {
     // 获取当前核心ID
@@ -45,5 +45,4 @@ extern "C" __global__ __aicore__ void adam_update(GM_ADDR grads, GM_ADDR values,
             AscendC::Simt::Dim3{BLOCK_THREADS, 1, 1}, gradsPtr, valuesPtr, gradDim, inLength, lr, beta1, beta2, eps,
             weightDecay, iterNum, totalBlocks, blockStartIdx, curBlocksCount);
     }
-
 }
