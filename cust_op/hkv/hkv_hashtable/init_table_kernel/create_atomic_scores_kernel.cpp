@@ -22,7 +22,8 @@
 #include <kernel_operator.h>
 #include <cstddef>
 #include <cstdint>
-#include "./v35/int_table_kernel.h"
+#include "./v35/init_table_kernel.h"
+#include "../../include/simt_vf_dispatcher.h"
 
 using namespace npu::hkv;
 
@@ -32,13 +33,14 @@ using V = float;
 
 extern "C" __global__ __aicore__ void create_atomic_scores_kernel(
     GM_ADDR buckets_gm, const size_t start, const size_t end,
-    const size_t bucket_max_size) {
+    const size_t bucket_max_size, size_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
-  __gm__ Bucket<K, V, S>* __restrict buckets =
-      reinterpret_cast<__gm__ Bucket<K, V, S>*>(buckets_gm);
 
   const uint64_t thread_all = SCORES_THREAD_NUM * GetBlockNum();
-  Simt::VF_CALL<create_atomic_scores_vf<K, V, S>>(
-      Simt::Dim3{static_cast<uint32_t>(SCORES_THREAD_NUM)}, buckets, start, end,
-      bucket_max_size, GetBlockIdx(), thread_all);
+
+  DISPATCH_VALUE_SIZE(
+      value_size,
+      (Simt::VF_CALL<create_atomic_scores_vf<K, DTYPE, S>>(
+          Simt::Dim3{static_cast<uint32_t>(SCORES_THREAD_NUM)}, buckets_gm, start,
+          end, bucket_max_size, GetBlockIdx(), thread_all)));
 }
