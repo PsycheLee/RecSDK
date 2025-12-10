@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,7 +24,7 @@ from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import BaseDyn
 from dynamic_emb.distributed.key_value_table import (
     KeyValueTableFunction,
 )
-from dynamic_emb import (
+from dynamic_emb_extensions import (
     UniqueOp,
     get_table_range,
     segmented_unique,
