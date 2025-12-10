@@ -261,9 +261,10 @@ public:
 
         AscendC::SyncAll<true>();
         auto zeroBuff = tmpBuff.template AllocTensor<int32_t>();
-        Duplicate<int32_t>(zeroBuff, 0, GetBlockNum() * VCORE_NUM_IN_ONE_AIC * 8 + GetBlockNum() * VCORE_NUM_IN_ONE_AIC * GetBlockNum() * VCORE_NUM_IN_ONE_AIC * 8);
-        DataCopy(sync_gm, zeroBuff, GetBlockNum() * VCORE_NUM_IN_ONE_AIC * 8 + GetBlockNum() * VCORE_NUM_IN_ONE_AIC * GetBlockNum() * VCORE_NUM_IN_ONE_AIC * 8);
+        Duplicate<int32_t>(zeroBuff, 0, coreNum * VCORE_NUM_IN_ONE_AIC * coreNum * VCORE_NUM_IN_ONE_AIC * DATA_ALIGN_BYTES / sizeof(int32_t));
+        DataCopy(sync_gm, zeroBuff, coreNum * VCORE_NUM_IN_ONE_AIC * coreNum * VCORE_NUM_IN_ONE_AIC * DATA_ALIGN_BYTES / sizeof(int32_t));
         AscendC::SyncAll<true>();
+        
         tmpBuff.template FreeTensor<int32_t>(zeroBuff);
     }
 

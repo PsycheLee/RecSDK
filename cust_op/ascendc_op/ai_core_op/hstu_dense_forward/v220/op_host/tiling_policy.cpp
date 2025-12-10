@@ -196,7 +196,7 @@ bool TilingPolicy::TilingWorkSpace(gert::TilingContext* context, optiling::HstuD
     int64_t oneCoreTransMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
 
     int64_t workspaceSize = (oneCoreMidElem + oneCoreTransMidElem) * sizeof(float);
-    currentWorkspace[0] = workspaceSize + systemWorkspacesSize + coreNum * VCORE_NUM_IN_ONE_AIC * 32 + 32 * 2;
+    currentWorkspace[0] = workspaceSize + systemWorkspacesSize + coreNum * VCORE_NUM_IN_ONE_AIC * coreNum * VCORE_NUM_IN_ONE_AIC * DATA_ALIGN_BYTES;
     return true;
 }
 

@@ -137,12 +137,10 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
     int blockIdx = GetBlockIdx();
-    //printf("idx:%d\n",blockIdx);
     int ret = PreInit(tilingDataPtr);
     if (ret != -1) {
         ComputeAllBlock();
     }
-    //printf("------------------------------------------\n");
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
@@ -188,7 +186,6 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     uint32_t transtaskId)
 {
     uint32_t transtaskIdModed = transtaskId % TRANS_PIPE_NUM;
-    //printf("TransResult transtaskId:%d\n",transtaskId);
     if(transTaskInfo[transtaskIdModed].isEndToTail) {
         this->template DoTransSvImpl<false>(transtaskId, transTaskInfo[transtaskIdModed].oOffset, transTaskInfo[transtaskIdModed].computeASeqLen);
     } else {
@@ -203,14 +200,10 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::NotifypreBlock()
 {
-    //printf("will NotifypreBlock transTaskInfo[0].isStartFromZero:%d\n",transTaskInfo[0].isStartFromZero);
     if (GetBlockIdx() > 0 && transTaskInfo[0].isStartFromZero == 0) {
-    // if (GetBlockIdx() > 0) {
-        //printf("GetBlockIdx():%d NotifypreBlock\n",GetBlockIdx());
         auto sync_buf = this->vecIn.template AllocTensor<int32_t>();
         AscendC::IBSet<false>(this->sync_gm, sync_buf, GetBlockIdx(), GetBlockIdx());
         this->vecIn.FreeTensor(sync_buf);
-        //printf("end notify---------------------------------\n");
     }
 }
 
@@ -219,9 +212,7 @@ template <typename qType, typename oType, bool enableBias, bool isQkUseUb, Causa
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::WaitNextBlock(
     uint32_t transtaskId)
 {
-    //printf("will WaitNextBlock transTaskInfo[transtaskId % TRANS_PIPE_NUM].isEndToTail:%d\n",transTaskInfo[transtaskId % TRANS_PIPE_NUM].isEndToTail);
     if (GetBlockIdx() < 47 && transTaskInfo[transtaskId % TRANS_PIPE_NUM].isEndToTail == 0) {
-        //printf("GetBlockIdx():%d WaitNextBlock\n",GetBlockIdx());
         auto sync_buf = this->vecIn.template AllocTensor<int32_t>();
         AscendC::IBWait<false>(this->sync_gm, sync_buf, GetBlockIdx() + 1, GetBlockIdx() + 1);
         this->vecIn.FreeTensor(sync_buf);
@@ -278,7 +269,6 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                 }
             }
             
-            //printf("blkId:%d kSeqId:%d\n",blkId,kSeqId);
             currentTaskId = taskId % COMPUTE_PIPE_NUM;
             preTaskId = (taskId + COMPUTE_PIPE_NUM - 1) % COMPUTE_PIPE_NUM;
             prePreTaskId = (taskId + COMPUTE_PIPE_NUM - 2) % COMPUTE_PIPE_NUM;
@@ -574,7 +564,6 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQ
     this->ekSeqBlkId = blocks[1];
     this->sBlkId = blocks[2];
     this->eBlkId = blocks[3];
-    //printf("sBlkId:%d eBlkId:%d skSeqBlkId:%d ekSeqBlkId:%d\n",sBlkId,eBlkId,skSeqBlkId,ekSeqBlkId);
     if (this->skSeqBlkId == this->ekSeqBlkId && this->sBlkId == this->eBlkId &&
         this->sBlkId == 0 && this->skSeqBlkId == 0) {
         return -1;
