@@ -22,15 +22,53 @@
 namespace npu {
 namespace hkv {
 
+enum DataSize {
+  BYTE_1 = 1,
+  BYTE_2 = 2,
+  BYTE_4 = 4,
+  BYTE_8 = 8
+};
+
+/**
+ * @brief 通用的数据类型分发宏
+ */
+#define DISPATCH_VALUE_SIZE(value_size, FUNC)                                \
+  do {                                                                         \
+    switch (value_size) {                                                     \
+      case BYTE_1: {                                                           \
+        using DTYPE = int8_t;                                                  \
+        FUNC;                                                                  \
+        break;                                                                 \
+      }                                                                        \
+      case BYTE_2: {                                                           \
+        using DTYPE = int16_t;                                                 \
+        FUNC;                                                                  \
+        break;                                                                 \
+      }                                                                        \
+      case BYTE_4: {                                                           \
+        using DTYPE = int32_t;                                                 \
+        FUNC;                                                                  \
+        break;                                                                 \
+      }                                                                        \
+      case BYTE_8: {                                                           \
+        using DTYPE = int64_t;                                                 \
+        FUNC;                                                                  \
+        break;                                                                 \
+      }                                                                        \
+      default:                                                                 \
+        break;                                                                 \
+    }                                                                          \
+  } while (0)
+
 /**
  * @brief 通用的淘汰策略分发宏
- * 
+ *
  * 用法示例：
- * 
+ *
  * DISPATCH_EVICT_STRATEGY(evict_strategy, [&] {
  *   Simt::VF_CALL<kernel_vf<K, V, S, STRATEGY>>(args...);
  * });
- * 
+ *
  */
 #define DISPATCH_EVICT_STRATEGY(runtime_strategy, FUNC)                        \
   do {                                                                         \

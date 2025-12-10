@@ -21,14 +21,19 @@
 
 #include <kernel_operator.h>
 #include <cstdint>
-#include "./v35/int_table_kernel.h"
+#include "./v35/init_table_kernel.h"
+#include "../../include/simt_vf_dispatcher.h"
 
 using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void allocate_bucket_vectors_kernel(
-    GM_ADDR buckets_gm, const size_t index, GM_ADDR address_gm) {
+    GM_ADDR buckets_gm, const size_t index, GM_ADDR address_gm,
+    size_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
-  Simt::VF_CALL<allocate_bucket_vectors_vf<uint64_t, float, uint64_t>>(
-      Simt::Dim3{static_cast<uint32_t>(1)}, buckets_gm, index, address_gm);
+  DISPATCH_VALUE_SIZE(
+      value_size,
+      (Simt::VF_CALL<allocate_bucket_vectors_vf<uint64_t, DTYPE, uint64_t>>(
+          Simt::Dim3{static_cast<uint32_t>(1)}, buckets_gm, index,
+          address_gm)));
 }

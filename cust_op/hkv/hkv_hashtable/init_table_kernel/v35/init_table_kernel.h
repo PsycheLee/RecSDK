@@ -37,8 +37,7 @@ constexpr uint32_t THREAD_NUM = 512;
 template <class K, class V, class S>
 __simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_vectors_vf(
     GM_ADDR buckets_gm, const size_t index, GM_ADDR address_gm) {
-  __gm__ Bucket<K, V, S>* __restrict buckets =
-      (__gm__ Bucket<K, V, S>*)buckets_gm;
+  auto buckets = reinterpret_cast<__gm__ Bucket<K, V, S>* __restrict>(buckets_gm);
   __gm__ V* address = (__gm__ V*)address_gm;
   buckets[index].vectors = address;
 }
@@ -48,8 +47,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_others_vf(
     GM_ADDR buckets_gm, size_t total_size_per_bucket, size_t num_of_buckets,
     const int start_index, GM_ADDR address, const uint32_t reserve_size,
     const size_t bucket_max_size) {
-  __gm__ Bucket<K, V, S>* __restrict buckets =
-      (__gm__ Bucket<K, V, S>*)buckets_gm;
+  auto buckets = reinterpret_cast<__gm__ Bucket<K, V, S>* __restrict>(buckets_gm);
   for (size_t step = 0; step < num_of_buckets; step++) {
     size_t index = start_index + step;
     buckets[index].digests_ = reinterpret_cast<__gm__ D*>(address);
@@ -63,15 +61,19 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_others_vf(
 
 template <class K, class V, class S>
 __simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void get_bucket_others_address_vf(
-    __gm__ Bucket<K, V, S>* __restrict buckets, const int index,
-    __gm__ uint8_t*__gm__* address) {
+    GM_ADDR buckets_gm, const int index, GM_ADDR address_gm) {
+  auto buckets = reinterpret_cast<__gm__ Bucket<K, V, S>* __restrict>(buckets_gm);
+  auto address = reinterpret_cast<__gm__ uint8_t*__gm__* >(address_gm);
+
   *address = reinterpret_cast<__gm__ uint8_t*>(buckets[index].digests_);
 }
 
 template <class K, class V, class S>
 __simt_vf__ __aicore__ LAUNCH_BOUND(512) inline void create_atomic_keys_vf(
-    __gm__ Bucket<K, V, S>* __restrict buckets, const size_t start,
+    GM_ADDR buckets_gm, const size_t start,
     const size_t end, const size_t bucket_max_size, uint32_t blockIdx) {
+  auto buckets = reinterpret_cast<__gm__ Bucket<K, V, S>* __restrict>(buckets_gm);
+
   size_t tid = (blockIdx * blockDim.x) + threadIdx.x;
   if (start + tid < end) {
     for (size_t i = 0; i < bucket_max_size; i++)
@@ -84,9 +86,10 @@ constexpr uint32_t SCORES_THREAD_NUM = 2048;
 template <class K, class V, class S>
 __simt_vf__ __aicore__
 LAUNCH_BOUND(SCORES_THREAD_NUM) inline void create_atomic_scores_vf(
-    __gm__ Bucket<K, V, S>* __restrict buckets, const size_t start,
-    const size_t end, const size_t bucket_max_size, uint32_t blockIdx,
-    uint64_t thread_all) {
+    GM_ADDR buckets_gm, const size_t start, const size_t end,
+    const size_t bucket_max_size, uint32_t blockIdx, uint64_t thread_all) {
+  auto buckets = reinterpret_cast<__gm__ Bucket<K, V, S>* __restrict>(buckets_gm);
+
   for (size_t tid = (block_idx * blockDim.x) + threadIdx.x; start + tid < end;
        tid += thread_all) {
     for (size_t i = 0; i < bucket_max_size; i++) {
