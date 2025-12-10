@@ -79,6 +79,8 @@ struct JaggedTaskArgs {
     int32_t deltaQK = 0;         // QK序列长度差
     int64_t pageNum = 0;          // 该基本块存在kvcache中的page个数
     uint32_t needClear = 1;        // 该基本块的sv matmul是否需要清空流水对应空间
+    uint32_t isStartFromZero = 1;        // 该基本块的sv matmul是否需要清空流水对应空间
+    uint32_t isEndToTail = 1;        // 该基本块的sv matmul是否需要清空流水对应空间
 };
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
@@ -106,7 +108,13 @@ public:
 
     __aicore__ inline void TransResult(uint32_t transtaskId);
 
+<<<<<<< HEAD
     __aicore__ inline void TailPostProcess();
+=======
+    __aicore__ inline void NotifypreBlock();
+
+    __aicore__ inline void WaitNextBlock(uint32_t transtaskId);
+>>>>>>> stream-k-new
 
     uint32_t sBlkId{0};
     uint32_t eBlkId{0};
@@ -132,11 +140,11 @@ template <typename qType, typename oType, bool enableBias, bool isQkUseUb, Causa
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::Compute(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
+    int blockIdx = GetBlockIdx();
     int ret = PreInit(tilingDataPtr);
-    if (ret == -1) {
-        return; // no task
+    if (ret != -1) {
+        ComputeAllBlock();
     }
-    ComputeAllBlock();
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
@@ -156,16 +164,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeQkMatmul(
     uint32_t taskId)
-{   
-    if(computeTaskInfo[taskId].needClear) {
-        this->template DoQkMatmulImpl<true>(computeTaskInfo[taskId].iOffset, computeTaskInfo[taskId].kOffset, taskId,
-                         computeTaskInfo[taskId].computeASeqLen, computeTaskInfo[taskId].computeBSeqLen, this->headDim);
-    }
-    else {
-        this->template DoQkMatmulImpl<false>(computeTaskInfo[taskId].iOffset, computeTaskInfo[taskId].kOffset, taskId,
-                         computeTaskInfo[taskId].computeASeqLen, computeTaskInfo[taskId].computeBSeqLen, this->headDim);
-
-    }
+{
+    this->DoQkMatmulImpl(computeTaskInfo[taskId].iOffset, computeTaskInfo[taskId].kOffset, taskId,
+                        computeTaskInfo[taskId].computeASeqLen, computeTaskInfo[taskId].computeBSeqLen, this->headDim);
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
@@ -188,9 +189,41 @@ template <typename qType, typename oType, bool enableBias, bool isQkUseUb, Causa
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::TransResult(
     uint32_t transtaskId)
 {
-    this->DoTransSvImpl(transtaskId, transTaskInfo[transtaskId].oOffset, transTaskInfo[transtaskId].computeASeqLen);
+    uint32_t transtaskIdModed = transtaskId % TRANS_PIPE_NUM;
+    if (transTaskInfo[transtaskIdModed].isEndToTail) {
+        this->template DoTransSvImpl<false>(transtaskId, transTaskInfo[transtaskIdModed].oOffset,
+            transTaskInfo[transtaskIdModed].computeASeqLen);
+    } else {
+        this->template DoTransSvImpl<true>(transtaskId, transTaskInfo[transtaskIdModed].oOffset,
+            transTaskInfo[transtaskIdModed].computeASeqLen);
+    }
+    if (transtaskId == 0) {
+        NotifypreBlock();
+    }
 }
 
+
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::NotifypreBlock()
+{
+    if (GetBlockIdx() > 0 && transTaskInfo[0].isStartFromZero == 0) {
+        auto syncBuf = this->vecIn.template AllocTensor<int32_t>();
+        AscendC::IBSet<false>(this->syncGm, syncBuf, GetBlockIdx(), GetBlockIdx());
+        this->vecIn.FreeTensor(syncBuf);
+    }
+}
+
+
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::WaitNextBlock(
+    uint32_t transtaskId)
+{
+    if (GetBlockIdx() < 47 && transTaskInfo[transtaskId % TRANS_PIPE_NUM].isEndToTail == 0) {
+        auto syncBuf = this->vecIn.template AllocTensor<int32_t>();
+        AscendC::IBWait<false>(this->syncGm, syncBuf, GetBlockIdx() + 1, GetBlockIdx() + 1);
+        this->vecIn.FreeTensor(syncBuf);
+    }
+}
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::TailPostProcess()
 {
@@ -223,8 +256,13 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
         int64_t maskOffset1 = deltaQK % this -> blockHeight;
         int64_t maskOffset2 = deltaQK % this -> blockHeight - this -> blockHeight;
         auto limit = (blkId == this->eBlkId) ? this->ekSeqBlkId : kSeqNum;
+        uint32_t isStartFromZero = (kSeqId == 0);
+        uint32_t isEndToTail = false;
         for (; kSeqId < limit; kSeqId++) {
+<<<<<<< HEAD
             
+=======
+>>>>>>> stream-k-new
             auto taskinfo = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
             BlockMaskParams maskinfo = {
                 taskinfo.qSeqId,
@@ -241,10 +279,16 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                 nblk,
                 isDeltaQK
             };
+<<<<<<< HEAD
             
             // 在下三角下跳过运算
             if constexpr (maskType == CausalMaskT::MASK_TRIL) {
+=======
+            if constexpr (maskType == CausalMaskT::MASK_TRIL) {
+                // 在下三角下跳过运算
+>>>>>>> stream-k-new
                 if (maskinfo.NoComputation(maskType)) {
+                    isEndToTail = true;
                     break;
                 }
             }
@@ -301,8 +345,10 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
         }
 
         this->transTaskInfo[transtaskId % TRANS_PIPE_NUM] = this->computeTaskInfo[currentTaskId];
+        this->transTaskInfo[transtaskId % TRANS_PIPE_NUM].isStartFromZero = isStartFromZero;
+        this->transTaskInfo[transtaskId % TRANS_PIPE_NUM].isEndToTail = isEndToTail | (kSeqId == kSeqNum);
         if (transtaskId > 1) {
-            this->TransResult((transtaskId - 2) % TRANS_PIPE_NUM);
+            this->TransResult(transtaskId - 2);
         }
         transtaskId++;
 
@@ -321,9 +367,15 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 
         this->ComputeSvMatmul(currentTaskId);
         this->WaitSvMatmul();
+<<<<<<< HEAD
 
         this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
         TailPostProcess();
+=======
+        WaitNextBlock(transtaskId - 1);
+        this->TransResult(transtaskId - 1);
+        this->FreeQkUbTensor();
+>>>>>>> stream-k-new
         return;
     }
 
@@ -336,8 +388,14 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 
         this->ComputeSvMatmul(currentTaskId);
         this->WaitSvMatmul();
+<<<<<<< HEAD
         this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
         TailPostProcess();
+=======
+        WaitNextBlock(transtaskId - 1);
+        this->TransResult(transtaskId - 1);
+        this->FreeQkUbTensor();
+>>>>>>> stream-k-new
         return;
     }
 
@@ -350,9 +408,16 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     this->ComputeSvMatmul(currentTaskId);
     this->WaitSvMatmul();
 
+<<<<<<< HEAD
     this->TransResult((transtaskId - 2) % TRANS_PIPE_NUM);
     this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
     TailPostProcess();
+=======
+    this->TransResult(transtaskId - 2);
+    WaitNextBlock(transtaskId - 1);
+    this->TransResult(transtaskId - 1);
+    this->FreeQkUbTensor();
+>>>>>>> stream-k-new
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>

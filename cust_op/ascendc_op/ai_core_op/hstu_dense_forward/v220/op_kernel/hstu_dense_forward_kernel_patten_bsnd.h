@@ -1,4 +1,5 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+  
+  /* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -223,20 +224,24 @@ public:
 
         attnOutputGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(attnOutput));
 
+        const uint32_t coreNum = GetBlockNum() * VCORE_NUM_IN_ONE_AIC;
+
         int64_t oneBlockMidElem = blockHeight * blockHeight * COMPUTE_PIPE_NUM;
-        int64_t oneCoreMidElem = GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidElem;
+        int64_t oneCoreMidElem = coreNum * oneBlockMidElem;
 
         int64_t oneBlockMidTransElem = blockHeight * MAX_BLOCK_DIM * TRANS_PIPE_NUM;
-        int64_t oneCoreTransMidElem = GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
+        int64_t oneCoreTransMidElem = coreNum * oneBlockMidTransElem;
         int64_t kvOffset = oneCoreMidElem + oneCoreTransMidElem * 3; // svResultGt midkGt midvGt
 
         attnScoreGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(workspace) + GetBlockIdx() * oneBlockMidElem);
         svResultGt.SetGlobalBuffer(
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
             oneBlockMidTransElem);
+        syncGm.SetGlobalBuffer(
+            reinterpret_cast<__gm__ int32_t*>(workspace) + oneCoreMidElem + coreNum * oneBlockMidTransElem);
         
-        pipe->InitBuffer(scm, 1, BLOCK_N * BLOCK_M * sizeof(qType));
-        
+        pipe->InitBuffer(vecIn, 1, 8 * sizeof(int32_t));
+
         if constexpr (!isQkUseUb) {
             // Init pipe total 32K * 5 = 160K
             transUbBlockElem = vectorScoreUbBlockElem;
@@ -256,7 +261,13 @@ public:
             pipe->InitBuffer(qkQueInB, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
         }
 
-        
+        AscendC::SyncAll<true>();
+        auto zeroBuff = tmpBuff.template AllocTensor<int32_t>();
+        Duplicate<int32_t>(zeroBuff, 0, coreNum * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t));
+        DataCopy(syncGm, zeroBuff, coreNum * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t));
+        AscendC::SyncAll<true>();
+
+        tmpBuff.template FreeTensor<int32_t>(zeroBuff);
     }
 
     __aicore__ inline void CastQtype2Float(LocalTensor<float> distTensor, LocalTensor<qType> srcTensor,
@@ -579,7 +590,6 @@ public:
         tmpBuff.FreeTensor(tmpLt);
     }
 
-    template <bool isFirst>
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k)
     {
@@ -666,6 +676,7 @@ public:
         }
     }
 
+    template <bool needAtomic = false>
     __aicore__ inline void DoTransSvImpl(int64_t transTaskId, int64_t outStartOffset, uint32_t m)
     {
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
@@ -686,7 +697,7 @@ public:
 
         int64_t copyLenEachLoopAlignHeadDim = transUbBlockElem / vDim * vDim;
         
-        if constexpr (maskType == CausalMaskT::MASK_TRIL) {
+        if constexpr (needAtomic ==true) {
             AscendC::SetAtomicNone();
         }
         
@@ -719,7 +730,7 @@ public:
             dstCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
             int64_t thisLineOffset = (total - remain) / vDim;
             int64_t outOffset = outStartOffset + thisLineOffset * xDim2 * vDim;
-            if constexpr (maskType == CausalMaskT::MASK_TRIL) {
+            if constexpr (needAtomic ==true) {
                 AscendC::SetAtomicAdd<qType>();
                 AscendC::SetAtomicType<qType>();
                 DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
@@ -793,7 +804,7 @@ public:
     TQue<TPosition::VECOUT, USE_QUEUE_NUM> queOut;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInA;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInB;
-    TSCM<TPosition::GM, 1> scm;
+    TQue<TPosition::VECIN, 1> vecIn;
 
     // Gt
     GlobalTensor<qType> qGt;
@@ -804,6 +815,7 @@ public:
     GlobalTensor<qType> attnBiasGt;
     GlobalTensor<qType> attnMaskGt;
     GlobalTensor<float> svResultGt;
+    GlobalTensor<int32_t> syncGm;
 
     LocalTensor<qType> qkUbA;
     LocalTensor<qType> qkUbB;
