@@ -445,22 +445,21 @@ class KeyValueTable(
             else None
         )
         fopt_states = open(opt_file_path, "rb") if include_optim else None
-
-        num_keys = self._validate_file(
-                    emb_key_path, 
-                    embedding_file_path, 
-                    score_file_path, 
-                    opt_file_path,
-                    fscore, 
-                    fopt_states, 
-                    dim, 
-                    optstate_dim
-                )
-        
-        world_size = dist.get_world_size() if dist.is_initialized() else 1
-        rank = dist.get_rank() if dist.is_initialized() else 0
-
         try:
+            num_keys = self._validate_file(
+                        emb_key_path, 
+                        embedding_file_path, 
+                        score_file_path, 
+                        opt_file_path,
+                        fscore, 
+                        fopt_states, 
+                        dim, 
+                        optstate_dim
+                    )
+            
+            world_size = dist.get_world_size() if dist.is_initialized() else 1
+            rank = dist.get_rank() if dist.is_initialized() else 0
+
             batch_size = DEFAULT_LOAD_BATCH_SIZE
             for start in range(0, num_keys, batch_size):
                 num_keys_to_read = min(num_keys - start, batch_size)
