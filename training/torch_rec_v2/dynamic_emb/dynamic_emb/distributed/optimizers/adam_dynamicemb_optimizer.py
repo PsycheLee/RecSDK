@@ -25,7 +25,7 @@ from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     OptimizerArgs,
     get_required_arg,
 )
-from dynamic_emb import (
+from dynamic_emb_extensions import (
     dynamic_emb_adam_with_pointer,
     DynamicEmbTable,
 )
