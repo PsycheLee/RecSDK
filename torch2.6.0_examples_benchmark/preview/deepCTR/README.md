@@ -3,7 +3,7 @@
 
 本样例的适配对象为DeepCTR仓的多个模型, 将其迁移至NPU侧进行训练/推理;
 
-模型参考的开源链接为 https://github.com/franckLRH/DeepCTR-Torch
+模型参考的开源链接为 https://github.com/shenweichen/DeepCTR-Torch.git
 
 克隆源码并固定版本为:Commits on Oct 21 2022，提交的SHA-1 hash值（提交ID）：f6854257b1fc29caab655ce72c6b5528b7432574
 
@@ -39,7 +39,7 @@ pip install tensorflow==2.20.0  --no-deps
 代码修改部分已经编写在`deepctr_npu.patch`中，载入命令如下：
 
 ```bash
-git clone https://github.com/franckLRH/DeepCTR-Torch
+git clone https://github.com/shenweichen/DeepCTR-Torch.git
 cd DeepCTR-Torch && git checkout f6854257b1fc29caab655ce72c6b5528b7432574
 cp ../deepctr_npu.patch ./ && git apply deepctr_npu.patch
 ```
