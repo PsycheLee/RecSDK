@@ -23,6 +23,35 @@ from dynamic_emb_extensions import (
     dynamic_emb_adamW_with_pointer,
 )
 
+class OptimizerParams:
+    '''优化器参数
+        lr: 学习率
+        beta1: 一阶衰减系数，默认0.9
+        beta2: 二阶衰减系数，默认0.999
+        eps: 小常数，防止除零，默认1e-8
+        weight_decay: 权重衰减系数，默认0.0
+        iter_num: 当前迭代次数，默认1
+    '''
+    def __init__(self, lr, beta1, beta2, eps, weight_decay, iter_num):
+        self.lr = lr
+        self.beta1 = beta1
+        self.beta2 = beta2
+        self.eps = eps
+        self.weight_decay = weight_decay
+        self.iter_num = iter_num
+
+
+@pytest.fixture
+def optimizer_params(lr, beta1, beta2, eps, weight_decay, iter_num):
+    return OptimizerParams(
+        lr=lr,
+        beta1=beta1,
+        beta2=beta2,
+        eps=eps,
+        weight_decay=weight_decay,
+        iter_num=iter_num,
+    )
+
 def get_dim_pointers_optimized(x_2d):
     """利用内存布局特性高效计算首地址"""
     if not x_2d.is_contiguous():
@@ -41,36 +70,34 @@ def get_dim_pointers_optimized(x_2d):
 def adamW_update_basic_python(
     grads: torch.Tensor,
     values: torch.Tensor,
-    lr: float,
-    beta1: float = 0.9,
-    beta2: float = 0.999,
-    eps: float = 1e-8,
-    weight_decay: float = 0.0,
-    iter_num: int = 1,
+    optimizer_params: OptimizerParams,
 ) -> torch.Tensor:
     """Python 实现 AdamW 更新
     Args:
         grads: 梯度张量，形状为 (num_embeddings, embedding_dim)
         values: 值张量，包含参数和优化器状态，形状为 (num_embeddings, embedding_dim * 3)
             每一行包含 [参数, 一阶矩m, 二阶矩v]
-        lr: 学习率
-        beta1: 一阶衰减系数，默认0.9
-        beta2: 二阶衰减系数，默认0.999
-        eps: 小常数，防止除零，默认1e-8
-        weight_decay: 权重衰减系数，默认0.0
-        iter_num: 当前迭代次数，默认1
-    
+        optimizer_params: 优化器参数，包含 lr, beta1, beta2, eps, weight_decay, iter_num
     Returns:
         更新后的参数张量，形状为 (num_embeddings, embedding_dim)
     """
+    # 从optimizer_params中提取参数
+    lr = optimizer_params.lr
+    beta1 = optimizer_params.beta1
+    beta2 = optimizer_params.beta2
+    eps = optimizer_params.eps
+    weight_decay = optimizer_params.weight_decay
+    iter_num = optimizer_params.iter_num
+
     # 分离张量，避免梯度传播到优化器参数
     grads = grads.detach()
     values = values.detach()
     # 从values中提取参数和优化器状态
     embedding_dim = grads.shape[1]
     params = values[:, :embedding_dim].clone()
-    m = values[:, embedding_dim:embedding_dim*2].clone()
-    v = values[:, embedding_dim*2:].clone()
+    
+    m = values[:, embedding_dim:embedding_dim * 2].clone()
+    v = values[:, embedding_dim * 2:].clone()
 
     # 更新一阶矩和二阶矩
     m = beta1 * m + (1 - beta1) * grads
@@ -95,8 +122,16 @@ def adamW_update_basic_python(
 @pytest.mark.parametrize("eps", [1e-8])
 @pytest.mark.parametrize("weight_decay", [0.0, 0.01, 0.1])
 @pytest.mark.parametrize("iter_num", [1, 10, 20])
-def test_dynamic_emb_adamW_with_pointer(device, batch_size, embedding_dim, lr, beta1, beta2, eps, weight_decay, iter_num):
+def test_dynamic_emb_adamW_with_pointer(device, batch_size, embedding_dim, optimizer_params):
     """测试动态嵌入 AdamW 更新算子"""
+    # 从optimizer_params中提取参数
+    lr = optimizer_params.lr
+    beta1 = optimizer_params.beta1
+    beta2 = optimizer_params.beta2
+    eps = optimizer_params.eps
+    weight_decay = optimizer_params.weight_decay
+    iter_num = optimizer_params.iter_num
+
     torch.npu.set_device(device)
     # 生成随机梯度和参数
     grads = torch.randn(batch_size, embedding_dim, dtype=torch.float32, device=f'npu:{device}')
@@ -109,10 +144,11 @@ def test_dynamic_emb_adamW_with_pointer(device, batch_size, embedding_dim, lr, b
     values_copy = values.clone()
     val_pointers = get_dim_pointers_optimized(values)
 
-    dynamic_emb_adamW_with_pointer(grads, val_pointers, DynamicEmbDataType.Float32, embedding_dim * 2, lr, beta1, beta2, eps, weight_decay, iter_num)
-    updated_values = adamW_update_basic_python(grads, values_copy, lr, beta1, beta2, eps, weight_decay, iter_num)
+    dynamic_emb_adamW_with_pointer(grads, val_pointers, DynamicEmbDataType.Float32, embedding_dim * 2, 
+                                   lr, beta1, beta2, eps, weight_decay, iter_num)
+    updated_values = adamW_update_basic_python(grads, values_copy, optimizer_params)
 
     diff = torch.abs(values.cpu() - updated_values.cpu())
     max_diff = diff.max().item()
-    print(f"diff: {diff}")
+
     assert max_diff < 1e-5, f"Max diff {max_diff} exceeds tolerance"
