@@ -81,9 +81,7 @@ def check_emb_collection_modules(module: nn.Module, ret_list: List[nn.Module]):
                 check_emb_collection_modules(tmp_emb_module, ret_list)
 
     if isinstance(module, nn.ModuleList):
-        for i in range(len(module)):
-            tmp_emb_module = module[i]
-
+        for tmp_emb_module in module:
             if isinstance(tmp_emb_module, nn.Module):
                 check_emb_collection_modules(tmp_emb_module, ret_list)
 
