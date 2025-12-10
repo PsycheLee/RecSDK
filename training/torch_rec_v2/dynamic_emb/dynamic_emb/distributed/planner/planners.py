@@ -17,9 +17,8 @@
 # ==============================================================================
 
 import math
-import warnings
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Optional, Union
 
 import torch_npu
 from torch import distributed as dist
@@ -36,27 +35,23 @@ from torchrec.distributed.planner.types import (
     StorageReservation,
     Topology,
 )
-from torchrec.distributed.sharding_plan import placement
 from torchrec.distributed.types import (
-    EnumerableShardingSpec,
     ModuleSharder,
     ParameterSharding,
     ShardingPlan,
-    ShardingType,
-    ShardMetadata,
 )
-from torchrec.modules.embedding_configs import BaseEmbeddingConfig
+from torchrec.modules.embedding_configs import BaseEmbeddingConfig, EmbeddingConfig, DATA_TYPE_NUM_BITS
 
 from dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
+from dynamic_emb.distributed.planner.enumerators import DynamicEmbeddingEnumerator
 from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbKernel,
+    DistType,
     next_power_of_2,
+    get_optimizer_state_dim,
 )
-
-
-HBM_CAP: int = 32 * 1024 * 1024 * 1024
-DDR_CAP: int = 128 * 1024 * 1024 * 1024
+from rec_sdk_common.validator.safe_checker import class_safe_check
 
 
 @dataclass
@@ -65,9 +60,9 @@ class DynamicEmbParameterSharding(ParameterSharding):
     DynamicEmb-specific parameter constraints that extend ParameterSharding.
     """
 
-    compute_kernel: str = EmbeddingComputeKernel.CUSTOMIZED_KERNEL
+    compute_kernel: str = EmbeddingComputeKernel.CUSTOMIZED_KERNEL.value
     customized_compute_kernel: Optional[str] = DynamicEmbKernel
-    dist_type: str = "continuous"
+    dist_type: str = DistType.ROUNDROBIN.value
     dynamicemb_options: Optional[DynamicEmbTableOptions] = field(default_factory=DynamicEmbTableOptions)
 
 
@@ -75,6 +70,7 @@ class DynamicEmbeddingShardingPlanner:
     def __init__(
         self,
         eb_configs: List[BaseEmbeddingConfig],
+        constraints: Dict[str, DynamicEmbParameterConstraints],
         topology: Optional[Topology] = None,
         batch_size: Optional[int] = None,
         enumerator: Optional[Enumerator] = None,
@@ -83,7 +79,6 @@ class DynamicEmbeddingShardingPlanner:
         partitioner: Optional[Partitioner] = None,
         performance_model: Optional[PerfModel] = None,
         stats: Optional[Union[Stats, List[Stats]]] = None,
-        constraints: Optional[Dict[str, DynamicEmbParameterConstraints]] = None,
         debug: bool = True,
     ):
         """
@@ -97,8 +92,10 @@ class DynamicEmbeddingShardingPlanner:
         ----------
         eb_configs : List[BaseEmbeddingConfig]
             A list of TorchREC BaseEmbeddingConfig in the TorchREC model
+        constraints : Dict[str, DynamicEmbParameterConstraints]
+            A dictionary of constraints for every TorchREC embedding table and Dynamic embedding table.
         topology : Optional[Topology], optional
-            The topology of GPU and Host memory. If None, a default topology will be created. Defaults to None.
+            The topology of NPU and Host memory. If None, a default topology will be created. Defaults to None.
             The creation and usage are consistent with the same types in TorchREC.
             Note: The memory budget does not include the consumption of dynamicemb.
         batch_size : Optional[int], optional
@@ -121,42 +118,45 @@ class DynamicEmbeddingShardingPlanner:
         stats : Optional[Union[Stats, List[Stats]]], optional
             Statistics or a list of statistics for the sharding process. Defaults to None.
             The creation and usage are consistent with the same types in TorchREC.
-        constraints : Optional[Dict[str, DynamicEmbParameterConstraints]], optional
-            A dictionary of constraints for every TorchREC embedding table and Dynamic embedding table. Defaults to None.
         debug : bool, optional
             A flag indicating whether to enable debug mode. Defaults to True.
         """
 
         super(DynamicEmbeddingShardingPlanner, self).__init__()
+
         _validate_configs(constraints, eb_configs)
+        class_safe_check("topology", topology, (Topology, type(None)))
+        class_safe_check("batch_size", batch_size, (int, type(None)))
+        class_safe_check("enumerator", enumerator, (DynamicEmbeddingEnumerator, type(None)))
 
-        dyn_emb_table_consts = {key: constraint for key, constraint in constraints.items() if constraint.use_dynamicemb}
-        torchrec_tables_consts = {
-            key: constraint for key, constraint in constraints.items() if not constraint.use_dynamicemb
-        }
-        dyn_emb_table_eb_configs = {
-            config.name: config
-            for config in eb_configs
-            if constraints.get(config.name) and constraints[config.name].use_dynamicemb
-        }
-
-        topology = _process_topology(topology)
-        _reserve_storage_for_dyn_emb(dyn_emb_table_consts)
+        self._dyn_emb_table_consts = constraints
+        self._topology = topology
+        if self._topology is None:
+            self._topology = Topology(
+                local_world_size=get_local_size(),
+                world_size=dist.get_world_size(),
+                compute_device="npu" if torch_npu.npu.is_available() else "cpu",
+            )
+        self._enumerator = enumerator
+        if self._enumerator is None:
+            self._enumerator = DynamicEmbeddingEnumerator(
+                topology=self._topology,
+                constraints=constraints,
+            )
+        _reserve_storage_for_dyn_emb(self._dyn_emb_table_consts, eb_configs)
 
         self._torchrec_planner = EmbeddingShardingPlanner(
-            topology=topology,
+            topology=self._topology,
+            constraints=self._dyn_emb_table_consts,
             batch_size=batch_size,
-            enumerator=enumerator,
+            enumerator=self._enumerator,
             storage_reservation=storage_reservation,
             proposer=proposer,
             partitioner=partitioner,
             performance_model=performance_model,
             stats=stats,
-            constraints=torchrec_tables_consts,
             debug=debug,
         )
-        self._dyn_emb_plan = {}
-        self._gen_dynamic_emb_plan(topology, dyn_emb_table_consts, dyn_emb_table_eb_configs)
 
     def collective_plan(
         self,
@@ -183,60 +183,48 @@ class DynamicEmbeddingShardingPlanner:
         """
 
         torchrec_plan = self._torchrec_planner.collective_plan(module, sharders, pg)
-        dyn_emb_names = self._dyn_emb_plan.keys()
+        dyn_emb_names = self._dyn_emb_table_consts.keys()
         for dyn_emb_name in dyn_emb_names:
             for _, torchrec_module_plan in torchrec_plan.plan.items():
+                torchrec_module_plan: Dict[str, ParameterSharding]
                 for table_name, table_plan in torchrec_module_plan.items():
                     if dyn_emb_name == table_name:
-                        torchrec_module_plan[table_name] = self._dyn_emb_plan[table_name]
-
+                        dynamic_emb_param_sharding = self._create_dynamic_emb_param_sharding(table_plan, table_name)
+                        torchrec_module_plan[table_name] = dynamic_emb_param_sharding
         return torchrec_plan
 
-    def _gen_dynamic_emb_plan(
-        self,
-        topology,
-        dyn_emb_table_consts: Dict[str, DynamicEmbParameterConstraints],
-        dyn_emb_table_eb_configs: Dict[str, BaseEmbeddingConfig],
-    ):
-        compute_device = topology.compute_device
-        local_size = topology.local_world_size
-        world_size = dist.get_world_size()
-
-        for dyn_emb_name, dynamicemb_constraint in dyn_emb_table_consts.items():
-            tmp_table_config = dyn_emb_table_eb_configs[dyn_emb_name]
-            embedding_dim, num_embeddings_per_rank = _dyn_emb_table_size_per_rank(tmp_table_config, world_size)
-
-            tmp_para_sharding = DynamicEmbParameterSharding(
-                sharding_spec=(
-                    EnumerableShardingSpec(
-                        [
-                            ShardMetadata(
-                                shard_sizes=[num_embeddings_per_rank, embedding_dim],
-                                # A value of 0 indicates that column-wise sharding is not yet supported.
-                                shard_offsets=[num_embeddings_per_rank * i, 0],
-                                placement=placement(compute_device, i, local_size),
-                            )
-                            for i in range(world_size)
-                        ]
-                    )
-                ),
-                sharding_type=ShardingType.ROW_WISE.value,
-                ranks=[i for i in range(world_size)],
-                compute_kernel=EmbeddingComputeKernel.CUSTOMIZED_KERNEL.value,
-                customized_compute_kernel=DynamicEmbKernel,
-                dist_type="roundrobin",
-                dynamicemb_options=dynamicemb_constraint.dynamicemb_options,
-            )
-            self._dyn_emb_plan[dyn_emb_name] = tmp_para_sharding
+    def _create_dynamic_emb_param_sharding(
+        self, table_plan: ParameterSharding, table_name: str
+    ) -> DynamicEmbParameterSharding:
+        return DynamicEmbParameterSharding(
+            sharding_spec=table_plan.sharding_spec,
+            sharding_type=table_plan.sharding_type,
+            ranks=table_plan.ranks,
+            cache_params=table_plan.cache_params,
+            stochastic_rounding=table_plan.stochastic_rounding,
+            bounds_check_mode=table_plan.bounds_check_mode,
+            output_dtype=table_plan.output_dtype,
+            key_value_params=table_plan.key_value_params,
+            compute_kernel=EmbeddingComputeKernel.CUSTOMIZED_KERNEL.value,
+            customized_compute_kernel=DynamicEmbKernel,
+            dist_type=DistType.ROUNDROBIN.value,
+            dynamicemb_options=self._dyn_emb_table_consts[table_name].dynamicemb_options,
+        )
 
 
 def _validate_configs(
     constraints: Dict[str, DynamicEmbParameterConstraints],
     eb_configs: List[BaseEmbeddingConfig],
 ):
-    world_size = dist.get_world_size()
     if constraints is None or eb_configs is None:
         raise ValueError("Constraints and eb_configs must not be None")
+    class_safe_check("eb_configs", eb_configs, (list,))
+    for eb_config in eb_configs:
+        class_safe_check("eb_config", eb_config, (EmbeddingConfig,))
+    class_safe_check("constraints", constraints, (dict,))
+    for k, v in constraints.items():
+        class_safe_check("key of constraints", k, (str,))
+        class_safe_check("value of constraints", v, (DynamicEmbParameterConstraints,))
 
     # Extract names from eb_configs
     config_names = [config.name for config in eb_configs]
@@ -254,6 +242,7 @@ def _validate_configs(
     if set(config_names) != set(constraints.keys()):
         raise ValueError("Not all constraint keys have matching BaseEmbeddingConfig names")
 
+    world_size = dist.get_world_size()
     for i, config_name in enumerate(config_names):
         tmp_constraint = constraints[config_name]
         if not tmp_constraint.use_dynamicemb:
@@ -268,36 +257,26 @@ def _validate_configs(
             tmp_constraint.dynamicemb_options.num_aligned_embedding_per_rank = num_aligned_embedding_per_rank
 
 
-def _dyn_emb_table_size_per_rank(dyn_emb_table_config: BaseEmbeddingConfig, world_size: int) -> Tuple[int, int]:
-    num_embeddings = dyn_emb_table_config.num_embeddings
-    num_embeddings_per_rank = int(next_power_of_2(math.ceil(num_embeddings / world_size)))
-    embedding_dim = dyn_emb_table_config.embedding_dim
-    return embedding_dim, num_embeddings_per_rank
-
-
 def _reserve_storage_for_dyn_emb(
-    dyn_emb_table_const: Dict[str, DynamicEmbParameterConstraints],
+    dyn_emb_table_const: Dict[str, DynamicEmbParameterConstraints], eb_configs: List[BaseEmbeddingConfig]
 ) -> None:
     world_size = dist.get_world_size()
-    for name, constraint in dyn_emb_table_const.items():
-        hbm_memory_in_bytes_per_rank = math.ceil(constraint.dynamicemb_options.global_hbm_for_values / world_size)
-        constraint.dynamicemb_options.local_hbm_for_values = hbm_memory_in_bytes_per_rank
-
-
-def _process_topology(topology):
-    if topology is None:
-        warnings.warn(
-            "No topology provided. This may lead to planner raise OOM (Out of Memory) errors, "
-            "as the planner might not have enough information to optimize memory usage. "
-            "Consider providing a TorchREC topology to avoid potential issues.",
-            RuntimeWarning,
-        )
-
-        topology = Topology(
-            local_world_size=get_local_size(),
-            world_size=dist.get_world_size(),
-            compute_device="npu" if torch_npu.npu.is_available() else "cpu",
-            hbm_cap=HBM_CAP,
-            ddr_cap=DDR_CAP,
-        )
-    return topology
+    for eb_config in eb_configs:
+        for name, constraint in dyn_emb_table_const.items():
+            if eb_config.name != name:
+                continue
+            # 默认值：值类型的字节数 * 表的行数(对齐到2的幂次) * 表的列数
+            if constraint.dynamicemb_options.global_hbm_for_values == 0:
+                embedding_type_bytes = DATA_TYPE_NUM_BITS[eb_config.data_type] / 8  # bytes
+                eb_num_embeddings_next_power_of_2 = next_power_of_2(eb_config.num_embeddings)
+                total_dim = eb_config.embedding_dim + get_optimizer_state_dim(
+                    constraint.dynamicemb_options.optimizer_type,
+                    eb_config.embedding_dim,
+                    constraint.dynamicemb_options.embedding_dtype,
+                )
+                total_hbm_need = embedding_type_bytes * total_dim * eb_num_embeddings_next_power_of_2
+                constraint.dynamicemb_options.global_hbm_for_values = int(total_hbm_need)
+            device_memory_in_bytes_per_rank = math.ceil(
+                constraint.dynamicemb_options.global_hbm_for_values / world_size
+            )
+            constraint.dynamicemb_options.local_hbm_for_values = device_memory_in_bytes_per_rank

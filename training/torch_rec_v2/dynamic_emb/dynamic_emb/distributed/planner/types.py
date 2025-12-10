@@ -20,8 +20,10 @@ from typing import Optional
 from dataclasses import dataclass, field
 
 from torchrec.distributed.planner.types import ParameterConstraints
+from torchrec.tensor_types import check
 
 from dynamic_emb.distributed.dynamicemb_config import DynamicEmbTableOptions
+from rec_sdk_common.validator.safe_checker import class_safe_check
 
 
 @dataclass
@@ -40,3 +42,8 @@ class DynamicEmbParameterConstraints(ParameterConstraints):
 
     use_dynamicemb: Optional[bool] = True
     dynamicemb_options: Optional[DynamicEmbTableOptions] = field(default_factory=DynamicEmbTableOptions)
+
+    def __post_init__(self):
+        class_safe_check("use_dynamicemb", self.use_dynamicemb, (bool,))
+        check(self.use_dynamicemb, "use_dynamicemb should be True")
+        class_safe_check("dynamicemb_options", self.dynamicemb_options, (DynamicEmbTableOptions,))

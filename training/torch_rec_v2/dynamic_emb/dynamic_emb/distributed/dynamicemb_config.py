@@ -21,6 +21,10 @@ from dataclasses import dataclass, field
 from typing import Optional, Dict
 
 import torch
+from torchrec.tensor_types import check
+
+from rec_sdk_common.constants.constants import NumCheckValueMethod
+from rec_sdk_common.validator.safe_checker import class_safe_check, float_safe_check, int_safe_check
 
 from dynamic_emb import (
     InitializerArgs,
@@ -33,23 +37,23 @@ from dynamic_emb.distributed.types import Storage
 
 
 DynamicEmbKernel = "DynamicEmb"
-
+DEFAULT_BATCH_SIZE = 512
+MIN_BATCH_SIZE = 0
+MAX_BATCH_SIZE = 1000000
 DTYPE_NUM_BYTES: Dict[torch.dtype, int] = {
     torch.float32: 4,
     torch.float16: 2,
     torch.bfloat16: 2,
 }
+_MAX_INIT_ARGS_VALUE = 10.0
+_MIN_INIT_ARGS_VALUE = 0.0
 
-def get_optimizer_state_dim(optimizer_type, dim, dtype):
-    if optimizer_type == OptimizerType.Adam:
-        return dim * 2
-    else:
-        raise ValueError(f"Unsupported OptimizerType: {optimizer_type}")
 
 class DynamicEmbPoolingMode(enum.IntEnum):
     SUM = 0
     MEAN = 1
     NONE = 2
+
 
 class DynamicEmbInitializerMode(enum.Enum):
     """
@@ -75,6 +79,7 @@ class DynamicEmbInitializerMode(enum.Enum):
     CONSTANT = "constant"
     DEBUG = "debug"
 
+
 def dyn_emb_to_torch(data_type: DynamicEmbDataType) -> torch.dtype:
     if data_type == DynamicEmbDataType.Float32:
         return torch.float32
@@ -91,6 +96,7 @@ def dyn_emb_to_torch(data_type: DynamicEmbDataType) -> torch.dtype:
     else:
         raise ValueError(f"Unsupported DynamicEmbDataType: {data_type}")
 
+
 def torch_to_dyn_emb(torch_dtype: torch.dtype) -> DynamicEmbDataType:
     if torch_dtype == torch.float32:
         return DynamicEmbDataType.Float32
@@ -104,6 +110,7 @@ def torch_to_dyn_emb(torch_dtype: torch.dtype) -> DynamicEmbDataType:
         return DynamicEmbDataType.Int32
     else:
         raise ValueError(f"Unsupported torch dtype: {torch_dtype}")
+
 
 @enum.unique
 class DynamicEmbEvictStrategy(enum.Enum):
@@ -138,9 +145,17 @@ class DynamicEmbInitializerArgs:
     mode: DynamicEmbInitializerMode = DynamicEmbInitializerMode.NORMAL
     mean: float = 0.0
     std_dev: float = 1.0
-    lower: float = None
-    upper: float = None
+    lower: float = 0.0
+    upper: float = 1.0
     value: float = 0.0
+
+    def __post_init__(self):
+        class_safe_check("mode", self.mode, (DynamicEmbInitializerMode,))
+        float_safe_check("mean", self.mean, min_value=_MIN_INIT_ARGS_VALUE, max_value=_MAX_INIT_ARGS_VALUE)
+        float_safe_check("std_dev", self.std_dev, min_value=_MIN_INIT_ARGS_VALUE, max_value=_MAX_INIT_ARGS_VALUE)
+        float_safe_check("lower", self.lower, min_value=_MIN_INIT_ARGS_VALUE, max_value=_MAX_INIT_ARGS_VALUE)
+        float_safe_check("upper", self.upper, min_value=_MIN_INIT_ARGS_VALUE, max_value=_MAX_INIT_ARGS_VALUE)
+        float_safe_check("value", self.value, min_value=_MIN_INIT_ARGS_VALUE, max_value=_MAX_INIT_ARGS_VALUE)
 
     def __eq__(self, other):
         if not isinstance(other, DynamicEmbInitializerArgs):
@@ -159,8 +174,8 @@ class DynamicEmbInitializerArgs:
             self.mode.value,
             self.mean,
             self.std_dev,
-            self.lower if self.lower else 0.0,
-            self.upper if self.upper else 1.0,
+            self.lower,
+            self.upper,
             self.value,
         )
 
@@ -176,7 +191,7 @@ class DynamicEmbScoreStrategy(enum.IntEnum):
     Attributes
     ----------
     TIMESTAMP:
-        In a forward pass, embedding table's scores will be set to global nanosecond timer of device, and due to the timing of GPU scheduling,
+        In a forward pass, embedding table's scores will be set to global nanosecond timer of device, and due to the timing of NPU scheduling,
           different scores may have slight differences.
         Users must not set scores under TIMESTAMP mode.
     STEP:
@@ -240,43 +255,46 @@ class _ContextOptions:
     Internal Configurations that including three parts:
 
     1. Fixed
-        score_type : torch.dtype
+        score_type: torch.dtype
             Score represents how important an embedding item is. This specifies the type of the score.
 
     2. Inferred from the context: from params already defined in torchrec, or from the runtime env, e.g. world size.
-        embedding_dtype : Optional[torch.dtype], optional
+        embedding_dtype: Optional[torch.dtype], optional
             Data (weight) type of dynamic embedding table.
-        dim : Optional[int], optional
+        dim: Optional[int], optional
             The dimensionality of the value vectors. Default is -1, indicating it should be set explicitly.
-        max_capacity : Optional[int], optional
-                The maximum capacity of the shard of the embedding table on a single GPU. Automatically set in the shared planner.
+        max_capacity: Optional[int], optional
+                The maximum capacity of the shard of the embedding table on a single NPU. Automatically set in the
+                    shared planner.
                 It is not configurable, but it's important for the total memory consumption.
-                It will be automatically inferred from EmbeddingConfig.num_embeddings and the world size, rounded up to a power of 2，
-                    and minimized to the size of bucket capacity of the HKV.
+                It will be automatically inferred from EmbeddingConfig.num_embeddings and the world size,
+                    rounded up to a power of 2，and minimized to the size of bucket capacity of the HKV.
                 If init_capacity is set, max_capacity will not be smaller than init_capacity.
-        evict_strategy : DynamicEmbEvictStrategy
-            Strategy used for evicting entries when the table exceeds its capacity. Default is DynamicEmbEvictStrategy.LRU.
-        local_hbm_for_values : int
+        evict_strategy: DynamicEmbEvictStrategy
+            Strategy used for evicting entries when the table exceeds its capacity. Default is
+                DynamicEmbEvictStrategy.LRU.
+        local_hbm_for_values: int
             High-bandwidth memory allocated for local values, in bytes. Default is 0.
         num_aligned_embedding_per_rank: int
-                Number of aligned embedding per rank when the `num_embeddings` does not meet our alignment requirements, default to None.
-        device_id : Optional[int], optional
-                CUDA device index.
-        optimizer_type: OptimizerType, used internally to determine how much memory optimizer states will consume,
-            and default to `OptimizerType.Null`.
+            Number of aligned embedding per rank when the `num_embeddings` does not meet our
+                alignment requirements, default to None.
+        device_id: Optional[int], optional
+            NPU device index.
+        optimizer_type: OptimizerType
+            Used internally to determine how much memory optimizer states will consume, and default to `OptimizerType.Null`.
 
     3. Will be removed in the feature.
-        block_size : int
+        block_size: int
             The size of blocks used during operations. Default is 128.
-        io_block_size : int
+        io_block_size: int
             The size of input/output blocks during data transfer operations. Default is 1024.
-        io_by_cpu : bool
+        io_by_cpu: bool
             Flag indicating whether to use CPU for handling IO operations. Default is False.
-        use_constant_memory : bool
+        use_constant_memory: bool
             Flag to indicate if constant memory should be utilized. Default is False.
-        reserved_key_start_bit : int
+        reserved_key_start_bit: int
             Bit offset for reserved keys in the key space. Default is 0.
-        num_of_buckets_per_alloc : int
+        num_of_buckets_per_alloc: int
             Number of buckets allocated per memory allocation request. Default is 1.
 
     """
@@ -313,25 +331,51 @@ class DynamicEmbTableOptions(_ContextOptions):
             value=0.0,
         )
     )
-    caching: bool = False
-    init_capacity: Optional[int] = None  # if not set then set to max_capacity after sharded
+    init_capacity: Optional[int] = 0  # if not set then set to max_capacity after sharded
     max_load_factor: float = 0.5  # max load factor before rehash(double capacity)
     score_strategy: DynamicEmbScoreStrategy = DynamicEmbScoreStrategy.TIMESTAMP
     bucket_capacity: int = 128
     safe_check_mode: DynamicEmbCheckMode = DynamicEmbCheckMode.IGNORE
+    # 若为默认值0，则在planner中会被设置为：值类型的字节数 * 表的行数(对齐到2的幂次) * 表的列数
     global_hbm_for_values: int = 0  # in bytes
-    # Type is 'Storage'.
+
+    caching: bool = False
     external_storage: Storage = None
-    index_type: Optional[torch.dtype] = None
+    index_type: torch.dtype = torch.int64
 
     def __post_init__(self):
+        class_safe_check("training", self.training, (bool,))
+        class_safe_check("initializer_args", self.initializer_args, (DynamicEmbInitializerArgs,))
+        class_safe_check("eval_initializer_args", self.eval_initializer_args, (DynamicEmbInitializerArgs,))
         if self.eval_initializer_args.mode != DynamicEmbInitializerMode.NORMAL:
             raise ValueError("eval_initializer_args must be constant initialization")
-
+        class_safe_check("init_capacity", self.init_capacity, (int,))
+        int_safe_check("init_capacity", self.init_capacity, min_value=0)
+        if self.init_capacity == 0:
+            self.init_capacity = None
         if self.init_capacity is not None:
             target_init_capacity = next_power_of_2(self.init_capacity)
             if self.init_capacity != target_init_capacity:
                 self.init_capacity = target_init_capacity
+        float_safe_check(
+            "max_load_factor",
+            self.max_load_factor,
+            min_value=0.0,
+            max_value=1.0,
+            method=NumCheckValueMethod.OPEN_INTERVAL.value,
+        )
+        class_safe_check("score_strategy", self.score_strategy, (DynamicEmbScoreStrategy,))
+        int_safe_check("bucket_capacity", self.bucket_capacity, min_value=2, max_value=1024)
+        target_bucket_capacity = next_power_of_2(self.bucket_capacity)
+        if self.bucket_capacity != target_bucket_capacity:
+            self.bucket_capacity = target_bucket_capacity
+        class_safe_check("safe_check_mode", self.safe_check_mode, (DynamicEmbCheckMode,))
+        int_safe_check("global_hbm_for_values", self.global_hbm_for_values, min_value=0)
+
+        class_safe_check("caching", self.caching, (bool,))
+        check(not self.caching, "caching should be False")
+        check(self.external_storage is None, "external_storage should be None")
+        check(self.index_type == torch.int64, "index_type should be torch.int64")
 
     def __eq__(self, other):
         if not isinstance(other, DynamicEmbTableOptions):
@@ -359,7 +403,12 @@ class DynamicEmbTableOptions(_ContextOptions):
         return hash(tuple(group_keys.items()))
 
 
-def next_power_of_2(n):
+class DistType(enum.Enum):
+    CONTINUOUS = "continuous"
+    ROUNDROBIN = "roundrobin"
+
+
+def next_power_of_2(n: int) -> int:
     # Handle the case where n is 0
     if n == 0:
         return 1
@@ -377,6 +426,7 @@ def next_power_of_2(n):
     n |= n >> 16
     n |= n >> 32  # This line is necessary for 64-bit integers
     return n + 1
+
 
 def create_dynamicemb_table(table_options: DynamicEmbTableOptions) -> DynamicEmbTable:
     if not table_options.training:
@@ -402,3 +452,13 @@ def create_dynamicemb_table(table_options: DynamicEmbTableOptions) -> DynamicEmb
         table_options.safe_check_mode.value,
         table_options.optimizer_type,
     )
+
+
+def get_optimizer_state_dim(optimizer_type: OptimizerType, dim: int, dtype: torch.dtype) -> int:
+    if optimizer_type == OptimizerType.RowWiseAdaGrad:
+        return 16 // DTYPE_NUM_BYTES[dtype]
+    if optimizer_type == OptimizerType.Adam:
+        return dim * 2
+    if optimizer_type == OptimizerType.AdaGrad:
+        return dim
+    return 0

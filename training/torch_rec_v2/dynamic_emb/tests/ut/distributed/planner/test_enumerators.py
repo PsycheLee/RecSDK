@@ -113,8 +113,8 @@ class TestDynamicEmbeddingEnumerator:
     def test_rw_sharding_ok(self):
         sharding_options = self.enumerator.enumerate(self.ec, [self.sharder])
         # The rank size is 2.
-        expected_rw_shard_sizes = [[[1, 1], [1, 1]], [[1, 1], [1, 1]]]
-        expected_rw_shard_offsets = [[[0, 0], [1, 0]], [[0, 0], [1, 0]]]
+        expected_rw_shard_sizes = [[[4, 8], [4, 8]], [[8, 8], [8, 8]]]
+        expected_rw_shard_offsets = [[[0, 0], [4, 0]], [[0, 0], [8, 0]]]
         for i, sharding_option in enumerate(sharding_options):
             assert sharding_option.sharding_type == ShardingType.ROW_WISE.value
             assert [shard.size for shard in sharding_option.shards] == expected_rw_shard_sizes[i]
