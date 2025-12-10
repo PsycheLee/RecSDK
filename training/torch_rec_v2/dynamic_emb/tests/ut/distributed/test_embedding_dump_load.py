@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -19,9 +20,9 @@ import unittest
 import os
 import sys
 import shutil
-import torch
-from unittest.mock import patch, MagicMock
 from enum import Enum
+from unittest.mock import patch, MagicMock
+import torch
 
 mock_dynamicemb_extensions = MagicMock()
 sys.modules["dynamic_emb_extensions"] = mock_dynamicemb_extensions
@@ -66,7 +67,7 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
         self.mock_get_rank = self.dist_rank_patcher.start()
 
         self.dist_world_size_patcher = patch('torch.distributed.get_world_size', return_value=1)
-        self.mock_get_world_size  = self.dist_rank_patcher.start()
+        self.mock_get_world_size = self.dist_world_size_patcher.start()
 
         self.init_pg_patcher = patch('torch.distributed.init_process_group', return_value=None)
         self.mock_init_pg = self.init_pg_patcher.start()
@@ -87,7 +88,10 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
         self.mock_key_value_table.optstate_dim.return_value = 2
         
         # Mock create_dynamicemb_table
-        self.creat_table_patcher = patch('dynamic_emb.distributed.key_value_table.create_dynamicemb_table', return_value=self.mock_key_value_table)
+        self.creat_table_patcher = patch(
+            'dynamic_emb.distributed.key_value_table.create_dynamicemb_table',
+            return_value=self.mock_key_value_table
+        )
         self.mock_create_dynamicemb_table = self.creat_table_patcher.start()
         
         # 创建表名
@@ -134,7 +138,7 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
         BatchedDynamicEmbeddingTablesV2._create_optimizer = mock_create_optimizer
         
         class TestModel(nn.Module):
-            def __init__(self,table_options, feature_table_map, test_table_name):
+            def __init__(self, table_options, feature_table_map, test_table_name):
                 super().__init__()
                 self.embedding = BatchedDynamicEmbeddingTablesV2(
                     table_options=table_options,
@@ -155,7 +159,10 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
         """测试DynamicEmbDump的正确调用流程"""
         
         with patch('dynamic_emb.distributed.dump_load.find_sharded_modules') as mock_find_sharded, \
-             patch('dynamic_emb.distributed.key_value_table.dyn_emb_capacity', side_effect=lambda table: table.capacity()), \
+             patch(
+                'dynamic_emb.distributed.key_value_table.dyn_emb_capacity', 
+                side_effect=lambda table: table.capacity()
+             ), \
              patch('dynamic_emb.distributed.key_value_table.dyn_emb_cols', side_effect=lambda table: table.dim()), \
              patch("dynamic_emb.distributed.key_value_table.export_batch", self.mock_export_batch):
             mock_find_sharded.return_value = [('embedding', 'embedding', self.model.embedding)]
