@@ -1,4 +1,5 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+  
+  /* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -235,14 +236,10 @@ public:
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
             oneBlockMidTransElem);
         sync_gm.SetGlobalBuffer(
-            reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem);
+            reinterpret_cast<__gm__ int32_t*>(workspace) + oneCoreMidElem + GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem);
         
-        // AscendC::SyncAll<false>();
-        // auto zeroBuff = tmpBuff.AllocTensor<int32_t>();
-        // Duplicate<int32_t>(zeroBuff, 0, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
-        // DataCopy(sync_gm, zeroBuff, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
-        // AscendC::SyncAll<false>();
-        // pipe.InitBuffer(vecIn, 1, 8 * sizeof(int32_t));
+        pipe->InitBuffer(vecIn, 1, 8 * sizeof(int32_t));
+
         if constexpr (!isQkUseUb) {
             // Init pipe total 32K * 5 = 160K
             transUbBlockElem = vectorScoreUbBlockElem;
@@ -261,6 +258,13 @@ public:
             pipe->InitBuffer(qkQueInA, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
             pipe->InitBuffer(qkQueInB, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
         }
+
+        AscendC::SyncAll<true>();
+        auto zeroBuff = tmpBuff.template AllocTensor<int32_t>();
+        Duplicate<int32_t>(zeroBuff, 0, GetBlockNum() * VCORE_NUM_IN_ONE_AIC * 8 + GetBlockNum() * VCORE_NUM_IN_ONE_AIC * GetBlockNum() * VCORE_NUM_IN_ONE_AIC * 8);
+        DataCopy(sync_gm, zeroBuff, GetBlockNum() * VCORE_NUM_IN_ONE_AIC * 8 + GetBlockNum() * VCORE_NUM_IN_ONE_AIC * GetBlockNum() * VCORE_NUM_IN_ONE_AIC * 8);
+        AscendC::SyncAll<true>();
+        tmpBuff.template FreeTensor<int32_t>(zeroBuff);
     }
 
     __aicore__ inline void CastQtype2Float(LocalTensor<float> distTensor, LocalTensor<qType> srcTensor,
@@ -655,6 +659,7 @@ public:
         }
     }
 
+    template <bool needAtomic = false>
     __aicore__ inline void DoTransSvImpl(int64_t transTaskId, int64_t outStartOffset, uint32_t m)
     {
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
@@ -675,7 +680,10 @@ public:
 
         int64_t copyLenEachLoopAlignHeadDim = transUbBlockElem / vDim * vDim;
         
-        AscendC::SetAtomicNone();
+        if constexpr (needAtomic ==true) {
+            AscendC::SetAtomicNone();
+        }
+        
         while (remain > 0) {
             int64_t thisLen = copyLenEachLoopAlignHeadDim;
             if (remain < thisLen) {
@@ -705,10 +713,15 @@ public:
             dstCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
             int64_t thisLineOffset = (total - remain) / vDim;
             int64_t outOffset = outStartOffset + thisLineOffset * xDim2 * vDim;
-            AscendC::SetAtomicAdd<qType>();
-            AscendC::SetAtomicType<qType>();
-            DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
-            AscendC::SetAtomicNone();
+            if constexpr (needAtomic ==true) {
+                AscendC::SetAtomicAdd<qType>();
+                AscendC::SetAtomicType<qType>();
+                DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
+                AscendC::SetAtomicNone();
+            }
+            else {
+                DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
+            }
             queOut.FreeTensor(newOutLt);
             remain = remain - thisLen;
         }
