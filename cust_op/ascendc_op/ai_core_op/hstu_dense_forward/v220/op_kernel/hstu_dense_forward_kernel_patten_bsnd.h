@@ -237,7 +237,7 @@ public:
         svResultGt.SetGlobalBuffer(
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
             oneBlockMidTransElem);
-        sync_gm.SetGlobalBuffer(
+        syncGm.SetGlobalBuffer(
             reinterpret_cast<__gm__ int32_t*>(workspace) + oneCoreMidElem + coreNum * oneBlockMidTransElem);
         
         pipe->InitBuffer(vecIn, 1, 8 * sizeof(int32_t));
@@ -264,7 +264,7 @@ public:
         AscendC::SyncAll<true>();
         auto zeroBuff = tmpBuff.template AllocTensor<int32_t>();
         Duplicate<int32_t>(zeroBuff, 0, coreNum * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t));
-        DataCopy(sync_gm, zeroBuff, coreNum * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t));
+        DataCopy(syncGm, zeroBuff, coreNum * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t));
         AscendC::SyncAll<true>();
 
         tmpBuff.template FreeTensor<int32_t>(zeroBuff);
@@ -801,7 +801,7 @@ public:
     GlobalTensor<qType> attnBiasGt;
     GlobalTensor<qType> attnMaskGt;
     GlobalTensor<float> svResultGt;
-    GlobalTensor<int32_t> sync_gm;
+    GlobalTensor<int32_t> syncGm;
 
     LocalTensor<qType> qkUbA;
     LocalTensor<qType> qkUbB;

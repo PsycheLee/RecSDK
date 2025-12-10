@@ -201,9 +201,9 @@ template <typename qType, typename oType, bool enableBias, bool isQkUseUb, Causa
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::NotifypreBlock()
 {
     if (GetBlockIdx() > 0 && transTaskInfo[0].isStartFromZero == 0) {
-        auto sync_buf = this->vecIn.template AllocTensor<int32_t>();
-        AscendC::IBSet<false>(this->sync_gm, sync_buf, GetBlockIdx(), GetBlockIdx());
-        this->vecIn.FreeTensor(sync_buf);
+        auto syncBuf = this->vecIn.template AllocTensor<int32_t>();
+        AscendC::IBSet<false>(this->syncGm, syncBuf, GetBlockIdx(), GetBlockIdx());
+        this->vecIn.FreeTensor(syncBuf);
     }
 }
 
@@ -213,9 +213,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     uint32_t transtaskId)
 {
     if (GetBlockIdx() < 47 && transTaskInfo[transtaskId % TRANS_PIPE_NUM].isEndToTail == 0) {
-        auto sync_buf = this->vecIn.template AllocTensor<int32_t>();
-        AscendC::IBWait<false>(this->sync_gm, sync_buf, GetBlockIdx() + 1, GetBlockIdx() + 1);
-        this->vecIn.FreeTensor(sync_buf);
+        auto syncBuf = this->vecIn.template AllocTensor<int32_t>();
+        AscendC::IBWait<false>(this->syncGm, syncBuf, GetBlockIdx() + 1, GetBlockIdx() + 1);
+        this->vecIn.FreeTensor(syncBuf);
     }
 }
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
