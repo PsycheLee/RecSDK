@@ -983,6 +983,8 @@ class HashTable : public HashTableBase<K, V, S> {
       NPU_CHECK(aclrtGetDevice(&(options_.device_id)));
     }
 
+    HKV_CHECK((options_.max_bucket_size >= 16 ),
+              "Bucket size should be greater than or equal to 16");
     HKV_CHECK(ispow2(static_cast<uint32_t>(options_.max_bucket_size)),
               "Bucket size should be the pow of 2");
     HKV_CHECK(ispow2(static_cast<uint32_t>(options_.num_of_buckets_per_alloc)),
@@ -1682,7 +1684,7 @@ class HashTable : public HashTableBase<K, V, S> {
     }
     */
     check_evict_strategy(scores);
-    constexpr uint32_t MinBucketCapacityFilter = sizeof(VecD_LOAD) / sizeof(D);
+    constexpr uint32_t MinBucketCapacityFilter = sizeof(VecD_Load) / sizeof(D);
     if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
       ACLRT_LAUNCH_KERNEL(tlp_lookup_ptr_kernel_with_filter)
       (block_dim_, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,

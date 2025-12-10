@@ -92,7 +92,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kerne
       const K hashed_key = Murmur3HashDevice(key);
       target_digests = digests_from_hashed<K>(hashed_key);
       uint64_t global_idx = static_cast<uint64_t>(hashed_key % (buckets_num * bucket_capacity));
-      key_pos = get_start_position(global_idx, bucket_capacity);
+      key_pos = global_idx % bucket_capacity;
       uint64_t bkt_idx = global_idx / bucket_capacity;
       __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
       bucket_keys_ptr = bucket->keys_;

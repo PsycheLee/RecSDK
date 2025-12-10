@@ -35,6 +35,15 @@ struct KVM {
   S score;
 };
 
+#if (!defined(__CCE__))
+struct uint4 {
+  uint32_t x, y, z, w;
+};
+
+struct uint2 {
+  uint32_t x, y;
+};
+#endif
 
 // Storage size.
 using byte16 = uint4;
