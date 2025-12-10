@@ -15,19 +15,22 @@
  */
 
 #include "./v35/clear_kernel.h"
+#include "../../include/simt_vf_dispatcher.h"
 
 using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void clear_kernel(GM_ADDR buckets,
                                                    GM_ADDR buckets_size,
                                                    size_t bucket_max_size,
-                                                   size_t table_capacity) {
+                                                   size_t table_capacity,
+                                                   size_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   const uint64_t thread_all = THREAD_NUM * GetBlockNum();
 
-  Simt::VF_CALL<clear_kernel_vf<uint64_t, float, uint64_t>>(
-      Simt::Dim3{THREAD_NUM}, buckets, buckets_size, bucket_max_size,
-      table_capacity, thread_all, GetBlockIdx());
+  DISPATCH_VALUE_SIZE(
+      value_size,
+      (Simt::VF_CALL<clear_kernel_vf<uint64_t, DTYPE, uint64_t>>(
+          Simt::Dim3{THREAD_NUM}, buckets, buckets_size, bucket_max_size,
+          table_capacity, thread_all, GetBlockIdx())));
 }
-

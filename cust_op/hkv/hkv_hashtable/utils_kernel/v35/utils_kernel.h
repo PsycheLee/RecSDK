@@ -34,8 +34,11 @@ constexpr uint32_t BLOCK_SIZE = 1024;
 template <class V>
 __simt_vf__ __aicore__
 LAUNCH_BOUND(BLOCK_SIZE) inline void read_from_ptr_kernel_vf(
-    const __gm__ V* const __gm__* __restrict src, __gm__ V* __restrict dst,
+    GM_ADDR src_addr, GM_ADDR dst_addr,
     const size_t dim, size_t N, uint32_t blockIdx, uint32_t blockNums) {
+  auto src = reinterpret_cast<const __gm__ V* const __gm__* __restrict>(src_addr);
+  auto dst = reinterpret_cast<__gm__ V* __restrict >(dst_addr);
+
   size_t tid = (blockIdx * blockDim.x) + threadIdx.x;
 
   for (size_t t = tid; t < N; t += blockDim.x * blockNums) {
