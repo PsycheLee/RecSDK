@@ -13,15 +13,18 @@
 #include "kernel_operator.h"
 #include "backward_codegen_unweighted_exact_kernel.h"
 
+// 日志开关宏定义，默认关闭日志输出
+#ifndef ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG
+#define ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG 0
+#endif
+
 // 自定义日志宏，用于Kernel层调试，只在GetBlockIdx()为0时打印日志
+#if ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG
 #define KERNEL_LOG_INFO(fmt, ...) do { \
-    if (GetBlockIdx() != 100) { \
-        printf("[KERNEL][INFO][%d] " fmt "\n", __LINE__, ##__VA_ARGS__); \
+    if (GetBlockIdx() == 0) { \
+        printf("[KERNEL][INFO][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
     } \
 } while (0)
-
-
-
 
 // ✅ 通用版本：支持 LocalTensor / GlobalTensor，且兼容 Ascend C 字符串
 template <typename TensorType>
@@ -72,29 +75,22 @@ __aicore__ inline void MyDumpTensor(
     }
 }
 
-// template <typename T>
-// __aicore__ inline void MyDumpTensor(
-//     const GlobalTensor<T>& tensor,
-//     uint32_t num_elements,
-//     const char* desc = ""
-// ) {
-//     MyDumpTensor(tensor.GetData(), num_elements, 0, desc);
-// }
-
-
 // 安全地 Dump Tensor，仅在 blockIdx == 0 时生效，避免多核日志混乱
 #define KERNEL_DUMP_TENSOR(...) do { \
-    if (GetBlockIdx() != 100) { \
+    if (GetBlockIdx() == 0) { \
         MyDumpTensor(__VA_ARGS__); \
     } \
 } while (0)
 
+#else
+#define KERNEL_LOG_INFO(fmt, ...) do {} while (0)
+#define KERNEL_DUMP_TENSOR(...) do {} while (0)
+#endif
 
 using namespace AscendC;
 using namespace BackwardCodegenUnweightedExact;
 
 namespace BackwardCodegenRowwiseAdagradUnweightedExact {
-
 
 class BackwardCodegenRowwiseAdagradUnweightedExactKernel : public BackwardCodegenUnweightedExactKernel {
 public:
@@ -164,7 +160,7 @@ public:
         TQue<TPosition::VECIN, 1> queReduction;
         TQue<TPosition::VECIN, 1> queGradSq;
         pipe.InitBuffer(queReduction, 1, sizeof(float)); // 只需 1 个 float
-        pipe.InitBuffer(queGradSq, 1, this->maxD * sizeof(float)); // 只需 maxD 个 float
+        pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float)); // 只需 maxD 个 float
         int loopCount = 0;
         while (remain > 0) {
             KERNEL_LOG_INFO("Loop iteration %d, remain=%ld", loopCount, remain);
@@ -186,6 +182,7 @@ public:
                 int64_t embedDim = *(dOffsetsPtr + tableIndex + 1) - *(dOffsetsPtr + tableIndex);
                 int64_t thisWeightOffset = *(weightsOffsetsPtr + tableIndex);
                 int64_t thisOutOffset = thisWeightOffset + thisIndForThisTable * embedDim;
+                
                 // 对于rowwise adagrad，momentum的偏移量与weights不同
                 // momentum只需要number_embedding大小，而不是number_embedding*dim
                 int64_t thisMomentumOffset = thisWeightOffset + thisIndForThisTable;
@@ -216,8 +213,8 @@ public:
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
                 // 对于rowwise adagrad，momentum只需要拷贝一个值（每个embedding一行一个momentum值）
                 // 而不是拷贝整个embedDim长度的数据
-                KERNEL_LOG_INFO("Copying momentum for index %ld: thisOutOffset=%ld", 
-                               i, theArgs.thisOutOffset);
+                KERNEL_LOG_INFO("Copying momentum for index %ld: momentumOffset=%ld", 
+                               i, theArgs.thisMomentumOffset);
             }
             queIn.EnQue(inputLt);
             
@@ -300,8 +297,8 @@ public:
                                i, theArgs.thisOutOffset, theArgs.embedDim);
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
                 // 对于rowwise adagrad，只需要拷贝一个momentum值
-                KERNEL_LOG_INFO("Writing back momentum for index %ld: outOffset=%ld", 
-                               i, theArgs.thisOutOffset);
+                KERNEL_LOG_INFO("Writing back momentum for index %ld: momentumOffset=%ld", 
+                               i, theArgs.thisMomentumOffset);
                 // 直接使用float变量进行操作，而不是tensor
                 float momentum_value = newOutLt.GetValue(thisMomentIndex);
                 momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, momentum_value);
@@ -332,9 +329,6 @@ public:
         
         KERNEL_LOG_INFO("Exit Compute");
     }
-
-
-    int64_t momentumDim0;
 };
 }  // namespace BackwardCodegenRowwiseAdagradUnweightedExact
 #endif
