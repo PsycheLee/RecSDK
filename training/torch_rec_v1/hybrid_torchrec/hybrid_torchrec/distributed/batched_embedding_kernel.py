@@ -376,11 +376,9 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                     iteration=self.iter[0],
                 )
             elif self.optimizer == OptimType.EXACT_SGD:
-                result = invokers.lookup_adam.invoke_grad_aggregation(
+                result = invokers.lookup_sgd.invoke_grad_aggregation(
                     common_args,
                     self.optimizer_args,
-                    momentum1,
-                    momentum2,
                     iteration=self.iter[0],
                 )
             else:
@@ -388,8 +386,9 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
 
             if result.requires_grad:
                 result.register_hook(self.clear_after_accumulate)
+            return self._report_io_size_count("fwd_output", result)
 
-        elif self.optimizer == OptimType.EXACT_ADAGRAD:
+        if self.optimizer == OptimType.EXACT_ADAGRAD:
             result = invokers.lookup_adagrad.invoke(
                 common_args, self.optimizer_args, momentum1
             )
