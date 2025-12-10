@@ -26,7 +26,11 @@
 #include "aclrtlaunch_unique_op.h"
 #include "aclrtlaunch_get_table_range_op.h"
 #include "aclrtlaunch_gather_dim0.h"
+#include "aclrtlaunch_reduce_grad_op.h"
 #include "aclrtlaunch_device_timestamp.h"
+#include "aclrtlaunch_load_from_pointer.h"
+#include "aclrtlaunch_block_bucketsize_sparse_features.h"
+
 #include "dynamic_variable_base.h"
 #include "acl_singleton.h"
 #include "utils.h"
@@ -36,11 +40,110 @@ namespace dyn_emb {
 constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
 constexpr int32_t MAX_ELEMENTS_PER_THREAD = 4;
 constexpr int32_t SMALL_DATA_THRESHOLD = 44 * MAX_THREADS_PER_BLOCK;
+constexpr int32_t SMALL_DATA_THRESHOLD_32 = 24 * MAX_THREADS_PER_BLOCK;
 constexpr int32_t ELEMENTS_PER_BLOCK = MAX_THREADS_PER_BLOCK * MAX_ELEMENTS_PER_THREAD;
 constexpr float HASH_TABLE_FACTOR = 1.5f;
 constexpr int64_t MIN_HASH_TABLE_CAPACITY = 1;
 constexpr int32_t CACHE_ALIGN = 64;
 constexpr size_t MIN_CORE_NUM = 1;
+
+std::tuple<at::Tensor, at::Tensor, c10::optional<at::Tensor>, c10::optional<at::Tensor>, c10::optional<at::Tensor>>
+block_bucketsize_sparse_features_npu(const at::Tensor& lengths, const at::Tensor& indices, bool bucketizePos,
+                                     bool sequence, const at::Tensor& distTypePerFeature, const at::Tensor& blockSizes,
+                                     int32_t mySize, const c10::optional<at::Tensor>& weights)
+{
+    const at::OptionalDeviceGuard guard(device_of(lengths));
+    at::ScalarType targetIntDtype = indices.scalar_type();
+    auto lengthsContig = lengths.to(targetIntDtype).contiguous();
+    auto indicesContig = indices.to(targetIntDtype).contiguous();
+    auto blockSizesContig = blockSizes.to(targetIntDtype).contiguous();
+    auto distTypeContig = distTypePerFeature.to(targetIntDtype).contiguous();
+
+    int32_t lengthSize = lengths.size(0);
+    int32_t indicesSize = indices.size(0);
+    int32_t T = blockSizes.size(0);
+    int32_t B = lengthSize / T;
+    auto offsetsContig = at::cumsum(lengthsContig, 0).contiguous();
+    auto intOptions = at::TensorOptions().dtype(targetIntDtype).device(lengthsContig.device());
+    auto newLengths = at::zeros({lengthSize * mySize}, intOptions);
+    auto newIndices = at::empty({indicesSize}, intOptions);
+
+    // 权重
+    c10::optional<at::Tensor> newWeights = c10::nullopt;
+    at::Tensor weightsContig;
+    if (weights.has_value()) {
+        weightsContig = weights.value().contiguous();
+        newWeights = at::empty_like(weightsContig);
+    } else {
+        weightsContig = at::Tensor();
+    }
+
+    // 分桶位置
+    c10::optional<at::Tensor> newPos = c10::nullopt;
+    at::Tensor newPosTensor;
+    if (bucketizePos) {
+        newPos = at::empty({indicesSize}, intOptions);
+        newPosTensor = newPos.value();
+    } else {
+        newPosTensor = at::Tensor();
+    }
+
+    // 反桶化
+    c10::optional<at::Tensor> unbucketizePermute = c10::nullopt;
+    at::Tensor unbucketizePermuteTensor;
+    if (sequence) {
+        unbucketizePermute = at::empty({indicesSize}, intOptions);
+        unbucketizePermuteTensor = unbucketizePermute.value();
+    } else {
+        unbucketizePermuteTensor = at::Tensor();
+    }
+
+    // 分配工作空间（current_offsets）
+    bool isInt32 = (targetIntDtype == torch::kInt32);
+    size_t elemSize = isInt32 ? sizeof(int32_t) : sizeof(int64_t);
+    size_t currentOffsetsSize = lengthSize * mySize * elemSize;
+    size_t alignedWorkSpaceSize = ((currentOffsetsSize + CACHE_ALIGN - 1) / CACHE_ALIGN) * CACHE_ALIGN;
+
+    // blocksum的累加和的空间
+    size_t newLengthsTotalSize = lengthSize * mySize;
+    bool isSmall = (newLengthsTotalSize <= (isInt32 ? SMALL_DATA_THRESHOLD_32 : SMALL_DATA_THRESHOLD));
+    size_t elementsPerBlock4NewLength = isSmall ? MAX_THREADS_PER_BLOCK : ELEMENTS_PER_BLOCK;
+    size_t totalBlocksForCusum = (newLengthsTotalSize + elementsPerBlock4NewLength - 1) / elementsPerBlock4NewLength;
+    int32_t stride = CACHE_ALIGN / (isInt32 ? sizeof(int32_t) : sizeof(int64_t));
+    size_t blockSumsSize = totalBlocksForCusum * stride * elemSize;
+    alignedWorkSpaceSize += ((blockSumsSize + CACHE_ALIGN - 1) / CACHE_ALIGN) * CACHE_ALIGN;
+    at::Tensor workspace =
+        at::empty({static_cast<int64_t>(alignedWorkSpaceSize)}, lengthsContig.options().dtype(torch::kUInt8));
+    void* currentOffsetsPtr = workspace.data_ptr<uint8_t>();
+
+    // 计算核心数
+    int32_t maxCores = AclSingleton::GetInstance().GetMaxCores();
+    size_t coreNum = std::min(totalBlocksForCusum, static_cast<size_t>(maxCores));
+    coreNum = std::max(coreNum, static_cast<size_t>(MIN_CORE_NUM));
+
+    void* lengthsPtr = lengthsContig.data_ptr();
+    void* indicesPtr = indicesContig.data_ptr();
+    void* weightsPtr = weightsContig.defined() ? weightsContig.data_ptr() : nullptr;
+    void* offsetsPtr = offsetsContig.data_ptr();
+    void* distTypePtr = distTypeContig.data_ptr();
+    void* blockSizesPtr = blockSizesContig.data_ptr();
+    void* newlengthsPtr = newLengths.data_ptr();
+    void* newIndicesPtr = newIndices.data_ptr();
+    void* newweightsPtr = newWeights.has_value() ? newWeights.value().data_ptr() : nullptr;
+    void* newPosPtr = newPosTensor.defined() ? newPosTensor.data_ptr() : nullptr;
+    void* unbucketizePermutePtr = unbucketizePermuteTensor.defined() ? unbucketizePermuteTensor.data_ptr() : nullptr;
+
+    aclrtStream stream = c10_npu::getCurrentNPUStream().stream(true);
+    ACLRT_LAUNCH_KERNEL(block_bucketsize_sparse_features)
+    (coreNum, stream, lengthsPtr, indicesPtr, weightsPtr, offsetsPtr, distTypePtr, blockSizesPtr, newlengthsPtr,
+     newIndicesPtr, newweightsPtr, newPosPtr, unbucketizePermutePtr, currentOffsetsPtr,
+     static_cast<int32_t>(lengthSize), static_cast<int32_t>(indicesSize), static_cast<int32_t>(mySize),
+     static_cast<int32_t>(B), static_cast<int32_t>(isInt32), static_cast<int32_t>(weights.has_value()),
+     static_cast<int32_t>(sequence), static_cast<int32_t>(bucketizePos), static_cast<int32_t>(isSmall),
+     static_cast<int32_t>(newLengthsTotalSize), static_cast<int32_t>(totalBlocksForCusum));
+
+    return std::make_tuple(newLengths, newIndices, newWeights, newPos, unbucketizePermute);
+}
 
 torch::Tensor gather_embedding(const torch::Tensor& inputs, const torch::Tensor& indices)
 {
@@ -80,7 +183,41 @@ torch::Tensor gather_embedding(const torch::Tensor& inputs, const torch::Tensor&
     return output;
 }
 
-std::tuple<at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const at::Tensor& key)
+torch::Tensor load_from_pointer(const torch::Tensor& pointers, torch::Tensor& dst)
+{
+    auto acl_stream = c10_npu::getCurrentNPUStream().stream(true);
+    // data info
+    int32_t inLength = pointers.size(0);
+    int32_t dataDim = dst.size(1);
+    if (inLength == 0) {
+        return dst;
+    }
+
+    int32_t outLength = inLength * dataDim;
+    int32_t dstLength = dst.numel();
+    TORCH_CHECK(outLength == dstLength, "dst.numel() must equal pointers.numel() * dst.size(1)");
+
+    auto pointers_contin = pointers.contiguous();
+    auto dst_contin = dst.contiguous();
+
+    void* pointers_data = pointers_contin.data_ptr();
+    float* dst_data = dst_contin.data_ptr<float>();
+
+    // tiling info
+    bool isSmall = (outLength <= SMALL_DATA_THRESHOLD);
+    int32_t totalBlocks = (outLength + ELEMENTS_PER_BLOCK - 1) / ELEMENTS_PER_BLOCK;
+    int32_t maxCores = AclSingleton::GetInstance().GetMaxCores();
+    int32_t coreNum = (totalBlocks < maxCores) ? totalBlocks : maxCores;
+
+    int32_t blocksPerCore = totalBlocks / coreNum;    // 每核基础块数
+    int32_t remainderBlocks = totalBlocks % coreNum;  // 余数块数
+
+    ACLRT_LAUNCH_KERNEL(load_from_pointer)(coreNum, acl_stream, pointers_data, dst_data, inLength, dataDim, outLength,
+                                           totalBlocks, blocksPerCore, remainderBlocks, isSmall);
+    return dst;
+}
+
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> unique_op_impl(const at::Tensor& key)
 {
     const at::OptionalDeviceGuard guard(device_of(key));
     TORCH_CHECK(key.dtype() == torch::kInt64, "unique_op only supports int64 dtype for key");
@@ -107,19 +244,28 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const at::Tensor& k
     coreNum = std::max(coreNum, static_cast<size_t>(MIN_CORE_NUM));
 
     auto unique_key = at::empty_like(input_key);
+    auto uniqueSrcIndices = at::empty(input_key.sizes(), input_key.options().dtype(torch::kInt32));
     auto restore_index = at::empty(input_key.sizes(), input_key.options().dtype(torch::kLong));
     auto count = at::zeros_like(unique_key, input_key.options().dtype(torch::kLong));
 
     auto stream = c10_npu::getCurrentNPUStream().stream(true);
     ACLRT_LAUNCH_KERNEL(unique_op)(coreNum, stream, input_key.data_ptr<int64_t>(), unique_key.data_ptr<int64_t>(),
                                    restore_index.data_ptr<int64_t>(), count.data_ptr<int64_t>(),
-                                   workspace.data_ptr<uint8_t>(), hashTableCapacity, static_cast<int32_t>(key_numel));
+                                   workspace.data_ptr<uint8_t>(), hashTableCapacity, static_cast<int32_t>(key_numel),
+                                   uniqueSrcIndices.data_ptr<int32_t>());
 
     auto valid_count = at::nonzero(count > 0).numel();
     unique_key = unique_key.narrow(0, 0, valid_count);
+    uniqueSrcIndices = uniqueSrcIndices.narrow(0, 0, valid_count);
     count = count.narrow(0, 0, valid_count);
 
-    return std::make_tuple(unique_key, restore_index, count);
+    return std::make_tuple(unique_key, restore_index, count, uniqueSrcIndices);
+}
+
+std::tuple<at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const at::Tensor& keys)
+{
+    auto result = unique_op_impl(keys);
+    return std::make_tuple(std::get<0>(result), std::get<1>(result), std::get<2>(result));
 }
 
 at::Tensor get_table_range_npu(const at::Tensor& offsets, const at::Tensor& featureOffsets)
@@ -188,8 +334,8 @@ void get_new_length_and_offsets_npu(const at::Tensor& dUniqueOffsets, const at::
         newOffsets.data_ptr(), newLengths.data_ptr(), tableNum, newLengthsSize, localBatchSize, isInt32);
 }
 
-std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_npu(const at::Tensor& keys,
-                                                                                   const at::Tensor& segmentRange)
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op(
+    const at::Tensor& keys, const at::Tensor& segmentRange)
 {
     TORCH_CHECK(keys.dtype() == torch::kInt64, "segmented_unique_op_npu only supports int64 dtype for keys");
     int64_t keysNum = keys.size(0);
@@ -200,6 +346,8 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_n
 
     int tableNum = segmentRange.size(0) - 1;
     std::vector<at::Tensor> tmpUniqueIndices(tableNum);
+    std::vector<at::Tensor> uniquePosVec(tableNum);
+    std::vector<at::Tensor> uniqueCntVec(tableNum);
     for (int i = 0; i < tableNum; ++i) {
         tmpUniqueIndices[i] = at::empty_like(keys);
     }
@@ -221,11 +369,13 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_n
         } else {
             at::Tensor tmpIndices = keys.slice(0, indicesBegin, indicesEnd).contiguous();
             at::Tensor tmpInverseIdx = inverseIdx.slice(0, indicesBegin, indicesEnd);
-            auto [tmpUnique, tmpRestoreIndex, tmpCount] = unique_op_npu(tmpIndices);
+            auto [tmpUnique, tmpRestoreIndex, tmpCount, tmpPos] = unique_op_impl(tmpIndices);
             tmpInverseIdx.copy_(tmpRestoreIndex);
 
             int64_t tmpUniqueNum = tmpUnique.size(0);
             tmpUniqueIndices[i].narrow(0, 0, tmpUniqueNum).copy_(tmpUnique);
+            uniquePosVec[i] = tmpPos;
+            uniqueCntVec[i] = tmpCount;
             dUniqueNums.slice(0, i, i + 1).fill_(tmpUniqueNum);
             hUniqueIndicesTableRange[i + 1] = hUniqueIndicesTableRange[i] + tmpUniqueNum;
         }
@@ -237,6 +387,8 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_n
     // 合并所有分段的唯一 keys
     int64_t numUniqueTotal = hUniqueIndicesTableRange[tableNum].item<int64_t>();
     at::Tensor uniqueKeys = at::empty(numUniqueTotal, keys.options());
+    at::Tensor uniqueSrcIndices = at::empty(numUniqueTotal, keys.options().dtype(torch::kInt32));
+    at::Tensor uniqueCnts = at::empty(numUniqueTotal, keys.options().dtype(torch::kLong));
     int64_t uniqueEmbsOffset = 0;
 
     for (int i = 0; i < tableNum; ++i) {
@@ -245,134 +397,167 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_n
         if (tmpUniqueNum != 0) {
             uniqueKeys.slice(0, uniqueEmbsOffset, uniqueEmbsOffset + tmpUniqueNum)
                 .copy_(tmpUniqueIndices[i].slice(0, 0, tmpUniqueNum));
+            uniqueSrcIndices.slice(0, uniqueEmbsOffset, uniqueEmbsOffset + tmpUniqueNum)
+                .copy_(uniquePosVec[i].slice(0, 0, tmpUniqueNum));
+            uniqueCnts.slice(0, uniqueEmbsOffset, uniqueEmbsOffset + tmpUniqueNum)
+                .copy_(uniqueCntVec[i].slice(0, 0, tmpUniqueNum));
             uniqueEmbsOffset += tmpUniqueNum;
         }
     }
 
-    return std::make_tuple(uniqueKeys, inverseIdx, dUniqueIndicesTableRange, hUniqueIndicesTableRange);
+    return std::make_tuple(uniqueKeys, inverseIdx, dUniqueIndicesTableRange, hUniqueIndicesTableRange, uniqueCnts,
+                           uniqueSrcIndices);
 }
 
-void find_pointers(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
-                   const size_t n, const at::Tensor keys, at::Tensor values,
-                   at::Tensor founds,
-                   const std::optional<uint64_t> score = std::nullopt) {
-  if (n == 0) {
-    return;
-  }
-  auto stream = c10_npu::getCurrentNPUStream().stream(true);
-  auto values_data_ptr = reinterpret_cast<void**>(values.data_ptr<int64_t>());
-  auto found_tensor_data_ptr = founds.data_ptr<bool>();
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_npu(const at::Tensor& keys,
+                                                                                   const at::Tensor& segmentRange)
+{
+    auto result = segmented_unique_op(keys, segmentRange);
+    return std::make_tuple(std::get<0>(result), std::get<1>(result), std::get<2>(result), std::get<3>(result));
+}
 
-  // update score.
-  if (score.has_value()) {
-    void* score_ptr = nullptr;
-    if (table->get_evict_strategy() == EvictStrategy::kCustomized ||
-        table->get_evict_strategy() == EvictStrategy::kLfu) {
-      auto&& option =
-          at::TensorOptions().dtype(at::kUInt64).device(keys.device());
-      // broadcast scores
-      at::Tensor bc_scores = at::empty({static_cast<int64_t>(n)}, option);
-      bc_scores.fill_(score.value());
-      score_ptr = bc_scores.data_ptr();
+at::Tensor segment_reduce_grad_op(const at::Tensor& grads, const at::Tensor& srcSegs,
+                                  const at::Tensor& uniqueSrcIndices, const at::Tensor& uniqueCnts,
+                                  const at::Tensor& uniqueSegs)
+{
+    int num = uniqueSrcIndices.size(0);
+    int dim = grads.size(1);
+    at::Tensor uniqueGrads = at::empty({num, dim}, grads.options());
+    int maxCore = AclSingleton::GetInstance().GetMaxCores();
+    int segNum = uniqueSegs.size(0) - 1;
+    auto stream = c10_npu::getCurrentNPUStream().stream(true);
+
+    for (int i = 0; i < segNum; ++i) {
+        int beg = uniqueSegs[i].item().toInt();
+        int end = uniqueSegs[i + 1].item().toInt();
+        int len = end - beg;
+        int begTbl = srcSegs[i].item().toInt();
+        int endTbl = srcSegs[i + 1].item().toInt();
+
+        if (len == 0) {
+            continue;
+        }
+
+        int elemPerThd = MAX_THREADS_PER_BLOCK;
+        int blkNum = (len * dim + elemPerThd - 1) / elemPerThd;
+        int coreNum = (blkNum < maxCore) ? blkNum : maxCore;
+        int baseBlk = blkNum / coreNum;
+        int remainBlk = blkNum % coreNum;
+        at::Tensor segGrads = grads.slice(0, begTbl, endTbl).contiguous();
+        at::Tensor segUniqueIds = uniqueSrcIndices.slice(0, beg, end).contiguous();
+        at::Tensor segUniqueCnts = uniqueCnts.slice(0, beg, end).contiguous();
+        at::Tensor segUniqueGrads = uniqueGrads.slice(0, beg, end).contiguous();
+
+        ACLRT_LAUNCH_KERNEL(reduce_grad_op)(coreNum, stream, segGrads.data_ptr(), segUniqueIds.data_ptr(),
+                                            segUniqueCnts.data_ptr(), len, dim, baseBlk, remainBlk,
+                                            segUniqueGrads.data_ptr());
+
+        if (!uniqueGrads.is_contiguous()) {
+            // 如何内存不连续，contiguous会分配新内存
+            uniqueGrads.slice(0, beg, end).copy_(segUniqueGrads);
+        }
     }
-    table->find_pointers(n, keys.data_ptr(), values_data_ptr,
-                         found_tensor_data_ptr, score_ptr, stream);
-  } else {
-    std::shared_ptr<const dyn_emb::DynamicVariableBase> const_table = table;
-    const_table->find_pointers(n, keys.data_ptr(), values_data_ptr,
-                               found_tensor_data_ptr, nullptr, stream);
-  }
+
+    return uniqueGrads;
 }
 
-void find_pointers_with_scores(
-    std::shared_ptr<dyn_emb::DynamicVariableBase> table, const size_t n,
-    const at::Tensor keys, at::Tensor values, at::Tensor founds,
-    const std::optional<at::Tensor>& scores = std::nullopt) {
-  if (n == 0) {
-    return;
-  }
-  auto stream = c10_npu::getCurrentNPUStream().stream(true);
-  auto values_data_ptr = reinterpret_cast<void**>(values.data_ptr<int64_t>());
-  auto found_tensor_data_ptr = founds.data_ptr<bool>();
+std::tuple<at::Tensor, at::Tensor> reduce_grads(const at::Tensor& srcKeys, const at::Tensor& srcGrads,
+                                                const at::Tensor& srcSegs)
+{
+    TORCH_CHECK(srcKeys.dtype() == torch::kInt64, "reduce_grads only supports int64 dtype for keys");
 
-  // update score.
-  if (scores.has_value()) {
-    if (table->get_evict_strategy() == EvictStrategy::kCustomized ||
-        table->get_evict_strategy() == EvictStrategy::kLfu) {
-      table->find_pointers(n, keys.data_ptr(), values_data_ptr,
-                           found_tensor_data_ptr, scores.value().data_ptr(),
-                           stream);
+    auto result = segmented_unique_op(srcKeys, srcSegs);
+    at::Tensor uniqueKeys = std::get<0>(result);
+    at::Tensor uniqueSrcIndices = std::get<5>(result);
+    at::Tensor uniqueCnts = std::get<4>(result);
+    at::Tensor uniqueSegs = std::get<3>(result);
+
+    at::Tensor uniqueGrads = segment_reduce_grad_op(srcGrads, srcSegs, uniqueSrcIndices, uniqueCnts, uniqueSegs);
+
+    return std::make_tuple(uniqueKeys, uniqueGrads);
+}
+
+void find_pointers(std::shared_ptr<dyn_emb::DynamicVariableBase> table, const size_t n, const at::Tensor keys,
+                   at::Tensor values, at::Tensor founds, const std::optional<uint64_t> score = std::nullopt)
+{
+    if (n == 0) {
+        return;
+    }
+    auto stream = c10_npu::getCurrentNPUStream().stream(true);
+    auto values_data_ptr = reinterpret_cast<void**>(values.data_ptr<int64_t>());
+    auto found_tensor_data_ptr = founds.data_ptr<bool>();
+
+    // update score.
+    if (score.has_value()) {
+        void* score_ptr = nullptr;
+        if (table->get_evict_strategy() == EvictStrategy::kCustomized ||
+            table->get_evict_strategy() == EvictStrategy::kLfu) {
+            auto&& option = at::TensorOptions().dtype(at::kUInt64).device(keys.device());
+            // broadcast scores
+            at::Tensor bc_scores = at::empty({static_cast<int64_t>(n)}, option);
+            bc_scores.fill_(score.value());
+            score_ptr = bc_scores.data_ptr();
+        }
+        table->find_pointers(n, keys.data_ptr(), values_data_ptr, found_tensor_data_ptr, score_ptr, stream);
     } else {
-      table->find_pointers(n, keys.data_ptr(), values_data_ptr,
-                           found_tensor_data_ptr, nullptr, stream);
+        std::shared_ptr<const dyn_emb::DynamicVariableBase> const_table = table;
+        const_table->find_pointers(n, keys.data_ptr(), values_data_ptr, found_tensor_data_ptr, nullptr, stream);
     }
-  } else {
-    std::shared_ptr<const dyn_emb::DynamicVariableBase> const_table = table;
-    const_table->find_pointers(n, keys.data_ptr(), values_data_ptr,
-                               found_tensor_data_ptr, nullptr, stream);
-  }
 }
 
+void find_pointers_with_scores(std::shared_ptr<dyn_emb::DynamicVariableBase> table, const size_t n,
+                               const at::Tensor keys, at::Tensor values, at::Tensor founds,
+                               const std::optional<at::Tensor>& scores = std::nullopt)
+{
+    if (n == 0) {
+        return;
+    }
+    auto stream = c10_npu::getCurrentNPUStream().stream(true);
+    auto values_data_ptr = reinterpret_cast<void**>(values.data_ptr<int64_t>());
+    auto found_tensor_data_ptr = founds.data_ptr<bool>();
 
-void insert_or_assign(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
-                      const size_t n, const at::Tensor keys,
-                      const at::Tensor values,
-                      const c10::optional<at::Tensor>& score = c10::nullopt,
-                      bool unique_key = true,
-                      bool ignore_evict_strategy = false) {
-
-  auto stream = c10_npu::getCurrentNPUStream().stream(true);
-  if (score.has_value()) {
-    at::Tensor score_ = score.value();
-    table->insert_or_assign(n, keys.data_ptr(), values.data_ptr(),
-                            score_.data_ptr(), stream, unique_key,
-                            ignore_evict_strategy);
-  } else {
-    table->insert_or_assign(n, keys.data_ptr(), values.data_ptr(), nullptr,
-                            stream, unique_key, ignore_evict_strategy);
-  }
-}
-
-void export_batch(std::shared_ptr<dyn_emb::DynamicVariableBase> table,
-                  const size_t n, const size_t offset,
-                  const at::Tensor d_counter, const at::Tensor keys,
-                  const at::Tensor values,
-                  const c10::optional<at::Tensor>& score = c10::nullopt) {
-  auto stream = c10_npu::getCurrentNPUStream().stream(true);
-  if (score.has_value()) {
-    at::Tensor score_ = score.value();
-    table->export_batch(n, offset, d_counter.data_ptr<size_t>(),
-                        keys.data_ptr(), values.data_ptr(), score_.data_ptr(),
-                        stream);
-  } else {
-    table->export_batch(n, offset, d_counter.data_ptr<size_t>(),
-                        keys.data_ptr(), values.data_ptr(), nullptr, stream);
-  }
+    // update score.
+    if (scores.has_value()) {
+        if (table->get_evict_strategy() == EvictStrategy::kCustomized ||
+            table->get_evict_strategy() == EvictStrategy::kLfu) {
+            table->find_pointers(n, keys.data_ptr(), values_data_ptr, found_tensor_data_ptr, scores.value().data_ptr(),
+                                 stream);
+        } else {
+            table->find_pointers(n, keys.data_ptr(), values_data_ptr, found_tensor_data_ptr, nullptr, stream);
+        }
+    } else {
+        std::shared_ptr<const dyn_emb::DynamicVariableBase> const_table = table;
+        const_table->find_pointers(n, keys.data_ptr(), values_data_ptr, found_tensor_data_ptr, nullptr, stream);
+    }
 }
 
 class DeviceTimestamp {
 public:
-    DeviceTimestamp() {
+    DeviceTimestamp()
+    {
         // 申请内存, d-device
         aclrtMalloc((void**)&d_timestamp, sizeof(int64_t), ACL_MEM_MALLOC_HUGE_FIRST);
     }
 
-    ~DeviceTimestamp() {
+    ~DeviceTimestamp()
+    {
         aclrtFree(d_timestamp);
     }
 
-    int64_t get(const aclrtStream &stream) {
+    int64_t get(const aclrtStream& stream)
+    {
         // 调用算子，参数顺序：（blockDim, acl_stream, d_timestamp）
         ACLRT_LAUNCH_KERNEL(device_timestamp)(1, stream, d_timestamp);
         // 将调用结果从设备内存复制到主机内存
-        aclrtMemcpyAsync(&h_timestamp, sizeof(int64_t), d_timestamp, sizeof(int64_t), ACL_MEMCPY_DEVICE_TO_HOST, stream);
+        aclrtMemcpyAsync(&h_timestamp, sizeof(int64_t), d_timestamp, sizeof(int64_t), ACL_MEMCPY_DEVICE_TO_HOST,
+                         stream);
         // 等待流中的所有操作完成
         aclrtSynchronizeStream(stream);
         return h_timestamp;
     }
 
 private:
-    int64_t *d_timestamp{nullptr};
+    int64_t* d_timestamp{nullptr};
     int64_t h_timestamp{0};
 };
 
@@ -437,7 +622,24 @@ void bind_dyn_emb_op(py::module& m)
              "Get evict strategy of Dynamic Emb Table.")
         .def("get_max_capacity", &dyn_emb::DynamicVariableBase::get_max_capacity,
              "Get max capacity of Dynamic Emb Table.")
-        .def("get_initializer_args", &dyn_emb::DynamicVariableBase::get_initializer_args, "Get initializer arguments.");
+        .def("get_initializer_args", &dyn_emb::DynamicVariableBase::get_initializer_args, "Get initializer arguments.")
+        .def("optstate_dim", &dyn_emb::DynamicVariableBase::optstate_dim, "Get dim of all optimizer states.")
+        .def("get_emb_cols", &dyn_emb::DynamicVariableBase::get_emb_cols, "Get the number of columns in the table.")
+        .def("load", &dyn_emb::DynamicVariableBase::load, "Insert or assign a key-value pair in the table",
+             py::arg("n"), py::arg("keys"), py::arg("values"), py::arg("score") = c10::nullopt,
+             py::arg("unique_key") = true, py::arg("ignore_evict_strategy") = false)
+        .def("update", &dyn_emb::DynamicVariableBase::update, "Insert or assign a key-value pair in the table",
+             py::arg("n"), py::arg("keys"), py::arg("values"), py::arg("score") = c10::nullopt,
+             py::arg("unique_key") = true, py::arg("ignore_evict_strategy") = false)
+        .def("export_batch", &dyn_emb::DynamicVariableBase::export_batch, "export key value from table", py::arg("n"),
+             py::arg("offset"), py::arg("d_counter"), py::arg("keys"), py::arg("values"),
+             py::arg("score") = c10::nullopt)
+        .def("export_batch_matched", &dyn_emb::DynamicVariableBase::export_batch_matched,
+             "Export KV-pairs within [offset, offset + n) whose score > threshold", py::arg("threshold"), py::arg("n"),
+             py::arg("offset"), py::arg("num_matched"), py::arg("keys"), py::arg("values"))
+        .def("count_matched", &dyn_emb::DynamicVariableBase::count_matched,
+             "Count the KV-pairs whose score > threshold in the whole table.", py::arg("threshold"),
+             py::arg("num_matched"));
 
     py::enum_<dyn_emb::DataType>(m, "DynamicEmbDataType")
         .value("Float32", dyn_emb::DataType::Float32)
@@ -478,6 +680,11 @@ void bind_dyn_emb_op(py::module& m)
     m.def("segmented_unique_op", &segmented_unique_op_npu,
           "NPU-accelerated segmented unique operation for int64 tensor", py::arg("keys"), py::arg("segmentRange"));
 
+    m.def("block_bucketsize_sparse_features", &block_bucketsize_sparse_features_npu,
+          "NPU-accelerated bucketize operation for sparse features", py::arg("lengths"), py::arg("indices"),
+          py::arg("bucketizePos"), py::arg("sequence"), py::arg("distTypePerFeature"), py::arg("blockSizes"),
+          py::arg("mySize"), py::arg("weights") = c10::nullopt);
+
     m.def("get_new_length_and_offsets_op", &get_new_length_and_offsets_npu,
           "NPU-accelerated calculation of new offsets and lengths", py::arg("d_unique_offsets"),
           py::arg("d_table_offsets_in_feature"), py::arg("new_offsets"), py::arg("new_lengths"),
@@ -486,27 +693,23 @@ void bind_dyn_emb_op(py::module& m)
     m.def("gather_embedding", &gather_embedding, "gather_embedding", py::arg("inputs"), py::arg("indices"));
 
     m.def("find_pointers", &find_pointers,
-        "Find a key-value pair in the table , and return every "
-        "value's ptr",
-        py::arg("table"), py::arg("n"), py::arg("keys"), py::arg("values"),
-        py::arg("founds"), py::arg("score") = py::none());
+          "Find a key-value pair in the table , and return every "
+          "value's ptr",
+          py::arg("table"), py::arg("n"), py::arg("keys"), py::arg("values"), py::arg("founds"),
+          py::arg("score") = py::none());
 
     m.def("find_pointers_with_scores", &find_pointers_with_scores,
-        "Find a key-value pair in the table , and return every "
-        "value's ptr",
-        py::arg("table"), py::arg("n"), py::arg("keys"), py::arg("values"),
-        py::arg("founds"), py::arg("scores") = py::none());
+          "Find a key-value pair in the table , and return every "
+          "value's ptr",
+          py::arg("table"), py::arg("n"), py::arg("keys"), py::arg("values"), py::arg("founds"),
+          py::arg("scores") = py::none());
 
-    m.def("insert_or_assign", &insert_or_assign,
-        "Insert or assign a key-value pair in the table", py::arg("table"),
-        py::arg("n"), py::arg("keys"), py::arg("values"),
-        py::arg("score") = c10::nullopt, py::arg("unique_key") = true,
-        py::arg("ignore_evict_strategy") = false);
-
-    m.def("export_batch", &export_batch, "export key value from table",
-        py::arg("table"), py::arg("n"), py::arg("offset"), py::arg("d_counter"),
-        py::arg("keys"), py::arg("values"), py::arg("score") = c10::nullopt);
+    m.def("export_batch", &export_batch, "export key value from table", py::arg("table"), py::arg("n"),
+          py::arg("offset"), py::arg("d_counter"), py::arg("keys"), py::arg("values"), py::arg("score") = c10::nullopt);
 
     m.def("device_timestamp", &device_timestamp, "device_timestamp");
+
+    m.def("load_from_pointer", &load_from_pointer, "load_from_pointer", py::arg("pointers"), py::arg("dst"));
+    m.def("reduce_grads", &reduce_grads, "reduce grads", py::arg("keys"), py::arg("grads"), py::arg("segments"));
 }
 }  // namespace dyn_emb

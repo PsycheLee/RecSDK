@@ -38,6 +38,7 @@
 #include "aclrtlaunch_tlp_lookup_ptr_kernel_with_filter.h"
 #include "aclrtlaunch_host_nano_kernel.h"
 #include "aclrtlaunch_clear_kernel.h"
+#include "aclrtlaunch_dump_kernel.h"
 #include "aclrtlaunch_rehash_kernel.h"
 #include "aclnnop/aclnn_reduce_sum.h"
 #include "types.h"
@@ -982,6 +983,8 @@ class HashTable : public HashTableBase<K, V, S> {
       NPU_CHECK(aclrtGetDevice(&(options_.device_id)));
     }
 
+    HKV_CHECK((options_.max_bucket_size >= 16 ),
+              "Bucket size should be greater than or equal to 16");
     HKV_CHECK(ispow2(static_cast<uint32_t>(options_.max_bucket_size)),
               "Bucket size should be the pow of 2");
     HKV_CHECK(ispow2(static_cast<uint32_t>(options_.num_of_buckets_per_alloc)),
@@ -1098,7 +1101,7 @@ class HashTable : public HashTableBase<K, V, S> {
       block_dim_, stream, table_->buckets, table_->buckets_size,
       table_->buckets_num, options_.max_bucket_size, options_.dim,
       const_cast<key_type*>(keys), const_cast<value_type*>(values),
-      const_cast<score_type*>(scores), n, global_epoch_);
+      const_cast<score_type*>(scores), n, global_epoch_, evict_strategy_);
 
     NpuCheckError();
   }
@@ -1367,7 +1370,7 @@ class HashTable : public HashTableBase<K, V, S> {
     ACLRT_LAUNCH_KERNEL(find_or_insert_ptr_kernel)
     (block_dim_, stream, table_->buckets, table_->buckets_size,
      table_->buckets_num, options_.max_bucket_size, options_.dim, (void*)keys,
-     values, scores, locked_key_ptrs, n, founds, global_epoch_);
+     values, scores, locked_key_ptrs, n, founds, global_epoch_, evict_strategy);
 
     NpuCheckError();
   }
@@ -1681,12 +1684,11 @@ class HashTable : public HashTableBase<K, V, S> {
     }
     */
     check_evict_strategy(scores);
-    // 最小桶容量为16，先与NV保持一致，后续digist支持后再修改
-    constexpr uint32_t MinBucketCapacityFilter = 16; 
+    constexpr uint32_t MinBucketCapacityFilter = sizeof(VecD_Load) / sizeof(D);
     if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
       ACLRT_LAUNCH_KERNEL(tlp_lookup_ptr_kernel_with_filter)
       (block_dim_, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
-        options_.dim, (void*)keys, values, scores, founds, n, true, global_epoch_);
+        options_.dim, (void*)keys, values, scores, founds, n, true, global_epoch_, evict_strategy);
     } else {
       throw std::runtime_error(
           "Not support update score when keys are not unique or bucket "
@@ -1835,7 +1837,15 @@ class HashTable : public HashTableBase<K, V, S> {
                     value_type* values,            // (n, DIM)
                     score_type* scores = nullptr,  // (n)
                     aclrtStream stream = 0) const {
-    std::cout << "[Unsupport export_batch yet]\n";
+    NPU_CHECK(aclrtMemset(d_counter, sizeof(size_type), 0, sizeof(size_type)));
+    if (offset >= table_->capacity) {
+      return;
+    }
+    n = std::min(table_->capacity - offset, n);
+
+    ACLRT_LAUNCH_KERNEL(dump_kernel)(block_dim_, stream, d_table_,
+                                     table_->buckets, keys, values, scores,
+                                     offset, n, d_counter);
     NpuCheckError();
   }
 
@@ -1844,8 +1854,15 @@ class HashTable : public HashTableBase<K, V, S> {
                          value_type* values,            // (n, DIM)
                          score_type* scores = nullptr,  // (n)
                          aclrtStream stream = 0) const {
+    auto dev_ws{dev_mem_pool_->get_workspace<1>(sizeof(size_type), stream)};
+    auto d_counter{dev_ws.get<size_type*>(0)};
+
+    NPU_CHECK(aclrtMemset(d_counter, sizeof(size_type), 0, sizeof(size_type)));
+    export_batch(n, offset, d_counter, keys, values, scores, stream);
+
     size_type counter = 0;
-    std::cout << "[Unsupport export_batch yet]\n";
+    NPU_CHECK(aclrtMemcpy(&counter, sizeof(size_type), d_counter,
+                          sizeof(size_type), ACL_MEMCPY_DEVICE_TO_HOST));
     return counter;
   }
 

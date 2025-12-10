@@ -21,6 +21,7 @@
 #include "kernel_operator.h"
 #include "../../../include/types.h"
 #include "../../../include/utils.h"
+#include "../../../include/score_functor.h"
 
 #define LAUNCH_BOUND(N) __attribute__((cce_launch_bounds(N)))
 
@@ -54,10 +55,7 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
   if (values_addr_gm == nullptr) {
     return;
   }
-  // 当前仅支持lru模式
-  if (Strategy != npu::hkv::EvictStrategyInternal::kLru) {
-    return;
-  }
+  using ScoreFunctor = ScoreFunctor<K, V, S, Strategy>;
 
   __gm__ Bucket<K, V, S>* __restrict__ buckets =
       reinterpret_cast<__gm__ Bucket<K, V, S>*>(buckets_addr_gm);
@@ -66,6 +64,8 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
   __gm__ const K* __restrict__ keys =
       reinterpret_cast<__gm__ const K*>(keys_addr_gm);
   __gm__ V* __restrict__ values = reinterpret_cast<__gm__ V*>(values_addr_gm);
+  __gm__ S* __restrict__ scores = reinterpret_cast<__gm__ S*>(scores_gm);
+  S score{static_cast<S>(EMPTY_SCORE)};
 
   for (uint64_t kv_idx = block_index * blockDim.x + threadIdx.x; kv_idx < n; kv_idx += thread_all) {
     // 1. 每个线程处理一个key
@@ -73,6 +73,7 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
     if (IS_RESERVED_KEY<K>(key)) {
       return;
     }
+    score = ScoreFunctor::desired_when_missed(scores, kv_idx, global_epoch, cur_score);
 
     // 2. 计算key的hash值 && 定位key
     const K hashed_key = Murmur3HashDevice(key);
@@ -99,8 +100,8 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
         // 抢占成功
         if (try_key == current_key) {
           target_pos = current_pos;
-          // 当前仅支持lru模式
-          bucket_scores[target_pos] = cur_score;
+          ScoreFunctor::update_with_digest(bucket_keys, target_pos, scores,
+            kv_idx, score, bucket_max_size, get_digest<K>(key), false);
           break;
         }
         // 3.2 找到空位
@@ -109,8 +110,8 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
         // 抢占成功
         if (try_key == EMPTY_KEY) {
           target_pos = current_pos;
-          // 当前仅支持lru模式
-          bucket_scores[target_pos] = cur_score;
+          ScoreFunctor::update_with_digest(bucket_keys, target_pos, scores,
+            kv_idx, score, bucket_max_size, get_digest<K>(key), true);
           atomicAdd(bucket_size, 1);
           break;
         }
@@ -131,7 +132,7 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
         }
       }
       // 4.2 分数不足，无法准入
-      if (cur_score > min_score) {
+      if (score > min_score) {
         auto current_key_ptr = bucket_keys + min_pos;
         auto current_key = *current_key_ptr;
         if (current_key != LOCKED_KEY) {
@@ -139,9 +140,9 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
           // 抢占成功
           if (try_key == current_key) {
             if (min_score >= bucket_scores[min_pos]) {
-              // 当前仅支持lru模式
               target_pos = min_pos;
-              bucket_scores[target_pos] = cur_score;
+              ScoreFunctor::update_with_digest(bucket_keys, target_pos, scores,
+                kv_idx, score, bucket_max_size, get_digest<K>(key), true);
             } else {
               (void)Simt::AtomicExch(current_key_ptr, current_key);
             }
