@@ -1099,7 +1099,7 @@ class HashTable : public HashTableBase<K, V, S> {
       block_dim_, stream, table_->buckets, table_->buckets_size,
       table_->buckets_num, options_.max_bucket_size, options_.dim,
       const_cast<key_type*>(keys), const_cast<value_type*>(values),
-      const_cast<score_type*>(scores), n, global_epoch_);
+      const_cast<score_type*>(scores), n, global_epoch_, evict_strategy_);
 
     NpuCheckError();
   }
@@ -1368,7 +1368,7 @@ class HashTable : public HashTableBase<K, V, S> {
     ACLRT_LAUNCH_KERNEL(find_or_insert_ptr_kernel)
     (block_dim_, stream, table_->buckets, table_->buckets_size,
      table_->buckets_num, options_.max_bucket_size, options_.dim, (void*)keys,
-     values, scores, locked_key_ptrs, n, founds, global_epoch_);
+     values, scores, locked_key_ptrs, n, founds, global_epoch_, evict_strategy);
 
     NpuCheckError();
   }
@@ -1687,7 +1687,7 @@ class HashTable : public HashTableBase<K, V, S> {
     if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
       ACLRT_LAUNCH_KERNEL(tlp_lookup_ptr_kernel_with_filter)
       (block_dim_, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
-        options_.dim, (void*)keys, values, scores, founds, n, true, global_epoch_);
+        options_.dim, (void*)keys, values, scores, founds, n, true, global_epoch_, evict_strategy);
     } else {
       throw std::runtime_error(
           "Not support update score when keys are not unique or bucket "

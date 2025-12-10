@@ -22,6 +22,7 @@
 #include "./v35/find_or_insert_ptr_kernel.h"
 #include <cstdint>
 #include "kernel_operator.h"
+#include "../../include/evict_strategy_dispatcher.h"
 
 using namespace npu::hkv;
 
@@ -29,18 +30,20 @@ extern "C" __global__ __aicore__ void find_or_insert_ptr_kernel(
     GM_ADDR buckets, GM_ADDR buckets_size, uint64_t buckets_num,
     uint32_t bucket_capacity, uint32_t dim, GM_ADDR keys, GM_ADDR value_ptrs,
     GM_ADDR scores, GM_ADDR key_ptrs, uint64_t n, GM_ADDR founds,
-    uint64_t global_epoch) {
+    uint64_t global_epoch, int32_t evict_strategy) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
-  const int Strategy = npu::hkv::EvictStrategyInternal::kLru;
   const uint64_t thread_all = THREAD_NUM * GetBlockNum();
-  uint64_t cur_score = (Strategy == npu::hkv::EvictStrategyInternal::kLru)
+  uint64_t cur_score = (evict_strategy == npu::hkv::EvictStrategyInternal::kLru ||
+                        evict_strategy == npu::hkv::EvictStrategyInternal::kEpochLru)
                            ? static_cast<uint64_t>(GetSystemCycle())
                            : 0;
 
-  Simt::VF_CALL<
-      find_or_insert_ptr_kernel_vf<uint64_t, float, uint64_t, Strategy>>(
-      Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, buckets, buckets_size,
-      buckets_num, bucket_capacity, dim, keys, value_ptrs, scores, key_ptrs, n,
-      founds, global_epoch, cur_score, GetBlockIdx(), thread_all);
+  DISPATCH_EVICT_STRATEGY(evict_strategy,
+    (Simt::VF_CALL<
+        find_or_insert_ptr_kernel_vf<uint64_t, float, uint64_t, STRATEGY>>(
+        Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, buckets, buckets_size,
+        buckets_num, bucket_capacity, dim, keys, value_ptrs, scores, key_ptrs, n,
+        founds, global_epoch, cur_score, GetBlockIdx(), thread_all))
+  );
 }
