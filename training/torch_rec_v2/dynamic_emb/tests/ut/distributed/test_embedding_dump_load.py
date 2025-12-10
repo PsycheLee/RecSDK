@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -149,9 +150,9 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
                 )
         
         return TestModel(
-            table_options = self.table_options,
-            feature_table_map = self.feature_table_map,
-            test_table_name = self.test_table_name
+            table_options=self.table_options,
+            feature_table_map=self.feature_table_map,
+            test_table_name=self.test_table_name
         )
 
 
