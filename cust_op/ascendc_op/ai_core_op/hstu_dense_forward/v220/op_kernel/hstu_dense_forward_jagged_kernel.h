@@ -225,12 +225,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
         this->vecIn.FreeTensor(syncBuf);
     }
 }
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::TailPostProcess()
-{
-    this->FreeQkUbTensor();
-    this->scm.template FreeTensor<qType>(this->scmQKTensor);
-}
+
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeAllBlock()
 {
@@ -350,7 +345,6 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     this->scm.FreeTensor(this->scmQKTensor);
 
     if (taskId == 0) {
-        TailPostProcess();
         return;
     }
 

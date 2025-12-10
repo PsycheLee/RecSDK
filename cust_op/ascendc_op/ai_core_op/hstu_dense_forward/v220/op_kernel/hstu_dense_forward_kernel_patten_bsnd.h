@@ -242,7 +242,7 @@ public:
         
         pipe->InitBuffer(vecIn, 1, 8 * sizeof(int32_t));
 
-        pipe->InitBuffer(scm, 1, BLOCK_N * BLOCK_M * sizeof(AType));
+        pipe->InitBuffer(scm, 1, BLOCK_N * BLOCK_M * sizeof(qType));
 
         if constexpr (!isQkUseUb) {
             // Init pipe total 32K * 5 = 160K
@@ -824,7 +824,6 @@ public:
 
     LocalTensor<qType> qkUbA;
     LocalTensor<qType> qkUbB;
-    LocalTensor<qType> scmQKTensor;
     LocalTensor<qType> scmQKTensor;
 
     // Matmul
