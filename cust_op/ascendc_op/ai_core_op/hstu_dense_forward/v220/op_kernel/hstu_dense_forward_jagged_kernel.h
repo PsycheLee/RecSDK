@@ -160,7 +160,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeQkMatmul(
     uint32_t taskId)
-{   
+{
     this->DoQkMatmulImpl(computeTaskInfo[taskId].iOffset, computeTaskInfo[taskId].kOffset, taskId,
                         computeTaskInfo[taskId].computeASeqLen, computeTaskInfo[taskId].computeBSeqLen, this->headDim);
 }
@@ -186,12 +186,14 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     uint32_t transtaskId)
 {
     uint32_t transtaskIdModed = transtaskId % TRANS_PIPE_NUM;
-    if(transTaskInfo[transtaskIdModed].isEndToTail) {
-        this->template DoTransSvImpl<false>(transtaskId, transTaskInfo[transtaskIdModed].oOffset, transTaskInfo[transtaskIdModed].computeASeqLen);
+    if (transTaskInfo[transtaskIdModed].isEndToTail) {
+        this->template DoTransSvImpl<false>(transtaskId, transTaskInfo[transtaskIdModed].oOffset,
+            transTaskInfo[transtaskIdModed].computeASeqLen);
     } else {
-        this->template DoTransSvImpl<true>(transtaskId, transTaskInfo[transtaskIdModed].oOffset, transTaskInfo[transtaskIdModed].computeASeqLen);
+        this->template DoTransSvImpl<true>(transtaskId, transTaskInfo[transtaskIdModed].oOffset,
+            transTaskInfo[transtaskIdModed].computeASeqLen);
     }
-    if(transtaskId == 0) {
+    if (transtaskId == 0) {
         NotifypreBlock();
     }
 }
