@@ -189,8 +189,7 @@ public:
             torch::Dispatcher::singleton()
                 .findSchemaOrThrow("fbgemm::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda", "")
                 .typed<decltype(split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda)>();
-                
-        std::cout << "grad_output  xxx" << std::endl;
+
         print_tensor_summary(grad_output, "grad_output");
         print_tensor_summary(momentum1_dev, "momentum1_dev");
         print_tensor_summary(dev_weights, "dev_weights");

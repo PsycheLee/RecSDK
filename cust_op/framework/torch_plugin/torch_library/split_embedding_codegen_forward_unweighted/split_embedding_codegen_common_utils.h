@@ -20,6 +20,11 @@ const int ADAGRAD_OPTIM_NUM = 1;
 const int ROWWISE_ADAGRAD_OPTIM_NUM = 1; // Rowwise Adagrad also requires 1 optimizer parameter (momentum)
 const int ADAM_OPTIM_NUM = 2;
 
+#ifndef ENABLE_TENSOR_SUMMARY_LOG
+#define ENABLE_TENSOR_SUMMARY_LOG 0
+#endif
+
+#if ENABLE_TENSOR_SUMMARY_LOG
 inline void print_tensor_summary(const at::Tensor& tensor, const std::string& name = "tensor") {
     if (!tensor.defined()) {
         std::cout << name << ": undefined" << std::endl;
@@ -105,6 +110,11 @@ inline void print_tensor_summary(const at::Tensor& tensor, const std::string& na
         std::cout << "  Stats: mean=" << mean << ", min=" << min_val << ", max=" << max_val << "\n";
     }
 }
+#else
+inline void print_tensor_summary(const at::Tensor& tensor, const std::string& name = "tensor") {
+    // 空实现，不输出任何内容
+}
+#endif
 
 namespace fbgemm_npu_lookups {
     inline at::Tensor compute_offset_per_key(
