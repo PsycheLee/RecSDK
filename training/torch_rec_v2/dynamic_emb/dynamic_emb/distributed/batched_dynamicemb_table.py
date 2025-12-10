@@ -157,9 +157,9 @@ def get_loading_files(
     name: str,
     rank: int,
     world_size: int,
-) -> Tuple[List[str], List[str], List[str], List[str], int, int]:
+) -> Tuple[List[str], List[str], List[str], List[str]]:
     if not os.path.exists(root_path):
-        raise RuntimeError(f"can't find path to load, path:", root_path)
+        raise RuntimeError(f"can't find path to load, path: {root_path}")
 
     key_files, num_key_files = find_files(root_path, name, "emb_keys")
     value_files, num_value_files = find_files(root_path, name, "emb_values")
