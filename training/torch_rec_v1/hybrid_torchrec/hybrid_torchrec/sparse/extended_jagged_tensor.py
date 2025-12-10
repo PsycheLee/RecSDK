@@ -146,11 +146,11 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
         if extra is not None and not isinstance(extra, torch.Tensor):
             raise TypeError(f"extra must be torch.Tensor or None, but got {type(extra)}")
 
-    def check_list(self, key_list):
+    def _validate_int_list(self, key_list, param_name: str = "stride_per_key"):
         if key_list is not None and not isinstance(key_list, list):
-            raise TypeError(f"stride_per_key must be List[int] or None, but got {type(key_list)}")
+            raise TypeError(f"{param_name} must be List[int] or None, but got {type(key_list)}")
         if key_list is not None and not all(isinstance(item, int) for item in key_list):
-            raise TypeError("All elements in stride_per_key must be integers")
+            raise TypeError(f"All elements in {param_name} must be integers")
 
     def __init__(
         self,
@@ -181,10 +181,10 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
         self._validate_stride(stride)
         self._validate_stride_per_key_per_rank(stride_per_key_per_rank)
         
-        self.check_list(stride_per_key)
-        self.check_list(length_per_key)
-        self.check_list(lengths_offset_per_key)
-        self.check_list(offset_per_key)
+        self._validate_int_list(stride_per_key, "stride_per_key")
+        self._validate_int_list(length_per_key, "length_per_key")
+        self._validate_int_list(lengths_offset_per_key, "lengths_offset_per_key")
+        self._validate_int_list(offset_per_key, "offset_per_key")
         
         self._validate_index_per_key(index_per_key)
         self._validate_jt_dict(jt_dict)
