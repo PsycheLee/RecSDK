@@ -15,7 +15,7 @@ index 0cfa53d0..38155956 100644
  class GeneralSearchUnit(nn.Module):
      """
 diff --git a/benchmark/models/SIM/SIM_train.py b/benchmark/models/SIM/SIM_train.py
-index 9ebf5ad1..2a7610b8 100644
+index 9ebf5ad1..3d62e0e4 100644
 --- a/benchmark/models/SIM/SIM_train.py
 +++ b/benchmark/models/SIM/SIM_train.py
 @@ -3,14 +3,13 @@ import time
@@ -84,7 +84,7 @@ index 9ebf5ad1..2a7610b8 100644
                          # 计算损失
                          loss = criterion(ctr_predictions, targets)
 -                        torch_npu.npu.synchronize()
-+                        torch.npu.synchronize()
++                        torch.cuda.synchronize()
                          prof.step()
                          total_loss += loss.item()
  
@@ -93,7 +93,7 @@ index 9ebf5ad1..2a7610b8 100644
      """主训练函数"""
      # 设置设备
 -    device = torch.device('npu' if torch.npu.is_available() else 'cpu')
-+    device = torch.device('cuda' if torch.npu.is_available() else 'cpu')
++    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
      logger.info(f"使用设备: {device}")
      
      # 生成训练数据
