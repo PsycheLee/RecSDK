@@ -224,11 +224,13 @@ public:
 
         attnOutputGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(attnOutput));
 
+        const uint32_t coreNum = GetBlockNum() * VCORE_NUM_IN_ONE_AIC;
+
         int64_t oneBlockMidElem = blockHeight * blockHeight * COMPUTE_PIPE_NUM;
-        int64_t oneCoreMidElem = GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidElem;
+        int64_t oneCoreMidElem = coreNum * oneBlockMidElem;
 
         int64_t oneBlockMidTransElem = blockHeight * MAX_BLOCK_DIM * TRANS_PIPE_NUM;
-        int64_t oneCoreTransMidElem = GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
+        int64_t oneCoreTransMidElem = coreNum * oneBlockMidTransElem;
         int64_t kvOffset = oneCoreMidElem + oneCoreTransMidElem * 3; // svResultGt midkGt midvGt
 
         attnScoreGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(workspace) + GetBlockIdx() * oneBlockMidElem);
@@ -236,7 +238,7 @@ public:
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
             oneBlockMidTransElem);
         sync_gm.SetGlobalBuffer(
-            reinterpret_cast<__gm__ int32_t*>(workspace) + oneCoreMidElem + GetBlockNum() * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem);
+            reinterpret_cast<__gm__ int32_t*>(workspace) + oneCoreMidElem + coreNum * oneBlockMidTransElem);
         
         pipe->InitBuffer(vecIn, 1, 8 * sizeof(int32_t));
 
@@ -261,10 +263,10 @@ public:
 
         AscendC::SyncAll<true>();
         auto zeroBuff = tmpBuff.template AllocTensor<int32_t>();
-        Duplicate<int32_t>(zeroBuff, 0, coreNum * VCORE_NUM_IN_ONE_AIC * coreNum * VCORE_NUM_IN_ONE_AIC * DATA_ALIGN_BYTES / sizeof(int32_t));
-        DataCopy(sync_gm, zeroBuff, coreNum * VCORE_NUM_IN_ONE_AIC * coreNum * VCORE_NUM_IN_ONE_AIC * DATA_ALIGN_BYTES / sizeof(int32_t));
+        Duplicate<int32_t>(zeroBuff, 0, coreNum * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t));
+        DataCopy(sync_gm, zeroBuff, coreNum * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t));
         AscendC::SyncAll<true>();
-        
+
         tmpBuff.template FreeTensor<int32_t>(zeroBuff);
     }
 
