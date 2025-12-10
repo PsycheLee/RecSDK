@@ -87,7 +87,6 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
     __gm__ K* bucket_keys = bucket->keys_;
     __gm__ V* bucket_values = bucket->vectors;
     __gm__ S* bucket_scores = bucket->scores_;
-    __gm__ D* bucket_digests = bucket->digests_;
 
     // 3. 遍历桶，找key
     size_t target_pos = INVALID_KEY_POS;

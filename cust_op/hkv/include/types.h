@@ -35,21 +35,10 @@ struct KVM {
   S score;
 };
 
-struct uint4_t {
-  uint32_t x;
-  uint32_t y;
-  uint32_t z;
-  uint32_t w;
-};
-
-struct uint2_t {
-  uint32_t x;
-  uint32_t y;
-};
 
 // Storage size.
-using byte16 = uint4_t;
-using byte8 = uint2_t;
+using byte16 = uint4;
+using byte8 = uint2;
 using byte4 = uint32_t;
 using byte2 = uint16_t;
 using byte = uint8_t;

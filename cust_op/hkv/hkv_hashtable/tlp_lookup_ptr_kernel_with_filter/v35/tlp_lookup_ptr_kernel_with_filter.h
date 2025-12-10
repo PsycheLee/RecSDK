@@ -87,9 +87,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kerne
   for (; kv_idx < n; kv_idx += total_thread_num) {
     key = keys[kv_idx];
     occupy_result = OccupyResult::INITIAL;
-    if (update_score) {
-      score = ScoreFunctor::desired_when_missed(scores, kv_idx, global_epoch, system_cycle);
-    }
+    score = ScoreFunctor::desired_when_missed(scores, kv_idx, global_epoch, system_cycle);
     if (!IS_RESERVED_KEY<K>(key)) {
       const K hashed_key = Murmur3HashDevice(key);
       target_digests = digests_from_hashed<K>(hashed_key);
@@ -124,38 +122,27 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kerne
         uint32_t cmp_result = vcmpeq4(probe_digests, target_digests);
         cmp_result &= 0x01010101;
         do {
-          if (cmp_result == 0)
-              break;
+          if (cmp_result == 0) {
+            break;
+          }
           // NPU uses little endian,
           // and the lowest byte in register stores in the lowest address.
           uint32_t index = (AscendC::Simt::Ffs(static_cast<int32_t>(cmp_result)) - 1) >> 3;
           cmp_result &= (cmp_result - 1);
           possible_pos = pos_cur + i * 4 + index;
 
-          if (update_score) {
-            auto current_key_ptr = BUCKET::keys(bucket_keys_ptr, possible_pos);
-            auto try_key = AscendC::Simt::AtomicCas(current_key_ptr, key, LOCKED_KEY);
-            if (try_key == key) {
-              occupy_result = OccupyResult::DUPLICATE;
-              key_pos = possible_pos;
-              ScoreFunctor::update_with_digest(bucket_keys_ptr, key_pos, scores, kv_idx, score,
-                bucket_capacity, get_digest<K>(key), false);
-              *current_key_ptr = key;
-              score = *BUCKET::scores(bucket_keys_ptr, bucket_capacity, key_pos);
-              write_back_lookup_result(occupy_result, value_ptrs, scores, founds, bucket_values_ptr,
-                key_pos, dim, kv_idx, score);
-              return;
-            }
-          } else {
-            auto current_key = bucket_keys_ptr[possible_pos];
-            score = *BUCKET::scores(bucket_keys_ptr, bucket_capacity, possible_pos);
-            if (current_key == key) {
-              key_pos = possible_pos;
-              occupy_result = OccupyResult::DUPLICATE;
-              write_back_lookup_result(occupy_result, value_ptrs, scores, founds, bucket_values_ptr,
-                key_pos, dim, kv_idx, score);
-              return;
-            }
+          auto current_key_ptr = BUCKET::keys(bucket_keys_ptr, possible_pos);
+          auto try_key = AscendC::Simt::AtomicCas(current_key_ptr, key, LOCKED_KEY);
+          if (try_key == key) {
+            occupy_result = OccupyResult::DUPLICATE;
+            key_pos = possible_pos;
+            ScoreFunctor::update_with_digest(bucket_keys_ptr, key_pos, scores, kv_idx, score,
+              bucket_capacity, get_digest<K>(key), false);
+            *current_key_ptr = key;
+            score = *BUCKET::scores(bucket_keys_ptr, bucket_capacity, key_pos);
+            write_back_lookup_result(occupy_result, value_ptrs, scores, founds, bucket_values_ptr,
+              key_pos, dim, kv_idx, score);
+            return;
           }
         } while (true);
         VecD_Comp empty_digests_ = empty_digests<K>();
@@ -168,6 +155,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kerne
           uint32_t index = (AscendC::Simt::Ffs(static_cast<int32_t>(cmp_result)) - 1) >> 3;
           cmp_result &= (cmp_result - 1);
           possible_pos = pos_cur + i * 4 + index;
+          // 如果offset为0，并且possible_pos小于key_pos，则跳过
+          // 因为key_pos是已经找到的key的位置，如果possible_pos小于key_pos，则说明possible_pos已经被处理过了
           if (offset == 0 && possible_pos < key_pos) {
             continue;
           }
