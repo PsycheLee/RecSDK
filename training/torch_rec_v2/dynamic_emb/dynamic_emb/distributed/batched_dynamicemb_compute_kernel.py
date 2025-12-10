@@ -241,7 +241,7 @@ def _get_dynamicemb_options_per_table(
         dynamicemb_options.max_capacity = (
             dynamicemb_options.num_aligned_embedding_per_rank
         )
-        dynamicemb_options.local_mem_for_values += (
+        dynamicemb_options.local_hbm_for_values += (
             (dynamicemb_options.num_aligned_embedding_per_rank - local_row)
             * (
                 local_col

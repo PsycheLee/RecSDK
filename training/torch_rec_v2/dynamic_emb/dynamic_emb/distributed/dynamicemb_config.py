@@ -258,7 +258,7 @@ class _ContextOptions:
                 If init_capacity is set, max_capacity will not be smaller than init_capacity.
         evict_strategy : DynamicEmbEvictStrategy
             Strategy used for evicting entries when the table exceeds its capacity. Default is DynamicEmbEvictStrategy.LRU.
-        local_mem_for_values : int
+        local_hbm_for_values : int
             High-bandwidth memory allocated for local values, in bytes. Default is 0.
         num_aligned_embedding_per_rank: int
                 Number of aligned embedding per rank when the `num_embeddings` does not meet our alignment requirements, default to None.
@@ -291,7 +291,7 @@ class _ContextOptions:
     dim: Optional[int] = None
     max_capacity: Optional[int] = None
     evict_strategy: DynamicEmbEvictStrategy = DynamicEmbEvictStrategy.LRU
-    local_mem_for_values: int = 0  # in bytes
+    local_hbm_for_values: int = 0  # in bytes
     num_aligned_embedding_per_rank: int = None
     device_id: Optional[int] = None
     optimizer_type: OptimizerType = OptimizerType.Null
@@ -390,7 +390,7 @@ def create_dynamicemb_table(table_options: DynamicEmbTableOptions) -> DynamicEmb
         table_options.dim,
         table_options.init_capacity,
         table_options.max_capacity,
-        table_options.local_mem_for_values,
+        table_options.local_hbm_for_values,
         table_options.bucket_capacity,
         table_options.max_load_factor,
         table_options.block_size,

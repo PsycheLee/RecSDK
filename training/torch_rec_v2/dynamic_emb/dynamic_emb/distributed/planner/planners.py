@@ -280,8 +280,8 @@ def _reserve_storage_for_dyn_emb(
 ) -> None:
     world_size = dist.get_world_size()
     for name, constraint in dyn_emb_table_const.items():
-        local_memory_in_bytes_per_rank = math.ceil(constraint.dynamicemb_options.global_hbm_for_values / world_size)
-        constraint.dynamicemb_options.local_mem_for_values = local_memory_in_bytes_per_rank
+        local_hbm_in_bytes_per_rank = math.ceil(constraint.dynamicemb_options.global_hbm_for_values / world_size)
+        constraint.dynamicemb_options.local_hbm_for_values = local_hbm_in_bytes_per_rank
 
 
 def _process_topology(topology):
