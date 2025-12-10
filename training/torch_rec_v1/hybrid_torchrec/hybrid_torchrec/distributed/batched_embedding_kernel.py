@@ -6,7 +6,6 @@
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
 from dataclasses import dataclass
-from mailcap import lookup
 from typing import (
     Dict,
     Iterator,
@@ -301,7 +300,6 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
         self._debug_print_input_stats(indices, offsets, per_sample_weights)
 
         self.check_preprocess(indices, offsets, vbe_metadata)
-
 
         table_grad_accumulate_offsets = self.grad_accum.do_table_offsets(False, offsets)
         table_grad_accumulate_offsets = table_grad_accumulate_offsets.to(DEVICE, dtype=torch.int64)
