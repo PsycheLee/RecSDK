@@ -683,7 +683,7 @@ public:
 
         int64_t copyLenEachLoopAlignHeadDim = transUbBlockElem / vDim * vDim;
         
-        if constexpr (needAtomic ==true) {
+        if constexpr (needAtomic == true) {
             AscendC::SetAtomicNone();
         }
         

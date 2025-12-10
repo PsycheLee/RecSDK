@@ -215,7 +215,8 @@ template <typename qType, typename oType, bool enableBias, bool isQkUseUb, Causa
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::WaitNextBlock(
     uint32_t transtaskId)
 {
-    if (GetBlockIdx() < 47 && transTaskInfo[transtaskId % TRANS_PIPE_NUM].isEndToTail == 0) {
+    if (GetBlockIdx() + 1 < GetBlockNum() * GetTaskRation() &&
+        transTaskInfo[transtaskId % TRANS_PIPE_NUM].isEndToTail == 0) {
         auto syncBuf = this->vecIn.template AllocTensor<int32_t>();
         AscendC::IBWait<false>(this->syncGm, syncBuf, GetBlockIdx() + 1, GetBlockIdx() + 1);
         this->vecIn.FreeTensor(syncBuf);
