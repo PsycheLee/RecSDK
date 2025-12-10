@@ -66,7 +66,7 @@ def check_emb_collection_modules(module: nn.Module, ret_list: List[nn.Module]):
       
     if isinstance(module, BatchedDynamicEmbeddingTablesV2):
         ret_list.append(module)
-        return ret_list
+        return
 
     if isinstance(module, nn.Module):
         if hasattr(module, "_emb_module"):

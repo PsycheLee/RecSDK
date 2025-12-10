@@ -67,7 +67,7 @@ def save_to_json(data: Dict[str, Any], file_path: str) -> None:
         with open(file_path, "w") as json_file:
             json.dump(data, json_file, indent=4)
     except Exception as e:
-        raise RuntimeError(f"Error saving data to JSON file: {e}")
+        raise RuntimeError(f"Error saving data to JSON file: {e}") from e
 
 
 def load_from_json(file_path: str) -> Dict[str, Any]:
@@ -76,7 +76,7 @@ def load_from_json(file_path: str) -> Dict[str, Any]:
             data = json.load(json_file)
         return data
     except Exception as e:
-        raise RuntimeError(f"Error loading data from JSON file: {e}")
+        raise RuntimeError(f"Error loading data from JSON file: {e}") from e
 
 
 def batched_export_keys_values(
