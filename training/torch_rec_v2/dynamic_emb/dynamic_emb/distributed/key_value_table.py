@@ -125,6 +125,7 @@ def batched_export_keys_values(
             )
         offset += batch_size
 
+
 def load_key_values(
     dynamic_table: DynamicEmbTable,
     keys: torch.Tensor,
@@ -499,7 +500,8 @@ class KeyValueTable(
         if opt_type and self.optimizer.get_opt_args().get("opt_type", None) != opt_type:
             include_optim = False
             logging.warning(
-                f"Optimizer type mismatch: {opt_type} != {self.optimizer.get_opt_args().get('opt_type')}. Will not load optimizer states."
+                f"Optimizer type mismatch: {opt_type} != {self.optimizer.get_opt_args().get('opt_type')}. \
+                Will not load optimizer states."
             )
 
         evict_strategy = meta_data.get("evict_strategy", None)
@@ -538,7 +540,8 @@ class KeyValueTable(
 
         if num_keys != num_embeddings:
             raise ValueError(
-                f"The number of keys in {emb_key_path} does not match with number of embeddings in {embedding_file_path}."
+                f"The number of keys in {emb_key_path} \
+                does not match with number of embeddings in {embedding_file_path}."
             )
 
         if fscore:

@@ -105,8 +105,10 @@ class CowClipDefinition:
     weight_norm_coefficient: float = 0.0
     lower_bound: float = 0.0
 
+
 def encode_meta_json_file_path(root_path: str, table_name: str) -> str:
     return os.path.join(root_path, f"{table_name}_opt_args.json")
+
 
 def encode_checkpoint_file_path(
     root_path: str, table_name: str, rank: int, world_size: int, item: str
@@ -119,6 +121,7 @@ def encode_checkpoint_file_path(
     return os.path.join(
         root_path, f"{table_name}_emb_{item}.rank_{rank}.world_size_{world_size}"
     )
+
 
 def find_files(root_path: str, table_name: str, suffix: str) -> Tuple[List[str], int]:
     suffix_to_encode_file_path_func = {
@@ -141,17 +144,20 @@ def find_files(root_path: str, table_name: str, suffix: str) -> Tuple[List[str],
     world_size = int(files[0].split(".")[-1].split("_")[-1])
     if len(files) != world_size:
         raise RuntimeError(
-            f"Checkpoints is corrupted. Found {len(files)} under path {root_path} for table {table_name}, but the number of checkpointed world size is {world_size}."
+            f"Checkpoints is corrupted. Found {len(files)} under path {root_path} for table {table_name}, \
+            but the number of checkpointed world size is {world_size}."
         )
 
     for i in range(world_size):
         expected_file_path = encode_file_path_func(root_path, table_name, i, world_size)
         if expected_file_path not in set(files):
             raise RuntimeError(
-                f"Checkpoints is corrupted. Expected file path {expected_file_path} for table {table_name}, but it is not found."
+                f"Checkpoints is corrupted. Expected file path {expected_file_path} for table {table_name}, \
+                but it is not found."
             )
 
     return files, len(files)
+
 
 def get_loading_files(
     root_path: str,

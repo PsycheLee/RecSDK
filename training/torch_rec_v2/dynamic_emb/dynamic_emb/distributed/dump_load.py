@@ -105,11 +105,17 @@ def DynamicEmbDump(
     allow_overwrite: bool = False,
 ) -> None:
     """
-    Dump the distributed weights and corresponding optimizer states of dynamic embedding tables from the model to the filesystem.
-    The weights of the dynamic embedding table will be stored in each DynamicEmbeddingCollection or DynamicEmbeddingBagCollection folder.
-    The name of the collection is the path of the torch module within the model, with the input module defined as str of model.
+    Dump the distributed weights and corresponding optimizer states of 
+    dynamic embedding tables from the model to the filesystem.
+    
+    The weights of the dynamic embedding table will be stored in each
+    DynamicEmbeddingCollection or DynamicEmbeddingBagCollection folder.
+    
+    The name of the collection is the path of the torch module within the model, 
+    with the input module defined as str of model.
 
-    Each dynamic embedding table will be stored as a key binary file and a value binary file, where the dtype of the key is int64_t,
+    Each dynamic embedding table will be stored as a key binary file 
+    and a value binary file, where the dtype of the key is int64_t,
     and the dtype of the value is float. Each optimizer state is also treated as a dynamic embedding table.
 
     Parameters
@@ -119,7 +125,8 @@ def DynamicEmbDump(
     model : nn.Module
         The model containing dynamic embedding tables.
     table_names : Optional[Dict[str, List[str]]] = None
-        A dictionary specifying which embedding collection and which table to dump. The key is the name of the embedding collection,
+        A dictionary specifying which embedding collection and which table to dump. 
+        The key is the name of the embedding collection,
         and the value is a list of dynamic embedding table names within that collection. Defaults to None.
     optim : Optional[bool] = False
         Whether to dump the optimizer states. Defaults to False.
@@ -164,7 +171,8 @@ def DynamicEmbDump(
     collections_list: List[Tuple[str, str, nn.Module]] = find_sharded_modules(model, "")
     if len(collections_list) == 0:
         warnings.warn(
-            "Input model don't have any ShardedDynamicEmbeddingCollection or ShardedDynamicEmbeddingBagCollection module, \
+            "Input model don't have any ShardedDynamicEmbeddingCollection \
+            or ShardedDynamicEmbeddingBagCollection module, \
             will not dump any embedding tables to filesystem!",
             UserWarning,
         )
@@ -208,9 +216,11 @@ def DynamicEmbLoad(
     pg: dist.ProcessGroup = dist.group.WORLD,
 ):
     """
-    Load the distributed weights and corresponding optimizer states of dynamic embedding tables from the filesystem into the model.
+    Load the distributed weights and corresponding optimizer states of 
+    dynamic embedding tables from the filesystem into the model.
 
-    Each dynamic embedding table will be stored as a key binary file and a value binary file, where the dtype of the key is int64_t,
+    Each dynamic embedding table will be stored as a key binary file 
+    and a value binary file, where the dtype of the key is int64_t,
     and the dtype of the value is float. Each optimizer state is also treated as a dynamic embedding table.
 
     Parameters
@@ -246,7 +256,8 @@ def DynamicEmbLoad(
     collections_list: List[Tuple[str, str, nn.Module]] = find_sharded_modules(model, "")
     if len(collections_list) == 0:
         warnings.warn(
-            "Input model don't have any ShardedDynamicEmbeddingCollection or ShardedDynamicEmbeddingBagCollection module, \
+            "Input model don't have any ShardedDynamicEmbeddingCollection \
+            or ShardedDynamicEmbeddingBagCollection module, \
             can't load any embedding tables from filesystem!",
             UserWarning,
         )
