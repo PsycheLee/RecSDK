@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,12 +17,13 @@
 # limitations under the License.
 # ==============================================================================
 
-import torch
-import torch.distributed as dist
-from torch import nn
 from copy import deepcopy
 from typing import Any, Dict, List, Optional, Tuple, Union, Iterator
 from collections import defaultdict, OrderedDict
+
+import torch
+import torch.distributed as dist
+from torch import nn
 
 from torchrec.distributed.embedding_types import (
     GroupedEmbeddingConfig,
@@ -94,7 +96,10 @@ def get_state_dict(
             local_metadatas = deepcopy(embedding_table.global_metadata.shards_metadata)
 
             world_size = pg.size()
-            assert world_size == len(local_metadatas)
+            if world_size != len(local_metadatas):
+                raise ValueError(
+                    f"world_size not equal to length of local_metadatas."
+                )
             for i, local_metadata in enumerate(local_metadatas):
                 local_metadata.shard_offsets = [i, 0]
                 local_metadata.shard_sizes = [1, 1]
@@ -136,13 +141,13 @@ def get_state_dict(
             )
     return destination
 
+
 def _gen_named_parameters_by_table_fused(
     emb_module: BatchedDynamicEmbeddingTablesV2,
     table_name_to_count: Dict[str, int],
     config: GroupedEmbeddingConfig,
     pg: Optional[dist.ProcessGroup] = None,
 ) -> Iterator[Tuple[str, TableBatchedEmbeddingSlice]]:
-    # TODO: move logic to FBGEMM to avoid accessing fbgemm internals
     for t_idx, _ in enumerate(emb_module._dynamicemb_options):
         table_name = config.embedding_tables[t_idx].name
         if table_name not in table_name_to_count:
@@ -155,6 +160,7 @@ def _gen_named_parameters_by_table_fused(
         )
         weight._in_backward_optimizers = EmptyFusedOptimizer()
         yield (table_name, weight)
+
 
 class DynamicEmbeddingFusedOptimizer(FusedOptimizer):
     def __init__(  # noqa C901
@@ -183,6 +189,7 @@ class DynamicEmbeddingFusedOptimizer(FusedOptimizer):
         self._emb_module[0].set_learning_rate(self.param_groups[0]["lr"])
         return
 
+
 def _clean_grouped_fused_params(fused_params: Dict[str, Any]):
     for f in {
         "customized_compute_kernel",
@@ -209,6 +216,7 @@ def _clean_grouped_fused_params(fused_params: Dict[str, Any]):
         dyn_emb_opt_type = string_to_opt_type(fused_params["optimizer"].value)
         fused_params["optimizer"] = dyn_emb_opt_type
 
+
 def _get_dynamicemb_options_per_table(
     local_row,
     local_col,
@@ -229,12 +237,11 @@ def _get_dynamicemb_options_per_table(
     else:
         dynamicemb_options.optimizer_type = OptimizerType.Null
     dynamicemb_options.dim = local_col
-    # Make capacity aligned and improve the HBM budget.
     if dynamicemb_options.num_aligned_embedding_per_rank is not None:
         dynamicemb_options.max_capacity = (
             dynamicemb_options.num_aligned_embedding_per_rank
         )
-        dynamicemb_options.local_hbm_for_values += (
+        dynamicemb_options.local_mem_for_values += (
             (dynamicemb_options.num_aligned_embedding_per_rank - local_row)
             * (
                 local_col
@@ -343,7 +350,6 @@ class BatchedDynamicEmbedding(BaseBatchedEmbedding[torch.Tensor]):
         By convention, fused parameters are designated as buffers because they no longer
         have gradients available to external optimizers.
         """
-        # TODO can delete this override once SEA is removed
         yield from ()
 
     def named_parameters(

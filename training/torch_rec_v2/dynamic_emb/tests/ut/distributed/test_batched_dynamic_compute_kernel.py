@@ -16,6 +16,7 @@
 # limitations under the License.
 # ==============================================================================
 
+import sys
 import enum
 import unittest
 from unittest.mock import Mock, patch, MagicMock
@@ -27,7 +28,6 @@ from torchrec.modules.embedding_configs import DataType
 from torchrec.distributed.types import ShardTensor, ShardedTensorMetadata, ShardMetadata
 
 mock_dynamicemb = MagicMock()
-import sys
 sys.modules["dynamic_emb"] = mock_dynamicemb
 
 from dynamic_emb.distributed.dynamicemb_config import (
@@ -43,6 +43,7 @@ class MockOptimizerType(enum.Enum):
     Adam = "adam"
     Null = "null"
 
+
 def init_distributed():
     if not dist.is_inittialized():
         dist.init_process_group(
@@ -52,6 +53,7 @@ def init_distributed():
             rank=0
         )
     return dist.group.WORLD
+
 
 class TestBatchedDynamicEmbedding(unittest.TestCase):
     def setUp(self):
