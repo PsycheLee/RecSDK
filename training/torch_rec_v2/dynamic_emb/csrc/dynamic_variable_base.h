@@ -21,7 +21,12 @@
 #include <string>
 #include <memory>
 #include <stdexcept>
+#include <torch/extension.h>
+
+#include "acl/acl.h"
+
 #include "utils.h"
+
 namespace dyn_emb {
 
 struct InitializerArgs {
@@ -83,18 +88,20 @@ public:
                              bool *founds,                     // (n)
                              void *scores = nullptr,           // (n)
                              aclrtStream stream = 0) = 0;
-  virtual void insert_or_assign(const size_t n,
-                              const void *keys,             // (n)
-                              const void *values,           // (n, DIM)
-                              const void *scores = nullptr, // (n)
-                              aclrtStream stream = 0, bool unique_key = true,
-                              bool ignore_evict_strategy = false) = 0;
-  virtual void export_batch(const size_t n, const size_t offset,
-                            size_t *d_counter,      //(1)
-                            void *keys,             // (n)
-                            void *values,           // (n, DIM)
-                            void *scores = nullptr, // (n)
-                            aclrtStream stream = 0) const = 0;
+  virtual int optstate_dim() const = 0;
+  virtual int get_emb_cols() const = 0;
+  virtual void export_batch(const size_t n, const size_t offset, const torch::Tensor d_counter,
+                            const torch::Tensor keys, const torch::Tensor values,
+                            const c10::optional<torch::Tensor>& score = c10::nullopt) const = 0;
+  virtual void export_batch_matched(const uint64_t threshold, const uint64_t n, const uint64_t offset,
+                                    at::Tensor num_matched, at::Tensor keys, at::Tensor values) const = 0;
+  virtual void count_matched(const uint64_t threshold, at::Tensor num_matched) const = 0;
+  virtual void update(const size_t n, const torch::Tensor keys, const torch::Tensor values,
+                      const c10::optional<torch::Tensor>& score = c10::nullopt, bool unique_key = true,
+                      bool ignore_evict_strategy = false) = 0;
+  virtual void load(const size_t n, const torch::Tensor keys, const torch::Tensor values,
+                    const c10::optional<torch::Tensor>& score = c10::nullopt, bool unique_key = true,
+                    bool ignore_evict_strategy = false) = 0;
 };
 
 class VariableFactory {

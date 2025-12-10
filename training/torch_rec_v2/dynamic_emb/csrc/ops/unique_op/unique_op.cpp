@@ -26,7 +26,8 @@
         }                                    \
     } while (0)
 extern "C" __global__ __aicore__ void unique_op(GM_ADDR key, GM_ADDR uniqueKey, GM_ADDR restoreIndex, GM_ADDR count,
-                                                GM_ADDR workspace, int64_t hashTableCapacity, int32_t totalLength)
+                                                GM_ADDR workspace, int64_t hashTableCapacity, int32_t totalLength,
+                                                GM_ADDR uniqueSrcIndices)
 {
     int32_t coreId = AscendC::GetBlockIdx();
     int32_t coreNum = AscendC::GetBlockNum();
@@ -37,6 +38,7 @@ extern "C" __global__ __aicore__ void unique_op(GM_ADDR key, GM_ADDR uniqueKey, 
         using KeyType = int64_t;
         __gm__ const KeyType* keyGm = reinterpret_cast<__gm__ const KeyType*>(key);
         __gm__ KeyType* uniqueKeyGm = reinterpret_cast<__gm__ KeyType*>(uniqueKey);
+        __gm__ int32_t* uniqueSrcIndicesGm = reinterpret_cast<__gm__ int32_t*>(uniqueSrcIndices);
         __gm__ int64_t* restoreIndexGm = reinterpret_cast<__gm__ int64_t*>(restoreIndex);
         __gm__ int64_t* countGm = reinterpret_cast<__gm__ int64_t*>(count);
 
@@ -66,7 +68,7 @@ extern "C" __global__ __aicore__ void unique_op(GM_ADDR key, GM_ADDR uniqueKey, 
         Simt::VF_CALL<DynamicEmbeddingHashUniqueOPSimt::HashUniqueInsertCompute>(
             Simt::Dim3{DynamicEmbeddingHashUniqueOPSimt::MAX_THREADS_PER_BLOCK, 1, 1}, keyGm, uniqueKeyGm,
             restoreIndexGm, countGm, hashTableKeyGm, hashTableCountGm, globalCounterGm, totalLength, hashTableCapacity,
-            emptyKey, coreNum);
+            emptyKey, coreNum, uniqueSrcIndicesGm);
 
         SyncAll();
     });

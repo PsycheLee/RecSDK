@@ -26,6 +26,7 @@
 #include <cstdint>
 #include "../../../include/types.h"
 #include "../../../include/utils.h"
+#include "../../../include/score_functor.h"
 
 namespace npu {
 namespace hkv {
@@ -52,12 +53,14 @@ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kernel_with_filter_vf(
   if (!value_ptrs_gm) {
     return;
   }
+  using ScoreFunctor = ScoreFunctor<K, V, S, Strategy>;
   
   __gm__ Bucket<K, V, S>* __restrict__ buckets = (__gm__ Bucket<K, V, S>*)buckets_gm;
   __gm__ const K* __restrict__ keys = (__gm__ const K*)keys_gm;
   __gm__ V* __gm__* __restrict__ value_ptrs = (__gm__ V * __gm__*)value_ptrs_gm;
   __gm__ S* __restrict__ scores = (__gm__ S *)scores_gm;
   __gm__ bool* __restrict__ founds = (__gm__ bool*)founds_gm;
+  S score{static_cast<S>(EMPTY_SCORE)};
 
   __gm__ K* bucket_keys_ptr = buckets->keys_;
   __gm__ V* bucket_values_ptr = buckets->vectors;
@@ -68,6 +71,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kernel_with_filter_vf(
   for (; kv_idx < n; kv_idx += total_thread_num) {
     K key = keys[kv_idx];
     if (!IS_RESERVED_KEY<K>(key)) {
+      score = ScoreFunctor::desired_when_missed(scores, kv_idx, global_epoch, system_cycle);
       // 计算哈希和桶位置
       const K hashed_key = Murmur3HashDevice(key);
       uint64_t global_idx =
@@ -96,9 +100,11 @@ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kernel_with_filter_vf(
           if (try_key == current_key) {
             target_pos = current_pos;
             found = true;
-            bucket_scores_ptr[target_pos] = system_cycle;
+            // 当前还不支持digest，所以传0
+            ScoreFunctor::update_with_digest(bucket_keys_ptr, target_pos, scores,
+              kv_idx, score, bucket_capacity, 0, false);
             if (scores) {
-              scores[kv_idx] = system_cycle;
+              scores[kv_idx] = bucket_scores_ptr[target_pos];
             }
             *current_key_ptr = key;
             break;

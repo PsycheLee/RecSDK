@@ -2,7 +2,18 @@
   {
     "op": "DeviceTimestamp",
     "language": "cpp",
-    "input_desc": [],
+    "input_desc": [
+      {
+        "name": "dummyInput",
+        "param_type": "required",
+        "format": [
+          "ND"
+        ],
+        "type": [
+          "int64"
+        ]
+      }
+    ],
     "output_desc": [
       {
         "name": "timestamp",
