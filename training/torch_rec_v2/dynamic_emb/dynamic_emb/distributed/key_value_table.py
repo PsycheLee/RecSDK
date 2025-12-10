@@ -424,7 +424,7 @@ class KeyValueTable(
         include_optim: bool,
     ) -> None:
         meta_data, include_optim = self._load_and_validate_meta(
-            meta_json_file_path, opt_file_path, include_optim
+            meta_json_file_path, score_file_path, opt_file_path, include_optim
         )
         device = torch.device(f"npu:{torch_npu.npu.current_device()}")
 
@@ -460,74 +460,34 @@ class KeyValueTable(
         world_size = dist.get_world_size() if dist.is_initialized() else 1
         rank = dist.get_rank() if dist.is_initialized() else 0
 
-        batch_size = DEFAULT_LOAD_BATCH_SIZE
-        for start in range(0, num_keys, batch_size):
-            num_keys_to_read = min(num_keys - start, batch_size)
-            keys_bytes = fkey.read(KEY_TYPE.itemsize * num_keys_to_read)
-
-            embedding_bytes = fembedding.read(
-                EMBEDDING_TYPE.itemsize * dim * num_keys_to_read
-            )
-            embeddings = torch.tensor(
-                np.frombuffer(
-                    embedding_bytes, dtype=torch_dtype_to_np_dtype[EMBEDDING_TYPE]
-                ),
-                dtype=EMBEDDING_TYPE,
-                device=device,
-            ).view(-1, dim)
-
-            opt_states = None
-            if fopt_states:
-                opt_state_bytes = fopt_states.read(
-                    OPT_STATE_TYPE.itemsize * optstate_dim * num_keys_to_read
-                )
-                opt_states = torch.tensor(
-                    np.frombuffer(
-                        opt_state_bytes, dtype=torch_dtype_to_np_dtype[OPT_STATE_TYPE]
-                    ),
-                    dtype=OPT_STATE_TYPE,
-                    device=device,
-                ).view(-1, optstate_dim)
-
-            keys = torch.tensor(
-                np.frombuffer(keys_bytes, dtype=torch_dtype_to_np_dtype[KEY_TYPE]),
-                dtype=KEY_TYPE,
-                device=device,
-            )
-
-            scores = None
+        try:
+            batch_size = DEFAULT_LOAD_BATCH_SIZE
+            for start in range(0, num_keys, batch_size):
+                num_keys_to_read = min(num_keys - start, batch_size)
+                self._process_batch(
+                    fkey, 
+                    fembedding, 
+                    fscore, 
+                    fopt_states, 
+                    num_keys_to_read, 
+                    dim, 
+                    optstate_dim, 
+                    device, 
+                    world_size, 
+                    rank
+                )        
+        finally:
+            fkey.close()
+            fembedding.close()
             if fscore:
-                score_bytes = fscore.read(SCORE_TYPE.itemsize * num_keys_to_read)
-                scores = torch.tensor(
-                    np.frombuffer(
-                        score_bytes, dtype=torch_dtype_to_np_dtype[SCORE_TYPE]
-                    ),
-                    dtype=SCORE_TYPE,
-                    device=device,
-                )
-                if self.table.evict_strategy() == EvictStrategy.KLru:
-                    scores = torch.clamp(self._timestamp - scores, min=0)
-
-            if world_size > 1:
-                masks = keys % world_size == rank
-                keys = keys[masks]
-                embeddings = embeddings[masks, :]
-                if scores is not None:
-                    scores = scores[masks]
-                if opt_states is not None:
-                    opt_states = opt_states[masks, :]
-            load_key_values(self.table, keys, embeddings, scores, opt_states)
-
-        fkey.close()
-        fembedding.close()
-        if fscore:
-            fscore.close()
-        if fopt_states:
-            fopt_states.close()
+                fscore.close()
+            if fopt_states:
+                fopt_states.close()
     
     def _load_and_validate_meta(
         self,
         meta_json_file_path: str,
+        score_file_path: Optional[str],
         opt_file_path: Optional[str],
         include_optim: bool,
     ) -> Tuple[Dict[str, Any], bool]:
@@ -598,6 +558,74 @@ class KeyValueTable(
                     f"The number of keys in {emb_key_path} does not match with number of opt_states in {opt_file_path}."
                 )
         return num_keys
+
+    def _process_batch(
+        self,
+        fkey: IO,
+        fembedding: IO,
+        fscore: Optional[IO],
+        fopt_states: Optional[IO],
+        num_keys_to_read: int,
+        dim: int,
+        optstate_dim: int,
+        device: torch.device,
+        world_size: int,
+        rank: int
+    ) -> None:
+        keys_bytes = fkey.read(KEY_TYPE.itemsize * num_keys_to_read)
+
+        embedding_bytes = fembedding.read(
+            EMBEDDING_TYPE.itemsize * dim * num_keys_to_read
+        )
+        embeddings = torch.tensor(
+            np.frombuffer(
+                embedding_bytes, dtype=torch_dtype_to_np_dtype[EMBEDDING_TYPE]
+            ),
+            dtype=EMBEDDING_TYPE,
+            device=device,
+        ).view(-1, dim)
+
+        opt_states = None
+        if fopt_states:
+            opt_state_bytes = fopt_states.read(
+                OPT_STATE_TYPE.itemsize * optstate_dim * num_keys_to_read
+            )
+            opt_states = torch.tensor(
+                np.frombuffer(
+                    opt_state_bytes, dtype=torch_dtype_to_np_dtype[OPT_STATE_TYPE]
+                ),
+                dtype=OPT_STATE_TYPE,
+                device=device,
+            ).view(-1, optstate_dim)
+
+        keys = torch.tensor(
+            np.frombuffer(keys_bytes, dtype=torch_dtype_to_np_dtype[KEY_TYPE]),
+            dtype=KEY_TYPE,
+            device=device,
+        )
+
+        scores = None
+        if fscore:
+            score_bytes = fscore.read(SCORE_TYPE.itemsize * num_keys_to_read)
+            scores = torch.tensor(
+                np.frombuffer(
+                    score_bytes, dtype=torch_dtype_to_np_dtype[SCORE_TYPE]
+                ),
+                dtype=SCORE_TYPE,
+                device=device,
+            )
+            if self.table.evict_strategy() == EvictStrategy.KLru:
+                scores = torch.clamp(self._timestamp - scores, min=0)
+
+        if world_size > 1:
+            masks = keys % world_size == rank
+            keys = keys[masks]
+            embeddings = embeddings[masks, :]
+            if scores is not None:
+                scores = scores[masks]
+            if opt_states is not None:
+                opt_states = opt_states[masks, :]
+        load_key_values(self.table, keys, embeddings, scores, opt_states)
 
     def embedding_dtype(
         self,
