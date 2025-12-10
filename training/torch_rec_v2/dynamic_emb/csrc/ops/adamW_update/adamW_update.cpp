@@ -14,12 +14,12 @@ See the License for the specific language governing permissions and
 ==============================================================================*/
 #include <type_traits>
 
-#include "adamW_update_kernel.h"
+#include "AdamW_update_kernel.h"
 #include "kernel_operator.h"
 
 constexpr int32_t BLOCK_THREADS = AdamWUpdateSimt::MAX_THREADS_PER_BLOCK;
 
-extern "C" __global__ __aicore__ void adamW_update(GM_ADDR grads, GM_ADDR values, int32_t gradDim, int32_t inLength,
+extern "C" __global__ __aicore__ void AdamW_update(GM_ADDR grads, GM_ADDR values, int32_t gradDim, int32_t inLength,
                                                     float lr, float beta1, float beta2, float eps, float weightDecay,
                                                     int32_t iterNum, int32_t totalBlocks, int32_t blocksPerCore,
                                                     int32_t remainderBlocks, bool isSmall)
