@@ -22,8 +22,8 @@ See the License for the specific language governing permissions and
 #include <unistd.h>
 #include <sys/syscall.h>
 #include "securec.h"
-#include "toolchain/slog.h"
-#include "experiment/metadef/common/util/error_manager/error_manager.h"
+#include "dlog_pub.h"
+#include "base/err_msg.h"
  
 namespace ops {
 namespace utils {
@@ -132,13 +132,13 @@ do {                                                                            
 #define OPS_INNER_ERR_STUB(ERR_CODE_STR, OPS_DESC, FMT, ...)                                                          \
     do {                                                                                                              \
         OPS_LOG_STUB(OP, DLOG_ERROR, OPS_DESC, FMT, ##__VA_ARGS__);                                                   \
-        REPORT_INNER_ERROR(ERR_CODE_STR, FMT, ##__VA_ARGS__);                                                         \
+        REPORT_INNER_ERR_MSG(ERR_CODE_STR, FMT, ##__VA_ARGS__);                                                         \
     } while (0)
 
 #define OPS_CALL_ERR_STUB(ERR_CODE_STR, OPS_DESC, FMT, ...)                                                           \
     do {                                                                                                              \
         OPS_LOG_STUB(OP, DLOG_ERROR, OPS_DESC, FMT, ##__VA_ARGS__);                                                   \
-        REPORT_CALL_ERROR(ERR_CODE_STR, FMT, ##__VA_ARGS__);                                                          \
+        REPORT_INNER_ERR_MSG(ERR_CODE_STR, FMT, ##__VA_ARGS__);                                                          \
     } while (0)
 
 #define OPS_LOG_STUB_D(OPS_DESC, FMT, ...) OPS_LOG_STUB(OP, DLOG_DEBUG, OPS_DESC, FMT, ##__VA_ARGS__)

@@ -87,6 +87,10 @@ sed -i 's:set(ASCEND_COMPUTE_UNIT ascend910b):set(ASCEND_COMPUTE_UNIT ascend910b
 
 cd ..
 
+sed -i '/\${ASCEND_CANN_PACKAGE_PATH}\/include/a\
+\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc\/base
+' ./cmake/*.cmake
+
 bash build.sh
 
 # 获取系统ID

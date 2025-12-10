@@ -78,6 +78,10 @@ if [ -f "op_host/CMakeLists.txt" ]; then
     sed -i "${line2}s/OP_PROTO_LIB/OP_PROTO_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
 fi
 
+sed -i '/\${ASCEND_CANN_PACKAGE_PATH}\/include/a\
+\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc\/base
+' ./cmake/*.cmake
+
 bash build.sh
 
 # 获取系统ID

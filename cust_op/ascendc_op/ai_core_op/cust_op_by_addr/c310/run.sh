@@ -74,6 +74,10 @@ fi
 # vendor_name字段值不能包含customize；包含会导致多算子部署场景CANN的vendors路径下config.ini文件内容截取错误
 sed -i 's:"customize":"cust_op_by_addr":g' CMakePresets.json
 
+sed -i '/\${ASCEND_CANN_PACKAGE_PATH}\/include/a\
+\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc\/base
+' ./cmake/*.cmake
+
 bash build.sh
 
 # 获取系统ID
