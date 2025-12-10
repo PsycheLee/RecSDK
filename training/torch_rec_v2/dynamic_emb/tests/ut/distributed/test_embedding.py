@@ -31,7 +31,7 @@ from torchrec.distributed.embedding_types import (
 )
 mock_dynamicemb = MagicMock()
 import sys
-sys.modules["dynamic_emb"] = mock_dynamicemb
+sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
 from dynamic_emb.distributed.embedding import (
     ShardedDynamicEmbeddingCollection,
 )

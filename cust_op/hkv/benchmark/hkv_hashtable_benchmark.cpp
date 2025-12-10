@@ -367,28 +367,28 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
   }
 
   // step 2
-  // float real_load_factor = table->load_factor(stream);
-  // NPU_CHECK(aclrtSynchronizeStream(stream));
-  // while (target_load_factor - real_load_factor > EPSILON) {
-  //   auto key_num_append = static_cast<int64_t>(
-  //       (target_load_factor - real_load_factor) * init_capacity);
-  //   if (key_num_append <= 0) break;
-  //   key_num_append =
-  //       std::min(static_cast<int64_t>(key_num_per_op), key_num_append);
-  //   create_continuous_keys<K, S>(h_keys, h_scores, key_num_append, start);
-  //   NPU_CHECK(aclrtMemcpy(d_keys, key_num_append * sizeof(K), h_keys,
-  //   key_num_append * sizeof(K),
-  //                         ACL_MEMCPY_HOST_TO_DEVICE));
-  //   NPU_CHECK(aclrtMemcpy(d_scores_real, key_num_append * sizeof(S),
-  //   h_scores, key_num_append * sizeof(S),
-  //                         ACL_MEMCPY_HOST_TO_DEVICE));
-  //   table->insert_or_assign(key_num_append, d_keys, d_vectors, d_scores,
-  //                           stream);
-  //   NPU_CHECK(aclrtSynchronizeStream(stream));
-  //   start += key_num_append;
-  //   real_load_factor = table->load_factor(stream);
-  //   NPU_CHECK(aclrtSynchronizeStream(stream));
-  // }
+  float real_load_factor = table->load_factor(stream);
+  NPU_CHECK(aclrtSynchronizeStream(stream));
+  while (target_load_factor - real_load_factor > EPSILON) {
+    auto key_num_append = static_cast<int64_t>(
+        (target_load_factor - real_load_factor) * init_capacity);
+    if (key_num_append <= 0) break;
+    key_num_append =
+        std::min(static_cast<int64_t>(key_num_per_op), key_num_append);
+    create_continuous_keys<K, S>(h_keys, h_scores, key_num_append, start);
+    NPU_CHECK(aclrtMemcpy(d_keys, key_num_append * sizeof(K), h_keys,
+    key_num_append * sizeof(K),
+                          ACL_MEMCPY_HOST_TO_DEVICE));
+    NPU_CHECK(aclrtMemcpy(d_scores_real, key_num_append * sizeof(S),
+    h_scores, key_num_append * sizeof(S),
+                          ACL_MEMCPY_HOST_TO_DEVICE));
+    table->insert_or_assign(key_num_append, d_keys, d_vectors, d_scores,
+                            stream);
+    NPU_CHECK(aclrtSynchronizeStream(stream));
+    start += key_num_append;
+    real_load_factor = table->load_factor(stream);
+    NPU_CHECK(aclrtSynchronizeStream(stream));
+  }
 
   // For trigger the kernel selection in advance.
   int key_num_per_op_warmup = 1;
@@ -917,8 +917,7 @@ void test_main(std::vector<API_Select>& apis, const size_t dim,
               << " ";
 
     for (auto api : apis) {
-      // clear未支持，先注释
-      // table->clear();
+      table->clear();
       NPU_CHECK(aclrtSynchronizeDevice());
       // There is a sampling of load_factor after several times call to target
       // API. Two consecutive calls can avoid the impact of sampling.
@@ -1001,6 +1000,7 @@ void benchmark_hkv_hashtable(uint32_t block_dim) {
         API_Select::find_or_insert_ptr,
         API_Select::find_and_update,
         API_Select::find_ptr,
+        API_Select::export_batch,
       };
       cout << "### On pure HBM mode: " << endl;
       print_configuration(8, 128 * 1024 * 1024UL, 4);

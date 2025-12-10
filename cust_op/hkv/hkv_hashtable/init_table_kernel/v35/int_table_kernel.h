@@ -74,8 +74,10 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(512) inline void create_atomic_keys_vf(
     const size_t end, const size_t bucket_max_size, uint32_t blockIdx) {
   size_t tid = (blockIdx * blockDim.x) + threadIdx.x;
   if (start + tid < end) {
-    for (size_t i = 0; i < bucket_max_size; i++)
+    for (size_t i = 0; i < bucket_max_size; i++) {
+      buckets[start + tid].digests_[i] = empty_digest<K>();
       buckets[start + tid].keys_[i] = static_cast<K>(EMPTY_KEY);
+    }
   }
 }
 
