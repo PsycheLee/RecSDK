@@ -109,15 +109,8 @@ def test_dynamic_emb_adamW_with_pointer(device, batch_size, embedding_dim, lr, b
     values_copy = values.clone()
     val_pointers = get_dim_pointers_optimized(values)
 
-
-    print(f"grads: {grads}")
-    print(f"values: {values}")
-
     dynamic_emb_adamW_with_pointer(grads, val_pointers, DynamicEmbDataType.Float32, embedding_dim * 2, lr, beta1, beta2, eps, weight_decay, iter_num)
     updated_values = adamW_update_basic_python(grads, values_copy, lr, beta1, beta2, eps, weight_decay, iter_num)
-    
-    print(f"updated_values: {updated_values}")
-    print(f"values: {values}")
 
     diff = torch.abs(values.cpu() - updated_values.cpu())
     max_diff = diff.max().item()
