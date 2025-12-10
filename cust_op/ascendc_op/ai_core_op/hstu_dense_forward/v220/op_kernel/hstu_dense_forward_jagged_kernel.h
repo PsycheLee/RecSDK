@@ -138,9 +138,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 {
     int blockIdx = GetBlockIdx();
     int ret = PreInit(tilingDataPtr);
-    if (ret == -1) {	
-        return; // no task	
-    }	
+    if (ret == -1) {
+        return; // no task
+    }
     ComputeAllBlock();
 }
 
