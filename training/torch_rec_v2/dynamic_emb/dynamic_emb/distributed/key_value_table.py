@@ -62,6 +62,29 @@ OPT_STATE_TYPE = torch.float32
 DEFAULT_LOAD_BATCH_SIZE = 65536
 
 
+@dataclass
+class LoadFilePaths:
+    emb_key_path: str
+    embedding_file_path: str
+    score_file_path: Optional[str]
+    opt_file_path: Optional[str]
+
+
+@dataclass
+class LoadFileHandles:
+    fkey: IO
+    fembedding: IO
+    fscore: Optional[IO]
+    fopt_states: Optional[IO]
+
+
+@dataclass
+class DistConfig:
+    device: torch.device
+    world_size: int
+    rank: int
+
+
 def save_to_json(data: Dict[str, Any], file_path: str) -> None:
     try:
         with open(file_path, "w") as json_file:
@@ -439,21 +462,24 @@ class KeyValueTable(
         if include_optim:
             self.optimizer.set_opt_args(meta_data)
 
-        fkey = open(emb_key_path, "rb")
-        fembedding = open(embedding_file_path, "rb")
+        paths = LoadFilePaths(
+            emb_key_path, embedding_file_path, score_file_path, opt_file_path
+        )
+
+        fkey = open(paths.emb_key_path, "rb")
+        fembedding = open(paths.embedding_file_path, "rb")
         fscore = (
-            open(score_file_path, "rb")
-            if score_file_path and os.path.exists(score_file_path)
+            open(paths.score_file_path, "rb")
+            if paths.score_file_path and os.path.exists(paths.score_file_path)
             else None
         )
-        fopt_states = open(opt_file_path, "rb") if include_optim else None
+        fopt_states = open(paths.opt_file_path, "rb") if include_optim else None
+
+        files = LoadFileHandles(fkey, fembedding, fscore, fopt_states)
         
         try:
             num_keys = self._validate_file(
-                        emb_key_path, 
-                        embedding_file_path, 
-                        score_file_path, 
-                        opt_file_path,
+                        paths,
                         fscore, 
                         fopt_states, 
                         dim, 
@@ -463,20 +489,17 @@ class KeyValueTable(
             world_size = dist.get_world_size() if dist.is_initialized() else 1
             rank = dist.get_rank() if dist.is_initialized() else 0
 
+            dist_config = DistConfig(device, world_size, rank)
+
             batch_size = DEFAULT_LOAD_BATCH_SIZE
             for start in range(0, num_keys, batch_size):
                 num_keys_to_read = min(num_keys - start, batch_size)
                 self._process_batch(
-                    fkey, 
-                    fembedding, 
-                    fscore, 
-                    fopt_states, 
+                    files,
                     num_keys_to_read, 
                     dim, 
                     optstate_dim, 
-                    device, 
-                    world_size, 
-                    rank
+                    dist_config
                 )        
         finally:
             fkey.close()
@@ -524,61 +547,55 @@ class KeyValueTable(
 
     def _validate_file(
         self,
-        emb_key_path: str,
-        embedding_file_path: str,
-        score_file_path: Optional[str],
-        opt_file_path: Optional[str],
+        paths: LoadFilePaths,
         fscore: Optional[IO],
         fopt_states: Optional[IO],
         dim: int,
         optstate_dim: int,
     ) -> int:
-        num_keys = os.path.getsize(emb_key_path) // KEY_TYPE.itemsize
+        num_keys = os.path.getsize(paths.emb_key_path) // KEY_TYPE.itemsize
         num_embeddings = (
-            os.path.getsize(embedding_file_path) // EMBEDDING_TYPE.itemsize // dim
+            os.path.getsize(paths.embedding_file_path) // EMBEDDING_TYPE.itemsize // dim
         )
 
         if num_keys != num_embeddings:
             raise ValueError(
-                f"The number of keys in {emb_key_path} \
-                does not match with number of embeddings in {embedding_file_path}."
+                f"The number of keys in {paths.emb_key_path} \
+                does not match with number of embeddings in {paths.embedding_file_path}."
             )
 
         if fscore:
-            num_scores = os.path.getsize(score_file_path) // SCORE_TYPE.itemsize
+            num_scores = os.path.getsize(paths.score_file_path) // SCORE_TYPE.itemsize
             if num_keys != num_scores:
                 raise ValueError(
-                    f"The number of keys in {emb_key_path} does not match with number of scores in {score_file_path}."
+                    f"The number of keys in {paths.emb_key_path} does not match with number of scores in \
+                    {paths.score_file_path}."
                 )
 
         if fopt_states:
             num_opt_states = (
-                os.path.getsize(opt_file_path)
+                os.path.getsize(paths.opt_file_path)
                 // OPT_STATE_TYPE.itemsize
                 // optstate_dim
             )
             if num_keys != num_opt_states:
                 raise ValueError(
-                    f"The number of keys in {emb_key_path} does not match with number of opt_states in {opt_file_path}."
+                    f"The number of keys in {paths.emb_key_path} does not match with number of opt_states in \
+                    {paths.opt_file_path}."
                 )
         return num_keys
 
     def _process_batch(
         self,
-        fkey: IO,
-        fembedding: IO,
-        fscore: Optional[IO],
-        fopt_states: Optional[IO],
+        files: LoadFileHandles,
         num_keys_to_read: int,
         dim: int,
         optstate_dim: int,
-        device: torch.device,
-        world_size: int,
-        rank: int
+        dist_config: DistConfig
     ) -> None:
-        keys_bytes = fkey.read(KEY_TYPE.itemsize * num_keys_to_read)
+        keys_bytes = files.fkey.read(KEY_TYPE.itemsize * num_keys_to_read)
 
-        embedding_bytes = fembedding.read(
+        embedding_bytes = files.fembedding.read(
             EMBEDDING_TYPE.itemsize * dim * num_keys_to_read
         )
         embeddings = torch.tensor(
@@ -586,12 +603,12 @@ class KeyValueTable(
                 embedding_bytes, dtype=torch_dtype_to_np_dtype[EMBEDDING_TYPE]
             ),
             dtype=EMBEDDING_TYPE,
-            device=device,
+            device=dist_config.device,
         ).view(-1, dim)
 
         opt_states = None
-        if fopt_states:
-            opt_state_bytes = fopt_states.read(
+        if files.fopt_states:
+            opt_state_bytes = files.fopt_states.read(
                 OPT_STATE_TYPE.itemsize * optstate_dim * num_keys_to_read
             )
             opt_states = torch.tensor(
@@ -599,30 +616,30 @@ class KeyValueTable(
                     opt_state_bytes, dtype=torch_dtype_to_np_dtype[OPT_STATE_TYPE]
                 ),
                 dtype=OPT_STATE_TYPE,
-                device=device,
+                device=dist_config.device,
             ).view(-1, optstate_dim)
 
         keys = torch.tensor(
             np.frombuffer(keys_bytes, dtype=torch_dtype_to_np_dtype[KEY_TYPE]),
             dtype=KEY_TYPE,
-            device=device,
+            device=dist_config.device,
         )
 
         scores = None
         if fscore:
-            score_bytes = fscore.read(SCORE_TYPE.itemsize * num_keys_to_read)
+            score_bytes = files.fscore.read(SCORE_TYPE.itemsize * num_keys_to_read)
             scores = torch.tensor(
                 np.frombuffer(
                     score_bytes, dtype=torch_dtype_to_np_dtype[SCORE_TYPE]
                 ),
                 dtype=SCORE_TYPE,
-                device=device,
+                device=dist_config.device,
             )
             if self.table.evict_strategy() == EvictStrategy.KLru:
                 scores = torch.clamp(self._timestamp - scores, min=0)
 
-        if world_size > 1:
-            masks = keys % world_size == rank
+        if dist_config.world_size > 1:
+            masks = keys % dist_config.world_size == dist_config.rank
             keys = keys[masks]
             embeddings = embeddings[masks, :]
             if scores is not None:
