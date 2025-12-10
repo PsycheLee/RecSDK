@@ -55,7 +55,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtSmall
     }
 
     int32_t elementsThisBlockRemaining = elementsThisBlock - threadIdx * MAX_ELEMENTS_PER_THREAD;
-    int32_t elementsForThread = (elementsThisBlockRemaining > MAX_ELEMENTS_PER_THREAD) ? MAX_ELEMENTS_PER_THREAD : elementsThisBlockRemaining;
+    int32_t elementsForThread =
+        (elementsThisBlockRemaining > MAX_ELEMENTS_PER_THREAD) ? MAX_ELEMENTS_PER_THREAD : elementsThisBlockRemaining;
 
     // 2. 实际计算
 #pragma unroll
@@ -105,7 +106,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtSmall
 }
 
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtLargeDataCompute(
-    __gm__ float* grads, __gm__ float* __gm__* valuesPtr, int32_t gradDim, int32_t inLength, float lr, 
+    __gm__ float* grads, __gm__ float* __gm__* valuesPtr, int32_t gradDim, int32_t inLength, float lr,
     float beta1, float beta2, float eps, float weightDecay, int32_t iterNum, int32_t totalBlocks,
     int32_t blockStartIdx, int32_t curBlocksCount)
 {
@@ -127,7 +128,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtLarge
         }
 
         int32_t elementsRemaining = inLength - blockBase;
-        int32_t elementsThisBlock = (elementsRemaining < blockElementCapacity) ? elementsRemaining : blockElementCapacity;
+        int32_t elementsThisBlock =
+            (elementsRemaining < blockElementCapacity) ? elementsRemaining : blockElementCapacity;
         if (elementsThisBlock <= 0) {
             continue;
         }
@@ -137,11 +139,12 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtLarge
             break;
         }
 
-        int32_t elementsThisThreadRemaining = elementsThisBlock - threadIdx * MAX_ELEMENTS_PER_THREAD;
-        int32_t elementsForThread = (elementsThisThreadRemaining > MAX_ELEMENTS_PER_THREAD) ? MAX_ELEMENTS_PER_THREAD : elementsThisThreadRemaining;
+        int32_t elementsThisBlockRemaining = elementsThisBlock - threadIdx * MAX_ELEMENTS_PER_THREAD;
+        int32_t elementsForThread = elementsThisBlockRemaining > MAX_ELEMENTS_PER_THREAD ?
+                                    MAX_ELEMENTS_PER_THREAD : elementsThisBlockRemaining;
 
         // 2. 实际计算
-        #pragma unroll
+#pragma unroll
         for (int32_t i = 0; i < MAX_ELEMENTS_PER_THREAD; i++) {
             if (i >= elementsForThread) {
                 break;
