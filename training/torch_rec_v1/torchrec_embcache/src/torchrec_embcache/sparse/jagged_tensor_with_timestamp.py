@@ -22,6 +22,7 @@ from hybrid_torchrec.sparse.extended_jagged_tensor import (
 def _validate_timestamps_shape(timestamps: Optional[torch.Tensor], values: torch.Tensor) -> None:
     """验证timestamps与values的形状一致性"""
     _validate_tensor_param(timestamps, "timestamps")
+    _validate_tensor_param(values, "values")
     if timestamps is not None:
         if timestamps.shape != values.shape:
             raise ValueError(f"timestamps shape {timestamps.shape} must match values shape {values.shape}")
