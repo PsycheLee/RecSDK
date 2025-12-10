@@ -242,6 +242,8 @@ public:
         
         pipe->InitBuffer(vecIn, 1, 8 * sizeof(int32_t));
 
+        pipe->InitBuffer(scm, 1, BLOCK_N * BLOCK_M * sizeof(AType));
+
         if constexpr (!isQkUseUb) {
             // Init pipe total 32K * 5 = 160K
             transUbBlockElem = vectorScoreUbBlockElem;
@@ -590,6 +592,7 @@ public:
         tmpBuff.FreeTensor(tmpLt);
     }
 
+    template<bool isFirst>
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k)
     {
@@ -805,6 +808,8 @@ public:
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInA;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInB;
     TQue<TPosition::VECIN, 1> vecIn;
+    TSCM<TPosition::GM, 1> scm;
+    
 
     // Gt
     GlobalTensor<qType> qGt;
@@ -820,13 +825,14 @@ public:
     LocalTensor<qType> qkUbA;
     LocalTensor<qType> qkUbB;
     LocalTensor<qType> scmQKTensor;
+    LocalTensor<qType> scmQKTensor;
 
     // Matmul
     using QK_MM_A_T = matmul::MatmulType<TPosition::TSCM, CubeFormat::NZ, qType, false>;
     using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
     using QK_MM_C_T = matmul::MatmulType<qkMMCPos, CubeFormat::ND, qType, false>;
     using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
-    using QK_MM_CB_T = matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType>, CopyQKB1<qType>>;
+    using QK_MM_CB_T = matmul::MatmulCallBackFunc<nullptr, nullptr, CopyQKB1<qType>>;
 
     static constexpr auto staticQkTilingCfg = GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(
         qkMMConfig, MATMUL_L1_SIZE);

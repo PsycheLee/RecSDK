@@ -267,7 +267,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     uint32_t taskId)
 {
     int isAtomic = 1;
-    if (this->computeTaskInfo[taskId].needClear) {
+    if (this->computeTaskInfo[taskId].isFirstSeqBlk) {
         isAtomic = 0;
     }
 
@@ -371,7 +371,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
             }
 
             this->computeTaskInfo[nextTaskId] = this->computeTaskInfo[currentTaskId];
-            this->computeTaskInfo[nextTaskId].needClear = 0;
+            this->computeTaskInfo[nextTaskId].isFirstSeqBlk = 0;
             this->maskTaskInfo[nextTaskId] = this->maskTaskInfo[currentTaskId];
             taskId++;
         }
@@ -407,14 +407,8 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
 
         this->ComputeSvMatmul(currentTaskId);
         this->WaitSvMatmul();
-<<<<<<< HEAD
-
-        this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
-        this->scm.template FreeTensor<qType>(this->scmQKTensor);
-=======
         this->WaitNextBlock(transtaskId - 1);
         this->TransResult(transtaskId - 1);
->>>>>>> stream-k-new
         return;
     }
 
@@ -427,13 +421,8 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
 
         this->ComputeSvMatmul(currentTaskId);
         this->WaitSvMatmul();
-<<<<<<< HEAD
-        this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
-        this->scm.template FreeTensor<qType>(this->scmQKTensor);
-=======
         this->WaitNextBlock(transtaskId - 1);
         this->TransResult(transtaskId - 1);
->>>>>>> stream-k-new
         return;
     }
 
@@ -446,15 +435,9 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     this->ComputeSvMatmul(currentTaskId);
     this->WaitSvMatmul();
 
-<<<<<<< HEAD
-    this->TransResult((transtaskId - 2) % TRANS_PIPE_NUM);
-    this->TransResult((transtaskId - 1) % TRANS_PIPE_NUM);
-    this->scm.template FreeTensor<qType>(this->scmQKTensor);
-=======
     this->TransResult(transtaskId - 2);
     this->WaitNextBlock(transtaskId - 1);
     this->TransResult(transtaskId - 1);
->>>>>>> stream-k-new
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
@@ -522,7 +505,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
             this->computeTaskInfo[taskId].headId * this->headDimV;
         this->computeTaskInfo[taskId].computeASeqLen = computeASeqLen;
     }
-    this->computeTaskInfo[taskId].needClear = 1;
+    this->computeTaskInfo[taskId].isFirstSeqBlk = 1;
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
