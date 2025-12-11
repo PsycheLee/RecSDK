@@ -83,14 +83,14 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kerne
     }
 
     // One more loop to handle empty keys.
-    for (int offset = 0; offset < bucket_capacity + STRIDE && !done; offset += STRIDE) {
+    for (uint32_t offset = 0; offset < bucket_capacity + STRIDE && !done; offset += STRIDE) {
       uint32_t pos_cur = align_to<STRIDE>(key_pos);
       pos_cur = (pos_cur + offset) & (bucket_capacity - 1);
 
       __gm__ D* digests_ptr = BUCKET::digests(bucket_keys_ptr, bucket_capacity, pos_cur);
       __gm__ VecD_Load* digests_vec = reinterpret_cast<__gm__ VecD_Load*>(digests_ptr);
       VecD_Comp digests_arr[4] = {(*digests_vec).x, (*digests_vec).y, (*digests_vec).z, (*digests_vec).w};
-      for (int i = 0; i < 4 && !done; i++) {
+      for (uint32_t i = 0; i < 4 && !done; i++) {
         VecD_Comp probe_digests = digests_arr[i];
         uint32_t possible_pos = 0;
         // Perform a vectorized comparison by byte,

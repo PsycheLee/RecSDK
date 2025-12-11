@@ -59,7 +59,7 @@
  
    // 辅助函数：分配设备内存
    template <typename T>
-   T* allocDeviceMem(size_t count) {
+   T* alloc_device_mem(size_t count) {
      T* ptr = nullptr;
      EXPECT_EQ(aclrtMalloc(reinterpret_cast<void**>(&ptr),
                            count * sizeof(T), ACL_MEM_MALLOC_HUGE_FIRST),
@@ -69,7 +69,7 @@
  
    // 辅助函数：释放设备内存
    template <typename T>
-   void freeDeviceMem(T* ptr) {
+   void free_device_mem(T* ptr) {
      if (ptr != nullptr) {
        EXPECT_EQ(aclrtFree(ptr), ACL_ERROR_NONE);
      }
@@ -77,7 +77,7 @@
  
    // 辅助函数：主机到设备拷贝
    template <typename T>
-   void copyToDevice(T* dst, const T* src, size_t count) {
+   void copy_to_device(T* dst, const T* src, size_t count) {
      EXPECT_EQ(aclrtMemcpy(dst, count * sizeof(T), src, count * sizeof(T),
                            ACL_MEMCPY_HOST_TO_DEVICE),
                ACL_ERROR_NONE);
@@ -85,7 +85,7 @@
  
    // 辅助函数：设备到主机拷贝
    template <typename T>
-   void copyToHost(T* dst, const T* src, size_t count) {
+   void copy_to_host(T* dst, const T* src, size_t count) {
      EXPECT_EQ(aclrtMemcpy(dst, count * sizeof(T), src, count * sizeof(T),
                            ACL_MEMCPY_DEVICE_TO_HOST),
                ACL_ERROR_NONE);
@@ -114,13 +114,13 @@
    vector<V> host_values(key_num * dim, 0);
    create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, host_values.data(), key_num);
  
-   K* device_keys = allocDeviceMem<K>(key_num);
-   V* device_values = allocDeviceMem<V>(key_num * dim);
-   V** device_values_ptr = allocDeviceMem<V*>(key_num);
-   bool* device_found = allocDeviceMem<bool>(key_num);
+   K* device_keys = alloc_device_mem<K>(key_num);
+   V* device_values = alloc_device_mem<V>(key_num * dim);
+   V** device_values_ptr = alloc_device_mem<V*>(key_num);
+   bool* device_found = alloc_device_mem<bool>(key_num);
  
-   copyToDevice(device_keys, host_keys.data(), key_num);
-   copyToDevice(device_values, host_values.data(), key_num * dim);
+   copy_to_device(device_keys, host_keys.data(), key_num);
+   copy_to_device(device_values, host_values.data(), key_num * dim);
  
    table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
@@ -131,9 +131,9 @@
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
    auto host_found = std::unique_ptr<bool[]>(new bool[key_num]());
-   copyToHost(host_found.get(), device_found, key_num);
+   copy_to_host(host_found.get(), device_found, key_num);
    vector<V*> real_values_ptr(key_num, nullptr);
-   copyToHost(real_values_ptr.data(), device_values_ptr, key_num);
+   copy_to_host(real_values_ptr.data(), device_values_ptr, key_num);
  
    size_t found_num = 0;
    for (size_t i = 0; i < key_num; i++) {
@@ -142,7 +142,7 @@
        found_num++;
  
        vector<V> real_values(dim, 0);
-       copyToHost(real_values.data(), real_values_ptr[i], dim);
+       copy_to_host(real_values.data(), real_values_ptr[i], dim);
        vector<V> expect_values(host_values.begin() + i * dim,
                                host_values.begin() + i * dim + dim);
        EXPECT_EQ(expect_values, real_values);
@@ -152,10 +152,10 @@
    }
    EXPECT_EQ(found_num, key_num);
  
-   freeDeviceMem(device_keys);
-   freeDeviceMem(device_values);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_keys);
+   free_device_mem(device_values);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
  // 测试2：空表查找 - 查找不存在的 keys，所有 founds 应为 false
@@ -177,11 +177,11 @@
    vector<K> host_keys(key_num, 0);
    create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, nullptr, key_num);
  
-   K* device_keys = allocDeviceMem<K>(key_num);
-   V** device_values_ptr = allocDeviceMem<V*>(key_num);
-   bool* device_found = allocDeviceMem<bool>(key_num);
+   K* device_keys = alloc_device_mem<K>(key_num);
+   V** device_values_ptr = alloc_device_mem<V*>(key_num);
+   bool* device_found = alloc_device_mem<bool>(key_num);
  
-   copyToDevice(device_keys, host_keys.data(), key_num);
+   copy_to_device(device_keys, host_keys.data(), key_num);
  
    // 在空表上查找
    table.find_and_update(key_num, device_keys, device_values_ptr, device_found,
@@ -190,18 +190,18 @@
  
    auto host_found = std::unique_ptr<bool[]>(new bool[key_num]());
    std::fill_n(host_found.get(), key_num, true);
-   copyToHost(host_found.get(), device_found, key_num);
+   copy_to_host(host_found.get(), device_found, key_num);
    vector<V*> real_values_ptr(key_num, reinterpret_cast<V*>(1));  // 非空初始值
-   copyToHost(real_values_ptr.data(), device_values_ptr, key_num);
+   copy_to_host(real_values_ptr.data(), device_values_ptr, key_num);
  
    for (size_t i = 0; i < key_num; i++) {
      EXPECT_FALSE(host_found[i]) << "Key at index " << i << " should not be found";
      EXPECT_EQ(real_values_ptr[i], nullptr) << "Pointer at index " << i << " should be nullptr";
    }
  
-   freeDeviceMem(device_keys);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_keys);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
  // 测试3：部分存在测试 - 部分 keys 存在，部分不存在
@@ -225,10 +225,10 @@
    vector<V> insert_values(insert_key_num * dim, 0);
    create_continuous_keys<K, S, V, dim>(insert_keys.data(), nullptr, insert_values.data(), insert_key_num, 1);
  
-   K* device_insert_keys = allocDeviceMem<K>(insert_key_num);
-   V* device_insert_values = allocDeviceMem<V>(insert_key_num * dim);
-   copyToDevice(device_insert_keys, insert_keys.data(), insert_key_num);
-   copyToDevice(device_insert_values, insert_values.data(), insert_key_num * dim);
+   K* device_insert_keys = alloc_device_mem<K>(insert_key_num);
+   V* device_insert_values = alloc_device_mem<V>(insert_key_num * dim);
+   copy_to_device(device_insert_keys, insert_keys.data(), insert_key_num);
+   copy_to_device(device_insert_values, insert_values.data(), insert_key_num * dim);
  
    table.insert_or_assign(insert_key_num, device_insert_keys, device_insert_values, nullptr, stream_);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
@@ -238,20 +238,20 @@
    vector<K> query_keys(query_key_num, 0);
    create_continuous_keys<K, S, V, dim>(query_keys.data(), nullptr, nullptr, query_key_num, 1);
  
-   K* device_query_keys = allocDeviceMem<K>(query_key_num);
-   V** device_values_ptr = allocDeviceMem<V*>(query_key_num);
-   bool* device_found = allocDeviceMem<bool>(query_key_num);
+   K* device_query_keys = alloc_device_mem<K>(query_key_num);
+   V** device_values_ptr = alloc_device_mem<V*>(query_key_num);
+   bool* device_found = alloc_device_mem<bool>(query_key_num);
  
-   copyToDevice(device_query_keys, query_keys.data(), query_key_num);
+   copy_to_device(device_query_keys, query_keys.data(), query_key_num);
  
    table.find_and_update(query_key_num, device_query_keys, device_values_ptr, device_found,
                          nullptr, stream_, true);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
    auto host_found = std::unique_ptr<bool[]>(new bool[query_key_num]());
-   copyToHost(host_found.get(), device_found, query_key_num);
+   copy_to_host(host_found.get(), device_found, query_key_num);
    vector<V*> real_values_ptr(query_key_num, nullptr);
-   copyToHost(real_values_ptr.data(), device_values_ptr, query_key_num);
+   copy_to_host(real_values_ptr.data(), device_values_ptr, query_key_num);
  
    size_t found_count = 0;
    size_t not_found_count = 0;
@@ -269,11 +269,11 @@
    EXPECT_EQ(found_count, insert_key_num);
    EXPECT_EQ(not_found_count, query_key_num - insert_key_num);
  
-   freeDeviceMem(device_insert_keys);
-   freeDeviceMem(device_insert_values);
-   freeDeviceMem(device_query_keys);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_insert_keys);
+   free_device_mem(device_insert_values);
+   free_device_mem(device_query_keys);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
  // 测试4：边界情况 - n=0 时不崩溃
@@ -314,13 +314,13 @@
    vector<K> host_keys = {12345};
    vector<V> host_values(dim, 1.5f);
  
-   K* device_keys = allocDeviceMem<K>(key_num);
-   V* device_values = allocDeviceMem<V>(dim);
-   V** device_values_ptr = allocDeviceMem<V*>(key_num);
-   bool* device_found = allocDeviceMem<bool>(key_num);
+   K* device_keys = alloc_device_mem<K>(key_num);
+   V* device_values = alloc_device_mem<V>(dim);
+   V** device_values_ptr = alloc_device_mem<V*>(key_num);
+   bool* device_found = alloc_device_mem<bool>(key_num);
  
-   copyToDevice(device_keys, host_keys.data(), key_num);
-   copyToDevice(device_values, host_values.data(), dim);
+   copy_to_device(device_keys, host_keys.data(), key_num);
+   copy_to_device(device_values, host_values.data(), dim);
  
    table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
@@ -331,23 +331,23 @@
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
    bool host_found = false;
-   copyToHost(&host_found, device_found, 1);
+   copy_to_host(&host_found, device_found, 1);
    EXPECT_TRUE(host_found);
  
    V* real_value_ptr = nullptr;
-   copyToHost(&real_value_ptr, device_values_ptr, 1);
+   copy_to_host(&real_value_ptr, device_values_ptr, 1);
    EXPECT_NE(real_value_ptr, nullptr);
  
    if (real_value_ptr != nullptr) {
      vector<V> real_values(dim, 0);
-     copyToHost(real_values.data(), real_value_ptr, dim);
+     copy_to_host(real_values.data(), real_value_ptr, dim);
      EXPECT_EQ(host_values, real_values);
    }
  
-   freeDeviceMem(device_keys);
-   freeDeviceMem(device_values);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_keys);
+   free_device_mem(device_values);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
  // 测试6：清表后查找 - 插入、清表、查找
@@ -369,13 +369,13 @@
    vector<V> host_values(key_num * dim, 0);
    create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, host_values.data(), key_num);
  
-   K* device_keys = allocDeviceMem<K>(key_num);
-   V* device_values = allocDeviceMem<V>(key_num * dim);
-   V** device_values_ptr = allocDeviceMem<V*>(key_num);
-   bool* device_found = allocDeviceMem<bool>(key_num);
+   K* device_keys = alloc_device_mem<K>(key_num);
+   V* device_values = alloc_device_mem<V>(key_num * dim);
+   V** device_values_ptr = alloc_device_mem<V*>(key_num);
+   bool* device_found = alloc_device_mem<bool>(key_num);
  
-   copyToDevice(device_keys, host_keys.data(), key_num);
-   copyToDevice(device_values, host_values.data(), key_num * dim);
+   copy_to_device(device_keys, host_keys.data(), key_num);
+   copy_to_device(device_values, host_values.data(), key_num * dim);
  
    // 插入数据
    table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
@@ -394,16 +394,16 @@
  
    auto host_found = std::unique_ptr<bool[]>(new bool[key_num]());
    std::fill_n(host_found.get(), key_num, true);
-   copyToHost(host_found.get(), device_found, key_num);
+   copy_to_host(host_found.get(), device_found, key_num);
  
    for (size_t i = 0; i < key_num; i++) {
      EXPECT_FALSE(host_found[i]) << "Key at index " << i << " should not be found after clear";
    }
  
-   freeDeviceMem(device_keys);
-   freeDeviceMem(device_values);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_keys);
+   free_device_mem(device_values);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
  // 测试7：随机 keys 测试
@@ -425,13 +425,13 @@
    vector<V> host_values(key_num * dim, 0);
    create_random_keys<K, S, V>(dim, host_keys.data(), nullptr, host_values.data(), key_num);
  
-   K* device_keys = allocDeviceMem<K>(key_num);
-   V* device_values = allocDeviceMem<V>(key_num * dim);
-   V** device_values_ptr = allocDeviceMem<V*>(key_num);
-   bool* device_found = allocDeviceMem<bool>(key_num);
+   K* device_keys = alloc_device_mem<K>(key_num);
+   V* device_values = alloc_device_mem<V>(key_num * dim);
+   V** device_values_ptr = alloc_device_mem<V*>(key_num);
+   bool* device_found = alloc_device_mem<bool>(key_num);
  
-   copyToDevice(device_keys, host_keys.data(), key_num);
-   copyToDevice(device_values, host_values.data(), key_num * dim);
+   copy_to_device(device_keys, host_keys.data(), key_num);
+   copy_to_device(device_values, host_values.data(), key_num * dim);
  
    table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
@@ -442,9 +442,9 @@
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
    auto host_found = std::unique_ptr<bool[]>(new bool[key_num]());
-   copyToHost(host_found.get(), device_found, key_num);
+   copy_to_host(host_found.get(), device_found, key_num);
    vector<V*> real_values_ptr(key_num, nullptr);
-   copyToHost(real_values_ptr.data(), device_values_ptr, key_num);
+   copy_to_host(real_values_ptr.data(), device_values_ptr, key_num);
  
    size_t found_num = 0;
    for (size_t i = 0; i < key_num; i++) {
@@ -453,7 +453,7 @@
        found_num++;
  
        vector<V> real_values(dim, 0);
-       copyToHost(real_values.data(), real_values_ptr[i], dim);
+       copy_to_host(real_values.data(), real_values_ptr[i], dim);
        vector<V> expect_values(host_values.begin() + i * dim,
                                host_values.begin() + i * dim + dim);
        EXPECT_EQ(expect_values, real_values);
@@ -461,10 +461,10 @@
    }
    EXPECT_EQ(found_num, key_num);
  
-   freeDeviceMem(device_keys);
-   freeDeviceMem(device_values);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_keys);
+   free_device_mem(device_values);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
  // 测试8：大规模数据测试
@@ -486,13 +486,13 @@
    vector<V> host_values(key_num * dim, 0);
    create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, host_values.data(), key_num);
  
-   K* device_keys = allocDeviceMem<K>(key_num);
-   V* device_values = allocDeviceMem<V>(key_num * dim);
-   V** device_values_ptr = allocDeviceMem<V*>(key_num);
-   bool* device_found = allocDeviceMem<bool>(key_num);
+   K* device_keys = alloc_device_mem<K>(key_num);
+   V* device_values = alloc_device_mem<V>(key_num * dim);
+   V** device_values_ptr = alloc_device_mem<V*>(key_num);
+   bool* device_found = alloc_device_mem<bool>(key_num);
  
-   copyToDevice(device_keys, host_keys.data(), key_num);
-   copyToDevice(device_values, host_values.data(), key_num * dim);
+   copy_to_device(device_keys, host_keys.data(), key_num);
+   copy_to_device(device_values, host_values.data(), key_num * dim);
  
    table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
@@ -503,7 +503,7 @@
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
    auto host_found = std::unique_ptr<bool[]>(new bool[key_num]());
-   copyToHost(host_found.get(), device_found, key_num);
+   copy_to_host(host_found.get(), device_found, key_num);
  
    size_t found_num = 0;
    for (size_t i = 0; i < key_num; i++) {
@@ -513,10 +513,10 @@
    }
    EXPECT_EQ(found_num, key_num);
  
-   freeDeviceMem(device_keys);
-   freeDeviceMem(device_values);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_keys);
+   free_device_mem(device_values);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
  // 测试9：不同 dim 测试 - dim=4
@@ -538,13 +538,13 @@
    vector<V> host_values(key_num * dim, 0);
    create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, host_values.data(), key_num);
  
-   K* device_keys = allocDeviceMem<K>(key_num);
-   V* device_values = allocDeviceMem<V>(key_num * dim);
-   V** device_values_ptr = allocDeviceMem<V*>(key_num);
-   bool* device_found = allocDeviceMem<bool>(key_num);
+   K* device_keys = alloc_device_mem<K>(key_num);
+   V* device_values = alloc_device_mem<V>(key_num * dim);
+   V** device_values_ptr = alloc_device_mem<V*>(key_num);
+   bool* device_found = alloc_device_mem<bool>(key_num);
  
-   copyToDevice(device_keys, host_keys.data(), key_num);
-   copyToDevice(device_values, host_values.data(), key_num * dim);
+   copy_to_device(device_keys, host_keys.data(), key_num);
+   copy_to_device(device_values, host_values.data(), key_num * dim);
  
    table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
@@ -555,7 +555,7 @@
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
    auto host_found = std::unique_ptr<bool[]>(new bool[key_num]());
-   copyToHost(host_found.get(), device_found, key_num);
+   copy_to_host(host_found.get(), device_found, key_num);
  
    size_t found_num = 0;
    for (size_t i = 0; i < key_num; i++) {
@@ -563,10 +563,10 @@
    }
    EXPECT_EQ(found_num, key_num);
  
-   freeDeviceMem(device_keys);
-   freeDeviceMem(device_values);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_keys);
+   free_device_mem(device_values);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
  // 测试10：不同 dim 测试 - dim=128
@@ -588,13 +588,13 @@
    vector<V> host_values(key_num * dim, 0);
    create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, host_values.data(), key_num);
  
-   K* device_keys = allocDeviceMem<K>(key_num);
-   V* device_values = allocDeviceMem<V>(key_num * dim);
-   V** device_values_ptr = allocDeviceMem<V*>(key_num);
-   bool* device_found = allocDeviceMem<bool>(key_num);
+   K* device_keys = alloc_device_mem<K>(key_num);
+   V* device_values = alloc_device_mem<V>(key_num * dim);
+   V** device_values_ptr = alloc_device_mem<V*>(key_num);
+   bool* device_found = alloc_device_mem<bool>(key_num);
  
-   copyToDevice(device_keys, host_keys.data(), key_num);
-   copyToDevice(device_values, host_values.data(), key_num * dim);
+   copy_to_device(device_keys, host_keys.data(), key_num);
+   copy_to_device(device_values, host_values.data(), key_num * dim);
  
    table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
@@ -605,9 +605,9 @@
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
    auto host_found = std::unique_ptr<bool[]>(new bool[key_num]());
-   copyToHost(host_found.get(), device_found, key_num);
+   copy_to_host(host_found.get(), device_found, key_num);
    vector<V*> real_values_ptr(key_num, nullptr);
-   copyToHost(real_values_ptr.data(), device_values_ptr, key_num);
+   copy_to_host(real_values_ptr.data(), device_values_ptr, key_num);
  
    size_t found_num = 0;
    for (size_t i = 0; i < key_num; i++) {
@@ -616,7 +616,7 @@
        found_num++;
  
        vector<V> real_values(dim, 0);
-       copyToHost(real_values.data(), real_values_ptr[i], dim);
+       copy_to_host(real_values.data(), real_values_ptr[i], dim);
        vector<V> expect_values(host_values.begin() + i * dim,
                                host_values.begin() + i * dim + dim);
        EXPECT_EQ(expect_values, real_values);
@@ -624,10 +624,10 @@
    }
    EXPECT_EQ(found_num, key_num);
  
-   freeDeviceMem(device_keys);
-   freeDeviceMem(device_values);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_keys);
+   free_device_mem(device_values);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
  // 测试11：通过返回的指针修改值并验证
@@ -649,13 +649,13 @@
    vector<V> host_values(key_num * dim, 1.0f);  // 初始值为 1.0
    create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, nullptr, key_num);
  
-   K* device_keys = allocDeviceMem<K>(key_num);
-   V* device_values = allocDeviceMem<V>(key_num * dim);
-   V** device_values_ptr = allocDeviceMem<V*>(key_num);
-   bool* device_found = allocDeviceMem<bool>(key_num);
+   K* device_keys = alloc_device_mem<K>(key_num);
+   V* device_values = alloc_device_mem<V>(key_num * dim);
+   V** device_values_ptr = alloc_device_mem<V*>(key_num);
+   bool* device_found = alloc_device_mem<bool>(key_num);
  
-   copyToDevice(device_keys, host_keys.data(), key_num);
-   copyToDevice(device_values, host_values.data(), key_num * dim);
+   copy_to_device(device_keys, host_keys.data(), key_num);
+   copy_to_device(device_values, host_values.data(), key_num * dim);
  
    table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
@@ -666,7 +666,7 @@
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
    vector<V*> real_values_ptr(key_num, nullptr);
-   copyToHost(real_values_ptr.data(), device_values_ptr, key_num);
+   copy_to_host(real_values_ptr.data(), device_values_ptr, key_num);
  
    // 通过指针修改第一个 key 的值
    vector<V> new_values(dim, 99.0f);
@@ -682,17 +682,17 @@
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
    V* updated_ptr = nullptr;
-   copyToHost(&updated_ptr, device_values_ptr, 1);
+   copy_to_host(&updated_ptr, device_values_ptr, 1);
    ASSERT_NE(updated_ptr, nullptr);
  
    vector<V> read_values(dim, 0);
-   copyToHost(read_values.data(), updated_ptr, dim);
+   copy_to_host(read_values.data(), updated_ptr, dim);
    EXPECT_EQ(new_values, read_values);
  
-   freeDeviceMem(device_keys);
-   freeDeviceMem(device_values);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_keys);
+   free_device_mem(device_values);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
  // 测试12：多次查找同一批 keys
@@ -715,13 +715,13 @@
    vector<V> host_values(key_num * dim, 0);
    create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, host_values.data(), key_num);
  
-   K* device_keys = allocDeviceMem<K>(key_num);
-   V* device_values = allocDeviceMem<V>(key_num * dim);
-   V** device_values_ptr = allocDeviceMem<V*>(key_num);
-   bool* device_found = allocDeviceMem<bool>(key_num);
+   K* device_keys = alloc_device_mem<K>(key_num);
+   V* device_values = alloc_device_mem<V>(key_num * dim);
+   V** device_values_ptr = alloc_device_mem<V*>(key_num);
+   bool* device_found = alloc_device_mem<bool>(key_num);
  
-   copyToDevice(device_keys, host_keys.data(), key_num);
-   copyToDevice(device_values, host_values.data(), key_num * dim);
+   copy_to_device(device_keys, host_keys.data(), key_num);
+   copy_to_device(device_values, host_values.data(), key_num * dim);
  
    table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
@@ -733,7 +733,7 @@
      ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
      auto host_found = std::unique_ptr<bool[]>(new bool[key_num]());
-     copyToHost(host_found.get(), device_found, key_num);
+     copy_to_host(host_found.get(), device_found, key_num);
  
      size_t found_num = 0;
      for (size_t i = 0; i < key_num; i++) {
@@ -742,10 +742,10 @@
      EXPECT_EQ(found_num, key_num) << "Failed at lookup iteration " << t;
    }
  
-   freeDeviceMem(device_keys);
-   freeDeviceMem(device_values);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_keys);
+   free_device_mem(device_values);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
  // 测试13：插入后更新值，再查找验证
@@ -767,13 +767,13 @@
    vector<V> host_values(key_num * dim, 1.0f);
    create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, nullptr, key_num);
  
-   K* device_keys = allocDeviceMem<K>(key_num);
-   V* device_values = allocDeviceMem<V>(key_num * dim);
-   V** device_values_ptr = allocDeviceMem<V*>(key_num);
-   bool* device_found = allocDeviceMem<bool>(key_num);
+   K* device_keys = alloc_device_mem<K>(key_num);
+   V* device_values = alloc_device_mem<V>(key_num * dim);
+   V** device_values_ptr = alloc_device_mem<V*>(key_num);
+   bool* device_found = alloc_device_mem<bool>(key_num);
  
-   copyToDevice(device_keys, host_keys.data(), key_num);
-   copyToDevice(device_values, host_values.data(), key_num * dim);
+   copy_to_device(device_keys, host_keys.data(), key_num);
+   copy_to_device(device_values, host_values.data(), key_num * dim);
  
    // 第一次插入
    table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
@@ -781,7 +781,7 @@
  
    // 更新值为 2.0
    vector<V> updated_values(key_num * dim, 2.0f);
-   copyToDevice(device_values, updated_values.data(), key_num * dim);
+   copy_to_device(device_values, updated_values.data(), key_num * dim);
    table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
@@ -791,25 +791,25 @@
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
    auto host_found = std::unique_ptr<bool[]>(new bool[key_num]());
-   copyToHost(host_found.get(), device_found, key_num);
+   copy_to_host(host_found.get(), device_found, key_num);
    vector<V*> real_values_ptr(key_num, nullptr);
-   copyToHost(real_values_ptr.data(), device_values_ptr, key_num);
+   copy_to_host(real_values_ptr.data(), device_values_ptr, key_num);
  
    for (size_t i = 0; i < key_num; i++) {
      EXPECT_TRUE(host_found[i]);
      if (host_found[i] && real_values_ptr[i] != nullptr) {
        vector<V> real_values(dim, 0);
-       copyToHost(real_values.data(), real_values_ptr[i], dim);
+       copy_to_host(real_values.data(), real_values_ptr[i], dim);
        for (size_t j = 0; j < dim; j++) {
          EXPECT_FLOAT_EQ(real_values[j], 2.0f);
        }
      }
    }
  
-   freeDeviceMem(device_keys);
-   freeDeviceMem(device_values);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_keys);
+   free_device_mem(device_values);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
  // 测试14：乱序查询 keys
@@ -831,13 +831,13 @@
    vector<V> host_values(key_num * dim, 0);
    create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, host_values.data(), key_num);
  
-   K* device_keys = allocDeviceMem<K>(key_num);
-   V* device_values = allocDeviceMem<V>(key_num * dim);
-   V** device_values_ptr = allocDeviceMem<V*>(key_num);
-   bool* device_found = allocDeviceMem<bool>(key_num);
+   K* device_keys = alloc_device_mem<K>(key_num);
+   V* device_values = alloc_device_mem<V>(key_num * dim);
+   V** device_values_ptr = alloc_device_mem<V*>(key_num);
+   bool* device_found = alloc_device_mem<bool>(key_num);
  
-   copyToDevice(device_keys, host_keys.data(), key_num);
-   copyToDevice(device_values, host_values.data(), key_num * dim);
+   copy_to_device(device_keys, host_keys.data(), key_num);
+   copy_to_device(device_values, host_values.data(), key_num * dim);
  
    table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
@@ -848,14 +848,14 @@
    std::mt19937 g(rd());
    std::shuffle(shuffled_keys.begin(), shuffled_keys.end(), g);
  
-   copyToDevice(device_keys, shuffled_keys.data(), key_num);
+   copy_to_device(device_keys, shuffled_keys.data(), key_num);
  
    table.find_and_update(key_num, device_keys, device_values_ptr, device_found,
                          nullptr, stream_, true);
    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
  
    auto host_found = std::unique_ptr<bool[]>(new bool[key_num]());
-   copyToHost(host_found.get(), device_found, key_num);
+   copy_to_host(host_found.get(), device_found, key_num);
  
    size_t found_num = 0;
    for (size_t i = 0; i < key_num; i++) {
@@ -863,9 +863,9 @@
    }
    EXPECT_EQ(found_num, key_num);
  
-   freeDeviceMem(device_keys);
-   freeDeviceMem(device_values);
-   freeDeviceMem(device_values_ptr);
-   freeDeviceMem(device_found);
+   free_device_mem(device_keys);
+   free_device_mem(device_values);
+   free_device_mem(device_values_ptr);
+   free_device_mem(device_found);
  }
  
