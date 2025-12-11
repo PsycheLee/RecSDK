@@ -661,6 +661,8 @@ void EmbcacheManager::ReadKeysData(const std::shared_ptr<FileSystem>& fileSystem
 
     // 极端场景，存在表的key数量为0，此时无slice.data文件，提前返回
     if (keyAttrVec[KEY_ATTRIBUTE_NUM_IND] == 0) {
+        LOG_WARN("When read keys data, the length of keys is 0, will skip to read releated files, "
+            "file name:{}", keyAttrFile);
         return;
     }
 
@@ -1037,6 +1039,8 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
         std::string keysDataFile = filePrefix + EVICT_STR_PATH + SLICE_EVICT_KEY_DATA_PATH;
         ReadKeysData(fileSystemPtr, keysVec, keyAttrFile, keysDataFile);
         if (keysVec[KEY_ATTRIBUTE_NUM_IND] == 0) {
+            LOG_WARN("When read timestamp data, the length of keys is 0, will skip to read file, "
+                "file name:{}", keyAttrFile);
             return;
         }
 
