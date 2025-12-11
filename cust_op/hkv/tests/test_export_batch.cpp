@@ -49,7 +49,7 @@ void test_export_batch_basic_key_num_1024(int key_num_1024 = 1) {
 
   constexpr size_t dim = 8;
   //constexpr size_t key_num = 1UL * 1024;
-  constexpr size_t key_num = 1UL * 1024 * key_num_1024;
+  size_t key_num = 1UL * 1024 * key_num_1024;
   constexpr size_t init_capacity = 128UL * 1024;
 
   size_t each_key_size = sizeof(K);
