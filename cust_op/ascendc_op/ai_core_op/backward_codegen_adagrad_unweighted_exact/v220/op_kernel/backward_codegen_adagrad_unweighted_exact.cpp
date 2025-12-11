@@ -23,18 +23,6 @@ See the License for the specific language governing permissions and
 #include "backward_codegen_rowwise_adagrad_unweighted_exact_kernel.h"
 #include "kernel_operator.h"
 
-// 自定义日志宏，用于Kernel层调试，只在GetBlockIdx()为0时打印日志
-#define KERNEL_LOG_INFO(fmt, ...) do { \
-    if (GetBlockIdx() == 0) { \
-        printf("[KERNEL][INFO][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
-    } \
-} while (0)
-
-#define KERNEL_LOG_ERROR(fmt, ...) do { \
-    if (GetBlockIdx() == 0) { \
-        printf("[KERNEL][ERROR][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
-    } \
-} while (0)
 
 extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(GM_ADDR gradOutput,
                                                                                 GM_ADDR devWeights,
@@ -141,7 +129,7 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
             kernel.Compute(args);
         }
     } else {
-        KERNEL_LOG_ERROR("Unknown tiling key");
+        KERNEL_LOG_INFO("Unknown tiling key");
     }
     
     KERNEL_LOG_INFO("Kernel completed: backward_codegen_adagrad_unweighted_exact");

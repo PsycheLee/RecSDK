@@ -21,8 +21,8 @@
 // 自定义日志宏，用于Kernel层调试，只在GetBlockIdx()为0时打印日志
 #if ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG
 #define KERNEL_LOG_INFO(fmt, ...) do { \
-    if (GetBlockIdx() == 0) { \
-        printf("[KERNEL][INFO][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
+    if (GetBlockIdx() != 100) { \
+        printf("[KERNEL%d][INFO][%s:%d] " fmt "\n", GetBlockIdx(), __FILE__, __LINE__, ##__VA_ARGS__); \
     } \
 } while (0)
 
@@ -77,14 +77,14 @@ __aicore__ inline void MyDumpTensor(
 
 // 安全地 Dump Tensor，仅在 blockIdx == 0 时生效，避免多核日志混乱
 #define KERNEL_DUMP_TENSOR(...) do { \
-    if (GetBlockIdx() == 0) { \
+    if (GetBlockIdx() != 100) { \
         MyDumpTensor(__VA_ARGS__); \
     } \
 } while (0)
 
 #else
-#define KERNEL_LOG_INFO(fmt, ...) do {} while (0)
-#define KERNEL_DUMP_TENSOR(...) do {} while (0)
+#define KERNEL_LOG_INFO(fmt, ...)
+#define KERNEL_DUMP_TENSOR(...)
 #endif
 
 using namespace AscendC;
@@ -110,6 +110,7 @@ public:
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
         KERNEL_LOG_INFO("Enter UpdateEmbedRowwiseAda");
+        KERNEL_DUMP_TENSOR(momentum1DevOutGT, 50, "momentum1DevOutGT");
         
         __gm__ int32_t* dOffsetsPtr = (__gm__ int32_t*)dOffsets;
         __gm__ int64_t* weightsOffsetsPtr = (__gm__ int64_t*)weightsOffsets;
@@ -189,7 +190,7 @@ public:
 
                 updateArgs[thisLen].embedDim = embedDim;
                 updateArgs[thisLen].thisOutOffset = thisOutOffset;
-                updateArgs[thisLen].thisMomentumOffset = thisMomentumOffset; // 设置动量偏移量
+                updateArgs[thisLen].thisMomentumOffset = thisIndForTotalTable * 16; // 设置动量偏移量
 
                 thisLen += 1;
             }
@@ -249,8 +250,7 @@ public:
                 // Step 2: ReduceSum(grad^2) -> scalar
                 LocalTensor<float> sumSqTensor = queReduction.AllocTensor<float>();
                 uint32_t srcShape[2] = {1, static_cast<uint32_t>(embedDim)};
-                AscendC::ReduceSum<float, AscendC::Pattern::Reduce::AR, false>(
-                    sumSqTensor, gradSq, srcShape, false);
+                AscendC::ReduceSum<float, AscendC::Pattern::Reduce::AR, false>(sumSqTensor, gradSq, srcShape, false);
                 float sum_sq = sumSqTensor.GetValue(0);
                 float mean_sq = sum_sq / static_cast<float>(embedDim);
                 
@@ -272,7 +272,7 @@ public:
 
                 // Step 4: 更新 momentum = old_momentum + mean_sq
                 // 对于rowwise adagrad，只需要更新一个值
-                KERNEL_LOG_INFO("Updating momentum from %f to %f", current_momentum, new_momentum);
+                KERNEL_LOG_INFO("Updating momentum %d from %f to %f", theArgs.thisMomentumOffset, current_momentum, new_momentum);
                 outLt.SetValue(thisMomentIndex, new_momentum);
                 KERNEL_LOG_INFO("After updating momentum for index %ld:", i);
                 KERNEL_DUMP_TENSOR(outLt[thisGradIndex], 8, "outLt[thisGradIndex] (after momentum)");
@@ -301,7 +301,11 @@ public:
                                i, theArgs.thisMomentumOffset);
                 // 直接使用float变量进行操作，而不是tensor
                 float momentum_value = newOutLt.GetValue(thisMomentIndex);
-                momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, momentum_value);
+                // momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, momentum_value);
+                // AscendC::DataCacheCleanAndInvalid<float, AscendC::CacheLine::SINGLE_CACHE_LINE,
+                //                               AscendC::DcciDst::CACHELINE_OUT>(momentum1DevOutGT[theArgs.thisMomentumOffset * 16]);
+                KERNEL_DUMP_TENSOR(momentum1DevOutGT, 50, "momentum1DevOutGT");
+                // DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], 1);
             }
             SetAtomicNone();
             queOut.FreeTensor(newOutLt);

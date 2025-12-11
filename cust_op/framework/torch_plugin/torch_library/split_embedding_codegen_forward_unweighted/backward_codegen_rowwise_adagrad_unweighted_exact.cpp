@@ -190,18 +190,26 @@ public:
                 .findSchemaOrThrow("fbgemm::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda", "")
                 .typed<decltype(split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda)>();
 
-        print_tensor_summary(grad_output, "grad_output");
-        print_tensor_summary(momentum1_dev, "momentum1_dev");
-        print_tensor_summary(dev_weights, "dev_weights");
+        // print_tensor_summary(grad_output, "grad_output");
+        std::cout << "xxxxxxxxx" << std::endl;
+        // print_tensor_summary(momentum1_dev.reshape({10, 5}), "momentum1_dev");
+        constexpr int64_t PAD_SIZE = 16; 
+        auto padded_momentum = at::empty({momentum1_dev.numel(), PAD_SIZE}, momentum1_dev.options());
+
+        padded_momentum.slice(1, 0, 1).squeeze(1).copy_(momentum1_dev);
+        print_tensor_summary(padded_momentum, "padded_momentum");
 
         const auto grad_dev_weights = embedding_codegen_unweighted_backward_op.call(
             grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
             max_D, hash_size_cumsum, total_hash_size_bits, indices, offsets, pooling_mode, lxu_cache_locations,
             BT_block_size, max_segment_length_per_warp, stochastic_rounding, info_B_num_bits, info_B_mask_int64,
-            use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev, momentum1_uvm,
+            use_uniq_cache_locations_bwd, use_homogeneous_placements, padded_momentum, momentum1_uvm,
             momentum1_placements, momentum1_offsets, grad_accumulate, grad_accumulate_offsets, hash_indices, unique_ids,
             unique_offsets, unique_inverse, offset_per_key, table_grad_accumulate_offsets, eps, learning_rate,
             use_optimize);
+        print_tensor_summary(padded_momentum, "padded_momentum");
+        momentum1_dev.copy_(padded_momentum.slice(1, 0, 1).squeeze(1)); 
+        // print_tensor_summary(momentum1_dev.reshape({10, 5}), "momentum1_dev");
             
         // Create a variable_list with correct size (42 elements)
         variable_list result(42);

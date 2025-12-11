@@ -20,6 +20,14 @@ See the License for the specific language governing permissions and
 #include "register/op_def_registry.h"
 #include "tiling/platform/platform_ascendc.h"
 #include "ops_log.h"
+
+// 日志开关宏定义，默认关闭日志输出
+#ifndef ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG
+#define ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG 0
+#endif
+
+// 自定义日志宏，用于Kernel层调试，只在GetBlockIdx()为0时打印日志
+#if ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG
 // 自定义日志宏，用于Host层调试
 #define HOST_LOG_INFO(fmt, ...) do { \
     fprintf(stdout, "[HOST][INFO][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
@@ -30,6 +38,10 @@ See the License for the specific language governing permissions and
     fprintf(stderr, "[HOST][ERROR][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
     fflush(stderr); \
 } while (0)
+#else
+#define HOST_LOG_INFO(fmt, ...)
+#define HOST_LOG_ERROR(fmt, ...)
+#endif
 
 namespace optiling {
 constexpr int DATA_TYPE_FLOAT32 = 0;
