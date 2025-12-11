@@ -86,9 +86,9 @@ class CMakeBuild(build_ext):
                 if os.path.exists(search_path):
                     for lib_file in Path(search_path).glob(pattern):
                         if lib_file.is_file():
-                            dest_path = os.path.join(package_dir, lib_file.name)
-                            print(f"Copying {lib_file} to {dest_path}")
-                            shutil.copy2(lib_file, dest_path)
+                            lib_dest_path = os.path.join(package_dir, lib_file.name)
+                            print(f"Copying {lib_file} to {lib_dest_path}")
+                            shutil.copy2(lib_file, lib_dest_path)
     
     def build_extension(self, ext):
         if isinstance(ext, CMakeExtension):
