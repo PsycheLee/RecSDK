@@ -1,8 +1,8 @@
 {
     "black-list": {
-      "to-add": ["Add","RealDiv"]
+      "to-add": ["Add", "RealDiv"]
     },
-     "white-list": {
-        "to-remove": ["Add","RealDiv"]
+    "white-list": {
+      "to-remove": ["Add", "RealDiv"]
     }
 }
