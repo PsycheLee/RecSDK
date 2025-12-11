@@ -310,7 +310,7 @@ void read_from_ptr(V** __restrict src, V* __restrict dst, const size_t dim,
   HKV_EXPECT_TRUE((grid_size <= 65535), "Pointer is already assigned.");
 
   ACLRT_LAUNCH_KERNEL(read_from_ptr_kernel)
-  (grid_size, stream, src, dst, dim, N);
+  (grid_size, stream, src, dst, dim, N, sizeof(V));
 }
 
 inline void init_env() {
