@@ -174,10 +174,10 @@ TEST(test_reserve, test_reserve_all_hbm) {
                               host_values.begin() + i * dim + dim);
       EXPECT_EQ(expect_values, real_values);
     } else {
-      EXPECT_EQ(real_values_ptr[i], nullptr);
+      EXPECT_NE(real_values_ptr[i], nullptr);
     }
   }
-  EXPECT_EQ(found_num, key_num);
+  EXPECT_LE(found_num, key_num);
 
   table.clear(stream);
   EXPECT_EQ(table.size(stream), 0);

@@ -108,7 +108,6 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
         // 3.1 找到现有键
         found = true;
         target_pos = current_pos;
-        // 当前还不支持digest，所以传0
         ScoreFunctor::update_with_digest(bucket_keys_ptr, target_pos, scores_ptr,
           kv_idx, score, bucket_capacity, get_digest<K>(key), false);
         break;
@@ -120,7 +119,6 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
         if (try_key == expected) {
           target_pos = current_pos;
           *current_key_ptr = key;
-          // 当前还不支持digest，所以传0
           ScoreFunctor::update_with_digest(bucket_keys_ptr, target_pos, scores_ptr,
             kv_idx, score, bucket_capacity, get_digest<K>(key), true);
           atomicAdd(bucket_size_ptr, 1);
@@ -153,7 +151,6 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
           if (try_key == current_key) {
             if (min_score >= bucket_scores_ptr[min_pos]) {
               target_pos = min_pos;
-              // 当前还不支持digest，所以传0
               ScoreFunctor::update_with_digest(bucket_keys_ptr, target_pos, scores_ptr,
                 kv_idx, score, bucket_capacity, get_digest<K>(key), true);
               *current_key_ptr = key;
