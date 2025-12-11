@@ -19,7 +19,7 @@ See the License for the specific language governing permissions and
 #include "tiling/platform/platform_ascendc.h"
 
 
-constexpr int32_t RESERVER_UB_SIZE = 1024;
+constexpr int32_t RESERVED_UB_SIZE = 1024;
 constexpr int32_t LIMIT_DIM_NUM = 2;
 constexpr int32_t WORKSPACE_SIZE = 4 * 1024 * 1024;
 constexpr int32_t ALIGN = 32;
@@ -30,9 +30,9 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
     // 获取硬件信息
     uint64_t ubSize = 0;
-    const auto ascnedPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
+    const auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
-    uint64_t maxUbSize = ubSize - RESERVER_UB_SIZE;
+    uint64_t maxUbSize = ubSize - RESERVED_UB_SIZE;
     uint64_t coreNum = ascendcPlatform.GetCoreNumAiv();
 
     // 计算偏移地址和大小
@@ -79,14 +79,14 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     // 计算copy最大行数
     uint32_t inputColSize = context->GetRequiredInputShape(0)->GetOriginShape().GetDim(1);
     auto inputXDesc = context->GetInputDesc(0);
-    ge::DataType xDtype(ge::DT_FLOAT);
+    ge::DataType xDtype{ge::DT_FLOAT};
     xDtype = inputXDesc->GetDataType();
     uint32_t ubMaxLength = ubSize / sizeof(xDtype);
     ubMaxLength = ubMaxLength & ~(ALIGN - 1);
 
     // 设置tiling_key
     uint32_t tiling_key = 0;
-    auto scale_type = context->GrtInputDesc(0)->GetDataType();
+    auto scale_type = context->GetInputDesc(0)->GetDataType();
     if (scale_type == ge::DT_FLOAT) {
         tiling_key = 1;
     } else if (scale_type == ge::DT_BF16){
@@ -94,7 +94,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     }
 
     // 设置tiling
-    ConcatJaggedTensorTillingData tiling;
+    ConcatJaggedTensorTilingData tiling;
     tiling.set_jtNum(jtNum);
     tiling.set_inputColSize(inputColSize);
     tiling.set_ubMaxLength(ubMaxLength);
@@ -105,11 +105,11 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     tiling.set_inputOffsetBegin(inputOffsetBegin);
     tiling.set_sliceSize(sliceSize);
-    tiling.set_outputOffsetBegin(set_outputOffsetBegin);
+    tiling.set_outputOffsetBegin(outputOffsetBegin);
 
     context->SetTilingKey(tiling_key);
     context->SetBlockDim(coreNum);
-    tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData->GetCapacity());
+    tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
     currentWorkspace[0] = WORKSPACE_SIZE;
@@ -136,15 +136,15 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     uint32_t dimNum = x_shape->GetDimNum();
     gert::Shape* y_shape  = context->GetOutputShape(0);
     y_shape->SetDimNum(dimNum);
-    y_shape->setDim(0, outputRow);
-    y_shape->setDim(1, x_shape->GetDim(1));
+    y_shape->SetDim(0, outputRow);
+    y_shape->SetDim(1, x_shape->GetDim(1));
     return GRAPH_SUCCESS;
 }
-static ge::graphStatus InferDtype(gert::InferDataTypeContext* context)
+static ge::graphStatus InferDatatype(gert::InferDataTypeContext* context)
 {
     const auto inputDataType = context->GetInputDataType(0);
     context->SetOutputDataType(0, inputDataType);
-    return GRAPH_SUCCESS;
+    return ge::GRAPH_SUCCESS;
 }
 }
 
@@ -168,7 +168,7 @@ public:
         this->Attr("offsetLen").Int(0);
         this->Attr("jtNum").Int(0);
 
-        this->SetInferShape(ge::InferShape).SetInferDataType(ge::InferDtype);
+        this->SetInferShape(ge::InferShape).SetInferDataType(ge::InferDataType);
 
         this->AICore().SetTiling(optiling::TilingFunc);
         this->AICore().AddConfig("ascend910b");

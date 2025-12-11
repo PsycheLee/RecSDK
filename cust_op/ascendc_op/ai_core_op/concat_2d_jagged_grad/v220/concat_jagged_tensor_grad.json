@@ -1,11 +1,11 @@
 [
     {
-        "op": "ConcatJaggedTensor",
+        "op": "ConcatJaggedTensorGrad",
         "language": "cpp",
         "input_desc": [
             {
                 "name": "values",
-                "param_type": "dynamic",
+                "param_type": "required",
                 "format": [
                     "ND"
                 ],
@@ -17,7 +17,7 @@
         "output_desc": [
             {
                 "name": "result",
-                "param_type": "required",
+                "param_type": "dynamic",
                 "format": [
                     "ND"
                 ],
@@ -34,7 +34,7 @@
                 "default_value": "0.0"
             },
             {
-                "name": "jt_num",
+                "name": "concatNum",
                 "param_type": "optional",
                 "type": "int32",
                 "default_value": "0"

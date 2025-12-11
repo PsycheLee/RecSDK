@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 ==============================================================================*/
 
 #include "kernel_operator.h"
-#include "concat_jagged_tensor.h"
+#include "concat_jagged_tensor_gard.h"
 
 using namespace AscendC;
 

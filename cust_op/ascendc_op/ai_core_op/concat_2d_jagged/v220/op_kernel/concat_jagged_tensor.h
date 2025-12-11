@@ -37,7 +37,7 @@ namespace AscendC{
 
     __aicore__ inline void Init(GM_ADDR values, GM_ADDR result, GM_ADDR workspace,
     ConcatJaggedTensorTilingData *tilingData){
-        blockIdx = GetBlockIdx();
+        blockIdx_ = GetBlockIdx();
 
         jtNum_ = tilingData->jtNum;
         inputColSize_ = tilingData->inputColSize;
@@ -48,21 +48,21 @@ namespace AscendC{
         batchNumInTail_ = tilingData->batchNumInTail;
         batchNumInFormer_ = tilingData->batchNumInFormer;
 
-        batchNum_ = blockIdx_ < formerCore_ ? tilingData->batchNumFormer : tilingData->batchNumInTail;
+        batchNum_ = blockIdx_ < formerCore_ ? tilingData->batchNumInFormer : tilingData->batchNumInTail;
         if (blockIdx_ < formerCore_) {
-            blockBatchOffsetBase_ = blockIdx_ * tilingData->batchNumFormer;
+            blockBatchOffsetBase_ = blockIdx_ * tilingData->batchNumInFormer;
         } else {
-            blockBatchOffsetBase_ = formerCore_ * tilingData->batchNumFormer + (blockIdx_ - formerCore_) * tilingData->batchNumInTail;
+            blockBatchOffsetBase_ = formerCore_ * tilingData->batchNumInFormer + (blockIdx_ - formerCore_) * tilingData->batchNumInTail;
         }
 
-        pipe.InitBuffer(moveQue_, ubMaxLength_ * sizeof(T));
+        pipe_.InitBuffer(moveQue_, ubMaxLength_ * sizeof(T));
     }
     __aicore__ inline void Process(GM_ADDR values, GM_ADDR result, GM_ADDR workspace,
     ConcatJaggedTensorTilingData *tilingData){
         for (uint32_t i=0; i<batchNum_; i++) {
             int64_t index = blockBatchOffsetBase_ + i;
             int64_t output_offset_base = tilingData->outputOffsetBegin[index] * inputColSize_;
-            int64_t slice_size = tilingData->slicSize[index] * inputColSize_;
+            int64_t slice_size = tilingData->sliceSize[index] * inputColSize_;
             int64_t input_offset = 0;
 
             inputGm_.SetGlobalBuffer((__gm__ T *)GetTensorAddr(values, index % jtNum_) + tilingData->inputOffsetBegin[index] * inputColSize_);
@@ -93,7 +93,7 @@ namespace AscendC{
     }
 
     private:
-    Tpipe pipe_;
+    TPipe pipe_;
     GlobalTensor<T> inputGm_;
     GlobalTensor<T> outputGm_;
     TBuf<QuePosition::VECCALC> moveQue_;
