@@ -923,9 +923,6 @@ class HashTable : public HashTableBase<K, V, S> {
 
     static_assert(std::is_same<score_type, uint64_t>::value,
                   "The key_type must be uint64_t.");
-
-    static_assert(std::is_same<value_type, float>::value,
-                  "The value_type must be float.");
   };
 
   /**
@@ -1101,7 +1098,7 @@ class HashTable : public HashTableBase<K, V, S> {
       block_dim_, stream, table_->buckets, table_->buckets_size,
       table_->buckets_num, options_.max_bucket_size, options_.dim,
       const_cast<key_type*>(keys), const_cast<value_type*>(values),
-      const_cast<score_type*>(scores), n, global_epoch_, evict_strategy_);
+      const_cast<score_type*>(scores), n, global_epoch_, evict_strategy_, value_size_);
 
     NpuCheckError();
   }
@@ -1370,7 +1367,7 @@ class HashTable : public HashTableBase<K, V, S> {
     ACLRT_LAUNCH_KERNEL(find_or_insert_ptr_kernel)
     (block_dim_, stream, table_->buckets, table_->buckets_size,
      table_->buckets_num, options_.max_bucket_size, options_.dim, (void*)keys,
-     values, scores, locked_key_ptrs, n, founds, global_epoch_, evict_strategy);
+     values, scores, locked_key_ptrs, n, founds, global_epoch_, evict_strategy, value_size_);
 
     NpuCheckError();
   }
@@ -1642,7 +1639,7 @@ class HashTable : public HashTableBase<K, V, S> {
     }
     ACLRT_LAUNCH_KERNEL(find_ptr_kernel)(
       block_dim_, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
-      options_.dim, const_cast<key_type*>(keys), values, scores, founds, n, global_epoch_);
+      options_.dim, const_cast<key_type*>(keys), values, scores, founds, n, global_epoch_, value_size_);
     NpuCheckError();
   }
 
@@ -1688,7 +1685,7 @@ class HashTable : public HashTableBase<K, V, S> {
     if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
       ACLRT_LAUNCH_KERNEL(tlp_lookup_ptr_kernel_with_filter)
       (block_dim_, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
-        options_.dim, (void*)keys, values, scores, founds, n, true, global_epoch_, evict_strategy);
+        options_.dim, (void*)keys, values, scores, founds, n, true, global_epoch_, evict_strategy, value_size_);
     } else {
       throw std::runtime_error(
           "Not support update score when keys are not unique or bucket "
@@ -1802,7 +1799,7 @@ class HashTable : public HashTableBase<K, V, S> {
   void clear(aclrtStream stream = 0) {
     ACLRT_LAUNCH_KERNEL(clear_kernel)(
         block_dim_, stream, table_->buckets, table_->buckets_size,
-        options_.max_bucket_size, table_->capacity);
+        options_.max_bucket_size, table_->capacity, value_size_);
 
     NpuCheckError();
   }
@@ -1845,7 +1842,7 @@ class HashTable : public HashTableBase<K, V, S> {
 
     ACLRT_LAUNCH_KERNEL(dump_kernel)(block_dim_, stream, d_table_,
                                      table_->buckets, keys, values, scores,
-                                     offset, n, d_counter);
+                                     offset, n, d_counter, value_size_);
     NpuCheckError();
   }
 
@@ -2083,7 +2080,7 @@ class HashTable : public HashTableBase<K, V, S> {
       sync_table_configuration();
 
       ACLRT_LAUNCH_KERNEL(rehash_kernel)(block_dim_, stream, d_table_,
-                                         table_->buckets_num / 2);
+                                         table_->buckets_num / 2, value_size_);
       NPU_CHECK(aclrtSynchronizeDevice());
     }
 
@@ -2306,6 +2303,7 @@ class HashTable : public HashTableBase<K, V, S> {
   bool default_allocator_ = true;
   std::atomic<uint64_t> global_epoch_{
       static_cast<uint64_t>(IGNORED_GLOBAL_EPOCH)};
+  const size_t value_size_ = sizeof(V);
 };
 
 }  // namespace hkv

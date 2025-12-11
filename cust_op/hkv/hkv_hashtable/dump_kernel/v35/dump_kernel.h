@@ -19,8 +19,8 @@
  * \brief find_or_insert_ptr_kernel
  */
 
-#ifndef ASCENDC_EXPORT_BATCH_KERNEL_H_
-#define ASCENDC_EXPORT_BATCH_KERNEL_H_
+#ifndef ASCENDC_DUMP_KERNEL_H_
+#define ASCENDC_DUMP_KERNEL_H_
 
 #include <kernel_operator.h>
 #include <cstdint>
@@ -39,12 +39,14 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(
     GM_ADDR table_gm, GM_ADDR buckets_gm, GM_ADDR key_gm, GM_ADDR val_gm,
     GM_ADDR score_gm, const size_t offset, const size_t search_length,
     const uint64_t total_thread_num, GM_ADDR dump_counter_gm,
-    __ubuf__ KVM<K, V, S>* block_tuples, __ubuf__ uint32_t* block_acc,
+    uint64_t ub_shared_kvs_mem, __ubuf__ uint32_t* block_acc,
     __ubuf__ uint32_t* global_acc, uint32_t blockIdx) {
   if ((!table_gm) || (!buckets_gm) || (!key_gm) || (!val_gm) ||
       (!dump_counter_gm)) {
     return;
   }
+
+  auto block_tuples = reinterpret_cast<__ubuf__ KVM<K, V, S>*>(ub_shared_kvs_mem);
 
   __gm__ Table<K, V, S>* __restrict__ table =
       reinterpret_cast<__gm__ Table<K, V, S>*>(table_gm);
@@ -109,4 +111,4 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(
 }  // namespace hkv
 }  // namespace npu
 
-#endif  // ASCENDC_EXPORT_BATCH_KERNEL_H_
+#endif  // ASCENDC_DUMP_KERNEL_H_
