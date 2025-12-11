@@ -158,6 +158,8 @@ void test_find_or_insert_with_strategy(const char* strategy_name) {
                             key_num * sizeof(bool)),
             ACL_ERROR_NONE);
   size_t found_num = 0;
+  size_t refused_num = 0;
+  size_t insert_num = 0;
   ASSERT_EQ(aclrtMemcpy(host_found, key_num * sizeof(bool), device_found,
                         key_num * sizeof(bool), ACL_MEMCPY_DEVICE_TO_HOST),
             ACL_ERROR_NONE);
@@ -178,10 +180,21 @@ void test_find_or_insert_with_strategy(const char* strategy_name) {
                 ACL_ERROR_NONE);
       found_num++;
     } else {
-      EXPECT_EQ(expect_values_ptr[i], nullptr);
+      if (expect_values_ptr[i] == nullptr) {
+        refused_num++;
+      } else {
+        vector<V> expect_values(dim, i);
+        ASSERT_EQ(aclrtMemcpy(expect_values_ptr[i], dim * each_value_size,
+                              expect_values.data(), dim * each_value_size,
+                              ACL_MEMCPY_HOST_TO_DEVICE),
+                  ACL_ERROR_NONE);
+        insert_num++;
+      }
     }
   }
-  ASSERT_NE(found_num, 0);
+  EXPECT_EQ(found_num, 0);
+  EXPECT_EQ(refused_num, 0);
+  EXPECT_EQ(insert_num, key_num);
 
   // 5. 第二次查找，验证结果（会触发 LRU/EpochLRU 的时钟更新）
   ASSERT_EQ(aclrtMemset(device_values_ptr, key_num * sizeof(V*), 0, 
@@ -220,7 +233,7 @@ void test_find_or_insert_with_strategy(const char* strategy_name) {
   // 5.2 验证值相同
   size_t verify_success = 0;
   for (size_t i = 0; i < key_num; i++) {
-    EXPECT_EQ(host_found[i], host_found_again[i]);
+    EXPECT_NE(host_found[i], host_found_again[i]);
     if (host_found_again[i]) {
       ASSERT_NE(real_values_ptr[i], nullptr);
       vector<V> expect_values(dim, i);

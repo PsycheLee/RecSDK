@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <iomanip>
@@ -156,12 +157,28 @@ void demo_hkv_hashtable(uint32_t blockDim) {
     NPU_CHECK(aclrtMemcpy(h_vectors, key_num_per_op * sizeof(V) * dim,
                           d_vectors, key_num_per_op * sizeof(V) * dim,
                           ACL_MEMCPY_DEVICE_TO_HOST));
+
+    std::vector<void*> expect_values_ptr(key_num_per_op, nullptr);
+    NPU_CHECK(aclrtMemcpy(
+        expect_values_ptr.data(), key_num_per_op * sizeof(void*), d_vectors_ptr,
+        key_num_per_op * sizeof(void*), ACL_MEMCPY_DEVICE_TO_HOST));
+
     size_t found_num = 0;
+    size_t refused_num = 0;
+    size_t insert_num = 0;
     for (size_t i = 0; i < key_num_per_op; i++) {
-      if (h_found[i]) found_num++;
+      if (h_found[i]) {
+        found_num++;
+      } else {
+        if (expect_values_ptr[i] == nullptr) {
+          refused_num++;
+        } else {
+          insert_num++;
+        }
+      }
       HKV_CHECK(h_scores[i] == h_keys[i], "score not equal key!");
     }
-    HKV_CHECK(found_num == key_num_per_op, "found num not equal key num!");
+    HKV_CHECK(insert_num == key_num_per_op, "found num not equal key num!");
 
     NPU_CHECK(aclrtDestroyStream(stream));
 

@@ -33,6 +33,7 @@
 #include "aclrtlaunch_create_atomic_keys_kernel.h"
 #include "aclrtlaunch_create_atomic_scores_kernel.h"
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
+#include "aclrtlaunch_find_or_insert_ptr_kernel_v2.h"
 #include "aclrtlaunch_insert_or_assign_kernel.h"
 #include "aclrtlaunch_find_ptr_kernel.h"
 #include "aclrtlaunch_find_and_update_kernel_with_filter.h"
@@ -1365,7 +1366,7 @@ class HashTable : public HashTableBase<K, V, S> {
       check_evict_strategy(scores);
     }
 
-    ACLRT_LAUNCH_KERNEL(find_or_insert_ptr_kernel)
+    ACLRT_LAUNCH_KERNEL(find_or_insert_ptr_kernel_v2)
     (block_dim_, stream, table_->buckets, table_->buckets_size,
      table_->buckets_num, options_.max_bucket_size, options_.dim, (void*)keys,
      values, scores, locked_key_ptrs, n, founds, global_epoch_, evict_strategy, value_size_);
