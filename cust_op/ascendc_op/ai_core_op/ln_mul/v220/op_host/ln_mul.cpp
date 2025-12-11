@@ -44,8 +44,21 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     auto rLength = shape[1];  // R
     auto rLengthWithPadding = ((rLength * sizeof(float) + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE /
                               sizeof(float);  // rLengthWithPadding 32位对齐
+    LnMulTilingData tiling;
+    auto weightShape = context->GetInputShape(2U);
+    if (weightShape->GetStorageShape().GetShapeSize() == 0) {
+        tiling.set_enableWeight(false);
+    } else {
+        tiling.set_enableWeight(true);
+    }
+    auto biasShape = context->GetInputShape(3U);
+    if (biasShape->GetStorageShape().GetShapeSize() == 0) {
+        tiling.set_enableBias(false);
+    } else {
+        tiling.set_enableBias(true);
+    }
 
-    // 计算一行结果需要的字节数: x(R)+u(R)+gamma(R)+beta(R)+tmp(R)+output(R)+mean(1)+rstd(1)+oneLocal(1)+reducesum(1)
+    // 计算一行结果需要的字节数: x(R)+u(R)+weight(R)+bias(R)+tmp(R)+y(R)+mean(1)+rstd(1)+oneLocal(1)+reducesum(1)
     auto perRowMemory = (rLengthWithPadding * 6 + 4) * sizeof(float);
     // 每个核每次能处理的行数
     auto perCoreComputeRows = ubCanUsed / perRowMemory;
@@ -66,11 +79,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint64_t tailRowLeft = baseCoreRows - loopCountTail * perCoreComputeRows;
 
     // 设置tiling参数
-    LnMulTilingData tiling;
     tiling.set_aLength(aLength);
     tiling.set_rLength(rLength);
     tiling.set_rLengthWithPadding(rLengthWithPadding);
-    tiling.set_epsilon(0.00001);
+    tiling.set_epsilon(1e-6);
     tiling.set_coreNum(coreNum);
     tiling.set_perCoreComputeRows(perCoreComputeRows);
     tiling.set_formerCoreRows(formerCoreRows);
@@ -104,27 +116,27 @@ class LnMul : public OpDef {
 public:
     explicit LnMul(const char* name) : OpDef(name)
     {
-        this->Input("inputXGm")
+        this->Input("x")
             .ParamType(REQUIRED)
             .DataType({ge::DT_FLOAT})
             .Format({ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND});
-        this->Input("inputUGm")
+        this->Input("u")
             .ParamType(REQUIRED)
             .DataType({ge::DT_FLOAT})
             .Format({ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND});
-        this->Input("gammaGm")
-            .ParamType(REQUIRED)
+        this->Input("weight")
+            .ParamType(OPTIONAL)
             .DataType({ge::DT_FLOAT})
             .Format({ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND});
-        this->Input("betaGm")
-            .ParamType(REQUIRED)
+        this->Input("bias")
+            .ParamType(OPTIONAL)
             .DataType({ge::DT_FLOAT})
             .Format({ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND});
-        this->Output("outputGm")
+        this->Output("y")
             .ParamType(REQUIRED)
             .DataType({ge::DT_FLOAT})
             .Format({ge::FORMAT_ND})
