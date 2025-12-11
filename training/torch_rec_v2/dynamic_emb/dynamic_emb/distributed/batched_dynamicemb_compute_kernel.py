@@ -181,21 +181,17 @@ class DynamicEmbeddingFusedOptimizer(FusedOptimizer):
     def zero_grad(self, set_to_none: bool = False) -> None:
         # pyre-ignore [16]
         self._emb_module[0].set_learning_rate(self.param_groups[0]["lr"])
-        return
 
     # pyre-ignore [2]
     def step(self, closure: Any = None) -> None:
         # pyre-ignore [16]
         self._emb_module[0].set_learning_rate(self.param_groups[0]["lr"])
-        return
 
 
 def _clean_grouped_fused_params(fused_params: Dict[str, Any]):
     for f in {
         "customized_compute_kernel",
-        # "ComputeKernel",
         "dist_type",
-        # "Distributor",
         "dynamicemb_options",
     }:
         fused_params.pop(f)
@@ -328,8 +324,6 @@ class BatchedDynamicEmbedding(BaseBatchedEmbedding[torch.Tensor]):
         prefix: str = "",
         keep_vars: bool = False,
     ) -> Dict[str, Any]:
-        # Our implementation is no cache, so no need to flush.
-        # self.flush()
         return get_state_dict(
             self._config.embedding_tables,
             # pyre-ignore
