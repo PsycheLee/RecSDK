@@ -1,0 +1,188 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+        limitations under the License.
+==============================================================================*/
+
+#include "concat_jagged_tensor_grad_tiling.h"
+#include "register/op_def_registry.h"
+#include "register/register.h"
+#include "tiling/platform/platform_ascendc.h"
+
+
+constexpr int32_t RESERVER_UB_SIZE = 1024;
+constexpr int32_t LIMIT_DIM_NUM = 2;
+constexpr int32_t WORKSPACE_SIZE = 4 * 1024 * 1024;
+constexpr int32_t ALIGN = 32;
+
+namespace optiling {
+
+static ge::graphStatus TilingFunc(gert::TilingContext* context)
+{
+    // 获取硬件信息
+    uint64_t ubSize = 0;
+    const auto ascnedPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
+    ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
+    uint64_t maxUbSize = ubSize - RESERVER_UB_SIZE;
+    uint64_t coreNum = ascendcPlatform.GetCoreNumAiv();
+
+    // 计算偏移地址和大小
+    auto offsets = context->GetAttrs()->GetListInt(0);
+    int32_t offsetLen = *context->GetAttrs()->GetInt(1);
+    int32_t jtNum =  *context->GetAttrs()->GetInt(2);
+
+    int32_t *outputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
+    int32_t *sliceSize = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
+    int32_t *inputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
+    int64_t sliceIndex = 0;
+
+    for(int i=0; i<offsetLen-1; i++){
+       for(int j=0; j<jtNum; j++){
+           int64_t index = j * offsetLen + i;
+           int64_t offset = offsets->GetData()[index];
+           inputOffsetBegin[sliceIndex] = offset;
+           sliceSize[sliceIndex] = offsets->GetData()[index + 1] - offsets->GetData()[index];
+           sliceIndex++;
+       }
+    }
+
+    int64_t outputOffset = 0;
+    for(int i=0; i<jtNum*(offsetLen - 1); i++){
+        outputOffsetBegin[i] = outputOffset;
+        outputOffset += sliceSize[i];
+    }
+    // 计算切分逻辑
+    uint64_t batchSize = jtNum * (offsetLen - 1);
+    uint64_t formerCore = 0;
+    uint64_t tailCore = 0;
+    uint64_t batchNumInTail = 0;
+    uint64_t batchNumInFormer = 0;
+    if (batchSize < coreNum) {
+        formerCore = batchSize;
+        batchNumInFormer = 1;
+    } else {
+        formerCore = batchSize % coreNum;
+        tailCore = coreNum - formerCore;
+        batchNumInTail = batchSize / coreNum;
+        batchNumInFormer = batchNumInTail + 1;
+    }
+
+    // 计算copy最大行数
+    uint32_t inputColSize = context->GetRequiredInputShape(0)->GetOriginShape().GetDim(1);
+    auto inputXDesc = context->GetInputDesc(0);
+    ge::DataType xDtype(ge::DT_FLOAT);
+    xDtype = inputXDesc->GetDataType();
+    uint32_t ubMaxLength = ubSize / sizeof(xDtype);
+    ubMaxLength = ubMaxLength & ~(ALIGN - 1);
+
+    // 设置tiling_key
+    uint32_t tiling_key = 0;
+    auto scale_type = context->GrtInputDesc(0)->GetDataType();
+    if (scale_type == ge::DT_FLOAT) {
+        tiling_key = 1;
+    } else if (scale_type == ge::DT_BF16){
+        tiling_key = 2;
+    }
+
+    // 设置tiling
+    ConcatJaggedTensorTillingData tiling;
+    tiling.set_jtNum(jtNum);
+    tiling.set_inputColSize(inputColSize);
+    tiling.set_ubMaxLength(ubMaxLength);
+    tiling.set_formerCore(formerCore);
+    tiling.set_tailCore(tailCore);
+    tiling.set_batchNumInTail(batchNumInTail);
+    tiling.set_batchNumInFormer(batchNumInFormer);
+
+    tiling.set_inputOffsetBegin(inputOffsetBegin);
+    tiling.set_sliceSize(sliceSize);
+    tiling.set_outputOffsetBegin(outputOffsetBegin);
+
+    context->SetTilingKey(tiling_key);
+    context->SetBlockDim(coreNum);
+    tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData->GetCapacity());
+    context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
+    size_t *currentWorkspace = context->GetWorkspaceSizes(1);
+    currentWorkspace[0] = WORKSPACE_SIZE;
+
+    free(outputOffsetBegin);
+    free(sliceSize);
+    free(inputOffsetBegin);
+
+    return ge::GRAPH_SUCCESS;
+}
+}
+
+namespace ge {
+static ge::graphStatus InferShape(gert::InferShapeContext* context)
+{
+    auto offsets = context->GetAttrs()->GetListInt(0);
+    int32_t offsetLen = *context->GetAttrs()->GetInt(1);
+    int32_t jtNum = *context->GetAttrs()->GetInt(2);
+
+    const gert::Shape *x_shape = context->GetInputShape(0);
+    uint32_t dimNum = x_shape->GetDimNum();
+    uint32_t inputColSize = x_shape->GetDim(1);
+
+
+    for(int i=0; i<jtNum; i++){
+
+        gert::Shape* y_shape  = context->GetOutputShape(i);
+        y_shape->SetDimNum(dimNum);
+        y_shape->setDim(0, offsets->GetData()[i*offsetLen]);
+        y_shape->setDim(1, inputColSize);
+    }
+    return GRAPH_SUCCESS;
+}
+static ge::graphStatus InferDtype(gert::InferDataTypeContext* context)
+{
+    const auto inputDataType = context->GetInputDataType(0);
+    int32_t jtNum = *context->GetAttrs()->GetInt(2);
+    for (int i = 0; i < jtNum; i++) {
+        context->SetOutputDataType(i, inputDataType);
+    }
+    return GRAPH_SUCCESS;
+}
+}
+
+namespace ops {
+class ConcatJaggedTensorGrad : public OpDef {
+public:
+    explicit ConcatJaggedTensor(const char* name) : OpDef(name)
+    {
+        this->Input("values")
+            .ParamType(REQUIRED)
+            .DataType({ge::DT_FLOAT16, ge::DT_FLOAT, ge::DT_BF16})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
+        this->Output("result")
+            .ParamType(DYNAMIC)
+            .DataType({ge::DT_FLOAT16, ge::DT_FLOAT, ge::DT_BF16})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
+
+        this->Attr("offsets").ListInt();
+        this->Attr("offsetLen").Int(0);
+        this->Attr("jtNum").Int(0);
+
+        this->SetInferShape(ge::InferShape).SetInferDataType(ge::InferDtype);
+
+        this->AICore().SetTiling(optiling::TilingFunc);
+        this->AICore().AddConfig("ascend910b");
+        this->AICore().AddConfig("ascend910_93");
+        this->AICore().AddConfig("ascend310p");
+        this->AICore().AddConfig("ascend910_95");
+    }
+};
+
+OP_ADD(ConcatJaggedTensorGrad);
+}

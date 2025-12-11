@@ -1,0 +1,44 @@
+[
+    {
+        "op": "ConcatJaggedTensor",
+        "language": "cpp",
+        "input_desc": [
+            {
+                "name": "values",
+                "param_type": "dynamic",
+                "format": [
+                    "ND"
+                ],
+                "type": [
+                   "float16"
+                ]
+            }
+        ],
+        "output_desc": [
+            {
+                "name": "result",
+                "param_type": "required",
+                "format": [
+                    "ND"
+                ],
+                "type": [
+                    "float16"
+                ]
+            }
+        ],
+        "attr": [
+            {
+                "name": "offsets",
+                "param_type": "optional",
+                "type": "float",
+                "default_value": "0.0"
+            },
+            {
+                "name": "jt_num",
+                "param_type": "optional",
+                "type": "int32",
+                "default_value": "0"
+            }
+        ]
+    }
+]
