@@ -16,20 +16,22 @@
 
 #include "./v35/find_ptr_kernel.h"
 #include "kernel_operator.h"
+#include "../../include/simt_vf_dispatcher.h"
 
 using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void find_ptr_kernel(
     GM_ADDR buckets, uint64_t buckets_num,
     uint32_t bucket_capacity, uint32_t dim, GM_ADDR keys, GM_ADDR value_ptrs,
-    GM_ADDR scores, GM_ADDR founds, uint64_t n, uint64_t global_epoch) {
+    GM_ADDR scores, GM_ADDR founds, uint64_t n, uint64_t global_epoch, size_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   const uint64_t thread_all = THREAD_NUM * GetBlockNum();
 
-  Simt::VF_CALL<
-      find_ptr_kernel_vf<uint64_t, float, uint64_t>>(
-      Simt::Dim3{static_cast<uint32_t>(THREAD_NUM), 1, 1}, buckets,
-      buckets_num, bucket_capacity, dim, keys, value_ptrs, scores, founds, n,
-      thread_all, global_epoch, GetBlockIdx());
+  DISPATCH_VALUE_SIZE(
+      value_size,
+      (Simt::VF_CALL<find_ptr_kernel_vf<uint64_t, DTYPE, uint64_t>>(
+          Simt::Dim3{static_cast<uint32_t>(THREAD_NUM), 1, 1}, buckets,
+          buckets_num, bucket_capacity, dim, keys, value_ptrs, scores, founds,
+          n, thread_all, global_epoch, GetBlockIdx())));
 }

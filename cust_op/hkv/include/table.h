@@ -94,7 +94,7 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
       (*table)->bytes_per_slice /
       ((*table)->bucket_max_size * sizeof(V) * (*table)->dim);
   size_t num_of_allocated_buckets = 0;
-
+  constexpr size_t value_size = sizeof(V);
   realloc_host<V**>(
       &((*table)->slices), (*table)->num_of_memory_slices * sizeof(V*),
       ((*table)->num_of_memory_slices + num_of_memory_slices) * sizeof(V*),
@@ -129,14 +129,14 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
         size_t index = start + num_of_allocated_buckets + j;
         V* address =
             (*table)->slices[i] + j * (*table)->bucket_max_size * (*table)->dim;
-        ACLRT_LAUNCH_KERNEL(allocate_bucket_vectors_kernel)(1, 0, (*table)->buckets, index, address);
+        ACLRT_LAUNCH_KERNEL(allocate_bucket_vectors_kernel)(1, 0, (*table)->buckets, index, address, value_size);
       } else {
         V* h_ptr =
             (*table)->slices[i] + j * (*table)->bucket_max_size * (*table)->dim;
         V* address = nullptr;
         NPU_CHECK(aclrtHostRegister(h_ptr, slice_real_size, ACL_HOST_REGISTER_MAPPED, (void**)&address));
         size_t index = start + num_of_allocated_buckets + j;
-        ACLRT_LAUNCH_KERNEL(allocate_bucket_vectors_kernel)(1, 0, (*table)->buckets, index, address);
+        ACLRT_LAUNCH_KERNEL(allocate_bucket_vectors_kernel)(1, 0, (*table)->buckets, index, address, value_size);
       }
     }
     NPU_CHECK(aclrtSynchronizeDevice());
@@ -166,7 +166,7 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
     allocator->alloc(MemoryType::Device, (void**)&(address),
                      bucket_memory_size * num_of_buckets);
     ACLRT_LAUNCH_KERNEL(allocate_bucket_others_kernel)(1, 0, (*table)->buckets, bucket_memory_size, num_of_buckets, i,
-                        address, reserve_size, bucket_max_size);
+                        address, reserve_size, bucket_max_size, value_size);
   }
   NPU_CHECK(aclrtSynchronizeDevice());
 
@@ -175,12 +175,12 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
     const size_t N = end - start + 1;
     const int grid_size = SAFE_GET_GRID_SIZE(N, block_size);
     ACLRT_LAUNCH_KERNEL(create_atomic_keys_kernel)
-        (grid_size, 0, (*table)->buckets, start, end, (*table)->bucket_max_size);
+        (grid_size, 0, (*table)->buckets, start, end, (*table)->bucket_max_size, value_size);
   }
 
   {
     ACLRT_LAUNCH_KERNEL(create_atomic_scores_kernel)
-    (block_dim, 0, (*table)->buckets, start, end, (*table)->bucket_max_size);
+    (block_dim, 0, (*table)->buckets, start, end, (*table)->bucket_max_size, value_size);
   }
   NPU_CHECK(aclrtSynchronizeDevice());
   NpuCheckError();
@@ -278,11 +278,12 @@ void destroy_table(Table<K, V, S>** table, BaseAllocator* allocator) {
   /* NOTICE: Only the buckets which index is the times of
    * `num_of_buckets_per_alloc` will hold a real address, and need to be freed
    */
+  constexpr size_t value_size = sizeof(V);
   for (size_t i = 0; i < (*table)->buckets_num;
        i += (*table)->num_of_buckets_per_alloc) {
     uint8_t* h_address;
     ACLRT_LAUNCH_KERNEL(get_bucket_others_address_kernel)
-    (1, 0, (*table)->buckets, i, d_address);
+    (1, 0, (*table)->buckets, i, d_address, value_size);
     NPU_CHECK(aclrtSynchronizeDevice());
     NPU_CHECK(aclrtMemcpy(&h_address, sizeof(uint8_t*), d_address,
                           sizeof(uint8_t*), ACL_MEMCPY_DEVICE_TO_HOST));

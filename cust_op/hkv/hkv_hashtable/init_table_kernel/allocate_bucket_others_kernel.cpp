@@ -21,17 +21,21 @@
 
 #include <kernel_operator.h>
 #include <cstdint>
-#include "./v35/int_table_kernel.h"
+#include "./v35/init_table_kernel.h"
+#include "../../include/simt_vf_dispatcher.h"
 
 using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void allocate_bucket_others_kernel(
     GM_ADDR buckets_gm, size_t total_size_per_bucket, size_t num_of_buckets,
     const int start_index, GM_ADDR address, const uint32_t reserve_size,
-    const size_t bucket_max_size) {
+    const size_t bucket_max_size, size_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
-  Simt::VF_CALL<allocate_bucket_others_vf<uint64_t, float, uint64_t>>(
-      Simt::Dim3{static_cast<uint32_t>(1)}, buckets_gm, total_size_per_bucket,
-      num_of_buckets, start_index, address, reserve_size, bucket_max_size);
+  DISPATCH_VALUE_SIZE(
+      value_size,
+      (Simt::VF_CALL<allocate_bucket_others_vf<uint64_t, DTYPE, uint64_t>>(
+          Simt::Dim3{static_cast<uint32_t>(1)}, buckets_gm,
+          total_size_per_bucket, num_of_buckets, start_index, address,
+          reserve_size, bucket_max_size)));
 }

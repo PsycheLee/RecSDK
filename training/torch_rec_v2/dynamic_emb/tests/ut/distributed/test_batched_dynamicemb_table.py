@@ -23,7 +23,7 @@ from typing import List, Dict, Any
 
 mock_dynamicemb = MagicMock()
 import sys
-sys.modules["dynamic_emb"] = mock_dynamicemb
+sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
 
 from dynamic_emb.distributed.batched_dynamicemb_table import (
     BatchedDynamicEmbeddingTablesV2,

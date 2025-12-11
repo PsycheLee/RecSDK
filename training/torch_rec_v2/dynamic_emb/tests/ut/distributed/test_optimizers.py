@@ -23,7 +23,7 @@ import sys
 
 mock_dynamicemb = MagicMock()
 import sys
-sys.modules["dynamic_emb"] = mock_dynamicemb
+sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
 
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import OptimizerArgs
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import EmbOptimType

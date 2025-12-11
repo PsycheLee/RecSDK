@@ -15,11 +15,12 @@
  */
 
 #include "./v35/rehash_kernel.h"
+#include "../../include/simt_vf_dispatcher.h"
 
 using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void rehash_kernel(
-    GM_ADDR table_gm, const size_t old_buckets_num) {
+    GM_ADDR table_gm, const size_t old_buckets_num, size_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   __gm__ Table<uint64_t, float, uint64_t>* __restrict__ table =
@@ -31,8 +32,8 @@ extern "C" __global__ __aicore__ void rehash_kernel(
 
   const uint64_t thread_all = THREAD_NUM * GetBlockNum();
 
-  Simt::VF_CALL<rehash_kernel_vf<uint64_t, float, uint64_t>>(
-      Simt::Dim3{THREAD_NUM}, table, old_buckets_num, thread_all,
-      GetBlockIdx());
+  DISPATCH_VALUE_SIZE(
+      value_size, (Simt::VF_CALL<rehash_kernel_vf<uint64_t, DTYPE, uint64_t>>(
+                      Simt::Dim3{THREAD_NUM}, table, old_buckets_num,
+                      thread_all, GetBlockIdx())));
 }
-
