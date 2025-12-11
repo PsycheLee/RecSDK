@@ -18,11 +18,10 @@ See the License for the specific language governing permissions and
 #include "register/register.h"
 #include "tiling/platform/platform_ascendc.h"
 
-
-constexpr int32_t RESERVED_UB_SIZE = 1024;
-constexpr int32_t LIMIT_DIM_NUM = 2;
-constexpr int32_t WORKSPACE_SIZE = 4 * 1024 * 1024;
-constexpr int32_t ALIGN = 32;
+constexpr uint32_t RESERVED_UB_SIZE = 1024;
+constexpr uint32_t LIMIT_DIM_NUM = 2;
+constexpr uint32_t WORKSPACE_SIZE = 4 * 1024 * 1024;
+constexpr uint32_t ALIGN = 32;
 
 namespace optiling {
 
@@ -40,9 +39,9 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int32_t offsetLen = *context->GetAttrs()->GetInt(1);
     int32_t jtNum =  *context->GetAttrs()->GetInt(2);
 
-    int32_t *outputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
-    int32_t *sliceSize = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
-    int32_t *inputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
+    uint32_t *outputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
+    uint32_t *sliceSize = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
+    uint32_t *inputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
     int64_t sliceIndex = 0;
 
     for(int i=0; i<offsetLen-1; i++){

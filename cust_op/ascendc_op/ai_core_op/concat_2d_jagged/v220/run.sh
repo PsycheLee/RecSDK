@@ -50,16 +50,16 @@ if [ "$#" -eq 1 ]; then
 fi
 
 # 利用msopgen生成可编译文件
-rm -rf ./dense_to_jagged
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i dense_to_jagged.json -f tf -c ${ai_core} -lan cpp -out ./dense_to_jagged -m 0 -op DenseToJagged
-rm -rf dense_to_jagged/op_kernel/*.h
-rm -rf dense_to_jagged/op_kernel/*.cpp
-rm -rf dense_to_jagged/op_host/*.h
-rm -rf dense_to_jagged/op_host/*.cpp
-cp -rf op_kernel dense_to_jagged/
-cp -rf op_host dense_to_jagged/
+rm -rf ./concat_2d_jagged
+python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i concat_jagged_tensor.json -f tf -c ${ai_core} -lan cpp -out ./concat_2d_jagged -m 0 -op ConcatJaggedTensor
+rm -rf concat_2d_jagged/op_kernel/*.h
+rm -rf concat_2d_jagged/op_kernel/*.cpp
+rm -rf concat_2d_jagged/op_host/*.h
+rm -rf concat_2d_jagged/op_host/*.cpp
+cp -rf op_kernel concat_2d_jagged/
+cp -rf op_host concat_2d_jagged/
 
-cd dense_to_jagged
+cd concat_2d_jagged
 
 # 判断当前目录下是否存在CMakePresets.json文件
 if [ ! -f "CMakePresets.json" ]; then
@@ -75,11 +75,11 @@ sed -i 's:"/usr/local/Ascend/latest":"/usr/local/Ascend/ascend-toolkit/latest":g
 # 修改vendor_name 防止覆盖之前vendor_name为customize的算子;
 # vendor_name需要和aclnn中的CMakeLists.txt中的CUST_PKG_PATH值同步，不同步aclnn会调用失败;
 # vendor_name字段值不能包含customize；包含会导致多算子部署场景CANN的vendors路径下config.ini文件内容截取错误
-sed -i 's:"customize":"dense_to_jagged":g' CMakePresets.json
+sed -i 's:"customize":"concat_2d_jagged":g' CMakePresets.json
 
 if [ "$ai_core" = "ai_core-Ascend310P3" ]; then
-    sed -i "1i #define SUPPORT_V200" ./op_kernel/dense_to_jagged.cpp
-    sed -i "1i #define SUPPORT_V200" ./op_host/dense_to_jagged.cpp
+    sed -i "1i #define SUPPORT_V200" ./op_kernel/concat_jagged_tensor.cpp
+    sed -i "1i #define SUPPORT_V200" ./op_host/concat_jagged_tensor.cpp
 fi
 
 line=`awk '/ENABLE_SOURCE_PACKAGE/{print NR}' CMakePresets.json`
