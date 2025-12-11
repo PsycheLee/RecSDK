@@ -27,7 +27,6 @@ from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     get_required_arg,
 )
 from dynamic_emb_extensions import (
-    dynamic_emb_adam_fused,
     dynamic_emb_adam_with_pointer,
     DynamicEmbTable,
 )
@@ -57,21 +56,7 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
         grads: torch.Tensor,
         values: torch.Tensor,
     ) -> None:
-        lr = self._opt_args.learning_rate
-        beta1 = self._opt_args.beta1
-        beta2 = self._opt_args.beta2
-        weight_decay = self._opt_args.weight_decay
-        eps = self._opt_args.eps
-        dynamic_emb_adam_fused(
-            grads,
-            values,
-            lr,
-            beta1,
-            beta2,
-            eps,
-            weight_decay,
-            self._iterations,
-        )
+        pass
 
     def fused_update_with_pointer(
         self,
