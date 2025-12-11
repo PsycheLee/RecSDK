@@ -33,6 +33,7 @@ from dynamic_emb_extensions import (
 from dynamic_emb.distributed.types import Storage
 
 
+DEFAULT_INDEX_TYPE = torch.int64
 DynamicEmbKernel = "DynamicEmb"
 
 DTYPE_NUM_BYTES: Dict[torch.dtype, int] = {
