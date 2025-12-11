@@ -4,7 +4,7 @@
     "language": "cpp",
     "input_desc": [
       {
-        "name": "inputXGm",
+        "name": "x",
         "param_type": "required",
         "format": [
           "ND", "ND"
@@ -14,7 +14,7 @@
         ]
       },
       {
-        "name": "inputUGm",
+        "name": "u",
         "param_type": "required",
         "format": [
           "ND", "ND"
@@ -24,8 +24,8 @@
         ]
       },
       {
-        "name": "gammaGm",
-        "param_type": "required",
+        "name": "weight",
+        "param_type": "optional",
         "format": [
           "ND", "ND"
         ],
@@ -34,8 +34,8 @@
         ]
       },
       {
-        "name": "betaGm",
-        "param_type": "required",
+        "name": "bias",
+        "param_type": "optional",
         "format": [
           "ND", "ND"
         ],
@@ -46,7 +46,7 @@
     ],
     "output_desc": [
       {
-        "name": "outputGm",
+        "name": "y",
         "param_type": "required",
         "format": [
           "ND", "ND"
