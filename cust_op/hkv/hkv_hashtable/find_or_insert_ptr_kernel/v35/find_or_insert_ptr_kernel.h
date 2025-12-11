@@ -110,7 +110,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
         target_pos = current_pos;
         // 当前还不支持digest，所以传0
         ScoreFunctor::update_with_digest(bucket_keys_ptr, target_pos, scores_ptr,
-          kv_idx, score, bucket_capacity, 0, false);
+          kv_idx, score, bucket_capacity, get_digest<K>(key), false);
         break;
       } else if (key_val == EMPTY_KEY) {
         // 3.2 找到空位，尝试插入
@@ -122,7 +122,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
           *current_key_ptr = key;
           // 当前还不支持digest，所以传0
           ScoreFunctor::update_with_digest(bucket_keys_ptr, target_pos, scores_ptr,
-            kv_idx, score, bucket_capacity, 0, true);
+            kv_idx, score, bucket_capacity, get_digest<K>(key), true);
           atomicAdd(bucket_size_ptr, 1);
           found = true;
           break;
@@ -155,7 +155,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_or_insert_ptr_kernel_vf(
               target_pos = min_pos;
               // 当前还不支持digest，所以传0
               ScoreFunctor::update_with_digest(bucket_keys_ptr, target_pos, scores_ptr,
-                kv_idx, score, bucket_capacity, 0, true);
+                kv_idx, score, bucket_capacity, get_digest<K>(key), true);
               *current_key_ptr = key;
             } else {
               (void)Simt::AtomicExch(current_key_ptr, current_key);
