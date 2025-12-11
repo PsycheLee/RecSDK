@@ -151,9 +151,9 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kerne
       if (scores) {
         scores[kv_idx] = score;
       }
-      values[kv_idx] = bucket_values_ptr + key_pos * dim;
+      value_ptrs[kv_idx] = bucket_values_ptr + key_pos * dim;
     } else {
-      values[kv_idx] = nullptr;
+      value_ptrs[kv_idx] = nullptr;
     }
   }
 }
