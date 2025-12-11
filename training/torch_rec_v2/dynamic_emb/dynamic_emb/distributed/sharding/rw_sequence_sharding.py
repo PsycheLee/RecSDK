@@ -39,6 +39,10 @@ from torchrec.distributed.types import QuantizedCommCodecs, ShardingEnv
 from torchrec.distributed.embedding_lookup import (
     GroupedEmbeddingsLookup as _GroupedEmbeddingsLookup,
 )
+from dynamic_emb.distributed.batched_dynamicemb_compute_kernel import (
+    BatchedDynamicEmbedding,
+)
+
 
 class GroupedEmbeddingsLookup(_GroupedEmbeddingsLookup):
     def _create_embedding_kernel(
@@ -52,6 +56,13 @@ class GroupedEmbeddingsLookup(_GroupedEmbeddingsLookup):
             fallback to base class
             """
             return super()._create_embedding_kernel(config=config, pg=pg, device=device)
+        else:
+            self._need_prefetch = True
+            return BatchedDynamicEmbedding(
+                config=config,
+                pg=pg,
+                device=device,
+            )
 
 class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
     """
