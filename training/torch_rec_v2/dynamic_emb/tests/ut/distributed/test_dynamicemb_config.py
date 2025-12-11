@@ -26,7 +26,7 @@ from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbEvictStrategy,
     next_power_of_2,
 )
-from dynamic_emb import InitializerArgs
+from dynamic_emb_extensions import InitializerArgs
 
 
 class TestDynamicEmbInitializerMode:

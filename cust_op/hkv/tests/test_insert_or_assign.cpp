@@ -26,11 +26,8 @@ using namespace std;
 using namespace npu::hkv;
 using namespace test_util;
 
-using K = uint64_t;
-using V = float;
-using S = uint64_t;
-
-TEST(test_insert_or_assign, test_insert) {
+template<typename K, typename V, typename S>
+void test_insert_basic() {
   // 1. 初始化
   init_env();
 
@@ -92,7 +89,7 @@ TEST(test_insert_or_assign, test_insert) {
 
   // 4. 插值
   // 4.1 生产连续值
-  create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, nullptr, key_num);
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, host_values.data(), key_num);
   ASSERT_EQ(aclrtMemcpy(device_keys, key_num * each_key_size, host_keys.data(),
                         key_num * each_key_size, ACL_MEMCPY_HOST_TO_DEVICE),
             ACL_ERROR_NONE);
@@ -153,3 +150,11 @@ TEST(test_insert_or_assign, test_insert) {
 
   ASSERT_EQ(aclrtFreeHost(host_found), ACL_ERROR_NONE);
 }
+
+TEST(test_insert_or_assign, test_insert) {
+  test_insert_basic<uint64_t, float, uint64_t>();
+  test_insert_basic<uint64_t, double, uint64_t>();
+  test_insert_basic<int64_t, uint16_t, uint64_t>();
+  test_insert_basic<int64_t, uint8_t, uint64_t>();
+}
+
