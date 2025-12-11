@@ -32,7 +32,9 @@ using K = uint64_t;
 using V = float;
 using S = uint64_t;
 
-TEST(test_export_batch, test_export) {
+// TEST(test_export_batch, test_export) {
+template<typename K, typename V, typename S>
+void test_export_batch_basic_key_num_1024() {
   // 1. 初始化
   init_env();
 
@@ -215,4 +217,11 @@ TEST(test_export_batch, test_export) {
   ASSERT_EQ(aclrtFree(device_values), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_values_ptr), ACL_ERROR_NONE);
   ASSERT_EQ(aclrtFree(device_found), ACL_ERROR_NONE);
+}
+
+TEST(test_export_batch, test_export) {
+  test_export_batch_basic_key_num_1024<uint64_t, float, uint64_t>();
+  test_export_batch_basic_key_num_1024<uint64_t, double, uint64_t>();
+  test_export_batch_basic_key_num_1024<int64_t, uint16_t, uint64_t>();
+  test_export_batch_basic_key_num_1024<int64_t, uint8_t, uint64_t>();
 }

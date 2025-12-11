@@ -32,10 +32,12 @@ namespace npu {
 namespace hkv {
 using namespace AscendC;
 
-constexpr uint32_t THREAD_NUM = 512;
+constexpr uint32_t THREAD_NUM = 2048;
 
 template <class K, class V, class S>
 __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(
+
+  
     GM_ADDR table_gm, GM_ADDR buckets_gm, GM_ADDR key_gm, GM_ADDR val_gm,
     GM_ADDR score_gm, const size_t offset, const size_t search_length,
     const uint64_t total_thread_num, GM_ADDR dump_counter_gm,
