@@ -1,5 +1,5 @@
 diff --git a/detect.py b/detect.py
-index 535e196f..fb5de32a 100644
+index 535e196f..388f9355 100644
 --- a/detect.py
 +++ b/detect.py
 @@ -33,10 +33,16 @@ import csv
@@ -223,6 +223,7 @@ index 535e196f..fb5de32a 100644
 +                if os.environ.get('MODEL_PROFILING_FLAG', "0") == "1" and not PROFILING_RAN:
 +                    PROFILING_RAN = True
 +                    steps = 10
++                    torch.cuda.synchronize()
 +                    with torch.profiler.profile(
 +                        activities=[
 +                            torch.profiler.ProfilerActivity.CPU,
@@ -238,7 +239,6 @@ index 535e196f..fb5de32a 100644
 +                        ) as prof:
 +                        LOGGER.info("profiling start...")
 +                        for step in range(steps):
-+                            torch.cuda.synchronize()
 +                            LOGGER.info(f"profiling steps == {step}")
 +                            pred = model(im_batch, augment=augment, visualize=visualize)
 +                            torch.cuda.synchronize()
