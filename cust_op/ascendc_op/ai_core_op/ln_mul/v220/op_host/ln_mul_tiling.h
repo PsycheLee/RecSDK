@@ -34,6 +34,8 @@ TILING_DATA_FIELD_DEF(uint32_t, loopCountTail);       // 尾核完整迭代次�
 TILING_DATA_FIELD_DEF(uint32_t, tailRowLeft);         // 尾核剩余行数
 TILING_DATA_FIELD_DEF(uint32_t, baseCoreRows);        // 尾核分配的行数
 TILING_DATA_FIELD_DEF(uint32_t, formerCoreNums);      // 分配到formerCoreRows数据的核数
+TILING_DATA_FIELD_DEF(bool, enableWeight);            // 是否传入weight参数LayerNorm的计算
+TILING_DATA_FIELD_DEF(bool, enableBias);              // 是否传入bias参数LayerNorm的计算
 END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(LnMul, LnMulTilingData)

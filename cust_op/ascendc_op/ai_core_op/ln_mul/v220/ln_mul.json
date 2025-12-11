@@ -4,55 +4,55 @@
     "language": "cpp",
     "input_desc": [
       {
-        "name": "inputXGm",
+        "name": "x",
         "param_type": "required",
         "format": [
           "ND", "ND"
         ],
         "type": [
-          "fp32"
+          "fp32", "fp16"
         ]
       },
       {
-        "name": "inputUGm",
+        "name": "u",
         "param_type": "required",
         "format": [
           "ND", "ND"
         ],
         "type": [
-          "fp32"
+          "fp32", "fp16"
         ]
       },
       {
-        "name": "gammaGm",
-        "param_type": "required",
+        "name": "weight",
+        "param_type": "optional",
         "format": [
           "ND", "ND"
         ],
         "type": [
-          "fp32"
+          "fp32", "fp16"
         ]
       },
       {
-        "name": "betaGm",
-        "param_type": "required",
+        "name": "bias",
+        "param_type": "optional",
         "format": [
           "ND", "ND"
         ],
         "type": [
-          "fp32"
+          "fp32", "fp16"
         ]
       }
     ],
     "output_desc": [
       {
-        "name": "outputGm",
+        "name": "y",
         "param_type": "required",
         "format": [
           "ND", "ND"
         ],
         "type": [
-          "fp32"
+          "fp32", "fp16"
         ]
       }
     ]

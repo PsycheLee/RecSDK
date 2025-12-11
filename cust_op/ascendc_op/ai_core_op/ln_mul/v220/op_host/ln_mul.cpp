@@ -42,11 +42,28 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     const gert::Shape shape = x1_shape->GetStorageShape();
     auto aLength = shape[0];  // A
     auto rLength = shape[1];  // R
-    auto rLengthWithPadding = ((rLength * sizeof(float) + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE /
-                              sizeof(float);  // rLengthWithPadding 32位对齐
+    const auto dataType = context->GetInputTensor(0)->GetDataType();
+    uint32_t dataTypeSize = dataType == ge::DT_FLOAT ? 4U : 2U;
+    float epsilon = dataType == ge::DT_FLOAT ? 1e-6 : 1e-5;
+    auto rLengthWithPadding = ((rLength * dataTypeSize + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE /
+                              dataTypeSize;  // rLengthWithPadding 32位对齐
+    uint32_t isFloat32 = dataType == ge::DT_FLOAT ? 1U : 2U;
+    LnMulTilingData tiling;
+    auto weightShape = context->GetInputShape(2U);
+    if (weightShape->GetStorageShape().GetShapeSize() == 0) {
+        tiling.set_enableWeight(false);
+    } else {
+        tiling.set_enableWeight(true);
+    }
+    auto biasShape = context->GetInputShape(3U);
+    if (biasShape->GetStorageShape().GetShapeSize() == 0) {
+        tiling.set_enableBias(false);
+    } else {
+        tiling.set_enableBias(true);
+    }
 
-    // 计算一行结果需要的字节数: x(R)+u(R)+gamma(R)+beta(R)+tmp(R)+output(R)+mean(1)+rstd(1)+oneLocal(1)+reducesum(1)
-    auto perRowMemory = (rLengthWithPadding * 6 + 4) * sizeof(float);
+    // 计算一行结果需要的字节数: x(R)+u(R)+weight(R)+bias(R)+tmp(R)+y(R)+mean(1)+rstd(1)+oneLocal(1)+reducesum(1)
+    auto perRowMemory = (rLengthWithPadding * 12 + 4) * dataTypeSize;
     // 每个核每次能处理的行数
     auto perCoreComputeRows = ubCanUsed / perRowMemory;
 
@@ -66,11 +83,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint64_t tailRowLeft = baseCoreRows - loopCountTail * perCoreComputeRows;
 
     // 设置tiling参数
-    LnMulTilingData tiling;
     tiling.set_aLength(aLength);
     tiling.set_rLength(rLength);
     tiling.set_rLengthWithPadding(rLengthWithPadding);
-    tiling.set_epsilon(0.00001);
+    tiling.set_epsilon(epsilon);
     tiling.set_coreNum(coreNum);
     tiling.set_perCoreComputeRows(perCoreComputeRows);
     tiling.set_formerCoreRows(formerCoreRows);
@@ -82,7 +98,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_formerCoreNums(formerCoreNums);
 
     context->SetBlockDim(coreNum);
-    context->SetTilingKey(1);
+    context->SetTilingKey(isFloat32);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
     return ge::GRAPH_SUCCESS;
@@ -104,31 +120,31 @@ class LnMul : public OpDef {
 public:
     explicit LnMul(const char* name) : OpDef(name)
     {
-        this->Input("inputXGm")
+        this->Input("x")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT})
-            .Format({ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND});
-        this->Input("inputUGm")
+            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+        this->Input("u")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT})
-            .Format({ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND});
-        this->Input("gammaGm")
+            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+        this->Input("weight")
+            .ParamType(OPTIONAL)
+            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+        this->Input("bias")
+            .ParamType(OPTIONAL)
+            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
+        this->Output("y")
             .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT})
-            .Format({ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND});
-        this->Input("betaGm")
-            .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT})
-            .Format({ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND});
-        this->Output("outputGm")
-            .ParamType(REQUIRED)
-            .DataType({ge::DT_FLOAT})
-            .Format({ge::FORMAT_ND})
-            .UnknownShapeFormat({ge::FORMAT_ND});
+            .DataType({ge::DT_FLOAT, ge::DT_FLOAT16})
+            .Format({ge::FORMAT_ND, ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND});
 
         this->SetInferShape(ge::InferShape);
 

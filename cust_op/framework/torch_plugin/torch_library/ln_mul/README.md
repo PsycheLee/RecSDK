@@ -3,7 +3,7 @@
 # Pytorch框架对外接口原型
 
 ```python
-torch.ops.mxrec.ln_mul(Tensor x, Tensor u, Tensor gamma, Tensor beta) -> Tensor
+torch.ops.mxrec.ln_mul(Tensor x, Tensor u, Tensor weight, Tensor bias) -> Tensor
 ```
 # 参数说明
 
@@ -11,8 +11,8 @@ torch.ops.mxrec.ln_mul(Tensor x, Tensor u, Tensor gamma, Tensor beta) -> Tensor
 |--------|-------|---------|---------------|---------------------------------------|--------------|------------------------------------------------------------------------|
 | x      | 输入    | Tensor  | float32 | [A, R]                          |              |                                                                        |
 | u      | 输入    | Tensor  | float32   |    [A, R]                                 |  |
-| gamma  | 输入    | Tensor | float32           |      [R]                                 |              |                                        |
-| beta   | 输入    | Tensor   | float32         |       [R]                                |              |
+| weight  | 输入    | Tensor | float32           |      [R]                                 |              |                                        |
+| bias   | 输入    | Tensor   | float32         |       [R]                                |              |
 | output | 输出    | Tensor   | float32         |       [A, R]                              |              |
 
 # 运行算子样例
@@ -44,8 +44,8 @@ CURR_DIR = Path(__file__).resolve().parent
 torch.ops.load_library(str(CURR_DIR.parent.parent.parent /
                            "framework/torch_plugin/torch_library/ln_mul/build/libln_mul.so"))
 
-def get_op(x: torch.Tensor, u: torch.Tensor, gamma: torch.Tensor, beta: torch.Tensor):
-    y = torch.ops.mxrec.ln_mul(x, u, gamma, beta)
+def get_op(x: torch.Tensor, u: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor):
+    y = torch.ops.mxrec.ln_mul(x, u, weight, bias)
     return y.cpu().numpy()
 
 if __name__ == "__main__":
@@ -55,9 +55,9 @@ if __name__ == "__main__":
     dtype = torch.float32
     x = torch.randn(a, r, device="npu", dtype=dtype)
     u = torch.randn(a, r, device="npu", dtype=dtype)
-    gamma = torch.randn(r, device="npu", dtype=dtype)
-    beta = torch.randn(r, device="npu", dtype=dtype)
-    y_op = get_op(x, u, gamma, beta)
+    weight = torch.randn(r, device="npu", dtype=dtype)
+    bias = torch.randn(r, device="npu", dtype=dtype)
+    y_op = get_op(x, u, weight, bias)
 ```
 
 注：上述用例为通用场景执行，更详细精度、多场景测试用例请参考用例[test_ln_mul.py](../../../../test/ln_mul_test/torch/test_ln_mul.py)。

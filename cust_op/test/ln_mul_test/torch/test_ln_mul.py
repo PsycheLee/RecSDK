@@ -20,6 +20,7 @@ import pytest
 import torch
 import torch_npu
 import numpy as np
+import torch.nn.functional as F
 
 torch.npu.config.allow_internal_format = False
 CURR_DIR = Path(__file__).resolve().parent
@@ -27,52 +28,53 @@ torch.ops.load_library(str(CURR_DIR.parent.parent.parent /
                            "framework/torch_plugin/torch_library/ln_mul/build/libln_mul.so"))
 
 
-def get_golden(x: np.ndarray, u: np.ndarray, gamma: np.ndarray, beta: np.ndarray, eps: float = 1e-5):
+def get_golden(x: torch.Tensor, u: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor, enable_weight_bias: bool,
+               eps: float):
     """
-    x,u   : [A, R]  float32
-    gamma : [R]     同一 dtype
-    beta  : [R]     同一 dtype
-    return: y       float32
+    x,u    : [A, R]  float32/float16
+    weight : [R]     同一 dtype
+    bias   : [R]     同一 dtype
+    return : y       float32/float16
     """
-    x_f = x.astype(np.float32)
-    u_f = u.astype(np.float32)
-    gamma_f = gamma.astype(np.float32)
-    beta_f = beta.astype(np.float32)
-
-    mean = x_f.mean(axis=1, keepdims=True)          # [A, 1]
-    var = x_f.var(axis=1, keepdims=True, ddof=0)    # [A, 1]
-    rstd = 1.0 / np.sqrt(var + eps)                 # [A, 1]
-
-    y = (x_f - mean) * rstd * gamma_f + beta_f      # broadcasting [A, R]
-    y = y * u_f
-    return y.astype(x.dtype)
-
-
-def get_op(x: torch.Tensor, u: torch.Tensor, gamma: torch.Tensor, beta: torch.Tensor):
-    y = torch.ops.mxrec.ln_mul(x, u, gamma, beta)
+    normalized_shape = [x.shape[1]]
+    if enable_weight_bias:
+        y = F.layer_norm(x, normalized_shape=normalized_shape, weight=weight, bias=bias, eps=eps)
+    else:
+        y = F.layer_norm(x, normalized_shape=normalized_shape, eps=eps)
+    y = y * u
     return y.cpu().numpy()
 
 
-@pytest.mark.parametrize("dtype", [torch.float32])
+def get_op(x: torch.Tensor, u: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor, enable_weight_bias):
+    if enable_weight_bias:
+        y = torch.ops.mxrec.ln_mul(x, u, weight, bias)
+    else:
+        y = torch.ops.mxrec.ln_mul(x, u)
+    return y.cpu().numpy()
+
+
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float16])
 @pytest.mark.parametrize("a", [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048])
 @pytest.mark.parametrize("r", [1, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048])
-def test_ln_mul(dtype, a, r):
+@pytest.mark.parametrize("enable_weight_bias", [True, False])
+def test_ln_mul(dtype, a, r, enable_weight_bias):
     torch.npu.set_device(0)
     # 构造随机输入
     x = torch.randn(a, r, device="npu", dtype=dtype)
     u = torch.randn(a, r, device="npu", dtype=dtype)
-    gamma = torch.randn(r, device="npu", dtype=dtype)
-    beta = torch.randn(r, device="npu", dtype=dtype)
+    weight = torch.randn(r, device="npu", dtype=dtype)
+    bias = torch.randn(r, device="npu", dtype=dtype)
+    eps = 1e-6 if dtype == torch.float32 else 1e-5
 
     # golden
-    y_golden = get_golden(x.cpu().numpy(), u.cpu().numpy(), gamma.cpu().numpy(), beta.cpu().numpy())
+    y_golden = get_golden(x, u, weight, bias, enable_weight_bias, eps)
 
     # 自定义算子
-    y_op = get_op(x, u, gamma, beta)
+    y_op = get_op(x, u, weight, bias, enable_weight_bias)
 
     # 断言
-    rtol = 1e-3 if dtype == torch.float16 else 1e-4
-    atol = 1e-4 if dtype == torch.float32 else 1e-3
+    rtol = 2 ** (-8) if dtype == torch.float16 else 2 ** (-11)
+    atol = 2 ** (-11) if dtype == torch.float32 else 2 ** (-8)
     np.testing.assert_allclose(y_op, y_golden, rtol=rtol, atol=atol)
 
 

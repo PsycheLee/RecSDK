@@ -25,7 +25,7 @@ ln_mul
 # 功能
 ![ln_mul示意图](./ln_mul示意图.jpg)
 
-实现上述图中计算的功能，对输入X进行LayerNorm，在将其结果分别于gamma和beta进行计算，最后在和输入U做乘法得到最后的结果，
+实现上述图中计算的功能，对输入X进行LayerNorm，在将其结果分别于weight和bias进行计算，最后在和输入U做乘法得到最后的结果，
 对应开源API: torch.ops.mxrec.ln_mul
 
 # 算子实现原理
@@ -38,7 +38,7 @@ ln_mul
 4. 计算(x - mean) * (x - mean)
 5. 计算上述结果每一行的均值即方差var
 6. 计算标准差的倒数rstd=1.0/sqrt(var+epsilon)
-7. 计算layernorm的结果rstd * (x - mean) * gamma + beta
+7. 计算layernorm的结果rstd * (x - mean) * weight + bias
 8. 最后layernorm的结果与输入u相乘output=layernorm * u
 ```
 
@@ -48,9 +48,9 @@ ln_mul
 |--------|-------|---------|---------------|---------------------------------------|--------------|------------------------------------------------------------------------|
 | x      | 输入    | Tensor  | float32 | [A, R]                          |              |                                                                        |
 | u      | 输入    | Tensor  | float32   |    [A, R]                                 |  |
-| gamma  | 输入    | Tensor | float32           |      [R]                                 |              |                                        |
-| beta   | 输入    | Tensor   | float32         |       [R]                                |              |
-| output | 输出    | Tensor   | float32         |       [A, R]                              |              |
+| weight | 输入    | Tensor | float32           |      [R]                                 |              |                                        |
+| bias   | 输入    | Tensor   | float32         |       [R]                                |              |
+| y      | 输出    | Tensor   | float32         |       [A, R]                              |              |
 
 # 算子编译部署
 
