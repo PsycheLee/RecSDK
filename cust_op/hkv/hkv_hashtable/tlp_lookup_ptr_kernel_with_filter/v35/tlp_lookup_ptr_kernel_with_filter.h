@@ -26,7 +26,6 @@
 
 #include <cstdint>
 
-#include "../../../include/score_functor.h"
 #include "../../../include/types.h"
 #include "../../../include/utils.h"
 #include "../../../include/score_functor.h"
@@ -91,7 +90,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kerne
       __gm__ D* digests_ptr = BUCKET::digests(bucket_keys_ptr, bucket_capacity, pos_cur);
       __gm__ VecD_Load* digests_vec = reinterpret_cast<__gm__ VecD_Load*>(digests_ptr);
       VecD_Comp digests_arr[4] = {(*digests_vec).x, (*digests_vec).y, (*digests_vec).z, (*digests_vec).w};
-
+#pragma unroll
       for (int i = 0; i < 4 && !done; i++) {
         VecD_Comp probe_digests = digests_arr[i];
         uint32_t possible_pos = 0;
