@@ -34,7 +34,7 @@ using S = uint64_t;
 
 // TEST(test_export_batch, test_export) {
 template<typename K, typename V, typename S>
-void test_export_batch_basic_key_num_1024() {
+void test_export_batch_basic_key_num_1024(int key_num_1024 = 1) {
   // 1. 初始化
   init_env();
 
@@ -48,7 +48,8 @@ void test_export_batch_basic_key_num_1024() {
       << "need:" << hbm_for_values;
 
   constexpr size_t dim = 8;
-  constexpr size_t key_num = 1UL * 1024;
+  //constexpr size_t key_num = 1UL * 1024;
+  constexpr size_t key_num = 1UL * 1024 * key_num_1024;
   constexpr size_t init_capacity = 128UL * 1024;
 
   size_t each_key_size = sizeof(K);
@@ -224,4 +225,19 @@ TEST(test_export_batch, test_export) {
   test_export_batch_basic_key_num_1024<uint64_t, double, uint64_t>();
   test_export_batch_basic_key_num_1024<int64_t, uint16_t, uint64_t>();
   test_export_batch_basic_key_num_1024<int64_t, uint8_t, uint64_t>();
+
+  test_export_batch_basic_key_num_1024<uint64_t, float, uint64_t>(32);
+  test_export_batch_basic_key_num_1024<uint64_t, double, uint64_t>(32);
+  test_export_batch_basic_key_num_1024<int64_t, uint16_t, uint64_t>(32);
+  test_export_batch_basic_key_num_1024<int64_t, uint8_t, uint64_t>(32);
+
+  test_export_batch_basic_key_num_1024<uint64_t, float, uint64_t>(64);
+  test_export_batch_basic_key_num_1024<uint64_t, double, uint64_t>(64);
+  test_export_batch_basic_key_num_1024<int64_t, uint16_t, uint64_t>(64);
+  test_export_batch_basic_key_num_1024<int64_t, uint8_t, uint64_t>(64);
+
+  test_export_batch_basic_key_num_1024<uint64_t, float, uint64_t>(100);
+  test_export_batch_basic_key_num_1024<uint64_t, double, uint64_t>(100);
+  test_export_batch_basic_key_num_1024<int64_t, uint16_t, uint64_t>(100);
+  test_export_batch_basic_key_num_1024<int64_t, uint8_t, uint64_t>(100);
 }
