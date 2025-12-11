@@ -193,8 +193,8 @@ class DynamicEmbScoreStrategy(enum.IntEnum):
     Attributes
     ----------
     TIMESTAMP:
-        In a forward pass, embedding table's scores will be set to global nanosecond timer of device, and due to the timing of NPU scheduling,
-          different scores may have slight differences.
+        In a forward pass, embedding table's scores will be set to global nanosecond timer of device,
+        and due to the timing of NPU scheduling, different scores may have slight differences.
         Users must not set scores under TIMESTAMP mode.
     STEP:
         Each embedding table has a member `step` which will increment for every forward pass.
@@ -283,7 +283,8 @@ class _ContextOptions:
         device_id: Optional[int], optional
             NPU device index.
         optimizer_type: OptimizerType
-            Used internally to determine how much memory optimizer states will consume, and default to `OptimizerType.Null`.
+            Used internally to determine how much memory optimizer states will consume,
+            and default to `OptimizerType.Null`.
 
     3. Will be removed in the feature.
         block_size: int
