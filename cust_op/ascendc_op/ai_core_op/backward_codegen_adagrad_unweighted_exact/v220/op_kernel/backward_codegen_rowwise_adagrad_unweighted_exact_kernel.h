@@ -301,7 +301,7 @@ public:
                                i, theArgs.thisMomentumOffset);
                 // 直接使用float变量进行操作，而不是tensor
                 float momentum_value = newOutLt.GetValue(thisMomentIndex);
-                // momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, momentum_value);
+                momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, momentum_value);
                 // AscendC::DataCacheCleanAndInvalid<float, AscendC::CacheLine::SINGLE_CACHE_LINE,
                 //                               AscendC::DcciDst::CACHELINE_OUT>(momentum1DevOutGT[theArgs.thisMomentumOffset * 16]);
                 KERNEL_DUMP_TENSOR(momentum1DevOutGT, 50, "momentum1DevOutGT");
