@@ -735,7 +735,7 @@ public:
 
             LocalTensor<float> newInLt = queIn.DeQue<float>();
             LocalTensor<qType> outLt = queOut.AllocTensor<qType>();
-            if constexpr (std::is_same<qType, float>::value)
+            if constexpr (std::is_same<qType, float>::value) {
                 DataCopy(outLt.template ReinterpretCast<float>(), newInLt, thisLen);
             } else {
                 Cast(outLt, newInLt, RoundMode::CAST_RINT, thisLen);
