@@ -38,6 +38,7 @@ __inline__ __device__ void copy_key_to_new_bucket(
     if (new_bucket->keys_[cur_pos] == EMPTY_KEY) {
       new_bucket->keys_[cur_pos] = key;
       new_bucket->scores_[cur_pos] = score;
+      new_bucket->digests_[cur_pos] = get_digest<K>(key);
       (*new_bucket_size)++;
 
       size_t vector_start_pos = cur_pos * dim;
@@ -80,14 +81,16 @@ __inline__ __device__ void defragmentation_for_rehash(
         (cur_pos < start_pos && start_pos <= remove_pos) ||
         (remove_pos < cur_pos && cur_pos < start_pos)) {
       // 4. 找到符合场景，将目标key前移，后将目标key位置置空
-      cur_bucket->keys_[remove_pos] = cur_bucket->keys_[cur_pos];
+      cur_bucket->keys_[remove_pos] = cur_key;
       cur_bucket->scores_[remove_pos] = cur_bucket->scores_[cur_pos];
+      cur_bucket->digests_[remove_pos] = get_digest<K>(cur_key);
       for (size_t i = 0; i < dim; i++) {
         cur_bucket->vectors[remove_pos * dim + i] =
             cur_bucket->vectors[cur_pos * dim + i];
       }
 
       cur_bucket->keys_[cur_pos] = EMPTY_KEY;
+      cur_bucket->digests_[cur_pos] = empty_digest<K>();
 
       // 5. 当前位置变为新的空位置，重新循环
       remove_pos = cur_pos;
