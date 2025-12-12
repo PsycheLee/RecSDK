@@ -669,7 +669,7 @@ public:
         }
     }
 
-    __aicore__ inline void CastThisLen(int64_t thisLen) {
+    __aicore__ inline void CastThisLen(int64_t thisLen, int64_t outOffset) {
         DataCopyParams srcCopyParams;
         srcCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
         srcCopyParams.srcStride = (xDim2 * vDim - vDim) * sizeof(qType) / DATA_ALIGN_BYTES;
@@ -694,7 +694,7 @@ public:
 
         LocalTensor<qType> newOutLt = queOut.DeQue<qType>();
         DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
-        
+
         queIn.FreeTensor(newInLt);
     }
 
@@ -765,7 +765,7 @@ public:
             queOut.FreeTensor(newOutLt);
 
             if constexpr (std::is_same<qType, half>::value && needCast == true) {
-                CastThislen(thisLen);
+                CastThisLen(thisLen, outOffset);
             }
             remain = remain - thisLen;
         }
