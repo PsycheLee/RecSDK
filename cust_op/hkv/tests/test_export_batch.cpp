@@ -19,7 +19,6 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
-
 #include "acl/acl.h"
 #include "hkv_hashtable.h"
 #include "test_util.h"
@@ -32,8 +31,7 @@ using K = uint64_t;
 using V = float;
 using S = uint64_t;
 
-// TEST(test_export_batch, test_export) {
-template<typename K, typename V, typename S>
+template <typename K, typename V, typename S>
 void test_export_batch_basic(int key_num_in = 1024) {
   // 1. 初始化
   init_env();
@@ -48,7 +46,6 @@ void test_export_batch_basic(int key_num_in = 1024) {
       << "need:" << hbm_for_values;
 
   constexpr size_t dim = 8;
-  //constexpr size_t key_num = 1UL * 1024;
   size_t key_num = 1UL * key_num_in;
   constexpr size_t init_capacity = 128UL * 1024;
 
@@ -96,7 +93,7 @@ void test_export_batch_basic(int key_num_in = 1024) {
 
   // 4. 插值
   // 4.1 生产连续值
-  create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, nullptr,
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, host_values.data(),
                                        key_num);
   ASSERT_EQ(aclrtMemcpy(device_keys, key_num * each_key_size, host_keys.data(),
                         key_num * each_key_size, ACL_MEMCPY_HOST_TO_DEVICE),
@@ -220,7 +217,7 @@ void test_export_batch_basic(int key_num_in = 1024) {
   ASSERT_EQ(aclrtFree(device_found), ACL_ERROR_NONE);
 }
 
-template<typename K, typename V, typename S>
+template <typename K, typename V, typename S>
 void test_export_batch_basic_2(int key_num_in = 1024) {
   // 1. 初始化
   init_env();
@@ -235,7 +232,6 @@ void test_export_batch_basic_2(int key_num_in = 1024) {
       << "need:" << hbm_for_values;
 
   constexpr size_t dim = 16;
-  //constexpr size_t key_num = 1UL * 1024;
   size_t key_num = 1UL * key_num_in;
   constexpr size_t init_capacity = 128UL * 1024;
 
@@ -280,10 +276,10 @@ void test_export_batch_basic_2(int key_num_in = 1024) {
 
   aclrtStream stream = nullptr;
   ASSERT_EQ(aclrtCreateStream(&stream), ACL_ERROR_NONE);
-
+`
   // 4. 插值
   // 4.1 生产连续值
-  create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, nullptr,
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, host_values.data(),
                                        key_num);
   ASSERT_EQ(aclrtMemcpy(device_keys, key_num * each_key_size, host_keys.data(),
                         key_num * each_key_size, ACL_MEMCPY_HOST_TO_DEVICE),
@@ -407,13 +403,11 @@ void test_export_batch_basic_2(int key_num_in = 1024) {
   ASSERT_EQ(aclrtFree(device_found), ACL_ERROR_NONE);
 }
 
-
-
 TEST(test_export_batch, test_export) {
-  test_export_batch_basic<uint64_t, float, uint64_t>(1*1024);
-  test_export_batch_basic<uint64_t, double, uint64_t>(1*1024);
-  test_export_batch_basic<int64_t, uint16_t, uint64_t>(1*1024);
-  test_export_batch_basic<int64_t, uint8_t, uint64_t>(1*1024);
+  test_export_batch_basic<uint64_t, float, uint64_t>(1 * 1024);
+  test_export_batch_basic<uint64_t, double, uint64_t>(1 * 1024);
+  test_export_batch_basic<int64_t, uint16_t, uint64_t>(1 * 1024);
+  test_export_batch_basic<int64_t, uint8_t, uint64_t>(1 * 1024);
 
   test_export_batch_basic<uint64_t, float, uint64_t>(32 * 1024);
   test_export_batch_basic<uint64_t, double, uint64_t>(32 * 1024);
@@ -425,10 +419,10 @@ TEST(test_export_batch, test_export) {
   test_export_batch_basic<int64_t, uint16_t, uint64_t>(64 * 1024);
   test_export_batch_basic<int64_t, uint8_t, uint64_t>(64 * 1024);
 
-  test_export_batch_basic_2<uint64_t, float, uint64_t>(1*1024);
-  test_export_batch_basic_2<uint64_t, double, uint64_t>(1*1024);
-  test_export_batch_basic_2<int64_t, uint16_t, uint64_t>(1*1024);
-  test_export_batch_basic_2<int64_t, uint8_t, uint64_t>(1*1024);
+  test_export_batch_basic_2<uint64_t, float, uint64_t>(1 * 1024);
+  test_export_batch_basic_2<uint64_t, double, uint64_t>(1 * 1024);
+  test_export_batch_basic_2<int64_t, uint16_t, uint64_t>(1 * 1024);
+  test_export_batch_basic_2<int64_t, uint8_t, uint64_t>(1 * 1024);
 
   test_export_batch_basic_2<uint64_t, float, uint64_t>(32 * 1024);
   test_export_batch_basic_2<uint64_t, double, uint64_t>(32 * 1024);
@@ -439,5 +433,4 @@ TEST(test_export_batch, test_export) {
   test_export_batch_basic_2<uint64_t, double, uint64_t>(64 * 1024);
   test_export_batch_basic_2<int64_t, uint16_t, uint64_t>(64 * 1024);
   test_export_batch_basic_2<int64_t, uint8_t, uint64_t>(64 * 1024);
-
 }
