@@ -86,9 +86,9 @@ class CMakeBuild(build_ext):
                 if os.path.exists(search_path):
                     for lib_file in Path(search_path).glob(pattern):
                         if lib_file.is_file():
-                            dest_path = os.path.join(package_dir, lib_file.name)
-                            print(f"Copying {lib_file} to {dest_path}")
-                            shutil.copy2(lib_file, dest_path)
+                            lib_dest_path = os.path.join(package_dir, lib_file.name)
+                            print(f"Copying {lib_file} to {lib_dest_path}")
+                            shutil.copy2(lib_file, lib_dest_path)
     
     def build_extension(self, ext):
         if isinstance(ext, CMakeExtension):
@@ -151,20 +151,54 @@ class CustomInstall(install):
                         os.chmod(file_path, 0o755)  # 设置可执行权限
 
 
+# 安装common
+script_path = os.getcwd()
+common_dir = os.path.join(script_path, "../../common")
+subprocess.run(
+    [
+        "python3",
+        "setup.py",
+        "bdist_wheel",
+    ],
+    cwd=common_dir,
+    shell=False,
+)
+if os.path.exists("rec_sdk_common"):
+    shutil.rmtree("rec_sdk_common")
+current_dir = os.path.dirname(os.path.abspath(__file__))
+source_path = os.path.join(current_dir, "..", "..", "common", "rec_sdk_common")
+dest_path = os.path.join(current_dir, "rec_sdk_common")
+
+if os.path.exists(source_path):
+    shutil.copytree(source_path, dest_path)
+
+# 将本地包名替换为目标包名
+TARGET_PACKAGE_NAME = "dynamic_emb"
+local_packages = find_packages(exclude=("tests*", "*test"))
+
+target_packages = []
+package_dir_mapping = {}
+for local_pkg in local_packages:
+    target_pkg = local_pkg.replace("dynamic_emb", TARGET_PACKAGE_NAME, 1)
+    target_packages.append(target_pkg)
+    package_dir_mapping[target_pkg] = local_pkg.replace(".", os.sep)
+
 setup(
     name="dynamic_emb",
     version="0.1.0",
-    packages=find_packages(exclude=("tests*", "*test")),
+    packages=target_packages,
+    package_dir=package_dir_mapping,
     ext_modules=[CMakeExtension("dynamic_emb_extensions", "./")],
     cmdclass={
         'build_ext': CMakeBuild,
         'install': CustomInstall
     },
     package_data={
-        'dynamic_emb_extensions': ['*.so'],  # 包含所有.so文件
+        TARGET_PACKAGE_NAME: ['*.so'],  # 主包下的.so
+        f"{TARGET_PACKAGE_NAME}.core": ['*.so'],
     },
     include_package_data=True,
     setup_requires=setup_requires,
     install_requires=['pybind11'],
     zip_safe=False,
-) 
+)
