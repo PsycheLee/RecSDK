@@ -276,7 +276,7 @@ void test_export_batch_basic_2(int key_num_in = 1024) {
 
   aclrtStream stream = nullptr;
   ASSERT_EQ(aclrtCreateStream(&stream), ACL_ERROR_NONE);
-`
+
   // 4. 插值
   // 4.1 生产连续值
   create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr, host_values.data(),
