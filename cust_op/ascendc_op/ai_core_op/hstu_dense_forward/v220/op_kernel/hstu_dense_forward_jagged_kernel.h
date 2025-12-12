@@ -276,12 +276,10 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                 nblk,
                 isDeltaQK
             };
-            if constexpr (maskType == CausalMaskT::MASK_TRIL) {
-                // 在下三角下跳过运算
-                if (maskinfo.NoComputation(maskType)) {
-                    isEndToTail = true;
-                    break;
-                }
+            // 在下三角下跳过运算
+            if (maskinfo.NoComputation(maskType)) {
+                isEndToTail = true;
+                break;
             }
             
             currentTaskId = taskId % COMPUTE_PIPE_NUM;

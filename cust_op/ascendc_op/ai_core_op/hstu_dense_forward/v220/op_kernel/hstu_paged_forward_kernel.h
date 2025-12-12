@@ -331,6 +331,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
             };
             // 在下三角下跳过运算
             if (maskinfo.NoComputation(maskType)) {
+                isEndToTail = true;
                 break;
             }
             currentTaskId = taskId % COMPUTE_PIPE_NUM;
