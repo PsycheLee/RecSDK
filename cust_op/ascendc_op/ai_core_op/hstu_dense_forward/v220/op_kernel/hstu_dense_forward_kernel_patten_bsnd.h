@@ -262,14 +262,14 @@ public:
         
         AscendC::SyncAll<true>();
         uint32_t zeroNumber = 2 * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
-        printf("position:%d zeroNumber:%d\n",position,zeroNumber);
+        printf("zeroNumber:%d\n",zeroNumber);
         auto zeroBuff = tmpBuff.template AllocTensor<int32_t>();
-        Duplicate<int32_t>(zeroBuff, (int)0, zeroNumber);
+        Duplicate<int32_t>(zeroBuff, 0, zeroNumber);
         tmpBuff.EnQue(zeroBuff);
         auto overBuff = tmpBuff.DeQue<int32_t>();
         printf("overBuff\n");
         DumpTensor(overBuff,5,coreNum * 8);
-        DataCopy(syncGm[position], overBuff, zeroNumber);
+        DataCopy(syncGm, overBuff, zeroNumber);
         tmpBuff.template FreeTensor<int32_t>(overBuff);
         AscendC::SyncAll<true>();
     }
