@@ -669,6 +669,30 @@ public:
         }
     }
 
+    __aicore__ inline void CastThisLen(int64_t thisLen) {
+        DataCopyParams srcCopyParams;
+        srcCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
+        srcCopyParams.srcStride = (xDim2 * vDim - vDim) * sizeof(qType) / DATA_ALIGN_BYTES;
+        srcCopyParams.dstStride = 0;
+
+        DataCopyParams dstCopyParams;
+        dstCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
+        dstCopyParams.srcStride = 0;
+        dstCopyParams.dstStride = (xDim2 * vDim - vDim) * sizeof(qType) / DATA_ALIGN_BYTES;
+        
+        LocalTensor<float> inLt = queIn.AllocTensor<float>();
+        DataCopy(inLt, attnOutputGt[outOffset], srcCopyParams);
+        queIn.EnQue(inLt);
+        LocalTensor<float> newInLt = queIn.DeQue<float>();
+        LocalTensor<qType> outLt = queOut.AllocTensor<qType>();
+        Cast(outLt, newInLt, RoundMode::CAST_RINT, thisLen);
+        queOut.EnQue(outLt);
+        queIn.FreeTensor(newInLt);
+        LocalTensor<qType> newOutLt = queOut.DeQue<qType>();
+        DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
+        queIn.FreeTensor(newInLt);
+    }
+
     template <bool needAtomic = false, bool needCast = false>
     __aicore__ inline void DoTransSvImpl(int64_t transTaskId, int64_t outStartOffset, uint32_t m)
     {
@@ -709,7 +733,8 @@ public:
 
             LocalTensor<float> newInLt = queIn.DeQue<float>();
             LocalTensor<qType> outLt = queOut.AllocTensor<qType>();
-            if constexpr (std::is_same<qType, float>::value) {
+            if constexpr (std::is_same<qType, float>::value ||
+                std::is_same<qType, half>::value) {
                 DataCopy(outLt.template ReinterpretCast<float>(), newInLt, thisLen);
             } else {
                 Cast(outLt, newInLt, RoundMode::CAST_RINT, thisLen);
@@ -733,6 +758,10 @@ public:
                 DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
             }
             queOut.FreeTensor(newOutLt);
+
+            if constexpr (std::is_same<qType, half>::value && needCast == true) {
+                CastThislen(thisLen);
+            }
             remain = remain - thisLen;
         }
     }
