@@ -682,14 +682,19 @@ public:
         
         LocalTensor<float> inLt = queIn.AllocTensor<float>();
         DataCopy(inLt, attnOutputGt[outOffset], srcCopyParams);
+
         queIn.EnQue(inLt);
         LocalTensor<float> newInLt = queIn.DeQue<float>();
+
         LocalTensor<qType> outLt = queOut.AllocTensor<qType>();
         Cast(outLt, newInLt, RoundMode::CAST_RINT, thisLen);
+
         queOut.EnQue(outLt);
         queIn.FreeTensor(newInLt);
+
         LocalTensor<qType> newOutLt = queOut.DeQue<qType>();
         DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
+        
         queIn.FreeTensor(newInLt);
     }
 
