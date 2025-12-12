@@ -1851,8 +1851,9 @@ class HashTable : public HashTableBase<K, V, S> {
                          value_type* values,            // (n, DIM)
                          score_type* scores = nullptr,  // (n)
                          aclrtStream stream = 0) const {
-    auto dev_ws{dev_mem_pool_->get_workspace<1>(sizeof(size_type), stream)};
-    auto d_counter{dev_ws.get<size_type*>(0)};
+    size_t* d_counter = nullptr;
+    NPU_CHECK(aclrtMalloc((void**)&d_counter, sizeof(size_t),
+                          ACL_MEM_MALLOC_HUGE_FIRST));
 
     NPU_CHECK(aclrtMemset(d_counter, sizeof(size_type), 0, sizeof(size_type)));
     export_batch(n, offset, d_counter, keys, values, scores, stream);

@@ -474,7 +474,7 @@ void test_export_batch_partial(int key_num_in = 1024) {
   // 注意：export_batch的n参数是要扫描的槽位数量，而不是要导出的键值对数量
   // 由于哈希表中可能有空槽位，实际导出的键值对数量可能少于n
   const size_t scan_slots =
-      key_num;              // 扫描足够多的槽位以确保能找到足够的键值对
+      table.capacity();     // 扫描足够多的槽位以确保能找到足够的键值对
   const size_t offset = 0;  // 从起始位置开始扫描
 
   K* device_export_keys = nullptr;
