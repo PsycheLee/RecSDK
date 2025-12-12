@@ -1858,13 +1858,16 @@ class HashTable : public HashTableBase<K, V, S> {
     NPU_CHECK(aclrtMemset(d_counter, sizeof(size_type), 0, sizeof(size_type)));
     export_batch(n, offset, d_counter, keys, values, scores, stream);
 
+    // 同步stream以确保内核函数执行完成
+    NPU_CHECK(aclrtSynchronizeStream(stream));
+
     size_type counter = 0;
     NPU_CHECK(aclrtMemcpy(&counter, sizeof(size_type), d_counter,
                           sizeof(size_type), ACL_MEMCPY_DEVICE_TO_HOST));
-    
+
     // 释放分配的设备内存，避免内存泄漏
     NPU_CHECK(aclrtFree(d_counter));
-    
+
     return counter;
   }
 
