@@ -262,19 +262,16 @@ public:
         
         AscendC::SyncAll<true>();
         uint32_t zeroNumber = 2 * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
-        uint32_t position = 0;
+        printf("position:%d zeroNumber:%d\n",position,zeroNumber);
         auto zeroBuff = tmpBuff.template AllocTensor<int32_t>();
-        while(position < zeroNumber) {
-            uint32_t thisLen = vectorScoreUbBlockElem;
-            if(zeroNumber - position < vectorScoreUbBlockElem) {
-                thisLen = zeroNumber - position;
-            }
-            Duplicate<int32_t>(zeroBuff, 0, thisLen);
-            DataCopy(syncGm[position], zeroBuff, thisLen);
-            position += thisLen;
-        }
+        Duplicate<int32_t>(zeroBuff, (int)0, zeroNumber);
+        tmpBuff.EnQue(zeroBuff);
+        auto overBuff = tmpBuff.DeQue<int32_t>();
+        printf("overBuff\n");
+        DumpTensor(overBuff,5,coreNum * 8);
+        DataCopy(syncGm[position], overBuff, zeroNumber);
+        tmpBuff.template FreeTensor<int32_t>(overBuff);
         AscendC::SyncAll<true>();
-        tmpBuff.template FreeTensor<int32_t>(zeroBuff);
     }
 
     __aicore__ inline void CastQtype2Float(LocalTensor<float> distTensor, LocalTensor<qType> srcTensor,
@@ -738,8 +735,7 @@ public:
 
             LocalTensor<float> newInLt = queIn.DeQue<float>();
             LocalTensor<qType> outLt = queOut.AllocTensor<qType>();
-            if constexpr (std::is_same<qType, float>::value ||
-                std::is_same<qType, half>::value) {
+            if constexpr (std::is_same<qType, float>::value)
                 DataCopy(outLt.template ReinterpretCast<float>(), newInLt, thisLen);
             } else {
                 Cast(outLt, newInLt, RoundMode::CAST_RINT, thisLen);
@@ -764,9 +760,9 @@ public:
             }
             queOut.FreeTensor(newOutLt);
 
-            if constexpr (std::is_same<qType, half>::value && needCast == true) {
-                CastThisLen(thisLen, outOffset);
-            }
+            // if constexpr (std::is_same<qType, half>::value && needCast == true) {
+            //     CastThisLen(thisLen, outOffset);
+            // }
             remain = remain - thisLen;
         }
     }
