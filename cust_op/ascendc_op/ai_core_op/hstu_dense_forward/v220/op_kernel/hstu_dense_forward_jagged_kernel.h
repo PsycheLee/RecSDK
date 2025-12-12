@@ -188,11 +188,22 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 {
     uint32_t transtaskIdModed = transtaskId % TRANS_PIPE_NUM;
     if (transTaskInfo[transtaskIdModed].isEndToTail) {
-        this->template DoTransSvImpl<false>(transtaskId, transTaskInfo[transtaskIdModed].oOffset,
+        if (transTaskInfo[transtaskIdModed].isStartFromZero) {
+            this->template DoTransSvImpl<false, true>(transtaskId, transTaskInfo[transtaskIdModed].oOffset,
             transTaskInfo[transtaskIdModed].computeASeqLen);
+        } else {
+            this->template DoTransSvImpl<false, false>(transtaskId, transTaskInfo[transtaskIdModed].oOffset,
+            transTaskInfo[transtaskIdModed].computeASeqLen);
+        }
+        
     } else {
-        this->template DoTransSvImpl<true>(transtaskId, transTaskInfo[transtaskIdModed].oOffset,
+        if (transTaskInfo[transtaskIdModed].isStartFromZero) {
+            this->template DoTransSvImpl<true, true>(transtaskId, transTaskInfo[transtaskIdModed].oOffset,
             transTaskInfo[transtaskIdModed].computeASeqLen);
+        } else {
+            this->template DoTransSvImpl<true, false>(transtaskId, transTaskInfo[transtaskIdModed].oOffset,
+            transTaskInfo[transtaskIdModed].computeASeqLen);
+        }
     }
     if (transtaskId == 0) {
         NotifypreBlock();

@@ -259,13 +259,21 @@ public:
             pipe->InitBuffer(qkQueInA, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
             pipe->InitBuffer(qkQueInB, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
         }
-
+        
         AscendC::SyncAll<true>();
+        uint32_t zeroNumber = 2 * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
+        uint32_t position = 0;
         auto zeroBuff = tmpBuff.template AllocTensor<int32_t>();
-        Duplicate<int32_t>(zeroBuff, 0, coreNum * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t));
-        DataCopy(syncGm, zeroBuff, coreNum * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t));
+        while(position < zeroNumber) {
+            uint32_t thisLen = vectorScoreUbBlockElem;
+            if(zeroNumber - position < vectorScoreUbBlockElem) {
+                thisLen = zeroNumber - position;
+            }
+            Duplicate<int32_t>(zeroBuff, 0, thisLen);
+            DataCopy(syncGm[position], zeroBuff, thisLen);
+            position += thisLen;
+        }
         AscendC::SyncAll<true>();
-
         tmpBuff.template FreeTensor<int32_t>(zeroBuff);
     }
 
@@ -661,7 +669,7 @@ public:
         }
     }
 
-    template <bool needAtomic = false>
+    template <bool needAtomic = false, bool needCast = false>
     __aicore__ inline void DoTransSvImpl(int64_t transTaskId, int64_t outStartOffset, uint32_t m)
     {
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
