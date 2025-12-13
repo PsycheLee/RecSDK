@@ -29,7 +29,7 @@ import numpy as np
 import dynamic_emb_extensions
 
 
-def block_bucketsize_sparse_features_cpu(
+def block_bucketize_sparse_features_cpu(
     lengths: torch.Tensor,
     indices: torch.Tensor,
     bucketize_pos: bool,
@@ -243,7 +243,7 @@ def test_block_bucketsize_consistency_by_scale(device, data_scale):
     weights = torch.randn(total_indices, dtype=torch.float32)
     
     # CPU实现
-    cpu_result = block_bucketsize_sparse_features_cpu(
+    cpu_result = block_bucketize_sparse_features_cpu(
         lengths, indices, bucketize_pos, sequence,
         dist_type_per_feature, block_sizes, cfg["my_size"], weights
     )
@@ -257,7 +257,7 @@ def test_block_bucketsize_consistency_by_scale(device, data_scale):
     block_sizes_npu = block_sizes.to(device, dtype=torch.int64)
     weights_npu = weights.to(device, dtype=torch.float32)
     
-    npu_result = dynamic_emb_extensions.block_bucketsize_sparse_features(
+    npu_result = dynamic_emb_extensions.block_bucketize_sparse_features(
         lengths_npu, indices_npu, bucketize_pos, sequence,
         dist_type_npu, block_sizes_npu, cfg["my_size"], weights_npu
     )
@@ -324,13 +324,13 @@ def test_block_bucketsize_performance(device, T, B, my_size, lengths_range, indi
     # 3. 预热
     warmup_iter = 10
     for _ in range(warmup_iter):
-        _ = block_bucketsize_sparse_features_cpu(
+        _ = block_bucketize_sparse_features_cpu(
             lengths, indices, bucketize_pos, sequence,
             dist_type_per_feature, block_sizes, my_size, weights
         )
 
     for _ in range(warmup_iter):
-        _ = dynamic_emb_extensions.block_bucketsize_sparse_features(
+        _ = dynamic_emb_extensions.block_bucketize_sparse_features(
             lengths_npu, indices_npu, bucketize_pos, sequence,
             dist_type_npu, block_sizes_npu, my_size, weights_npu
         )
@@ -347,7 +347,7 @@ def test_block_bucketsize_performance(device, T, B, my_size, lengths_range, indi
     # 5. 测试CPU性能
     start_time = time.time()
     for _ in range(test_iter):
-        cpu_res = block_bucketsize_sparse_features_cpu(
+        cpu_res = block_bucketize_sparse_features_cpu(
             lengths, indices, bucketize_pos, sequence,
             dist_type_per_feature, block_sizes, my_size, weights
         )
@@ -358,7 +358,7 @@ def test_block_bucketsize_performance(device, T, B, my_size, lengths_range, indi
     # 6. 测试NPU性能
     start_time = time.time()
     for _ in range(test_iter):
-        npu_res = dynamic_emb_extensions.block_bucketsize_sparse_features(
+        npu_res = dynamic_emb_extensions.block_bucketize_sparse_features(
             lengths_npu, indices_npu, bucketize_pos, sequence,
             dist_type_npu, block_sizes_npu, my_size, weights_npu
         )
