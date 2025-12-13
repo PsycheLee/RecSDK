@@ -256,7 +256,7 @@ public:
                 
                 // 获取当前embedding对应的momentum值，直接从全局内存中读取
                 // 使用专门为momentum计算的偏移量
-                float current_momentum = outLt.GetValue(thisMomentIndex);
+                float current_momentum = newInputLt.GetValue(thisMomentIndex);
                 float new_momentum = current_momentum + mean_sq;  // rowwise更新公式
                 
                 float adaptive_lr = learning_rate / (sqrt(new_momentum) + eps);
