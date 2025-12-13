@@ -264,13 +264,10 @@ public:
         
         AscendC::SyncAll<true>();
         uint32_t zeroNumber = 2 * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
-        printf("zeroNumber:%d\n",zeroNumber);
         auto zeroBuff = tmpBuff.template AllocTensor<int32_t>();
         Duplicate<int32_t>(zeroBuff, 0, zeroNumber);
         tmpBuff.EnQue(zeroBuff);
         auto overBuff = tmpBuff.DeQue<int32_t>();
-        printf("overBuff\n");
-        DumpTensor(overBuff,5,coreNum * 8);
         DataCopy(syncGm, overBuff, zeroNumber);
         tmpBuff.template FreeTensor<int32_t>(overBuff);
         AscendC::SyncAll<true>();
@@ -464,7 +461,8 @@ public:
         bool needMask = false;
         if (causalMask == 1) {
             DoCausalMask<float, CausalMaskT::MASK_TRIL>(inMaskLt, maskOffset, maskLen, this->blockHeight,
-                                                        maskLen / this->blockHeight, sclae);
+                                                
+                maskLen / this->blockHeight, sclae);
             needMask = true;
         }
 
@@ -627,31 +625,46 @@ public:
 
     template<bool isFirst = true>
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
-                                          uint32_t k, const GlobalTensor<qType>& midkGt)
+                                          uint32_t k)
     {
-        if constexpr (isFirst) {
-            int64_t dim = xDim3;
-            int64_t headNum = xDim2;
-            int32_t baseM = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicM : mmStaticConfigQKFp16.basicM;
-            int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK : mmStaticConfigQKFp16.basicK;
-
-            auto alignOfM = AlignUp(m, ALIGN_16);
-            Nd2NzParams param = {
-                1, static_cast<uint16_t>(m), static_cast<uint16_t>(k), 0,
-                static_cast<uint16_t>(dim * headNum), static_cast<uint16_t>(alignOfM), 1, 0
+        printf("DoQkMatmulImpl\n");
+        int64_t dim = xDim3;
+        int64_t headNum = xDim2;
+        int32_t baseM = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicM : mmStaticConfigQKFp16.basicM;
+        int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK : mmStaticConfigQKFp16.basicK;
+        printf("m:%d n:%d k:%d\n",m,n,k);
+        printf("baseM:%d baseK:%d\n",baseM,baseK);
+        printf("ALIGN_16:%d\n",ALIGN_16);
+        auto alignOfM = AlignUp(m, ALIGN_16);
+        printf("alignOfM:%d\n",alignOfM);
+        Nd2NzParams param = {
+            1, static_cast<uint16_t>(m), static_cast<uint16_t>(k), 0,
+            static_cast<uint16_t>(dim * headNum), static_cast<uint16_t>(alignOfM), 1, 0
             };
-            DataCopy(scmQKTensor, qGt[qOffset], param);
-        }
-
+        printf("before AllocTensor\n");
+        scmQKTensor = scm.AllocTensor<qType>();
+        printf("before datacopy\n");
+        DataCopy(scmQKTensor, qGt[qOffset], param);
+        printf("done datacopy\n");
+        scm.EnQue(scmQKTensor);
+        LocalTensor<qType> scmLocal = scm.DeQue<qType>();
+        printf("get scmLocal\n");
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outOffset = midResultIdx * blockHeight * blockHeight;
-
-        qkMatmul.SetTensorA(scmQKTensor);
-        qkMatmul.SetTensorB(midkGt[kOffset], true);
+        if(GetBlockIdx() == 47) {
+            printf("qGt[qOffset]\n");
+            AscendC::DumpTensor(qGt[qOffset],m * k);
+            printf("scmLocal\n");
+            AscendC::DumpTensor(scmLocal,m * k);
+        }
+        qkMatmul.SetTensorA(scmLocal);
+        qkMatmul.SetTensorB(kGt[kOffset], true);
         qkMatmul.SetTail(m, n, k);
         qkMatmul.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
 
         qkMatmul.template IterateAll<false>(attnScoreGt[outOffset], 0, false, true);
+        printf("end QkMatmulImpl\n");
+        scm.FreeTensor(scmLocal);
     }
 
     __aicore__ inline void DoSvMatmulImpl(int64_t vOffset, uint32_t taskId, uint32_t transTaskId, int isAtomicAdd,
@@ -696,35 +709,6 @@ public:
             // Automic Add
             svMatmul.template IterateAll<false>(svResultGt[outOffset], 1, false, true);
         }
-    }
-
-    __aicore__ inline void CastThisLen(int64_t thisLen, int64_t outOffset) {
-        DataCopyParams srcCopyParams;
-        srcCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
-        srcCopyParams.srcStride = (xDim2 * vDim - vDim) * sizeof(qType) / DATA_ALIGN_BYTES;
-        srcCopyParams.dstStride = 0;
-
-        DataCopyParams dstCopyParams;
-        dstCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
-        dstCopyParams.srcStride = 0;
-        dstCopyParams.dstStride = (xDim2 * vDim - vDim) * sizeof(qType) / DATA_ALIGN_BYTES;
-        
-        LocalTensor<float> inLt = queIn.AllocTensor<float>();
-        DataCopy(inLt, attnOutputGt[outOffset], srcCopyParams);
-
-        queIn.EnQue(inLt);
-        LocalTensor<float> newInLt = queIn.DeQue<float>();
-
-        LocalTensor<qType> outLt = queOut.AllocTensor<qType>();
-        Cast(outLt, newInLt, RoundMode::CAST_RINT, thisLen);
-
-        queOut.EnQue(outLt);
-        queIn.FreeTensor(newInLt);
-
-        LocalTensor<qType> newOutLt = queOut.DeQue<qType>();
-        DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
-
-        queIn.FreeTensor(newInLt);
     }
 
     template <bool needAtomic = false, bool needCast = false>
@@ -792,9 +776,6 @@ public:
             }
             queOut.FreeTensor(newOutLt);
 
-            // if constexpr (std::is_same<qType, half>::value && needCast == true) {
-            //     CastThisLen(thisLen, outOffset);
-            // }
             remain = remain - thisLen;
         }
     }
