@@ -23,7 +23,12 @@
 #include "utils.h"
 
 namespace dyn_emb {
-
+#define CHECK_ACL_RETURN(cond, msg)        \
+    do {                                   \
+        if (!((cond))) {                   \
+            throw std::runtime_error(msg); \
+        }                                  \
+    } while (0)
 class AclSingleton {
 public:
     AclSingleton(const AclSingleton&) = delete;
@@ -45,9 +50,9 @@ private:
     {
         const char* socVersion = SOC_VERSION;
         auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance(socVersion);
-        if(ascendcPlatform != nullptr){
+        if (ascendcPlatform != nullptr) {
             maxCores = ascendcPlatform->GetCoreNumAiv();
-        }else{
+        } else {
             throw std::runtime_error("ascendcPlatform for socVersion " + std::string(socVersion) + " does not exist");
         }
     }
