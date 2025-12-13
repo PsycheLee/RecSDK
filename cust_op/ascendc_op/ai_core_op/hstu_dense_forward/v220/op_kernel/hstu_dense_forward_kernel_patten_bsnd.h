@@ -263,13 +263,13 @@ public:
         AscendC::SyncAll<true>();
         if( GetBlockIdx() == 0) {
             uint32_t zeroNumber = 2 * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
-            auto zeroBuff = queIn.template AllocTensor<int32_t>();
+            auto zeroBuff = queOut.template AllocTensor<int32_t>();
             Duplicate<int32_t>(zeroBuff, 0, zeroNumber);
-            queIn.EnQue(zeroBuff);
-            auto overBuff = queIn.DeQue<int32_t>();
+            queOut.EnQue(zeroBuff);
+            auto overBuff = queOut.DeQue<int32_t>();
             pipe_barrier(PIPE_ALL);
             DataCopy(syncGm, overBuff, zeroNumber);
-            queIn.template FreeTensor<int32_t>(overBuff);
+            queOut.template FreeTensor<int32_t>(overBuff);
         }
         AscendC::SyncAll<true>();
     }
