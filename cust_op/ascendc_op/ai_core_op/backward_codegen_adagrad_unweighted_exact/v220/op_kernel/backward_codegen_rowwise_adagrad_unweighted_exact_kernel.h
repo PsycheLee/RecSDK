@@ -163,7 +163,7 @@ public:
         TQue<TPosition::VECIN, 1> queGradSq;
         pipe.InitBuffer(queReduction, 1, sizeof(float)); // 只需 1 个 float
         pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float)); // 只需 maxD 个 float
-        LocalTensor<float> sumSqTensor = queReduction.AllocTensor<float>();
+       
         
         int loopCount = 0;
         while (remain > 0) {
@@ -230,7 +230,8 @@ public:
                 int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                 int64_t embedDim = theArgs.embedDim;
-
+                LocalTensor<float> sumSqTensor = queReduction.AllocTensor<float>();
+                LocalTensor<float> gradSq = queGradSq.AllocTensor<float>();
                 KERNEL_DUMP_TENSOR(outLt[thisGradIndex], 8, "outLt[thisGradIndex]");
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex]");
 
@@ -238,7 +239,7 @@ public:
                 KERNEL_LOG_INFO("Indices: thisGradIndex=%ld, thisMomentIndex=%ld", thisGradIndex, thisMomentIndex);
 
                 // Step 1: 计算 grad^2
-                LocalTensor<float> gradSq = queGradSq.AllocTensor<float>();
+
                 KERNEL_LOG_INFO("Computing grad squared for index %ld with embedDim %ld", i, embedDim);
                 Mul(gradSq, newInputLt[thisGradIndex], newInputLt[thisGradIndex], embedDim);
 
@@ -279,9 +280,10 @@ public:
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex] (after momentum)");
 
                 // 释放临时 tensor
-                // queGradSq.FreeTensor(gradSq);
-                // queReduction.FreeTensor(sumSqTensor);
+                queGradSq.FreeTensor(gradSq);
+                queReduction.FreeTensor(sumSqTensor);
             }
+
 
             queOut.EnQue(outLt);
             queIn.FreeTensor(newInputLt);
