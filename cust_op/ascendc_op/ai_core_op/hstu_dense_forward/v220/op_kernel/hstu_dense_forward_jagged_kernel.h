@@ -78,11 +78,7 @@ struct JaggedTaskArgs {
     int64_t oOffset = 0;         // 该基本块的attnOutput计算偏移
     int32_t deltaQK = 0;         // QK序列长度差
     int64_t pageNum = 0;          // 该基本块存在kvcache中的page个数
-<<<<<<< HEAD
     uint32_t isFirstSeqBlk = 1;        // 该基本块的sv matmul是否需要清空流水对应空间
-=======
-    uint32_t needClear = 1;        // 该基本块的sv matmul是否需要清空流水对应空间
->>>>>>> stream-k-new
     uint32_t isStartFromZero = 1;        // 该基本块所在q行在本核心中的是否从0开始
     uint32_t isEndToTail = 1;        // 该基本块所在q行在本核心中的是否到最后结束
 };
@@ -142,15 +138,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 {
     int blockIdx = GetBlockIdx();
     int ret = PreInit(tilingDataPtr);
-<<<<<<< HEAD
     if (ret == -1) {	
         return; // no task	
     }	
-=======
-    if (ret == -1) {
-        return; // no task
-    }
->>>>>>> stream-k-new
     ComputeAllBlock();
 }
 
