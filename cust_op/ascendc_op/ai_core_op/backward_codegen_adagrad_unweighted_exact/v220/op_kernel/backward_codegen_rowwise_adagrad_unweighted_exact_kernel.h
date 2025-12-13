@@ -307,7 +307,7 @@ public:
                 // AscendC::DataCacheCleanAndInvalid<float, AscendC::CacheLine::SINGLE_CACHE_LINE,
                 //                               AscendC::DcciDst::CACHELINE_OUT>(momentum1DevOutGT[theArgs.thisMomentumOffset * MOMENTUM_PAD_NUM]);
                 // KERNEL_DUMP_TENSOR(momentum1DevOutGT, 50, "momentum1DevOutGT");
-                DataCopy(momentum1DevGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
+                DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
             }
             SetAtomicNone();
 
