@@ -261,14 +261,19 @@ public:
             pipe->InitBuffer(qkQueInA, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
             pipe->InitBuffer(qkQueInB, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
         }
-
+        
         AscendC::SyncAll<true>();
+        uint32_t zeroNumber = 2 * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
+        printf("zeroNumber:%d\n",zeroNumber);
         auto zeroBuff = tmpBuff.template AllocTensor<int32_t>();
-        Duplicate<int32_t>(zeroBuff, 0, coreNum * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t));
-        DataCopy(syncGm, zeroBuff, coreNum * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t));
+        Duplicate<int32_t>(zeroBuff, 0, zeroNumber);
+        tmpBuff.EnQue(zeroBuff);
+        auto overBuff = tmpBuff.DeQue<int32_t>();
+        printf("overBuff\n");
+        DumpTensor(overBuff,5,coreNum * 8);
+        DataCopy(syncGm, overBuff, zeroNumber);
+        tmpBuff.template FreeTensor<int32_t>(overBuff);
         AscendC::SyncAll<true>();
-
-        tmpBuff.template FreeTensor<int32_t>(zeroBuff);
     }
 
     __aicore__ inline void CastQtype2Float(LocalTensor<float> distTensor, LocalTensor<qType> srcTensor,
@@ -693,7 +698,36 @@ public:
         }
     }
 
-    template <bool needAtomic = false>
+    __aicore__ inline void CastThisLen(int64_t thisLen, int64_t outOffset) {
+        DataCopyParams srcCopyParams;
+        srcCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
+        srcCopyParams.srcStride = (xDim2 * vDim - vDim) * sizeof(qType) / DATA_ALIGN_BYTES;
+        srcCopyParams.dstStride = 0;
+
+        DataCopyParams dstCopyParams;
+        dstCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
+        dstCopyParams.srcStride = 0;
+        dstCopyParams.dstStride = (xDim2 * vDim - vDim) * sizeof(qType) / DATA_ALIGN_BYTES;
+        
+        LocalTensor<float> inLt = queIn.AllocTensor<float>();
+        DataCopy(inLt, attnOutputGt[outOffset], srcCopyParams);
+
+        queIn.EnQue(inLt);
+        LocalTensor<float> newInLt = queIn.DeQue<float>();
+
+        LocalTensor<qType> outLt = queOut.AllocTensor<qType>();
+        Cast(outLt, newInLt, RoundMode::CAST_RINT, thisLen);
+
+        queOut.EnQue(outLt);
+        queIn.FreeTensor(newInLt);
+
+        LocalTensor<qType> newOutLt = queOut.DeQue<qType>();
+        DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
+
+        queIn.FreeTensor(newInLt);
+    }
+
+    template <bool needAtomic = false, bool needCast = false>
     __aicore__ inline void DoTransSvImpl(int64_t transTaskId, int64_t outStartOffset, uint32_t m)
     {
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
@@ -757,6 +791,10 @@ public:
                 DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
             }
             queOut.FreeTensor(newOutLt);
+
+            // if constexpr (std::is_same<qType, half>::value && needCast == true) {
+            //     CastThisLen(thisLen, outOffset);
+            // }
             remain = remain - thisLen;
         }
     }
