@@ -109,6 +109,7 @@ public:
 
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
+        int MOMENTUM_PAD_NUM = 16;
         KERNEL_LOG_INFO("Enter UpdateEmbedRowwiseAda");
         KERNEL_DUMP_TENSOR(momentum1DevOutGT, 50, "momentum1DevOutGT");
         
@@ -190,7 +191,7 @@ public:
 
                 updateArgs[thisLen].embedDim = embedDim;
                 updateArgs[thisLen].thisOutOffset = thisOutOffset;
-                updateArgs[thisLen].thisMomentumOffset = thisIndForTotalTable * 16; // 设置动量偏移量
+                updateArgs[thisLen].thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM; // 设置动量偏移量
 
                 thisLen += 1;
             }
@@ -212,7 +213,7 @@ public:
                 KERNEL_LOG_INFO("Copying data for index %ld: outOffset=%ld, embedDim=%ld", 
                                i, theArgs.thisOutOffset, theArgs.embedDim);
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
-                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], 16);
+                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
                 // 对于rowwise adagrad，momentum只需要拷贝一个值（每个embedding一行一个momentum值）
                 // 而不是拷贝整个embedDim长度的数据
                 KERNEL_LOG_INFO("Copying momentum for index %ld: momentumOffset=%ld", 
@@ -304,7 +305,7 @@ public:
                 // float momentum_value = newOutLt.GetValue(thisMomentIndex);
                 // momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, momentum_value);
                 // AscendC::DataCacheCleanAndInvalid<float, AscendC::CacheLine::SINGLE_CACHE_LINE,
-                //                               AscendC::DcciDst::CACHELINE_OUT>(momentum1DevOutGT[theArgs.thisMomentumOffset * 16]);
+                //                               AscendC::DcciDst::CACHELINE_OUT>(momentum1DevOutGT[theArgs.thisMomentumOffset * MOMENTUM_PAD_NUM]);
                 // KERNEL_DUMP_TENSOR(momentum1DevOutGT, 50, "momentum1DevOutGT");
                 // DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], 1);
             }
@@ -314,8 +315,8 @@ public:
                 UpdateArgs theArgs = updateArgs[i];
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                 KERNEL_LOG_INFO("Writing back weights for index %ld: outOffset=%ld, embedDim=%ld", 
-                               i, theArgs.thisOutOffset, theArgs.embedDim);
-                DataCopy(momentum1DevGT[theArgs.thisOutOffset], newOutLt[thisMomentIndex], 16);
+                               i, theArgs.thisMomentumOffset, theArgs.embedDim);
+                DataCopy(momentum1DevGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
             }
 
             queOut.FreeTensor(newOutLt);
