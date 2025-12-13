@@ -212,6 +212,7 @@ public:
                 KERNEL_LOG_INFO("Copying data for index %ld: outOffset=%ld, embedDim=%ld", 
                                i, theArgs.thisOutOffset, theArgs.embedDim);
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
+                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], 16);
                 // 对于rowwise adagrad，momentum只需要拷贝一个值（每个embedding一行一个momentum值）
                 // 而不是拷贝整个embedDim长度的数据
                 KERNEL_LOG_INFO("Copying momentum for index %ld: momentumOffset=%ld", 
@@ -256,7 +257,7 @@ public:
                 
                 // 获取当前embedding对应的momentum值，直接从全局内存中读取
                 // 使用专门为momentum计算的偏移量
-                float current_momentum = momentum1DevGT.GetValue(theArgs.thisMomentumOffset);
+                float current_momentum = outLt.GetValue(thisMomentIndex);
                 float new_momentum = current_momentum + mean_sq;  // rowwise更新公式
                 
                 float adaptive_lr = learning_rate / (sqrt(new_momentum) + eps);
@@ -292,7 +293,7 @@ public:
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
-                int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
+                // int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                 KERNEL_LOG_INFO("Writing back weights for index %ld: outOffset=%ld, embedDim=%ld", 
                                i, theArgs.thisOutOffset, theArgs.embedDim);
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
@@ -300,14 +301,23 @@ public:
                 KERNEL_LOG_INFO("Writing back momentum for index %ld: momentumOffset=%ld", 
                                i, theArgs.thisMomentumOffset);
                 // 直接使用float变量进行操作，而不是tensor
-                float momentum_value = newOutLt.GetValue(thisMomentIndex);
-                momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, momentum_value);
+                // float momentum_value = newOutLt.GetValue(thisMomentIndex);
+                // momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, momentum_value);
                 // AscendC::DataCacheCleanAndInvalid<float, AscendC::CacheLine::SINGLE_CACHE_LINE,
                 //                               AscendC::DcciDst::CACHELINE_OUT>(momentum1DevOutGT[theArgs.thisMomentumOffset * 16]);
-                KERNEL_DUMP_TENSOR(momentum1DevOutGT, 50, "momentum1DevOutGT");
+                // KERNEL_DUMP_TENSOR(momentum1DevOutGT, 50, "momentum1DevOutGT");
                 // DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], 1);
             }
             SetAtomicNone();
+
+            for (int64_t i = 0; i < thisLen; i++) {
+                UpdateArgs theArgs = updateArgs[i];
+                int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
+                KERNEL_LOG_INFO("Writing back weights for index %ld: outOffset=%ld, embedDim=%ld", 
+                               i, theArgs.thisOutOffset, theArgs.embedDim);
+                DataCopy(momentum1DevGT[theArgs.thisOutOffset], newOutLt[thisMomentIndex], 16);
+            }
+
             queOut.FreeTensor(newOutLt);
             
             KERNEL_LOG_INFO("Completed tensor operations for this batch");
