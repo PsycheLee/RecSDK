@@ -216,7 +216,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 {
     if (GetBlockIdx() > 0 && transTaskInfo[0].isStartFromZero == 0) {
         auto syncBuf = this->vecIn.template AllocTensor<int32_t>();
-        AscendC::IBSet<false>(this->syncGm, syncBuf, GetBlockIdx(), GetBlockIdx());
+        AscendC::IBSet<false>(this->syncGm, syncBuf, GetBlockIdx(), 0);
         this->vecIn.FreeTensor(syncBuf);
     }
 }
@@ -229,7 +229,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     if (GetBlockIdx() + 1 < GetBlockNum() * GetTaskRation() &&
         transTaskInfo[transtaskId % TRANS_PIPE_NUM].isEndToTail == 0) {
         auto syncBuf = this->vecIn.template AllocTensor<int32_t>();
-        AscendC::IBWait<false>(this->syncGm, syncBuf, GetBlockIdx() + 1, GetBlockIdx() + 1);
+        AscendC::IBWait<false>(this->syncGm, syncBuf, GetBlockIdx() + 1, 0);
         this->vecIn.FreeTensor(syncBuf);
     }
 }
