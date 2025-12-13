@@ -223,15 +223,15 @@ public:
 
             LocalTensor<float> newInputLt = queIn.DeQue<float>();
             LocalTensor<float> outLt = queOut.AllocTensor<float>();
- 
+            LocalTensor<float> sumSqTensor = queReduction.AllocTensor<float>();
+            LocalTensor<float> gradSq = queGradSq.AllocTensor<float>();
 
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                 int64_t embedDim = theArgs.embedDim;
-                LocalTensor<float> sumSqTensor = queReduction.AllocTensor<float>();
-                LocalTensor<float> gradSq = queGradSq.AllocTensor<float>();
+
                 KERNEL_DUMP_TENSOR(outLt[thisGradIndex], 8, "outLt[thisGradIndex]");
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex]");
 
@@ -279,12 +279,12 @@ public:
                 KERNEL_DUMP_TENSOR(outLt[thisGradIndex], 8, "outLt[thisGradIndex] (after momentum)");
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex] (after momentum)");
 
-                // 释放临时 tensor
-                queGradSq.FreeTensor(gradSq);
-                queReduction.FreeTensor(sumSqTensor);
+
             }
 
-
+                // 释放临时 tensor
+            queGradSq.FreeTensor(gradSq);
+            queReduction.FreeTensor(sumSqTensor);
             queOut.EnQue(outLt);
             queIn.FreeTensor(newInputLt);
             
