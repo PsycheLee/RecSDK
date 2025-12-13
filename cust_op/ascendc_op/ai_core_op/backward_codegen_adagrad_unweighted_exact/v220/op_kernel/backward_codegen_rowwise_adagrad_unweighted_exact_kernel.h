@@ -163,6 +163,8 @@ public:
         TQue<TPosition::VECIN, 1> queGradSq;
         pipe.InitBuffer(queReduction, 1, sizeof(float)); // 只需 1 个 float
         pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float)); // 只需 maxD 个 float
+        LocalTensor<float> sumSqTensor = queReduction.AllocTensor<float>();
+        
         int loopCount = 0;
         while (remain > 0) {
             KERNEL_LOG_INFO("Loop iteration %d, remain=%ld", loopCount, remain);
@@ -184,10 +186,6 @@ public:
                 int64_t embedDim = *(dOffsetsPtr + tableIndex + 1) - *(dOffsetsPtr + tableIndex);
                 int64_t thisWeightOffset = *(weightsOffsetsPtr + tableIndex);
                 int64_t thisOutOffset = thisWeightOffset + thisIndForThisTable * embedDim;
-                
-                // 对于rowwise adagrad，momentum的偏移量与weights不同
-                // momentum只需要number_embedding大小，而不是number_embedding*dim
-                int64_t thisMomentumOffset = thisWeightOffset + thisIndForThisTable;
 
                 updateArgs[thisLen].embedDim = embedDim;
                 updateArgs[thisLen].thisOutOffset = thisOutOffset;
@@ -225,6 +223,7 @@ public:
 
             LocalTensor<float> newInputLt = queIn.DeQue<float>();
             LocalTensor<float> outLt = queOut.AllocTensor<float>();
+ 
 
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
@@ -250,7 +249,6 @@ public:
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex] (after gradSq)");
 
                 // Step 2: ReduceSum(grad^2) -> scalar
-                LocalTensor<float> sumSqTensor = queReduction.AllocTensor<float>();
                 uint32_t srcShape[2] = {1, static_cast<uint32_t>(embedDim)};
                 AscendC::ReduceSum<float, AscendC::Pattern::Reduce::AR, false>(sumSqTensor, gradSq, srcShape, false);
                 float sum_sq = sumSqTensor.GetValue(0);
@@ -281,8 +279,8 @@ public:
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex] (after momentum)");
 
                 // 释放临时 tensor
-                queGradSq.FreeTensor(gradSq);
-                queReduction.FreeTensor(sumSqTensor);
+                // queGradSq.FreeTensor(gradSq);
+                // queReduction.FreeTensor(sumSqTensor);
             }
 
             queOut.EnQue(outLt);
