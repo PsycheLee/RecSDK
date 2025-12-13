@@ -624,9 +624,9 @@ public:
         int64_t outOffset = midResultIdx * blockHeight * blockHeight;
         if(GetBlockIdx() == 47) {
             printf("qGt[qOffset]\n");
-            AscendC::DumpTensor(qGt[qOffset],m * k);
+            AscendC::DumpTensor(qGt[qOffset],5,m * k);
             printf("scmLocal\n");
-            AscendC::DumpTensor(scmLocal,m * k);
+            AscendC::DumpTensor(scmLocal,5,m * k);
         }
         qkMatmul.SetTensorA(scmLocal);
         qkMatmul.SetTensorB(kGt[kOffset], true);
@@ -666,7 +666,7 @@ public:
 
         qkMatmul.template IterateAll<false>(attnScoreGt[outOffset], 0, false, true);
     }
-    
+
     __aicore__ inline void DoSvMatmulImpl(int64_t vOffset, uint32_t taskId, uint32_t transTaskId, int isAtomicAdd,
                                           uint32_t m, uint32_t n, uint32_t k)
     {
