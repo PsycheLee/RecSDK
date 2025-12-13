@@ -261,16 +261,16 @@ public:
         }
         
         AscendC::SyncAll<true>();
-        uint32_t zeroNumber = 2 * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
-        printf("zeroNumber:%d\n",zeroNumber);
-        auto zeroBuff = tmpBuff.template AllocTensor<int32_t>();
-        Duplicate<int32_t>(zeroBuff, 0, zeroNumber);
-        tmpBuff.EnQue(zeroBuff);
-        auto overBuff = tmpBuff.DeQue<int32_t>();
-        printf("overBuff\n");
-        DumpTensor(overBuff,5,coreNum * 8);
-        DataCopy(syncGm, overBuff, zeroNumber);
-        tmpBuff.template FreeTensor<int32_t>(overBuff);
+        if( GetBlockIdx() == 0) {
+            uint32_t zeroNumber = 2 * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
+            auto zeroBuff = queIn.template AllocTensor<int32_t>();
+            Duplicate<int32_t>(zeroBuff, 0, zeroNumber);
+            queIn.EnQue(zeroBuff);
+            auto overBuff = queIn.DeQue<int32_t>();
+            pipe_barrier(PIPE_ALL);
+            DataCopy(syncGm, overBuff, zeroNumber);
+            queIn.template FreeTensor<int32_t>(overBuff);
+        }
         AscendC::SyncAll<true>();
     }
 
