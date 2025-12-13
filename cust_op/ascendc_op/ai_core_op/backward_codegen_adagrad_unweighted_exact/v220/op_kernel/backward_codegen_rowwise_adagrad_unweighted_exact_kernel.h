@@ -275,7 +275,7 @@ public:
                 // Step 4: 更新 momentum = old_momentum + mean_sq
                 // 对于rowwise adagrad，只需要更新一个值
                 KERNEL_LOG_INFO("Updating momentum %d from %f to %f", theArgs.thisMomentumOffset, current_momentum, new_momentum);
-                outLt.SetValue(thisMomentIndex, new_momentum);
+                outLt.SetValue(thisMomentIndex, mean_sq);
                 KERNEL_LOG_INFO("After updating momentum for index %ld:", i);
                 KERNEL_DUMP_TENSOR(outLt[thisGradIndex], 8, "outLt[thisGradIndex] (after momentum)");
                 KERNEL_DUMP_TENSOR(outLt[thisMomentIndex], 8, "outLt[thisMomentIndex] (after momentum)");
@@ -294,7 +294,7 @@ public:
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
-                // int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
+                int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                 KERNEL_LOG_INFO("Writing back weights for index %ld: outOffset=%ld, embedDim=%ld", 
                                i, theArgs.thisOutOffset, theArgs.embedDim);
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
@@ -307,17 +307,9 @@ public:
                 // AscendC::DataCacheCleanAndInvalid<float, AscendC::CacheLine::SINGLE_CACHE_LINE,
                 //                               AscendC::DcciDst::CACHELINE_OUT>(momentum1DevOutGT[theArgs.thisMomentumOffset * MOMENTUM_PAD_NUM]);
                 // KERNEL_DUMP_TENSOR(momentum1DevOutGT, 50, "momentum1DevOutGT");
-                // DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], 1);
-            }
-            SetAtomicNone();
-
-            for (int64_t i = 0; i < thisLen; i++) {
-                UpdateArgs theArgs = updateArgs[i];
-                int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
-                KERNEL_LOG_INFO("Writing back weights for index %ld: outOffset=%ld, embedDim=%ld", 
-                               i, theArgs.thisMomentumOffset, theArgs.embedDim);
                 DataCopy(momentum1DevGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
             }
+            SetAtomicNone();
 
             queOut.FreeTensor(newOutLt);
             
