@@ -331,7 +331,7 @@ void get_new_length_and_offsets_npu(const at::Tensor& dUniqueOffsets, const at::
     // 算子执行阶段
     auto stream = c10_npu::getCurrentNPUStream().stream(true);
     ACLRT_LAUNCH_KERNEL(get_new_length_and_offsets_op)(
-        coreNum, stream, inputUniqueOffsets.data_ptr<uint64_t>(), inputTableOffsets.data_ptr<int64_t>(),
+        coreNum, stream, inputUniqueOffsets.data_ptr<int64_t>(), inputTableOffsets.data_ptr<int64_t>(),
         newOffsets.data_ptr(), newLengths.data_ptr(), tableNum, newLengthsSize, localBatchSize, isInt32);
 }
 
@@ -415,6 +415,52 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> segmented_unique_op_n
 {
     auto result = segmented_unique_op(keys, segmentRange);
     return std::make_tuple(std::get<0>(result), std::get<1>(result), std::get<2>(result), std::get<3>(result));
+}
+
+void dedup_input_indices_npu(const at::Tensor indices, const at::Tensor offsets,
+                             const at::Tensor dTableOffsetsInFeature, int tableNum, int localBatchSize,
+                             const at::Tensor reverseIdx, const at::Tensor dUniqueNums, const at::Tensor dUniqueOffsets,
+                             std::vector<at::Tensor>& uniqueIdx, at::Tensor& newOffsets, at::Tensor& newLengths)
+{
+    aclrtStream stream = c10_npu::getCurrentNPUStream().stream(true);
+    int64_t indicesShape = indices.size(0);
+    at::Tensor segmentRange = get_table_range_npu(offsets, dTableOffsetsInFeature);
+    std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor> segUniqueResult =
+        segmented_unique_op(indices, segmentRange);
+    at::Tensor uniqueKeys = std::get<0>(segUniqueResult);
+    at::Tensor inverseIdx = std::get<1>(segUniqueResult);
+    at::Tensor dUniqueIndicesRange = std::get<2>(segUniqueResult);
+    at::Tensor hUniqueIndicesRange = std::get<3>(segUniqueResult);
+
+    size_t reverseIdxSize = inverseIdx.numel() * inverseIdx.element_size();
+    CheckAclRet((aclrtMemcpy(reverseIdx.data_ptr(), reverseIdxSize, inverseIdx.data_ptr(), reverseIdxSize,
+                             ACL_MEMCPY_DEVICE_TO_DEVICE) == ACL_SUCCESS),
+                "Sync MemCpy failed for inverse idx.");
+
+    for (int i = 0; i < tableNum; ++i) {
+        int64_t start = hUniqueIndicesRange[i].template item<int64_t>();
+        int64_t end = hUniqueIndicesRange[i + 1].template item<int64_t>();
+        int64_t len = end - start;
+        if (len > 0) {
+            uniqueIdx[i].narrow(0, 0, len).copy_(uniqueKeys.narrow(0, start, len), true);
+        }
+    }
+
+    for (int i = 0; i < tableNum; ++i) {
+        int64_t start = hUniqueIndicesRange[i].template item<int64_t>();
+        int64_t end = hUniqueIndicesRange[i + 1].template item<int64_t>();
+        int64_t uniqueNum = end - start;
+        dUniqueNums.slice(0, i, i + 1).fill_(static_cast<int64_t>(uniqueNum));
+    }
+
+    dUniqueOffsets.copy_(dUniqueIndicesRange);
+    CheckAclRet((aclrtSynchronizeStream(stream) == ACL_SUCCESS),
+                "The stream of dedup_input_indices_npu has Synchronized!");
+
+    get_new_length_and_offsets_npu(dUniqueOffsets, dTableOffsetsInFeature, newOffsets, newLengths, localBatchSize);
+
+    CheckAclRet((aclrtSynchronizeStream(stream) == ACL_SUCCESS),
+                "The stream of dedup_input_indices_npu has Synchronized!");
 }
 
 at::Tensor segment_reduce_grad_op(const at::Tensor& grads, const at::Tensor& srcSegs,
@@ -601,7 +647,8 @@ void dynamic_emb_adamW_with_pointer(const torch::Tensor& grads, const torch::Ten
     int32_t remainder_blocks = total_blocks % core_num;
 
     ACLRT_LAUNCH_KERNEL(adamW_update)(core_num, stream, grads_ptr, values_ptr, grad_dim, in_length, lr, beta1, beta2,
-        eps, weight_decay, iter_num, total_blocks, blocks_per_core, remainder_blocks, is_small);
+                                      eps, weight_decay, iter_num, total_blocks, blocks_per_core, remainder_blocks,
+                                      is_small);
 }
 
 // PYTHON WARP
@@ -714,7 +761,7 @@ void bind_dyn_emb_op(py::module& m)
     m.def("segmented_unique_op", &segmented_unique_op_npu,
           "NPU-accelerated segmented unique operation for int64 tensor", py::arg("keys"), py::arg("segmentRange"));
 
-    m.def("block_bucketsize_sparse_features", &block_bucketsize_sparse_features_npu,
+    m.def("block_bucketize_sparse_features", &block_bucketsize_sparse_features_npu,
           "NPU-accelerated bucketize operation for sparse features", py::arg("lengths"), py::arg("indices"),
           py::arg("bucketizePos"), py::arg("sequence"), py::arg("distTypePerFeature"), py::arg("blockSizes"),
           py::arg("mySize"), py::arg("weights") = c10::nullopt);
@@ -744,9 +791,15 @@ void bind_dyn_emb_op(py::module& m)
 
     m.def("reduce_grads", &reduce_grads, "reduce grads", py::arg("keys"), py::arg("grads"), py::arg("segments"));
 
+    m.def("dedup_input_indices_op", &dedup_input_indices_npu,
+          "NPU-accelerated deduplication for input indices (dedup input indices on NPU)", py::arg("indices"),
+          py::arg("offsets"), py::arg("d_table_offsets_in_feature"), py::arg("table_num"), py::arg("local_batch_size"),
+          py::arg("reverse_idx"), py::arg("d_unique_nums"), py::arg("d_unique_offsets"), py::arg("unique_idx"),
+          py::arg("new_offsets"), py::arg("new_lengths"));
+
     m.def("dynamic_emb_adamW_with_pointer", &dyn_emb::dynamic_emb_adamW_with_pointer,
-          "AdamW optimizer for dynamic embedding",
-          py::arg("grads"), py::arg("val_pointers"), py::arg("val_type"), py::arg("state_dim"), py::arg("lr"),
-          py::arg("beta1"), py::arg("beta2"), py::arg("eps"), py::arg("weight_decay"), py::arg("iter_num"));
+          "AdamW optimizer for dynamic embedding", py::arg("grads"), py::arg("val_pointers"), py::arg("val_type"),
+          py::arg("state_dim"), py::arg("lr"), py::arg("beta1"), py::arg("beta2"), py::arg("eps"),
+          py::arg("weight_decay"), py::arg("iter_num"));
 }
 }  // namespace dyn_emb
