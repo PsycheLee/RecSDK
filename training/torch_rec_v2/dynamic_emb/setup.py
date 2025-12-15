@@ -24,6 +24,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+
 def modify_version():
     default_version = "0.1.0"
 
