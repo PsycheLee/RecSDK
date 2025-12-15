@@ -18,6 +18,7 @@
 # ==============================================================================
 
 from typing import Dict, List, Optional
+from itertools import accumulate
 
 import torch
 from torchrec.distributed.embedding import (
@@ -34,6 +35,7 @@ from torchrec.distributed.embedding_sharding import (
 from torchrec.distributed.embedding_types import (
     KJTList,
     ShardingType,
+    EmbeddingComputeKernel,
 )
 from torchrec.distributed.types import (
     Awaitable,
@@ -48,11 +50,46 @@ from torchrec.distributed.sharding.sequence_sharding import SequenceShardingCont
 from dynamic_emb.distributed.dynamicemb_config import DynamicEmbScoreStrategy
 from dynamic_emb.distributed.sharding.rw_sequence_sharding import RwSequenceDynamicEmbeddingSharding
 from dynamic_emb.distributed.planner.planners import DynamicEmbParameterSharding
-from dynamic_emb_extensions import (
-    dedup_input_indices,
-    UniqueOp,
-)
 
+
+def dedup_input_indices(
+    indices_input: torch.Tensor,
+    offsets: torch.Tensor,
+    h_table_offset: torch.Tensor,
+    d_table_offset: torch.Tensor,
+    table_num: int,
+    local_batchsize: int,
+    reverse_idx: torch.Tensor,
+    h_unique_nums: torch.Tensor,
+    d_unique_nums: torch.Tensor,
+    h_unique_offsets: torch.Tensor,
+    d_unique_offsets: torch.Tensor,
+    unique_idx_list: List[torch.Tensor],
+    new_offsets: torch.Tensor,
+    new_lengths: torch.Tensor,
+) -> None:
+    total_indices = indices_input.shape[0]
+    unique_indices, inv_indices = torch.unique(
+        indices_input, sorted=False, return_inverse=True, dim=0
+    )
+    global_unique_num = unique_indices.shape[0]
+    unique_idx_list[0].resize_(global_unique_num)
+    unique_idx_list[0].copy_(unique_indices, non_blocking=True)  # 单个表的唯一索引
+
+    h_unique_nums[0] = global_unique_num
+    d_unique_nums[0] = global_unique_num
+    h_unique_offsets[0] = 0
+    h_unique_offsets[1] = global_unique_num
+    d_unique_offsets.copy_(h_unique_offsets.to(indices_input.device), non_blocking=True)
+    reverse_idx.copy_(inv_indices, non_blocking=True)
+    new_lengths.zero_()
+    new_lengths[:global_unique_num] = 1
+
+    new_offsets[0] = 0
+    for i in range(total_indices):
+        new_offsets[i + 1] = new_offsets[i] + new_lengths[i]
+    h_unique_nums = h_unique_nums.to(torch.int64)
+    h_unique_offsets = h_unique_offsets.to(torch.int64)
 
 class DynamicEmbeddingCollectionSharder(EmbeddingCollectionSharder):
     """
@@ -208,7 +245,6 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
             reserve_keys = torch.tensor(2, dtype=torch.int64, device=self._device)
             reserve_vals = torch.tensor(2, dtype=torch.uint64, device=self._device)
             counter = torch.tensor(1, dtype=torch.uint64, device=self._device)
-            self._unique_op = UniqueOp(reserve_keys, reserve_vals, counter, 2)
 
         for i, sharding in enumerate(self._sharding_type_to_sharding.values()):
             nonfuse_table_feature_offsets: List[int] = []
@@ -307,7 +343,6 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                     unique_idx_list,
                     new_offsets,
                     new_lengths,
-                    self._unique_op,
                 )
                 unique_num = h_unique_offsets[-1].item()
                 unique_idx = torch.empty(

@@ -21,6 +21,7 @@ import json
 import os
 import logging
 from typing import Any, Callable, Dict, Iterator, Optional, Tuple, IO
+from dataclasses import dataclass
 
 import numpy as np
 import torch
@@ -38,13 +39,8 @@ from dynamic_emb.distributed.types import Cache, Storage
 from dynamic_emb_extensions import (
     DynamicEmbTable,
     EvictStrategy,
-    clear,
     find_pointers,
-    insert_or_assign,
-    load_from_pointers,
-    export_batch,
-    dyn_emb_capacity,
-    dyn_emb_cols
+    load_from_pointer,
 )
 
 
@@ -116,8 +112,8 @@ def batched_export_keys_values(
     offset = 0
 
     while offset < search_capacity:
-        key_dtype = dyn_emb_to_torch(dynamic_table.key_type())
-        value_dtype = dyn_emb_to_torch(dynamic_table.value_type())
+        key_dtype = dyn_emb_to_torch(dynamic_table.get_key_type())
+        value_dtype = dyn_emb_to_torch(dynamic_table.get_value_type())
         dim = dyn_emb_cols(dynamic_table)
         optstate_dim = dynamic_table.optstate_dim()
         total_dim = dim + optstate_dim
@@ -164,7 +160,7 @@ def load_key_values(
             torch.ones(
                 keys.numel(),
                 optstate_dim,
-                dtype=dyn_emb_to_torch(dynamic_table.value_type()),
+                dtype=dyn_emb_to_torch(dynamic_table.get_value_type()),
                 device=embeddings.device,
             )
             * dynamic_table.get_initial_optstate()
@@ -176,11 +172,11 @@ def load_key_values(
         else embeddings
     )
 
-    key_type = dyn_emb_to_torch(dynamic_table.key_type())
-    value_type = dyn_emb_to_torch(dynamic_table.value_type())
+    key_type = dyn_emb_to_torch(dynamic_table.get_key_type())
+    value_type = dyn_emb_to_torch(dynamic_table.get_value_type())
 
     if scores is None:
-        if dynamic_table.evict_strategy() != EvictStrategy.KLru:
+        if dynamic_table.get_evict_strategy() != EvictStrategy.Klru:
             raise ValueError(
                 "scores is None for KLru evict strategy is allowed but will be deprecated in future."
             )
@@ -229,7 +225,7 @@ class KeyValueTable(
 
         self._cache_metrics = torch.zeros(10, dtype=torch.long, device="cpu")
         self._record_cache_metrics = False
-        self._use_score = self.table.evict_strategy() != EvictStrategy.KLru
+        self._use_score = self.table.get_evict_strategy() != EvictStrategy.Klru
 
     def find_impl(
         self,
@@ -267,12 +263,25 @@ class KeyValueTable(
 
         self.value_dim()
 
-        if load_dim != 0:
-            load_from_pointers(pointers, unique_embs, self.table)
+        if load_dim != 0 and founds.sum().item() > 0:
+            find_num = founds.sum().item()
+            pointers_new = pointers[founds]
+            tmp_embs = torch.empty((find_num, unique_embs.size(1)), dtype = unique_embs.dtype,
+                                   device = unique_embs.device)
+            load_from_pointer(pointers_new, tmp_embs)
+            unique_embs[founds, :] = tmp_embs[:,:]
 
         missing = torch.logical_not(founds)
 
-        missing_keys = torch.masked_select(unique_keys, missing)
+        missing_keys_list = []
+        for i in range(len(missing)):
+            mask_value = missing[i]
+            if mask_value:
+                key = torch.select(unique_keys, dim=0, index=i)
+                missing_keys_list.append(key)
+        missing_keys = torch.tensor([], dtype = unique_keys.dtype, device = unique_keys.device)
+        if len(missing_keys_list) > 0:
+            missing_keys = torch.stack(missing_keys_list)
         num_missing_0 = torch.tensor([missing_keys.numel()], dtype=torch.long, device=device)
         missing_indices = torch.nonzero(missing, as_tuple=True)[0]
 
@@ -329,14 +338,7 @@ class KeyValueTable(
                 scores.fill_(self.score)
         else:
             scores = None
-
-        insert_or_assign(
-            self.table,
-            h_num_unique_keys,
-            unique_keys,
-            unique_values.to(self.value_type()),
-            scores,
-        )
+        self.table.update(h_num_unique_keys, unique_keys, unique_values.to(self.value_type()), scores)
 
     def update(
         self,
@@ -409,7 +411,7 @@ class KeyValueTable(
         if include_meta:
             meta_data = {}
             meta_data.update(self.optimizer.get_opt_args())
-            meta_data["evict_strategy"] = str(self.table.evict_strategy())
+            meta_data["evict_strategy"] = str(self.table.get_evict_strategy())
             save_to_json(meta_data, meta_json_file_path)
 
         fkey = open(emb_key_path, "wb")
@@ -422,7 +424,7 @@ class KeyValueTable(
         ):
             fkey.write(keys.cpu().numpy().tobytes())
             fembedding.write(embeddings.cpu().numpy().tobytes())
-            if self.table.evict_strategy() == EvictStrategy.KLru:
+            if self.table.get_evict_strategy() == EvictStrategy.Klru:
                 scores = self._timestamp - scores
             fscore.write(scores.cpu().numpy().tobytes())
             if fopt_states:
@@ -528,9 +530,9 @@ class KeyValueTable(
             )
 
         evict_strategy = meta_data.get("evict_strategy", None)
-        if evict_strategy and str(self.table.evict_strategy()) != evict_strategy:
+        if evict_strategy and str(self.table.get_evict_strategy()) != evict_strategy:
             raise ValueError(
-                f"Evict strategy mismatch: {evict_strategy} != {self.table.evict_strategy()}"
+                f"Evict strategy mismatch: {evict_strategy} != {self.table.get_evict_strategy()}"
             )
 
         if score_file_path is None:
@@ -635,7 +637,7 @@ class KeyValueTable(
                 dtype=SCORE_TYPE,
                 device=dist_config.device,
             )
-            if self.table.evict_strategy() == EvictStrategy.KLru:
+            if self.table.get_evict_strategy() == EvictStrategy.Klru:
                 scores = torch.clamp(self._timestamp - scores, min=0)
 
         if dist_config.world_size > 1:
@@ -680,7 +682,7 @@ class KeyValueTable(
     def reset(
         self,
     ) -> None:
-        clear(self.table)
+        pass
 
     @property
     def cache_metrics(self) -> Optional[torch.Tensor]:
@@ -693,12 +695,12 @@ class KeyValueTable(
     def key_type(
         self,
     ) -> torch.dtype:
-        return dyn_emb_to_torch(self.table.key_type())
+        return dyn_emb_to_torch(self.table.get_key_type())
 
     def value_type(
         self,
     ) -> torch.dtype:
-        return dyn_emb_to_torch(self.table.value_type())
+        return dyn_emb_to_torch(self.table.get_value_type())
 
     def capacity(
         self,
@@ -706,7 +708,7 @@ class KeyValueTable(
         return self._capacity
 
     def evict_strategy(self) -> EvictStrategy:
-        return self.table.evict_strategy()
+        return self.table.get_evict_strategy()
 
     def optim_state_dim(self) -> int:
         return self.value_dim() - self.embedding_dim()

@@ -42,6 +42,7 @@ from torchrec.distributed.embedding_lookup import (
 from dynamic_emb.distributed.batched_dynamicemb_compute_kernel import (
     BatchedDynamicEmbedding,
 )
+from dynamic_emb.distributed.sharding.rw_sharding import DynamicEmbRwSparseFeaturesDist
 
 
 class GroupedEmbeddingsLookup(_GroupedEmbeddingsLookup):
@@ -100,7 +101,6 @@ class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
                 dist_type = fused_params["dist_type"]
                 if common_dist_type is None:
                     common_dist_type = dist_type
-                    continue
                 if dist_type != common_dist_type:
                     raise ValueError("Customized distributor type must keep the same.")
             else:
@@ -113,7 +113,18 @@ class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
         self,
         device: Optional[torch.device] = None,
     ) -> BaseSparseFeaturesDist[KeyedJaggedTensor]:
-        raise NotImplementedError
+        num_features = self._get_num_features()
+        feature_hash_sizes = self._get_feature_hash_sizes()
+        return DynamicEmbRwSparseFeaturesDist(
+            pg=self._pg,
+            num_features=num_features,
+            feature_hash_sizes=feature_hash_sizes,
+            device=device if device is not None else self._device,
+            is_sequence=True,
+            has_feature_processor=self._has_feature_processor,
+            need_pos=False,
+            dist_type_per_feature=self._dist_type_per_feature,
+        )
 
     def create_lookup(
         self,

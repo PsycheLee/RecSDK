@@ -18,7 +18,7 @@
 
 import math
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Dict, List, Optional, Tuple, Union
 
 import torch_npu
@@ -70,6 +70,16 @@ class DynamicEmbParameterSharding(ParameterSharding):
     dist_type: str = "continuous"
     dynamicemb_options: Optional[DynamicEmbTableOptions] = field(default_factory=DynamicEmbTableOptions)
 
+    def get_additional_fused_params(self):
+        all_fields = {
+            f.name: getattr(self, f.name) for f in fields(DynamicEmbParameterSharding)
+        }
+        parameter_sharding_fields = {
+            f.name: getattr(self, f.name) for f in fields(ParameterSharding)
+        }
+        return {
+            k: v for k, v in all_fields.items() if k not in parameter_sharding_fields
+        }
 
 class DynamicEmbeddingShardingPlanner:
     def __init__(

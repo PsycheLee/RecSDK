@@ -53,7 +53,7 @@ from dynamic_emb.distributed.optimizers import (
     convert_optimizer_type,
     string_to_opt_type,
 )
-from dynamic_emb import OptimizerType
+from dynamic_emb_extensions import OptimizerType
 
 
 def get_state_dict(

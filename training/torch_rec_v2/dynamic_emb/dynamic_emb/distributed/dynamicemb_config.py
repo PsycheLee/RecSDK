@@ -390,7 +390,7 @@ def create_dynamicemb_table(table_options: DynamicEmbTableOptions) -> DynamicEmb
         table_options.dim,
         table_options.init_capacity,
         table_options.max_capacity,
-        table_options.local_hbm_for_values,
+        table_options.local_hbm_for_values * 10,
         table_options.bucket_capacity,
         table_options.max_load_factor,
         table_options.block_size,

@@ -34,7 +34,6 @@ from torch import Tensor, nn
 
 from dynamic_emb_extensions import (
     device_timestamp,
-    UniqueOp,
     OptimizerType,
 )
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
@@ -42,7 +41,6 @@ from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     OptimizerArgs,
     EmbOptimType,
     convert_optimizer_type,
-    OptimizerType,
 )
 from dynamic_emb.distributed.optimizers.adam_dynamicemb_optimizer import AdamDynamicEmbeddingOptimizerV2
 from dynamic_emb.distributed.dynamicemb_config import (
@@ -381,7 +379,6 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         counter = torch.tensor(
             1, dtype=count_dtype, device=torch.device(self.device_id)
         )
-        self._unique_op = UniqueOp(reserve_keys, reserve_vals, counter, 2)
 
     def _create_cache_storage(self) -> None:
         self._storages: List[Storage] = []
@@ -608,7 +605,6 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
                 self.output_dtype,
                 self._initializers if self.training else self._eval_initializers,
                 self._optimizer,
-                self._unique_op,
                 self._enable_prefetch,
                 self.use_index_dedup,
                 self.training,

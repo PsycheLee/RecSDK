@@ -14,3 +14,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+
+__all__ = ["convert_optimizer_type", "string_to_opt_type"]
+
+from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
+    convert_optimizer_type,
+    string_to_opt_type,
+)
