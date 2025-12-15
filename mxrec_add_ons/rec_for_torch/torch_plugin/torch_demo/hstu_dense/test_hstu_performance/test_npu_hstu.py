@@ -143,7 +143,7 @@ if __name__ == "__main__":
         v_data = param["v"]
         bias_data = param["rab"]  # This is not used in the current function call
         mask_data = param["attn_mask"]
-        max_seq_len_data = param["max_seq_len"]  # Correct key for max sequence length
+        max_seq_len_data = param["max_seq_len_q"]  # Correct key for max sequence length
         seq_offset_data = param["seq_offsets_q_wt"]
         num_context_data = param["num_contexts"]
         num_target_data = param["num_targets"]
