@@ -16,11 +16,11 @@
 # ==============================================================================
 
 import shutil
+import stat
 from setuptools import setup, Extension, find_packages
 from setuptools.command.build_ext import build_ext
 from setuptools.command.install import install
 import os
-import stat
 import subprocess
 import sys
 from pathlib import Path
