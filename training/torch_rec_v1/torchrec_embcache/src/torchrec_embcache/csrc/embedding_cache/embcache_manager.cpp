@@ -24,7 +24,7 @@
 using namespace Embcache;
 
 EmbcacheManager::EmbcacheManager(const std::vector<EmbConfig>& embConfigs, bool needAccumulateOffset)
-    : embNum_(embConfigs.size()), needAccumulateOffset_(needAccumulateOffset)
+    : embNum_(embConfigs.size()), needAccumulateOffset_(needAccumulateOffset), incrementalKeySets_(embConfigs.size())
 {
     ConfigGlobalEnv();
     Logger::SetLevel(GlobalEnv::glogStderrthreshold);
@@ -162,6 +162,13 @@ SwapInfo EmbcacheManager::ComputeSwapInfo(const at::Tensor& batchKeys, const std
 
         // 取出每个表的 key
         std::vector<int64_t> batchKeysVec(keyPtr + startIndex, keyPtr + endIndex);
+
+        // 保存每个表查询的key到增量key集合中
+        if (embConfigs_[idx].isIncremental) {
+            auto& incrementalKeySet = incrementalKeySets_[idx];
+            incrementalKeySet.insert(batchKeysVec.begin(), batchKeysVec.end());
+        }
+
         auto tp = swapManagers_[idx].ComputeSwapInfo(batchKeysVec);
 
         std::vector<int64_t>& swapoutKeysi = std::get<SWAP_INFO_TUPLE_INDEX0>(tp);
@@ -390,7 +397,7 @@ void EmbcacheManager::CreateMomentumDir(const std::string& pathPrefix,
     }
 }
 
-void EmbcacheManager::Save(const std::string& path, const int rank)
+void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
 {
     LOG_INFO("open file once for a table");
     auto fileSystemPtr = GetFileSystem(path);
@@ -430,27 +437,34 @@ void EmbcacheManager::Save(const std::string& path, const int rank)
         std::vector<int64_t> saveKeys;
         LOG_INFO("Start save table:{}.", tableName);
         auto embDim = embConfigs_[i].embDim;
+        const std::unordered_set<int64_t>* incrementalKeys = nullptr;
+        if (incremental && embConfigs_[i].isIncremental) {
+            incrementalKeys = &incrementalKeySets_[i];  // 取地址，不拷贝
+        }
         embeddingTables_[i]->ForEachKey([&](const int64_t key, const float* value) {
-            ++count;
-            // 1. write key
-            WriteData(fileSystemPtr, keyDataFile, reinterpret_cast<const char*>(&key), sizeof(int64_t), keyFd);
-            if (embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled()) {
-                saveKeys.emplace_back(key);
-            }
-            // 2. write embedding
-            WriteData(fileSystemPtr, embDataFile, reinterpret_cast<const char*>(value), embDim * sizeof(float), embFd);
-            LOG_TRACE("In save, table:{}, key:{}, embedding.dim:{}.", tableName, key, embDim);
+                ++count;
+                // 1. write key
+                WriteData(fileSystemPtr, keyDataFile, reinterpret_cast<const char*>(&key), sizeof(int64_t), keyFd);
+                if (embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled()) {
+                    saveKeys.emplace_back(key);
+                }
+                // 2. write embedding
+                WriteData(fileSystemPtr, embDataFile, reinterpret_cast<const char*>(value), embDim * sizeof(float), embFd);
+                LOG_TRACE("In save, table:{}, key:{}, embedding.dim:{}.", tableName, key, embDim);
 
-            // 3. write momentum
-            if (optimNum_ > 0) {
-                WriteData(fileSystemPtr, momentum1DataFile, reinterpret_cast<const char*>(value + embDim),
-                          embDim * sizeof(float), m1Fd);
-            }
-            if (optimNum_ > 1) {
-                WriteData(fileSystemPtr, momentum2DataFile, reinterpret_cast<const char*>(value + optimNum_ * embDim),
-                          embDim * sizeof(float), m2Fd);
-            }
-        });
+                // 3. write momentum
+                if (optimNum_ > 0) {
+                    WriteData(fileSystemPtr, momentum1DataFile, reinterpret_cast<const char*>(value + embDim),
+                            embDim * sizeof(float), m1Fd);
+                }
+                if (optimNum_ > 1) {
+                    WriteData(fileSystemPtr, momentum2DataFile, reinterpret_cast<const char*>(value + optimNum_ * embDim),
+                            embDim * sizeof(float), m2Fd);
+                },
+            },
+            incrementalKeys
+        );
+        incrementalKeySets_[i].clear();
         WriteAttributeFile(i, pathPrefix, count, fileSystemPtr);
 
         // save feature filter related data
@@ -836,7 +850,7 @@ bool EmbcacheManager::NeedEvictEmbeddingTable()
         // 开启淘汰
         if (!embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
             continue;
-        }
+        }4
         if (!featureFilters_[i]) {
             continue;
         }

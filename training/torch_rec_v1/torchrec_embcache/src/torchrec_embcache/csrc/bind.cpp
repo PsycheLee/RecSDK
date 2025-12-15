@@ -35,7 +35,7 @@ void AddEmbCacheManager(pybind11::module_& m)
              py::arg("batch_key_counts"), py::arg("table_index"))
         .def("record_embedding_update_times", &EmbcacheManager::RecordEmbeddingUpdateTimes)
         .def("embedding_to_host", &EmbcacheManager::Embedding2Host, py::arg("weights_dev"), py::arg("momentum_devs"))
-        .def("save", &EmbcacheManager::Save, py::arg("path"), py::arg("rank"))
+        .def("save", &EmbcacheManager::Save, py::arg("path"), py::arg("rank"), py::arg("incremental"))
         .def("load", &EmbcacheManager::Load, py::arg("path"), py::arg("rank"));
 }
 

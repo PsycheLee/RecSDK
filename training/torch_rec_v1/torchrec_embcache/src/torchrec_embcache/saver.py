@@ -42,6 +42,8 @@ class Saver:
                                      f" but got rank {rank}")
         self.rank: int = rank
         self.cache_module = []
+        self.base_count = 0
+        self.delta_count = 0
 
     @staticmethod
     def is_timestamp_format(dir_name: str) -> bool:
@@ -64,7 +66,8 @@ class Saver:
     def _get_format_path():
         return datetime.now(tz=timezone.utc).strftime(TIMESTAMP_FORMAT)
 
-    def save(self, module: torch.nn.Module, path: str) -> None:
+    def save(self, module: torch.nn.Module, path: str, incremental: bool=False) -> None:
+        # undo 需要确认增量保存路径是否为用户指定路径
         check_path(path)
         if not isinstance(module, torch.nn.Module):
             raise ValueError(f"param `module` must an instance of torch.nn.Module, but got:{type(module)}")
@@ -84,6 +87,13 @@ class Saver:
         self.cache_module.clear()
         self._find_all_embed_cache_instance(module)
         self._check_emb_cache_instance_len()
+        if incremental:
+            self.delta_count += 1
+            path = os.path.join(path, f"delta_{self.base_count}_{self.delta_count}")
+        else:
+            self.base_count += 1
+            self.delta_count = 0
+            path = os.path.join(path, f"base_{self.base_count}")
         safe_makedirs(path)
         logging.info("In save scene, path:%s, cache_module info:%s", path, self.cache_module)
         for mod in self.cache_module:
@@ -91,7 +101,7 @@ class Saver:
             codegen = mod.get_batched_embedding_kernels()[0][0]
             momentum_list = [momentum.detach().to("cpu") for momentum in codegen.get_momentum()] 
             mod.embcache_mgr.embedding_to_host(codegen.weights_dev.detach().to("cpu"), momentum_list)
-            mod.embcache_mgr.save(path, self.rank)
+            mod.embcache_mgr.save(path, self.rank, incremental=incremental)
 
     def load(self, module: torch.nn.Module, path: str) -> None:
         check_path(path, need_exist=True, is_dir=True)

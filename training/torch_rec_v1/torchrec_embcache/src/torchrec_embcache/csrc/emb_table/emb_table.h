@@ -168,15 +168,25 @@ public:
         }
     }
 
-    void ForEachKey(const std::function<void(const int64_t, const float*)>& callback) override
+    void ForEachKey(
+        const std::function<void(const int64_t, const float*)>& callback,
+        const std::unordered_set<int64_t>* incrementalKeys = nullptr) override
+    {
     {
         std::lock_guard<std::mutex> lk(mtx_);
-        if (this->table_.size() > EMB_SIZE_MAX) {
-            auto errMsg = Logger::Format("Emb size exceed limit, table:{}, max:{}.", config_.tableName, EMB_SIZE_MAX);
-            throw std::runtime_error(errMsg);
-        }
-        for (const auto& [key, vec] : this->table_) {
-            callback(key, vec.data());
+        if (incrementalKeys != nullptr) {
+            if (this->table_.size() > EMB_SIZE_MAX) {
+                auto errMsg = Logger::Format("Emb size exceed limit, table:{}, max:{}.", config_.tableName, EMB_SIZE_MAX);
+                throw std::runtime_error(errMsg);
+            }
+            for (const auto& [key, vec] : this->table_) {
+                callback(key, vec.data());
+            }
+        } else {
+            for (int64_t key : *incrementalKeys) {
+                auto it = this->table_.FindOrInsert(key);
+                callback(it->first, it->second.data());
+            }
         }
     }
 
@@ -353,15 +363,27 @@ public:
         }
     }
 
-    void ForEachKey(const std::function<void(const int64_t, const float*)>& callback) override
+    void ForEachKey(
+        const std::function<void(const int64_t, const float*)>& callback,
+        const std::unordered_set<int64_t>* incrementalKeys = nullptr) override
     {
-        auto keyEmbList = this->fastHashMapPtr_->Export();
-        if (keyEmbList.size() > EMB_SIZE_MAX) {
-            auto errMsg = Logger::Format("Emb size exceed limit, table:{}, max:{}.", config_.tableName, EMB_SIZE_MAX);
-            throw std::runtime_error(errMsg);
-        }
-        for (auto key : keyEmbList) {
-            callback(key.first, (float*)key.second);
+        if (incrementalKeys == nullptr) {
+            // 全量模式：导出所有 key-value
+            auto keyEmbList = this->fastHashMapPtr_->Export();
+            if (keyEmbList.size() > EMB_SIZE_MAX) {
+                auto errMsg = Logger::Format("Emb size exceed limit, table:{}, max:{}.", config_.tableName, EMB_SIZE_MAX);
+                throw std::runtime_error(errMsg);
+            }
+            for (const auto& kv : keyEmbList) {
+                callback(kv.first, reinterpret_cast<const float*>(kv.second));
+            }
+        } else {
+            // 增量模式：只遍历 incrementalKeys 中存在的 key
+            for (int64_t key : *incrementalKeys) {
+                // 从 hash map 中查找该 key 对应的 embedding 指针
+                void* embPtr = this->fastHashMapPtr_->FindOrInsert(key);
+                callback(key, reinterpret_cast<const float*>(embPtr));
+            }
         }
     }
 
