@@ -233,9 +233,30 @@ class TestAliccpHandler(TestHandler):
         self.spec = spec
 
     def generate_data(self, batch_size):
-
         features = {}
         device = self.params.device
+        seq_len = {
+            "one_hot_fields": 1,
+            "multi_hot_fields": 50,
+            "special_fields": 38
+        }
+        mask = {}
+        valid_lengths = {}
+
+        # 如果开启了动态特征长度，则生成随机长度的特征，其中的有效值长度也是随机的，填充值为0
+        if 0 not in self.params.random_seqlen:
+            low_len = self.params.random_seqlen[0]
+            max_len = self.params.random_seqlen[1]
+            seq_len["multi_hot_fields"] = random.randint(low_len, max_len)
+            seq_len["special_fields"] = random.randint(low_len, max_len)
+            valid_lengths["multi_hot_fields"] = torch.randint(
+                low=1, high=seq_len["multi_hot_fields"] + 1, size=(batch_size, 1))
+            valid_lengths["special_fields"] = torch.randint(
+                low=1, high=seq_len["special_fields"] + 1, size=(batch_size, 1))
+            mask["multi_hot_fields"] = (torch.arange(
+                seq_len["multi_hot_fields"]) < valid_lengths["multi_hot_fields"]).to(device)
+            mask["special_fields"] = (torch.arange(
+                seq_len["special_fields"]) < valid_lengths["special_fields"]).to(device)
         for key in self.spec["one_hot_fields"]:
             features[key] = torch.randint(
                 low=0, high=self.spec["vocab_length"][key], size=(batch_size, 1)
@@ -243,11 +264,16 @@ class TestAliccpHandler(TestHandler):
 
         for key in self.spec["multi_hot_fields"]:
             features[key] = torch.randint(
-                low=0, high=self.spec["vocab_length"][key], size=(batch_size, 50)
+                low=0, high=self.spec["vocab_length"][key], size=(batch_size, seq_len["multi_hot_fields"])
             ).to(device)
+            if mask:
+                features[key] = features[key] * mask["multi_hot_fields"]
 
         for key in self.spec["special_fields"]:
             features[key] = torch.randint(
-                low=0, high=self.spec["vocab_length"][key], size=(batch_size, 38)
+                low=0, high=self.spec["vocab_length"][key], size=(batch_size, seq_len["special_fields"])
             ).to(device)
+            if mask:
+                features[key] = features[key] * mask["special_fields"]
+
         return features
