@@ -178,7 +178,6 @@ if res.returncode:
     raise RuntimeError("compile so files failed!")
 
 # 安装common
-script_path = os.getcwd()
 common_dir = os.path.join(script_path, "../../common")
 subprocess.run(
     [
