@@ -25,7 +25,6 @@ MxRec_DIR="${PROJECT_ROOT_DIR}"/../../
 common_src_path="${MxRec_DIR}"/training/common/src
 common_python_path="${MxRec_DIR}"/training/common/python
 opensource_path="${MxRec_DIR}"/../opensource
-code_path="${PROJECT_ROOT_DIR}"/mxrec/
 
 function prepare_pybind(){
   cd "${opensource_path}"
