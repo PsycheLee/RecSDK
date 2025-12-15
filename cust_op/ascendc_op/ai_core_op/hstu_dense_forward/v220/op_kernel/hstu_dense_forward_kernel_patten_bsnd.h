@@ -262,7 +262,7 @@ public:
         
         AscendC::SyncAll<true>();
         if(GetBlockIdx() == 0) {
-            uint32_t zeroNumber = 2 * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
+            uint32_t zeroNumber = coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
             auto zeroBuff = queOut.template AllocTensor<int32_t>();
             Duplicate<int32_t>(zeroBuff, 0, zeroNumber);
             queOut.EnQue(zeroBuff);
