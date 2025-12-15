@@ -91,6 +91,7 @@ def dedup_input_indices(
     h_unique_nums = h_unique_nums.to(torch.int64)
     h_unique_offsets = h_unique_offsets.to(torch.int64)
 
+
 class DynamicEmbeddingCollectionSharder(EmbeddingCollectionSharder):
     """
     DynamicEmbeddingCollectionSharder extends the EmbeddingCollectionSharder class from the TorchREC repo.

@@ -81,6 +81,7 @@ class DynamicEmbParameterSharding(ParameterSharding):
             k: v for k, v in all_fields.items() if k not in parameter_sharding_fields
         }
 
+
 class DynamicEmbeddingShardingPlanner:
     def __init__(
         self,

@@ -266,10 +266,10 @@ class KeyValueTable(
         if load_dim != 0 and founds.sum().item() > 0:
             find_num = founds.sum().item()
             pointers_new = pointers[founds]
-            tmp_embs = torch.empty((find_num, unique_embs.size(1)), dtype = unique_embs.dtype,
-                                   device = unique_embs.device)
+            tmp_embs = torch.empty((find_num, unique_embs.size(1)), dtype=unique_embs.dtype,
+                                   device=unique_embs.device)
             load_from_pointer(pointers_new, tmp_embs)
-            unique_embs[founds, :] = tmp_embs[:,:]
+            unique_embs[founds, :] = tmp_embs[:, :]
 
         missing = torch.logical_not(founds)
 
@@ -279,7 +279,7 @@ class KeyValueTable(
             if mask_value:
                 key = torch.select(unique_keys, dim=0, index=i)
                 missing_keys_list.append(key)
-        missing_keys = torch.tensor([], dtype = unique_keys.dtype, device = unique_keys.device)
+        missing_keys = torch.tensor([], dtype=unique_keys.dtype, device=unique_keys.device)
         if len(missing_keys_list) > 0:
             missing_keys = torch.stack(missing_keys_list)
         num_missing_0 = torch.tensor([missing_keys.numel()], dtype=torch.long, device=device)
