@@ -194,7 +194,8 @@ def _clean_grouped_fused_params(fused_params: Dict[str, Any]):
         "dist_type",
         "dynamicemb_options",
     }:
-        fused_params.pop(f)
+        if f in fused_params:
+            fused_params.pop(f)
 
     if "output_dtype" in fused_params:
         # Convert SparseType in fbgemm_gpu to torch.dtype

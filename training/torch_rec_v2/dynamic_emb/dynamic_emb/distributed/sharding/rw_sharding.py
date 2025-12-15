@@ -56,23 +56,6 @@ def _fx_wrap_tensor_to_device_dtype(
 ) -> torch.Tensor:
     return t.to(device=tensor_device_dtype.device, dtype=tensor_device_dtype.dtype)
 
-
-@torch.fx.wrap
-def _fx_wrap_batch_size_per_feature(kjt: KeyedJaggedTensor) -> Optional[torch.Tensor]:
-    return (
-        torch.tensor(
-            kjt.stride_per_key(), device=kjt.device(), dtype=kjt.lengths().dtype
-        )
-        if kjt.variable_stride_per_key()
-        else None
-    )
-
-
-@torch.fx.wrap
-def _fx_wrap_max_B(kjt: KeyedJaggedTensor) -> int:
-    return max(kjt.stride_per_key()) if kjt.variable_stride_per_key() else -1
-
-
 @torch.fx.wrap
 def _fx_wrap_stride(kjt: KeyedJaggedTensor) -> Optional[int]:
     return None if kjt.variable_stride_per_key() else kjt.stride()

@@ -338,7 +338,7 @@ class KeyValueTable(
                 scores.fill_(self.score)
         else:
             scores = None
-        self.table.update(h_num_unique_keys, unique_keys, unique_values.to(self.value_type()), scores)
+        self.table.update(h_num_unique_keys, unique_keys, unique_values.to(self.value_type()), scores, True, False)
 
     def update(
         self,
@@ -362,7 +362,6 @@ class KeyValueTable(
 
         if return_missing:
             missing = torch.logical_not(founds)
-
             missing_keys = torch.masked_select(keys, missing)
             num_missing_0 = torch.tensor([missing_keys.numel()], dtype=torch.long, device=device)
             missing_indices = torch.nonzero(missing, as_tuple=True)[0]

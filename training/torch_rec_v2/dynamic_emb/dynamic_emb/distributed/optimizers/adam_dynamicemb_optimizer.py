@@ -27,7 +27,7 @@ from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     get_required_arg,
 )
 from dynamic_emb_extensions import (
-    dynamic_emb_adam_with_pointer,
+    dynamic_emb_adamW_with_pointer,
     DynamicEmbTable,
 )
 
@@ -73,7 +73,7 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
         emb_dim = grads.size(1)
         state_dim = self.get_state_dim(emb_dim)
 
-        dynamic_emb_adam_with_pointer(
+        dynamic_emb_adamW_with_pointer(
             grads,
             value_ptr,
             value_type,
