@@ -37,7 +37,6 @@ def _hstu_attention_maybe_from_cache(
     num_heads: int,
     attention_dim: int,
     linear_dim: int,
-    silu_value: float = 0.0,
     grad: torch.Tensor,
     q: torch.Tensor,
     k: torch.Tensor,
@@ -49,6 +48,7 @@ def _hstu_attention_maybe_from_cache(
     target_group_size: int,
     data_type: torch.dtype,
     device: str,
+    silu_value: float = 0.0,
     alpha_data: float = None,
 ):
     n: int = invalid_attn_mask.size(-1)
