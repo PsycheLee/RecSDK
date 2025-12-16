@@ -18,6 +18,7 @@
 import math
 from typing import Dict
 
+import pytest
 import torch
 from fbgemm_gpu.split_embedding_configs import SparseType
 from fbgemm_gpu.split_table_batched_embeddings_ops_common import BoundsCheckMode
@@ -156,7 +157,7 @@ class TestDynamicEmbeddingShardingPlanner:
 
         expected_ranks = [0, 1, 0, 1]
         ranks = []
-        self.eb_planner = DynamicEmbeddingShardingPlanner(
+        eb_planner = DynamicEmbeddingShardingPlanner(
             eb_configs=self.eb_configs,
             topology=self.topology,
             constraints=self.dict_const,
@@ -164,7 +165,7 @@ class TestDynamicEmbeddingShardingPlanner:
             enumerator=self.enumerator,
         )
 
-        plan = self.eb_planner._torchrec_planner.plan(self.ec, [self.eb_sharder])
+        plan = eb_planner._torchrec_planner.plan(self.ec, [self.eb_sharder])
 
         def _mock_collective_plan(self, module, sharders, pg):
             return plan
@@ -172,9 +173,69 @@ class TestDynamicEmbeddingShardingPlanner:
         monkeypatch.setattr(
             "torchrec.distributed.planner.EmbeddingShardingPlanner.collective_plan", _mock_collective_plan
         )
-        sharding_plan: ShardingPlan = self.eb_planner.collective_plan(self.ec, [self.eb_sharder], None)
+        sharding_plan: ShardingPlan = eb_planner.collective_plan(self.ec, [self.eb_sharder], None)
         for _, plan_ in sharding_plan.plan.items():
             plan_: Dict[str, DynamicEmbParameterSharding]
             for _, param_sharding in plan_.items():
                 ranks.extend(param_sharding.ranks)
         assert sorted(expected_ranks) == sorted(ranks)
+
+    def test_eb_configs_value_err(self):
+        with pytest.raises(ValueError):
+            DynamicEmbeddingShardingPlanner(
+                eb_configs=["xxx"],
+                constraints=self.dict_const,
+            )
+            DynamicEmbeddingShardingPlanner(
+                eb_configs=None,
+                constraints=self.dict_const,
+            )
+
+    def test_constraints_value_err(self):
+        with pytest.raises(ValueError):
+            DynamicEmbeddingShardingPlanner(
+                eb_configs=self.eb_configs,
+                constraints=None,
+            )
+            DynamicEmbeddingShardingPlanner(
+                eb_configs=self.eb_configs,
+                constraints={123: self.dict_const["user_id"]},
+            )
+            DynamicEmbeddingShardingPlanner(
+                eb_configs=self.eb_configs,
+                constraints={"xxx": 123},
+            )
+
+    def test_config_name_not_in_constraints(self):
+        with pytest.raises(ValueError):
+            tmp_eb_config = self.eb_configs
+            tmp_eb_config.append(
+                EmbeddingConfig(
+                    name="xxx_id",
+                    embedding_dim=8,
+                    num_embeddings=8,
+                    feature_names=["xxx_id"],
+                    data_type=DataType.FP32,
+                ),
+            )
+            DynamicEmbeddingShardingPlanner(
+                eb_configs=tmp_eb_config,
+                constraints=self.dict_const,
+            )
+
+    def test_config_name_not_unique_err(self):
+        with pytest.raises(ValueError):
+            tmp_eb_config = self.eb_configs
+            tmp_eb_config.append(
+                EmbeddingConfig(
+                    name="user_id",
+                    embedding_dim=8,
+                    num_embeddings=8,
+                    feature_names=["xxx_id"],
+                    data_type=DataType.FP32,
+                ),
+            )
+            DynamicEmbeddingShardingPlanner(
+                eb_configs=tmp_eb_config,
+                constraints=self.dict_const,
+            )

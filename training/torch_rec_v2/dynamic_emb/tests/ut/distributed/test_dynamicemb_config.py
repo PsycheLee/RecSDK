@@ -16,17 +16,32 @@
 # ==============================================================================
 
 import pytest
+import torch
 
 from dynamic_emb.distributed.dynamicemb_config import (
+    DynamicEmbPoolingMode,
     DynamicEmbInitializerMode,
     DynamicEmbInitializerArgs,
     DynamicEmbScoreStrategy,
     DynamicEmbCheckMode,
     DynamicEmbTableOptions,
     DynamicEmbEvictStrategy,
+    DistType,
     next_power_of_2,
+    dyn_emb_to_torch,
+    torch_to_dyn_emb,
+    create_dynamicemb_table,
+    get_optimizer_state_dim,
 )
-from dynamic_emb_extensions import InitializerArgs
+from dynamic_emb_extensions import InitializerArgs, DynamicEmbDataType, DynamicEmbTable, OptimizerType
+
+
+class TestDynamicEmbPoolingMode:
+    @staticmethod
+    def test_ok():
+        assert DynamicEmbPoolingMode.SUM.value == 0
+        assert DynamicEmbPoolingMode.MEAN.value == 1
+        assert DynamicEmbPoolingMode.NONE.value == 2
 
 
 class TestDynamicEmbInitializerMode:
@@ -54,6 +69,41 @@ class TestDynamicEmbInitializerArgs:
     def test_init_ok():
         init_args = DynamicEmbInitializerArgs()
         assert isinstance(init_args.as_ctype(), InitializerArgs)
+
+    @staticmethod
+    def test_mode_type_err():
+        with pytest.raises(ValueError):
+            DynamicEmbInitializerArgs(mode="xxx")
+
+    @staticmethod
+    def test_mean_value_err():
+        with pytest.raises(ValueError):
+            DynamicEmbInitializerArgs(mean=-0.1)
+            DynamicEmbInitializerArgs(mean=1.1)
+
+    @staticmethod
+    def test_std_dev_value_err():
+        with pytest.raises(ValueError):
+            DynamicEmbInitializerArgs(std_dev=-0.1)
+            DynamicEmbInitializerArgs(std_dev=1.1)
+
+    @staticmethod
+    def test_lower_value_err():
+        with pytest.raises(ValueError):
+            DynamicEmbInitializerArgs(lower=-0.1)
+            DynamicEmbInitializerArgs(lower=1.1)
+
+    @staticmethod
+    def test_upper_value_err():
+        with pytest.raises(ValueError):
+            DynamicEmbInitializerArgs(upper=-0.1)
+            DynamicEmbInitializerArgs(upper=1.1)
+
+    @staticmethod
+    def test_value_err():
+        with pytest.raises(ValueError):
+            DynamicEmbInitializerArgs(value=-0.1)
+            DynamicEmbInitializerArgs(value=1.1)
 
     @staticmethod
     def test_eq_isinstance_err():
@@ -106,8 +156,25 @@ class TestDynamicEmbCheckMode:
 class TestDynamicEmbTableOptions:
     @staticmethod
     def test_init_ok():
-        de_table_opt = DynamicEmbTableOptions(init_capacity=3)
-        assert de_table_opt.training
+        try:
+            DynamicEmbTableOptions()
+        except Exception as e:
+            pytest.fail(f"unexpected exception raised: {e}")
+
+    @staticmethod
+    def test_training_type_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(training=-1)
+
+    @staticmethod
+    def test_initializer_args_type_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(initializer_args=-1)
+
+    @staticmethod
+    def test_eval_initializer_args_type_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(eval_initializer_args=-1)
 
     @staticmethod
     def test_eval_initializer_args_not_normal_err():
@@ -115,6 +182,76 @@ class TestDynamicEmbTableOptions:
             DynamicEmbTableOptions(
                 eval_initializer_args=DynamicEmbInitializerArgs(mode=DynamicEmbInitializerMode.CONSTANT)
             )
+
+    @staticmethod
+    def test_init_capacity_type_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(init_capacity="xxx")
+
+    @staticmethod
+    def test_init_capacity_default_value_ok():
+        try:
+            DynamicEmbTableOptions(init_capacity=0)
+        except Exception as e:
+            pytest.fail(f"unexpected exception raised: {e}")
+
+    @staticmethod
+    def test_init_capacity_power_2_ok():
+        assert DynamicEmbTableOptions(init_capacity=3).init_capacity == 4
+
+    @staticmethod
+    def test_init_capacity_value_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(init_capacity=-1)
+
+    @staticmethod
+    def test_max_load_factor_type_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(max_load_factor="xxx")
+
+    @staticmethod
+    def test_max_load_factor_value_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(max_load_factor=0.0)
+
+    @staticmethod
+    def test_score_strategy_type_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(score_strategy=-1)
+
+    @staticmethod
+    def test_bucket_capacity_ok():
+        assert DynamicEmbTableOptions(bucket_capacity=3).init_capacity == 4
+
+    @staticmethod
+    def test_safe_check_mode_type_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(safe_check_mode=-1)
+
+    @staticmethod
+    def test_global_hbm_for_values_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(global_hbm_for_values=-1)
+
+    @staticmethod
+    def test_caching_type_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(caching=-1)
+
+    @staticmethod
+    def test_caching_should_be_false_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(caching=True)
+
+    @staticmethod
+    def test_external_storage_value_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(external_storage=-1)
+
+    @staticmethod
+    def test_index_type_type_err():
+        with pytest.raises(ValueError):
+            DynamicEmbTableOptions(index_type=torch.float32)
 
     @staticmethod
     def test_eq_isinstance_err():
@@ -141,6 +278,13 @@ class TestDynamicEmbTableOptions:
         assert not de_table_opt.__ne__(other_table_opt)
 
 
+class TestDistType:
+    @staticmethod
+    def test_ok():
+        assert DistType.CONTINUOUS.value == "continuous"
+        assert DistType.ROUNDROBIN.value == "roundrobin"
+
+
 class TestNextPowerOf2:
     @staticmethod
     def test_n_is_0():
@@ -153,3 +297,43 @@ class TestNextPowerOf2:
     @staticmethod
     def test_n_is_3():
         assert next_power_of_2(3) == 4
+
+
+class TestDynEmbToTorch:
+    @staticmethod
+    def test_ok():
+        assert dyn_emb_to_torch(DynamicEmbDataType.Float32) == torch.float32
+        assert dyn_emb_to_torch(DynamicEmbDataType.BFloat16) == torch.bfloat16
+        assert dyn_emb_to_torch(DynamicEmbDataType.Float16) == torch.float16
+        assert dyn_emb_to_torch(DynamicEmbDataType.Int64) == torch.int64
+        assert dyn_emb_to_torch(DynamicEmbDataType.Int32) == torch.int32
+        assert dyn_emb_to_torch(DynamicEmbDataType.Size_t) == torch.int64
+        with pytest.raises(ValueError):
+            dyn_emb_to_torch("xxx")
+
+
+class TestTorchToDynEmb:
+    @staticmethod
+    def test_ok():
+        assert torch_to_dyn_emb(torch.float32) == DynamicEmbDataType.Float32
+        assert torch_to_dyn_emb(torch.bfloat16) == DynamicEmbDataType.BFloat16
+        assert torch_to_dyn_emb(torch.float16) == DynamicEmbDataType.Float16
+        assert torch_to_dyn_emb(torch.int64) == DynamicEmbDataType.Int64
+        assert torch_to_dyn_emb(torch.int32) == DynamicEmbDataType.Int32
+        with pytest.raises(ValueError):
+            torch_to_dyn_emb("xxx")
+
+
+class TestCreateDynamicEmbTable:
+    @staticmethod
+    def test_ok():
+        table_options = DynamicEmbTableOptions(training=False)
+        assert isinstance(create_dynamicemb_table(table_options), DynamicEmbTable)
+
+
+class TestGetOptimizerStateDim:
+    @staticmethod
+    def test_ok():
+        assert get_optimizer_state_dim(OptimizerType.RowWiseAdaGrad, 8, torch.float32) == (16 // 4)
+        assert get_optimizer_state_dim(OptimizerType.Adam, 8, torch.float32) == (8 * 2)
+        assert get_optimizer_state_dim(OptimizerType.AdaGrad, 8, torch.float32) == 8

@@ -100,8 +100,7 @@ class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
                 dist_type = fused_params["dist_type"]
                 if common_dist_type is None:
                     common_dist_type = dist_type
-                    continue
-                if dist_type != common_dist_type:
+                elif dist_type != common_dist_type:
                     raise ValueError("Customized distributor type must keep the same.")
             else:
                 dist_type = "continuous"

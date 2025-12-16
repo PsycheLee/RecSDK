@@ -47,7 +47,7 @@ DTYPE_NUM_BYTES: Dict[torch.dtype, int] = {
     torch.float16: 2,
     torch.bfloat16: 2,
 }
-_MAX_INIT_ARGS_VALUE = 10.0
+_MAX_INIT_ARGS_VALUE = 1.0
 _MIN_INIT_ARGS_VALUE = 0.0
 
 
@@ -334,7 +334,7 @@ class DynamicEmbTableOptions(_ContextOptions):
             value=0.0,
         )
     )
-    init_capacity: Optional[int] = 0  # if not set then set to max_capacity after sharded
+    init_capacity: Optional[int] = None  # if not set then set to max_capacity after sharded
     max_load_factor: float = 0.5  # max load factor before rehash(double capacity)
     score_strategy: DynamicEmbScoreStrategy = DynamicEmbScoreStrategy.TIMESTAMP
     bucket_capacity: int = 128
@@ -352,11 +352,11 @@ class DynamicEmbTableOptions(_ContextOptions):
         class_safe_check("eval_initializer_args", self.eval_initializer_args, (DynamicEmbInitializerArgs,))
         if self.eval_initializer_args.mode != DynamicEmbInitializerMode.NORMAL:
             raise ValueError("eval_initializer_args must be constant initialization")
-        class_safe_check("init_capacity", self.init_capacity, (int,))
-        int_safe_check("init_capacity", self.init_capacity, min_value=0)
+        class_safe_check("init_capacity", self.init_capacity, (int, type(None)))
         if self.init_capacity == 0:
             self.init_capacity = None
         if self.init_capacity is not None:
+            int_safe_check("init_capacity", self.init_capacity, min_value=0)
             target_init_capacity = next_power_of_2(self.init_capacity)
             if self.init_capacity != target_init_capacity:
                 self.init_capacity = target_init_capacity
@@ -459,9 +459,10 @@ def create_dynamicemb_table(table_options: DynamicEmbTableOptions) -> DynamicEmb
 
 def get_optimizer_state_dim(optimizer_type: OptimizerType, dim: int, dtype: torch.dtype) -> int:
     if optimizer_type == OptimizerType.RowWiseAdaGrad:
+        # 16 is row-wise-adagrad optimizer dim
         return 16 // DTYPE_NUM_BYTES[dtype]
     if optimizer_type == OptimizerType.Adam:
-        return dim * 2
+        return dim * 2  # m and v
     if optimizer_type == OptimizerType.AdaGrad:
         return dim
     return 0

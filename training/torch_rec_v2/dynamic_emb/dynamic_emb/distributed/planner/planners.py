@@ -189,27 +189,22 @@ class DynamicEmbeddingShardingPlanner:
                 torchrec_module_plan: Dict[str, ParameterSharding]
                 for table_name, table_plan in torchrec_module_plan.items():
                     if dyn_emb_name == table_name:
-                        dynamic_emb_param_sharding = self._create_dynamic_emb_param_sharding(table_plan, table_name)
+                        dynamic_emb_param_sharding = DynamicEmbParameterSharding(
+                            sharding_spec=table_plan.sharding_spec,
+                            sharding_type=table_plan.sharding_type,
+                            ranks=table_plan.ranks,
+                            cache_params=table_plan.cache_params,
+                            stochastic_rounding=table_plan.stochastic_rounding,
+                            bounds_check_mode=table_plan.bounds_check_mode,
+                            output_dtype=table_plan.output_dtype,
+                            key_value_params=table_plan.key_value_params,
+                            compute_kernel=EmbeddingComputeKernel.CUSTOMIZED_KERNEL.value,
+                            customized_compute_kernel=DynamicEmbKernel,
+                            dist_type=DistType.ROUNDROBIN.value,
+                            dynamicemb_options=self._dyn_emb_table_consts[table_name].dynamicemb_options,
+                        )
                         torchrec_module_plan[table_name] = dynamic_emb_param_sharding
         return torchrec_plan
-
-    def _create_dynamic_emb_param_sharding(
-        self, table_plan: ParameterSharding, table_name: str
-    ) -> DynamicEmbParameterSharding:
-        return DynamicEmbParameterSharding(
-            sharding_spec=table_plan.sharding_spec,
-            sharding_type=table_plan.sharding_type,
-            ranks=table_plan.ranks,
-            cache_params=table_plan.cache_params,
-            stochastic_rounding=table_plan.stochastic_rounding,
-            bounds_check_mode=table_plan.bounds_check_mode,
-            output_dtype=table_plan.output_dtype,
-            key_value_params=table_plan.key_value_params,
-            compute_kernel=EmbeddingComputeKernel.CUSTOMIZED_KERNEL.value,
-            customized_compute_kernel=DynamicEmbKernel,
-            dist_type=DistType.ROUNDROBIN.value,
-            dynamicemb_options=self._dyn_emb_table_consts[table_name].dynamicemb_options,
-        )
 
 
 def _validate_configs(
@@ -244,8 +239,7 @@ def _validate_configs(
 
     world_size = dist.get_world_size()
     for i, config_name in enumerate(config_names):
-        tmp_constraint = constraints[config_name]
-        if not tmp_constraint.use_dynamicemb:
+        if not constraints[config_name].use_dynamicemb:
             continue
         tmp_config = eb_configs[i]
         # modify num_embeddings per rank to power of 2
@@ -254,7 +248,7 @@ def _validate_configs(
             num_aligned_embedding_per_rank = constraints[config_name].dynamicemb_options.bucket_capacity
 
         if tmp_config.num_embeddings != int(num_aligned_embedding_per_rank * world_size):
-            tmp_constraint.dynamicemb_options.num_aligned_embedding_per_rank = num_aligned_embedding_per_rank
+            constraints[config_name].dynamicemb_options.num_aligned_embedding_per_rank = num_aligned_embedding_per_rank
 
 
 def _reserve_storage_for_dyn_emb(
@@ -263,8 +257,6 @@ def _reserve_storage_for_dyn_emb(
     world_size = dist.get_world_size()
     for eb_config in eb_configs:
         for name, constraint in dyn_emb_table_const.items():
-            if eb_config.name != name:
-                continue
             # 默认值：值类型的字节数 * 表的行数(对齐到2的幂次) * 表的列数
             if constraint.dynamicemb_options.global_hbm_for_values == 0:
                 embedding_type_bytes = DATA_TYPE_NUM_BITS[eb_config.data_type] / 8  # bytes

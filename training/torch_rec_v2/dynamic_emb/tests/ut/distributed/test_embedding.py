@@ -15,27 +15,23 @@
 # limitations under the License.
 # ==============================================================================
 
-from typing import Dict, List, Optional
-import pytest
-import torch
+import sys
+from typing import Optional, Dict, Any
 import unittest
 from unittest.mock import patch, MagicMock, Mock
 
-from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
-from torchrec.distributed.embedding import (
-    EmbeddingCollectionContext,
-    ShardedEmbeddingCollection,
-)
-from torchrec.distributed.embedding_types import (
-    EmbeddingComputeKernel,
-)
-mock_dynamicemb = MagicMock()
-import sys
-sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
-from dynamic_emb.distributed.embedding import (
-    ShardedDynamicEmbeddingCollection,
-)
+import pytest
+import torch
+from fbgemm_gpu.split_embedding_configs import SparseType
+from torchrec.distributed.embedding import ShardedEmbeddingCollection
+from torchrec.distributed.embedding_types import EmbeddingComputeKernel
+from torchrec.distributed.fbgemm_qcomm_codec import get_qcomm_codecs_registry, QCommsConfig, CommType
+
+from dynamic_emb.distributed.embedding import ShardedDynamicEmbeddingCollection, DynamicEmbeddingCollectionSharder
 from dynamic_emb.distributed.sharding.rw_sequence_sharding import RwSequenceDynamicEmbeddingSharding
+
+mock_dynamicemb = MagicMock()
+sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
 
 
 class MockKeyedJaggedTensor:
@@ -67,24 +63,30 @@ class MockKeyedJaggedTensor:
     def split(self, splits):
         return [self for _ in splits]
 
+
 class MockEmbeddingCollectionContext:
     """仅模拟上下文所需接口"""
+
     def __init__(self):
         self.input_features = []
         self.reverse_indices = []
         self.sharding_contexts = []
 
+
 class MockInputDist:
     """模拟输入分发器"""
+
     def __init__(self, unbucketize_permute_tensor=None):
         self.unbucketize_permute_tensor = unbucketize_permute_tensor
 
     def __call__(self, features):
         return Mock()
 
+
 def create_mock_buffer(shape, dtype=torch.int64, device="cuda:0"):
     """生成模拟缓冲区"""
     return torch.randint(0, 100, shape, dtype=dtype, device=device)
+
 
 class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
     def setUp(self):
@@ -94,15 +96,11 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         # 模拟分片（用于 _create_lookups 测试）
         self.mock_sharding = Mock(RwSequenceDynamicEmbeddingSharding)
         self.mock_sharding._grouped_embedding_configs = [
-            Mock(
-                compute_kernel=EmbeddingComputeKernel.CUSTOMIZED_KERNEL,
-                pooling=None,
-                fused_params={}
-            )
+            Mock(compute_kernel=EmbeddingComputeKernel.CUSTOMIZED_KERNEL, pooling=None, fused_params={})
         ]
         self.mock_sharding.create_lookup = Mock(return_value=Mock())
 
-    @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
+    @patch.object(ShardedEmbeddingCollection, "__init__", return_value=None)
     def _create_test_instance(self, mock_parent_init: Mock, **kwargs) -> ShardedDynamicEmbeddingCollection:
         """
         创建测试实例：Mock 父类 __init__，直接注入子类所需属性
@@ -112,9 +110,9 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         # 实例化子类（父类 __init__ 已被 Mock，无需传入任何父类参数）
         ec = ShardedDynamicEmbeddingCollection()
         ec._parameters = {}  # 模块参数（空字典即可）
-        ec._modules = {}     # 子模块（空字典即可）
-        ec._buffers = {}     # 缓冲区（空字典即可）
-        ec._hooks = []       # 钩子函数（空列表即可）
+        ec._modules = {}  # 子模块（空字典即可）
+        ec._buffers = {}  # 缓冲区（空字典即可）
+        ec._hooks = []  # 钩子函数（空列表即可）
 
         # 注入子类必需的属性（覆盖父类依赖，仅保留子类自身逻辑所需）
         ec._use_index_dedup = False
@@ -131,19 +129,19 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         ec.module_fqn = "test.module.ec"  # 可选属性
 
         # 模拟 get_buffer 方法（返回测试所需缓冲区）
-        ec.get_buffer = Mock(side_effect=lambda name: {
-            "_hash_size_offset_tensor_0": create_mock_buffer((2,), device=self.device),
-            "_nonfuse_table_feature_offsets_host_0": create_mock_buffer(
-                (3,), dtype=torch.uint64, device="cpu"
-            ),
-            "_nonfuse_table_feature_offsets_device_0": create_mock_buffer(
-                (3,), dtype=torch.uint64, device=self.device
-            )
-        }[name])
+        ec.get_buffer = Mock(
+            side_effect=lambda name: {
+                "_hash_size_offset_tensor_0": create_mock_buffer((2,), device=self.device),
+                "_nonfuse_table_feature_offsets_host_0": create_mock_buffer((3,), dtype=torch.uint64, device="cpu"),
+                "_nonfuse_table_feature_offsets_device_0": create_mock_buffer(
+                    (3,), dtype=torch.uint64, device=self.device
+                ),
+            }[name]
+        )
 
         return ec
 
-    @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
+    @patch.object(ShardedEmbeddingCollection, "__init__", return_value=None)
     def test_create_lookups_no_pooling(self, mock_parent_init):
         self.mock_sharding._grouped_embedding_configs[0].pooling = None
         ec = self._create_test_instance()
@@ -152,14 +150,21 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         config = self.mock_sharding._grouped_embedding_configs[0]
         self.assertNotIn("use_index_dedup", config.fused_params)
 
-    @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
+    @patch.object(ShardedEmbeddingCollection, "__init__", return_value=None)
     def test_dedup_indices_dtype_int32(self, mock_parent_init):
         input_values = torch.tensor([10, 20, 10, 30, 20], dtype=torch.int32, device=self.device)
-        self._run_dedup_test(input_values=input_values,
-            expected_unique_values=torch.tensor([10, 20, 30], dtype=torch.int32, device=self.device))
+        self._run_dedup_test(
+            input_values=input_values,
+            expected_unique_values=torch.tensor([10, 20, 30], dtype=torch.int32, device=self.device),
+        )
 
-    def _run_dedup_test(self, input_values: torch.Tensor, expected_unique_values: torch.Tensor,
-        input_lengths: Optional[torch.Tensor] = None, input_offsets: Optional[torch.Tensor] = None):
+    def _run_dedup_test(
+        self,
+        input_values: torch.Tensor,
+        expected_unique_values: torch.Tensor,
+        input_lengths: Optional[torch.Tensor] = None,
+        input_offsets: Optional[torch.Tensor] = None,
+    ):
         ec = self._create_test_instance()
         if input_lengths is None:
             input_lengths = torch.tensor([3, 2], device=self.device)  # 对应 input_values 长度 5
@@ -168,18 +173,31 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
 
         # 构造输入 KJT
         input_kjt = MockKeyedJaggedTensor(
-            keys=["feature1"],
-            lengths=input_lengths,
-            offsets=input_offsets,
-            values=input_values
+            keys=["feature1"], lengths=input_lengths, offsets=input_offsets, values=input_values
         )
 
         # 模拟 dedup_input_indices 算子输出（关键修复：匹配 unique_idx_list 长度）
         with patch("dynamic_emb.distributed.embedding.dedup_input_indices") as mock_dedup_op:
+
             def side_effect(*args):
-                (indices_input, offsets, h_table_offset, d_table_offset, table_num, local_batchsize,
-                 reverse_idx, h_unique_nums, d_unique_nums, h_unique_offsets, d_unique_offsets,
-                 unique_idx_list, new_offsets, new_lengths, device_num_sms, unique_op) = args
+                (
+                    indices_input,
+                    offsets,
+                    h_table_offset,
+                    d_table_offset,
+                    table_num,
+                    local_batchsize,
+                    reverse_idx,
+                    h_unique_nums,
+                    d_unique_nums,
+                    h_unique_offsets,
+                    d_unique_offsets,
+                    unique_idx_list,
+                    new_offsets,
+                    new_lengths,
+                    device_num_sms,
+                    unique_op,
+                ) = args
 
                 # 有效长度：table0 占 2 个，table1 占 1 个，总有效长度 3
                 h_unique_offsets.copy_(torch.tensor([0, 2, 3], dtype=torch.uint64, device="cpu"))
@@ -224,7 +242,7 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         self.assertEqual(len(ctx.input_features), 1)
         self.assertEqual(len(ctx.reverse_indices), 1)
 
-    @patch.object(ShardedEmbeddingCollection, '__init__', return_value=None)
+    @patch.object(ShardedEmbeddingCollection, "__init__", return_value=None)
     def test_input_dist_without_dedup(self, mock_parent_init):
         ec = self._create_test_instance(use_index_dedup=False)
 
@@ -232,7 +250,7 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
             keys=["feature1"],
             lengths=torch.tensor([2], device=self.device),
             offsets=torch.tensor([0, 2], device=self.device),
-            values=torch.tensor([10, 20], dtype=torch.int64, device=self.device)
+            values=torch.tensor([10, 20], dtype=torch.int64, device=self.device),
         )
 
         with patch.object(ec, "_dedup_indices") as mock_dedup:
@@ -240,3 +258,64 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
             ec.input_dist(ctx, input_kjt)
 
         mock_dedup.assert_not_called()
+
+
+class TestDynamicEmbeddingCollectionSharder:
+    @staticmethod
+    def test_init_ok():
+        optimizer_kwargs = {
+            "optimizer": "adam",
+            "learning_rate": 0.001,
+            "beta1": 0.9,
+            "beta2": 0.999,
+            "weight_decay": 0,
+            "eps": 0.001,
+        }
+        fused_params: Dict[str, Any]
+        fused_params = {"output_dtype": SparseType.FP32}
+        fused_params.update(optimizer_kwargs)
+        fused_params["prefetch_pipeline"] = False  # whether enable prefetch for embedding lookup module
+        qcomm_codecs_registry = get_qcomm_codecs_registry(
+            qcomms_config=QCommsConfig(
+                forward_precision=CommType.FP32,
+                backward_precision=CommType.FP32,
+            )
+        )
+        try:
+            DynamicEmbeddingCollectionSharder(
+                qcomm_codecs_registry=qcomm_codecs_registry,
+                fused_params=fused_params,
+                use_index_dedup=False,
+            )
+        except Exception as e:
+            pytest.fail(f"unexpected exception raised: {e}")
+
+    @staticmethod
+    def test_fused_params_value_err():
+        with pytest.raises(ValueError):
+            DynamicEmbeddingCollectionSharder(
+                fused_params="xxx",
+            )
+            DynamicEmbeddingCollectionSharder(
+                fused_params={123: "xxx"},
+            )
+
+    @staticmethod
+    def test_qcomm_codecs_registry_value_err():
+        with pytest.raises(ValueError):
+            DynamicEmbeddingCollectionSharder(
+                qcomm_codecs_registry="xxx",
+            )
+            DynamicEmbeddingCollectionSharder(
+                qcomm_codecs_registry={123: "xxx"},
+            )
+            DynamicEmbeddingCollectionSharder(
+                qcomm_codecs_registry={"123": "xxx"},
+            )
+
+    @staticmethod
+    def test_use_index_dedup_value_err():
+        with pytest.raises(ValueError):
+            DynamicEmbeddingCollectionSharder(
+                use_index_dedup="xxx",
+            )
