@@ -76,7 +76,7 @@ def _hstu_attention_maybe_from_cache(
     mask_type = 3
     local_cycle_nums = 100
     for _ in range(local_cycle_nums):
-        grad_output = torch.ops.mxrec.hstu_jagged(
+        output = torch.ops.mxrec.hstu_jagged(
             q_,                      # Tensor q
             k_,                      # Tensor k
             v_,                      # Tensor v
@@ -109,11 +109,11 @@ def _hstu_attention_maybe_from_cache(
         )
 
         torch.npu.synchronize()
-        grad_output = grad_output.reshape(-1, num_heads * linear_dim)
+        output = output.reshape(-1, num_heads * linear_dim)
 
     save_dir = DATASETS
 
-    torch.save(grad_output, os.path.join(save_dir, "npu_out.pth"))
+    torch.save(output, os.path.join(save_dir, "npu_out.pth"))
     torch.save(q_grad, os.path.join(save_dir, "npu_q.pth"))
     torch.save(k_grad, os.path.join(save_dir, "npu_k.pth"))
     torch.save(v_grad, os.path.join(save_dir, "npu_v.pth"))
