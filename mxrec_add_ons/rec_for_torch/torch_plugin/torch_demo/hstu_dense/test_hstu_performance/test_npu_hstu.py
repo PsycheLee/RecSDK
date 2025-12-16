@@ -37,7 +37,6 @@ def _hstu_attention_maybe_from_cache(
     num_heads: int,
     attention_dim: int,
     linear_dim: int,
-    silu_value: float,
     grad: torch.Tensor,
     q: torch.Tensor,
     k: torch.Tensor,
@@ -74,10 +73,9 @@ def _hstu_attention_maybe_from_cache(
 
     invalid_attn_mask = invalid_attn_mask.to(device=device).to(data_type)
     mask_type = 3
-    silu_value = silu_value if alpha_data is None else alpha_data / n
     local_cycle_nums = 100
     for _ in range(local_cycle_nums):
-        grad_output = torch.ops.mxrec.hstu_jagged.equal(
+        grad_output = torch.ops.mxrec.hstu_jagged(
             q_,                      # Tensor q
             k_,                      # Tensor k
             v_,                      # Tensor v
@@ -85,14 +83,14 @@ def _hstu_attention_maybe_from_cache(
             None,                    # Tensor? attn_bias
             mask_type,               # int mask_type
             n,                       # int max_seq_len
-            silu_value,              # float silu_scale
+            0,              # float silu_scale
             seq_offset,              # Tensor seq_offset
             num_context,             # Tensor? num_context
             num_target,              # Tensor? num_target
             target_group_size,       # int? target_group_size
-            None                     # float? alpha
+            alpha_data                     # float? alpha
         )
-        q_grad, k_grad, v_grad, _ = torch.ops.mxrec.hstu_jagged_backward.equal(
+        q_grad, k_grad, v_grad, _ = torch.ops.mxrec.hstu_jagged_backward(
             grad,                    # Tensor grad
             q_,                      # Tensor q
             k_,                      # Tensor k
@@ -106,7 +104,7 @@ def _hstu_attention_maybe_from_cache(
             num_context,             # Tensor? num_context
             num_target,              # Tensor? num_target
             target_group_size,       # int? target_group_size
-            None                     # float? alpha
+            alpha_data                     # float? alpha
         )
 
         torch.npu.synchronize()
@@ -161,7 +159,6 @@ if __name__ == "__main__":
         num_heads=num_heads_data,
         attention_dim=attention_dim_data,
         linear_dim=linear_dim_data,
-        silu_value=alpha_data,
         grad=grad_data,
         q=q_data,
         k=k_data,
