@@ -14,12 +14,12 @@ See the License for the specific language governing permissions and
 ==============================================================================*/
 #include <type_traits>
 
-#include "adamW_update_kernel.h"
+#include "Adam_update_kernel.h"
 #include "kernel_operator.h"
 
-constexpr int32_t BLOCK_THREADS = AdamWUpdateSimt::MAX_THREADS_PER_BLOCK;
+constexpr int32_t BLOCK_THREADS = AdamUpdateSimt::MAX_THREADS_PER_BLOCK;
 
-extern "C" __global__ __aicore__ void adamW_update(GM_ADDR grads, GM_ADDR values, int32_t gradDim, int32_t inLength,
+extern "C" __global__ __aicore__ void Adam_update(GM_ADDR grads, GM_ADDR values, int32_t gradDim, int32_t inLength,
                                                     float lr, float beta1, float beta2, float eps, float weightDecay,
                                                     int32_t iterNum, int32_t totalBlocks, int32_t blocksPerCore,
                                                     int32_t remainderBlocks, bool isSmall)
@@ -30,9 +30,8 @@ extern "C" __global__ __aicore__ void adamW_update(GM_ADDR grads, GM_ADDR values
     __gm__ float* gradsPtr = reinterpret_cast<__gm__ float*>(grads);
     __gm__ float* __gm__* valuesPtr = reinterpret_cast<__gm__ float* __gm__*>(values);
 
-    if (isSmall)
-    {
-        AscendC::Simt::VF_CALL<AdamWUpdateSimt::SimtSmallInBlockDataCompute>(
+    if (isSmall) {
+        AscendC::Simt::VF_CALL<AdamUpdateSimt::SimtSmallInBlockDataCompute>(
             AscendC::Simt::Dim3{BLOCK_THREADS, 1, 1}, gradsPtr, valuesPtr, gradDim, inLength, lr, beta1, beta2, eps,
             weightDecay, iterNum);
     } else {
@@ -41,7 +40,7 @@ extern "C" __global__ __aicore__ void adamW_update(GM_ADDR grads, GM_ADDR values
         // 计算当前核心需要处理的起始块索引
         int32_t blockStartIdx = coreId * blocksPerCore + ((coreId < remainderBlocks) ? coreId : remainderBlocks);
 
-        AscendC::Simt::VF_CALL<AdamWUpdateSimt::SimtLargeDataCompute>(
+        AscendC::Simt::VF_CALL<AdamUpdateSimt::SimtLargeDataCompute>(
             AscendC::Simt::Dim3{BLOCK_THREADS, 1, 1}, gradsPtr, valuesPtr, gradDim, inLength, lr, beta1, beta2, eps,
             weightDecay, iterNum, totalBlocks, blockStartIdx, curBlocksCount);
     }
