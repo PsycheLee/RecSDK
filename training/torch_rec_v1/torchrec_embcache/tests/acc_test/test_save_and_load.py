@@ -59,6 +59,7 @@ class ExecuteConfig:
     sharding_type: str
     lookup_len: int
     device: str
+    incremental: bool
 
 
 def execute(rank: int, config: ExecuteConfig):
@@ -70,6 +71,7 @@ def execute(rank: int, config: ExecuteConfig):
     sharding_type = config.sharding_type
     lookup_len = config.lookup_len
     device = config.device
+    incremental = config.incremental
     setup_logging(rank)
     logging.info("this test %s", os.path.basename(__file__))
     dataset = RandomRecDataset(BATCH_NUM, lookup_len, num_embeddings, table_num)
@@ -105,10 +107,10 @@ def execute(rank: int, config: ExecuteConfig):
 
     test_model = TestModel(rank, world_size, device)
     golden_results, _ = test_model.test_loss(
-        embedding_config, dataset_loader_golden, sharding_type, training=True
+        embedding_config, dataset_loader_golden, sharding_type, incremental, training=True
     )
     test_results, _ = test_model.test_loss(
-        embedding_config, data_loader, sharding_type, training=False
+        embedding_config, data_loader, sharding_type, incremental, training=False
     )
     i = 0
     for golden, result in zip(golden_results, test_results):
@@ -273,6 +275,7 @@ params = {
     "sharding_type": ["row_wise"],
     "lookup_len": [128],  # batchsize
     "device": ["npu"],
+    "incremental": [False, True],
 }
 
 

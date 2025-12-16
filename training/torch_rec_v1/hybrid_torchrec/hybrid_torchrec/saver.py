@@ -111,6 +111,7 @@ class Saver:
                                      f" but got rank {rank}")
         self.rank: int = rank
         self.modules = []
+        self._base_version = 1 # 预留增量保存文件设计扩展性
 
     @staticmethod
     def is_timestamp_format(dir_name: str) -> bool:
@@ -137,7 +138,7 @@ class Saver:
         """
         保存纯显存模式稀疏表数据接口
         保存数据格式为：
-            {path}/timestamp/{table_name}/rank{rank_id}/
+            {path}/timestamp/base_{self.base_version}/{table_name}/rank{rank_id}/
                 |--key
                     |--slice.attribute  # 详细数据为：[data_type_bytes, key_shape], 如：[8, 20000]
                     |--slice.data  # id list
@@ -172,7 +173,7 @@ class Saver:
         dist.broadcast(timestamp_tensor, src=0)
         timestamp_str = str(timestamp_tensor[0].item())
         logging.info("Rank:%d, after broadcast, get current timestamp: %s", self.rank, timestamp_str)
-        path = os.path.join(path, timestamp_str)
+        path = os.path.join(path, timestamp_str, f"base_{self._base_version}")
 
         self.modules.clear()
         self._find_all_sharded_module_instance(module)
@@ -203,6 +204,7 @@ class Saver:
         self._check_module_instance_len()
         path = os.path.realpath(path)
         path = self.get_latest_load_path(path)
+        path = os.path.join(path, f"base_{self._base_version}")
         check_path(path)
         for mod in self.modules:
             self._load_emb_and_optimizer(path, mod)

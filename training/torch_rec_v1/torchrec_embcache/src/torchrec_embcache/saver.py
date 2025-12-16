@@ -11,6 +11,7 @@ from pathlib import Path
 
 import torch.distributed as dist
 import torch.nn
+from typing import Optional
 
 from hybrid_torchrec.utils import check_path, safe_makedirs
 from torchrec_embcache.distributed.embedding_bag import EmbCacheShardedEmbeddingBagCollection
@@ -42,8 +43,9 @@ class Saver:
                                      f" but got rank {rank}")
         self.rank: int = rank
         self.cache_module = []
-        self.base_count = 0
-        self.delta_count = 0
+        self._base_version = 0
+        self._delta_version = 0
+        self._timestamp_str = ""
 
     @staticmethod
     def is_timestamp_format(dir_name: str) -> bool:
@@ -76,24 +78,26 @@ class Saver:
             raise ValueError("when save, the status of torch.distributed.is_initialized() must be True, but got False.")
 
         path = os.path.realpath(path)
-        dist.barrier()
-        timestamp_data = int(Saver._get_format_path()) if self.rank == 0 else 0
-        timestamp_tensor = torch.tensor([timestamp_data], device="npu")
-        dist.broadcast(timestamp_tensor, src=0)
-        timestamp_str = str(timestamp_tensor[0].item())
-        logging.info("rank:%d, after broadcast, get current timestamp: %s", self.rank, timestamp_str)
-        path = os.path.join(path, timestamp_str)
+        if not self._timestamp_str:
+            dist.barrier()
+            timestamp_data = int(Saver._get_format_path()) if self.rank == 0 else 0
+            timestamp_tensor = torch.tensor([timestamp_data], device="npu")
+            dist.broadcast(timestamp_tensor, src=0)
+            timestamp_str = str(timestamp_tensor[0].item())
+            self._timestamp_str = timestamp_str
+            logging.info("rank:%d, after broadcast, get current timestamp: %s", self.rank, timestamp_str)
+        path = os.path.join(path, self._timestamp_str)
 
         self.cache_module.clear()
         self._find_all_embed_cache_instance(module)
         self._check_emb_cache_instance_len()
         if incremental:
-            self.delta_count += 1
-            path = os.path.join(path, f"delta_{self.base_count}_{self.delta_count}")
+            self._delta_version += 1
+            path = os.path.join(path, f"delta_{self._base_version}_{self._delta_version}")
         else:
-            self.base_count += 1
-            self.delta_count = 0
-            path = os.path.join(path, f"base_{self.base_count}")
+            self._base_version += 1
+            self._delta_version = 0
+            path = os.path.join(path, f"base_{self._base_version}")
         safe_makedirs(path)
         logging.info("In save scene, path:%s, cache_module info:%s", path, self.cache_module)
         for mod in self.cache_module:
@@ -103,16 +107,24 @@ class Saver:
             mod.embcache_mgr.embedding_to_host(codegen.weights_dev.detach().to("cpu"), momentum_list)
             mod.embcache_mgr.save(path, self.rank, incremental=incremental)
 
-    def load(self, module: torch.nn.Module, path: str) -> None:
+    def load(self, module: torch.nn.Module, path: str, 
+             base_version: int=1, 
+             delta_version: Optional[int]=None) -> None:
         check_path(path, need_exist=True, is_dir=True)
         self.cache_module.clear()
         self._find_all_embed_cache_instance(module)
         self._check_emb_cache_instance_len()
         path = os.path.realpath(path)
         path = self.get_latest_load_path(path)
-        check_path(path)
-        for mod in self.cache_module:
-            mod.embcache_mgr.load(path, self.rank)
+        base_path = os.join(path, f"base_{base_version}")
+        belta_paths = list()
+        if delta_version:
+            belta_paths = [os.join(path, f"belta_{base_version}_{i}") for i in range(1, delta_version+1)]
+        load_paths = [base_path] + belta_paths
+        for path in load_paths:
+            check_path(path)
+            for mod in self.cache_module:
+                mod.embcache_mgr.load(path, self.rank)
 
     def _find_all_embed_cache_instance(self, module: EmbCacheShardedEmbeddingBagCollection, this_recur_step: int = 0):
         if this_recur_step >= _MAX_RECURSIVE_TIMES:
