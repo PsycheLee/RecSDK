@@ -31,7 +31,7 @@ using namespace AscendC;
 
 namespace AscendC{
     template <typename T>
-    class ConcatJaggedTensorKernel {
+    class ConcatJaggedTensorGradKernel {
     public:
     __aicore__ inline ConcatJaggedTensorGradKernel() = default;
 
