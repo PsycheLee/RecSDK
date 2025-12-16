@@ -37,6 +37,7 @@ def _hstu_attention_maybe_from_cache(
     num_heads: int,
     attention_dim: int,
     linear_dim: int,
+    silu_value: float = 0.0,
     grad: torch.Tensor,
     q: torch.Tensor,
     k: torch.Tensor,
@@ -83,7 +84,7 @@ def _hstu_attention_maybe_from_cache(
             None,                    # Tensor? attn_bias
             mask_type,               # int mask_type
             n,                       # int max_seq_len
-            0,                       # float silu_scale
+            silu_value,                       # float silu_scale
             seq_offset,              # Tensor seq_offset
             num_context,             # Tensor? num_context
             num_target,              # Tensor? num_target
@@ -99,7 +100,7 @@ def _hstu_attention_maybe_from_cache(
             None,                    # Tensor? attn_bias
             mask_type,               # int mask_type
             n,                       # int max_seq_len
-            0,                       # float silu_scale
+            silu_value,                       # float silu_scale
             seq_offset,              # Tensor seq_offset
             num_context,             # Tensor? num_context
             num_target,              # Tensor? num_target
