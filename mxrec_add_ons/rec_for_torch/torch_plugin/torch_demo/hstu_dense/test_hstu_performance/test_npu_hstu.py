@@ -83,12 +83,12 @@ def _hstu_attention_maybe_from_cache(
             None,                    # Tensor? attn_bias
             mask_type,               # int mask_type
             n,                       # int max_seq_len
-            0,              # float silu_scale
+            0,                       # float silu_scale
             seq_offset,              # Tensor seq_offset
             num_context,             # Tensor? num_context
             num_target,              # Tensor? num_target
             target_group_size,       # int? target_group_size
-            alpha_data                     # float? alpha
+            alpha_data               # float? alpha
         )
         q_grad, k_grad, v_grad, _ = torch.ops.mxrec.hstu_jagged_backward(
             grad,                    # Tensor grad
@@ -99,12 +99,12 @@ def _hstu_attention_maybe_from_cache(
             None,                    # Tensor? attn_bias
             mask_type,               # int mask_type
             n,                       # int max_seq_len
-            silu_value,              # float silu_scale
+            0,                       # float silu_scale
             seq_offset,              # Tensor seq_offset
             num_context,             # Tensor? num_context
             num_target,              # Tensor? num_target
             target_group_size,       # int? target_group_size
-            alpha_data                     # float? alpha
+            alpha_data               # float? alpha
         )
 
         torch.npu.synchronize()
