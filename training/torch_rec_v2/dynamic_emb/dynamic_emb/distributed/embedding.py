@@ -50,46 +50,7 @@ from torchrec.distributed.sharding.sequence_sharding import SequenceShardingCont
 from dynamic_emb.distributed.dynamicemb_config import DynamicEmbScoreStrategy
 from dynamic_emb.distributed.sharding.rw_sequence_sharding import RwSequenceDynamicEmbeddingSharding
 from dynamic_emb.distributed.planner.planners import DynamicEmbParameterSharding
-
-
-def dedup_input_indices(
-    indices_input: torch.Tensor,
-    offsets: torch.Tensor,
-    h_table_offset: torch.Tensor,
-    d_table_offset: torch.Tensor,
-    table_num: int,
-    local_batchsize: int,
-    reverse_idx: torch.Tensor,
-    h_unique_nums: torch.Tensor,
-    d_unique_nums: torch.Tensor,
-    h_unique_offsets: torch.Tensor,
-    d_unique_offsets: torch.Tensor,
-    unique_idx_list: List[torch.Tensor],
-    new_offsets: torch.Tensor,
-    new_lengths: torch.Tensor,
-) -> None:
-    total_indices = indices_input.shape[0]
-    unique_indices, inv_indices = torch.unique(
-        indices_input, sorted=False, return_inverse=True, dim=0
-    )
-    global_unique_num = unique_indices.shape[0]
-    unique_idx_list[0].resize_(global_unique_num)
-    unique_idx_list[0].copy_(unique_indices, non_blocking=True)  # 单个表的唯一索引
-
-    h_unique_nums[0] = global_unique_num
-    d_unique_nums[0] = global_unique_num
-    h_unique_offsets[0] = 0
-    h_unique_offsets[1] = global_unique_num
-    d_unique_offsets.copy_(h_unique_offsets.to(indices_input.device), non_blocking=True)
-    reverse_idx.copy_(inv_indices, non_blocking=True)
-    new_lengths.zero_()
-    new_lengths[:global_unique_num] = 1
-
-    new_offsets[0] = 0
-    for i in range(total_indices):
-        new_offsets[i + 1] = new_offsets[i] + new_lengths[i]
-    h_unique_nums = h_unique_nums.to(torch.int64)
-    h_unique_offsets = h_unique_offsets.to(torch.int64)
+from dynamic_emb_extensions import dedup_input_indices_op
 
 
 class DynamicEmbeddingCollectionSharder(EmbeddingCollectionSharder):
@@ -329,17 +290,14 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
 
                 new_offsets = torch.empty_like(offsets, device=self._device)
                 new_lengths = torch.empty_like(lengths, device=self._device)
-                dedup_input_indices(
+                dedup_input_indices_op(
                     indices_input,
                     offsets,
-                    h_table_offset,
                     d_table_offset,
                     table_num,
                     local_batchsize,
                     reverse_idx,
-                    h_unique_nums,
                     d_unique_nums,
-                    h_unique_offsets,
                     d_unique_offsets,
                     unique_idx_list,
                     new_offsets,
