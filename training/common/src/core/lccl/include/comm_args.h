@@ -17,6 +17,7 @@
 #ifndef LCCL_COMM_ARGS_H
 #define LCCL_COMM_ARGS_H
 #include <cstdint>
+#include <stdexcept>
 
 #if !defined(__DAV_C220_VEC__) && !defined(__DAV_C310__)
 #define GM_ADDR int8_t*

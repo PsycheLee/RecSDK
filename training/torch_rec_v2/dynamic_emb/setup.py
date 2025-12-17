@@ -173,8 +173,8 @@ class CustomInstall(install):
  # 编译 so文件
 script_path = os.getcwd()
 common_script = os.path.join(script_path, "./scripts/build.sh")
-res = subprocess.run([common_script], shell=False)
 os.chmod(common_script, 0o755)
+res = subprocess.run([common_script], shell=False)
 if res.returncode:
     raise RuntimeError("compile so files failed!")
 
