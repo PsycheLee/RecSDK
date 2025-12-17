@@ -27,7 +27,7 @@ from pathlib import Path
 
 
 def modify_version():
-    default_version = "0.1.0"
+    default_version = "7.3.T50"
 
     init_file = "dynamic_emb/__init__.py"
     with open(init_file, "r") as file:
@@ -229,3 +229,20 @@ setup(
     install_requires=['pybind11'],
     zip_safe=False,
 )
+
+if 'bdist_wheel' in sys.argv:
+    move_whl_script = os.path.join(
+        script_path, "./scripts/move_whl_file_2_pkg_dir.sh"
+    )
+    os.chmod(move_whl_script, 0o755)
+    res = subprocess.run([move_whl_script], shell=False)
+    if res.returncode:
+        raise RuntimeError("move whl file to pkg dir failed!")
+
+    gen_tar_script = os.path.join(
+        script_path, "./scripts/gen_tar_pkg.sh"
+    )
+    os.chmod(gen_tar_script, 0o755)
+    res = subprocess.run([gen_tar_script], shell=False)
+    if res.returncode:
+        raise RuntimeError("gen dynamicemb's tar pkg failed!")
