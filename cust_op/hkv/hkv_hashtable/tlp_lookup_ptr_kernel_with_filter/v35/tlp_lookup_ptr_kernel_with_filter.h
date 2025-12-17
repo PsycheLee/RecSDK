@@ -110,7 +110,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void tlp_lookup_ptr_kerne
           if (try_key == key) {
             occupy_result = OccupyResult::DUPLICATE;
             key_pos = possible_pos;
-            ScoreFunctor::update_with_digest(bucket_keys_ptr, key_pos, scores, kv_idx, score,
+            ScoreFunctor::update_score_only(bucket_keys_ptr, key_pos, scores, kv_idx, score,
               bucket_capacity, false);
             *current_key_ptr = key;
             score = *BUCKET::scores(bucket_keys_ptr, bucket_capacity, key_pos);
