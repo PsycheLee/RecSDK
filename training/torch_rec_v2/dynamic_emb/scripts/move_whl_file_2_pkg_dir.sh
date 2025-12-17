@@ -17,7 +17,6 @@
 
 set -e
 warn() { echo >&2 -e "\033[1;31m[WARN ][Depend  ] $1\033[1;37m" ; }
-ARCH="$(uname -m)"
 SCRIPT_DIR=$(dirname "$(readlink -f "$0")")
 MxRec_DIR=$(dirname "$(dirname "${SCRIPT_DIR}")")
 whl_dir="${MxRec_DIR}/build"
