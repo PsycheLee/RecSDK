@@ -679,7 +679,7 @@ void dynamic_emb_AdamW_with_pointer(const torch::Tensor& grads, const torch::Ten
     int32_t blocks_per_core = total_blocks / core_num;
     int32_t remainder_blocks = total_blocks % core_num;
 
-    ACLRT_LAUNCH_KERNEL(adamW_update)(core_num, stream, grads_ptr, values_ptr, grad_dim, in_length, lr, beta1, beta2,
+    ACLRT_LAUNCH_KERNEL(AdamW_update)(core_num, stream, grads_ptr, values_ptr, grad_dim, in_length, lr, beta1, beta2,
                                       eps, weight_decay, iter_num, total_blocks, blocks_per_core, remainder_blocks,
                                       is_small);
 }
@@ -839,10 +839,5 @@ void bind_dyn_emb_op(py::module& m)
           py::arg("offsets"), py::arg("d_table_offsets_in_feature"), py::arg("table_num"), py::arg("local_batch_size"),
           py::arg("reverse_idx"), py::arg("d_unique_nums"), py::arg("d_unique_offsets"), py::arg("unique_idx"),
           py::arg("new_offsets"), py::arg("new_lengths"));
-
-    m.def("dynamic_emb_adamW_with_pointer", &dyn_emb::dynamic_emb_adamW_with_pointer,
-          "AdamW optimizer for dynamic embedding", py::arg("grads"), py::arg("val_pointers"), py::arg("val_type"),
-          py::arg("state_dim"), py::arg("lr"), py::arg("beta1"), py::arg("beta2"), py::arg("eps"),
-          py::arg("weight_decay"), py::arg("iter_num"));
 }
 }  // namespace dyn_emb
