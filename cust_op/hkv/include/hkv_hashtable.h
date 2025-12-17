@@ -35,7 +35,8 @@
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
 #include "aclrtlaunch_insert_or_assign_kernel.h"
 #include "aclrtlaunch_find_ptr_kernel.h"
-#include "aclrtlaunch_tlp_lookup_ptr_kernel_with_filter.h"
+#include "aclrtlaunch_find_and_update_kernel_with_filter.h"
+#include "aclrtlaunch_find_and_update_kernel.h"
 #include "aclrtlaunch_host_nano_kernel.h"
 #include "aclrtlaunch_clear_kernel.h"
 #include "aclrtlaunch_dump_kernel.h"
@@ -1683,7 +1684,7 @@ class HashTable : public HashTableBase<K, V, S> {
     check_evict_strategy(scores);
     constexpr uint32_t MinBucketCapacityFilter = sizeof(VecD_Load) / sizeof(D);
     if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
-      ACLRT_LAUNCH_KERNEL(tlp_lookup_ptr_kernel_with_filter)
+      ACLRT_LAUNCH_KERNEL(find_and_update_kernel)
       (block_dim_, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
         options_.dim, (void*)keys, values, scores, founds, n, true, global_epoch_, evict_strategy, value_size_);
     } else {

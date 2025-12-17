@@ -31,7 +31,8 @@ file(GLOB KERNEL_FILES
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/rehash_kernel/rehash_kernel.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/init_embedding_hash_table/init_embedding_hash_table.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/embedding_hash_table_lookup_or_insert/embedding_hash_table_lookup_or_insert.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/tlp_lookup_ptr_kernel_with_filter/tlp_lookup_ptr_kernel_with_filter.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_and_update_kernel/find_and_update_kernel_with_filter.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_and_update_kernel/find_and_update_kernel.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/dump_kernel/dump_kernel.cpp
 )
 

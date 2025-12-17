@@ -17,9 +17,8 @@
 
 #pragma once
 
-#include <cstdint>
 #include <kernel_operator.h>
-
+#include <cstdint>
 #include "cuda2npu.h"
 #include "types.h"
 #include "utils.h"
@@ -70,23 +69,28 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kLru> {
       __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
       const S& desired_score_when_missed, const uint32_t& bucket_capacity,
       const D& digest, const bool new_insert) {
-    __gm__ S* dst_score_ptr = BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
+    __gm__ S* dst_score_ptr =
+        BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
     __gm__ D* dst_digest_ptr =
         BUCKET::digests(bucket_key_ptr, bucket_capacity, key_pos);
     // Cache in L2 cache, bypass L1 Cache.
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_digest_ptr, digest);
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, desired_score_when_missed);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_digest_ptr, digest);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, desired_score_when_missed);
   }
 
   __forceinline__ __device__ static void update_score_only(
-    __gm__ K* __restrict bucket_key_ptr, const uint32_t& key_pos,
-    __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
-    const S& desired_score_when_missed, const uint32_t& bucket_capacity,
-    const bool new_insert) {
-  __gm__ S* dst_score_ptr = BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
-  // Cache in L2 cache, bypass L1 Cache.
-  __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, desired_score_when_missed);
-}
+      __gm__ K* __restrict bucket_key_ptr, const uint32_t& key_pos,
+      __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
+      const S& desired_score_when_missed, const uint32_t& bucket_capacity,
+      const bool new_insert) {
+    __gm__ S* dst_score_ptr =
+        BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
+    // Cache in L2 cache, bypass L1 Cache.
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, desired_score_when_missed);
+  }
 
   __forceinline__ __device__ static void update_without_missed(
       __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
@@ -103,7 +107,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kLru> {
     __gm__ S* dst_score_ptr =
         BUCKET::scores(bucket_keys_ptr, bucket_capacity, key_pos);
     // Cache in L2 cache, bypass L1 Cache.
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, cur_cycle);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, cur_cycle);
   }
 };
 
@@ -141,33 +146,42 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kLfu> {
       return;
     }
 
-    __gm__ S* dst_score_ptr = BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
+    __gm__ S* dst_score_ptr =
+        BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
     __gm__ D* dst_digest_ptr =
         BUCKET::digests(bucket_key_ptr, bucket_capacity, key_pos);
     // Cache in L2 cache, bypass L1 Cache.
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_digest_ptr, digest);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_digest_ptr, digest);
     if (new_insert) {
-      __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, input_scores[key_idx]);
+      __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV,
+            L1CacheType::NON_CACHEABLE>(dst_score_ptr, input_scores[key_idx]);
     } else {
-      __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, input_scores[key_idx] + *dst_score_ptr);
+      __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV,
+            L1CacheType::NON_CACHEABLE>(dst_score_ptr,
+                                        input_scores[key_idx] + *dst_score_ptr);
     }
   }
 
   __forceinline__ __device__ static void update_score_only(
-    __gm__ K* __restrict bucket_key_ptr, const uint32_t& key_pos,
-    __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
-    const S& desired_score_when_missed, const uint32_t& bucket_capacity,
-    const bool new_insert) {
+      __gm__ K* __restrict bucket_key_ptr, const uint32_t& key_pos,
+      __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
+      const S& desired_score_when_missed, const uint32_t& bucket_capacity,
+      const bool new_insert) {
     if (input_scores == nullptr) {
       return;
     }
 
-    __gm__ S* dst_score_ptr = BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
+    __gm__ S* dst_score_ptr =
+        BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
     // Cache in L2 cache, bypass L1 Cache.
     if (new_insert) {
-      __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, input_scores[key_idx]);
+      __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV,
+            L1CacheType::NON_CACHEABLE>(dst_score_ptr, input_scores[key_idx]);
     } else {
-      __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, input_scores[key_idx] + *dst_score_ptr);
+      __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV,
+            L1CacheType::NON_CACHEABLE>(dst_score_ptr,
+                                        input_scores[key_idx] + *dst_score_ptr);
     }
   }
 
@@ -192,7 +206,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kLfu> {
     __gm__ S* dst_score_ptr =
         BUCKET::scores(bucket_keys_ptr, bucket_capacity, key_pos);
     // Cache in L2 cache, bypass L1 Cache.
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, input_scores[key_idx] + *dst_score_ptr);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, input_scores[key_idx] + *dst_score_ptr);
   }
 };
 
@@ -223,30 +238,36 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLru> {
       __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
       const S& desired_score_when_missed, const uint32_t& bucket_capacity,
       const D& digest, const bool new_insert) {
-    __gm__ S* dst_score_ptr = BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
+    __gm__ S* dst_score_ptr =
+        BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
     __gm__ D* dst_digest_ptr =
         BUCKET::digests(bucket_key_ptr, bucket_capacity, key_pos);
     // Cache in L2 cache, bypass L1 Cache.
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_digest_ptr, digest);
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, desired_score_when_missed);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_digest_ptr, digest);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, desired_score_when_missed);
   }
 
   __forceinline__ __device__ static void update_score_only(
-    __gm__ K* __restrict bucket_key_ptr, const uint32_t& key_pos,
-    __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
-    const S& desired_score_when_missed, const uint32_t& bucket_capacity,
-    const bool new_insert) {
-  __gm__ S* dst_score_ptr = BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
-  // Cache in L2 cache, bypass L1 Cache.
-  __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, desired_score_when_missed);
-}
+      __gm__ K* __restrict bucket_key_ptr, const uint32_t& key_pos,
+      __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
+      const S& desired_score_when_missed, const uint32_t& bucket_capacity,
+      const bool new_insert) {
+    __gm__ S* dst_score_ptr =
+        BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
+    // Cache in L2 cache, bypass L1 Cache.
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, desired_score_when_missed);
+  }
 
   __forceinline__ __device__ static void update_without_missed(
       __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
       __gm__ const S* __restrict const input_scores, const int32_t key_idx,
       const S& epoch, const S& cur_cycle) {
     auto scores_ptr = (bucket->scores_) + key_pos;
-    (void)Simt::AtomicExch(scores_ptr, make_epoch<S>(epoch) | make_nano<S>(cur_cycle));
+    (void)Simt::AtomicExch(scores_ptr,
+                           make_epoch<S>(epoch) | make_nano<S>(cur_cycle));
   }
 
   __forceinline__ __device__ static void update_without_missed(
@@ -256,8 +277,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLru> {
     __gm__ S* dst_score_ptr =
         BUCKET::scores(bucket_keys_ptr, bucket_capacity, key_pos);
     // Cache in L2 cache, bypass L1 Cache.
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, 
-                                                  make_epoch<S>(epoch) | make_nano<S>(cur_cycle));
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, make_epoch<S>(epoch) | make_nano<S>(cur_cycle));
   }
 };
 
@@ -299,7 +320,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLfu> {
       const S& desired_score_when_missed, const uint32_t& bucket_capacity,
       const D& digest, const bool new_insert) {
     S new_score = desired_score_when_missed;
-    __gm__ S* dst_score_ptr = BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
+    __gm__ S* dst_score_ptr =
+        BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
     __gm__ D* dst_digest_ptr =
         BUCKET::digests(bucket_key_ptr, bucket_capacity, key_pos);
     if (!new_insert) {
@@ -313,30 +335,34 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLfu> {
       }
     }
     // Cache in L2 cache, bypass L1 Cache.
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_digest_ptr, digest);
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, new_score);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_digest_ptr, digest);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, new_score);
   }
 
   __forceinline__ __device__ static void update_score_only(
-    __gm__ K* __restrict bucket_key_ptr, const uint32_t& key_pos,
-    __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
-    const S& desired_score_when_missed, const uint32_t& bucket_capacity,
-    const bool new_insert) {
-  S new_score = desired_score_when_missed;
-  __gm__ S* dst_score_ptr = BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
-  if (!new_insert) {
-    new_score = (*dst_score_ptr & SCORE_BITS_MASK);
-    if (SCORE_32BIT_MAX - new_score >
-        (desired_score_when_missed & SCORE_BITS_MASK)) {
-      new_score += desired_score_when_missed;
-    } else {
-      new_score =
-          (desired_score_when_missed & EPOCH_BITS_MASK) | SCORE_32BIT_MAX;
+      __gm__ K* __restrict bucket_key_ptr, const uint32_t& key_pos,
+      __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
+      const S& desired_score_when_missed, const uint32_t& bucket_capacity,
+      const bool new_insert) {
+    S new_score = desired_score_when_missed;
+    __gm__ S* dst_score_ptr =
+        BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
+    if (!new_insert) {
+      new_score = (*dst_score_ptr & SCORE_BITS_MASK);
+      if (SCORE_32BIT_MAX - new_score >
+          (desired_score_when_missed & SCORE_BITS_MASK)) {
+        new_score += desired_score_when_missed;
+      } else {
+        new_score =
+            (desired_score_when_missed & EPOCH_BITS_MASK) | SCORE_32BIT_MAX;
+      }
     }
+    // Cache in L2 cache, bypass L1 Cache.
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, new_score);
   }
-  // Cache in L2 cache, bypass L1 Cache.
-  __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, new_score);
-}
 
   __forceinline__ __device__ static void update_without_missed(
       __gm__ BUCKET* __restrict bucket, const int32_t key_pos,
@@ -375,7 +401,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kEpochLfu> {
       new_score = make_epoch<S>(epoch) | SCORE_32BIT_MAX;
     }
     // Cache in L2 cache, bypass L1 Cache.
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, new_score);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, new_score);
   }
 };
 
@@ -402,22 +429,27 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kCustomized> {
       __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
       const S& desired_score_when_missed, const uint32_t& bucket_capacity,
       const D& digest, const bool new_insert) {
-    __gm__ S* dst_score_ptr = BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
+    __gm__ S* dst_score_ptr =
+        BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
     __gm__ D* dst_digest_ptr =
         BUCKET::digests(bucket_key_ptr, bucket_capacity, key_pos);
     // Cache in L2 cache, bypass L1 Cache.
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_digest_ptr, digest);
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, desired_score_when_missed);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_digest_ptr, digest);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, desired_score_when_missed);
   }
 
   __forceinline__ __device__ static void update_score_only(
-    __gm__ K* __restrict bucket_key_ptr, const uint32_t& key_pos,
-    __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
-    const S& desired_score_when_missed, const uint32_t& bucket_capacity,
-    const bool new_insert) {
-    __gm__ S* dst_score_ptr = BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
+      __gm__ K* __restrict bucket_key_ptr, const uint32_t& key_pos,
+      __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
+      const S& desired_score_when_missed, const uint32_t& bucket_capacity,
+      const bool new_insert) {
+    __gm__ S* dst_score_ptr =
+        BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
     // Cache in L2 cache, bypass L1 Cache.
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, desired_score_when_missed);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, desired_score_when_missed);
   }
 
   __forceinline__ __device__ static void update_without_missed(
@@ -441,7 +473,8 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kCustomized> {
     __gm__ S* dst_score_ptr =
         BUCKET::scores(bucket_keys_ptr, bucket_capacity, key_pos);
     // Cache in L2 cache, bypass L1 Cache.
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(dst_score_ptr, input_scores[key_idx]);
+    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+        dst_score_ptr, input_scores[key_idx]);
   }
 };
 
