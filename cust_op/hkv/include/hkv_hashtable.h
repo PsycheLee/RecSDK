@@ -1684,7 +1684,7 @@ class HashTable : public HashTableBase<K, V, S> {
     check_evict_strategy(scores);
     constexpr uint32_t MinBucketCapacityFilter = sizeof(VecD_Load) / sizeof(D);
     if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
-      ACLRT_LAUNCH_KERNEL(find_and_update_kernel)
+      ACLRT_LAUNCH_KERNEL(find_and_update_kernel_with_filter)
       (block_dim_, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
         options_.dim, (void*)keys, values, scores, founds, n, true, global_epoch_, evict_strategy, value_size_);
     } else {
