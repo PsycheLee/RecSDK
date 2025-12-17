@@ -29,16 +29,11 @@ namespace npu {
 namespace hkv {
 using namespace AscendC;
 
-#ifdef __DAV_FPGA__
-constexpr uint32_t THREAD_NUM = 128;
-#else
 constexpr uint32_t THREAD_NUM = 512;
-#endif
-constexpr uint32_t THREAD_NUM_LAUNCH_BOUND = 512;
 
 template <typename K = uint64_t, typename V = float, typename S = uint64_t, int Strategy = -1>
 __simt_vf__ __aicore__
-LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
+LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_vf(
     GM_ADDR buckets_addr_gm, GM_ADDR buckets_size_addr_gm, uint64_t buckets_num,
     size_t bucket_max_size, size_t dim, GM_ADDR keys_addr_gm,
     GM_ADDR values_addr_gm, GM_ADDR scores_gm, S cur_score, uint64_t n, uint64_t thread_all,
@@ -71,7 +66,7 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
     // 1. 每个线程处理一个key
     K key = keys[kv_idx];
     if (IS_RESERVED_KEY<K>(key)) {
-      return;
+      continue;
     }
     score = ScoreFunctor::desired_when_missed(scores, kv_idx, global_epoch, cur_score);
 
@@ -164,6 +159,223 @@ LAUNCH_BOUND(THREAD_NUM_LAUNCH_BOUND) inline void insert_or_assign_kernel_vf(
     }
   }
 }
+
+template <typename K = uint64_t, typename V = float, typename S = uint64_t,
+          int Strategy = -1>
+__simt_vf__ __aicore__
+LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
+    GM_ADDR buckets_addr_gm, GM_ADDR buckets_size_addr_gm, uint64_t buckets_num,
+    size_t bucket_max_size, size_t dim, GM_ADDR keys_addr_gm,
+    GM_ADDR values_addr_gm, GM_ADDR scores_gm, S cur_score, uint64_t n,
+    uint64_t thread_all, uint64_t global_epoch, uint32_t block_index) {
+  if (buckets_addr_gm == nullptr) {
+    return;
+  }
+  if (buckets_size_addr_gm == nullptr) {
+    return;
+  }
+  if (keys_addr_gm == nullptr) {
+    return;
+  }
+  if (values_addr_gm == nullptr) {
+    return;
+  }
+  using BUCKET = Bucket<K, V, S>;
+  using ScoreFunctor = ScoreFunctor<K, V, S, Strategy>;
+
+  __gm__ Bucket<K, V, S>* __restrict__ buckets =
+      reinterpret_cast<__gm__ Bucket<K, V, S>*>(buckets_addr_gm);
+  __gm__ int32_t* __restrict__ buckets_size =
+      reinterpret_cast<__gm__ int32_t*>(buckets_size_addr_gm);
+  __gm__ const K* __restrict__ keys =
+      reinterpret_cast<__gm__ const K*>(keys_addr_gm);
+  __gm__ V* __restrict__ values = reinterpret_cast<__gm__ V*>(values_addr_gm);
+  __gm__ S* __restrict__ scores = reinterpret_cast<__gm__ S*>(scores_gm);
+  S score = static_cast<S>(EMPTY_SCORE);
+  constexpr uint32_t STRIDE = sizeof(VecD_Load) / sizeof(D);
+  for (uint64_t kv_idx = block_index * blockDim.x + threadIdx.x; kv_idx < n;
+       kv_idx += thread_all) {
+    VecD_Comp target_digests{0};
+    OccupyResult occupy_result{OccupyResult::INITIAL};
+    // 1. 每个线程处理一个key
+    K key = keys[kv_idx];
+    if (IS_RESERVED_KEY<K>(key)) {
+      continue;
+    }
+    score = ScoreFunctor::desired_when_missed(scores, kv_idx, global_epoch,
+                                              cur_score);
+
+    // 2. 计算key的hash值 && 定位key
+    const K hashed_key = Murmur3HashDevice(key);
+    target_digests = digests_from_hashed<K>(hashed_key);
+    uint64_t global_idx =
+        static_cast<uint64_t>(hashed_key % (buckets_num * bucket_max_size));
+    uint32_t key_pos = global_idx % bucket_max_size;
+    uint64_t bkt_idx = global_idx / bucket_max_size;
+
+    __gm__ int32_t* bucket_size = buckets_size + bkt_idx;
+    __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
+    __gm__ K* bucket_keys = bucket->keys_;
+    __gm__ V* bucket_values = bucket->vectors;
+    __gm__ S* bucket_scores = bucket->scores_;
+
+    // 3. 遍历桶，找key/空位
+    for (size_t offset = 0; offset < bucket_max_size + STRIDE;
+         offset += STRIDE) {
+      if (occupy_result != OccupyResult::INITIAL) {
+        break;
+      }
+      uint32_t pos_cur = align_to<STRIDE>(key_pos);
+      pos_cur = (pos_cur + offset) & (bucket_max_size - 1);
+
+      __gm__ D* digests_ptr =
+          BUCKET::digests(bucket_keys, bucket_max_size, pos_cur);
+      __gm__ VecD_Load* digests_vec =
+          reinterpret_cast<__gm__ VecD_Load*>(digests_ptr);
+      VecD_Comp digests_arr[4] = {(*digests_vec).x, (*digests_vec).y,
+                                  (*digests_vec).z, (*digests_vec).w};
+      // 3.1 遍历digest，4个比较
+      for (int i = 0; i < 4; i++) {
+        VecD_Comp probe_digests = digests_arr[i];
+        uint32_t possible_pos = 0;
+        uint32_t cmp_result = vcmpeq4(probe_digests, target_digests);
+        cmp_result &= 0x01010101;
+        do {
+          if (cmp_result == 0) {
+            break;
+          }
+          uint32_t index =
+              (Simt::Ffs(static_cast<int32_t>(cmp_result)) - 1) >> 3;
+          cmp_result &= (cmp_result - 1);
+          possible_pos = pos_cur + i * 4 + index;
+
+          auto current_key_ptr = BUCKET::keys(bucket_keys, possible_pos);
+          auto try_key =
+              Simt::AtomicCas(current_key_ptr, key, static_cast<K>(LOCKED_KEY));
+          // 3.2 找到key，尝试抢占
+          if (try_key == key) {
+            occupy_result = OccupyResult::DUPLICATE;
+            key_pos = possible_pos;
+            ScoreFunctor::update_with_digest(bucket_keys, key_pos, scores,
+                                             kv_idx, score, bucket_max_size,
+                                             get_digest<K>(key), false);
+            break;
+          }
+        } while (true);
+        // 3.3 找到了，跳出循环
+        if (occupy_result == OccupyResult::DUPLICATE) {
+          break;
+          // 3.4 未找到，且桶已满，进行下一波对比
+        } else if (*bucket_size == bucket_max_size) {
+          continue;
+        }
+        // 3.5 未找到，桶未满，找空桶
+        VecD_Comp empty_digests_ = empty_digests<K>();
+        cmp_result = vcmpeq4(probe_digests, empty_digests_);
+        cmp_result &= 0x01010101;
+        do {
+          if (cmp_result == 0) {
+            break;
+          }
+          uint32_t index =
+              (Simt::Ffs(static_cast<int32_t>(cmp_result)) - 1) >> 3;
+          cmp_result &= (cmp_result - 1);
+          possible_pos = pos_cur + i * 4 + index;
+          if (offset == 0 && possible_pos < key_pos) {
+            continue;
+          }
+
+          auto current_key_ptr = BUCKET::keys(bucket_keys, possible_pos);
+          auto try_key =
+              Simt::AtomicCas(current_key_ptr, static_cast<K>(EMPTY_KEY),
+                              static_cast<K>(LOCKED_KEY));
+          // 3.6 找到空位，尝试抢占
+          if (try_key == static_cast<K>(EMPTY_KEY)) {
+            occupy_result = OccupyResult::OCCUPIED_EMPTY;
+            key_pos = possible_pos;
+            ScoreFunctor::update_with_digest(bucket_keys, key_pos, scores,
+                                             kv_idx, score, bucket_max_size,
+                                             get_digest<K>(key), true);
+            atomicAdd(bucket_size, 1);
+            break;
+          }
+        } while (true);
+        // 3.7 抢占到空位，跳出循环，否则进行下一波对比
+        if (occupy_result == OccupyResult::OCCUPIED_EMPTY) {
+          break;
+        }
+      }
+    }
+
+    // 前面查找会有3中结果
+    // * OccupyResult::DUPLICATE 抢占key
+    // * OccupyResult::OCCUPIED_EMPTY 抢占空位
+    // * OccupyResult::INITIAL 均抢占失败
+    // 4. 开始准入淘汰
+    while (occupy_result == OccupyResult::INITIAL) {
+      S min_score = MAX_SCORE;
+      size_t min_pos = key_pos;
+      // 4.1 遍历桶，找最小值
+      for (size_t current_pos = 0; current_pos < bucket_max_size;
+           current_pos++) {
+        auto current_score = bucket_scores[current_pos];
+        auto current_key = bucket_keys[current_pos];
+        if (current_score < min_score &&
+            current_key != static_cast<K>(LOCKED_KEY) &&
+            current_key != static_cast<K>(EMPTY_KEY)) {
+          min_score = current_score;
+          min_pos = current_pos;
+        }
+      }
+      // 4.2 分数不足，无法准入
+      if (score < min_score) {
+        occupy_result = OccupyResult::REFUSED;
+        break;
+      }
+      // 4.3 分数满足，尝试准入
+      auto current_key_ptr = bucket_keys + min_pos;
+      auto current_key = *current_key_ptr;
+      if (current_key != static_cast<K>(LOCKED_KEY) &&
+          current_key != static_cast<K>(EMPTY_KEY)) {
+        auto try_key = Simt::AtomicCas(current_key_ptr, current_key,
+                                       static_cast<K>(LOCKED_KEY));
+        // 4.4 抢占成功
+        if (try_key == current_key) {
+          // 4.4.1 确认分数是不是变更小
+          if (bucket_scores[min_pos] <= min_score) {
+            key_pos = min_pos;
+            ScoreFunctor::update_with_digest(bucket_keys, key_pos, scores,
+                                             kv_idx, score, bucket_max_size,
+                                             get_digest<K>(key), true);
+            if (try_key == static_cast<K>(RECLAIM_KEY)) {
+              occupy_result = OccupyResult::OCCUPIED_RECLAIMED;
+              atomicAdd(bucket_size, 1);
+            } else {
+              occupy_result = OccupyResult::EVICT;
+            }
+          } else {
+            // 4.4.2 分数变大，淘汰失败，把key还原回去，重新遍历
+            (void)Simt::AtomicExch(current_key_ptr, current_key);
+          }
+        }
+        // 4.5 抢占失败，重新遍历
+      }
+    }
+
+    // 5. 抢占成功，写入value
+    if (occupy_result != OccupyResult::REFUSED) {
+      size_t bucket_value_start = key_pos * dim;
+      size_t value_start = kv_idx * dim;
+      for (size_t i = 0; i < dim; i++) {
+        bucket_values[bucket_value_start + i] = values[value_start + i];
+      }
+
+      // key也是原子标记位，所有key的操作必须原子化
+      (void)Simt::AtomicExch(bucket_keys + key_pos, key);
+    }
+  }
+}
+
 
 }  // namespace hkv
 }  // namespace npu
