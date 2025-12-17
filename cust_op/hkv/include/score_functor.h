@@ -85,11 +85,11 @@ struct ScoreFunctor<K, V, S, EvictStrategyInternal::kLru> {
       __gm__ const S* __restrict const input_scores, const uint32_t& key_idx,
       const S& desired_score_when_missed, const uint32_t& bucket_capacity,
       const bool new_insert) {
-    __gm__ S* dst_score_ptr =
+      __gm__ S* dst_score_ptr =
         BUCKET::scores(bucket_key_ptr, bucket_capacity, key_pos);
-    // Cache in L2 cache, bypass L1 Cache.
-    __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
-        dst_score_ptr, desired_score_when_missed);
+        // Cache in L2 cache, bypass L1 Cache.
+        __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV, L1CacheType::NON_CACHEABLE>(
+          dst_score_ptr, desired_score_when_missed);
   }
 
   __forceinline__ __device__ static void update_without_missed(
