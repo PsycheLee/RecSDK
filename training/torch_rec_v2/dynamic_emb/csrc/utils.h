@@ -62,6 +62,10 @@ enum class OptimizerType : int {
   RowWiseAdaGrad,
 };
 
+// host侧没有half和bfloat16类型的定义，这里定义为uint16_t以保持相同的类型占位宽度
+using half = uint16_t;
+using bfloat16_t = uint16_t;
+
 #define CASE_TYPE_USING_HINT(enum_type, type, HINT, ...)                       \
   case (enum_type): {                                                          \
     using HINT = type;                                                         \
@@ -84,12 +88,11 @@ enum class OptimizerType : int {
     exit(EXIT_FAILURE);                                                        \
   }
 
-// value是否需支持16位浮点数，需确认
 #define DISPATCH_FLOAT_DATATYPE_FUNCTION(DATA_TYPE, HINT, ...)                 \
   switch (DATA_TYPE) {                                                         \
     CASE_TYPE_USING_HINT(DataType::Float32, float, HINT, __VA_ARGS__)          \
-    /* CASE_TYPE_USING_HINT(DataType::Float16, __half, HINT, __VA_ARGS__) */         \
-    /* CASE_TYPE_USING_HINT(DataType::BFloat16, __nv_bfloat16, HINT, __VA_ARGS__) */ \
+    CASE_TYPE_USING_HINT(DataType::Float16, half, HINT, __VA_ARGS__)         \
+    CASE_TYPE_USING_HINT(DataType::BFloat16, bfloat16_t, HINT, __VA_ARGS__) \
   default:                                                                     \
     exit(EXIT_FAILURE);                                                        \
   }
