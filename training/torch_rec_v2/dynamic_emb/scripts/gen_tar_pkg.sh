@@ -37,7 +37,7 @@ get_version() {
 get_version
 
 pkg_dir="dynamic-emb"
-release_tar="Ascend-mindsdk-${pkg_dir}-${VERSION}-pytorch2.7.1-linux-${ARCH}.tar.gz"
+release_tar="Ascend-mindxsdk-${pkg_dir}-${VERSION}-pytorch2.7.1-linux-${ARCH}.tar.gz"
 
 function gen_tar_file()
 {
