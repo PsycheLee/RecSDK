@@ -445,6 +445,7 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
                 // clear incremental keys if not incremental save
                 incrementalKeySets_[i].clear();
             }
+        }
         embeddingTables_[i]->ForEachKey([&](const int64_t key, const float* value) {
                 ++count;
                 // 1. write key
