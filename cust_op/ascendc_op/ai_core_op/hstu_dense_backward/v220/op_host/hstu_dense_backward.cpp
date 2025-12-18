@@ -271,11 +271,11 @@ public:
             .FormatList({ge::FORMAT_ND});
         this->Input("seq_offset_q")
             .ParamType(OPTIONAL)
-            .DataType({ge::DT_INT32})
+            .DataType({ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
         this->Input("num_context")
             .ParamType(OPTIONAL)
-            .DataTypeList({ge::DT_INT32, ge::DT_INT32})
+            .DataTypeList({ge::DT_INT32, ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
         this->Input("num_target")
             .ParamType(OPTIONAL)

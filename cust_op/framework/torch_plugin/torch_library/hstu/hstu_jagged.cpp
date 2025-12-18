@@ -194,18 +194,18 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
         TORCH_CHECK(CheckInList(targetGroupSize.value_or(0), {1, 3}), "The targetGroupSize should be in [1, 3]");
     }
 
-    auto acSeqOffset = seqOffset;
+    auto acSeqOffset = seqOffset.to(torch::kInt64);
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
 
     auto acAttnBias = attnBias.value_or(at::Tensor());
     auto acMask = mask.value_or(at::Tensor());
     auto acNumContext = numContext.value_or(at::Tensor());
     if (acNumContext.defined()) {
-        acNumContext = acNumContext;
+        acNumContext = acNumContext.to(torch::kInt64);
     }
     auto acNumTarget = numTarget.value_or(at::Tensor());
     if (acNumTarget.defined()) {
-        acNumTarget = acNumTarget;
+        acNumTarget = acNumTarget.to(torch::kInt64);
     }
 
     auto acTargetGroupSize = targetGroupSize.value_or(0);
@@ -350,9 +350,9 @@ public:
         auto v = saved[2];
         auto mask = saved[3];
         auto attnBias = saved[4];
-        auto numContext = saved[5];
-        auto numTarget = saved[6];
-        auto seqOffset = saved[7];
+        auto numContext = saved[5].to(torch::kInt64);
+        auto numTarget = saved[6].to(torch::kInt64);
+        auto seqOffset = saved[7].to(torch::kInt64);
 
         auto maskType = ctx->saved_data["maskType"].toInt();
         auto maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
