@@ -31,7 +31,7 @@ from torchrec_embcache.distributed.train_pipeline import EmbCacheTrainPipelineSp
 from torchrec_embcache.saver import Saver
 from hybrid_torchrec.utils import safe_makedirs
 import torchrec
-from torchrec import EmbeddingBagConfig
+from torchrec_embcache.distributed.configs import EmbCacheEmbeddingConfig
 import torchrec.distributed
 from torchrec.distributed.types import ShardingEnv
 from torchrec.distributed.planner import (
@@ -97,7 +97,7 @@ def execute(rank: int, config: ExecuteConfig):
     )
     embedding_config = []
     for i in range(table_num):
-        ebc_config = EmbeddingBagConfig(
+        ebc_config = EmbCacheEmbeddingConfig(
             name=f"table{i}",
             embedding_dim=embedding_dims[i],
             num_embeddings=num_embeddings[i],
@@ -106,6 +106,7 @@ def execute(rank: int, config: ExecuteConfig):
             init_fn=weight_init,
             weight_init_min=0.0,
             weight_init_max=1.0,
+            is_incremental=incremental,
         )
         embedding_config.append(ebc_config)
 
@@ -232,7 +233,7 @@ class TestModel:
         saver = Saver(rank=rank)
 
         if training:
-            if embedding_config[0].incremental:
+            if embedding_config[0].is_incremental:
                 for base_time in range(SAVE_BASE_TIMES):
                     for _ in range(SAVE_STEPS):
                         _, _ = pipe.progress(iter_)
@@ -256,7 +257,7 @@ class TestModel:
             torch.save(ddp_model.state_dict(), f"save_dir/model_{rank}.pt")
             torch.save(optimizer.state_dict(), f"save_dir/optimizer_{rank}.pt")
 
-            if embedding_config[0].incremental:
+            if embedding_config[0].is_incremental:
                 saver.save(ddp_model, f"save_dir/sparse/base_{SAVE_BASE_TIMES}")
             else:
                 saver.save(ddp_model, "save_dir/sparse")

@@ -67,7 +67,8 @@ void AddEmbConfigModule(pybind11::module_& m)
         .def_readwrite("weight_init_max", &EmbConfig::weightInitMax)
         .def_readwrite("weight_init_mean", &EmbConfig::weightInitMean)
         .def_readwrite("weight_init_stddev", &EmbConfig::weightInitStddev)
-        .def_readwrite("admit_and_evict_config", &EmbConfig::admitAndEvictConfig);
+        .def_readwrite("admit_and_evict_config", &EmbConfig::admitAndEvictConfig)
+        .def_readwrite("is_incremental", &EmbConfig::isIncremental);
 }
 
 // Registers _C as a Python extension module.
