@@ -25,9 +25,8 @@ from dynamic_emb.distributed.key_value_table import (
     KeyValueTableFunction,
 )
 from dynamic_emb_extensions import (
-    UniqueOp,
-    get_table_range,
-    segmented_unique,
+    get_table_range_op,
+    segmented_unique_op,
     gather_embedding,
     reduce_grads,
 )
@@ -46,7 +45,6 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
         output_dtype: torch.dtype,
         initializers: List[BaseDynamicEmbInitializer],
         optimizer: BaseDynamicEmbeddingOptimizerV2,
-        unique_op,
         enable_prefetch: bool = False,
         input_dist_dedup: bool = False,
         training: bool = True,
@@ -58,7 +56,7 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
         emb_dtype = storages[0].embedding_dtype()
         emb_dim = storages[0].embedding_dim()
         caching = caches[0] is not None
-        indices_table_range = get_table_range(offsets, feature_offsets)
+        indices_table_range = get_table_range_op(offsets, feature_offsets)
         inverse = torch.tensor([], dtype=torch.int64, device=indices.device)
         if training or caching:
             (
@@ -66,7 +64,7 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
                 inverse,
                 unique_indices_table_range,
                 h_unique_indices_table_range,
-            ) = segmented_unique(indices, indices_table_range, unique_op)
+            ) = segmented_unique_op(indices, indices_table_range)
             # h_unique_indices_table_range = unique_indices_table_range.cpu()
         else:
             h_unique_indices_table_range = indices_table_range.cpu()
@@ -90,10 +88,7 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
             )
 
         if training or caching:
-            output_embs = torch.empty(
-                indices.shape[0], emb_dim, dtype=output_dtype, device=indices.device
-            )
-            gather_embedding(unique_embs, output_embs, inverse)
+            output_embs = gather_embedding(unique_embs, inverse)
         else:
             output_embs = unique_embs
 
@@ -131,7 +126,7 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
         caching = caches[0] is not None
 
         unique_grads_indices, unique_grads = reduce_grads(
-            indices, grads, indices_table_range, h_indices_table_range
+            indices, grads, indices_table_range
         )
 
         optimizer.step()
