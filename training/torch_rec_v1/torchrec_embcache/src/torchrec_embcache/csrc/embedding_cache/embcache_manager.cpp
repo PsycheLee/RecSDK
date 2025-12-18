@@ -438,7 +438,7 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         LOG_INFO("Start save table:{}.", tableName);
         auto embDim = embConfigs_[i].embDim;
         const std::unordered_set<int64_t>* incrementalKeys = nullptr;
-        if EmbConfig_[i].isIncremental {
+        if (EmbConfig_[i].isIncremental) {
             if (incremental) {
                 incrementalKeys = &incrementalKeySets_[i];  // 取地址，不拷贝
             } else {
