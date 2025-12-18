@@ -282,7 +282,7 @@ template <typename qType, typename oType, bool enableBias, bool isQkUseUb, Causa
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeQkMatmul(
     uint32_t taskId)
 {
-    if (this->computeTaskInfo[taskId].needClear) {
+    if (this->computeTaskInfo[taskId].isStartFromZero) {
         this->template DoQkMatmulImpl<true>(this->computeTaskInfo[taskId].iOffset, this->computeTaskInfo[taskId].kvOffset, taskId,
                             this->computeTaskInfo[taskId].computeASeqLen, this->computeTaskInfo[taskId].computeBSeqLen,
                             this->headDim, this->midkGt);
