@@ -28,10 +28,7 @@ constexpr int MAX_INDICS_ONE_BLOCK = 100;
 constexpr int INVALID_TASK_ID = -1;
 constexpr int BLOCK_M = 256;
 constexpr int BLOCK_N = 256;
-<<<<<<< HEAD
-=======
 constexpr int BLOCK_MN = 256 * 256;
->>>>>>> stream-k-new
 
 constexpr int DEFAULT_SPLIT = 0;
 constexpr int FAST_SPLIT = 1;
