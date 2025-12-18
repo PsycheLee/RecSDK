@@ -438,7 +438,7 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         LOG_INFO("Start save table:{}.", tableName);
         auto embDim = embConfigs_[i].embDim;
         const std::unordered_set<int64_t>* incrementalKeys = nullptr;
-        if (EmbConfig_[i].isIncremental) {
+        if (embConfigs_[i].isIncremental) {
             if (incremental) {
                 incrementalKeys = &incrementalKeySets_[i];  // 取地址，不拷贝
             } else {
@@ -465,7 +465,7 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
                 if (optimNum_ > 1) {
                     WriteData(fileSystemPtr, momentum2DataFile, reinterpret_cast<const char*>(value + optimNum_ * embDim),
                             embDim * sizeof(float), m2Fd);
-                },
+                }
             },
             incrementalKeys
         );
@@ -580,7 +580,7 @@ void EmbcacheManager::Load(const std::string& path, int rank, bool incremental)
             } else {
                 embeddingTables_[i] = std::make_unique<EmbTableUnorderedMap>(embConfigs_[i]);
             }
-
+        }
         // load key
         std::vector<int64_t> keys;
         std::string keyAttrFile = filePrefix + "/key/slice.attribute";

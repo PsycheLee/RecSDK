@@ -155,7 +155,7 @@ public:
 
     void Embedding2Host(const at::Tensor& weightsDev, const std::vector<at::Tensor>& momentumDev);
 
-    void Load(const std::string& path, int rank);
+    void Load(const std::string& path, int rank, bool incremental);
 
 private:
     SwapInfo ComputeSwapInfo(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
