@@ -390,6 +390,7 @@ def create_dynamicemb_table(table_options: DynamicEmbTableOptions) -> DynamicEmb
         table_options.dim,
         table_options.init_capacity,
         table_options.max_capacity,
+        # We are verifying the logic of this section and will remove the multiplication by 10 later
         table_options.local_hbm_for_values * 10,
         table_options.bucket_capacity,
         table_options.max_load_factor,

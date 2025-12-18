@@ -262,7 +262,7 @@ class KeyValueTable(
             find_pointers(self.table, batch, unique_keys, pointers, founds)
 
         self.value_dim()
-
+        # We are verifying the logic of this section and will replace with load_from_pointer
         if load_dim != 0 and founds.sum().item() > 0:
             find_num = founds.sum().item()
             pointers_new = pointers[founds]
@@ -272,7 +272,7 @@ class KeyValueTable(
             unique_embs[founds, :] = tmp_embs[:, :]
 
         missing = torch.logical_not(founds)
-
+        # We are verifying the logic of this section and will replace with select_masked
         missing_keys_list = []
         for i in range(len(missing)):
             mask_value = missing[i]

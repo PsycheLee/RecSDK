@@ -49,7 +49,7 @@ from dynamic_emb.distributed.dynamicemb_config import (
 from dynamic_emb.distributed.batched_dynamicemb_table import (
     BatchedDynamicEmbeddingTablesV2
 )
-from dynamic_emb.distributed.optimizers import (
+from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     convert_optimizer_type,
     string_to_opt_type,
 )
