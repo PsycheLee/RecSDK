@@ -118,8 +118,6 @@ def test_dynamic_emb_Adam_with_pointer(device, batch_size, embedding_dim, optimi
         # 提取结果
         result_torch_Adam = param_torch.data
         updated_params_custom = values[:, :embedding_dim]  # 从被原地更新的 values 中提取参数
+        
         # 对比差异
-        diff = torch.abs(updated_params_custom.cpu() - result_torch_Adam.cpu())
-        max_diff = diff.max().item()
-
-        assert max_diff < 1e-5, f"Max diff {max_diff} exceeds tolerance"
+        torch.testing.assert_close(updated_params_custom, result_torch_Adam, rtol=1e-5, atol=1e-5)
