@@ -16,6 +16,7 @@
 # ==============================================================================
 
 import shutil
+import stat
 from setuptools import setup, Extension, find_packages
 from setuptools.command.build_ext import build_ext
 from setuptools.command.install import install
@@ -23,6 +24,25 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+
+
+def modify_version():
+    default_version = "7.3.T50"
+
+    init_file = "dynamic_emb/__init__.py"
+    with open(init_file, "r") as file:
+        lines = file.readlines()
+        for idx, line in enumerate(lines):
+            if "__version__ = " not in line:
+                continue
+            lines[idx] = f"__version__ = '{default_version}'\n"
+            break
+
+    flag = os.O_WRONLY | os.O_TRUNC
+    mode = stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH
+    with os.fdopen(os.open(init_file, flag, mode), "w") as out:
+        out.writelines(lines)
+    return default_version
 
 def ensure_pybind11():
     """确保pybind11可用"""
@@ -86,9 +106,9 @@ class CMakeBuild(build_ext):
                 if os.path.exists(search_path):
                     for lib_file in Path(search_path).glob(pattern):
                         if lib_file.is_file():
-                            dest_path = os.path.join(package_dir, lib_file.name)
-                            print(f"Copying {lib_file} to {dest_path}")
-                            shutil.copy2(lib_file, dest_path)
+                            lib_dest_path = os.path.join(package_dir, lib_file.name)
+                            print(f"Copying {lib_file} to {lib_dest_path}")
+                            shutil.copy2(lib_file, lib_dest_path)
     
     def build_extension(self, ext):
         if isinstance(ext, CMakeExtension):
@@ -150,21 +170,79 @@ class CustomInstall(install):
                         file_path = os.path.join(root, file)
                         os.chmod(file_path, 0o755)  # 设置可执行权限
 
+ # 编译 so文件
+script_path = os.getcwd()
+common_script = os.path.join(script_path, "./scripts/build.sh")
+os.chmod(common_script, 0o755)
+res = subprocess.run([common_script], shell=False)
+if res.returncode:
+    raise RuntimeError("compile so files failed!")
+
+# 安装common
+common_dir = os.path.join(script_path, "../../common")
+subprocess.run(
+    [
+        "python3",
+        "setup.py",
+        "bdist_wheel",
+    ],
+    cwd=common_dir,
+    shell=False,
+)
+if os.path.exists("rec_sdk_common"):
+    shutil.rmtree("rec_sdk_common")
+current_dir = os.path.dirname(os.path.abspath(__file__))
+source_path = os.path.join(current_dir, "..", "..", "common", "rec_sdk_common")
+dest_path = os.path.join(current_dir, "rec_sdk_common")
+
+if os.path.exists(source_path):
+    shutil.copytree(source_path, dest_path)
+
+# 将本地包名替换为目标包名
+TARGET_PACKAGE_NAME = "dynamic_emb"
+version = modify_version()
+local_packages = find_packages(exclude=("tests*", "*test"))
+
+target_packages = []
+package_dir_mapping = {}
+for local_pkg in local_packages:
+    target_pkg = local_pkg.replace("dynamic_emb", TARGET_PACKAGE_NAME, 1)
+    target_packages.append(target_pkg)
+    package_dir_mapping[target_pkg] = local_pkg.replace(".", os.sep)
 
 setup(
     name="dynamic_emb",
-    version="0.1.0",
-    packages=find_packages(exclude=("tests*", "*test")),
+    version=version,
+    packages=target_packages,
+    package_dir=package_dir_mapping,
     ext_modules=[CMakeExtension("dynamic_emb_extensions", "./")],
     cmdclass={
         'build_ext': CMakeBuild,
         'install': CustomInstall
     },
     package_data={
-        'dynamic_emb_extensions': ['*.so'],  # 包含所有.so文件
+        TARGET_PACKAGE_NAME: ['*.so'],  # 主包下的.so
+        "rec_sdk_common": ['lib/*.so'],
     },
     include_package_data=True,
     setup_requires=setup_requires,
     install_requires=['pybind11'],
     zip_safe=False,
-) 
+)
+
+if 'bdist_wheel' in sys.argv:
+    move_whl_script = os.path.join(
+        script_path, "./scripts/move_whl_file_2_pkg_dir.sh"
+    )
+    os.chmod(move_whl_script, 0o755)
+    res = subprocess.run([move_whl_script], shell=False)
+    if res.returncode:
+        raise RuntimeError("move whl file to pkg dir failed!")
+
+    gen_tar_script = os.path.join(
+        script_path, "./scripts/gen_tar_pkg.sh"
+    )
+    os.chmod(gen_tar_script, 0o755)
+    res = subprocess.run([gen_tar_script], shell=False)
+    if res.returncode:
+        raise RuntimeError("gen dynamicemb's tar pkg failed!")

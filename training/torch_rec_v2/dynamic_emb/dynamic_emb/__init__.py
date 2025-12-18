@@ -19,6 +19,8 @@ import sysconfig
 
 import torch
 
+__version__ = "7.3.T50"
+
 # 加载算子库
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 from dynamic_emb_extensions import (

@@ -50,6 +50,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void clear_kernel_vf(
     size_t key_idx = t % bucket_max_size;
     auto bucket = buckets + bkt_idx;
     // 1. 桶内key置空
+    buckets[bkt_idx].digests_[key_idx] = empty_digest<K>();
     buckets[bkt_idx].keys_[key_idx] = EMPTY_KEY;
 
     // 2. 桶大小清0
