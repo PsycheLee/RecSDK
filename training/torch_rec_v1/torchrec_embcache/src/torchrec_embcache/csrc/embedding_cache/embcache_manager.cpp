@@ -438,9 +438,13 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         LOG_INFO("Start save table:{}.", tableName);
         auto embDim = embConfigs_[i].embDim;
         const std::unordered_set<int64_t>* incrementalKeys = nullptr;
-        if (incremental && embConfigs_[i].isIncremental) {
-            incrementalKeys = &incrementalKeySets_[i];  // 取地址，不拷贝
-        }
+        if EmbConfig_[i].isIncremental {
+            if (incremental) {
+                incrementalKeys = &incrementalKeySets_[i];  // 取地址，不拷贝
+            } else {
+                // clear incremental keys if not incremental save
+                incrementalKeySets_[i].clear();
+            }
         embeddingTables_[i]->ForEachKey([&](const int64_t key, const float* value) {
                 ++count;
                 // 1. write key
@@ -556,7 +560,7 @@ void EmbcacheManager::WriteAttributeFile(int32_t tableIndex, const std::string& 
     }
 }
 
-void EmbcacheManager::Load(const std::string& path, int rank)
+void EmbcacheManager::Load(const std::string& path, int rank, bool incremental)
 {
     auto fileSystemPtr = GetFileSystem(path);
     TORCH_CHECK(fileSystemPtr != nullptr, "fileSystemPtr should not be nullptr");
@@ -567,11 +571,25 @@ void EmbcacheManager::Load(const std::string& path, int rank)
         TableRankParam tableParams(embConfigs_[i].tableName, i, embConfigs_[i].embDim, rank);
         std::string filePrefix = path + "/" + tableName + "/rank" + std::to_string(rank);
 
+        // if not incremental load, reset tables firset
+        if (!incremental) {
+            embeddingTables_[i].reset();
+            if (enableFastHashMap_) {
+                embeddingTables_[i] = std::make_unique<EmbTableFastHashMap>(embConfigs_[i]);
+            } else {
+                embeddingTables_[i] = std::make_unique<EmbTableUnorderedMap>(embConfigs_[i]);
+            }
+
         // load key
         std::vector<int64_t> keys;
         std::string keyAttrFile = filePrefix + "/key/slice.attribute";
         std::string keysDataFile = filePrefix + "/key/slice.data";
         ReadKeysData(fileSystemPtr, keys, keyAttrFile, keysDataFile);
+
+        // if incremental load, remove swapmanager keys first
+        if (incremental) {
+            swapManagers_[i].RemoveKeys(keys);
+        }
 
         // load embedding and optimizer
         auto loadCountOneTime = GetOneTimeLoadCount(embConfigs_[i].embDim);
@@ -584,7 +602,7 @@ void EmbcacheManager::Load(const std::string& path, int rank)
         }
 
         // load feature filter related data
-        LoadFeatureAdmitAndEvictInfo(fileSystemPtr, i, filePrefix, keys);
+        LoadFeatureAdmitAndEvictInfo(fileSystemPtr, i, filePrefix, keys, incremental);
     }
 }
 
@@ -1032,7 +1050,7 @@ void EmbcacheManager::SaveFeatureCount(const std::shared_ptr<FileSystem>& fileSy
 
 void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSystem>& fileSystemPtr,
                                                    int32_t tableIndex, const std::string& filePrefix,
-                                                   const std::vector<int64_t>& saveKeys)
+                                                   const std::vector<int64_t>& saveKeys, bool incremental)
 {
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsAdmitEnabled() && !saveKeys.empty()) {
         TimeCost loadCountDataTC;
@@ -1041,6 +1059,10 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
         std::string keyAttrFile = filePrefix + ADMIT_STR_PATH + SLICE_ATTR_PATH;
         std::string keysDataFile = filePrefix + ADMIT_STR_PATH + SLICE_DATA_PATH;
         ReadKeysData(fileSystemPtr, keyCountVec, keyAttrFile, keysDataFile);
+        // if not incremental load, need clear feature count map first
+        if (!incremental) {
+            featureFilters_[tableIndex]->GetFeatureCountMap().clear();
+        }
         featureFilters_[tableIndex]->LoadFeatureRecords(saveKeys, keyCountVec);
         LOG_INFO("The loadCountDataTC(ms):{}.", loadCountDataTC.ElapsedMS());
     }
@@ -1062,6 +1084,11 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
         std::vector<int64_t> keyTimestampVec;
         std::string evictTsDataFile = filePrefix + EVICT_STR_PATH + SLICE_EVICT_TS_DATA_PATH;
         ReadKeysData(fileSystemPtr, keyTimestampVec, keyAttrFile, evictTsDataFile);
+
+        // if not incremental load, need clear feature timestamp map first
+        if (!incremental) {
+            featureFilters_[tableIndex]->GetFeatureTimestampMap().clear();
+        }
 
         // data load
         featureFilters_[tableIndex]->LoadTimestampRecords(keysVec, keyTimestampVec);

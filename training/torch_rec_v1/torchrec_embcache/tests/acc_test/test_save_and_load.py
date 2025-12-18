@@ -45,7 +45,11 @@ from torchrec.optim.keyed import CombinedOptimizer
 from util import setup_logging
 
 WORLD_SIZE = 2
-LOOP_TIMES = 500
+SAVE_BASE_TIMES = 2
+SAVE_DELTA_TIMES = 2
+SAVE_TIMES = SAVE_BASE_TIMES*(SAVE_DELTA_TIMES+1) + 1
+SAVE_STEPS = 100
+LOOP_TIMES = SAVE_TIMES*SAVE_STEPS
 BATCH_NUM = LOOP_TIMES * 2  # will execute LOOP_TIMES*2 times lookup when save load
 
 
@@ -228,8 +232,19 @@ class TestModel:
         saver = Saver(rank=rank)
 
         if training:
-            for _ in range(LOOP_TIMES):
-                _, _ = pipe.progress(iter_)
+            if embedding_config[0].incremental:
+                for base_time in range(SAVE_BASE_TIMES):
+                    for _ in range(SAVE_STEPS):
+                        _, _ = pipe.progress(iter_)
+                    saver.save(ddp_model, f"save_dir/sparse/base_{base_time+1}")
+                    for delta_time in range(SAVE_DELTA_TIMES):
+                        for _ in range(SAVE_STEPS):
+                            _, _ = pipe.progress(iter_)
+                        saver.save(ddp_model, f"save_dir/sparse/base_{base_time+1}_delta_{delta_time+1}", 
+                                   incremental=True)
+            else:
+                for _ in range(LOOP_TIMES):
+                    _, _ = pipe.progress(iter_)
 
             ddp_model.eval()
             for _ in range(LOOP_TIMES):
@@ -241,7 +256,10 @@ class TestModel:
             torch.save(ddp_model.state_dict(), f"save_dir/model_{rank}.pt")
             torch.save(optimizer.state_dict(), f"save_dir/optimizer_{rank}.pt")
 
-            saver.save(ddp_model, "save_dir/sparse")
+            if embedding_config[0].incremental:
+                saver.save(ddp_model, f"save_dir/sparse/base_{SAVE_BASE_TIMES}")
+            else:
+                saver.save(ddp_model, "save_dir/sparse")
 
         else:
             ddp_state_dict = torch.load(f"save_dir/model_{rank}.pt", weights_only=False)
@@ -252,7 +270,12 @@ class TestModel:
             )
 
             # sparse-加载
-            saver.load(ddp_model, "save_dir/sparse")
+            if  embedding_config[0].incremental:
+                saver.load(ddp_model, f"save_dir/sparse/base_{SAVE_BASE_TIMES}")
+                for delta_time in range(SAVE_DELTA_TIMES):
+                    saver.load(ddp_model, f"save_dir/sparse/base_{SAVE_BASE_TIMES}_delta_{delta_time+1}")
+            else:
+                saver.load(ddp_model, "save_dir/sparse")
             ddp_model.eval()
             for _ in range(LOOP_TIMES):
                 _, _ = pipe.progress(iter_)

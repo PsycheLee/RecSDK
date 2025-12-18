@@ -132,10 +132,8 @@ class ModelConverter:
     def load(
             self,
             model: torch.nn.Module,
-            path: str,
+            paths: List[str],
             optimizer_type: Union[Type[Adam], Type[Adagrad], Type[SGD]],
-            base_version: int = 1,
-            delta_version: Optional[int] = None
     ):
         """
         读取NPU已保存的模型数据，直接更新到传入的分片后的模型中
@@ -150,13 +148,6 @@ class ModelConverter:
         self.modules.clear()
         self._find_all_sharded_module_instance(model)
         self._check_module_instance_len()
-        path = os.path.realpath(path)
-        path = self.get_latest_load_path(path)
-        base_path = path.join(path, f"base_{base_version}")
-        belta_paths = list()
-        if delta_version:
-            belta_paths = [os.join(path, f"belta_{base_version}_{i}") for i in range(1, delta_version+1)]
-        load_paths = [base_path] + belta_paths
         
         if optimizer_type not in _OPTIMIZER_NUM_DICT.keys():
             raise ValueError(f"current optimizer type: {optimizer_type} is not supported,"
@@ -164,7 +155,8 @@ class ModelConverter:
         self.optimizer_num = _OPTIMIZER_NUM_DICT[optimizer_type]
 
         # 加载数据
-        for path in load_paths:
+        for path in paths:
+            path = os.path.realpath(path)
             for mod in self.modules:
                 self._load_emb_and_optimizer(mod, path)
 
