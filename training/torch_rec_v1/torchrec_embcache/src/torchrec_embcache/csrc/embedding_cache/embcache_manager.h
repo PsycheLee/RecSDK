@@ -151,7 +151,7 @@ public:
 
     void RecordEmbeddingUpdateTimes();
 
-    void Save(const std::string& path, const int rank);
+    void Save(const std::string& path, int rank, bool incremental);
 
     void Embedding2Host(const at::Tensor& weightsDev, const std::vector<at::Tensor>& momentumDev);
 
