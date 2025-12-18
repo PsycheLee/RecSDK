@@ -238,7 +238,7 @@ public:
             oneBlockMidTransElem);
         syncGm.SetGlobalBuffer(
             reinterpret_cast<__gm__ int32_t*>(workspace) + oneCoreMidElem + coreNum * oneBlockMidTransElem);
-        
+
         pipe->InitBuffer(vecIn, 1, 8 * sizeof(int32_t));
 
         pipe->InitBuffer(scm, 1, BLOCK_N * BLOCK_M * sizeof(qType));
@@ -263,6 +263,7 @@ public:
         }
         
         AscendC::SyncAll<true>();
+<<<<<<< HEAD
         uint32_t zeroNumber = 2 * coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
         auto zeroBuff = tmpBuff.template AllocTensor<int32_t>();
         Duplicate<int32_t>(zeroBuff, 0, zeroNumber);
@@ -270,6 +271,18 @@ public:
         auto overBuff = tmpBuff.DeQue<int32_t>();
         DataCopy(syncGm, overBuff, zeroNumber);
         tmpBuff.template FreeTensor<int32_t>(overBuff);
+=======
+        if (GetBlockIdx() == 0) {
+            uint32_t zeroNumber = coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
+            auto zeroBuff = queOut.template AllocTensor<int32_t>();
+            Duplicate<int32_t>(zeroBuff, 0, zeroNumber);
+            queOut.EnQue(zeroBuff);
+            auto overBuff = queOut.DeQue<int32_t>();
+            pipe_barrier(PIPE_ALL);
+            DataCopy(syncGm, overBuff, zeroNumber);
+            queOut.template FreeTensor<int32_t>(overBuff);
+        }
+>>>>>>> stream-k-new
         AscendC::SyncAll<true>();
     }
 
@@ -579,7 +592,7 @@ public:
                 CalcuScoreWithFloat32NoRab(inLt, biasLt, inMaskLt, inMaskLtFp32, tmpLt, tmpLtFp32,
                     needMask, thisLen, scale);
             }
-            
+
             auto outLt = queOut.DeQue<qType>();
             DataCopy(attnScoreGt[thisOffset], outLt, thisLen);
             queOut.FreeTensor(outLt);
@@ -711,7 +724,11 @@ public:
         }
     }
 
+<<<<<<< HEAD
     template <bool needAtomic = false, bool needCast = false>
+=======
+    template <bool needAtomic = false>
+>>>>>>> stream-k-new
     __aicore__ inline void DoTransSvImpl(int64_t transTaskId, int64_t outStartOffset, uint32_t m)
     {
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
@@ -719,7 +736,7 @@ public:
 
         int64_t total = m * vDim;
         int64_t remain = total;
-        
+
         DataCopyParams srcCopyParams;
         srcCopyParams.blockLen = vDim * sizeof(float) / DATA_ALIGN_BYTES;
         srcCopyParams.srcStride = (MAX_BLOCK_DIM - vDim) * sizeof(float) / DATA_ALIGN_BYTES;
@@ -731,11 +748,11 @@ public:
         dstCopyParams.dstStride = (xDim2 * vDim - vDim) * sizeof(qType) / DATA_ALIGN_BYTES;
 
         int64_t copyLenEachLoopAlignHeadDim = transUbBlockElem / vDim * vDim;
-        
+
         if constexpr (needAtomic == true) {
             AscendC::SetAtomicNone();
         }
-        
+
         while (remain > 0) {
             int64_t thisLen = copyLenEachLoopAlignHeadDim;
             if (remain < thisLen) {
@@ -870,7 +887,8 @@ public:
         qkMMConfig, MATMUL_L1_SIZE);
     matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T> qkMatmul;
 
-    using SV_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
+    using SV_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false, LayoutMode::NONE, false,
+                                         TPosition::VECOUT>;
     using SV_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
     using SV_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
     using SV_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
