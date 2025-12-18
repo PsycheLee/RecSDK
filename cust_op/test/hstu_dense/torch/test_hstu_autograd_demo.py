@@ -234,7 +234,7 @@ class TestHstuAutogradJagged:
                                requires_grad=True).to("npu").to(data_type)
         v = torch.nn.Parameter(torch.Tensor(v).reshape(total_seqs, num_heads, attention_dim), \
                                requires_grad=True).to("npu").to(data_type)
-        seq_offset = torch.LongTensor(seq_offset).to("npu")
+        seq_offset = torch.Tensor(seq_offset).to("npu").to(torch.int32)
         bias = torch.nn.Parameter(torch.Tensor(bias), requires_grad=True).to("npu").to(data_type)
         mask = torch.Tensor(mask).to("npu").to(data_type)
 

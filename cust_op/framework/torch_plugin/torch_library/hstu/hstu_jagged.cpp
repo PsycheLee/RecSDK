@@ -40,6 +40,8 @@ at::Tensor hstu_jagged_forward_impl_npu(
     auto acSeqOffset = seqOffset;
     auto batchsize = acSeqOffset.size(0) - 1;
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
+    TORCH_CHECK(acSeqOffset.scalar_type() == torch::kInt32,
+                "seqOffset should be int32, but got : ", acSeqOffset.scalar_type());
 
     auto denseQ = q.contiguous();
     auto denseK = k.contiguous();
@@ -49,7 +51,16 @@ at::Tensor hstu_jagged_forward_impl_npu(
 
     auto _zeros = at::zeros({batchsize}, acSeqOffset.options());
     auto acNumContext = numContext.value_or(_zeros);
+    if (acNumContext.defined()) {
+        TORCH_CHECK(acNumContext.scalar_type() == torch::kInt32,
+                "numContext should be int32, but got : ", acNumContext.scalar_type());
+    }
     auto acNumTarget = numTarget.value_or(_zeros);
+    if (acNumTarget.defined()) {
+        TORCH_CHECK(acNumTarget.scalar_type() == torch::kInt32,
+                "numTarget should be int32, but got : ", acNumTarget.scalar_type());
+    }
+
     auto acTargetGroupSize = targetGroupSize.value_or(0);
     double realAlpha = alpha.value_or(1.0);
 
@@ -65,6 +76,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
     const auto acSeqOffsetK = acSeqOffset;
+
     const auto maxSeqLenK = maxSeqLen;
 
     const auto _acSeqOffsetT = at::Tensor();
@@ -194,18 +206,22 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
         TORCH_CHECK(CheckInList(targetGroupSize.value_or(0), {1, 3}), "The targetGroupSize should be in [1, 3]");
     }
 
-    auto acSeqOffset = seqOffset.to(torch::kInt64);
+    auto acSeqOffset = seqOffset;
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
+    TORCH_CHECK(acSeqOffset.scalar_type() == torch::kInt32,
+                "seqOffset should be int32, but got : ", acSeqOffset.scalar_type());
 
     auto acAttnBias = attnBias.value_or(at::Tensor());
     auto acMask = mask.value_or(at::Tensor());
     auto acNumContext = numContext.value_or(at::Tensor());
     if (acNumContext.defined()) {
-        acNumContext = acNumContext.to(torch::kInt64);
+        TORCH_CHECK(acNumContext.scalar_type() == torch::kInt32,
+                "numContext should be int32, but got : ", acNumContext.scalar_type());
     }
     auto acNumTarget = numTarget.value_or(at::Tensor());
     if (acNumTarget.defined()) {
-        acNumTarget = acNumTarget.to(torch::kInt64);
+        TORCH_CHECK(acNumTarget.scalar_type() == torch::kInt32,
+                "numContext should be int32, but got : ", acNumTarget.scalar_type());
     }
 
     auto acTargetGroupSize = targetGroupSize.value_or(0);
@@ -350,9 +366,9 @@ public:
         auto v = saved[2];
         auto mask = saved[3];
         auto attnBias = saved[4];
-        auto numContext = saved[5].to(torch::kInt64);
-        auto numTarget = saved[6].to(torch::kInt64);
-        auto seqOffset = saved[7].to(torch::kInt64);
+        auto numContext = saved[5];
+        auto numTarget = saved[6];
+        auto seqOffset = saved[7];
 
         auto maskType = ctx->saved_data["maskType"].toInt();
         auto maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();

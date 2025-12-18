@@ -45,6 +45,10 @@ at::Tensor hstu_paged_forward_impl_npu(
     auto acPageOffsets = pageOffsets;
     auto acPageIds = pageIds;
     auto acLastPageLen = lastPageLen;
+    TORCH_CHECK(acPageIds.scalar_type() == torch::kInt32,
+                "pageIds should be int32, but got : ", acPageIds.scalar_type());
+    TORCH_CHECK(acLastPageLen.scalar_type() == torch::kInt32,
+                "lastPageLen should be int32, but got : ", acLastPageLen.scalar_type());
 
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
@@ -54,6 +58,12 @@ at::Tensor hstu_paged_forward_impl_npu(
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffsetq params error should have at least two element.");
     TORCH_CHECK(acSeqOffsetK.size(0) >= CONST_2, "acSeqOffsetK params error should have at least two element.");
     TORCH_CHECK(acSeqOffsetT.size(0) >= CONST_2, "acSeqOffsetT params error should have at least two element.");
+    TORCH_CHECK(acSeqOffset.scalar_type() == torch::kInt32,
+                "seqOffset should be int32, but got : ", acSeqOffset.scalar_type());
+    TORCH_CHECK(acSeqOffsetK.scalar_type() == torch::kInt32,
+                "seqOffsetK should be int32, but got : ", acSeqOffsetK.scalar_type());
+    TORCH_CHECK(acSeqOffsetT.scalar_type() == torch::kInt32,
+                "seqOffsetT should be int32, but got : ", acSeqOffsetT.scalar_type());
 
     auto denseQ = q.contiguous();
     auto denseK = k.contiguous();
@@ -74,6 +84,10 @@ at::Tensor hstu_paged_forward_impl_npu(
 
     const auto _numContext = at::zeros_like(numTarget);
     const auto acNumTarget = numTarget;
+    if (acNumTarget.defined()) {
+        TORCH_CHECK(acNumTarget.scalar_type() == torch::kInt32,
+                "NumTarget should be int32, but got : ", acNumTarget.scalar_type());
+    }
 
     const char *layout = "paged";
     const int64_t isDeltaQK = 1;

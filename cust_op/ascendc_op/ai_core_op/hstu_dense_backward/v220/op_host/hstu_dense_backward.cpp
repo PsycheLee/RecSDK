@@ -271,15 +271,15 @@ public:
             .FormatList({ge::FORMAT_ND});
         this->Input("seq_offset_q")
             .ParamType(OPTIONAL)
-            .DataType({ge::DT_INT64})
+            .DataType({ge::DT_INT32})
             .FormatList({ge::FORMAT_ND});
         this->Input("num_context")
             .ParamType(OPTIONAL)
-            .DataTypeList({ge::DT_INT32, ge::DT_INT64})
+            .DataTypeList({ge::DT_INT32})
             .FormatList({ge::FORMAT_ND});
         this->Input("num_target")
             .ParamType(OPTIONAL)
-            .DataTypeList({ge::DT_FLOAT, ge::DT_FLOAT16})
+            .DataTypeList({ge::DT_INT32})
             .FormatList({ge::FORMAT_ND});
 
         this->Output("q_grad")
