@@ -184,7 +184,7 @@ public:
             }
         } else {
             for (int64_t key : *incrementalKeys) {
-                auto it = this->table_.FindOrInsert(key);
+                auto it = this->table_.find(key);
                 callback(it->first, it->second.data());
             }
         }
@@ -380,9 +380,27 @@ public:
         } else {
             // 增量模式：只遍历 incrementalKeys 中存在的 key
             for (int64_t key : *incrementalKeys) {
-                // 从 hash map 中查找该 key 对应的 embedding 指针
-                void* embPtr = this->fastHashMapPtr_->FindOrInsert(key);
-                callback(key, reinterpret_cast<const float*>(embPtr));
+                uint64_t addrValue = 0;
+
+                FkvState ret = fastHashMapPtr_->FindOrInsert(key, addrValue, [&]() {
+                    const uint64_t currentSize = fastHashMapPtr_->GetCurrentSize();
+                    if (HM_UNLIKELY(currentSize >= hostVocabSize_)) {
+                        LOG_ERROR("No enough space at host, currentSize: {}, hostVocabSize: {}", currentSize,
+                                    hostVocabSize_);
+                        return BeforePutFuncState::BEFORE_NO_SPACE;
+                    }
+                    return memPoolPtr_->GetNewValueToBeInserted(addrValue);
+                });
+                if (ret == FkvState::FKV_FAIL) {
+                    LOG_ERROR("fastHashMapPtr->FindOrInsert failed!");
+                    throw std::runtime_error("fastHashMapPtr->FindOrInsert failed!");
+                }
+                if (ret == FkvState::FKV_BEFORE_PUT_FUNC_FAIL) {
+                    LOG_ERROR("memory alloc failed!");
+                    throw std::runtime_error("memory alloc failed!");
+                }
+
+                callback(key, reinterpret_cast<const float*>(addrValue));
             }
         }
     }
