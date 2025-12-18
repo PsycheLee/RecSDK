@@ -42,7 +42,8 @@ public:
     virtual void FindOrInsert(const std::vector<int64_t>& keys, float* outEmbs, std::vector<float*> outOptims) = 0;
     virtual void InsertOrAssign(const std::vector<int64_t>& keys, float* inEmbs, std::vector<float*> inOptims) = 0;
     virtual void RemoveEmbedding(const std::vector<int64_t>& keys) = 0;
-    virtual void ForEachKey(const std::function<void(const int64_t, const float*)>& callback) = 0;
+    virtual void ForEachKey(const std::function<void(const int64_t, const float*)>& callback, 
+                            const std::unordered_set<int64_t>* incrementalKeys = nullptr) override
 
 protected:
     EmbConfig config_;
@@ -171,7 +172,6 @@ public:
     void ForEachKey(
         const std::function<void(const int64_t, const float*)>& callback,
         const std::unordered_set<int64_t>* incrementalKeys = nullptr) override
-    {
     {
         std::lock_guard<std::mutex> lk(mtx_);
         if (incrementalKeys != nullptr) {
