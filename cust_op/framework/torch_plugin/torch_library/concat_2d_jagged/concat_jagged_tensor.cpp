@@ -19,47 +19,142 @@ using namespace at;
 
 
 constexpr int EXPECTED_DIM_2D = 2;
-constexpr int MAXINUM_LENGTH = 2147483647;
 
-// 为NPU设备注册实现
-at::Tensor concat_2d_jagged_npu(const at::Tensor& x)
+
+template <typename T>
+std::vector<T> tensor_to_vector(const at::Tensor& tensor)
 {
-    // 空值检查
-    check_tensor_non_empty(x, "x");
-
-    // 检查NPU设备且设备ID一致
-    std::vector<at::Tensor> tensors = {x};
-    std::vector<std::string> names = {"x"};
-    check_tensor_npu_device(tensors, names);
-
-    // 维度检查
-    TORCH_CHECK(x.dim() == EXPECTED_DIM_1D, "The x should be 1D");
-
-    // 长度检查
-    auto x_len = x.size(0);
-    TORCH_CHECK(x_len <= MAXINUM_LENGTH, "The maximum length of x is ", MAXINUM_LENGTH);
-
-    auto x_conti = x.contiguous();
-    at::Tensor y = at::zeros_like(x, x_conti.options());
-    EXEC_NPU_CMD(aclnnInvertPermute, x_conti, y);
-
-    return y;
+    std::vector<T> result;
+    // 确保张量在cpu且内存连续
+    at::Tensor tensor_cpu = tensor.is_cpu() ? tensor : tensor.cpu();
+    at::Tensor tensor_cpu_contiguous = tensor_cpu.flatten().contiguous();
+    // 校验dtype 匹配
+    const auto& dtype = tensor_cpu_contiguous.dtype();
+    if constexpr (std::is_same_v<T, int64_t>) {
+        assert(dtype == at::kLong && "Tensor dtype must int64 (kLong)");
+    } else if constexpr (std::is_same_v<T, float>) {
+        assert(dtype == at::kFloat && "Tensor dtype must float32 (kFloat)");
+    } else if constexpr (std::is_same_v<T, int32_t>) {
+        assert(dtype == at::kInt && "Tensor dtype must int32 (kInt)");
+    }
+    // 获取指针并拼接至vector
+    const T* data_ptr = tensor_cpu_contiguous.data_ptr<T>();
+    size_t elem_count = tensor_cpu_contiguous.numel();
+    result.insert(result.end(), data_ptr, data_ptr + elem_count);
+    return result
 }
 
-// 在npu命名空间里注册invert_permute
+c10::optional<at::IntArrayRef> vec_to_intarray(const std::vector<int64_t>& vec)
+{
+    if(!vec,empty()){
+        at::IntArrayRef arr_ref(vec);
+        return c10::optional<at::IntArrayRef>(arr_ref);
+    }
+}
+
+// 为NPU设备注册实现
+at::Tensor concat_2d_jagged_npu(
+    const int64_t &maxSeqLen,
+    const Tensor &valuesA,
+    const Tensor &valuesB,
+    const Tensor &offsetA,
+    const Tensor &offsetB,
+    const bool isReplace = false,
+    const int64_t nPrefixFromRight = 0){
+    // check values same dim
+    TORCH_CHECK(valuesA.size(1) == valuesB.size(1), "values must be the same dimensional.");
+    // check offset
+    TORCH_CHECK(offsetA.dim() == 1, "offsetA must be a 1-dimensional tensor.");
+    TORCH_CHECK(offsetB.dim() == 1, "offsetB must be a 1-dimensional tensor.");
+    // check values size
+    TORCH_CHECK(valuesA.size(0) == valuesB.size(0),
+                "offsetA and offsetB must have the same length.");
+
+    TORCH_CHECK(valuesA.size(0) >= 1, "offset must have length >= 1.");
+    // offsetlen
+    int64_t offsetlen = valuesA.size(0);
+
+    // offset
+    at::tensor offsets = at::cat({offsetA, offsetB}, 0);
+    std::vector<int64_t> offsetVector = tensor_to_vector(offsets);
+    auto offsetArray = vec_to_intarray(offsetVector);
+
+    // tensor list
+    at::TensorList values = at::TensorList({valuesA, valuesB});
+    int64_t jtNum = 2;
+    // result
+    int64_t resultRows = valuesA.size(0) + valuesB.size(0);
+    int64_t resultCols = valuesA.size(1);
+    auto result = at::empty({resultRows, resultCols}, valuesA.options());
+    EXEC_NPU_CMD(aclnnConcatJaggedTensor, values, offsetArray, offsetlen, jtNum, result);
+    return result;
+}
+
+
+at::Tensor split_2d_jagged_npu(
+    const Tensor &values,
+    const SymInt &maxSeqlen,
+    const Tensor &offsetA,
+    const Tensor &offsetB,
+    const int64_t dense_size = 0,
+    const int64_t nPrefixToRight = 0){
+    // check offset
+    TORCH_CHECK(offsetA.dim() == 1, "offsetA must be a 1-dimensional tensor.");
+    TORCH_CHECK(offsetB.dim() == 1, "offsetB must be a 1-dimensional tensor.");
+    // check offset
+    TORCH_CHECK(valuesA.size(0) == valuesB.size(0),
+                "offsetA and offsetB must have the same length.");
+
+    TORCH_CHECK(valuesA.size(0) >= 1, "offset must have length >= 1.");
+    // offsetlen
+    int64_t offsetlen = valuesA.size(0);
+
+    // offset
+    at::tensor offsets = at::cat({offsetA, offsetB}, 0);
+    std::vector<int64_t> offsetVector = tensor_to_vector(offsets);
+    auto offsetArray = vec_to_intarray(offsetVector);
+
+    int64_t jtNum = 2;
+    // outputs
+    int64_t RowsA = offsetA[-1].item<int64_t>() - 1;
+    int64_t RowsB = offsetB[-1].item<int64_t>() - 1;
+    int64_t resultCols = values.size(1);
+    tensor_list outputs;
+    auto outputA = at::empty({RowsA, resultCols}, values.options());
+    auto outputB = at::empty({RowsA, resultCols}, values.options());
+    outputs.push_back(outputA);
+    outputs.push_back(outputB);
+    at::TensorList outputs_list = at::TensorList(outputs);
+    EXEC_NPU_CMD(aclnnConcatJaggedTensor, values, offsetArray, offsetlen, jtNum, outputs_list);
+
+    return outputs_list;
+}
+
+
+// 在npu命名空间里注册concat_2d_jagged
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
-    m.def("invert_permute(Tensor x) -> Tensor");
+    m.def("concat_2d_jagged(SymInt maxSeqlen, "
+          "                 Tensor valuesA, "
+          "                 Tensor valuesB, "
+          "                 Tensor offsetA, "
+          "                 Tensor offsetB, "
+          "                 bool isReplace = False, "
+          "                 SymInt nPrefixFromRight = 0) -> Tensor ");
 }
 
-// 为NPU设备注册实现
+TORCH_LIBRARY_FRAGMENT(mxrec, m)
+{
+    m.def("split_2d_jagged(Tensor values, "
+          "                SymInt maxSeqlen, "
+          "                Tensor offsetA, "
+          "                Tensor offsetB) -> Tensor[] ");
+}
+
+
 // NPU设备在pytorch 2.1及以上版本使用的设备名称是PrivateUse1，在2.1以下版本用的是XLA，如果是2.1以下版本PrivateUse1需要改成XLA
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
 {
-    m.impl("invert_permute", &invert_permute_impl_npu);
-}
-
-TORCH_LIBRARY_IMPL(fbgemm, PrivateUse1, m)
-{
-    m.impl("invert_permute", &invert_permute_impl_npu);
+    m.impl("concat_2d_jagged", &concat_2d_jagged_npu);
+    m.impl("split_2d_jagged", &split_2d_jagged_npu);
 }
