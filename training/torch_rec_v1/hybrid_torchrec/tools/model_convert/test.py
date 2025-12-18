@@ -168,6 +168,7 @@ class ExecuteConfig:
     lookup_len: int
     device: str
     optim: torch.optim.Optimizer
+    load_paths: List[str]
 
 
 def execute_lookup(
@@ -183,6 +184,7 @@ def execute_lookup(
     lookup_lens = config.lookup_len
     device = config.device
     optim = config.optim
+    load_paths = config.load_paths
     setup_logging(rank, level=logging.INFO)
     logging.info("this test %s", os.path.basename(__file__))
     # generate dateset
@@ -192,8 +194,10 @@ def execute_lookup(
     )
 
     test_model = TestModel(rank, world_size, device)
-    golden_results = test_model.test_save_load(embedding_configs, dataset_loader_golden, sharding_type, optim)
-    test_results = test_model.test_save_load(embedding_configs, data_loader, sharding_type, optim, training=False)
+    golden_results = test_model.test_save_load(embedding_configs, dataset_loader_golden, sharding_type, 
+                                               optim, load_paths)
+    test_results = test_model.test_save_load(embedding_configs, data_loader, sharding_type, 
+                                             optim, training=False, load_paths=load_paths)
     batch_id = 0
     for golden, result in zip(golden_results, test_results):
         logging.info(f"============rank:{rank}, batch_id:{batch_id}===============")
@@ -267,8 +271,11 @@ class TestModel:
         dataloader: DataLoader[Batch],
         sharding_type: str,
         optim,
-        training: bool = True
+        training: bool = True,
+        load_paths: List[str] = None
     ):
+        if load_paths is None:
+            load_paths = ["save_dir/sparse"]
         dmp_model = self.get_dmp_model(embedding_config, optim, sharding_type)
         logging.debug(dmp_model)
         optimizer = CombinedOptimizer([dmp_model.fused_optimizer])
@@ -294,7 +301,8 @@ class TestModel:
             # 加载数据
             model_converter = ModelConverter(rank)
             # 调用load接口，会直接将NPU保存的稀疏表数据（embedding, optimizer）加载到dmp_model中
-            model_converter.load(dmp_model, "save_dir/sparse", optim)
+            for load_path in load_paths:
+                model_converter.load(dmp_model, load_path, optim)
 
             # 重新查表
             dmp_model.eval()
@@ -353,6 +361,7 @@ params = {
     "lookup_len": [200],
     "device": ["cpu"],
     "optim": [Adagrad],
+    "load_paths": [["save_dir/sparse"]],
 }
 
 

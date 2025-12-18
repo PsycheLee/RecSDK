@@ -65,7 +65,6 @@ class Saver:
         return datetime.now(tz=timezone.utc).strftime(TIMESTAMP_FORMAT)
 
     def save(self, module: torch.nn.Module, path: str, incremental: bool=False) -> None:
-        # undo 需要确认增量保存路径是否为用户指定路径
         check_path(path)
         if not isinstance(module, torch.nn.Module):
             raise ValueError(f"param `module` must an instance of torch.nn.Module, but got:{type(module)}")

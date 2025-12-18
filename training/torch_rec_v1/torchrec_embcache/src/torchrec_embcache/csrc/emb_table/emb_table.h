@@ -363,12 +363,6 @@ public:
         }
     }
 
-    void RemodeAllEmbedding() override
-    {
-        fastHashMapPtr_->RemoveAll();
-        memPoolPtr_->RecycleAll();
-    }
-
     void ForEachKey(
         const std::function<void(const int64_t, const float*)>& callback,
         const std::unordered_set<int64_t>* incrementalKeys = nullptr) override

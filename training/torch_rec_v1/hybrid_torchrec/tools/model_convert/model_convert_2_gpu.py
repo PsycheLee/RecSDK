@@ -142,8 +142,6 @@ class ModelConverter:
             model (torch.nn.Module): DistributedModelParallel或者ShardedEmbeddingBagCollection
             path (str): NPU sparse Embedding保存路径. 相对路径和绝对路径均可
             optimizer_type (Union[Adam, Adagrad, SGD]): 稀疏表使用的优化器类型 class
-            base_version (int): 基础版本号，默认为1
-            belta_version (Optional[int]): 增量版本号，默认为None
         """
         self.modules.clear()
         self._find_all_sharded_module_instance(model)

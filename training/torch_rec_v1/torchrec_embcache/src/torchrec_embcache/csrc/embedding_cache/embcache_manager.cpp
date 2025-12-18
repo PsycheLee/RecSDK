@@ -868,7 +868,7 @@ bool EmbcacheManager::NeedEvictEmbeddingTable()
         // 开启淘汰
         if (!embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
             continue;
-        }4
+        }
         if (!featureFilters_[i]) {
             continue;
         }
