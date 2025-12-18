@@ -64,8 +64,8 @@ def jagged_data_gen(
         min_seq_len += num_context
     if num_target is not None:
         min_seq_len += num_target
-    seq_lens = torch.randint(min_seq_len, max_seq_len + 1, (batch_size,), dtype=torch.int64)
-    seq_offset = torch.concat((torch.zeros((1,), dtype=torch.int64), torch.cumsum(seq_lens, axis=0))).numpy()
+    seq_lens = torch.randint(min_seq_len, max_seq_len + 1, (batch_size,), dtype=torch.int32)
+    seq_offset = torch.concat((torch.zeros((1,), dtype=torch.int32), torch.cumsum(seq_lens, axis=0))).numpy()
 
     total_seqs = torch.sum(seq_lens)
 
@@ -130,7 +130,7 @@ class TestHstuJaggedDemo:
 
     @staticmethod
     def compare_jagged_bias(bias_grad, bias_grad_golden, seq_offset, loss):
-        seq_lens = torch.zeros(bias_grad.shape[0], dtype=torch.int64)
+        seq_lens = torch.zeros(bias_grad.shape[0], dtype=torch.int32)
         for i in range(seq_lens.shape[0]):
             seq_lens[i] = seq_offset[i + 1] - seq_offset[i]
 
@@ -241,7 +241,7 @@ class TestHstuJaggedDemo:
         head_dim = grad.shape[2]
         batch_size = bias.shape[0]
 
-        seq_lens = np.zeros((batch_size,)).astype(np.int64)
+        seq_lens = np.zeros((batch_size,)).astype(np.int32)
         for batch_id in range(batch_size):
             seq_lens[batch_id] = seq_offset[batch_id + 1] - seq_offset[batch_id]
 
