@@ -34,6 +34,10 @@ at::Tensor hstu_deltaq_forward_impl_npu(const at::Tensor& q,
     auto acSeqOffsetK = seqOffsetK;
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
     TORCH_CHECK(acSeqOffsetK.size(0) >= CONST_2, "acSeqOffsetK params error should have at least two element.");
+    TORCH_CHECK(acSeqOffset.scalar_type() == torch::kInt32,
+                "seqOffset should be int32, but got : ", acSeqOffset.scalar_type());
+    TORCH_CHECK(acSeqOffsetK.scalar_type() == torch::kInt32,
+                "seqOffset should be int32, but got : ", acSeqOffsetK.scalar_type());
 
     auto denseQ = q.contiguous();
     auto denseK = k.contiguous();

@@ -170,11 +170,11 @@ class TestHstuJaggedDemo:
         q_npu = q.to("npu")
         k_npu = k.to("npu")
         v_npu = v.to("npu")
-        seq_offset = torch.LongTensor(seq_offset).to("npu")
+        seq_offset = torch.Tensor(seq_offset).to("npu").to(torch.int32)
         if (num_context is not None):
-            num_context = torch.LongTensor([num_context for _ in range(batch_size)]).to("npu")
+            num_context = torch.Tensor([num_context for _ in range(batch_size)]).to("npu").to(torch.int32)
         if (num_target is not None):
-            num_target = torch.LongTensor([num_target for _ in range(batch_size)]).to("npu")
+            num_target = torch.Tensor([num_target for _ in range(batch_size)]).to("npu").to(torch.int32)
         bias_npu = bias.to("npu")
 
         mask_npu = None
