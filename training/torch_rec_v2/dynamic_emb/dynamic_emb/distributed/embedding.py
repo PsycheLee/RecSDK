@@ -21,6 +21,7 @@ from typing import Dict, List, Optional, Any
 from itertools import accumulate
 
 import torch
+from torch.autograd.profiler import record_function
 from torchrec.distributed.embedding import (
     EmbeddingCollectionContext,
     EmbeddingCollectionSharder,
