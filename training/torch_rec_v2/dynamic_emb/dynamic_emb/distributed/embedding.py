@@ -18,6 +18,7 @@
 # ==============================================================================
 
 from typing import Dict, List, Optional
+from itertools import accumulate
 
 import torch
 from torchrec.distributed.embedding import (
@@ -34,6 +35,7 @@ from torchrec.distributed.embedding_sharding import (
 from torchrec.distributed.embedding_types import (
     KJTList,
     ShardingType,
+    EmbeddingComputeKernel,
 )
 from torchrec.distributed.types import (
     Awaitable,
@@ -48,10 +50,7 @@ from torchrec.distributed.sharding.sequence_sharding import SequenceShardingCont
 from dynamic_emb.distributed.dynamicemb_config import DynamicEmbScoreStrategy
 from dynamic_emb.distributed.sharding.rw_sequence_sharding import RwSequenceDynamicEmbeddingSharding
 from dynamic_emb.distributed.planner.planners import DynamicEmbParameterSharding
-from dynamic_emb_extensions import (
-    dedup_input_indices,
-    UniqueOp,
-)
+from dynamic_emb_extensions import dedup_input_indices_op
 
 
 class DynamicEmbeddingCollectionSharder(EmbeddingCollectionSharder):
@@ -208,7 +207,6 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
             reserve_keys = torch.tensor(2, dtype=torch.int64, device=self._device)
             reserve_vals = torch.tensor(2, dtype=torch.uint64, device=self._device)
             counter = torch.tensor(1, dtype=torch.uint64, device=self._device)
-            self._unique_op = UniqueOp(reserve_keys, reserve_vals, counter, 2)
 
         for i, sharding in enumerate(self._sharding_type_to_sharding.values()):
             nonfuse_table_feature_offsets: List[int] = []
@@ -292,22 +290,18 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
 
                 new_offsets = torch.empty_like(offsets, device=self._device)
                 new_lengths = torch.empty_like(lengths, device=self._device)
-                dedup_input_indices(
+                dedup_input_indices_op(
                     indices_input,
                     offsets,
-                    h_table_offset,
                     d_table_offset,
                     table_num,
                     local_batchsize,
                     reverse_idx,
-                    h_unique_nums,
                     d_unique_nums,
-                    h_unique_offsets,
                     d_unique_offsets,
                     unique_idx_list,
                     new_offsets,
                     new_lengths,
-                    self._unique_op,
                 )
                 unique_num = h_unique_offsets[-1].item()
                 unique_idx = torch.empty(

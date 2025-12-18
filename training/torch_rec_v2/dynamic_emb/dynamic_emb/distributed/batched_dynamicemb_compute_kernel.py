@@ -49,11 +49,11 @@ from dynamic_emb.distributed.dynamicemb_config import (
 from dynamic_emb.distributed.batched_dynamicemb_table import (
     BatchedDynamicEmbeddingTablesV2
 )
-from dynamic_emb.distributed.optimizers import (
+from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     convert_optimizer_type,
     string_to_opt_type,
 )
-from dynamic_emb import OptimizerType
+from dynamic_emb_extensions import OptimizerType
 
 
 def get_state_dict(
@@ -194,7 +194,8 @@ def _clean_grouped_fused_params(fused_params: Dict[str, Any]):
         "dist_type",
         "dynamicemb_options",
     }:
-        fused_params.pop(f)
+        if f in fused_params:
+            fused_params.pop(f)
 
     if "output_dtype" in fused_params:
         # Convert SparseType in fbgemm_gpu to torch.dtype

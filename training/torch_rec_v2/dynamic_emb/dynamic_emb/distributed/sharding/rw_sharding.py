@@ -41,7 +41,7 @@ from torchrec.distributed.embedding_types import (
 )
 from torchrec.distributed.types import QuantizedCommCodecs, ShardingEnv
 
-from dynamic_emb import block_bucketize_sparse_features
+from dynamic_emb_extensions import block_bucketize_sparse_features
 from dynamic_emb.distributed.batched_dynamicemb_compute_kernel import (
     BatchedDynamicEmbedding,
 )
@@ -55,23 +55,6 @@ def _fx_wrap_tensor_to_device_dtype(
     t: torch.Tensor, tensor_device_dtype: torch.Tensor
 ) -> torch.Tensor:
     return t.to(device=tensor_device_dtype.device, dtype=tensor_device_dtype.dtype)
-
-
-@torch.fx.wrap
-def _fx_wrap_batch_size_per_feature(kjt: KeyedJaggedTensor) -> Optional[torch.Tensor]:
-    return (
-        torch.tensor(
-            kjt.stride_per_key(), device=kjt.device(), dtype=kjt.lengths().dtype
-        )
-        if kjt.variable_stride_per_key()
-        else None
-    )
-
-
-@torch.fx.wrap
-def _fx_wrap_max_B(kjt: KeyedJaggedTensor) -> int:
-    return max(kjt.stride_per_key()) if kjt.variable_stride_per_key() else -1
-
 
 @torch.fx.wrap
 def _fx_wrap_stride(kjt: KeyedJaggedTensor) -> Optional[int]:
@@ -161,15 +144,12 @@ def bucketize_kjt_before_all2all(
     ) = block_bucketize_sparse_features(
         kjt.lengths().view(-1),
         kjt.values(),
-        bucketize_pos=bucketize_pos,
+        bucketizePos=bucketize_pos,
         sequence=output_permute,
-        block_sizes=_fx_wrap_tensor_to_device_dtype(block_sizes, kjt.values()),
-        my_size=num_buckets,
+        distTypePerFeature=dist_type_t,
+        blockSizes=_fx_wrap_tensor_to_device_dtype(block_sizes, kjt.values()),
+        mySize=num_buckets,
         weights=kjt.weights_or_none(),
-        batch_size_per_feature=_fx_wrap_batch_size_per_feature(kjt),
-        max_B=_fx_wrap_max_B(kjt),
-        block_bucketize_pos=block_bucketize_row_pos,  # each tensor should have the same dtype as kjt.lengths()
-        dist_type_per_feature=dist_type_t,
     )
 
     return (
