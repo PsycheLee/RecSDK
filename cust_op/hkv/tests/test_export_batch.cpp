@@ -19,7 +19,6 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
-#include <chrono>
 
 #include "acl/acl.h"
 #include "hkv_hashtable.h"
@@ -28,7 +27,6 @@
 using namespace std;
 using namespace npu::hkv;
 using namespace test_util;
-using namespace chrono;
 
 // 通用测试配置结构体
 struct ExportTestConfig {
@@ -56,12 +54,8 @@ inline double calculate_duration_ms(high_resolution_clock::time_point start,
 
 template <typename K, typename V, typename S, size_t DIM>
 void run_export_test(const ExportTestConfig& config) {
-  auto start1 = get_current_time();
   // 1. 初始化环境
   init_env();
-  auto end1 = get_current_time();
-  cout << "区间1执行时间: " 
-       << calculate_duration_ms(start1, end1) << " ms" << endl;
 
   // 2. 检查HBM内存
   size_t total_mem = 0;

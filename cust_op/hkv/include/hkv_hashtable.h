@@ -1851,17 +1851,8 @@ class HashTable : public HashTableBase<K, V, S> {
                          value_type* values,            // (n, DIM)
                          score_type* scores = nullptr,  // (n)
                          aclrtStream stream = 0) const {
-    size_t* d_counter = nullptr;
-    NPU_CHECK(aclrtMalloc((void**)&d_counter, sizeof(size_t),
-                          ACL_MEM_MALLOC_HUGE_FIRST));
-    
-    // 使用智能指针+自定义删除器管理d_counter，确保异常时正确释放内存
-    auto counter_deleter = [](size_t* ptr) {
-      if (ptr != nullptr) {
-        aclrtFree(ptr);
-      }
-    };
-    std::unique_ptr<size_t, decltype(counter_deleter)> counter_ptr(d_counter, counter_deleter);
+    auto dev_ws{dev_mem_pool_->get_workspace<1>(sizeof(size_type), stream)};
+    auto d_counter{dev_ws.get<size_type*>(0)};
 
     NPU_CHECK(aclrtMemset(d_counter, sizeof(size_type), 0, sizeof(size_type)));
     export_batch(n, offset, d_counter, keys, values, scores, stream);
@@ -1872,10 +1863,6 @@ class HashTable : public HashTableBase<K, V, S> {
     size_type counter = 0;
     NPU_CHECK(aclrtMemcpy(&counter, sizeof(size_type), d_counter,
                           sizeof(size_type), ACL_MEMCPY_DEVICE_TO_HOST));
-
-    // // 释放分配的设备内存，避免内存泄漏
-    // NPU_CHECK(aclrtFree(d_counter));
-
     return counter;
   }
 
