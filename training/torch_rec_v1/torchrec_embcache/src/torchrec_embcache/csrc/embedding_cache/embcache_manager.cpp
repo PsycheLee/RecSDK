@@ -1062,7 +1062,7 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
         ReadKeysData(fileSystemPtr, keyCountVec, keyAttrFile, keysDataFile);
         // if not incremental load, need clear feature count map first
         if (!incremental) {
-            featureFilters_[tableIndex]->GetFeatureCountMap().clear();
+            featureFilters_[tableIndex]->ClearFeatureCountMap();
         }
         featureFilters_[tableIndex]->LoadFeatureRecords(saveKeys, keyCountVec);
         LOG_INFO("The loadCountDataTC(ms):{}.", loadCountDataTC.ElapsedMS());
@@ -1088,7 +1088,7 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
 
         // if not incremental load, need clear feature timestamp map first
         if (!incremental) {
-            featureFilters_[tableIndex]->GetFeatureTimestampMap().clear();
+            featureFilters_[tableIndex]->ClearFeatureTimestampMap();
         }
 
         // data load
