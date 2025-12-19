@@ -1,5 +1,5 @@
 diff --git a/fuxictr/pytorch/models/rank_model.py b/fuxictr/pytorch/models/rank_model.py
-index 1ce33aa..713f14a 100644
+index 1ce33aa..38fc52b 100644
 --- a/fuxictr/pytorch/models/rank_model.py
 +++ b/fuxictr/pytorch/models/rank_model.py
 @@ -27,6 +27,10 @@ from fuxictr.pytorch.torch_utils import get_device, get_optimizer, get_loss, get
@@ -24,7 +24,7 @@ index 1ce33aa..713f14a 100644
                  data_generator = tqdm(data_generator, disable=False, file=sys.stdout)
 -            for batch_data in data_generator:
 +
-+            device_name = self.device.split(":")[0]
++            device_name = str(self.device).split(":")[0]
 +            # 精度数据落盘
 +            for idx, batch_data in enumerate(data_generator):
                  return_dict = self.forward(batch_data)
@@ -143,7 +143,7 @@ index 1ce33aa..713f14a 100644
              return y_pred
  
 diff --git a/fuxictr/pytorch/torch_utils.py b/fuxictr/pytorch/torch_utils.py
-index 4b220ce..4460595 100644
+index 4b220ce..8db881b 100644
 --- a/fuxictr/pytorch/torch_utils.py
 +++ b/fuxictr/pytorch/torch_utils.py
 @@ -25,6 +25,10 @@ import random
@@ -157,20 +157,22 @@ index 4b220ce..4460595 100644
  
  def seed_everything(seed=1029):
      random.seed(seed)
-@@ -35,8 +39,11 @@ def seed_everything(seed=1029):
+@@ -35,10 +39,12 @@ def seed_everything(seed=1029):
      torch.backends.cudnn.deterministic = True
  
  def get_device(gpu=-1):
 -    if gpu >= 0 and torch.cuda.is_available():
 -        device = torch.device("cuda:" + str(gpu))
-+    if gpu >= 0:
-+        if NPU_ENABLE:
-+            device = torch.device("npu")
-+        else:
-+            device = torch.device("cuda:{}".format(gpu))
++    if CPU_ENABLE:
++        device = torch.device("cpu")
++    elif NPU_ENABLE:
++        device = torch.device("npu")
      else:
-         device = torch.device("cpu")   
+-        device = torch.device("cpu")   
++        device = torch.device("cuda:{}".format(gpu))
      return device
+ 
+ def get_optimizer(optimizer, params, lr):
 diff --git a/model_zoo/AutoInt/run_expid.py b/model_zoo/AutoInt/run_expid.py
 index 19adc38..0121133 100644
 --- a/model_zoo/AutoInt/run_expid.py
