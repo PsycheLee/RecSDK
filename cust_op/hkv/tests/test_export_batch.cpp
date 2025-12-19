@@ -148,6 +148,7 @@ void run_export_test(const ExportTestConfig& config) {
     export_count = table.export_batch(
         scan_len, config.offset, device_export_keys, device_export_values,
         config.use_scores ? device_export_scores : nullptr, stream);
+    ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
   } else {
     // 测试普通版本
     size_t* device_export_count = nullptr;
@@ -170,8 +171,6 @@ void run_export_test(const ExportTestConfig& config) {
 
     ASSERT_EQ(aclrtFree(device_export_count), ACL_ERROR_NONE);
   }
-
-  ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
 
   // 7. 验证结果
   if (config.test_empty_table) {
