@@ -267,7 +267,7 @@ class TestModel:
             )
 
             # sparse-加载
-            if  embedding_config[0].incremental:
+            if  embedding_config[0].is_incremental:
                 saver.load(ddp_model, f"save_dir/sparse/base_{SAVE_BASE_TIMES}")
                 for delta_time in range(SAVE_DELTA_TIMES):
                     saver.load(ddp_model, f"save_dir/sparse/base_{SAVE_BASE_TIMES}_delta_{delta_time+1}")
