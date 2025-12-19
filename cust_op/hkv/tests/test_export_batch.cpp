@@ -19,6 +19,7 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
+#include <chrono>
 
 #include "acl/acl.h"
 #include "hkv_hashtable.h"
@@ -27,6 +28,7 @@
 using namespace std;
 using namespace npu::hkv;
 using namespace test_util;
+using namespace chrono;
 
 // 通用测试配置结构体
 struct ExportTestConfig {
