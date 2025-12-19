@@ -18,6 +18,7 @@ See the License for the specific language governing permissions and
 
 #include "register/op_def_registry.h"
 #include "tiling_policy_factory.h"
+#include "tiling_key_add_custom.h"
 
 using namespace HstuDenseForward;
 
@@ -50,6 +51,9 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     auto tilingPolicy = TilingPolicyFactory::CreatePolicy(layout);
     OPS_CHECK_PTR_NULL(tilingPolicy, return ge::GRAPH_FAILED);
+
+    const uint64_t tilingKey = GET_TPL_TILING_KEY(D_T_X, D_T_Y, D_T_Z, TILE_NUM, IS_SPLIT);
+    context->SetTilingKey(tilingKey);
 
     return tilingPolicy->TilingProcess(context);
 }
