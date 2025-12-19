@@ -38,7 +38,7 @@ index 4b636fd..af5d74c 100644
              raise RuntimeError(f"No parquet files exist in {self._input_path}.")
  
 diff --git a/tzrec/main.py b/tzrec/main.py
-index 355fac0..579ce9b 100644
+index 355fac0..c2a02f8 100644
 --- a/tzrec/main.py
 +++ b/tzrec/main.py
 @@ -12,14 +12,18 @@
@@ -84,7 +84,7 @@ index 355fac0..579ce9b 100644
          device: torch.device = torch.device(f"cuda:{rank}")
          backend = "nccl"
          torch.cuda.set_device(device)
-+    elif NPU_ENABLE and torch_npu.npu.is_available() and not CPU_ENABLE:
++    elif NPU_ENABLE and not CPU_ENABLE and torch_npu.npu.is_available():
 +        device: torch.device = torch.device(f"npu")
 +        backend = "hccl"
 +        torch_npu.npu.set_device(device)
