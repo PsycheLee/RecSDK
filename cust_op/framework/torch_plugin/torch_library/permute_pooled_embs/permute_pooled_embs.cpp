@@ -25,37 +25,41 @@ void validate_permute_pooled_embs_inputs(
     const at::Tensor& offset_dim_list,
     const at::Tensor& permute_list,
     const at::Tensor& inv_offset_dim_list,
-    const at::Tensor& inv_permute_list) {
+    const at::Tensor& inv_permute_list)
+{
+    // ============= 维度检查 =============
+    TORCH_CHECK(pooled_embs.dim() >= 2, "pooled_embs must be at least 2-D");
+    TORCH_CHECK(offset_dim_list.scalar_type() == at::ScalarType::Long, "offset_dim_list must be int64");
+    TORCH_CHECK(permute_list.scalar_type() == at::ScalarType::Long, "permute_list must be int64");
+    TORCH_CHECK(inv_offset_dim_list.scalar_type() == at::ScalarType::Long, "inv_offset_dim_list must be int64");
+    TORCH_CHECK(inv_permute_list.scalar_type() == at::ScalarType::Long, "inv_permute_list must be int64");
 
-  // ============= 维度检查 =============
-  TORCH_CHECK(pooled_embs.dim() >= 2, "pooled_embs must be at least 2-D");
-  TORCH_CHECK(offset_dim_list.scalar_type() == at::ScalarType::Long, "offset_dim_list must be int64");
-  TORCH_CHECK(permute_list.scalar_type() == at::ScalarType::Long, "permute_list must be int64");
-  TORCH_CHECK(inv_offset_dim_list.scalar_type() == at::ScalarType::Long, "inv_offset_dim_list must be int64");
-  TORCH_CHECK(inv_permute_list.scalar_type() == at::ScalarType::Long, "inv_permute_list must be int64");
+    const auto T = permute_list.numel();
+    TORCH_CHECK(offset_dim_list.numel() == T + 1, "offset_dim_list must have T+1 elements");
+    TORCH_CHECK(inv_offset_dim_list.numel() == T + 1, "inv_offset_dim_list must have T+1 elements");
+    TORCH_CHECK(inv_permute_list.numel() == T, "inv_permute_list must have T elements");
 
-  const auto T = permute_list.numel();
-  TORCH_CHECK(offset_dim_list.numel() == T + 1, "offset_dim_list must have T+1 elements");
-  TORCH_CHECK(inv_offset_dim_list.numel() == T + 1, "inv_offset_dim_list must have T+1 elements");
-  TORCH_CHECK(inv_permute_list.numel() == T, "inv_permute_list must have T elements");
+    // ============= 类型检查 =============
+    TORCH_CHECK(pooled_embs.scalar_type() == at::ScalarType::Float ||
+                pooled_embs.scalar_type() == at::ScalarType::Half ||
+                pooled_embs.scalar_type() == at::ScalarType::BFloat16,
+                "pooled_embs must be float32, float16, or bfloat16");
 
-  // ============= 类型检查 =============
-  TORCH_CHECK(pooled_embs.scalar_type() == at::ScalarType::Float ||
-              pooled_embs.scalar_type() == at::ScalarType::Half ||
-              pooled_embs.scalar_type() == at::ScalarType::BFloat16,
-              "pooled_embs must be float32, float16, or bfloat16");
+    // ============= 空值检查 =============
+    check_tensor_non_empty(pooled_embs, "pooled_embs");
+    check_tensor_non_empty(offset_dim_list, "offset_dim_list");
+    check_tensor_non_empty(permute_list, "permute_list");
+    check_tensor_non_empty(inv_offset_dim_list, "inv_offset_dim_list");
+    check_tensor_non_empty(inv_permute_list, "inv_permute_list");
 
-  // ============= 空值检查 =============
-  check_tensor_non_empty(pooled_embs, "pooled_embs");
-  check_tensor_non_empty(offset_dim_list, "offset_dim_list");
-  check_tensor_non_empty(permute_list, "permute_list");
-  check_tensor_non_empty(inv_offset_dim_list, "inv_offset_dim_list");
-  check_tensor_non_empty(inv_permute_list, "inv_permute_list");
-
-  // ============= NPU设备检查 =============
-  std::vector<Tensor> tensors = {pooled_embs, offset_dim_list, permute_list, inv_offset_dim_list, inv_permute_list};
-  std::vector<std::string> names = {"pooled_embs", "offset_dim_list", "permute_list", "inv_offset_dim_list", "inv_permute_list"};
-  check_tensor_npu_device(tensors, names);
+    // ============= NPU设备检查 =============
+    std::vector<Tensor> tensors = {pooled_embs, offset_dim_list, permute_list, inv_offset_dim_list, inv_permute_list};
+    std::vector<std::string> names = {"pooled_embs",
+                                      "offset_dim_list",
+                                      "permute_list",
+                                      "inv_offset_dim_list",
+                                      "inv_permute_list"};
+    check_tensor_npu_device(tensors, names);
 }
 
 at::Tensor permute_pooled_embs_impl_npu(
@@ -63,9 +67,14 @@ at::Tensor permute_pooled_embs_impl_npu(
     const at::Tensor& offset_dim_list,
     const at::Tensor& permute_list,
     const at::Tensor& inv_offset_dim_list,
-    const at::Tensor& inv_permute_list) {
+    const at::Tensor& inv_permute_list)
+{
     try {
-        validate_permute_pooled_embs_inputs(pooled_embs, offset_dim_list, permute_list, inv_offset_dim_list, inv_permute_list);
+        validate_permute_pooled_embs_inputs(pooled_embs,
+                                            offset_dim_list,
+                                            permute_list,
+                                            inv_offset_dim_list,
+                                            inv_permute_list);
     } catch (const std::exception& e) {
         TORCH_CHECK(false, e.what());
     }
@@ -96,17 +105,17 @@ at::Tensor permute_pooled_embs_impl_npu(
 }
 
 TORCH_LIBRARY_FRAGMENT(mxrec, m) {
-  m.def("permute_pooled_embs(Tensor pooled_embs, "
-        "                    Tensor offset_dim_list, "
-        "                    Tensor permute_list, "
-        "                    Tensor inv_offset_dim_list, "
-        "                    Tensor inv_permute_list) -> Tensor");
+    m.def("permute_pooled_embs(Tensor pooled_embs, "
+          "                    Tensor offset_dim_list, "
+          "                    Tensor permute_list, "
+          "                    Tensor inv_offset_dim_list, "
+          "                    Tensor inv_permute_list) -> Tensor");
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m) {
-  m.impl("permute_pooled_embs", &permute_pooled_embs_impl_npu);
+    m.impl("permute_pooled_embs", &permute_pooled_embs_impl_npu);
 }
 
 TORCH_LIBRARY_IMPL(fbgemm, PrivateUse1, m) {
-  m.impl("permute_pooled_embs", &permute_pooled_embs_impl_npu);
+    m.impl("permute_pooled_embs", &permute_pooled_embs_impl_npu);
 }

@@ -14,21 +14,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-from math import e
-from typing import Any
-from numpy import dtype, int64
 import itertools
 import random
 import sysconfig
+from math import e
+from typing import Any
+
+import numpy as np
+from numpy import dtype, int64
 import pytest
 import torch
 import torch_npu
 import fbgemm_gpu
-import numpy as np
+
 
 
 DEVICE = "npu:0"
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
+
 
 def set_seed(seed):
     random.seed(seed)
@@ -39,6 +42,7 @@ def set_seed(seed):
     torch.backends.cudnn.benchmark = False      # 关闭CuDNN自动优化
 
 set_seed(10000)
+
 
 def get_result(tensors: dict, device: str = 'cpu', is_mxrec: bool = False):
     tensors = {k: torch.from_numpy(v) if isinstance(v, np.ndarray) else v for k, v in tensors.items()}
@@ -60,6 +64,7 @@ def get_result(tensors: dict, device: str = 'cpu', is_mxrec: bool = False):
 T = np.random.randint(2, 20, 6)
 B = [32, 128, 1024, 2048, 10240, 102400]
 SHAPE_LIST = list(itertools.product(T, B))
+
 
 @pytest.mark.parametrize("types", [torch.float32, torch.float16, torch.bfloat16])
 @pytest.mark.parametrize("shapes", SHAPE_LIST)
@@ -108,6 +113,7 @@ def test_permute_pooled_embs_aligned(types, shapes, is_mxrec):
 T = np.random.randint(2, 50, 6)
 B = [32, 128, 1024, 2048, 10240, 102400]
 SHAPE_LIST = list(itertools.product(T, B))
+
 
 @pytest.mark.parametrize("types", [torch.float32, torch.float16, torch.bfloat16])
 @pytest.mark.parametrize("shapes", SHAPE_LIST)
