@@ -69,15 +69,11 @@ at::Tensor permute_pooled_embs_impl_npu(
     const at::Tensor& inv_offset_dim_list,
     const at::Tensor& inv_permute_list)
 {
-    try {
-        validate_permute_pooled_embs_inputs(pooled_embs,
-                                            offset_dim_list,
-                                            permute_list,
-                                            inv_offset_dim_list,
-                                            inv_permute_list);
-    } catch (const std::exception& e) {
-        TORCH_CHECK(false, e.what());
-    }
+    validate_permute_pooled_embs_inputs(pooled_embs,
+                                        offset_dim_list,
+                                        permute_list,
+                                        inv_offset_dim_list,
+                                        inv_permute_list);
 
     auto pooled_embs_conti = pooled_embs.contiguous();
     auto offset_dim_list_conti = offset_dim_list.contiguous();
