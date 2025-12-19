@@ -160,6 +160,7 @@ class EmbCacheEmbeddingConfig(EmbeddingConfig):
     admit_and_evict_config: Optional[AdmitAndEvictConfig] = field(
         default_factory=lambda: AdmitAndEvictConfig()
     )
+    is_incremental: bool = False
 
 
     def __post_init__(self):
