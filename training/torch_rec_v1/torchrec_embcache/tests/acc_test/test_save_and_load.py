@@ -322,4 +322,5 @@ if __name__ == "__main__":
         sharding_type="row_wise",
         lookup_len=128,
         device="npu",
+        incremental=False
     ))
