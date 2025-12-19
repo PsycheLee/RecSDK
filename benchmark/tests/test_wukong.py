@@ -51,7 +51,7 @@ def extend_seed_all(seed=2025):
     os.environ['HCCL_DETERMINISTIC'] = 'True'
     os.environ['CLOSE_MATMUL_K_SHIFT'] = "1"
     os.environ['PYTHONHASHSEED'] = str(seed)
-    if NPU_ENABLE:
+    if NPU_ENABLE and not CPU_ENABLE:
         torch_npu.npu.manual_seed_all(seed)
         torch_npu.npu.manual_seed(seed)
     torch.manual_seed(seed)
