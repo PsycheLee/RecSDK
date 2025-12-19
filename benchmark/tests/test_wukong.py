@@ -39,7 +39,7 @@ elif NPU_ENABLE:
 else:
     device = torch.device("cuda:0")
 
-print(f"Running on {device}")
+print(f"Running on {device_name}")
 
 # mock input data
 BATCH_SIZE = 1024
@@ -109,8 +109,8 @@ else:
 
 
 output = model(sparse_inputs, dense_inputs)
-os.makedirs(f"../save_results/{model_name}", exist_ok=True)
-torch.save(output, f"../save_results/{model_name}/predictions_{model_name}_{inductor_flag}_{0}.pt")
+os.makedirs(f"../save_results_{device}/{model_name}", exist_ok=True)
+torch.save(output, f"../save_results_{device}/{model_name}/predictions_{model_name}_{inductor_flag}_{0}.pt")
 
 if not CPU_ENABLE:
     steps = int(os.environ.get("MODEL_EPOCH", 10))
@@ -155,8 +155,8 @@ if not CPU_ENABLE:
     run_mode = "NPU" if NPU_ENABLE else "GPU"
     print_prefix = "performance: " + run_mode + "_" + model_name
     eval_str = print_prefix + "_" + str(e2e_result)
-    os.makedirs(f"../save_results/", exist_ok=True)
-    with open("../save_results/performance_result.txt", "a", encoding="utf-8") as f:
+    os.makedirs(f"../save_results_{device}/", exist_ok=True)
+    with open(f"../save_results_{device}/performance_result.txt", "a", encoding="utf-8") as f:
         f.write(eval_str + "\n")
 
     if (os.environ.get("MODEL_PROFILING_FLAG", "false").upper() == "TRUE"):
