@@ -205,7 +205,8 @@ private:
                               int32_t tableIndex, const std::string& filePrefix);
     void LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSystem>& fileSystemPtr,
                                       int32_t tableIndex, const std::string& filePrefix,
-                                      const std::vector<int64_t>& saveKeys);
+                                      const std::vector<int64_t>& saveKeys,
+                                      bool incremental);
     std::vector<int64_t> GetNewOffsetPerKey(const std::vector<int64_t>& offsetPerKey,
                                             const std::vector<int32_t> curTableIndices) const;
 
