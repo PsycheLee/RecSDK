@@ -29,7 +29,7 @@ move_whl_file_2_pkg_dir() {
 
 move_whl_file_2_pkg_dir
 
-chmod 550 "${whl_dir}"
+chmod 750 "${whl_dir}"
 chmod 550 "${whl_dir}/dynamic_emb"*.whl
 
 echo "Wheel file moved"
