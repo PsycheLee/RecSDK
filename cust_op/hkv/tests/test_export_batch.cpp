@@ -19,15 +19,14 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
+
 #include "acl/acl.h"
 #include "hkv_hashtable.h"
 #include "test_util.h"
-#include <chrono> // 添加chrono头文件
 
 using namespace std;
 using namespace npu::hkv;
 using namespace test_util;
-using namespace chrono; // 使用chrono命名空间
 
 // 通用测试配置结构体
 struct ExportTestConfig {
@@ -38,17 +37,6 @@ struct ExportTestConfig {
   bool use_scores;        // 是否使用分数
 };
 
-// 辅助函数：获取当前时间点
-inline high_resolution_clock::time_point get_current_time() {
-  return high_resolution_clock::now();
-}
-
-// 辅助函数：计算两个时间点之间的毫秒数
-inline double calculate_duration_ms(high_resolution_clock::time_point start, 
-                                   high_resolution_clock::time_point end) {
-  return duration_cast<microseconds>(end - start).count() / 1000.0;
-}
-
 // 通用测试模板函数 - DIM作为模板参数
 // 使用模板参数DIM可以正确调用create_continuous_keys函数
 // 这样可以避免使用变量传递DIM的问题
@@ -57,9 +45,6 @@ template <typename K, typename V, typename S, size_t DIM>
 void run_export_test(const ExportTestConfig& config) {
   // 1. 初始化环境
   init_env();
-
-  // 区间1：44-70行 - 检查HBM内存、配置哈希表、初始化哈希表并插入数据
-  auto start1 = get_current_time();
 
   // 2. 检查HBM内存
   size_t total_mem = 0;
@@ -123,13 +108,6 @@ void run_export_test(const ExportTestConfig& config) {
     ASSERT_EQ(aclrtDestroyStream(stream), ACL_ERROR_NONE);
   }
 
-  auto end1 = get_current_time();
-  cout << "区间1 (检查HBM内存、配置哈希表、初始化并插入数据) 执行时间: " 
-       << calculate_duration_ms(start1, end1) << " ms" << endl;
-
-  // 区间2：75-108行 - 准备导出缓冲区
-  auto start2 = get_current_time();
-
   // 5. 准备导出缓冲区
   const size_t scan_len = table.capacity();
   K* device_export_keys = nullptr;
@@ -161,13 +139,6 @@ void run_export_test(const ExportTestConfig& config) {
   ASSERT_EQ(aclrtMemset(device_export_values, scan_len * DIM * sizeof(V), 0,
                         scan_len * DIM * sizeof(V)),
             ACL_ERROR_NONE);
-
-  auto end2 = get_current_time();
-  cout << "区间2 (准备导出缓冲区) 执行时间: " 
-       << calculate_duration_ms(start2, end2) << " ms" << endl;
-
-  // 区间3：111-173行 - 执行导出操作
-  auto start3 = get_current_time();
 
   // 6. 执行导出操作
   size_t export_count = 0;
@@ -201,13 +172,6 @@ void run_export_test(const ExportTestConfig& config) {
   }
 
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
-
-  auto end3 = get_current_time();
-  cout << "区间3 (执行导出操作) 执行时间: " 
-       << calculate_duration_ms(start3, end3) << " ms" << endl;
-
-  // 区间4：176-245行 - 验证结果、清理资源
-  auto start4 = get_current_time();
 
   // 7. 验证结果
   if (config.test_empty_table) {
@@ -279,10 +243,6 @@ void run_export_test(const ExportTestConfig& config) {
     ASSERT_EQ(aclrtFree(device_export_scores), ACL_ERROR_NONE);
   }
   ASSERT_EQ(aclrtDestroyStream(stream), ACL_ERROR_NONE);
-
-  auto end4 = get_current_time();
-  cout << "区间4 (验证结果、清理资源) 执行时间: " 
-       << calculate_duration_ms(start4, end4) << " ms" << endl;
 }
 
 // 辅助宏：简化测试调用
