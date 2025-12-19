@@ -158,7 +158,7 @@ class TestModel:
 
     def test_loss(
         self,
-        embedding_config: List[EmbeddingBagConfig],
+        embedding_config: List[EmbCacheEmbeddingConfig],
         dataloader: DataLoader[Batch],
         sharding_type: str,
         training: bool,
