@@ -266,11 +266,115 @@ index b7f9ef0..3f79274 100644
  
  if __name__ == '__main__':
      pass
+diff --git a/tests/models/AutoInt_test.py b/tests/models/AutoInt_test.py
+index 92a3aff..f29e741 100644
+--- a/tests/models/AutoInt_test.py
++++ b/tests/models/AutoInt_test.py
+@@ -12,6 +12,7 @@ from ..utils import get_test_data, SAMPLE_SIZE, check_model, get_device
+ def test_AutoInt(att_layer_num, dnn_hidden_units, sparse_feature_num):
+     # if version.parse(torch.__version__) >= version.parse("1.1.0") and len(dnn_hidden_units)==0:#todo check version
+     #     return
++    extend_seed_all(2025)
+     model_name = "AutoInt"
+     sample_size = SAMPLE_SIZE
+     x, y, feature_columns = get_test_data(
+diff --git a/tests/models/DIEN_test.py b/tests/models/DIEN_test.py
+index ef5882b..601bc52 100644
+--- a/tests/models/DIEN_test.py
++++ b/tests/models/DIEN_test.py
+@@ -12,6 +12,7 @@ from ..utils import check_model, get_device
+     ["AIGRU", "AUGRU", "AGRU", "GRU"]
+ )
+ def test_InterestEvolving(gru_type):
++    extend_seed_all(2025)
+     interest_evolution = InterestEvolving(
+         input_size=3,
+         gru_type=gru_type,
+diff --git a/tests/models/FiBiNET_test.py b/tests/models/FiBiNET_test.py
+index 5f25bdf..c55c2c3 100644
+--- a/tests/models/FiBiNET_test.py
++++ b/tests/models/FiBiNET_test.py
+@@ -11,6 +11,7 @@ from ..utils import check_model, SAMPLE_SIZE, get_test_data, get_device
+      "interaction", "all"]
+ )
+ def test_FiBiNET(bilinear_type):
++    extend_seed_all(2025)
+     model_name = "FiBiNET"
+     sample_size = SAMPLE_SIZE
+     x, y, feature_columns = get_test_data(sample_size, sparse_feature_num=3, dense_feature_num=3)
+diff --git a/tests/models/IFM_test.py b/tests/models/IFM_test.py
+index 44dd9d8..af134c0 100644
+--- a/tests/models/IFM_test.py
++++ b/tests/models/IFM_test.py
+@@ -12,6 +12,7 @@ from ..utils import get_test_data, SAMPLE_SIZE, check_model, get_device
+      ]
+ )
+ def test_IFM(hidden_size, sparse_feature_num):
++    extend_seed_all(2025)
+     model_name = "IFM"
+     sample_size = SAMPLE_SIZE
+     x, y, feature_columns = get_test_data(
+diff --git a/tests/models/NFM_test.py b/tests/models/NFM_test.py
+index 3073ed8..10c89f0 100644
+--- a/tests/models/NFM_test.py
++++ b/tests/models/NFM_test.py
+@@ -10,6 +10,7 @@ from ..utils import check_model, get_test_data, SAMPLE_SIZE, get_device
+     [((8,), 2), ((8, 8,), 2), ((8,), 1)]
+ )
+ def test_NFM(hidden_size, sparse_feature_num):
++    extend_seed_all(2025)
+     model_name = "NFM"
+ 
+     sample_size = SAMPLE_SIZE
+diff --git a/tests/models/ONN_test.py b/tests/models/ONN_test.py
+index 11e4432..9d39040 100644
+--- a/tests/models/ONN_test.py
++++ b/tests/models/ONN_test.py
+@@ -9,6 +9,7 @@ from ..utils import check_model, get_test_data, SAMPLE_SIZE, get_device
+     [((8,), 2)]
+ )
+ def test_ONN(hidden_size, sparse_feature_num):
++    extend_seed_all(2025)
+     model_name = "ONN"
+ 
+     sample_size = SAMPLE_SIZE
+diff --git a/tests/models/PNN_test.py b/tests/models/PNN_test.py
+index 8afc9ef..7e18e4c 100644
+--- a/tests/models/PNN_test.py
++++ b/tests/models/PNN_test.py
+@@ -11,6 +11,7 @@ from ..utils import check_model, get_test_data, SAMPLE_SIZE, get_device
+      ]
+ )
+ def test_PNN(use_inner, use_outter, kernel_type, sparse_feature_num):
++    extend_seed_all(2025)
+     model_name = "PNN"
+     sample_size = SAMPLE_SIZE
+     x, y, feature_columns = get_test_data(sample_size, sparse_feature_num=sparse_feature_num,
+diff --git a/tests/models/multitask/ESMM_test.py b/tests/models/multitask/ESMM_test.py
+index a091f79..7521afa 100644
+--- a/tests/models/multitask/ESMM_test.py
++++ b/tests/models/multitask/ESMM_test.py
+@@ -13,6 +13,7 @@ from ...utils_mtl import get_mtl_test_data, SAMPLE_SIZE, check_mtl_model, get_de
+ )
+ def test_ESMM(num_experts, tower_dnn_hidden_units, task_types,
+               sparse_feature_num, dense_feature_num):
++    extend_seed_all(2025)
+     model_name = "ESMM"
+     sample_size = SAMPLE_SIZE
+     x, y_list, feature_columns = get_mtl_test_data(
 diff --git a/tests/models/multitask/SharedBottom_test.py b/tests/models/multitask/SharedBottom_test.py
-index f3341f6..df807bf 100644
+index f3341f6..dc4b1fd 100644
 --- a/tests/models/multitask/SharedBottom_test.py
 +++ b/tests/models/multitask/SharedBottom_test.py
-@@ -10,7 +10,6 @@ from ...utils_mtl import get_mtl_test_data, SAMPLE_SIZE, check_mtl_model, get_de
+@@ -3,6 +3,7 @@ import pytest
+ 
+ from deepctr_torch.models import SharedBottom
+ from ...utils_mtl import get_mtl_test_data, SAMPLE_SIZE, check_mtl_model, get_device
++from ...utils import extend_seed_all
+ 
+ 
+ @pytest.mark.parametrize(
+@@ -10,11 +11,11 @@ from ...utils_mtl import get_mtl_test_data, SAMPLE_SIZE, check_mtl_model, get_de
      [
          (3, (32, 16), (64,), ['binary', 'binary'], 3, 3),
          (3, (32, 16), (), ['binary', 'binary'], 3, 3),
@@ -278,6 +382,11 @@ index f3341f6..df807bf 100644
      ]
  )
  def test_SharedBottom(num_experts, bottom_dnn_hidden_units, tower_dnn_hidden_units, task_types,
+                       sparse_feature_num, dense_feature_num):
++    extend_seed_all(2025)
+     model_name = "SharedBottom"
+     sample_size = SAMPLE_SIZE
+     x, y_list, feature_columns = get_mtl_test_data(
 diff --git a/tests/utils.py b/tests/utils.py
 index 28f3010..b955592 100644
 --- a/tests/utils.py
