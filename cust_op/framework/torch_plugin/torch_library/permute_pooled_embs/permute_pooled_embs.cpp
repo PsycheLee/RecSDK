@@ -92,11 +92,8 @@ at::Tensor permute_pooled_embs_impl_npu(
     auto cols_tensor = at::tensor(cols, permute_list_conti.options());
     output = pooled_embs_conti.index_select(1, cols_tensor);
 
-    // EXEC_NPU_CMD(aclnnPermutePooledEmbs, pooled_embs_conti, offset_dim_list_conti, permute_list_conti, inv_offset_dim_list_conti, inv_permute_list_conti, output);
     return output;
 }
-
-
 
 TORCH_LIBRARY_FRAGMENT(mxrec, m) {
   m.def("permute_pooled_embs(Tensor pooled_embs, "

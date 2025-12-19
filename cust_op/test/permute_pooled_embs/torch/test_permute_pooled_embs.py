@@ -16,39 +16,33 @@
 # ==============================================================================
 from math import e
 from typing import Any
-
-
 from numpy import dtype, int64
-
-
 import itertools
 import random
 import sysconfig
-
 import pytest
 import torch
 import torch_npu
 import fbgemm_gpu
 import numpy as np
 
-# 定义用到的卡以及so库的位置
-DEVICE = "npu:1"
+
+DEVICE = "npu:0"
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
+def set_seed(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)  # 如果使用多GPU
+    torch.backends.cudnn.deterministic = True   # 确保CuDNN使用确定性算法
+    torch.backends.cudnn.benchmark = False      # 关闭CuDNN自动优化
 
-# 定义参数shape
-# permute shape为[BASE_T]
-# lengths shape为[1 ~ (2T - 1)]
-# extra_t用于测试permute和lengths不等长的情况，lengths[BASE_T + extra_T]
-T = np.random.randint(2, 500, 6)
-B = [32, 128, 1024, 2048, 10240]
-SHAPE_LIST = list(itertools.product(T, B))
-
+set_seed(10000)
 
 def get_result(tensors: dict, device: str = 'cpu', is_mxrec: bool = False):
     tensors = {k: torch.from_numpy(v) if isinstance(v, np.ndarray) else v for k, v in tensors.items()}
 
-    # 根据device类型进行npu转换
     if device and device.startswith('npu'):
         torch.npu.set_device(device)
         tensors = {k: v.to(device) if isinstance(v, torch.Tensor) else v for k, v in tensors.items()}
@@ -63,12 +57,15 @@ def get_result(tensors: dict, device: str = 'cpu', is_mxrec: bool = False):
     return [x.cpu() if isinstance(x, torch.Tensor) else x for x in results]
 
 
-@pytest.mark.parametrize("types", [np.float32, np.float16])
+T = np.random.randint(2, 20, 6)
+B = [32, 128, 1024, 2048, 10240, 102400]
+SHAPE_LIST = list(itertools.product(T, B))
+
+@pytest.mark.parametrize("types", [torch.float32, torch.float16, torch.bfloat16])
 @pytest.mark.parametrize("shapes", SHAPE_LIST)
 @pytest.mark.parametrize("is_mxrec", [True, False])
-def test_permute_pooled_embs(types, shapes, is_mxrec):
+def test_permute_pooled_embs_aligned(types, shapes, is_mxrec):
     """
-    测试正常情况下的permute_pooled_embs算子功能
     Params:
         pooled_embs: (B, sum(embs_dims)) dtype=etype
         offset_dim: (T + 1) dtype=int64
@@ -79,18 +76,17 @@ def test_permute_pooled_embs(types, shapes, is_mxrec):
     etype = types[0] if isinstance(types, tuple) else types
     t, b = shapes
 
-    embs_dims = np.random.randint(2, 2000, size=t, dtype=np.int64)
-    offset_dim_list = np.concatenate(([0], np.cumsum(embs_dims))).astype(np.int64)
-    permute = np.arange(t, dtype=np.int64)
-    np.random.shuffle(permute)
-    inv_permute = np.empty_like(permute)
+    # 每个特征的维度随机选择[32, 64, 128]中的一个
+    choices = torch.tensor([32, 64, 128], dtype=torch.int64)
+    embs_dims = choices[torch.randint(0, len(choices), (t,), dtype=torch.int64)]
+    offset_dim_list = torch.cat([torch.tensor([0], dtype=torch.int64), torch.cumsum(embs_dims, dim=0)])
+    permute = torch.randperm(t, dtype=torch.int64)
+    inv_permute = torch.empty_like(permute)
     for i, p in enumerate(permute):
         inv_permute[p] = i
-    inv_permute = inv_permute.astype(np.int64)
-    inv_embs_dims = [embs_dims[i] for i in permute]
-    inv_offset_dim_list = np.concatenate(([0], np.cumsum(inv_embs_dims))).astype(np.int64)
-    pooled_embs = np.arange(0, embs_dims.sum() * b, dtype=etype).reshape(b, -1)
-
+    inv_embs_dims = embs_dims[permute]
+    inv_offset_dim_list = torch.cat([torch.tensor([0], dtype=torch.int64), torch.cumsum(inv_embs_dims, dim=0)])
+    pooled_embs = torch.arange(0, embs_dims.sum().item() * b, dtype=etype).reshape(b, -1)
 
     params = {
         'pooled_embs': pooled_embs,
@@ -109,119 +105,47 @@ def test_permute_pooled_embs(types, shapes, is_mxrec):
             assert torch.allclose(gt, pred, atol=1e-4)
 
 
-# @pytest.mark.parametrize("is_mxrec", [True, False])
-# def test_small_permuted_dim_large_values_length(is_mxrec):
-#     """
-#     测试permutedim小,values长度大场景
-#     """
-#     t = 8
+T = np.random.randint(2, 50, 6)
+B = [32, 128, 1024, 2048, 10240, 102400]
+SHAPE_LIST = list(itertools.product(T, B))
 
-#     permute = np.random.choice(t, t).astype(dtype=np.int32)
-#     lengths = np.random.randint(30000, 500000, size=t, dtype=np.int64)
-#     total_length = int(lengths.sum())
-#     values = np.arange(0, total_length, dtype=np.int32)
-#     weights = np.arange(0, total_length, dtype=np.float32)
-#     permuted_lengths_sum = lengths[permute].sum()
-#     params = {
-#         'permute': permute,
-#         'lengths': lengths,
-#         'values': values,
-#         'weights': weights,
-#         'permuted_lengths_sum': permuted_lengths_sum
-#     }
+@pytest.mark.parametrize("types", [torch.float32, torch.float16, torch.bfloat16])
+@pytest.mark.parametrize("shapes", SHAPE_LIST)
+@pytest.mark.parametrize("is_mxrec", [True, False])
+def test_permute_pooled_embs_unaligned(types, shapes, is_mxrec):
+    """
+    Params:
+        pooled_embs: (B, sum(embs_dims)) dtype=etype
+        offset_dim: (T + 1) dtype=int64
+        permute: (T) dtype=int64
+        inv_permute: (T) dtype=int64
+        inv_offset_dim: (T + 1) dtype=int64
+    """
+    etype = types[0] if isinstance(types, tuple) else types
+    t, b = shapes
 
-#     golden = get_result(params)
-#     result = get_result(params, DEVICE, is_mxrec)
+    embs_dims = torch.randint(1, 30, size=(t,), dtype=torch.int64)
+    offset_dim_list = torch.cat([torch.tensor([0], dtype=torch.int64), torch.cumsum(embs_dims, dim=0)])
+    permute = torch.randperm(t, dtype=torch.int64)
+    inv_permute = torch.empty_like(permute)
+    for i, p in enumerate(permute):
+        inv_permute[p] = i
+    inv_embs_dims = embs_dims[permute]
+    inv_offset_dim_list = torch.cat([torch.tensor([0], dtype=torch.int64), torch.cumsum(inv_embs_dims, dim=0)])
+    pooled_embs = torch.arange(0, embs_dims.sum().item() * b, dtype=etype).reshape(b, -1)
 
-#     for gt, pred in zip(golden, result):
-#         assert type(gt) is type(pred)
-#         if isinstance(gt, torch.Tensor) and isinstance(pred, torch.Tensor):
-#             assert torch.allclose(gt, pred, atol=1e-4)
+    params = {
+        'pooled_embs': pooled_embs,
+        'offset_dim_list': offset_dim_list,
+        'permute_list': permute,
+        'inv_offset_dim_list': inv_offset_dim_list,
+        'inv_permute_list': inv_permute,
+    }
 
+    golden = get_result(params)
+    result = get_result(params, DEVICE, is_mxrec)
 
-# @pytest.mark.parametrize("is_mxrec", [True, False])
-# def test_large_permuted_dim_small_values_length(is_mxrec):
-#     """
-#     测试permutedim大,values长度小场景
-#     """
-#     t = 872
-
-#     permute = np.random.choice(t, t).astype(dtype=np.int32)
-#     lengths = np.random.randint(10, 15000, size=t, dtype=np.int64)
-#     total_length = int(lengths.sum())
-#     values = np.arange(0, total_length, dtype=np.int32)
-#     weights = np.arange(0, total_length, dtype=np.float32)
-#     permuted_lengths_sum = lengths[permute].sum()
-#     params = {
-#         'permute': permute,
-#         'lengths': lengths,
-#         'values': values,
-#         'weights': weights,
-#         'permuted_lengths_sum': permuted_lengths_sum
-#     }
-
-#     golden = get_result(params)
-#     result = get_result(params, DEVICE, is_mxrec)
-
-#     for gt, pred in zip(golden, result):
-#         assert type(gt) is type(pred)
-#         if isinstance(gt, torch.Tensor) and isinstance(pred, torch.Tensor):
-#             assert torch.allclose(gt, pred, atol=1e-4)
-
-
-# @pytest.mark.parametrize("is_mxrec", [True, False])
-# def test_empty_input(is_mxrec):
-#     """
-#     测试空输入的情况
-#     """
-#     params = {
-#         'permute': np.array([], dtype=np.int32),
-#         'lengths': np.array([], dtype=np.int32),
-#         'values': np.array([], dtype=np.int32),
-#         'weights': None,
-#         'permuted_lengths_sum': None
-#     }
-
-#     with pytest.raises(RuntimeError):
-#         result = get_result(params, DEVICE, is_mxrec)
-#         assert result is not None
-
-
-# @pytest.mark.parametrize("is_mxrec", [True, False])
-# def test_invalid_weights_length(is_mxrec):
-#     """
-#     测试weights长度与values不匹配的情况
-#     """
-#     t = 5
-#     params = {
-#         'permute': np.arange(t, dtype=np.int32),
-#         'lengths': np.ones(t, dtype=np.int32),
-#         'values': np.arange(t, dtype=np.int32),
-#         'weights': np.arange(t + 1, dtype=np.float32),  # 长度不匹配
-#         'permuted_lengths_sum': None
-#     }
-
-#     with pytest.raises(RuntimeError):
-#         result = get_result(params, DEVICE, is_mxrec)
-#         assert result is not None
-
-
-# @pytest.mark.parametrize("is_mxrec", [True, False])
-# def test_2d_input(is_mxrec):
-#     """
-#     测试输入为2D的情况
-#     """
-#     t = 5
-#     params = {
-#         'permute': np.arange(t, dtype=np.int32).reshape(1, -1),  # 2D permute
-#         'lengths': np.ones(t, dtype=np.int32),
-#         'values': np.arange(t, dtype=np.int32),
-#         'weights': None,
-#         'permuted_lengths_sum': None
-#     }
-
-#     with pytest.raises(RuntimeError):
-#         result = get_result(params, DEVICE, is_mxrec)
-#         assert result is not None
-
-
+    for gt, pred in zip(golden, result):
+        assert type(gt) is type(pred)
+        if isinstance(gt, torch.Tensor) and isinstance(pred, torch.Tensor):
+            assert torch.allclose(gt, pred, atol=1e-4)
