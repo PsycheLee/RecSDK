@@ -37,14 +37,29 @@ struct ExportTestConfig {
   bool use_scores;        // 是否使用分数
 };
 
+// 辅助函数：获取当前时间点
+inline high_resolution_clock::time_point get_current_time() {
+  return high_resolution_clock::now();
+}
+
+// 辅助函数：计算两个时间点之间的毫秒数
+inline double calculate_duration_ms(high_resolution_clock::time_point start, 
+                                   high_resolution_clock::time_point end) {
+  return duration_cast<microseconds>(end - start).count() / 1000.0;
+}
+
 // 通用测试模板函数 - DIM作为模板参数
 // 使用模板参数DIM可以正确调用create_continuous_keys函数
 // 这样可以避免使用变量传递DIM的问题
 
 template <typename K, typename V, typename S, size_t DIM>
 void run_export_test(const ExportTestConfig& config) {
+  auto start1 = get_current_time();
   // 1. 初始化环境
   init_env();
+  auto end1 = get_current_time();
+  cout << "区间1执行时间: " 
+       << calculate_duration_ms(start1, end1) << " ms" << endl;
 
   // 2. 检查HBM内存
   size_t total_mem = 0;
