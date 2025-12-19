@@ -308,6 +308,27 @@ index ef5882b..04d9e54 100644
      interest_evolution = InterestEvolving(
          input_size=3,
          gru_type=gru_type,
+diff --git a/tests/models/DIFM_test.py b/tests/models/DIFM_test.py
+index 0960232..8d38630 100644
+--- a/tests/models/DIFM_test.py
++++ b/tests/models/DIFM_test.py
+@@ -2,7 +2,7 @@
+ import pytest
+ 
+ from deepctr_torch.models import DIFM
+-from ..utils import get_test_data, SAMPLE_SIZE, check_model, get_device
++from ..utils import get_test_data, SAMPLE_SIZE, check_model, get_device, extend_seed_all
+ 
+ 
+ @pytest.mark.parametrize(
+@@ -10,6 +10,7 @@ from ..utils import get_test_data, SAMPLE_SIZE, check_model, get_device
+     [(1, (4,), 2), (2, (4, 4,), 2), (1, (4,), 1)]
+ )
+ def test_DIFM(att_head_num, dnn_hidden_units, sparse_feature_num):
++    extend_seed_all(2025)
+     model_name = "DIFM"
+     sample_size = SAMPLE_SIZE
+     x, y, feature_columns = get_test_data(
 diff --git a/tests/models/FiBiNET_test.py b/tests/models/FiBiNET_test.py
 index 5f25bdf..591e4ee 100644
 --- a/tests/models/FiBiNET_test.py
@@ -414,10 +435,18 @@ index 8afc9ef..81d368d 100644
      sample_size = SAMPLE_SIZE
      x, y, feature_columns = get_test_data(sample_size, sparse_feature_num=sparse_feature_num,
 diff --git a/tests/models/multitask/ESMM_test.py b/tests/models/multitask/ESMM_test.py
-index a091f79..7521afa 100644
+index a091f79..bb34025 100644
 --- a/tests/models/multitask/ESMM_test.py
 +++ b/tests/models/multitask/ESMM_test.py
-@@ -13,6 +13,7 @@ from ...utils_mtl import get_mtl_test_data, SAMPLE_SIZE, check_mtl_model, get_de
+@@ -3,6 +3,7 @@ import pytest
+ 
+ from deepctr_torch.models import ESMM
+ from ...utils_mtl import get_mtl_test_data, SAMPLE_SIZE, check_mtl_model, get_device
++from ...utils import extend_seed_all
+ 
+ 
+ @pytest.mark.parametrize(
+@@ -13,6 +14,7 @@ from ...utils_mtl import get_mtl_test_data, SAMPLE_SIZE, check_mtl_model, get_de
  )
  def test_ESMM(num_experts, tower_dnn_hidden_units, task_types,
                sparse_feature_num, dense_feature_num):
