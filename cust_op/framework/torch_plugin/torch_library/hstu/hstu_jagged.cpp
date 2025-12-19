@@ -33,7 +33,8 @@ at::Tensor hstu_jagged_forward_impl_npu(
     const c10::optional<at::Tensor>& numContext,
     const c10::optional<at::Tensor>& numTarget,
     const c10::optional<int64_t>& targetGroupSize,
-    const c10::optional<double>& alpha)
+    const c10::optional<double>& alpha,
+    const bool deterministic = false)
 {
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
@@ -98,6 +99,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
                  acTargetGroupSize,
                  isDeltaQK,
                  realAlpha,
+                 deterministic,
                  attnOutput);
     return attnOutput;
 }

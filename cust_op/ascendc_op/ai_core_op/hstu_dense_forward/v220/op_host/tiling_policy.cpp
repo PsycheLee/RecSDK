@@ -160,6 +160,9 @@ bool TilingPolicy::TilingAttribute(gert::TilingContext* context, optiling::HstuD
     const float *alpha = attrs->GetAttrPointer<float>(ATTR_INDEX_T::ALPHA_INDEX);
     OPS_CHECK_PTR_NULL(alpha, return false);
 
+    const float *deterministic = attrs->GetAttrPointer<float>(ATTR_INDEX_T::DETERMINISTIC_INDEX);
+    OPS_CHECK_PTR_NULL(deterministic, return false);
+
     const uint32_t *targetGroupSize = attrs->GetAttrPointer<uint32_t>(ATTR_INDEX_T::TARGET_GROUP_SIZE_INDEX);
     OPS_CHECK_PTR_NULL(targetGroupSize, return false);
 

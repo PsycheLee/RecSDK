@@ -26,7 +26,8 @@ at::Tensor hstu_deltaq_forward_impl_npu(const at::Tensor& q,
                                         const int64_t maxSeqLenK,
                                         const double siluScale,
                                         const at::Tensor& seqOffset,
-                                        const at::Tensor& seqOffsetK)
+                                        const at::Tensor& seqOffsetK,
+                                        const bool deterministic = false)
 {
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
@@ -83,6 +84,7 @@ at::Tensor hstu_deltaq_forward_impl_npu(const at::Tensor& q,
                  _actTargetGroupSize,
                  isDeltaQK,
                  realAlpha,
+                 deterministic,
                  attnOutput);
     return attnOutput;
 }

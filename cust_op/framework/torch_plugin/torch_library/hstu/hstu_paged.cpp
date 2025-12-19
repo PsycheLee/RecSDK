@@ -37,7 +37,8 @@ at::Tensor hstu_paged_forward_impl_npu(
     const at::Tensor& lastPageLen,
     const at::Tensor& numTarget,
     const int64_t targetGroupSize,
-    const c10::optional<double>& alpha)
+    const c10::optional<double>& alpha,
+    const bool deterministic = false)
 {
     check_tensor_non_empty(kvCache, "kv_cache");
     check_tensor_non_empty(pageIds, "page_ids");
@@ -100,6 +101,7 @@ at::Tensor hstu_paged_forward_impl_npu(
                  targetGroupSize,
                  isDeltaQK,
                  realAlpha,
+                 deterministic,
                  attnOutput);
     return attnOutput;
 }
