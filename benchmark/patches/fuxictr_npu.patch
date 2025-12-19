@@ -1,5 +1,5 @@
 diff --git a/fuxictr/pytorch/models/rank_model.py b/fuxictr/pytorch/models/rank_model.py
-index 1ce33aa..8996837 100644
+index 1ce33aa..713f14a 100644
 --- a/fuxictr/pytorch/models/rank_model.py
 +++ b/fuxictr/pytorch/models/rank_model.py
 @@ -27,6 +27,10 @@ from fuxictr.pytorch.torch_utils import get_device, get_optimizer, get_loss, get
@@ -13,7 +13,7 @@ index 1ce33aa..8996837 100644
  
  class BaseModel(nn.Module):
      def __init__(self, 
-@@ -250,13 +254,125 @@ class BaseModel(nn.Module):
+@@ -250,13 +254,126 @@ class BaseModel(nn.Module):
  
      def predict(self, data_generator):
          self.eval()  # set to evaluation mode
@@ -24,14 +24,15 @@ index 1ce33aa..8996837 100644
                  data_generator = tqdm(data_generator, disable=False, file=sys.stdout)
 -            for batch_data in data_generator:
 +
++            device_name = self.device.split(":")[0]
 +            # 精度数据落盘
 +            for idx, batch_data in enumerate(data_generator):
                  return_dict = self.forward(batch_data)
 -                y_pred.extend(return_dict["y_pred"].data.cpu().numpy().reshape(-1))
 +                inductor_flag = 'inductor' if os.environ.get('MODEL_COMPILE_FLAG', 'False').upper() == 'TRUE' else 'eager'
 +                model_name = os.environ.get("MODEL_NAME", "default_name")
-+                os.makedirs(f"../../../save_results_{self.device}/{model_name}", exist_ok=True)
-+                torch.save(return_dict, f"../../../save_results_{self.device}/{model_name}/predictions_{model_name}_{inductor_flag}_{idx}.pt")
++                os.makedirs(f"../../../save_results_{device_name}/{model_name}", exist_ok=True)
++                torch.save(return_dict, f"../../../save_results_{device_name}/{model_name}/predictions_{model_name}_{inductor_flag}_{idx}.pt")
 +
 +            # E2E耗时统计
 +            latency_list = []
@@ -76,8 +77,8 @@ index 1ce33aa..8996837 100644
 +            run_mode = "NPU" if NPU_ENABLE else "GPU"
 +            print_prefix = "performance: " + run_mode + "_" + model_name
 +            eval_str = print_prefix + "_" + str(e2e_result)
-+            os.makedirs(f"../../../save_results_{self.device}/", exist_ok=True)
-+            with open(f"../../../save_results_{self.device}/performance_result.txt", "a", encoding="utf-8") as f:
++            os.makedirs(f"../../../save_results_{device_name}/", exist_ok=True)
++            with open(f"../../../save_results_{device_name}/performance_result.txt", "a", encoding="utf-8") as f:
 +                f.write(eval_str + "\n")
 +
 +            # 性能数据采集

@@ -233,6 +233,7 @@ def compare_outputs(actual_dir: str, expected_dir: str, rtol=1e-4, atol=1e-4):
                     for name in ["logits_ctr", "probs_ctr", "logits_cvr", "probs_cvr"]:
                         is_match, error_msg = compare_tensors(actual_output[name], expected_output[name], rtol, atol)
                         if is_match:
+                            compare_detail(actual_output, expected_output)
                             logging.debug(
                                 f"[DEBUG] 精度对齐: {model_name}/{filename}"
                                 f"模式={mode}, 步数={step}"
@@ -249,6 +250,7 @@ def compare_outputs(actual_dir: str, expected_dir: str, rtol=1e-4, atol=1e-4):
                     )
 
                     if is_match:
+                        compare_detail(actual_output, expected_output)
                         logging.debug(
                             f"[SUCCESS] 精度对齐: {model_name}/{filename}"
                             f"模式={mode}, 步数={step}"
