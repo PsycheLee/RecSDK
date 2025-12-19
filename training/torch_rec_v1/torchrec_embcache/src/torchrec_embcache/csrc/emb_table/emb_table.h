@@ -174,7 +174,7 @@ public:
         const std::unordered_set<int64_t>* incrementalKeys = nullptr) override
     {
         std::lock_guard<std::mutex> lk(mtx_);
-        if (incrementalKeys != nullptr) {
+        if (incrementalKeys == nullptr) {
             if (this->table_.size() > EMB_SIZE_MAX) {
                 auto errMsg = Logger::Format("Emb size exceed limit, table:{}, max:{}.", config_.tableName, EMB_SIZE_MAX);
                 throw std::runtime_error(errMsg);
