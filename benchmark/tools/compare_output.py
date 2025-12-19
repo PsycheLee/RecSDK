@@ -15,40 +15,29 @@ def setup_logging(log_dir: str = None):
     Args:
         log_dir: 日志文件保存目录,如果为None则不保存到文件
     """
-    # 创建日志目录
-    if log_dir:
-        log_path = Path(log_dir)
-        log_path.mkdir(parents=True, exist_ok=True)
+    log_path = Path(log_dir)
+    log_path.mkdir(parents=True, exist_ok=True)
 
-        # 生成带时间戳的日志文件名
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        log_file = log_path / f"compare_output_{timestamp}.log"
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    log_file = log_path / f"compare_output_{timestamp}.log"
 
-        # 配置日志格式
-        log_format = "%(asctime)s - %(levelname)s - %(message)s"
-        date_format = "%Y-%m-%d %H:%M:%S"
+    log_format = "%(asctime)s - %(levelname)s - %(message)s"
+    date_format = "%Y-%m-%d %H:%M:%S"
 
-        # 配置根logger
-        logging.basicConfig(
-            level=logging.INFO,
-            format=log_format,
-            datefmt=date_format,
-            handlers=[
-                # 控制台输出
-                logging.StreamHandler(sys.stdout),
-                # 文件输出
-                logging.FileHandler(log_file, encoding="utf-8"),
-            ],
-        )
+    logging.basicConfig(
+        level=logging.INFO,
+        format=log_format,
+        datefmt=date_format,
+        handlers=[
+            # 控制台输出
+            logging.StreamHandler(sys.stdout),
+            # 文件输出
+            logging.FileHandler(log_file, encoding="utf-8"),
+        ],
+    )
 
-        logging.info(f"[INFO] 日志文件已保存到: {log_file}")
-    else:
-        # 只输出到控制台
-        logging.basicConfig(
-            level=logging.INFO,
-            format="%(asctime)s - %(levelname)s - %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S",
-        )
+    logging.info(f"[INFO] 日志文件已保存到: {log_file}")
+
 
 def do_compare(actual_tensor, expected_tensor):
     """
@@ -100,7 +89,6 @@ def find_matching_file(
     Returns:
         找到的文件路径，如果不存在则返回None
     """
-    # 文件名格式：predictions_{model_name}_{mode}_{step}.pt
     filename = f"predictions_{model_name}_{mode}_{step}.pt"
     file_path = expected_dir / model_name / filename
 
