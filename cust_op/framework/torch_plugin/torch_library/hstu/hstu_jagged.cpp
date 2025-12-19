@@ -61,6 +61,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
     }
 
     auto attnOutput = at::empty({denseQ.size(0), denseQ.size(1), denseV.size(2)}, denseQ.options());
+
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
     const auto acSeqOffsetK = acSeqOffset;
