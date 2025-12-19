@@ -267,9 +267,18 @@ index b7f9ef0..3f79274 100644
  if __name__ == '__main__':
      pass
 diff --git a/tests/models/AutoInt_test.py b/tests/models/AutoInt_test.py
-index 92a3aff..f29e741 100644
+index 92a3aff..f74723a 100644
 --- a/tests/models/AutoInt_test.py
 +++ b/tests/models/AutoInt_test.py
+@@ -2,7 +2,7 @@
+ import pytest
+ 
+ from deepctr_torch.models import AutoInt
+-from ..utils import get_test_data, SAMPLE_SIZE, check_model, get_device
++from ..utils import get_test_data, SAMPLE_SIZE, check_model, get_device, extend_seed_all
+ 
+ 
+ @pytest.mark.parametrize(
 @@ -12,6 +12,7 @@ from ..utils import get_test_data, SAMPLE_SIZE, check_model, get_device
  def test_AutoInt(att_layer_num, dnn_hidden_units, sparse_feature_num):
      # if version.parse(torch.__version__) >= version.parse("1.1.0") and len(dnn_hidden_units)==0:#todo check version
@@ -279,9 +288,18 @@ index 92a3aff..f29e741 100644
      sample_size = SAMPLE_SIZE
      x, y, feature_columns = get_test_data(
 diff --git a/tests/models/DIEN_test.py b/tests/models/DIEN_test.py
-index ef5882b..601bc52 100644
+index ef5882b..04d9e54 100644
 --- a/tests/models/DIEN_test.py
 +++ b/tests/models/DIEN_test.py
+@@ -4,7 +4,7 @@ import torch
+ 
+ from deepctr_torch.inputs import SparseFeat, DenseFeat, VarLenSparseFeat, get_feature_names
+ from deepctr_torch.models.dien import InterestEvolving, DIEN
+-from ..utils import check_model, get_device
++from ..utils import check_model, get_device, extend_seed_all
+ 
+ 
+ @pytest.mark.parametrize(
 @@ -12,6 +12,7 @@ from ..utils import check_model, get_device
      ["AIGRU", "AUGRU", "AGRU", "GRU"]
  )
@@ -291,9 +309,18 @@ index ef5882b..601bc52 100644
          input_size=3,
          gru_type=gru_type,
 diff --git a/tests/models/FiBiNET_test.py b/tests/models/FiBiNET_test.py
-index 5f25bdf..c55c2c3 100644
+index 5f25bdf..591e4ee 100644
 --- a/tests/models/FiBiNET_test.py
 +++ b/tests/models/FiBiNET_test.py
+@@ -2,7 +2,7 @@
+ import pytest
+ 
+ from deepctr_torch.models import FiBiNET
+-from ..utils import check_model, SAMPLE_SIZE, get_test_data, get_device
++from ..utils import check_model, SAMPLE_SIZE, get_test_data, get_device, extend_seed_all
+ 
+ 
+ @pytest.mark.parametrize(
 @@ -11,6 +11,7 @@ from ..utils import check_model, SAMPLE_SIZE, get_test_data, get_device
       "interaction", "all"]
  )
@@ -303,9 +330,18 @@ index 5f25bdf..c55c2c3 100644
      sample_size = SAMPLE_SIZE
      x, y, feature_columns = get_test_data(sample_size, sparse_feature_num=3, dense_feature_num=3)
 diff --git a/tests/models/IFM_test.py b/tests/models/IFM_test.py
-index 44dd9d8..af134c0 100644
+index 44dd9d8..5a090ee 100644
 --- a/tests/models/IFM_test.py
 +++ b/tests/models/IFM_test.py
+@@ -2,7 +2,7 @@
+ import pytest
+ 
+ from deepctr_torch.models import IFM
+-from ..utils import get_test_data, SAMPLE_SIZE, check_model, get_device
++from ..utils import get_test_data, SAMPLE_SIZE, check_model, get_device, extend_seed_all
+ 
+ 
+ @pytest.mark.parametrize(
 @@ -12,6 +12,7 @@ from ..utils import get_test_data, SAMPLE_SIZE, check_model, get_device
       ]
  )
@@ -315,9 +351,18 @@ index 44dd9d8..af134c0 100644
      sample_size = SAMPLE_SIZE
      x, y, feature_columns = get_test_data(
 diff --git a/tests/models/NFM_test.py b/tests/models/NFM_test.py
-index 3073ed8..10c89f0 100644
+index 3073ed8..95f7ce0 100644
 --- a/tests/models/NFM_test.py
 +++ b/tests/models/NFM_test.py
+@@ -2,7 +2,7 @@
+ import pytest
+ 
+ from deepctr_torch.models import NFM
+-from ..utils import check_model, get_test_data, SAMPLE_SIZE, get_device
++from ..utils import check_model, get_test_data, SAMPLE_SIZE, get_device, extend_seed_all
+ 
+ 
+ @pytest.mark.parametrize(
 @@ -10,6 +10,7 @@ from ..utils import check_model, get_test_data, SAMPLE_SIZE, get_device
      [((8,), 2), ((8, 8,), 2), ((8,), 1)]
  )
@@ -327,9 +372,18 @@ index 3073ed8..10c89f0 100644
  
      sample_size = SAMPLE_SIZE
 diff --git a/tests/models/ONN_test.py b/tests/models/ONN_test.py
-index 11e4432..9d39040 100644
+index 11e4432..527d0bf 100644
 --- a/tests/models/ONN_test.py
 +++ b/tests/models/ONN_test.py
+@@ -1,7 +1,7 @@
+ import pytest
+ 
+ from deepctr_torch.models import ONN
+-from ..utils import check_model, get_test_data, SAMPLE_SIZE, get_device
++from ..utils import check_model, get_test_data, SAMPLE_SIZE, get_device, extend_seed_all
+ 
+ 
+ @pytest.mark.parametrize(
 @@ -9,6 +9,7 @@ from ..utils import check_model, get_test_data, SAMPLE_SIZE, get_device
      [((8,), 2)]
  )
@@ -339,9 +393,18 @@ index 11e4432..9d39040 100644
  
      sample_size = SAMPLE_SIZE
 diff --git a/tests/models/PNN_test.py b/tests/models/PNN_test.py
-index 8afc9ef..7e18e4c 100644
+index 8afc9ef..81d368d 100644
 --- a/tests/models/PNN_test.py
 +++ b/tests/models/PNN_test.py
+@@ -1,7 +1,7 @@
+ import pytest
+ 
+ from deepctr_torch.models import PNN
+-from ..utils import check_model, get_test_data, SAMPLE_SIZE, get_device
++from ..utils import check_model, get_test_data, SAMPLE_SIZE, get_device, extend_seed_all
+ 
+ 
+ @pytest.mark.parametrize(
 @@ -11,6 +11,7 @@ from ..utils import check_model, get_test_data, SAMPLE_SIZE, get_device
       ]
  )
