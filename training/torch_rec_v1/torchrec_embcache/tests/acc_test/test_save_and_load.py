@@ -111,12 +111,8 @@ def execute(rank: int, config: ExecuteConfig):
         embedding_config.append(ebc_config)
 
     test_model = TestModel(rank, world_size, device)
-    golden_results, _ = test_model.test_loss(
-        embedding_config, dataset_loader_golden, sharding_type, incremental, training=True
-    )
-    test_results, _ = test_model.test_loss(
-        embedding_config, data_loader, sharding_type, incremental, training=False
-    )
+    golden_results, _ = test_model.test_loss(embedding_config, dataset_loader_golden, sharding_type, training=True)
+    test_results, _ = test_model.test_loss(embedding_config, data_loader, sharding_type, training=False)
     i = 0
     for golden, result in zip(golden_results, test_results):
         logging.debug("==============batch %d================", i // 2)
