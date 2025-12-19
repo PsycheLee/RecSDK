@@ -26,6 +26,7 @@ VERSION_FILE="${MxRec_DIR}/dynamic_emb/dynamic_emb/__init__.py"
 get_version() {
     if [ -f "${VERSION_FILE}" ]; then
         VERSION=$(sed -nE "/__version__/s/.*__version__[[:space:]]*=[[:space:]]*['\"]([^'\"]+)['\"].*/\1/p" "${VERSION_FILE}")
+        VERSION=$(echo "${VERSION//+/.}" | tr 'a-z' 'A-Z')
         if [[ "${VERSION}" == *.[b/B]* ]] && [[ "${VERSION}" != *.[RC/rc]* ]]; then
             VERSION=${VERSION%.*}
         fi
