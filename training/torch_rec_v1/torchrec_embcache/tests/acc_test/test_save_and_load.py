@@ -47,7 +47,7 @@ from util import setup_logging
 WORLD_SIZE = 2
 SAVE_BASE_TIMES = 2
 SAVE_DELTA_TIMES = 2
-SAVE_TIMES = SAVE_BASE_TIMES*(SAVE_DELTA_TIMES+1) + 1
+SAVE_TIMES = SAVE_BASE_TIMES*(SAVE_DELTA_TIMES+1)
 SAVE_STEPS = 100
 LOOP_TIMES = SAVE_TIMES*SAVE_STEPS
 BATCH_NUM = LOOP_TIMES * 2  # will execute LOOP_TIMES*2 times lookup when save load
@@ -253,9 +253,7 @@ class TestModel:
             torch.save(ddp_model.state_dict(), f"save_dir/model_{rank}.pt")
             torch.save(optimizer.state_dict(), f"save_dir/optimizer_{rank}.pt")
 
-            if embedding_config[0].is_incremental:
-                saver.save(ddp_model, f"save_dir/sparse/base_{SAVE_BASE_TIMES}")
-            else:
+            if not embedding_config[0].is_incremental:
                 saver.save(ddp_model, "save_dir/sparse")
 
         else:
