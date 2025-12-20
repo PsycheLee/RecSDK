@@ -183,8 +183,16 @@ public:
                 callback(key, vec.data());
             }
         } else {
+            if (incrementalKeys->empty()) {
+                return;
+            }
             for (int64_t key : *incrementalKeys) {
                 auto it = this->table_.find(key);
+                if (it == this->table_.end()) {
+                    auto errMsg = Logger::Format("Key {} not found in table {}", key, config_.tableName);
+                    throw std::runtime_error(errMsg);
+                }
+
                 callback(it->first, it->second.data());
             }
         }
