@@ -132,7 +132,7 @@ class ModelConverter:
     def load(
             self,
             model: torch.nn.Module,
-            paths: List[str],
+            path: List[str] | str,
             optimizer_type: Union[Type[Adam], Type[Adagrad], Type[SGD]],
     ):
         """
@@ -143,6 +143,8 @@ class ModelConverter:
             path (str): NPU sparse Embedding保存路径. 相对路径和绝对路径均可
             optimizer_type (Union[Adam, Adagrad, SGD]): 稀疏表使用的优化器类型 class
         """
+        if isinstance(path, str):
+            paths = [path]
         self.modules.clear()
         self._find_all_sharded_module_instance(model)
         self._check_module_instance_len()
