@@ -105,14 +105,13 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_vf(
           if (try_key == current_key) {
             target_pos = current_pos;
             found = true;
-            // 当前还不支持digest，所以传0
-            ScoreFunctor::update_with_digest(bucket_keys_ptr, target_pos,
-                                             scores, kv_idx, score,
-                                             bucket_capacity, 0, false);
+            ScoreFunctor::update_score_only(bucket_keys_ptr, target_pos, scores,
+                                            kv_idx, score, bucket_capacity,
+                                            false);
             if (scores) {
               scores[kv_idx] = bucket_scores_ptr[target_pos];
             }
-            *current_key_ptr = key;
+            (void)Simt::AtomicExch(current_key_ptr, key);
             break;
           }
         }
