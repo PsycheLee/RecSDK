@@ -518,10 +518,10 @@ std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& indices, at::Tensor&
     at::Tensor& unique, at::Tensor& inverse, at::Tensor& uniqueSeg, bool needUnique)
 {
     if (needUnique) {
-        auto result = segmented_unique_op(indices, rawSeg);
+        auto result = segmented_unique_op_npu(indices, rawSeg);
         at::Tensor uniqueTensor = std::get<0>(result);
         at::Tensor inverseTensor = std::get<1>(result);
-        at::Tensor uniqueSegTensor = std::get<2>(result);
+        at::Tensor uniqueSegTensor = std::get<3>(result);
         at::Tensor uniqueGrad = reduce_grads_impl(grad, rawSeg, uniqueTensor, inverseTensor, uniqueSegTensor);
         return std::make_tuple(uniqueTensor, uniqueGrad);
     }
