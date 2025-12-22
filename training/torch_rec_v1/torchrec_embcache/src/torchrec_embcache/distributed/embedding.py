@@ -680,6 +680,7 @@ class EmbCacheShardedEmbeddingCollection(ShardedEmbeddingCollection):
                         weight_init_stddev=emb_original_config.weight_init_stddev,
                         admit_and_evict_config=self._build_admit_and_evict_config(emb_original_config),
                         num_features=emb_original_config.num_features(),
+                        is_incremental=emb_original_config.is_incremental
                     )
                 )
         return EmbcacheManager(emb_configs, need_accumulate_offset)
