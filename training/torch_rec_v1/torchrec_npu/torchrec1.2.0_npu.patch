@@ -423,7 +423,7 @@ index 7dd86b06..57ee8d1d 100644
  
      return lookup.get((compute_device, compute_kernel))
 diff --git a/torchrec/distributed/planner/planners.py b/torchrec/distributed/planner/planners.py
-index a7cd8479..4631b69c 100644
+index a7cd8479..b8e35951 100644
 --- a/torchrec/distributed/planner/planners.py
 +++ b/torchrec/distributed/planner/planners.py
 @@ -67,6 +67,8 @@ from torchrec.distributed.types import (
@@ -435,16 +435,11 @@ index a7cd8479..4631b69c 100644
  
  logger: logging.Logger = logging.getLogger(__name__)
  
-@@ -261,6 +263,12 @@ class EmbeddingShardingPlanner(ShardingPlanner):
+@@ -261,6 +263,7 @@ class EmbeddingShardingPlanner(ShardingPlanner):
          Returns:
              ShardingPlan: the sharding plan for the module.
          """
 +        check(module is not None, "module can not be None")
-+        check(pg is not None and isinstance(pg, dist.ProcessGroup), "pg can be dist.ProcessGroup")
-+        check(sharders is not None and isinstance(sharders, List), "sharders should be List")
-+        for sharder in sharders:
-+            check(isinstance(sharder, ModuleSharder), "shard should be ModuleSharder")
-+
          if pg is None:
              assert dist.is_initialized(), (
                  "The default process group is not yet initialized. "
