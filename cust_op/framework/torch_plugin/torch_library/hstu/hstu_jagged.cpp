@@ -393,7 +393,8 @@ at::Tensor hstu_jagged_autograd(const at::Tensor& q,
                                 const c10::optional<at::Tensor>& numContext,
                                 const c10::optional<at::Tensor>& numTarget,
                                 const c10::optional<int64_t>& targetGroupSize,
-                                const c10::optional<double>& alpha)
+                                const c10::optional<double>& alpha,
+                                const bool deterministic = false)
 {
     return HstuJaggedNpuFusion::apply(q, k, v, mask, attnBias, maskType,
                                       maxSeqLen, siluScale, seqOffset,
