@@ -143,7 +143,7 @@ bool TilingPolicyNormalv200::TilingKeySet(gert::TilingContext* context, optiling
         // 组合tiling key：
         
         const uint64_t tilingKey = GET_TPL_TILING_KEY(maskedType, enableBias, isQkUseUb,
-                                                    typeTilingKey, enableDeteministic);
+                                                      typeTilingKey, enableDeteministic);
         context->SetTilingKey(tilingKey);
     } else {
         OPS_LOG_E("", "invalid datatype, only support fp16.\n");
