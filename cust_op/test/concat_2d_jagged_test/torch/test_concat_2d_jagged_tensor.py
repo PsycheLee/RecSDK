@@ -46,7 +46,7 @@ def split_jagged_tensor_golden(input_values, offset_a, offset_b):
             slice_size = offsetList[j][i + 1] - offsetList[j][i]
             outputs[j].append(input_values[index:index+slice_size])
             index += slice_size
-    return [np.vstack(array_lst) for array_lst in outputs]
+    return [torch.vstack(array_lst) for array_lst in outputs]
 
 
 
@@ -87,7 +87,7 @@ def gen_data(jt_num, inputs_shape, input_col, input_dtype):
     seq_len = random_seq_len(num=min(inputs_shape), min_len=2)
     for i in range(0, jt_num):
         offset = generate_increasing_sequence(num=inputs_shape[i], seq_len=seq_len)
-        offset = torch.from_numpy(offset).to(input_dtype)
+        offset = torch.from_numpy(offset).to(torch.int64)
         offsets.append(offset)
 
     seqlens = []
@@ -126,7 +126,7 @@ def test_concat_jagged_tensor(input_shape, input_col, input_dtype):
 
 @pytest.mark.parametrize("output_shape", [[2, 3], [20, 15]])
 @pytest.mark.parametrize("input_col", [32, 16])
-@pytest.mark.parametrize("input_dtype", [np.float16, np.float32])
+@pytest.mark.parametrize("input_dtype", [torch.float16, torch.float32, torch.bfloat16])
 def test_split_jagged_tensor(output_shape, input_col, input_dtype):
     jt_num = 2
     values, offsets, max_seqlens = gen_data(jt_num, output_shape, input_col, input_dtype)
@@ -138,11 +138,13 @@ def test_split_jagged_tensor(output_shape, input_col, input_dtype):
 
     gold_value_a, gold_value_b = split_jagged_tensor_golden(concated_tensor, offsets[0], offsets[1])
 
-    input_tensor = torch.from_numpy(concated_tensor).to(torch.float16).to(torch.device(DEVICE))
-    offsetA = torch.from_numpy(offsets[0]).to(torch.int64).to(torch.device(DEVICE))
-    offsetB = torch.from_numpy(offsets[1]).to(torch.int64).to(torch.device(DEVICE))
-
+    input_tensor = concated_tensor.to(torch.device(DEVICE))
+    offsetA = offsets[0].to(torch.device(DEVICE))
+    offsetB = offsets[1].to(torch.device(DEVICE))
     test_value_a, test_value_b = torch.ops.mxrec.split_2d_jagged(input_tensor, max_seqlens, offsetA, offsetB)
 
-    assert torch.allclose(gold_value_a, test_value_a, rtol=1e-04, atol=1e-04), "gloden and result is not closed"
-    assert torch.allclose(gold_value_b, test_value_b, rtol=1e-04, atol=1e-04), "gloden and result is not closed"
+    test_value_a_cpu = test_value_a.to(torch.device('cpu'))
+    test_value_b_cpu = test_value_b.to(torch.device('cpu'))
+
+    assert torch.allclose(gold_value_a, test_value_a_cpu, rtol=1e-04, atol=1e-04), "gloden and result is not closed"
+    assert torch.allclose(gold_value_b, test_value_b_cpu, rtol=1e-04, atol=1e-04), "gloden and result is not closed"
