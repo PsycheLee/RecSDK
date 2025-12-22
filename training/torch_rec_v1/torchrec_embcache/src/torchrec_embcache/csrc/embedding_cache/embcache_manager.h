@@ -209,8 +209,13 @@ private:
                                       bool incremental);
     std::vector<int64_t> GetNewOffsetPerKey(const std::vector<int64_t>& offsetPerKey,
                                             const std::vector<int32_t> curTableIndices) const;
-
     static int32_t GetOneTimeLoadCount(int32_t embDim);
+    void WriteEmbeddingEntry(int tableIndex, const std::string& tableName, int64_t key, const float* value,
+                             const std::shared_ptr<FileSystem>& fileSystemPtr, const std::string& keyDataFile, 
+                             const std::string& embDataFile, const std::string& momentum1DataFile, 
+                             const std::string& momentum2DataFile, int keyFd, int embFd, int m1Fd, int m2Fd, 
+                             std::vector<int64_t>& saveKeys);
+
 private:
     int32_t embNum_;
     std::vector<int32_t> embTableIndies_;

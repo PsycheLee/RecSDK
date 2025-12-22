@@ -446,35 +446,69 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
                 incrementalKeySets_[i].clear();
             }
         }
-        embeddingTables_[i]->ForEachKey([&](const int64_t key, const float* value) {
-                ++count;
-                // 1. write key
-                WriteData(fileSystemPtr, keyDataFile, reinterpret_cast<const char*>(&key), sizeof(int64_t), keyFd);
-                if (embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled()) {
-                    saveKeys.emplace_back(key);
+        if (incremental) {
+            embeddingTables_[i]->ForEachIncrementalKeys([&](const int64_t key, const float* value) {
+                    ++count;
+                    WriteEmbeddingEntry(i, tableName, key, value, fileSystemPtr, keyDataFile,
+                                        embDataFile, momentum1DataFile, momentum2DataFile,
+                                        keyFd, embFd, m1Fd, m2Fd, saveKeys
+                    );
+                },
+                incrementalKeys
+            ) else {
+            embeddingTables_[i]->ForEach([&](const int64_t key, const float* value) {
+                    ++count;
+                    WriteEmbeddingEntry(i, tableName, key, value, fileSystemPtr, keyDataFile,
+                                        embDataFile, momentum1DataFile, momentum2DataFile,
+                                        keyFd, embFd, m1Fd, m2Fd, saveKeys
+                    );
                 }
-                // 2. write embedding
-                WriteData(fileSystemPtr, embDataFile, reinterpret_cast<const char*>(value), embDim * sizeof(float), embFd);
-                LOG_TRACE("In save, table:{}, key:{}, embedding.dim:{}.", tableName, key, embDim);
+            );
 
-                // 3. write momentum
-                if (optimNum_ > 0) {
-                    WriteData(fileSystemPtr, momentum1DataFile, reinterpret_cast<const char*>(value + embDim),
-                            embDim * sizeof(float), m1Fd);
-                }
-                if (optimNum_ > 1) {
-                    WriteData(fileSystemPtr, momentum2DataFile, reinterpret_cast<const char*>(value + optimNum_ * embDim),
-                            embDim * sizeof(float), m2Fd);
-                }
-            },
-            incrementalKeys
-        );
         incrementalKeySets_[i].clear();
         WriteAttributeFile(i, pathPrefix, count, fileSystemPtr);
 
         // save feature filter related data
         SaveFeatureAdmitAndEvictInfo(fileSystemPtr, i, pathPrefix, saveKeys);
         LOG_INFO("In save, table:{}, save data shape: [{}, {}].", tableName, count, embDim);
+    }
+}
+
+void EmbcacheManager::WriteEmbeddingEntry(int tableIndex, const std::string& tableName, int64_t key,
+                                          const float* value, const std::shared_ptr<FileSystem>& fileSystemPtr,
+                                          const std::string& keyDataFile, const std::string& embDataFile,
+                                          const std::string& momentum1DataFile, const std::string& momentum2DataFile,
+                                          int keyFd, int embFd, int m1Fd, int m2Fd, std::vector<int64_t>& saveKeys)
+{
+    auto& config = embConfigs_[tableIndex];
+    int embDim = config.embDim;
+
+    // 1. Write key
+    WriteData(fileSystemPtr, keyDataFile, 
+              reinterpret_cast<const char*>(&key), sizeof(int64_t), keyFd);
+
+    if (config.admitAndEvictConfig.IsAdmitEnabled()) {
+        saveKeys.emplace_back(key);
+    }
+
+    // 2. Write embedding
+    WriteData(fileSystemPtr, embDataFile,
+              reinterpret_cast<const char*>(value), embDim * sizeof(float), embFd);
+
+    LOG_TRACE("In save, table:{}, key:{}, embedding.dim:{}.", tableName, key, embDim);
+
+    // 3. Write momentum1
+    if (optimNum_ > 0) {
+        WriteData(fileSystemPtr, momentum1DataFile,
+                  reinterpret_cast<const char*>(value + embDim),
+                  embDim * sizeof(float), m1Fd);
+    }
+
+    // 4. Write momentum2
+    if (optimNum_ > 1) {
+        WriteData(fileSystemPtr, momentum2DataFile,
+                  reinterpret_cast<const char*>(value + optimNum_ * embDim),
+                  embDim * sizeof(float), m2Fd);
     }
 }
 
