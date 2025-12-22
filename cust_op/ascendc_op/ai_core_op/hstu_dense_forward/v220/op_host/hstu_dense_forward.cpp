@@ -18,7 +18,7 @@ See the License for the specific language governing permissions and
 
 #include "register/op_def_registry.h"
 #include "tiling_policy_factory.h"
-#include "tiling_key_add_custom.h"
+#include "../op_kernel/tiling_key_add_custom.h"
 
 using namespace HstuDenseForward;
 

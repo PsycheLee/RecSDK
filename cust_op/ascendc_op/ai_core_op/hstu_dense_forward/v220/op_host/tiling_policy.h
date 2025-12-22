@@ -49,7 +49,7 @@ public:
     virtual bool TilingWorkSpace(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling);
 
     virtual bool TilingKeySetImpl(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling,
-        uint32_t typeTilingKey);
+        uint32_t typeTilingKey, bool deterministic);
 
 private:
     virtual bool CheckIsSupport(gert::TilingContext* context);
