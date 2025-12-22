@@ -420,9 +420,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
 
         this->ComputeSvMatmul(currentTaskId);
         this->WaitSvMatmul();
-        if constexpr (deterministic) {
-            this->WaitNextBlock(transtaskId - 1);
-        }
+        this->WaitNextBlock(transtaskId - 1);
         this->TransResult(transtaskId - 1);
         return;
     }
@@ -436,9 +434,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
 
         this->ComputeSvMatmul(currentTaskId);
         this->WaitSvMatmul();
-        if constexpr (deterministic) {
-            this->WaitNextBlock(transtaskId - 1);
-        }
+        this->WaitNextBlock(transtaskId - 1);
         this->TransResult(transtaskId - 1);
         return;
     }
@@ -453,9 +449,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     this->WaitSvMatmul();
 
     this->TransResult(transtaskId - 2);
-    if constexpr (deterministic) {
-        this->WaitNextBlock(transtaskId - 1);
-    }
+    this->WaitNextBlock(transtaskId - 1);
     this->TransResult(transtaskId - 1);
 }
 
