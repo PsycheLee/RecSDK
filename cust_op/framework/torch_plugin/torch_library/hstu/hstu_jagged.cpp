@@ -119,8 +119,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
     const c10::optional<at::Tensor>& numContext,
     const c10::optional<at::Tensor>& numTarget,
     const c10::optional<int64_t>& targetGroupSize,
-    const c10::optional<double>& alpha,
-    const bool deterministic = false)
+    const c10::optional<double>& alpha)
 {
     TORCH_CHECK(grad.dim() == CONST_3, "The grad should be 3D in jagged layout");
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
