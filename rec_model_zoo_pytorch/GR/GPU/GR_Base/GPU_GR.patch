@@ -883,7 +883,7 @@ new file mode 100644
 +            print(item + "未找到，跳过精度验证。")
 +            return
 +
-+        sorted_values, sorted_indices = torch.sort(logistic_out[0:100], dim=0)
++        sorted_values, sorted_indices = torch.sort(logistic_out[0:100].abs(), dim=0)
 +        # 将索引和值从张量转换为列表
 +        indices_list = sorted_indices.squeeze().tolist()
 +        values_list = sorted_values.squeeze().tolist()
