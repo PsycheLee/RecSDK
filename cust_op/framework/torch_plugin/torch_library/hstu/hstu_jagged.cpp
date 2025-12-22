@@ -287,8 +287,8 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "                  Tensor seq_offset=None, "
           "                  Tensor? num_context=None, "
           "                  Tensor? num_target=None, "
-          "                  int? target_group_size=0,"
-          "                  float? alpha=1.0"
+          "                  int? target_group_size=0, "
+          "                  float? alpha=1.0, "
           "                  bool deterministic=false) -> Tensor");
     m.def("hstu_jagged_backward.equal(Tensor grad, "
           "                           Tensor q, "

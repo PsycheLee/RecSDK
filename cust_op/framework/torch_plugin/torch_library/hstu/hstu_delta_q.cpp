@@ -102,7 +102,7 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "                  int max_seq_len_k=0, "
           "                  float silu_scale=0.0, "
           "                  Tensor seq_offset=None, "
-          "                  Tensor seq_offset_k=None"
+          "                  Tensor seq_offset_k=None, "
           "                  bool deterministic=false) -> Tensor");
 }
 
