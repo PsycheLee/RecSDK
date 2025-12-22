@@ -211,6 +211,29 @@ private:
                                             const std::vector<int32_t> curTableIndices) const;
     static int32_t GetOneTimeLoadCount(int32_t embDim);
 
+    struct EmbeddingTableWriteContext {
+        std::shared_ptr<FileSystem> fileSystem;
+        std::string tableName;
+        int embDim = 0;
+        int optimNum = 0;
+        bool admitEnabled = false;
+
+        std::string keyDataFile;
+        std::string embDataFile;
+        std::string momentum1DataFile;
+        std:: string momentum2DataFile;
+
+        int keyFd = -1;
+        int embFd = -1;
+        int m1Fd = -1;
+        int m2Fd = -1;
+
+        std::vector<int64_t>* saveKeys = nullptr;
+    };
+
+    // 👇 私有成员函数：合法访问所有成员
+    void WriteEmbeddingEntry(int64_t key, const float* value, const EmbeddingTableWriteContext& ctx);
+
 private:
     int32_t embNum_;
     std::vector<int32_t> embTableIndies_;
