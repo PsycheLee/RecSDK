@@ -21,6 +21,66 @@
 #include "utils/string_tools.h"
 #include "utils/time_cost.h"
 
+namespace {
+    struct EmbeddingTableWriteContext {
+        EmbcacheManager* manager = nullptr;
+        std::shared_ptr<FileSystem> fileSystem;
+
+        std::string tableName;
+        int tableIndex = -1;
+
+        std::string keyDataFile;
+        std::string embDataFile;
+        std::string momentum1DataFile;
+        std::string momentum2DataFile;
+
+        int keyFd = -1;
+        int embFd = -1;
+        int m1Fd = -1;
+        int m2Fd = -1;
+
+        std::vector<int64_t>* saveKeys = nullptr;
+    };
+
+    void WriteEmbeddingEntry(
+        int64_t key,
+        const float* value,
+        const EmbeddingTableWriteContext& ctx)
+    {
+        auto* manager = ctx.manager;
+        const auto& config = manager->embConfigs_[ctx.tableIndex];
+        int embDim = config.embDim;
+
+        // 1. Write key
+        manager->WriteData(ctx.fileSystem, ctx.keyDataFile,
+            reinterpret_cast<const char*>(&key), sizeof(int64_t), ctx.keyFd);
+
+        if (config.admitAndEvictConfig.IsAdmitEnabled() && ctx.saveKeys) {
+            ctx.saveKeys->emplace_back(key);
+        }
+
+        // 2. Write embedding
+        manager->WriteData(ctx.fileSystem, ctx.embDataFile,
+            reinterpret_cast<const char*>(value), embDim * sizeof(float), ctx.embFd);
+
+        LOG_TRACE("In save, table:{}, key:{}, embedding.dim:{}.", ctx.tableName, key, embDim);
+
+        // 3. Write momentum1
+        if (manager->optimNum_ > 0) {
+            manager->WriteData(ctx.fileSystem, ctx.momentum1DataFile,
+                reinterpret_cast<const char*>(value + embDim),
+                embDim * sizeof(float), ctx.m1Fd);
+        }
+
+        // 4. Write momentum2
+        if (manager->optimNum_ > 1) {
+            manager->WriteData(ctx.fileSystem, ctx.momentum2DataFile,
+                reinterpret_cast<const char*>(value + manager->optimNum_ * embDim),
+                embDim * sizeof(float), ctx.m2Fd);
+        }
+    }
+}
+
 using namespace Embcache;
 
 EmbcacheManager::EmbcacheManager(const std::vector<EmbConfig>& embConfigs, bool needAccumulateOffset)
@@ -397,22 +457,6 @@ void EmbcacheManager::CreateMomentumDir(const std::string& pathPrefix,
     }
 }
 
-// 在 .cpp 文件顶部（或 Save 函数上方）定义
-struct EmbeddingTableWriteContext {
-    std::string tableName;
-    std::string keyDataFile;
-    std::string embDataFile;
-    std::string momentum1DataFile;
-    std::string momentum2DataFile;
-
-    int keyFd = -1;
-    int embFd = -1;
-    int m1Fd = -1;
-    int m2Fd = -1;
-
-    std::vector<int64_t>* saveKeys = nullptr; // 可选
-};
-
 void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
 {
     LOG_INFO("open file once for a table");
@@ -464,7 +508,10 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         }
 
         EmbeddingTableWriteContext ctx;
+        ctx.manager = this;
+        ctx.fileSystem = fileSystemPtr;  // 外层已获取
         ctx.tableName = tableName;
+        ctx.tableIndex = i;
         ctx.keyDataFile = keyDataFile;
         ctx.embDataFile = embDataFile;
         ctx.momentum1DataFile = momentum1DataFile;
@@ -478,14 +525,14 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         if (incremental) {
             embeddingTables_[i]->ForEachIncrementalKeys([&](const int64_t key, const float* value) {
                     ++count;
-                    WriteEmbeddingEntry(i, key, value, fileSystemPtr, ctx);
+                    WriteEmbeddingEntry(key, value, ctx);
                 },
                 incrementalKeys
             );
         } else {
-            embeddingTables_[i]->ForEach([&](const int64_t key, const float* value) {
+            embeddingTables_[i]->ForEachKey([&](const int64_t key, const float* value) {
                     ++count;
-                    WriteEmbeddingEntry(i, key, value, fileSystemPtr, ctx);
+                    WriteEmbeddingEntry(key, value, ctx);
                     }
             );
         }
@@ -497,42 +544,6 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         SaveFeatureAdmitAndEvictInfo(fileSystemPtr, i, pathPrefix, saveKeys);
         LOG_INFO("In save, table:{}, save data shape: [{}, {}].", tableName, count, embDim);
         }
-}
-
-void EmbcacheManager::WriteEmbeddingEntry(int tableIndex, int64_t key, const float* value,
-                                          const std::shared_ptr<FileSystem>& fileSystemPtr,
-                                          const EmbeddingTableWriteContext& ctx)
-{
-    const auto& config = embConfigs_[tableIndex];
-    int embDim = config.embDim;
-
-    // 1. Write key
-    WriteData(fileSystemPtr, ctx.keyDataFile,
-              reinterpret_cast<const char*>(&key), sizeof(int64_t), ctx.keyFd);
-
-    if (config.admitAndEvictConfig.IsAdmitEnabled() && ctx.saveKeys) {
-        ctx.saveKeys->emplace_back(key);
-    }
-
-    // 2. Write embedding
-    WriteData(fileSystemPtr, ctx.embDataFile,
-              reinterpret_cast<const char*>(value), embDim * sizeof(float), ctx.embFd);
-
-    LOG_TRACE("In save, table:{}, key:{}, embedding.dim:{}.", ctx.tableName, key, embDim);
-
-    // 3. Write momentum1
-    if (optimNum_ > 0) {
-        WriteData(fileSystemPtr, ctx.momentum1DataFile,
-                  reinterpret_cast<const char*>(value + embDim),
-                  embDim * sizeof(float), ctx.m1Fd);
-    }
-
-    // 4. Write momentum2
-    if (optimNum_ > 1) {
-        WriteData(fileSystemPtr, ctx.momentum2DataFile,
-                  reinterpret_cast<const char*>(value + optimNum_ * embDim),
-                  embDim * sizeof(float), ctx.m2Fd);
-    }
 }
 
 void EmbcacheManager::Check4Write(const std::shared_ptr<FileSystem>& fileSystemPtr, const std::string& filePath,
