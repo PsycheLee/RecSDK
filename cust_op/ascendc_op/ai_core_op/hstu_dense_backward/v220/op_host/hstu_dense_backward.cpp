@@ -183,7 +183,7 @@ static ge::graphStatus TilingCommonFunc(gert::TilingContext *context, HstuDenseB
 } // namespace optiling
 
 namespace optiling {
-ge::graphStatus TilingFunc(gert::TilingContext *context)
+ge::graphStatus TilingFuncDense(gert::TilingContext *context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
     const gert::RuntimeAttrs *attrs = context->GetAttrs();
@@ -196,18 +196,14 @@ ge::graphStatus TilingFunc(gert::TilingContext *context)
 
     HstuDenseBackwardTilingData tiling;
 
-    if (layout == InputLayout::JAGGED) {
-        TilingJaggedFunc(context, attrs, tiling);
-    } else {
-        TilingNormalFunc(context, attrs, tiling);
-    }
+    TilingNormalFunc(context, attrs, tiling);
 
     return TilingCommonFunc(context, tiling);
 }
 } // namespace optiling
 
 namespace ge {
-static ge::graphStatus InferShape(gert::InferShapeContext *context)
+static ge::graphStatus InferShapeDense(gert::InferShapeContext *context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
     const gert::RuntimeAttrs *attrs = context->GetAttrs();
@@ -226,7 +222,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
     return result;
 }
 
-static ge::graphStatus InferDtype(gert::InferDataTypeContext *context)
+static ge::graphStatus InferDtypeDense(gert::InferDataTypeContext *context)
 {
     // q dataType
     auto dataType = context->GetInputDataType(INDEX_T::INDEX_1);
@@ -312,10 +308,10 @@ public:
             .ExtendCfgInfo("coreType.value", "AiCore")
             .ExtendCfgInfo("prebuildPattern.value", "Opaque");
 
-        this->SetInferShape(ge::InferShape);
-        this->SetInferDataType(ge::InferDtype);
+        this->SetInferShape(ge::InferShapeDense);
+        this->SetInferDataType(ge::InferDtypeDense);
 
-        this->AICore().SetTiling(optiling::TilingFunc);
+        this->AICore().SetTiling(optiling::TilingFuncDense);
         this->AICore().AddConfig("ascend910b", aicore_config);
         this->AICore().AddConfig("ascend910_93", aicore_config);
         this->AICore().AddConfig("ascend910_95", aicore_config);
