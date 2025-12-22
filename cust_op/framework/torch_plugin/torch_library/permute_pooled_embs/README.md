@@ -118,6 +118,8 @@ torch.ops.mxrec.permute_pooled_embs(Tensor pooled_embs,
 
 #### 算子编译与部署
 
+permute_pooled_embs算子的运行依赖index_select算子，需先安装index_select算子。
+
 算子编译部署请参考[RecSDK\cust_op\README.md](../../../../README.md)中"单算子使用说明"-"算子编译"章节。
 
 #### Pytorch编译

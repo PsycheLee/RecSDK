@@ -83,7 +83,9 @@ at::Tensor permute_pooled_embs_impl_npu(
 
     auto output = at::empty_like(pooled_embs_conti);
     int64_t T = permute_list_conti.numel();
+    int64_t total_D = offset_dim_list_conti[T].item<int64_t>();
     std::vector<int64_t> cols;
+    cols.reserve(total_D);
 
     for (int64_t i = 0; i < T; i++) {
         int64_t p = permute_list_conti[i].item<int64_t>();

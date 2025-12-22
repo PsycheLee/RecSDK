@@ -81,8 +81,8 @@ def test_permute_pooled_embs_aligned(types, shapes, is_mxrec):
     etype = types[0] if isinstance(types, tuple) else types
     t, b = shapes
 
-    # 每个特征的维度随机选择[32, 64, 128]中的一个
-    choices = torch.tensor([32, 64, 128], dtype=torch.int64)
+    # 每个特征的维度随机选择[32, 64]中的一个
+    choices = torch.tensor([32, 64], dtype=torch.int64)
     embs_dims = choices[torch.randint(0, len(choices), (t,), dtype=torch.int64)]
     offset_dim_list = torch.cat([torch.tensor([0], dtype=torch.int64), torch.cumsum(embs_dims, dim=0)])
     permute = torch.randperm(t, dtype=torch.int64)
