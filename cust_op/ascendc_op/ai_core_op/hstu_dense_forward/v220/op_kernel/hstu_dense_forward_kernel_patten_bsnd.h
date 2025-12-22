@@ -261,7 +261,7 @@ public:
         }
         
         if constexpr (deterministic) {
-            AscendC::SyncAll<true>();
+            SyncAll<true>();
             if (GetBlockIdx() == 0) {
                 uint32_t zeroNumber = coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
                 auto zeroBuff = queOut.template AllocTensor<int32_t>();
@@ -272,7 +272,7 @@ public:
                 DataCopy(syncGm, overBuff, zeroNumber);
                 queOut.template FreeTensor<int32_t>(overBuff);
             }
-            AscendC::SyncAll<true>();
+            SyncAll<true>();
         }
     }
 
