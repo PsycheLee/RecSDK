@@ -141,7 +141,8 @@ ENV LD_LIBRARY_PATH=$ASCEND_BASE/driver/lib64:$ASCEND_BASE/driver/lib64/common:$
 ARG TOOLKIT_PKG=Ascend-cann-toolkit*.run
 ARG KERNEL_PKG=Ascend-cann-*-ops*.run
 # 10.删除旧的CANN
-RUN rm -rf $ASCEND_BASE/ascend-toolkit
+RUN rm -rf $ASCEND_BASE/ascend-toolkit && \
+    rm -rf $ASCEND_BASE/cann*
 
 RUN umask 0027 && \
    chmod +x $TOOLKIT_PKG && \
