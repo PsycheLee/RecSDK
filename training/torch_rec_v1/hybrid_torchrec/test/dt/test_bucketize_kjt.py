@@ -87,11 +87,12 @@ class TestBucketizeKJTBeforeAll2All:
         lengths = torch.randint(0, max_lengths, (num_features * num_lengths,))
         values = torch.randint(0, 10, size=(lengths.sum().tolist(),))
         kjt = KeyedJaggedTensor(keys=keys, values=values, lengths=lengths)
-        return kjt
+        label = torch.randint(0, 2, (num_lengths,))
+        return kjt, label
 
     @pytest.mark.parametrize("world_size", [1, 2, 3])
     def test_basic_bucketize(self, world_size):
-        kjt = self.create_kjt()
+        kjt, label = self.create_kjt()
         length = len(kjt.lengths()) // len(kjt.keys())
         block_sizes = [kjt.lengths()[i * length: i * length + length].sum() for i in range(len(kjt.keys()))]
         block_sizes = torch.tensor(block_sizes)
@@ -99,7 +100,7 @@ class TestBucketizeKJTBeforeAll2All:
 
     @pytest.mark.parametrize("world_size", [1, 2])
     def test_do_unique_without_admit(self, world_size):
-        kjt = self.create_kjt()
+        kjt, label = self.create_kjt()
         length = len(kjt.lengths()) // len(kjt.keys())
         block_sizes = [kjt.lengths()[i * length: i * length + length].sum() for i in range(len(kjt.keys()))]
         block_sizes = torch.tensor(block_sizes)
