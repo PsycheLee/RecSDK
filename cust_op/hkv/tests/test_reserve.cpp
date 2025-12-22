@@ -143,8 +143,8 @@ TEST(test_reserve, test_reserve_all_hbm) {
   EXPECT_EQ(table.size(stream), key_num);
 
   // 6. 校验扩容后，value不变
-  table.find_or_insert(key_num, device_keys, device_values_ptr, device_found,
-                       nullptr, stream);
+  table.find(key_num, device_keys, device_values_ptr, device_found,
+             nullptr, stream);
   ASSERT_EQ(aclrtSynchronizeStream(stream), ACL_ERROR_NONE);
 
   bool* host_found = nullptr;
