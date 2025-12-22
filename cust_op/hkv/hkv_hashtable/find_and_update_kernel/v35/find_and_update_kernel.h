@@ -108,10 +108,11 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_vf(
             ScoreFunctor::update_score_only(bucket_keys_ptr, target_pos, scores,
                                             kv_idx, score, bucket_capacity,
                                             false);
+            (void)Simt::AtomicExch(current_key_ptr, key);
             if (scores) {
               scores[kv_idx] = bucket_scores_ptr[target_pos];
             }
-            (void)Simt::AtomicExch(current_key_ptr, key);
+            
             break;
           }
         }
