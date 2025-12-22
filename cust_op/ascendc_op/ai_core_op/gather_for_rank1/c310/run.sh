@@ -90,7 +90,7 @@ line2=`awk '/tartet_compile_definitions(cust_op_proto PRIVATE OP_PROTO_LIB)/{pri
 sed -i "${line2}s/OP_PROTO_LIB/OP_PROTO_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
 
 sed -i '/\${ASCEND_CANN_PACKAGE_PATH}\/include/a\
-\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc\/base
+\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc
 ' ./cmake/*.cmake
 
 bash build.sh

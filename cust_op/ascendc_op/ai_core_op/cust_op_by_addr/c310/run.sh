@@ -75,7 +75,7 @@ fi
 sed -i 's:"customize":"cust_op_by_addr":g' CMakePresets.json
 
 sed -i '/\${ASCEND_CANN_PACKAGE_PATH}\/include/a\
-\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc\/base
+\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc
 ' ./cmake/*.cmake
 
 bash build.sh

@@ -22,7 +22,8 @@ See the License for the specific language governing permissions and
 #include <unistd.h>
 #include <sys/syscall.h>
 #include "securec.h"
-#include "dlog_pub.h"
+//#include "base/dlog_pub.h"
+//#include "toolchain/slog.h"
 #include "base/err_msg.h"
  
 namespace ops {
