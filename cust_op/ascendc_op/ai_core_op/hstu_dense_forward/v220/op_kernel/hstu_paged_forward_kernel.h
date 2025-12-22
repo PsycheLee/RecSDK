@@ -24,8 +24,8 @@ using namespace AscendC;
 namespace HstuDenseForward {
 constexpr int KVUBSIZE = 16384; // 176KB-160KB
 constexpr int64_t CONST_2 = 2;
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
-class HstuDenseForwardPagedKernel : public HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType> {
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+class HstuDenseForwardPagedKernel : public HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType> {
 public:
     __aicore__ inline HstuDenseForwardPagedKernel() {}
     __aicore__ inline void Compute(const HstuDenseForwardTilingData* __restrict tilingDataPtr);
@@ -78,7 +78,7 @@ private:
     uint32_t kvLtUbSize = KVUBSIZE;
 };
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::Compute(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
@@ -90,7 +90,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
 }
 
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::Init(
     const Args& args,
     const HstuDenseForwardTilingData* __restrict tilingDataPtr,
@@ -101,7 +101,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     InitPagedArgs(args, tilingDataPtr, pipePtr);
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::InitPagedArgs(
     const Args& args,
     const HstuDenseForwardTilingData* __restrict tilingDataPtr,
@@ -139,7 +139,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     this->copyHeadNum = 1;
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::CopyFromKvCache(
     uint32_t pageSid, uint32_t pageNum, uint32_t taskId)
 {
@@ -176,7 +176,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     this->computeTaskInfo[taskId].kvOffset = taskOffset;
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::CopySeqFromGT(
     const GlobalTensor<qType>& dstGt,
     const GlobalTensor<qType>& srcGt,
@@ -208,7 +208,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     }
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::CopyFromKvInputCache(
     uint32_t taskId, uint32_t pageSid, uint32_t pageNum, uint32_t cacheLen, uint32_t candLen)
 {
@@ -226,7 +226,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     this->computeTaskInfo[taskId].kvOffset = taskOffset;
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::FetchKvMayFromCache(
     uint32_t taskId)
 {
@@ -264,7 +264,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     }
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeSvMatmul(
     uint32_t taskId)
 {
@@ -278,7 +278,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
                          this->computeTaskInfo[taskId].computeBSeqLen, this->midvGt);
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeQkMatmul(
     uint32_t taskId)
 {
@@ -287,7 +287,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
                          this->headDim, this->midkGt);
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeAllBlock()
 {
     GetTaskInfo(this->sBlkId);
@@ -394,7 +394,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     ComputeTailBlock(taskId, currentTaskId, preTaskId, transtaskId);
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeTailBlock(
     uint32_t taskId, uint32_t currentTaskId, uint32_t preTaskId, uint32_t transtaskId)
 {
@@ -408,7 +408,9 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
 
         this->ComputeSvMatmul(currentTaskId);
         this->WaitSvMatmul();
-        this->WaitNextBlock(transtaskId - 1);
+        if constexpr (deterministic) {
+            this->WaitNextBlock(transtaskId - 1);
+        }
         this->TransResult(transtaskId - 1);
         return;
     }
@@ -422,7 +424,9 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
 
         this->ComputeSvMatmul(currentTaskId);
         this->WaitSvMatmul();
-        this->WaitNextBlock(transtaskId - 1);
+        if constexpr (deterministic) {
+            this->WaitNextBlock(transtaskId - 1);
+        }
         this->TransResult(transtaskId - 1);
         return;
     }
@@ -437,11 +441,13 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     this->WaitSvMatmul();
 
     this->TransResult(transtaskId - 2);
-    this->WaitNextBlock(transtaskId - 1);
+    if constexpr (deterministic) {
+        this->WaitNextBlock(transtaskId - 1);
+    }
     this->TransResult(transtaskId - 1);
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::FillTaskInfoPaged(
     uint32_t batchId, uint32_t taskId)
 {
@@ -457,7 +463,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     this->computeTaskInfo[taskId].pageNum = pageOffsetGt.GetValue(batchId + 1) - pageOffsetGt.GetValue(batchId);
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::UpdateTaskInfo(
     uint32_t taskId)
 {
@@ -509,7 +515,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     this->computeTaskInfo[taskId].needClear = 1;
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQkUseUb, maskType>::GetTaskInfo(
     uint32_t sBlkId)
 {

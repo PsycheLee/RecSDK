@@ -83,8 +83,8 @@ struct JaggedTaskArgs {
     uint32_t isEndToTail = 1;        // 该基本块所在q行在本核心中的是否到最后结束
 };
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
-class HstuDenseForwardJaggedKernel : public HstuDenseForwardKernelPattenBsnd<qType, enableBias, isQkUseUb, maskType> {
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+class HstuDenseForwardJaggedKernel : public HstuDenseForwardKernelPattenBsnd<qType, enableBias, isQkUseUb, deterministic, maskType> {
 public:
     __aicore__ inline HstuDenseForwardJaggedKernel() {}
 
@@ -132,7 +132,7 @@ public:
     GlobalTensor<oType> numTargetGt;
 };
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::Compute(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
@@ -144,7 +144,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     ComputeAllBlock();
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeSvMatmul(
     uint32_t taskId)
 {
@@ -158,7 +158,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                          computeTaskInfo[taskId].computeBSeqLen);
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeQkMatmul(
     uint32_t taskId)
 {
@@ -166,7 +166,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                          computeTaskInfo[taskId].computeASeqLen, computeTaskInfo[taskId].computeBSeqLen, this->headDim);
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeVecScore(
     uint32_t taskId)
 {
@@ -182,7 +182,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                                                  computeTaskInfo[taskId].computeBSeqLen);
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::TransResult(
     uint32_t transtaskId)
 {
@@ -194,13 +194,15 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
         this->template DoTransSvImpl<true>(transtaskId, transTaskInfo[transtaskIdModed].oOffset,
                                            transTaskInfo[transtaskIdModed].computeASeqLen);
     }
-    if (transtaskId == 0) {
-        NotifypreBlock();
+    if constexpr (deterministic)
+        if (transtaskId == 0) {
+            NotifypreBlock();
+        }
     }
 }
 
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::NotifypreBlock()
 {
     if (GetBlockIdx() > 0 && transTaskInfo[0].isStartFromZero == 0) {
@@ -211,7 +213,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::WaitNextBlock(
     uint32_t transtaskId)
 {
@@ -223,7 +225,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     }
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::ComputeAllBlock()
 {
     GetTaskInfo(this->sBlkId);
@@ -347,7 +349,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 
         this->ComputeSvMatmul(currentTaskId);
         this->WaitSvMatmul();
-        WaitNextBlock(transtaskId - 1);
+        if constexpr (deterministic) {
+            WaitNextBlock(transtaskId - 1);
+        }
         this->TransResult(transtaskId - 1);
         this->FreeQkUbTensor();
         return;
@@ -362,7 +366,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 
         this->ComputeSvMatmul(currentTaskId);
         this->WaitSvMatmul();
-        WaitNextBlock(transtaskId - 1);
+        if constexpr (deterministic) {
+            WaitNextBlock(transtaskId - 1);
+        }
         this->TransResult(transtaskId - 1);
         this->FreeQkUbTensor();
         return;
@@ -378,12 +384,14 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     this->WaitSvMatmul();
 
     this->TransResult(transtaskId - 2);
-    WaitNextBlock(transtaskId - 1);
+    if constexpr (deterministic) {
+        WaitNextBlock(transtaskId - 1);
+    }
     this->TransResult(transtaskId - 1);
     this->FreeQkUbTensor();
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::FillTaskInfo(
     uint32_t batchId, uint32_t headId, int64_t seqGlobalOffset, uint32_t taskId)
 {
@@ -441,7 +449,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     }
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::UpdateTaskInfo(
     uint32_t taskId)
 {
@@ -490,7 +498,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     computeTaskInfo[taskId].needClear = 1;
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::GetTaskInfo(
     uint32_t sBlkId)
 {
@@ -515,7 +523,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     }
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::PreInit(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
