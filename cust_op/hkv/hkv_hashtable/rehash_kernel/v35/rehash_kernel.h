@@ -18,6 +18,7 @@
 #define ASCENDC_REHASH_KERNEL_H_
 
 #include "kernel_operator.h"
+#include "../../../include/score_functor.h"
 #include "../../../include/types.h"
 #include "../../../include/utils.h"
 
@@ -38,7 +39,7 @@ __inline__ __device__ void copy_key_to_new_bucket(
     if (new_bucket->keys_[cur_pos] == EMPTY_KEY) {
       new_bucket->keys_[cur_pos] = key;
       new_bucket->scores_[cur_pos] = score;
-      new_bucket->digests_[cur_pos] = get_digest<K>(key);
+      *Bucket<K, V, S>::digests(new_bucket->keys_, bucket_max_size, cur_pos) = get_digest<K>(key);
       (*new_bucket_size)++;
 
       size_t vector_start_pos = cur_pos * dim;
@@ -83,14 +84,14 @@ __inline__ __device__ void defragmentation_for_rehash(
       // 4. 找到符合场景，将目标key前移，后将目标key位置置空
       cur_bucket->keys_[remove_pos] = cur_key;
       cur_bucket->scores_[remove_pos] = cur_bucket->scores_[cur_pos];
-      cur_bucket->digests_[remove_pos] = get_digest<K>(cur_key);
+      *Bucket<K, V, S>::digests(cur_bucket->keys_, bucket_max_size, remove_pos) = get_digest<K>(cur_key);
       for (size_t i = 0; i < dim; i++) {
         cur_bucket->vectors[remove_pos * dim + i] =
             cur_bucket->vectors[cur_pos * dim + i];
       }
 
       cur_bucket->keys_[cur_pos] = EMPTY_KEY;
-      cur_bucket->digests_[cur_pos] = empty_digest<K>();
+      *Bucket<K, V, S>::digests(cur_bucket->keys_, bucket_max_size, cur_pos) = empty_digest<K>();
 
       // 5. 当前位置变为新的空位置，重新循环
       remove_pos = cur_pos;
@@ -115,12 +116,12 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void rehash_kernel_vf(
   S cur_score = 0;
   K hashed_key = 0;
   uint64_t new_global_idx = 0;
-  uint32_t key_pos = 0;
-  size_t bkt_idx = block_index * blockDim.x + threadIdx.x;
+  uint64_t bkt_idx = block_index * blockDim.x + threadIdx.x;
   for (; bkt_idx < old_buckets_num; bkt_idx += thread_all) {
     // 1. 每个线程处理一个桶
     auto cur_bucket = table->buckets + bkt_idx;
     // 2. 遍历桶内key，进行rehash
+    uint32_t key_pos = 0;
     while (key_pos < bucket_max_size) {
       cur_key = cur_bucket->keys_[key_pos];
       cur_score = cur_bucket->scores_[key_pos];
@@ -133,7 +134,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void rehash_kernel_vf(
       hashed_key = Murmur3HashDevice(cur_key);
       new_global_idx = static_cast<uint64_t>(
           hashed_key % (new_buckets_num * bucket_max_size));
-      uint32_t new_bkt_idx = new_global_idx / bucket_max_size;
+      uint64_t new_bkt_idx = new_global_idx / bucket_max_size;
       if (new_bkt_idx == bkt_idx) {
         key_pos++;
         continue;
@@ -146,6 +147,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void rehash_kernel_vf(
           table->buckets + new_bkt_idx, table->buckets_size + new_bkt_idx,
           new_key_pos, bucket_max_size, dim);
       cur_bucket->keys_[key_pos] = EMPTY_KEY;
+      *Bucket<K, V, S>::digests(cur_bucket->keys_, bucket_max_size, key_pos) = empty_digest<K>();
       table->buckets_size[bkt_idx]--;
 
       // 5. 压缩碎片化分布的key。由于key被重排列，因此重新遍历桶。
