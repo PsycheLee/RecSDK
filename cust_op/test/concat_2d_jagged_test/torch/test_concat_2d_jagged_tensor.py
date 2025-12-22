@@ -22,7 +22,6 @@ if debug:
     random.seed(seed)
 
 
-
 def concat_jagged_tensor_golden(value_a, value_b, offset_a, offset_b, max_seqlens):
     valuesList = [value_a, value_b]
     offsetList = [offset_a, offset_b]
@@ -33,7 +32,7 @@ def concat_jagged_tensor_golden(value_a, value_b, offset_a, offset_b, max_seqlen
         for i in range(offsetListLen):
             for k in range(offsetList[i][j], offsetList[i][j+1]):
                 output.append(valuesList[i][k])
-    return np.array(output)
+    return torch.stack(output)
 
 
 def split_jagged_tensor_golden(input_values, offset_a, offset_b):
@@ -81,28 +80,28 @@ def generate_increasing_sequence(num: int, seq_len: int):
 def gen_data(jt_num, inputs_shape, input_col, input_dtype):
     input_values = []
     for i in range(jt_num):
-        input_value = np.random.uniform(1, 100, [inputs_shape[i], input_col]).astype(input_dtype)
+        input_value = np.random.uniform(1, 100, [inputs_shape[i], input_col])
+        input_value = torch.from_numpy(input_value).to(input_dtype)
         input_values.append(input_value)
     offsets = []
     seq_len = random_seq_len(num=min(inputs_shape), min_len=2)
     for i in range(0, jt_num):
         offset = generate_increasing_sequence(num=inputs_shape[i], seq_len=seq_len)
+        offset = torch.from_numpy(offset).to(input_dtype)
         offsets.append(offset)
 
     seqlens = []
     for i in range(jt_num):
-        seqlen = []
         for j in range(len(offsets[i]) - 1):
-            seqlen.append(offsets[i][j + 1] - offsets[i][j])
-        seqlens.append(seqlen)
+            seqlens.append(offsets[i][j + 1] - offsets[i][j])
 
-    max_seqlens_np = np.array([max(seqlen) for seqlen in seqlens], dtype=np.int32)
-    return input_values, offsets, max_seqlens_np
+    max_seqlens = max(seqlens)
+    return input_values, offsets, max_seqlens
 
 
 @pytest.mark.parametrize("input_shape", [[2, 3], [20, 15]])
 @pytest.mark.parametrize("input_col", [32, 16])
-@pytest.mark.parametrize("input_dtype", [np.float16, np.float32])
+@pytest.mark.parametrize("input_dtype", [torch.float16, torch.float32, torch.bfloat16])
 def test_concat_jagged_tensor(input_shape, input_col, input_dtype):
     jt_num = 2
     values, offsets, max_seqlens = gen_data(jt_num, input_shape, input_col, input_dtype)
@@ -113,13 +112,15 @@ def test_concat_jagged_tensor(input_shape, input_col, input_dtype):
                                                 offsets[1],
                                                 max_seqlens)
 
-    valuesA = torch.from_numpy(values[0]).to(torch.float16).to(torch.device(DEVICE))
-    valuesB = torch.from_numpy(values[1]).to(torch.float16).to(torch.device(DEVICE))
-    offsetA = torch.from_numpy(offsets[0]).to(torch.int64).to(torch.device(DEVICE))
-    offsetB = torch.from_numpy(offsets[1]).to(torch.int64).to(torch.device(DEVICE))
+    valuesA = values[0].to(torch.device(DEVICE))
+    valuesB = values[1].to(torch.device(DEVICE))
+    offsetA = offsets[0].to(torch.device(DEVICE))
+    offsetB = offsets[1].to(torch.device(DEVICE))
 
     test_ouput = torch.ops.mxrec.concat_2d_jagged(max_seqlens, valuesA, valuesB, offsetA, offsetB)
-    assert torch.allclose(golden_output, test_ouput, rtol=1e-04, atol=1e-04), "gloden and result is not closed"
+    golden_output_cpu = golden_output.to(torch.device('cpu'))
+    test_ouput_cpu = test_ouput.to(torch.device('cpu'))
+    assert torch.allclose(golden_output_cpu, test_ouput_cpu, rtol=1e-04, atol=1e-04), "gloden and result is not closed"
 
 
 
@@ -145,6 +146,3 @@ def test_split_jagged_tensor(output_shape, input_col, input_dtype):
 
     assert torch.allclose(gold_value_a, test_value_a, rtol=1e-04, atol=1e-04), "gloden and result is not closed"
     assert torch.allclose(gold_value_b, test_value_b, rtol=1e-04, atol=1e-04), "gloden and result is not closed"
-    
-
-

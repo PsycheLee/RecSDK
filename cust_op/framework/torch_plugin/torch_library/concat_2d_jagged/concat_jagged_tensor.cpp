@@ -77,7 +77,7 @@ at::Tensor concat_2d_jagged_npu(
 
     // offset
     at::Tensor offsets = at::cat({offsetA, offsetB}, 0);
-    std::vector<int64_t> offsetVector = tensor_to_vector<int64_4>(offsets);
+    std::vector<int64_t> offsetVector = tensor_to_vector<int64_t>(offsets);
     auto offsetArray = vec_to_intarray(offsetVector);
 
     // tensor list
@@ -98,8 +98,8 @@ tuple<Tensor, Tensor> split_2d_jagged_npu(
     const SymInt &maxSeqlen,
     const Tensor &offsetA,
     const Tensor &offsetB,
-    const int64_t dense_size = 0,
-    const int64_t nPrefixToRight = 0){
+    const SymInt dense_size = 0,
+    const SymInt nPrefixToRight = 0){
     // check offset
     TORCH_CHECK(offsetA.dim() == 1, "offsetA must be a 1-dimensional tensor.");
     TORCH_CHECK(offsetB.dim() == 1, "offsetB must be a 1-dimensional tensor.");
