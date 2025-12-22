@@ -94,7 +94,7 @@ class TestHstuDeltaqkDemo:
 
         output = torch.ops.mxrec.hstu_jagged(
             q_npu, k_npu, v_npu, mask_npu, bias_npu, mask_type, max_seq_len_q, max_seq_len_k, silu_scale,
-            seq_offset, seq_offset_k
+            seq_offset, seq_offset_k, deterministic = False
         )
         torch.npu.synchronize()
         return output.cpu().reshape(-1)

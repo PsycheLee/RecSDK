@@ -127,6 +127,7 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "           Tensor num_target=None, "
           "           int target_group_size=0, "
           "           float? alpha=1.0, "
+          "           *, "
           "           bool deterministic) -> Tensor");
 }
 

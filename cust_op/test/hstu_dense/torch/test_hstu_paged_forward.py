@@ -475,6 +475,7 @@ def paged_hstu_attn_kernel(
             kv_raw_metadata[2], dtype=torch.int32, device=device
         ),
         alpha=1.0 / (head_dim ** 0.5),
+        deterministic = False,
     )
     torch.npu.synchronize()
     attn_out_golden = attn_out_golden.view(-1, num_heads_q, head_dim)

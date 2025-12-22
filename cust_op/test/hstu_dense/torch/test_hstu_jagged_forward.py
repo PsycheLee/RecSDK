@@ -97,7 +97,7 @@ class TestHstuJaggedDemo:
         # 函数重载：hstu_jagged -> hstu_jagged.equal
         output = torch.ops.mxrec.hstu_jagged(
             q_npu, k_npu, v_npu, mask_npu, bias_npu, mask_type, max_seq_len, silu_scale, seq_offset,
-            num_context, num_target, target_group_size
+            num_context, num_target, target_group_size, deterministic = False
         )
         torch.npu.synchronize()
         return output.cpu()
