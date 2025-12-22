@@ -157,4 +157,4 @@ class TestBucketizeKJTBeforeAll2All:
             if i>0 and i%5==0:
                 tmp.pop(0)
             assert values_stats[tmp[0]][int(bucketized.values()[i])]["count"] == bucketized.counts[i][0]
-            assert values_stats[tmp[0]][int(bucketized.values()[i])]["count"] == bucketized.counts[i][1]
+            assert values_stats[tmp[0]][int(bucketized.values()[i])]["label"] == bucketized.counts[i][1]
