@@ -194,7 +194,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
         this->template DoTransSvImpl<true>(transtaskId, transTaskInfo[transtaskIdModed].oOffset,
                                            transTaskInfo[transtaskIdModed].computeASeqLen);
     }
-    if constexpr (deterministic)
+    if constexpr (deterministic) {
         if (transtaskId == 0) {
             NotifypreBlock();
         }
