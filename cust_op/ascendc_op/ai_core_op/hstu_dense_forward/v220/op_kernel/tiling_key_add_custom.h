@@ -17,10 +17,10 @@ ASCENDC_TPL_BOOL_DECL(deterministic, 0, 1),
 // 用于调用GET_TPL_TILING_KEY获取TilingKey时，接口内部校验TilingKey是否合法
 ASCENDC_TPL_SEL(
     ASCENDC_TPL_ARGS_SEL(
-    ASCENDC_TPL_DTYPE_SEL(maskedType, DT_INT16),
+    ASCENDC_TPL_DTYPE_SEL(maskedType, 2, ASCENDC_TPL_UI_LIST, 0, 1, 2, 3),
     ASCENDC_TPL_BOOL_SEL(enableBias, 0, 1),
     ASCENDC_TPL_BOOL_SEL(isQkUseUb, 0, 1),
-    ASCENDC_TPL_DTYPE_SEL(typeTilingKey, DT_INT16),
+    ASCENDC_TPL_DTYPE_SEL(typeTilingKey, 2, ASCENDC_TPL_UI_LIST, 0, 1, 2, 3),
     ASCENDC_TPL_BOOL_SEL(deterministic, 0, 1),
     ),
 );
