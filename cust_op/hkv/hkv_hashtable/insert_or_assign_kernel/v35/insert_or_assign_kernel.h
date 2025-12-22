@@ -97,9 +97,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_vf(
         // 抢占成功
         if (try_key == current_key) {
           target_pos = current_pos;
-          ScoreFunctor::update_with_digest(bucket_keys, target_pos, scores,
-                                           kv_idx, score, bucket_max_size,
-                                           get_digest<K>(key), false);
+          ScoreFunctor::update_score_only(bucket_keys, target_pos, scores,
+                                          kv_idx, score, bucket_max_size,
+                                          false);
           break;
         }
         // 3.2 找到空位
@@ -221,6 +221,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
     uint64_t bkt_idx = global_idx / bucket_max_size;
 
     __gm__ int32_t* bucket_size = buckets_size + bkt_idx;
+    int32_t cur_bucket_size = *bucket_size;
     __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
     __gm__ K* bucket_keys = bucket->keys_;
     __gm__ V* bucket_values = bucket->vectors;
@@ -263,9 +264,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
           if (try_key == key) {
             occupy_result = OccupyResult::DUPLICATE;
             key_pos = possible_pos;
-            ScoreFunctor::update_with_digest(bucket_keys, key_pos, scores,
-                                             kv_idx, score, bucket_max_size,
-                                             get_digest<K>(key), false);
+            ScoreFunctor::update_score_only(bucket_keys, key_pos, scores,
+                                            kv_idx, score, bucket_max_size,
+                                            false);
             break;
           }
         } while (true);
@@ -273,7 +274,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
         if (occupy_result == OccupyResult::DUPLICATE) {
           break;
           // 3.4 未找到，且桶已满，进行下一波对比
-        } else if (*bucket_size == bucket_max_size) {
+        } else if (cur_bucket_size == bucket_max_size) {
           continue;
         }
         // 3.5 未找到，桶未满，找空桶
