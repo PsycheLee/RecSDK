@@ -28,8 +28,8 @@ def reduce_grads(keys, grads):
     exp_keys, inv, cnts = torch.unique(keys, sorted=False, return_inverse=True, return_counts=True)
 
     # reduce
-    input = torch.zeros(exp_keys.size(0), grads.size(1))
-    exp_grads = input.scatter_reduce(0, inv.unsqueeze(1).expand_as(grads), grads, reduce='sum')
+    tmp = torch.zeros(exp_keys.size(0), grads.size(1))
+    exp_grads = tmp.scatter_reduce(0, inv.unsqueeze(1).expand_as(grads), grads, reduce='sum')
 
     return exp_keys, exp_grads, inv
 
