@@ -133,7 +133,7 @@ public:
 };
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, maskType>::Compute(
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::Compute(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
     int blockIdx = GetBlockIdx();
