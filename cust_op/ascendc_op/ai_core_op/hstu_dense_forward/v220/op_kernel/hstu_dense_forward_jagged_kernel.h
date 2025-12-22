@@ -133,7 +133,8 @@ public:
 };
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::Compute(
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
+                                                    deterministic, maskType>::Compute(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
     int blockIdx = GetBlockIdx();
@@ -145,7 +146,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::ComputeSvMatmul(
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
+                                                    deterministic, maskType>::ComputeSvMatmul(
     uint32_t taskId)
 {
     int isAtomic = 1;
@@ -159,7 +161,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::ComputeQkMatmul(
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
+                                                    deterministic, maskType>::ComputeQkMatmul(
     uint32_t taskId)
 {
     this->DoQkMatmulImpl(computeTaskInfo[taskId].iOffset, computeTaskInfo[taskId].kOffset, taskId,
@@ -167,7 +170,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::ComputeVecScore(
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
+                                                    deterministic, maskType>::ComputeVecScore(
     uint32_t taskId)
 {
     int64_t biasOffset = computeTaskInfo[taskId].batchId * this->headNum * this->maxSeqLenQ * this->maxSeqLenK +
@@ -183,7 +187,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::TransResult(
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
+                                                    deterministic, maskType>::TransResult(
     uint32_t transtaskId)
 {
     uint32_t transtaskIdModed = transtaskId % TRANS_PIPE_NUM;
@@ -203,7 +208,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::NotifypreBlock()
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
+                                                    deterministic, maskType>::NotifypreBlock()
 {
     if (GetBlockIdx() > 0 && transTaskInfo[0].isStartFromZero == 0) {
         auto syncBuf = this->vecIn.template AllocTensor<int32_t>();
@@ -214,7 +220,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::WaitNextBlock(
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
+                                                    deterministic, maskType>::WaitNextBlock(
     uint32_t transtaskId)
 {
     if (GetBlockIdx() + 1 < GetBlockNum() * GetTaskRation() &&
@@ -226,7 +233,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::ComputeAllBlock()
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
+                                                    deterministic, maskType>::ComputeAllBlock()
 {
     GetTaskInfo(this->sBlkId);
 
@@ -392,7 +400,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::FillTaskInfo(
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
+                                                    deterministic, maskType>::FillTaskInfo(
     uint32_t batchId, uint32_t headId, int64_t seqGlobalOffset, uint32_t taskId)
 {
     if (batchId >= this->batchSize) {
@@ -450,7 +459,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::UpdateTaskInfo(
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
+                                                    deterministic, maskType>::UpdateTaskInfo(
     uint32_t taskId)
 {
     auto batchId = computeTaskInfo[taskId].batchId;
@@ -499,7 +509,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::GetTaskInfo(
+__aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
+                                                    deterministic, maskType>::GetTaskInfo(
     uint32_t sBlkId)
 {
     uint32_t offsetOfBlk = 0;
