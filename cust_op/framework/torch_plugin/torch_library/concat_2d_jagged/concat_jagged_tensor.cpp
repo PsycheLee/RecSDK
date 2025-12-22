@@ -16,6 +16,7 @@ using torch::autograd::Function;
 using torch::autograd::Variable;
 using tensor_list = std::vector<at::Tensor>;
 using namespace at;
+using namespace std;
 
 
 constexpr int EXPECTED_DIM_2D = 2;
@@ -41,12 +42,12 @@ std::vector<T> tensor_to_vector(const at::Tensor& tensor)
     const T* data_ptr = tensor_cpu_contiguous.data_ptr<T>();
     size_t elem_count = tensor_cpu_contiguous.numel();
     result.insert(result.end(), data_ptr, data_ptr + elem_count);
-    return result
+    return result;
 }
 
 c10::optional<at::IntArrayRef> vec_to_intarray(const std::vector<int64_t>& vec)
 {
-    if(!vec,empty()){
+    if(!vec.empty()){
         at::IntArrayRef arr_ref(vec);
         return c10::optional<at::IntArrayRef>(arr_ref);
     }
@@ -66,21 +67,22 @@ at::Tensor concat_2d_jagged_npu(
     // check offset
     TORCH_CHECK(offsetA.dim() == 1, "offsetA must be a 1-dimensional tensor.");
     TORCH_CHECK(offsetB.dim() == 1, "offsetB must be a 1-dimensional tensor.");
-    // check values size
-    TORCH_CHECK(valuesA.size(0) == valuesB.size(0),
+    // check offset size
+    TORCH_CHECK(offsetA.size(0) == offsetA.size(0),
                 "offsetA and offsetB must have the same length.");
 
     TORCH_CHECK(valuesA.size(0) >= 1, "offset must have length >= 1.");
     // offsetlen
-    int64_t offsetlen = valuesA.size(0);
+    int64_t offsetlen = offsetA.size(0);
 
     // offset
-    at::tensor offsets = at::cat({offsetA, offsetB}, 0);
-    std::vector<int64_t> offsetVector = tensor_to_vector(offsets);
+    at::Tensor offsets = at::cat({offsetA, offsetB}, 0);
+    std::vector<int64_t> offsetVector = tensor_to_vector<int64_4>(offsets);
     auto offsetArray = vec_to_intarray(offsetVector);
 
     // tensor list
-    at::TensorList values = at::TensorList({valuesA, valuesB});
+    std::vector<at::Tensor> values_vec = {valuesA, valuesB};
+    at::TensorList values = at::TensorList(values_vec);
     int64_t jtNum = 2;
     // result
     int64_t resultRows = valuesA.size(0) + valuesB.size(0);
@@ -91,7 +93,7 @@ at::Tensor concat_2d_jagged_npu(
 }
 
 
-at::Tensor split_2d_jagged_npu(
+tuple<Tensor, Tensor> split_2d_jagged_npu(
     const Tensor &values,
     const SymInt &maxSeqlen,
     const Tensor &offsetA,
@@ -101,33 +103,35 @@ at::Tensor split_2d_jagged_npu(
     // check offset
     TORCH_CHECK(offsetA.dim() == 1, "offsetA must be a 1-dimensional tensor.");
     TORCH_CHECK(offsetB.dim() == 1, "offsetB must be a 1-dimensional tensor.");
-    // check offset
-    TORCH_CHECK(valuesA.size(0) == valuesB.size(0),
+    // check offset size
+    TORCH_CHECK(offsetA.size(0) == offsetA.size(0),
                 "offsetA and offsetB must have the same length.");
 
-    TORCH_CHECK(valuesA.size(0) >= 1, "offset must have length >= 1.");
+    // check values
+    TORCH_CHECK(values.dim() == EXPECTED_DIM_2D, "values must be a 2-dimensional tensor.");
+
     // offsetlen
-    int64_t offsetlen = valuesA.size(0);
+    int64_t offsetlen = offsetA.size(0);
 
     // offset
-    at::tensor offsets = at::cat({offsetA, offsetB}, 0);
-    std::vector<int64_t> offsetVector = tensor_to_vector(offsets);
+    at::Tensor offsets = at::cat({offsetA, offsetB}, 0);
+    std::vector<int64_t> offsetVector = tensor_to_vector<int64_t>(offsets);
     auto offsetArray = vec_to_intarray(offsetVector);
 
     int64_t jtNum = 2;
     // outputs
-    int64_t RowsA = offsetA[-1].item<int64_t>() - 1;
-    int64_t RowsB = offsetB[-1].item<int64_t>() - 1;
+    int64_t RowsA = offsetA[-1].item<int64_t>();
+    int64_t RowsB = offsetB[-1].item<int64_t>();
     int64_t resultCols = values.size(1);
     tensor_list outputs;
     auto outputA = at::empty({RowsA, resultCols}, values.options());
-    auto outputB = at::empty({RowsA, resultCols}, values.options());
+    auto outputB = at::empty({RowsB, resultCols}, values.options());
     outputs.push_back(outputA);
     outputs.push_back(outputB);
     at::TensorList outputs_list = at::TensorList(outputs);
-    EXEC_NPU_CMD(aclnnConcatJaggedTensor, values, offsetArray, offsetlen, jtNum, outputs_list);
+    EXEC_NPU_CMD(aclnnConcatJaggedTensorGrad, values, offsetArray, offsetlen, jtNum, outputs_list);
 
-    return outputs_list;
+    return make_tuple(outputA, outputB);
 }
 
 
@@ -148,7 +152,9 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
     m.def("split_2d_jagged(Tensor values, "
           "                SymInt maxSeqlen, "
           "                Tensor offsetA, "
-          "                Tensor offsetB) -> Tensor[] ");
+          "                Tensor offsetB, "
+          "                SymInt dense_size = 0, "
+          "                SymInt nPrefixToRight = 0) -> (Tensor, Tensor) ");
 }
 
 
