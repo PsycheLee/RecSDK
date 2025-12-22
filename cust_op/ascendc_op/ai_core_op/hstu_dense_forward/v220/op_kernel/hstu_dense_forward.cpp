@@ -57,42 +57,42 @@ __aicore__ inline void InvokeHstuOpImpl(const HstuDenseForward::Args& args)
 #include "hstu_kernel_tiling_key.h"
 
 template<int maskedType, bool enableBias, bool isQkUseUb, int typeTilingKey, bool deterministic>
-extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
-                                                         GM_ADDR k,
-                                                         GM_ADDR v,
-                                                         GM_ADDR mask,
-                                                         GM_ADDR attnBias,
-                                                         GM_ADDR seq_offset_q,
-                                                         GM_ADDR seq_offset_k,
-                                                         GM_ADDR seq_offset_t,
-                                                         GM_ADDR kv_cache,
-                                                         GM_ADDR page_offsets,
-                                                         GM_ADDR page_ids,
-                                                         GM_ADDR last_page_len,
-                                                         GM_ADDR num_context,
-                                                         GM_ADDR num_target,
-                                                         GM_ADDR attnOutput,
-                                                         GM_ADDR workspace,
-                                                         GM_ADDR tiling)
+__global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
+                                              GM_ADDR k,
+                                              GM_ADDR v,
+                                              GM_ADDR mask,
+                                              GM_ADDR attnBias,
+                                              GM_ADDR seq_offset_q,
+                                              GM_ADDR seq_offset_k,
+                                              GM_ADDR seq_offset_t,
+                                              GM_ADDR kv_cache,
+                                              GM_ADDR page_offsets,
+                                              GM_ADDR page_ids,
+                                              GM_ADDR last_page_len,
+                                              GM_ADDR num_context,
+                                              GM_ADDR num_target,
+                                              GM_ADDR attnOutput,
+                                              GM_ADDR workspace,
+                                              GM_ADDR tiling)
 {
     GET_TILING_DATA(tiling_data, tiling);
     HstuDenseForward::Args args{q, k, v, mask, attnBias, seq_offset_q, seq_offset_k,
                                 seq_offset_t, kv_cache, page_offsets, page_ids, last_page_len,
                                 num_context, num_target, attnOutput, workspace, tiling};
 #ifdef SUPPORT_V200
-    if constexpr (typeTilingKey == NORMAL_TILING_KEY) {
+    if constexpr (typeTilingKey == HstuDenseForward::NORMAL_TILING_KEY) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernelv200<half>>(args);
     }
 #else
-    if constexpr (typeTilingKey == NORMAL_TILING_KEY) {
+    if constexpr (typeTilingKey == HstuDenseForward::NORMAL_TILING_KEY) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<
-            DTYPE_Q, enableBias, isQkUseUb, typeTilingKey>>(args);
-    } else if constexpr (typeTilingKey == JAGGED_TILING_KEY) {
+            DTYPE_Q, enableBias, isQkUseUb, static_cast<HstuDenseForward::CausalMaskT>(typeTilingKey)>>(args);
+    } else if constexpr (typeTilingKey == HstuDenseForward::JAGGED_TILING_KEY) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<
-            DTYPE_Q, enableBias, isQkUseUb, typeTilingKey>>(args);
-    } else if constexpr (typeTilingKey == PAGED_TILING_KEY) {
+            DTYPE_Q, DTYPE_SEQ_OFFSET_Q, enableBias, isQkUseUb, static_cast<HstuDenseForward::CausalMaskT>(typeTilingKey)>>(args);
+    } else if constexpr (typeTilingKey == HstuDenseForward::PAGED_TILING_KEY) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardPagedKernel<
-            DTYPE_Q, enableBias, isQkUseUb, typeTilingKey>>(args);
+            DTYPE_Q, DTYPE_SEQ_OFFSET_Q, enableBias, isQkUseUb, static_cast<HstuDenseForward::CausalMaskT>(typeTilingKey)>>(args);
     }
 #endif
 }
