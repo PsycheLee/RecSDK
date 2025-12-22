@@ -826,6 +826,7 @@ class EmbCacheShardedEmbeddingCollection(ShardedEmbeddingCollection):
         self,
         ctx: EmbeddingCollectionAwaitable,
         features: KeyedJaggedTensorWithTimestamp,
+        labels: Optional[torch.Tensor] = None,
     ) -> Awaitable[Awaitable[KJTList]]:
         """
         feature的顺序按照Dict[str, list[]]  shardType -> [t.feature_name for t in tables]
@@ -862,7 +863,7 @@ class EmbCacheShardedEmbeddingCollection(ShardedEmbeddingCollection):
                 shard_context = HybridSequenceShardingContext(
                     features_before_input_dist=features
                 )
-                awaitables.append(input_dist(features, shard_context))
+                awaitables.append(input_dist(features, shard_context, labels))
 
                 ctx.sharding_contexts.append(shard_context)
             if unpadded_features is not None:

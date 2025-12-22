@@ -56,7 +56,7 @@ public:
 
     const std::unordered_map<int64_t, FeatureRecord>& GetFeatureCountMap();
     const std::unordered_map<int64_t, std::time_t>& GetFeatureTimestampMap();
-    const std::unordered_map<int64_t, double>& FeatureFilter::GetScoreRecordMap()
+    const std::unordered_map<int64_t, double>& GetScoreRecordMap();
 
     void LoadFeatureRecords(const std::vector<int64_t>& keys, std::vector<uint64_t>& counts);
     void LoadTimestampRecords(const std::vector<int64_t>& keys, std::vector<int64_t>& timestamps);

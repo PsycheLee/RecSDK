@@ -863,7 +863,7 @@ void EmbcacheManager::StatisticsKeyCount(const at::Tensor& batchKeys, const torc
     if (!isCountDataEmpty) {
         int64_t countNum = batchKeys.numel();
         int64_t countNumFromCounts = countNum * batchKeyCounts.dim();
-        TORCH_CHECK(batchKeys.numel() == countNumFromCounts,
+        TORCH_CHECK(batchKeyCounts.numel() == countNumFromCounts,
                     "batchKeys length should equal with batchKeyCounts length when batchKeyCounts is not empty.")
     }
 

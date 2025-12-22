@@ -18,14 +18,6 @@
 
 namespace Embcache {
 
-FeatureFilter::FeatureFilter(const std::string& tableName, int64_t admitThreshold,
-                             uint64_t evictThreshold, uint64_t evictStepInterval)
-    : tableName_(tableName), admitThreshold_(admitThreshold),
-      evictThreshold_(evictThreshold), evictStepInterval_(evictStepInterval)
-{
-    TORCH_CHECK(evictStepInterval > 0, "evictStepInterval should be > 0");
-}
-
 void FeatureFilter::RecordTimestamp(const int64_t* featureDataPtr, int64_t startIndex, int64_t endIndex,
                                     const int64_t* timestampDataPtr)
 {
@@ -149,7 +141,7 @@ void FeatureFilter::LoadScoreRecords(const std::vector<int64_t>& keys, std::vect
         throw std::runtime_error("Failed to load key count info, vector size is not same between keys and counts.");
     }
     for (size_t i = 0; i < keys.size(); ++i) {
-        scoreRecordMap_[keys[i]] = static_cast<std::time_t>(scores[i]);
+        scoreRecordMap_[keys[i]] = static_cast<double>(scores[i]);
     }
 }
 
@@ -187,6 +179,13 @@ void FeatureFilter::StatisticsKeyCount(const int64_t* featureDataPtr, const int6
                 rawLabel = 0;
             } 
         }
+        if (rawCount < 0){
+            rawCount = 0;
+        }
+        if (rawLabel < 0){
+            rawLabel = 0;
+        }
+        
         auto count = static_cast<uint64_t>(rawCount);
         auto label = static_cast<uint64_t>(rawLabel);
         auto iter = featureRecordMap_.find(feature);
@@ -216,12 +215,14 @@ void FeatureFilter::CountFilter(int64_t* featureDataPtr, int64_t startIndex, int
     for (int64_t i = startIndex; i < endIndex; ++i) {
         auto feature = *(featureDataPtr + i);
         auto iter = featureRecordMap_.find(feature);
-        score = ComputeScore(iter->second.count, iter->second.label, this->scoring_params_);
-        iter->second.score = score;
-        if (score < thresholdCount) {
-            LOG_DEBUG("Feature filtered out due to insufficient count. TableName : {}, Feature : {}, Count : {}, "
-                      "Threshold : {}", tableName_, feature, iter->second.count, thresholdCount);
-            *(featureDataPtr + i) = INVALID_KEY;
+        if (iter != featureRecordMap_.end()) {
+            score = ComputeScore(iter->second.count, iter->second.label, this->scoreParams_);
+            iter->second.score = score;
+            if (score < thresholdCount) {
+                LOG_DEBUG("Feature filtered out due to insufficient count. TableName : {}, Feature : {}, Count : {}, "
+                        "Threshold : {}", tableName_, feature, iter->second.count, thresholdCount);
+                *(featureDataPtr + i) = INVALID_KEY;
+            }
         }
     }
 }

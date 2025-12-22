@@ -208,7 +208,6 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
             inverse_indices
         )
         self._extra: Optional[torch.Tensor] = extra
-
         # 设置字段张量
         field_tensors = field_tensors or {}
 
@@ -221,10 +220,10 @@ class KeyedExtendedJaggedTensor(KeyedJaggedTensor, Generic[T]):
         if self._fields:
             tensor = field_tensors.get(self._fields, extra)
             if tensor is not None and tensor.dim() == 2:
-                tensor_size = tensor[0].size()
+                tensor_size = tensor.size(0)
             elif tensor is not None:
-                tensor_size = tensor.size()
-            if tensor is not None and values.size() != tensor_size:
+                tensor_size = tensor.size(0)
+            if tensor is not None and values.size(0) != tensor_size(0):
                 raise ValueError(
                     f"Field '{self._fields}' size must match values size, "
                     f"but got tensor size: {tensor.size()}, values size: {values.size()}"
