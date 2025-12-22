@@ -54,6 +54,7 @@ __aicore__ inline void InvokeHstuOpImpl(const HstuDenseForward::Args& args)
 #endif
 
 #include "kernel_operator.h"
+#include "hstu_kernel_tiling_key.h"
 
 template<int maskedType, bool enableBias, bool isQkUseUb, int typeTilingKey, bool deterministic>
 extern "C" __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,

@@ -18,6 +18,8 @@ See the License for the specific language governing permissions and
 #include "register/op_def_registry.h"
 #include "matmul_check.h"
 #include "tiling_policy.h"
+#include "../op_kernel/hstu_kernel_tiling_key.h"
+
 using namespace MatmulTilingCheck;
 
 namespace HstuDenseForward {
@@ -237,7 +239,7 @@ bool TilingPolicy::TilingKeySet(gert::TilingContext* context, optiling::HstuDens
 }
 
 bool TilingPolicy::TilingKeySetImpl(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling,
-    uint32_t typeTilingKey, bool deterministic)
+    uint32_t typeTilingKey)
 {
     // A2/A3默认为false，在A5上可以选择qk结果是否使用ub，通过(tiling.get_blockHeight() == BLOCK_HEIGHT)判断
     bool isQkUseUb = false;
