@@ -84,7 +84,8 @@ struct JaggedTaskArgs {
 };
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-class HstuDenseForwardJaggedKernel : public HstuDenseForwardKernelPattenBsnd<qType, enableBias, isQkUseUb, deterministic, maskType> {
+class HstuDenseForwardJaggedKernel : public HstuDenseForwardKernelPattenBsnd<qType, enableBias,
+                                                                             isQkUseUb,deterministic, maskType> {
 public:
     __aicore__ inline HstuDenseForwardJaggedKernel() {}
 
@@ -535,7 +536,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
-__aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb, deterministic, maskType>::PreInit(
+__aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
+                                                   deterministic, maskType>::PreInit(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
     seqOffsetsQGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetQ), this->xDim0 + 1);

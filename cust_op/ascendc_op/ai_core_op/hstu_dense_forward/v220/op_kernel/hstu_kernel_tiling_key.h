@@ -12,7 +12,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
-#ifndef HSTU_KERNEL_TILING_KEY_H 
+#ifndef HSTU_KERNEL_TILING_KEY_H
 #define HSTU_KERNEL_TILING_KEY_H
 
 #include "ascendc/host_api/tiling/template_argument.h"
