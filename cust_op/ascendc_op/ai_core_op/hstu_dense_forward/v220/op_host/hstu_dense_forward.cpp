@@ -52,9 +52,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     auto tilingPolicy = TilingPolicyFactory::CreatePolicy(layout);
     OPS_CHECK_PTR_NULL(tilingPolicy, return ge::GRAPH_FAILED);
 
-    const uint64_t tilingKey = GET_TPL_TILING_KEY(D_T_X, D_T_Y, D_T_Z, TILE_NUM, IS_SPLIT);
-    context->SetTilingKey(tilingKey);
-
     return tilingPolicy->TilingProcess(context);
 }
 }  // namespace optiling
@@ -161,7 +158,7 @@ public:
         this->Attr("target_group_size").AttrType(OPTIONAL).Int(0);
         this->Attr("is_delta_qk").AttrType(OPTIONAL).Int(0);
         this->Attr("alpha").Float();
-        this->Attr("deterministic").bool().AttrType(OPTIONAL).Int(0);
+        this->Attr("deterministic").bool().AttrType(OPTIONAL).Int(false);
 
         OpAICoreConfig aicore_config;
         aicore_config.DynamicCompileStaticFlag(true)

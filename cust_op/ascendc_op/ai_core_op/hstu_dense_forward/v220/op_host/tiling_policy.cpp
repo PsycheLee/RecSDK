@@ -237,16 +237,20 @@ bool TilingPolicy::TilingKeySet(gert::TilingContext* context, optiling::HstuDens
 }
 
 bool TilingPolicy::TilingKeySetImpl(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling,
-    uint32_t typeTilingKey)
+    uint32_t typeTilingKey, bool deterministic)
 {
     // A2/A3默认为false，在A5上可以选择qk结果是否使用ub，通过(tiling.get_blockHeight() == BLOCK_HEIGHT)判断
     bool isQkUseUb = false;
     bool enableBias = tiling.get_enableBias();
+    bool enableDeteministic = tiling.get_deterministic();
     uint32_t maskType = tiling.get_maskType();
     uint32_t maskedType = maskType & 0x3;
     // 组合tiling key：
-    auto key = (maskedType << 4) | (enableBias << 3) | (isQkUseUb << 2) | typeTilingKey;
-    context->SetTilingKey(key);
+    
+    const uint64_t tilingKey = GET_TPL_TILING_KEY(maskedType, enableBias, isQkUseUb,
+                                                  typeTilingKey, enableDeteministic);
+    context->SetTilingKey(tilingKey);
+
     return true;
 }
 
@@ -262,6 +266,7 @@ void TilingPolicy::DumpTiling(optiling::HstuDenseForwardTilingData& tiling)
     OPS_LOG_D("maxSeqLen = %d\n", tiling.get_maxSeqLen());
     OPS_LOG_D("siluScale = %f\n", tiling.get_siluScale());
     OPS_LOG_D("alpha = %f\n", tiling.get_alpha());
+    OPS_LOG_D("deterministic = %f\n", tiling.get_deterministic());
 }
 
 }

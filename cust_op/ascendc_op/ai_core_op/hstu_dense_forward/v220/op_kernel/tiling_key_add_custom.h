@@ -1,17 +1,15 @@
 #include "ascendc/host_api/tiling/template_argument.h"
 
-// 模板参数
-
 // maskedType: { 0:mask_tril, 2:mask_none, 3:mask_custom }
 // enableBias: { 0:no_bias, 1:bias }
 // isQkUseUb: { 0:no_ub, 1:ub }
 // typeTilingKey: { 0:normal, 1:jagged, 2:paged }
 // deterministic: {0:False, 1:true}
 ASCENDC_TPL_ARGS_DECL(HstuDenseForward, // 算子OpType
-ASCENDC_TPL_DTYPE_DECL(maskedType, DT_INT16),
+ASCENDC_TPL_DTYPE_DECL(maskedType, DT_INT32),
 ASCENDC_TPL_BOOL_DECL(enableBias, 0, 1),
 ASCENDC_TPL_BOOL_DECL(isQkUseUb, 0, 1),
-ASCENDC_TPL_DTYPE_DECL(typeTilingKey, DT_INT16),
+ASCENDC_TPL_DTYPE_DECL(typeTilingKey, DT_INT32),
 ASCENDC_TPL_BOOL_DECL(deterministic, 0, 1),
 );
 
