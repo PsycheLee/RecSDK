@@ -471,8 +471,8 @@ void dedup_input_indices_npu(const at::Tensor indices, const at::Tensor offsets,
  * rawSegs 原始索引分段信息（host）
  * unique unique数组（dev）
  */
-at::Tensor reduce_grads(at::Tensor& grad, at::Tensor& inverse,
-    at::Tensor& uniqueSeg, at::Tensor& rawSeg, at::Tensor& unique)
+at::Tensor reduce_grads_impl(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& unique,
+    at::Tensor& inverse, at::Tensor& uniqueSeg)
 {
     int dim = grad.size(1);
     at::Tensor uniqueGrad = at::zeros({unique.size(0), dim}, grad.options());
@@ -513,6 +513,23 @@ at::Tensor reduce_grads(at::Tensor& grad, at::Tensor& inverse,
 
     return uniqueGrad;
 }
+
+std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& indices, at::Tensor& grad, at::Tensor& rawSeg,
+    at::Tensor& unique, at::Tensor& inverse, at::Tensor& uniqueSeg, bool needUnique)
+{
+    if (needUnique) {
+        auto result = segmented_unique_op(indices, rawSeg);
+        at::Tensor uniqueTensor = std::get<0>(result);
+        at::Tensor inverseTensor = std::get<1>(result);
+        at::Tensor uniqueSegTensor = std::get<2>(result);
+        at::Tensor uniqueGrad = reduce_grads_impl(grad, rawSeg, uniqueTensor, inverseTensor, uniqueSegTensor);
+        return std::make_tuple(uniqueTensor, uniqueGrad);
+    }
+
+    at::Tensor uniqueGrad = reduce_grads_impl(grad, rawSeg, unique, inverse, uniqueSeg);
+    return std::make_tuple(unique, uniqueGrad);
+}
+
 
 void find_pointers(std::shared_ptr<dyn_emb::DynamicVariableBase> table, const size_t n, const at::Tensor keys,
                    at::Tensor values, at::Tensor founds, const std::optional<uint64_t> score = std::nullopt)
@@ -811,8 +828,8 @@ void bind_dyn_emb_op(py::module& m)
 
     m.def("load_from_pointer", &load_from_pointer, "load_from_pointer", py::arg("pointers"), py::arg("dst"));
 
-    m.def("reduce_grads", &reduce_grads, "reduce grads", py::arg("grad"), py::arg("inverse"),
-        py::arg("uniqueSeg"), py::arg("rawSeg"), py::arg("unique"));
+    m.def("reduce_grads", &reduce_grads, "reduce grads", py::arg("indices"), py::arg("grad"),
+        py::arg("rawSeg"), py::arg("unique"), py::arg("inverse"), py::arg("uniqueSeg"), py::arg("needUnique"));
 
     m.def("dynamic_emb_Adam_with_pointer", &dyn_emb::dynamic_emb_Adam_with_pointer,
           "Adam optimizer for dynamic embedding",
