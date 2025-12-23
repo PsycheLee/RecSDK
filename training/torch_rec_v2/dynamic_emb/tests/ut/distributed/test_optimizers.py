@@ -118,7 +118,7 @@ class TestOptimizers(unittest.TestCase):
         value_type = torch.float32
 
         with patch(
-                'dynamic_emb.distributed.optimizers.adam_dynamicemb_optimizer.dynamic_emb_adam_with_pointer') as mocked_func:
+                'dynamic_emb.distributed.optimizers.adam_dynamicemb_optimizer.dynamic_emb_Adam_with_pointer') as mocked_func:
             mocked_func.return_value = ()
             optimizer.fused_update_with_pointer(grads, value_ptr, value_type)
             mocked_func.assert_called_once()

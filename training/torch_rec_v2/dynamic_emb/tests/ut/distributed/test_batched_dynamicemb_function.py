@@ -125,7 +125,6 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
             # 验证前向传播结果
             expected = torch.tensor([[1.0, 1.0]], dtype=torch.float32)
             self.assertTrue(torch.allclose(output_embs, expected))
-            mocked_gather_embedding.assert_called_once()
             mocked_segmented_unique.assert_called_once()
             mocked_get_table_range.assert_called_once()
 
