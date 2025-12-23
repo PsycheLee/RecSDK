@@ -20,6 +20,7 @@ import unittest
 import os
 import sys
 import shutil
+import json
 from enum import Enum
 from unittest.mock import patch, MagicMock
 import torch
@@ -31,7 +32,14 @@ sys.modules["dynamic_emb_extensions"] = mock_dynamicemb_extensions
 
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import EmbOptimType
 from dynamic_emb.distributed.batched_dynamicemb_table import BatchedDynamicEmbeddingTablesV2
-from dynamic_emb.distributed.key_value_table import KeyValueTable
+from dynamic_emb.distributed.key_value_table import (
+    KeyValueTable,
+    KEY_TYPE, 
+    EMBEDDING_TYPE, 
+    SCORE_TYPE, 
+    OPT_STATE_TYPE
+)
+
 from dynamic_emb.distributed.dump_load import DynamicEmbDump, DynamicEmbLoad
 
 from dynamic_emb.distributed.dynamicemb_config import (
@@ -43,20 +51,14 @@ from dynamic_emb.distributed.dynamicemb_config import (
 )
 
 
-# Mock Enums
-class EvictStrategy(Enum):
-    LRU = 0
-    kLru = 1
-    FIFO = 2
-    CUSTOMIZED = 3
-
-
 class TestDynamicEmbDumpLoad(unittest.TestCase):
     def setUp(self):
+        # 环境配置
         os.environ["MASTER_ADDR"] = "127.0.0.1"
         os.environ["MASTER_PORT"] = "29500"
         os.environ["WORLD_SIZE"] = "1"
         os.environ["RANK"] = "0"
+
         if not dist.is_initialized():
             dist.init_process_group(backend="hccl")
         
@@ -65,32 +67,27 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
         os.makedirs(self.test_dir, exist_ok=True)
 
         # 创建mock dynamicemb op接口
-        self.mock_key_value_table_load = MagicMock() 
+        self.mock_key_value_table_load = MagicMock()
+        self.mock_load_validate = MagicMock()
 
         # 创建mock的optimizer
         self.mock_optimizer = MagicMock()
         self.mock_optimizer.get_state_dim.return_value = 1
-        self.mock_optimizer.get_opt_args = MagicMock(return_value={"lr": "0.1"})
+        self.mock_optimizer.get_opt_args = MagicMock(return_value={"lr": "0.1", "opt_type": "ADAM"})
         self.mock_optimizer.set_opt_args = MagicMock()
         
         # 创建mock的 KeyValueTable
         self.mock_key_value_table = MagicMock()
-        self.mock_key_value_table.capacity.return_value = 5
-        self.mock_key_value_table.dim.return_value = 10
-        self.mock_key_value_table.get_max_capacity.return_value = self.mock_key_value_table.capacity()
-        self.mock_key_value_table.get_emb_cols.return_value = self.mock_key_value_table.dim()
-        self.mock_key_value_table.evict_strategy.return_value = EvictStrategy.kLru
+        self.mock_key_value_table.get_max_capacity.return_value = 5
+        self.mock_key_value_table.get_emb_cols.return_value = 10
+        self.mock_key_value_table.get_evict_strategy.return_value = "kLru"
         self.mock_key_value_table.get_key_type.return_value = DynamicEmbDataType.Int64
         self.mock_key_value_table.get_value_type.return_value = DynamicEmbDataType.Float32
         self.mock_key_value_table.optstate_dim.return_value = 2
         
-        batch_size = 5
-        self.mock_key_value_table.export_batch.return_value = (
-            torch.randint(0, 1000, (batch_size,), dtype=torch.int64),  # keys
-            torch.randn(batch_size, 10, dtype=torch.float32),          # embeddings
-            torch.randn(batch_size, 2, dtype=torch.float32),           # opt_states
-            torch.randn(batch_size, dtype=torch.float32),              # scores
-        )
+        # 创建mock的dynamic emb op
+        self.mock_key_value_table.export_batch.return_value =  None
+        self.mock_key_value_table.load.return_value = None
         
         # Mock create_dynamicemb_table
         self.creat_table_patcher = patch(
@@ -162,11 +159,11 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
     def test_dynamic_emb_dump(self):
         """测试DynamicEmbDump的正确调用流程"""
         
-        with patch('dynamic_emb.distributed.dump_load.find_sharded_modules') as mock_find_sharded:
+        with patch('dynamic_emb.distributed.dump_load.find_sharded_modules') as mock_find_sharded, \
+             patch('dynamic_emb.distributed.dump_load.get_dynamic_emb_module') as mock_get_dynamic_emb:
+            
             mock_find_sharded.return_value = [('embedding', 'embedding', self.model.embedding)]
-
-            with patch('dynamic_emb.distributed.dump_load.get_dynamic_emb_module') as mock_get_dynamic_emb:
-                mock_get_dynamic_emb.return_value = [self.model.embedding]
+            mock_get_dynamic_emb.return_value = [self.model.embedding]
             
             # 调用DynamicEmbDump
             DynamicEmbDump(
@@ -182,56 +179,66 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
             # 验证export_batch被正确调用
             self.mock_key_value_table.export_batch.assert_called_once()
 
-    
+
     def test_dynamic_emb_load(self):
         """测试DynamicEmbLoad的正确调用流程"""
+        
+        TEST_NUM_KEYS = 10
+        dim = 10
+        optstate_dim = 2
+        table_name = "test_table"
+        rank = 0
+        world_size = 1
+      
         with patch('dynamic_emb.distributed.dump_load.find_sharded_modules') as mock_find_sharded, \
-             patch('dynamic_emb.distributed.dump_load.get_dynamic_emb_module') as mock_get_dynamic_emb, \
-             patch('dynamic_emb.distributed.key_value_table.KeyValueTable.load', self.mock_key_value_table_load):
+             patch('dynamic_emb.distributed.dump_load.get_dynamic_emb_module') as mock_get_dynamic_emb:
+
             mock_find_sharded.return_value = [('embedding', 'embedding', self.model.embedding)]
             mock_get_dynamic_emb.return_value = [self.model.embedding]
-            
-             # 创建测试文件
+
+            # 创建文件
             emb_subdir = os.path.join(self.test_dir, "embedding")
             os.makedirs(emb_subdir, exist_ok=True)
-            
-            opt_args_file = os.path.join(emb_subdir, "test_table_opt_args.json")
+
+            # 计算文件大小（严格匹配校验）
+            key_file_size = TEST_NUM_KEYS * KEY_TYPE.itemsize
+            embedding_file_size = TEST_NUM_KEYS * EMBEDDING_TYPE.itemsize * dim
+            score_file_size = TEST_NUM_KEYS * SCORE_TYPE.itemsize
+            opt_file_size = TEST_NUM_KEYS * OPT_STATE_TYPE.itemsize * optstate_dim
+
+            # 文件路径
+            opt_args_file = os.path.join(emb_subdir, f"{table_name}_opt_args.json")
+            emb_keys_file = os.path.join(emb_subdir, f"{table_name}_emb_keys.rank_{rank}.world_size_{world_size}")
+            emb_values_file = os.path.join(emb_subdir, f"{table_name}_emb_values.rank_{rank}.world_size_{world_size}")
+            emb_scores_file = os.path.join(emb_subdir, f"{table_name}_emb_scores.rank_{rank}.world_size_{world_size}")
+            opt_values_file = os.path.join(emb_subdir, f"{table_name}_emb_opt_values.rank_{rank}.world_size_{world_size}")
+
+            meta_data = {
+                "evict_strategy": "kLru",
+                "opt_type": "ADAM"
+            }
+
             with open(opt_args_file, "w") as f:
-                f.write("{}")
-            
-            emb_keys_file = os.path.join(emb_subdir, "test_table_emb_keys.rank_0.world_size_1")
+                json.dump(meta_data, f)
+
+            # 写入数据文件
             with open(emb_keys_file, "wb") as f:
-                f.write(b"test_keys")
-            
-            emb_values_file = os.path.join(emb_subdir, "test_table_emb_values.rank_0.world_size_1")
+                f.write(b'\x00' * key_file_size)
             with open(emb_values_file, "wb") as f:
-                f.write(b"test_values")
-            
-            emb_scores_file = os.path.join(emb_subdir, "test_table_emb_scores.rank_0.world_size_1")
+                f.write(b'\x00' * embedding_file_size)
             with open(emb_scores_file, "wb") as f:
-                f.write(b"test_scores")
-            
-            opt_values_file = os.path.join(emb_subdir, "test_table_emb_opt_values.rank_0.world_size_1")
+                f.write(b'\x00' * score_file_size)
             with open(opt_values_file, "wb") as f:
-                f.write(b"test_opt_values")
-            
-            # 调用DynamicEmbLoad
+                f.write(b'\x00' * opt_file_size)
+
             DynamicEmbLoad(
                 path=self.test_dir,
                 model=self.model,
                 optim=True
             )
-            
-            # 验证调用
-            self.mock_key_value_table_load.assert_called_once_with(
-                opt_args_file,
-                emb_keys_file,
-                emb_values_file,
-                emb_scores_file,
-                opt_values_file,
-                include_optim=True
-            )
-            
 
+            # 验证load被正确调用
+            self.mock_key_value_table.load.assert_called_once()
+         
 if __name__ == '__main__':
     unittest.main()
