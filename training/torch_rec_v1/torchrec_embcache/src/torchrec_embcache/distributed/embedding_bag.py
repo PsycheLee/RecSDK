@@ -666,6 +666,20 @@ class EmbCacheShardedEmbeddingBagCollection(ShardedEmbeddingBagCollection):
                 sparse_features_after_dist[0].values(),
                 sparse_features_after_dist[0].offset_per_key(),
             )
+        
+    def record_batch_keys(
+        self, sparse_features_after_dist: KJTList
+    ) -> None:
+        if isinstance(sparse_features_after_dist[0], KeyedJaggedTensorWithLookHelper):
+            return self._embcache_mgr.record_batch_keys(
+                sparse_features_after_dist[0]._unique_ids,
+                sparse_features_after_dist[0]._unique_offset_list_single,
+            )
+        else:
+            return self._embcache_mgr.record_batch_keys(
+                sparse_features_after_dist[0].values(),
+                sparse_features_after_dist[0].offset_per_key(),
+            )
 
     def host_embedding_update_async(
         self,
