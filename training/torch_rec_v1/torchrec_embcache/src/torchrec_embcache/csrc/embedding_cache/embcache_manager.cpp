@@ -24,7 +24,7 @@
 using namespace Embcache;
 
 EmbcacheManager::EmbcacheManager(const std::vector<EmbConfig>& embConfigs, bool needAccumulateOffset)
-    : embNum_(embConfigs.size()), needAccumulateOffset_(needAccumulateOffset), incrementalKeyBatches_(embConfigs.size())
+    : embNum_(embConfigs.size()), needAccumulateOffset_(needAccumulateOffset), incrementalKeySets_(embConfigs.size())
 {
     ConfigGlobalEnv();
     Logger::SetLevel(GlobalEnv::glogStderrthreshold);
