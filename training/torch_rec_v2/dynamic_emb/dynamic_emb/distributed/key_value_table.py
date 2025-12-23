@@ -178,7 +178,7 @@ def load_key_values(
     if scores is None:
         if dynamic_table.get_evict_strategy() != EvictStrategy.kLru:
             raise ValueError(
-                "scores is None for KLru evict strategy is allowed but will be deprecated in future."
+                "scores is None for kLru evict strategy is allowed but will be deprecated in future."
             )
         dynamic_table.load(
             keys.numel(), keys.to(key_type), values.to(value_type)
