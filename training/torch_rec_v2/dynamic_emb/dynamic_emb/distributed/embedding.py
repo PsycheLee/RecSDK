@@ -165,6 +165,8 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                     self._features_order_tensor,
                 )
             features_by_shards = features.split(self._feature_splits)
+            if self._use_index_dedup:
+                features_by_shards = self._dedup_indices(ctx, features_by_shards)
             awaitables = []
             for input_dist, features in zip(self._input_dists, features_by_shards):
                 awaitables.append(input_dist(features))
@@ -197,6 +199,8 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                             and config.pooling is not None
                     ):
                         config.fused_params["use_index_dedup"] = False
+                        if self._use_index_dedup:
+                            config.fused_params["use_index_dedup"] = True
             self._lookups.append(sharding.create_lookup())
 
     def _create_hash_size_info(
