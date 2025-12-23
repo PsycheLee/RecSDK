@@ -188,13 +188,10 @@ public:
         at::Tensor tensor_a = std::get<0>(tensors);
         at::Tensor tensor_b = std::get<1>(tensors);
         return {tensor_a, tensor_b};
-        //return tensors;
     }
 
     static torch::autograd::variable_list backward(AutogradContext* ctx, torch::autograd::variable_list grad_outputs)
     {
-//        auto tensor_back_a = std::get<0>(grad_outputs);
-//        auto tensor_back_b = std::get<1>(grad_outputs);
         auto tensor_back_a = grad_outputs[0];
         auto tensor_back_b = grad_outputs[1];
         auto saved = ctx->get_saved_variables();
@@ -226,10 +223,8 @@ tuple<Tensor, Tensor> split_2d_jagged_autograd(
     const Tensor &offsetB,
     const SymInt dense_size = 0,
     const SymInt nPrefixToRight = 0) {
-        //return SplitJaggedFunction::apply(values, maxSeqlen, offsetA, offsetB, 0, 0);
         auto result = SplitJaggedFunction::apply(values, maxSeqlen, offsetA, offsetB, 0, 0);
         return {result[0], result[1]};
-
     }
 
 
