@@ -86,15 +86,15 @@ __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
 #else
     if constexpr (typeTilingKey == HstuDenseForward::NORMAL_TILING_KEY) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<
-            DTYPE_Q, enableBias, isQkUseUb, static_cast<HstuDenseForward::CausalMaskT>(typeTilingKey)>>(args);
+            DTYPE_Q, enableBias, isQkUseUb, static_cast<HstuDenseForward::CausalMaskT>(maskedType)>>(args);
     } else if constexpr (typeTilingKey == HstuDenseForward::JAGGED_TILING_KEY) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<
             DTYPE_Q, DTYPE_SEQ_OFFSET_Q, enableBias, isQkUseUb, deterministic,
-            static_cast<HstuDenseForward::CausalMaskT>(typeTilingKey)>>(args);
+            static_cast<HstuDenseForward::CausalMaskT>(maskedType)>>(args);
     } else if constexpr (typeTilingKey == HstuDenseForward::PAGED_TILING_KEY) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardPagedKernel<
             DTYPE_Q, DTYPE_SEQ_OFFSET_Q, enableBias, isQkUseUb, deterministic,
-            static_cast<HstuDenseForward::CausalMaskT>(typeTilingKey)>>(args);
+            static_cast<HstuDenseForward::CausalMaskT>(maskedType)>>(args);
     }
 #endif
 }

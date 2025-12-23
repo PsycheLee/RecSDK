@@ -722,7 +722,7 @@ public:
             dstCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
             int64_t thisLineOffset = (total - remain) / vDim;
             int64_t outOffset = outStartOffset + thisLineOffset * xDim2 * vDim;
-            if constexpr (needAtomic ==true) {
+            if constexpr (needAtomic == true) {
                 AscendC::SetAtomicAdd<qType>();
                 AscendC::SetAtomicType<qType>();
                 DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
