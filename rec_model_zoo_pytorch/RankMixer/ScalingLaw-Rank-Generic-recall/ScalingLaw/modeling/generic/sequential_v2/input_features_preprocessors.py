@@ -161,7 +161,7 @@ class UserItemRatingInputFeaturePreprocessor(InputFeaturesPreprocessorModule):
             past_ids
         ).unsqueeze(2).float()
         user_embeddings *= valid_mask
-        # user_embeddings = torch.cat((user_feature_embs.unsqueeze(1), user_embeddings), dim=1)
+
         if self.use_user_embedding:
             user_embeddings = torch.cat((user_feature_embs.unsqueeze(1), user_embeddings), dim=1)
 

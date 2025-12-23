@@ -189,7 +189,6 @@ def train_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, SequentialFea
     while True:
         try:
             loss, _ = exec_cb(batch_id)
-            # logging.info(f'debug train print train-features: {_.past_payloads}')
         except StopIteration:
             logging.info("finished")
             break
@@ -848,9 +847,6 @@ def register_forward_output_hook(model, captured_data):
         for name, layer in model.named_modules():
             if not list(layer.children()):
                 layer.register_forward_hook(get_hook(name, captured_data, layer))
-                # logging.info(
-                #     f"Registered hook for layer: {name} ({layer.__class__.__name__})"
-                # )
 
 def save_torch_data(input, output, layer_data=None, filename="infer_result",
                         layer_result_dir="../infer_result/"):
@@ -1007,11 +1003,9 @@ def save_user_embs(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequentia
                         str_seg = ('0' * (4 - len(str_seg))) + str_seg
                         s += str_seg
                 l.append(s.upper())
-                # print(f'user id is {s}, rank is {rank}')
             return l
 
         user_embeddings_cpu = user_embeddings.detach().cpu().tolist()
-        # logging.info(f'debug uid list {len(seq_features.uid.tolist())}')
         uid_list_hex = convert_uid_tensor_to_hex(seq_features.uid.tolist())
         group_keys_all['uid'] +=  uid_list_hex
         user_embeddings_cpu = ['^'.join([str(d) for d in t]) for t in user_embeddings_cpu]
@@ -1151,10 +1145,6 @@ def train_fn(config, data_dir, save_dir, feature_map_dir_or_path, period) -> Non
         )
         feed_func = feed_datas_to_exec_callback
 
-    # for name, param in model.named_parameters():
-    #     if param.grad is None:
-    #         print(f"Parameter {name} has no gradient")
-
     batch_id = 0
     for epoch in range(train_conf['num_epochs']):
         train_data_loader.dataset.set_epoch_num(epoch)
@@ -1184,10 +1174,6 @@ def train_fn(config, data_dir, save_dir, feature_map_dir_or_path, period) -> Non
         
         logging.info("saving model state dict")
         save_model_state_dict(model=model, save_dir=save_dir, export_conf=export_conf)
-        # if train_conf["is_recall"]:
-        #     model.eval()
-        #     save_model_state_dict(model=model.module, save_dir=save_dir, export_conf=export_conf)
-        #     continue
 
         if train_conf.get('eval_after_each_epoch', False):
             print(f"start evaluate_step: epoch{epoch}")
@@ -1264,7 +1250,7 @@ def eval_fn(config, data_dir, save_dir, feature_map_dir_or_path, period, already
                                                                     dataloader_config=data_loader_conf)
 
     # 6.加载模型
-    # GPU跑0.5B报错，暂时注释
+    # 精度对齐情况：GPU不跑，NPU跑（取消注释）
     # model_file_name = "model_hstu.pth"
     # model_path = os.path.join(save_dir, export_conf["save_dir_name"], model_file_name)
     # model_state_dict = torch.load(model_path, map_location=device)
@@ -1273,7 +1259,8 @@ def eval_fn(config, data_dir, save_dir, feature_map_dir_or_path, period, already
     model = ModelInitializer.init(gr_module_cfg=config)
     if hasattr(model, 'negative_sampler') and hasattr(model.negative_sampler, 'set_all_item_ids') and train_conf.get('filter_invalid_ids', False):
         model.negative_sampler.set_all_item_ids(dataset.all_item_ids)
-        
+
+    # 精度对齐情况：GPU不跑，NPU跑（取消注释）    
     # model.load_state_dict(model_state_dict, False)
 
     total_params = sum(p.numel() for p in model.parameters()) / 1e6
@@ -1533,13 +1520,6 @@ def main_torchrun(argv):
                  FLAGS.save_dir,
                  FLAGS.feature_map_dir,
                  str(FLAGS.period))
-        # torch_npu.npu.empty_cache()
-        # eval_fn(config, 
-        #         FLAGS.data_dir, 
-        #         FLAGS.save_dir,
-        #         FLAGS.feature_map_dir,
-        #         str(FLAGS.period),
-        #         True)
     elif FLAGS.save_user_emb:
         save_user_emb_fn(config, 
                 FLAGS.data_dir, 

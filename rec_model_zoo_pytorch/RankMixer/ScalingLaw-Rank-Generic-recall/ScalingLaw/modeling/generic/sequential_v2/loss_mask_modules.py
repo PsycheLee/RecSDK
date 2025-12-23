@@ -135,8 +135,6 @@ class AGFeatureBasedLossMask(BaseModel):
 
                 # 更新掩码
                 mask[condition] = False  # 将所有符合条件的索引设为 False
-                # pdb.set_trace()
-                # mask[sampled_indices] = True
                 mask[sampled_indices[:, 0], sampled_indices[:, 1]] = True  # 将采样出的索引设为 True
                     # 如果 mode 是 "sample"，表示数据已被采样，因此直接返回采样后的结果
             return self.id_name, mask

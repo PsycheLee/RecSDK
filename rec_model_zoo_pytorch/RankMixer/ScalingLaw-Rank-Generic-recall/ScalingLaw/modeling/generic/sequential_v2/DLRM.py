@@ -19,7 +19,7 @@ from modeling.generic.initialization import truncated_normal
 from modeling.model_registry import ModelRegistry
 from modeling.generic.utils.constants import Const
 from torch.autograd.profiler import record_function
-# from utils.common_utils import compute_user_item_feature_dims
+
 import logging
 torch._dynamo.disallow_in_graph(F.one_hot)
 
@@ -428,8 +428,6 @@ class SparseMoE(BaseModel):
                 # build dispatch mask: [bs, T, E]
                 gates = torch.zeros_like(router_logits)
                 gates.scatter_(dim=-1, index=topk_indices, src=topk_gates)
-                # gates = F.relu(self.router(s))
-                # gates = self.apply_activation_threshold_tokenwise(gates, self.target_activation_ratio)  
                 float_mask = (gates > 0).float().detach()
                 reg_loss = gates.sum(-1).sum(-1)
                 # 原生接近于1/2激活的稀疏度
@@ -540,9 +538,6 @@ class SparseMoE_Gemm(BaseModel):
         self.gate_W = nn.Parameter(torch.empty(num_tokens * num_experts_per_token, out_dims[-1], 1)) 
         self.gate_b = nn.Parameter(torch.empty(num_tokens * num_experts_per_token, 1))
 
-        # self.token_experts = nn.ModuleList(
-        #     [self.init_sub_model("PerTokenFFN") for _ in range(self.T)]
-        # )
         self.ln = torch.nn.LayerNorm((inner_dim,), eps=1e-7)
         self.reset_parameters()
     
@@ -559,19 +554,6 @@ class SparseMoE_Gemm(BaseModel):
         # [A] @ [B] + [bias]        
         matmul_out = grouped_gemm.ops.gmm(a, b, group_list)
         return matmul_out
-        # if bias is None:
-        #     return matmul_out
-        
-        # index = 0
-        # add_out = []
-        # xs,ys = bias.size()
-        # start_size = 0
-        # for i, size in enumerate(group_list):
-        #     io = matmul_out[start_size:start_size+size,:]
-        #     ib = bias[i]
-        #     start_size += size
-        #     add_out.append(io + ib)
-        # return torch.cat(add_out)
     
     def forward(self, s: torch.Tensor):
         """
@@ -594,8 +576,6 @@ class SparseMoE_Gemm(BaseModel):
             # Top-k token-wise gating
             router_logits = F.softmax(router_logits, dim=-1) # shape: [bs, T, top_k]
             topk_gates, topk_indices = torch.topk(router_logits, k=self.top_k, dim=-1) # shape: [bs, T, top_k]
-            # topk_scores, topk_indices = torch.topk(router_logits, k=self.top_k, dim=-1) # shape: [bs, T, top_k]
-            # topk_gates = F.softmax(topk_scores, dim=-1) # shape: [bs, T, top_k]
             bs, T, top_k = topk_indices.shape
             offset = torch.arange(T, device=topk_indices.device).unsqueeze(0).unsqueeze(-1) * self.Ne  # shape: (1, T, 1)
             topk_indices_offset = topk_indices + offset  # shape: (bs, T, top_k)
@@ -613,8 +593,6 @@ class SparseMoE_Gemm(BaseModel):
             # build dispatch mask: [bs, T, E]
             gates = torch.zeros_like(router_logits)
             gates.scatter_(dim=-1, index=topk_indices, src=topk_gates)
-            # gates = F.relu(self.router(s))
-            # gates = self.apply_activation_threshold_tokenwise(gates, self.target_activation_ratio)  
             float_mask = (gates > 0).float().detach()
             reg_loss = gates.sum(-1).sum(-1)
             # 原生接近于1/2激活的稀疏度
@@ -632,10 +610,6 @@ class SparseMoE_Gemm(BaseModel):
             else:
                 expend_x, idx = grouped_gemm.ops.permute(tokens, topk_indices_flat, bs*T*K)
             h = expend_x #[bs*T*K, D]
-            # logging.warning(f"gemm permute:")
-            # logging.warning(f"expend_x:{expend_x}")
-            # logging.warning(f"idx:{idx}")
-            # group_list = group_list.cpu()
             # ---  FFN layers using original W/b ---
             for l in range(self.num_layers):
                 with record_function("## PFFN layers ##"):
@@ -653,10 +627,7 @@ class SparseMoE_Gemm(BaseModel):
                             output_dtype=h.dtype
                         )[0]
                     else:
-                        # logging.warning(f"1, h:{h.shape}, w:{self.W[l].shape}, b:{self.b[l].shape}")
                         h = self.cutlas_gemm(h, self.W[l], self.b[l] if self.b else None, cuda_group_list)
-                        # logging.warning(f"1, h:{h.shape}, w:{self.W[l].shape}, b:{self.b[l].shape}")
-
                     if l < self.num_layers-1:
                         h = F.relu(h)
                         h = self.dropout(h)
@@ -676,19 +647,13 @@ class SparseMoE_Gemm(BaseModel):
                         output_dtype=h.dtype
                     )[0]
                 else:
-                    # logging.warning(f"1, expend_x:{expend_x.shape}, W:{self.gate_W.shape},b:{self.gate_b.shape}.")
                     h_gate = self.cutlas_gemm(expend_x, self.gate_W, self.gate_b, cuda_group_list)
-                    # logging.warning(f"2, expend_x:{expend_x.shape}, W:{self.gate_W.shape},b:{self.gate_b.shape}.")
-                # logging.warning(f"gemm matmul:")
-                # logging.warning(f"h_gate:{h_gate}")
                 gate_scores = torch.sigmoid(h_gate)
             h = h * gate_scores
             if ENABLE_NPU:
                 v = torch_npu.npu_moe_token_unpermute(h, idx, router_weights)
             else:
                 v = grouped_gemm.ops.unpermute(h, idx, router_weights)
-            # logging.warning(f"gemm umpermute:")
-            # logging.warning(f"unpermute:{v}")
             v = v.view(bs,T,K,D).sum(dim=2)
         if ENABLE_NPU:
             v = v.to(torch.float16)
@@ -701,8 +666,6 @@ class SparseMoE_Gemm(BaseModel):
 
 @ModelRegistry.register(req_subs={"TokenMxing", "SparseMoE"})    
 class RankMixerBlock(BaseModel):
-    # def __init__(self, dim_per_token, all_dim, num_experts, inner_dim, ffn_layers, T, k, dropout_p):
-    #     super().__init__()
     def __init__(self, model_cfg: Dict, common_hp: Dict, model_cls_dict: Dict):
         super().__init__(model_cfg=model_cfg, common_hp=common_hp, model_cls_dict=model_cls_dict)
         dim_per_token = model_cfg[Const.HP].get("dim_per_token")

@@ -343,11 +343,6 @@ class HSTU(Transformer):
                     seq_offset = None
                     out_shape = (bs, n, self._num_heads * self._linear_dim)
                 
-                # logging.info(f'''before fusion ||| print q_shape: {q.shape} k_shape {k.shape} v_shape {v.shape} mask.shape {mask.shape}''')
-
-                # logging.info(f'''before fusion ||| rel_attention_mask {rel_attention_mask.shape} 
-                # mask_type {mask_type} n {n} self.qk_attn_denominator_value {self.qk_attn_denominator_value} 
-                # layout {layout} seq_offset {seq_offset} ''')
                 
                 # input:(q, k, v, mask, rab, mask_type, max_seq_len, silu_scale, layout, seq_offset=None)
                 # mask_type: 0 tril, 1 triu, 2 none, 3 custom. layout: "normal" padding, "jagged" non-padding
@@ -357,10 +352,6 @@ class HSTU(Transformer):
                     n, self.qk_attn_denominator_value, layout, seq_offset
                 ).reshape(out_shape)
 
-                # logging.info(f'''after fusion ||| print q_shape: {q.shape} 
-                # k_shape {k.shape} v_shape {v.shape} mask.shape {mask.shape} 
-                # rel_attention_mask {rel_attention_mask.shape} mask_type {mask_type} n {n} self.qk_attn_denominator_value {self.qk_attn_denominator_value} 
-                # layout {layout} seq_offset {seq_offset} out_shape {attn_output.shape}''')
                 
             else:
                 qk_attn = torch.einsum(

@@ -148,8 +148,6 @@ class BucketRelativeTimeEncoder(RelativeTimeEncoder):
         # 只有导出推理模型时会非None
         if length is None:
             length = self._max_seq_len
-        # if not layer_num < self._num_layers:
-        #     raise ValueError("layer_num %s is out of bounds for num_layers %s", layer_num, self._num_layers)
         # 形如 [bs, n, n]
         N = self._max_seq_len  
         if self._use_next_timestamp:
@@ -195,9 +193,7 @@ class PowRelativeTimeEncoder(RelativeTimeEncoder):
     ):
         # 只有导出推理模型时会非None
         if length is None:
-            length = self._max_seq_len
-        # if not layer_num < self._num_layers:
-        #     raise ValueError("layer_num %s is out of bounds for num_layers %s", layer_num, self._num_layers)  
+            length = self._max_seq_len  
         ext_timestamps = (all_timestamps.unsqueeze(2) - all_timestamps.unsqueeze(1)).to(torch.float32)
         rel_ts_bias = self.f(ext_timestamps)
         return rel_ts_bias

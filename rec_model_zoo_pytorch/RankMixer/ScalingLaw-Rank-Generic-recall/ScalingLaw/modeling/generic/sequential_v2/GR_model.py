@@ -247,13 +247,7 @@ class GR_model(BaseModel):
     ) :
         attn_mask = self.attention_mask_module(model_inputs, self._max_sequence_length, num_rerank=0, num_user_tokens=self.user_feat_num)
         seq_embeddings, past_embeddings, all_timestamps, past_lengths_after_input_processor, deep_results = self.generate_input_seqence(model_inputs=model_inputs, num_rerank=0)
-        # encoded_embeddings = self.generate_user_embeddings(past_lengths=past_lengths_after_input_processor,
-        #                                        all_timestamps=all_timestamps,
-        #                                        seq_embeddings=seq_embeddings,
-        #                                        attn_mask=attn_mask,
-        #                                        num_rerank=0)
-        # # only item embedding remaining, ok to use past lengths
-        # current_embeddings = get_current_embeddings(lengths=past_lengths, encoded_embeddings=encoded_embeddings)
+
         return deep_results
 
 

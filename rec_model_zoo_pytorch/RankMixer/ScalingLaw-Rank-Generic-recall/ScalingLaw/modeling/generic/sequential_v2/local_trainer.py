@@ -34,7 +34,6 @@ def assemble_model_executable_callback(
     find_unused_parameters=False
 ):
     # Define async function
-    # torch.set_num_threads(8)
     def sync_data_loader(data_loader, data_queue, include_candidate_items=False, is_recall=False):
         gr_output_length = train_conf.get("gr_output_length", 0)
         batch_limit = train_conf.get("batch_limit", 0)
@@ -108,7 +107,6 @@ def assemble_model_executable_callback(
 
     # 6. 训练模型
     model = model.to(device)
-    # model = DDP(model, device_ids=[local_rank], broadcast_buffers=False, find_unused_parameters=find_unused_parameters)
     
     opt = None
     if optimizer_cb is not None:
@@ -173,10 +171,6 @@ def assemble_model_executable_callback(
 
         output = model(model_inputs=model_input) if model.training or not is_recall else None
         if model.training:
-            # if use_loss_weighted_grad:
-            #     output.backward(output)
-            # else:
-            #     output.backward()
             opt.step()
         return output, seq_features
 
