@@ -30,9 +30,9 @@ dmp_model = torchrec.distributed.DistributedModelParallel(ebc_model, "xxx")
 
 # == 模型转换 ==
 rank = 0  # 需获取到实际的rank id
-path = "xxx"  # NPU 稀疏表数据保存路径，相对路径和绝对路径均可
+path = "xxx"  # NPU 稀疏表数据保存路径，相对路径和绝对路径均可,path支持以list形式传入多个文件路径
 model_converter = ModelConverter(rank)
-# 调用load接口，会直接将NPU保存的稀疏表数据（embedding, optimizer）加载到dmp_model中, path支持以list形式传入多个文件路径
+# 调用load接口，会直接将NPU保存的稀疏表数据（embedding, optimizer）加载到dmp_model中
 model_converter.load(dmp_model, path, optimizer_class)
 ```
 
@@ -55,3 +55,6 @@ model_converter.load(dmp_model, path, optimizer_class)
 2. golden: train模式执行100步，再用eval模式执行100步，并记录eval的100步查表结果；
 3. load: 新创建模型，并加载数据到dmp模型中。切换到eval模式，执行200步，记录后100步的查表结果；
 4. 对比两次查表结果数据是否一致；
+
+## Note
+需要在原生torchrec==1.1.0版本下使用
