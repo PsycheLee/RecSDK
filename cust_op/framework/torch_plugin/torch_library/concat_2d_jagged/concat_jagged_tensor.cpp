@@ -187,11 +187,11 @@ public:
         auto tensors = split_2d_jagged_npu(values, maxSeqlen, offsetA, offsetB, dense_size, nPrefixToRight);
         at::Tensor tensor_a = std::get<0>(tensors);
         at::Tensor tensor_b = std::get<1>(tensors);
-        // return {tensor_a, tensor_b};
-        return tensors;
+        return {tensor_a, tensor_b};
+        //return tensors;
     }
 
-    static tensor_list backward(AutogradContext* ctx, torch::autograd::variable_list grad_outputs)
+    static torch::autograd::variable_list backward(AutogradContext* ctx, torch::autograd::variable_list grad_outputs)
     {
 //        auto tensor_back_a = std::get<0>(grad_outputs);
 //        auto tensor_back_b = std::get<1>(grad_outputs);
@@ -226,7 +226,10 @@ tuple<Tensor, Tensor> split_2d_jagged_autograd(
     const Tensor &offsetB,
     const SymInt dense_size = 0,
     const SymInt nPrefixToRight = 0) {
-        return SplitJaggedFunction::apply(values, maxSeqlen, offsetA, offsetB, 0, 0);
+        //return SplitJaggedFunction::apply(values, maxSeqlen, offsetA, offsetB, 0, 0);
+        auto result = SplitJaggedFunction::apply(values, maxSeqlen, offsetA, offsetB, 0, 0);
+        return {std::get<0>(result), std::get<1>(result)};
+
     }
 
 
