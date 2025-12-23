@@ -453,7 +453,7 @@ class KeyValueTable(
         )
         device = torch.device(f"npu:{torch_npu.npu.current_device()}")
 
-        dim = dyn_emb_cols(self.table)
+        dim = self.table.get_emb_cols()
         optstate_dim = self.table.optstate_dim()
 
         if optstate_dim == 0:
