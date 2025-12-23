@@ -10,7 +10,7 @@ from hybrid_torchrec.distributed.sharding.hybrid_rw_sharding import bucketize_kj
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 
 
-def stat_kjt_by_table( kjt: KeyedJaggedTensor, label: torch.Tensor) -> dict:
+def stat_kjt_by_table(kjt: KeyedJaggedTensor, label: torch.Tensor) -> dict:
     """
     按特征（表）分开统计：每个表独立统计 values 的出现次数和对应 label 和
     Args:
@@ -41,13 +41,15 @@ def stat_kjt_by_table( kjt: KeyedJaggedTensor, label: torch.Tensor) -> dict:
     for table_idx, table_name in enumerate(keys):
         # -------------------------- 1. 提取当前表的专属数据 --------------------------
         # ① 提取当前表的所有「样本长度」（每个样本的 values 个数）
-        table_sample_lengths = all_lengths[table_idx * num_samples_per_table : (table_idx + 1) * num_samples_per_table]
+        table_sample_lengths = all_lengths[table_idx * num_samples_per_table:
+                                           (table_idx + 1) * num_samples_per_table]
         # ② 提取当前表的专属 values（按累积和切片）
         table_values_start = table_values_cumsum[table_idx].item()
         table_values_end = table_values_cumsum[table_idx + 1].item()
         table_values = all_values[table_values_start:table_values_end]
         # ③ 提取当前表的专属样本索引（每个 value 对应所属的样本）
-        table_sample_ids = per_table_sample_indices[table_idx * num_samples_per_table : (table_idx + 1) * num_samples_per_table]
+        table_sample_ids = per_table_sample_indices[table_idx * num_samples_per_table:
+                                                    (table_idx + 1) * num_samples_per_table]
         table_value_sample_indices = table_sample_ids.repeat_interleave(table_sample_lengths)  # 每个 value 对应的样本索引
 
         # 验证：当前表的 values 长度需与样本索引长度一致
@@ -153,7 +155,7 @@ class TestBucketizeKJTBeforeAll2All:
 
         tmp = bucketized.keys().copy()
         for i in range(len(bucketized.values())):
-            if i>0 and i%5==0:
+            if i > 0 and i % 5 == 0:
                 tmp.pop(0)
             assert values_stats[tmp[0]][int(bucketized.values()[i])]["count"] == bucketized.counts[i][0]
             assert values_stats[tmp[0]][int(bucketized.values()[i])]["label"] == bucketized.counts[i][1]

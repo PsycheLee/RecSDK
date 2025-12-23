@@ -949,7 +949,7 @@ void EmbcacheManager::SaveFeatureTimestamp(const std::shared_ptr<FileSystem>& fi
 
 
 void EmbcacheManager::SaveFeatureScore(const std::shared_ptr<FileSystem>& fileSystemPtr,
-                                           int32_t tableIndex, const std::string& filePrefix)
+                                       int32_t tableIndex, const std::string& filePrefix)
 {
     // 时间戳数据 key数量和当前卡的key不一样；需要单独保存key数据
     auto& scoreRecordMap = featureFilters_[tableIndex]->GetScoreRecordMap();
@@ -1026,7 +1026,6 @@ void EmbcacheManager::SaveFeatureScore(const std::shared_ptr<FileSystem>& fileSy
             WriteData(fileSystemPtr, usedLabelDataFile, reinterpret_cast<const char*>(evictRecordUsedLabel.data()),
                       evictRecordUsedLabel.size() * sizeof(uint64_t));
             evictRecordUsedLabel.clear();
-
         }
         loopCount++;
     }
@@ -1099,10 +1098,9 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
         ReadKeysData(fileSystemPtr, keyTimestampVec, keyAttrFile, evictTsDataFile);
 
         // data load
-        if(embConfigs_[tableIndex].admitAndEvictConfig.IsScoreFilter()){
+        if (embConfigs_[tableIndex].admitAndEvictConfig.IsScoreFilter()) {
             featureFilters_[tableIndex]->LoadScoreRecords(keysVec, keyTimestampVec);
-        }
-        else{
+        } else {
             featureFilters_[tableIndex]->LoadTimestampRecords(keysVec, keyTimestampVec);
         }
     }

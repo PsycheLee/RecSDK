@@ -394,8 +394,8 @@ params = {
     "device": ["npu"],
     "enable_admit": [True],
     "enable_evict": [True],
-    "score_decay":[0.1],
-    "score_param":[[1, 1]]
+    "score_decay": [0.1],
+    "score_param": [[1, 1]]
     }
 
 

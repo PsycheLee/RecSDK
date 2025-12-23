@@ -27,14 +27,13 @@ struct FeatureRecord {
     uint64_t used_count;
     uint64_t used_label;
     double score;
-
 };
 
 class FeatureFilter {
 public:
     FeatureFilter(
-        const std::string& tableName, 
-        int64_t admitThreshold, 
+        const std::string& tableName,
+        int64_t admitThreshold,
         uint64_t evictThreshold,
         uint64_t evictStepInterval,
         const ScoringParams& params = {},
