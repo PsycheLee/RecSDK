@@ -157,7 +157,7 @@ public:
         return concat_2d_jagged_npu(maxSeqLen, valuesA, valuesB, offsetA, offsetB, isReplace, nPrefixFromRight);
     }
 
-    static tuple<Tensor, Tensor> backward(AutogradContext* ctx, Tensor grad_outputs)
+    static torch::autograd::variable_list backward(AutogradContext* ctx, Tensor grad_outputs)
     {
         auto saved = ctx->get_saved_variables();
         at::Tensor offsetA = saved[0];
@@ -166,7 +166,7 @@ public:
         auto tensors = split_2d_jagged_npu(grad_outputs, maxSeqLen, offsetA, offsetB, 0, 0);
         at::Tensor tensor_a = tensors[0];
         at::Tensor tensor_b = tensors[1];
-        return {Tensor(), tensor_a, tensor_b, Tensor(), Tensor(), Tensor(), Tensor()};
+        return {Variable(), tensor_a, tensor_b, Variable(), Variable(), Variable(), Variable()};
     }
 };
 
@@ -186,7 +186,7 @@ public:
         return split_2d_jagged_npu(values, maxSeqLen, offsetA, offsetB, dense_size, nPrefixToRight);
     }
 
-    static at::Tensor backward(AutogradContext* ctx, tuple<Tensor, Tensor> grad_outputs)
+    static torch::autograd::variable_list backward(AutogradContext* ctx, tuple<Tensor, Tensor> grad_outputs)
     {
         auto tensor_back_a = std::get<0>(grad_outputs);
         auto tensor_back_b = std::get<1>(grad_outputs);
@@ -195,7 +195,7 @@ public:
         at::Tensor offsetB = saved[1];
         const int64_t maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
         auto concat_tensor = concat_2d_jagged_npu(maxSeqLen, tensor_back_a, tensor_back_b, offsetA, offsetB, false, 0);
-        return {concat_tensor, Tensor(), Tensor(), Tensor(), Tensor(), Tensor()};
+        return {concat_tensor, Variable(), Variable(), Variable(), Variable(), Variable()};
     }
 };
 
