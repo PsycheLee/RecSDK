@@ -18,7 +18,11 @@ set -e
 
 
 # 查找msopgen的路径，加入到环境变量PATH中
-msopgen_path=$(find /usr/local/ -name msopgen | grep bin)
+msopgen_path=$(find /usr/local/ -name msopgen | grep bin | head -n 1)
+if [ -z "${msopgen_path}" ]; then
+    echo "ERROR: get msopgen_path failed"
+    exit 1
+fi
 parent_dir=$(dirname "$msopgen_path")
 export PATH=$parent_dir:$PATH
 
