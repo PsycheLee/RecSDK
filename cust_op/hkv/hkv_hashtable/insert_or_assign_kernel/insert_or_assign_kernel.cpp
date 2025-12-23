@@ -38,7 +38,7 @@ DISPATCH_VALUE_SIZE(
       DISPATCH_EVICT_STRATEGY(
           evict_strategy,
           (Simt::VF_CALL<
-              insert_or_assign_kernel_vf<uint64_t, DTYPE, uint64_t, STRATEGY>>(
+              insert_or_assign_kernel_with_digest_vf<uint64_t, DTYPE, uint64_t, STRATEGY>>(
               Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, buckets,
               buckets_size, buckets_num, bucket_max_size, dim, keys, values,
               scores, cur_score, n, thread_all, global_epoch, GetBlockIdx()))));
