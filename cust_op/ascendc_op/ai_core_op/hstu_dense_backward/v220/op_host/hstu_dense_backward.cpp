@@ -274,14 +274,13 @@ public:
             .DataType({ge::DT_INT32, ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
         this->Input("num_context")
-            .ParamType(REQUIRED)
-            .DataTypeList({ge::DT_INT32, ge::DT_INT64})
-            .FormatList({ge::FORMAT_ND});
-        this->Input("REQUIRED")
             .ParamType(OPTIONAL)
             .DataTypeList({ge::DT_INT32, ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
-
+        this->Input("OPTIONAL")
+            .ParamType(OPTIONAL)
+            .DataTypeList({ge::DT_INT32, ge::DT_INT64})
+            .FormatList({ge::FORMAT_ND});
         this->Output("q_grad")
             .ParamType(OPTIONAL)
             .Follow("grad", FollowType::DTYPE)
