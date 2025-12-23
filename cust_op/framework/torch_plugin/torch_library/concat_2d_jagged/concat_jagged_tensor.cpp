@@ -157,14 +157,14 @@ public:
         return concat_2d_jagged_npu(maxSeqlen, valuesA, valuesB, offsetA, offsetB, isReplace, nPrefixFromRight);
     }
 
-    static torch::autograd::variable_list backward(AutogradContext* ctx, Tensor grad_outputs)
+    static tensor_list backward(AutogradContext* ctx, tensor_list grad_outputs)
     {
         auto saved = ctx->get_saved_variables();
         at::Tensor offsetA = saved[0];
         at::Tensor offsetB = saved[1];
         const int64_t maxSeqlen = ctx->saved_data["maxSeqlen"].toInt();
         auto grad_output = grad_outputs[0];
-        auto tensors = split_2d_jagged_npu(grad_outputs, maxSeqlen, offsetA, offsetB, 0, 0);
+        auto tensors = split_2d_jagged_npu(grad_output, maxSeqlen, offsetA, offsetB, 0, 0);
         at::Tensor tensor_a = std::get<0>(tensors);
         at::Tensor tensor_b = std::get<1>(tensors);
         return {Variable(), tensor_a, tensor_b, Variable(), Variable(), Variable(), Variable()};
@@ -187,15 +187,16 @@ public:
         auto tensors = split_2d_jagged_npu(values, maxSeqlen, offsetA, offsetB, dense_size, nPrefixToRight);
         at::Tensor tensor_a = std::get<0>(tensors);
         at::Tensor tensor_b = std::get<1>(tensors);
-        return {tensor_a, tensor_b};
+        // return {tensor_a, tensor_b};
+        return tensors
     }
 
-    static torch::autograd::variable_list backward(AutogradContext* ctx, tensor_list grad_outputs)
+    static tensor_list backward(AutogradContext* ctx, tuple<Tensor, Tensor> grad_outputs)
     {
-//        auto tensor_back_a = std::get<0>(grad_outputs);
-//        auto tensor_back_b = std::get<1>(grad_outputs);
-        auto tensor_back_a = grad_outputs[0];
-        auto tensor_back_b = grad_outputs[1];
+        auto tensor_back_a = std::get<0>(grad_outputs);
+        auto tensor_back_b = std::get<1>(grad_outputs);
+//        auto tensor_back_a = grad_outputs[0];
+//        auto tensor_back_b = grad_outputs[1];
         auto saved = ctx->get_saved_variables();
         at::Tensor offsetA = saved[0];
         at::Tensor offsetB = saved[1];
