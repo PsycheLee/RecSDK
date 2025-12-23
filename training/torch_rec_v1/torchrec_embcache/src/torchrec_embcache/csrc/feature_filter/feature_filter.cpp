@@ -110,8 +110,7 @@ void FeatureFilter::FeatureEvict()
     LOG_INFO("The table name: {}, get evict keys size: {}", tableName_, evictKeys.size());
 }
 
-
-c
+void FeatureFilter::FeatureScoreEvict()
 {
     std::vector<int64_t>& evictKeys = evictFeatureRecord_.GetEvictKeys();
     if (evictThreshold_ == 0) {
@@ -126,9 +125,6 @@ c
 
     size_t totalSize = scoreRecordMap_.size();
     size_t evictCount = totalSize / 10; // 淘汰10%
-
-    LOG_INFO("scoreRecordMap_.size {}, evictCount: {}", totalSize, evictCount);
-    // LOG_INFO("The table name: {}, get evict keys size: {}", tableName_, evictKeys.size());
 
     // 如果计算出的淘汰数量为0，但map不为空，则至少淘汰1个元素
     if (evictCount == 0 && totalSize > 0) {
@@ -147,11 +143,6 @@ c
             }
         });
 
-    // 打印排序后的结果
-    std::cout << "排序后的结果（键 -> 值）:" << std::endl;
-    for (const auto& pair : sortedScores) {
-        std::cout << "Key: " << pair.first << " -> Value: " << pair.second << std::endl;
-    }
 
     evictKeys.clear();
     for (size_t i = 0; i < evictCount; ++i) {
@@ -159,9 +150,6 @@ c
         int64_t feature = sortedScores[i].first;
         if (feature != INVALID_KEY) {
             evictKeys.emplace_back(feature);
-            
-            // 调试打印：查看被淘汰的特征和对应的值
-            LOG_DEBUG("Evicting feature: {}, score: {}", feature, sortedScores[i].second);
         }
     }
 
@@ -170,22 +158,10 @@ c
            
     if (IsAdmitEnabled()) {
         auto featureIt = featureRecordMap_.find(feature);
-        if (featureIt != featureRecordMap_.end()) {
-            std::cout << "  从featureRecordMap_中移除: " << feature 
-                      << " -> 值: " << featureIt->second.score << std::endl;
-        }
-        // 开启准入时同时移出准入map中的key
         featureRecordMap_.erase(feature);
         }
     }
 
-    for (const auto& pair : featureRecordMap_) {
-        std::cout << "Key: " << pair.first << "  Value: " << pair.second.score << std::endl;
-    }
-
-
-
-    
     LOG_INFO("The table name: {}, get evict keys size: {}", tableName_, evictKeys.size());
 
 } 
