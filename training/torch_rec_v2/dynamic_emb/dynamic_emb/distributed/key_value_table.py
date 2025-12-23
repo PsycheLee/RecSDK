@@ -176,7 +176,7 @@ def load_key_values(
     value_type = dyn_emb_to_torch(dynamic_table.get_value_type())
 
     if scores is None:
-        if dynamic_table.get_evict_strategy() != EvictStrategy.Klru:
+        if dynamic_table.get_evict_strategy() != EvictStrategy.kLru:
             raise ValueError(
                 "scores is None for KLru evict strategy is allowed but will be deprecated in future."
             )
@@ -225,7 +225,7 @@ class KeyValueTable(
 
         self._cache_metrics = torch.zeros(10, dtype=torch.long, device="cpu")
         self._record_cache_metrics = False
-        self._use_score = self.table.get_evict_strategy() != EvictStrategy.Klru
+        self._use_score = self.table.get_evict_strategy() != EvictStrategy.kLru
 
     def find_impl(
         self,
@@ -423,7 +423,7 @@ class KeyValueTable(
         ):
             fkey.write(keys.cpu().numpy().tobytes())
             fembedding.write(embeddings.cpu().numpy().tobytes())
-            if self.table.get_evict_strategy() == EvictStrategy.Klru:
+            if self.table.get_evict_strategy() == EvictStrategy.kLru:
                 scores = self._timestamp - scores
             fscore.write(scores.cpu().numpy().tobytes())
             if fopt_states:
@@ -636,7 +636,7 @@ class KeyValueTable(
                 dtype=SCORE_TYPE,
                 device=dist_config.device,
             )
-            if self.table.get_evict_strategy() == EvictStrategy.Klru:
+            if self.table.get_evict_strategy() == EvictStrategy.kLru:
                 scores = torch.clamp(self._timestamp - scores, min=0)
 
         if dist_config.world_size > 1:

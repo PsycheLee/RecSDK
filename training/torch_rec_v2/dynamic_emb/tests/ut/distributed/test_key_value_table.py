@@ -107,10 +107,7 @@ class TestKeyValueTable(unittest.TestCase):
         with patch("dynamic_emb.distributed.key_value_table.create_dynamicemb_table", return_value=self.mock_table), \
              patch("dynamic_emb.distributed.key_value_table.EvictStrategy") as mock_evict_strategy, \
                 patch("dynamic_emb.distributed.key_value_table.find_pointers") as mock_find_pointers, \
-                patch("dynamic_emb.distributed.key_value_table.load_from_pointers") as mock_load_from_pointers, \
-                patch("dynamic_emb.distributed.key_value_table.select") as mock_select, \
-                patch("dynamic_emb.distributed.key_value_table.select_index") as mock_select_index:
-
+                patch("dynamic_emb.distributed.key_value_table.load_from_pointer") as mock_load_from_pointers:
             # 配置EvictStrategy mock：模拟非KLru策略（让_use_score=True）
             mock_evict_strategy.KLru = "KLru"
             mock_evict_strategy.LRU = "LRU"
@@ -125,17 +122,6 @@ class TestKeyValueTable(unittest.TestCase):
                 pointers.copy_(expected_pointers)  # 写入命中的指针
                 founds.copy_(expected_founds)      # 写入命中标记
             mock_find_pointers.side_effect = find_pointers_side_effect
-
-            def select_side_effect(mask, input_tensor, output_tensor, num_missing):
-                output_tensor[:expected_num_missing].copy_(expected_missing_keys)  # 写入缺失key
-                num_missing[0] = expected_num_missing  # 写入缺失数量
-            mock_select.side_effect = select_side_effect
-
-            def select_index_side_effect(mask, output_tensor, num_missing):
-                output_tensor[:expected_num_missing].copy_(expected_missing_indices)  # 写入缺失索引
-                num_missing[0] = expected_num_missing  # 写入缺失数量
-            mock_select_index.side_effect = select_index_side_effect
-
             num_missing, missing_keys, missing_indices = kv_table.find_impl(unique_keys, unique_embs)
 
             self.assertEqual(num_missing, expected_num_missing)
@@ -155,8 +141,7 @@ class TestKeyValueTable(unittest.TestCase):
         self.options.score = expected_score_value # 假设 score 从 options 中获取
 
         with patch("dynamic_emb.distributed.key_value_table.create_dynamicemb_table", return_value=self.mock_table), \
-             patch("dynamic_emb.distributed.key_value_table.EvictStrategy") as mock_evict_strategy, \
-                patch("dynamic_emb.distributed.key_value_table.insert_or_assign") as mock_insert_or_assign:
+             patch("dynamic_emb.distributed.key_value_table.EvictStrategy") as mock_evict_strategy:
 
             mock_evict_strategy.KLru = "KLru"
             self.mock_table.evict_strategy.return_value = mock_evict_strategy.LRU # 不是 KLru
@@ -171,7 +156,7 @@ class TestKeyValueTable(unittest.TestCase):
             mock_insert_or_assign.assert_called_once()
 
             # 获取实际传递给 insert_or_assign 的参数
-            call_args = mock_insert_or_assign.call_args
+            call_args = self.mock_table.update.call_args
             actual_table = call_args[0][0]
             actual_batch_size = call_args[0][1]
             actual_keys = call_args[0][2]
@@ -201,9 +186,7 @@ class TestKeyValueTable(unittest.TestCase):
 
         with patch("dynamic_emb.distributed.key_value_table.create_dynamicemb_table", return_value=self.mock_table), \
              patch("dynamic_emb.distributed.key_value_table.EvictStrategy") as mock_evict_strategy, \
-                patch("dynamic_emb.distributed.key_value_table.find_pointers") as mock_find_pointers, \
-                patch("dynamic_emb.distributed.key_value_table.select") as mock_select, \
-                patch("dynamic_emb.distributed.key_value_table.select_index") as mock_select_index:
+                patch("dynamic_emb.distributed.key_value_table.find_pointers") as mock_find_pointers:
 
             mock_evict_strategy.KLru = "KLru"
             self.mock_table.evict_strategy.return_value = mock_evict_strategy.LRU
@@ -217,16 +200,6 @@ class TestKeyValueTable(unittest.TestCase):
                 pointers.copy_(expected_pointers)
                 founds.copy_(expected_founds)
             mock_find_pointers.side_effect = find_pointers_side_effect
-
-            def select_side_effect(mask, input_tensor, output_tensor, num_missing):
-                output_tensor[:expected_num_missing].copy_(expected_missing_keys)
-                num_missing[0] = expected_num_missing
-            mock_select.side_effect = select_side_effect
-
-            def select_index_side_effect(mask, output_tensor, num_missing):
-                output_tensor[:expected_num_missing].copy_(expected_missing_indices)
-                num_missing[0] = expected_num_missing
-            mock_select_index.side_effect = select_index_side_effect
 
             num_missing, missing_keys, missing_indices = kv_table.update(keys, grads, return_missing=True)
 

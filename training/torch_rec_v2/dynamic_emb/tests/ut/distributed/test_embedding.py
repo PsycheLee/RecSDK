@@ -82,14 +82,14 @@ class MockInputDist:
     def __call__(self, features):
         return Mock()
 
-def create_mock_buffer(shape, dtype=torch.int64, device="cuda:0"):
+def create_mock_buffer(shape, dtype=torch.int64, device="cpu"):
     """生成模拟缓冲区"""
     return torch.randint(0, 100, shape, dtype=dtype, device=device)
 
 class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
     def setUp(self):
         """前置准备：初始化设备和基础 Mock 对象"""
-        self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+        self.device = torch.device("cpu")
 
         # 模拟分片（用于 _create_lookups 测试）
         self.mock_sharding = Mock(RwSequenceDynamicEmbeddingSharding)
@@ -175,15 +175,14 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
         )
 
         # 模拟 dedup_input_indices 算子输出（关键修复：匹配 unique_idx_list 长度）
-        with patch("dynamic_emb.distributed.embedding.dedup_input_indices") as mock_dedup_op:
+        with patch("dynamic_emb.distributed.embedding.dedup_input_indices_op") as mock_dedup_op:
             def side_effect(*args):
-                (indices_input, offsets, h_table_offset, d_table_offset, table_num, local_batchsize,
-                 reverse_idx, h_unique_nums, d_unique_nums, h_unique_offsets, d_unique_offsets,
-                 unique_idx_list, new_offsets, new_lengths, device_num_sms, unique_op) = args
+                (indices_input, offsets, d_table_offset, table_num, local_batchsize,
+                 reverse_idx, d_unique_nums, d_unique_offsets, unique_idx_list, new_offsets, new_lengths) = args
 
                 # 有效长度：table0 占 2 个，table1 占 1 个，总有效长度 3
-                h_unique_offsets.copy_(torch.tensor([0, 2, 3], dtype=torch.uint64, device="cpu"))
-                h_unique_nums.copy_(torch.tensor([2, 1], dtype=torch.uint64, device="cpu"))
+                d_unique_offsets.copy_(torch.tensor([0, 2, 3], dtype=torch.uint64, device="cpu"))
+                d_unique_nums.copy_(torch.tensor([2, 1], dtype=torch.uint64, device="cpu"))
 
                 # table0 有效数据：[10,20]，剩余部分填充无效值（后续会被 h_unique_offsets 截断）
                 table0_data = torch.full_like(input_values, fill_value=-1, dtype=torch.int64, device=self.device)
