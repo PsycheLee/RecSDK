@@ -71,8 +71,10 @@ at::Tensor concat_2d_jagged_npu(
     // check offset size
     TORCH_CHECK(offsetA.size(0) == offsetA.size(0),
                 "offsetA and offsetB must have the same length.");
+    TORCH_CHECK(offsetA.size(0) >= 2, "offset must have length >= 2.")
 
-    TORCH_CHECK(valuesA.size(0) >= 1, "offset must have length >= 1.");
+    TORCH_CHECK(valuesA.size(0) >= 1, "values must have length >= 1.");
+
     // offsetlen
     int64_t offsetlen = offsetA.size(0);
 
@@ -108,6 +110,7 @@ tuple<Tensor, Tensor> split_2d_jagged_npu(
     // check offset size
     TORCH_CHECK(offsetA.size(0) == offsetA.size(0),
                 "offsetA and offsetB must have the same length.");
+    TORCH_CHECK(offsetA.size(0) >= 2, "offset must have length >= 2.")
 
     // check values
     TORCH_CHECK(values.dim() == EXPECTED_DIM_2D, "values must be a 2-dimensional tensor.");

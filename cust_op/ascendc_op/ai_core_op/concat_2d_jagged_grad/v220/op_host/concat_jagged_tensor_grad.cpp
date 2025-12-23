@@ -47,19 +47,22 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint32_t *outputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
     if (outputOffsetBegin == nullptr) {
         OPS_LOG_E("[ERROR]", "Fail to allocate memery for outputOffsetBegin");
+        return ge::GRAPH_FAILED;
     }
     uint32_t *sliceSize = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
     if (sliceSize == nullptr) {
         OPS_LOG_E("[ERROR]", "Fail to allocate memery for sliceSize");
+        return ge::GRAPH_FAILED;
     }
     uint32_t *inputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
     if (inputOffsetBegin == nullptr) {
         OPS_LOG_E("[ERROR]", "Fail to allocate memery for inputOffsetBegin");
+        return ge::GRAPH_FAILED;
     }
     int64_t sliceIndex = 0;
 
-    for(int i = 0; i < offsetLen - 1; i++) {
-       for(int j = 0; j < jtNum; j++) {
+    for (int i = 0; i < offsetLen - 1; i++) {
+       for (int j = 0; j < jtNum; j++) {
            int64_t index = j * offsetLen + i;
            int64_t offset = offsets->GetData()[index];
            outputOffsetBegin[sliceIndex] = offset;
@@ -69,7 +72,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     }
 
     int64_t outputOffset = 0;
-    for(int i = 0; i < jtNum*(offsetLen - 1); i++) {
+    for (int i = 0; i < jtNum*(offsetLen - 1); i++) {
         inputOffsetBegin[i] = outputOffset;
         outputOffset += sliceSize[i];
     }
@@ -94,7 +97,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     auto inputXDesc = context->GetInputDesc(0);
     ge::DataType xDtype{ge::DT_FLOAT};
     xDtype = inputXDesc->GetDataType();
-    uint32_t ubMaxLength = ubSize / sizeof(xDtype);
+    uint32_t ubMaxLength = maxUbSize / sizeof(xDtype);
     ubMaxLength = ubMaxLength & ~(ALIGN - 1);
 
     // 设置tiling_key
@@ -148,11 +151,14 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
 
     for (int i = 0; i < jtNum; i++) {
         gert::Shape* y_shape  = context->GetOutputShape(i);
+        if (y_shape == nullptr) {
+            return ge::GRAPH_FAILED
+        }
         y_shape->SetDimNum(dimNum);
         y_shape->SetDim(0, offsets->GetData()[i*offsetLen]);
         y_shape->SetDim(1, inputColSize);
     }
-    return GRAPH_SUCCESS;
+    return ge::GRAPH_SUCCESS;
 }
 static ge::graphStatus InferDataType(gert::InferDataTypeContext* context)
 {

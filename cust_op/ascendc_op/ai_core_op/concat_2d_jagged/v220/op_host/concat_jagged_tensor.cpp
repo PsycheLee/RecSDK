@@ -46,14 +46,17 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint32_t *outputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
     if (outputOffsetBegin == nullptr) {
         OPS_LOG_E("[ERROR]", "Fail to allocate memery for outputOffsetBegin");
+        return ge::GRAPH_FAILED;
     }
     uint32_t *sliceSize = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
     if (sliceSize == nullptr) {
         OPS_LOG_E("[ERROR]", "Fail to allocate memery for sliceSize");
+        return ge::GRAPH_FAILED;
     }
     uint32_t *inputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
     if (inputOffsetBegin == nullptr) {
         OPS_LOG_E("[ERROR]", "Fail to allocate memery for inputOffsetBegin");
+        return ge::GRAPH_FAILED;
     }
     int64_t sliceIndex = 0;
 
@@ -93,7 +96,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     auto inputXDesc = context->GetInputDesc(0);
     ge::DataType xDtype{ge::DT_FLOAT};
     xDtype = inputXDesc->GetDataType();
-    uint32_t ubMaxLength = ubSize / sizeof(xDtype);
+    uint32_t ubMaxLength = maxUbSize / sizeof(xDtype);
     ubMaxLength = ubMaxLength & ~(ALIGN - 1);
 
     // 设置tiling_key
@@ -147,10 +150,13 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     const gert::Shape *x_shape = context->GetInputShape(0);
     uint32_t dimNum = x_shape->GetDimNum();
     gert::Shape* y_shape  = context->GetOutputShape(0);
+    if (y_shape == nullptr) {
+        return ge::GRAPH_FAILED
+    }
     y_shape->SetDimNum(dimNum);
     y_shape->SetDim(0, outputRow);
     y_shape->SetDim(1, x_shape->GetDim(1));
-    return GRAPH_SUCCESS;
+    return ge::GRAPH_SUCCESS;
 }
 static ge::graphStatus InferDataType(gert::InferDataTypeContext* context)
 {
