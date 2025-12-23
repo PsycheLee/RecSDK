@@ -86,6 +86,7 @@ def create_mock_buffer(shape, dtype=torch.int64, device="cpu"):
     """生成模拟缓冲区"""
     return torch.randint(0, 100, shape, dtype=dtype, device=device)
 
+
 class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
     def setUp(self):
         """前置准备：初始化设备和基础 Mock 对象"""
