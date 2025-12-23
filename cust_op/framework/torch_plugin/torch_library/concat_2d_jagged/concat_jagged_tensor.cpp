@@ -188,15 +188,15 @@ public:
         at::Tensor tensor_a = std::get<0>(tensors);
         at::Tensor tensor_b = std::get<1>(tensors);
         // return {tensor_a, tensor_b};
-        return tensors
+        return tensors;
     }
 
-    static tensor_list backward(AutogradContext* ctx, tuple<Tensor, Tensor> grad_outputs)
+    static tensor_list backward(AutogradContext* ctx, torch::autograd::variable_list grad_outputs)
     {
-        auto tensor_back_a = std::get<0>(grad_outputs);
-        auto tensor_back_b = std::get<1>(grad_outputs);
-//        auto tensor_back_a = grad_outputs[0];
-//        auto tensor_back_b = grad_outputs[1];
+//        auto tensor_back_a = std::get<0>(grad_outputs);
+//        auto tensor_back_b = std::get<1>(grad_outputs);
+        auto tensor_back_a = grad_outputs[0];
+        auto tensor_back_b = grad_outputs[1];
         auto saved = ctx->get_saved_variables();
         at::Tensor offsetA = saved[0];
         at::Tensor offsetB = saved[1];
