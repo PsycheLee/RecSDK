@@ -80,8 +80,9 @@ def test_reduce_grads_case1():
 
     grad_npu = grads.to('npu:0')
     inverse_npu = inverse.to('npu:0')
-    result_key, result_grad = dynamic_emb_extensions.reduce_grads(torch.tensor([]), grad_npu, segments,
-        unique_key, inverse_npu, unique_seg, False)
+    not_used = torch.tensor([])
+    result_key, result_grad = dynamic_emb_extensions.reduce_grads(not_used, grad_npu,
+        not_used, segments, unique_key, inverse_npu, not_used, unique_seg, False)
     result_grad = result_grad.to('cpu')
     logging.debug(f'ret unique grads:\n{result_grad}')
 
@@ -152,8 +153,9 @@ def test_reduce_grads_case2(length, seg):
 
     grad_npu = grads.to('npu:0')
     inverse_npu = inverse.to('npu:0')
-    result_key, result_grad = dynamic_emb_extensions.reduce_grads(torch.tensor([]), grad_npu, segments,
-        unique_key, inverse_npu, unique_seg, False)
+    not_used = torch.tensor([])
+    result_key, result_grad = dynamic_emb_extensions.reduce_grads(not_used, grad_npu,
+        not_used, segments, unique_key, inverse_npu, not_used, unique_seg, False)
     result_grad = result_grad.to('cpu')
     logging.debug(f'ret unique grads:\n{result_grad}')
 
@@ -166,68 +168,6 @@ def test_reduce_grads_case2(length, seg):
         ret_grad = result_grad[beg:end, :]
         ret_key = result_key[beg:end]
         assert torch.equal(ret_key, unique_key[beg:end])
-        assert torch.allclose(exp, ret_grad)
-
-def test_reduce_grads_case3():
-    torch.npu.set_device(0)
-
-    # 构造数据
-    k2v = {1:[1.0, 1.1, 1.2], 2:[2.0, 2.2, 2.3], 3:[3.3, 3.4, 3.5]}
-    ks = [1, 2, 2, 3, 3, 3]
-    vs = [k2v[i] for i in ks]
-
-    keys = torch.tensor(ks, dtype=torch.int64)
-    grads = torch.tensor(vs, dtype=torch.float32)
-
-    segs = [0]
-    chunks = torch.chunk(keys, chunks=2)
-    for chunk in chunks:
-        segs.append(segs[-1] + chunk.size(0))
-    segments = torch.tensor(segs, dtype=torch.int64)
-
-    # 构造前向结果
-    unique_key = []
-    inverse = []
-    unique_seg = [0]
-    exp_unique_grad = []
-    for i in range(segments.size(0) - 1):
-        beg = segments[i]
-        end = segments[i + 1]
-
-        exp_keys, exp_grads, exp_inverse = reduce_grads(keys[beg:end], grads[beg:end])
-        unique_key.append(exp_keys)
-        inverse.append(exp_inverse)
-        exp_unique_grad.append(exp_grads)
-        unique_seg.append(int(unique_seg[-1] + exp_keys.size(0)))
-
-    unique_key = torch.cat(unique_key)
-    inverse = torch.cat(inverse)
-    unique_seg = torch.tensor(unique_seg, dtype=torch.int64)
-    exp_unique_grad = torch.cat(exp_unique_grad, 0)
-
-    logging.debug(f'org keys:\n{keys}')
-    logging.debug(f'org grads:\n{grads}')
-    logging.debug(f'org segs:\n{segments}')
-    logging.debug(f'org unique keys:\n{unique_key}')
-    logging.debug(f'inverse:\n{inverse}')
-    logging.debug(f'org unique segs:\n{unique_seg}')
-    logging.debug(f'org unique grads:\n{exp_unique_grad}')
-
-    grad_npu = grads.to('npu:0')
-    inverse_npu = inverse.to('npu:0')
-    result_key, result_grad = dynamic_emb_extensions.reduce_grads(ks, grad_npu, segments, unique_key, inverse_npu, unique_seg, False)
-    result_grad = result_grad.to('cpu')
-    logging.debug(f'ret unique grads:\n{result_grad}')
-
-    # 校验
-    for i in range(unique_seg.size(0) - 1):
-        beg = int(unique_seg[i])
-        end = int(unique_seg[i + 1])
-
-        exp = exp_unique_grad[beg:end, :]
-        ret_grad = result_grad[beg:end, :]
-        ret_key = result_key[beg:end, :]
-        assert torch.equal(ret_key, unique_key[beg:end, :])
         assert torch.allclose(exp, ret_grad)
 
 
@@ -271,9 +211,9 @@ def test_reduce_grads_case3():
     keys_npu = keys.to('npu:0')
     grads_npu = grads.to('npu:0')
     segs_npu = segments.to('npu:0')
-
+    not_used = torch.tensor([])
     uk, ug = dynamic_emb_extensions.reduce_grads(keys_npu, grads_npu, segs_npu,
-        torch.tensor([]), torch.tensor([]), torch.tensor([]), True)
+        segments, not_used, not_used, not_used, not_used, True)
 
     # 分段校验
     unique_beg = 0
@@ -334,9 +274,9 @@ def test_reduce_grads_case4(length, seg):
     keys_npu = keys.to('npu:0')
     grads_npu = grads.to('npu:0')
     segs_npu = segments.to('npu:0')
-
+    not_used = torch.tensor([])
     uk, ug = dynamic_emb_extensions.reduce_grads(keys_npu, grads_npu, segs_npu,
-        torch.tensor([]), torch.tensor([]), torch.tensor([]), True)
+        segments, not_used, not_used, not_used, not_used, True)
 
     # 分段校验
     unique_beg = 0

@@ -514,11 +514,15 @@ at::Tensor reduce_grads_impl(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& u
     return uniqueGrad;
 }
 
-std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& indices, at::Tensor& grad, at::Tensor& rawSeg,
-    at::Tensor& unique, at::Tensor& inverse, at::Tensor& uniqueSeg, bool needUnique)
+std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& indices, at::Tensor& grad,
+    at::Tensor& dRawSeg, at::Tensor& hRawSeg,
+    at::Tensor& unique, at::Tensor& inverse,
+    at::Tensor& dUniqueSeg, at::Tensor& hUniqueSeg,
+    bool needUnique)
 {
+    TORCH_CHECK(grad.dim() == 2, "only support 2D grad");
     if (needUnique) {
-        auto result = segmented_unique_op_npu(indices, rawSeg);
+        auto result = segmented_unique_op_npu(indices, dRawSeg);
         at::Tensor uniqueTensor = std::get<0>(result);
         at::Tensor inverseTensor = std::get<1>(result);
         at::Tensor uniqueSegTensor = std::get<3>(result);
@@ -526,7 +530,7 @@ std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& indices, at::Tensor&
         return std::make_tuple(uniqueTensor, uniqueGrad);
     }
 
-    at::Tensor uniqueGrad = reduce_grads_impl(grad, rawSeg, unique, inverse, uniqueSeg);
+    at::Tensor uniqueGrad = reduce_grads_impl(grad, hRawSeg, unique, inverse, hUniqueSeg);
     return std::make_tuple(unique, uniqueGrad);
 }
 
@@ -829,7 +833,9 @@ void bind_dyn_emb_op(py::module& m)
     m.def("load_from_pointer", &load_from_pointer, "load_from_pointer", py::arg("pointers"), py::arg("dst"));
 
     m.def("reduce_grads", &reduce_grads, "reduce grads", py::arg("indices"), py::arg("grad"),
-        py::arg("rawSeg"), py::arg("unique"), py::arg("inverse"), py::arg("uniqueSeg"), py::arg("needUnique"));
+        py::arg("dRawSeg"), py::arg("hRawSeg"),
+        py::arg("unique"), py::arg("inverse"),
+        py::arg("dUniqueSeg"), py::arg("hUniqueSeg"), py::arg("needUnique"));
 
     m.def("dynamic_emb_Adam_with_pointer", &dyn_emb::dynamic_emb_Adam_with_pointer,
           "Adam optimizer for dynamic embedding",
