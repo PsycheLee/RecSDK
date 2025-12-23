@@ -161,7 +161,7 @@ void FeatureFilter::FeatureScoreEvict()
         }
     }
     LOG_INFO("The table name: {}, get evict keys size: {}", tableName_, evictKeys.size());
-} 
+}
 
 const std::unordered_map<int64_t, FeatureRecord>& FeatureFilter::GetFeatureCountMap()
 {
@@ -275,8 +275,6 @@ void FeatureFilter::CountFilter(int64_t* featureDataPtr, int64_t startIndex, int
             score = ComputeScore(count, label, this->scoreParams_);
             iter->second.score = iter->second.score * score_decay_ + score;
             if (score < thresholdCount) {
-                LOG_DEBUG("Feature filtered out due to insufficient count. TableName : {}, Feature : {}, Count : {}, "
-                        "Threshold : {}", tableName_, feature, iter->second.count, thresholdCount);
                 *(featureDataPtr + i) = INVALID_KEY;
             }
         }

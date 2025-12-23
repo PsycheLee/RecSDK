@@ -12,8 +12,11 @@
 #include "common/common.h"
 
 namespace Embcache {
-    inline float ComputeScore(int64_t count, int64_t click, const ScoringParams& params = {}) {
+    inline float ComputeScore(int64_t count, int64_t click, const ScoringParams& params = {})
+    {
         return params.a * static_cast<float>(count) +
         static_cast<float>(click);
     }
 }
+
+#endif // SCORNING_STRATEGY_H

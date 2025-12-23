@@ -899,8 +899,7 @@ void EmbcacheManager::SaveFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsEvictEnabled()) {
         if (embConfigs_[tableIndex].admitAndEvictConfig.IsScoreFilter()) {
             SaveFeatureScore(fileSystemPtr, tableIndex, filePrefix);
-        }
-        else {
+        } else {
             SaveFeatureTimestamp(fileSystemPtr, tableIndex, filePrefix);
         }
     }
