@@ -125,11 +125,11 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
         optimizer = ctx.optimizer
         caching = caches[0] is not None
 
+        tmp_tensor = torch.tensor([])
         unique_grads_indices, unique_grads = reduce_grads(
-            indices, grads, indices_table_range, h_indices_table_range,
-            ctx.unique_indices, ctx.inverse, ctx.unique_indices_table_range,
-            h_unique_indices_table_range, input_dist_dedup == False
-        )
+            tmp_tensor, grads, tmp_tensor, h_indices_table_range,
+            ctx.unique_indices, ctx.inverse, tmp_tensor,
+            h_unique_indices_table_range, False)
 
         optimizer.step()
         table_num = len(storages)
