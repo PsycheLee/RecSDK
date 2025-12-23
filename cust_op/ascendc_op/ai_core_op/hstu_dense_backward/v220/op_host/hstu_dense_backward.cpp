@@ -270,16 +270,16 @@ public:
             .Follow("grad", FollowType::DTYPE)
             .FormatList({ge::FORMAT_ND});
         this->Input("seq_offset_q")
-            .ParamType(OPTIONAL)
-            .DataType({ge::DT_INT32})
+            .ParamType(REQUIRED)
+            .DataType({ge::DT_INT32, ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
         this->Input("num_context")
-            .ParamType(OPTIONAL)
-            .DataTypeList({ge::DT_INT32})
+            .ParamType(REQUIRED)
+            .DataTypeList({ge::DT_INT32, ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
-        this->Input("num_target")
+        this->Input("REQUIRED")
             .ParamType(OPTIONAL)
-            .DataTypeList({ge::DT_INT32})
+            .DataTypeList({ge::DT_INT32, ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
 
         this->Output("q_grad")
