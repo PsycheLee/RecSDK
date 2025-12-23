@@ -35,18 +35,26 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint64_t maxUbSize = ubSize - RESERVED_UB_SIZE;
     uint64_t coreNum = ascendcPlatform.GetCoreNumAiv();
 
+    if (coreNum == 0) {
+        OPS_LOG_E(context, "[ERROR] need more than 0 ai core");
+        return ge::GRAPH_FAILED;
+    }
+
     // 计算偏移地址和大小
     auto offsets = context->GetAttrs()->GetListInt(0);
     int32_t offsetLen = *context->GetAttrs()->GetInt(1);
     int32_t jtNum =  *context->GetAttrs()->GetInt(2);
 
     uint32_t *outputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
+    if (outputOffsetBegin == NULL) {
+        OPS_LOG_E("[ERROR]", "Fail to allocate memery for outputOffsetBegin");
+    }
     uint32_t *sliceSize = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
     uint32_t *inputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
     int64_t sliceIndex = 0;
 
-    for(int i=0; i<offsetLen-1; i++){
-       for(int j=0; j<jtNum; j++){
+    for(int i = 0; i < offsetLen - 1; i++) {
+       for(int j = 0; j < jtNum; j++){
            int64_t index = j * offsetLen + i;
            int64_t offset = offsets->GetData()[index];
            inputOffsetBegin[sliceIndex] = offset;
@@ -56,7 +64,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     }
 
     int64_t outputOffset = 0;
-    for(int i=0; i<jtNum*(offsetLen - 1); i++){
+    for(int i = 0; i < jtNum * (offsetLen - 1); i++) {
         outputOffsetBegin[i] = outputOffset;
         outputOffset += sliceSize[i];
     }
@@ -89,7 +97,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     auto scale_type = context->GetInputDesc(0)->GetDataType();
     if (scale_type == ge::DT_FLOAT) {
         tiling_key = 1;
-    } else if (scale_type == ge::DT_BF16){
+    } else if (scale_type == ge::DT_BF16) {
         tiling_key = 2;
     }
 
@@ -129,7 +137,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     int32_t offsetLen = *context->GetAttrs()->GetInt(1);
     int32_t jtNum = *context->GetAttrs()->GetInt(2);
     int64_t outputRow = 0;
-    for(int i=0; i<jtNum; i++){
+    for(int i = 0; i < jtNum; i++) {
         outputRow += offsets->GetData()[i * offsetLen];
     }
     const gert::Shape *x_shape = context->GetInputShape(0);

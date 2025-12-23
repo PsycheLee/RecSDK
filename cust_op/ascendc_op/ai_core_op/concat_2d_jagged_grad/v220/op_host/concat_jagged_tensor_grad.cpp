@@ -33,6 +33,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
     uint64_t maxUbSize = ubSize - RESERVED_UB_SIZE;
     uint64_t coreNum = ascendcPlatform.GetCoreNumAiv();
+    if (coreNum == 0) {
+        OPS_LOG_E(context, "[ERROR] need more than 0 ai core");
+        return ge::GRAPH_FAILED;
+    }
 
     // 计算偏移地址和大小
     auto offsets = context->GetAttrs()->GetListInt(0);
@@ -132,9 +136,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     uint32_t dimNum = x_shape->GetDimNum();
     uint32_t inputColSize = x_shape->GetDim(1);
 
-
-    for(int i=0; i<jtNum; i++){
-
+    for(int i = 0; i < jtNum; i++)  {
         gert::Shape* y_shape  = context->GetOutputShape(i);
         y_shape->SetDimNum(dimNum);
         y_shape->SetDim(0, offsets->GetData()[i*offsetLen]);

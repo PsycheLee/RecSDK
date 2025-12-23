@@ -47,7 +47,7 @@ std::vector<T> tensor_to_vector(const at::Tensor& tensor)
 
 c10::optional<at::IntArrayRef> vec_to_intarray(const std::vector<int64_t>& vec)
 {
-    if(!vec.empty()){
+    if(!vec.empty()) {
         at::IntArrayRef arr_ref(vec);
         return c10::optional<at::IntArrayRef>(arr_ref);
     }
@@ -61,7 +61,7 @@ at::Tensor concat_2d_jagged_npu(
     const Tensor &offsetA,
     const Tensor &offsetB,
     const bool isReplace = false,
-    const int64_t nPrefixFromRight = 0){
+    const int64_t nPrefixFromRight = 0) {
     // check values same dim
     TORCH_CHECK(valuesA.size(1) == valuesB.size(1), "values must be the same dimensional.");
     // check offset
@@ -99,7 +99,7 @@ tuple<Tensor, Tensor> split_2d_jagged_npu(
     const Tensor &offsetA,
     const Tensor &offsetB,
     const SymInt dense_size = 0,
-    const SymInt nPrefixToRight = 0){
+    const SymInt nPrefixToRight = 0) {
     // check offset
     TORCH_CHECK(offsetA.dim() == 1, "offsetA must be a 1-dimensional tensor.");
     TORCH_CHECK(offsetB.dim() == 1, "offsetB must be a 1-dimensional tensor.");

@@ -12,6 +12,8 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
+#ifndef CONCAT_JAGGED_TENSOR_TILING_H
+#define CONCAT_JAGGED_TENSOR_TILING_H
 
 #include "register/tilingdata_base.h"
 
@@ -33,3 +35,4 @@ END_TILING_DATA_DEF;
 
 REGISTER_TILING_DATA_CLASS(ConcatJaggedTensor, ConcatJaggedTensorTilingData)
 }  // namespace optiling
+#endif

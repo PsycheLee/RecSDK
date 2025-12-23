@@ -7,14 +7,22 @@
 ### PyTorch框架对外接口原型
 
 ```python
-torch.ops.mxrec.concat_2d_jagged(Tensor permute) -> Tensor
+torch.ops.mxrec.concat_2d_jagged(max_seqlens, tensor_a, tensor_b, offset_a, offset_b) -> Tensor
 ```
 
 ### 参数说明
-| 名称             | 输入/输出 | 参数类型 |  数据类型  | 数据格式                                       | 范围             | 说明                                          |
-|----------------|-------|  ----  |  ----  |--------------------------------------------|----------------|---------------------------------------------|
-| permute        | 输入    | Tensor | int32/int64 | torch.tensor([value1, value2, value3 ...]) | 长度:[1, 2^31-1) | 仅支持一维输入, 0 <= permute[i] <= length(permute) |
-| invert_permute | 输出    | Tensor | int32/int64 | torch.tensor([value1, value2, value3 ...]) |                |                                             |
+
+# 算子输入与输出
+| 名称            | 输入/输出  | 数据类型                     | 数据格式         | 范围                                                                      | 说明    |
+|---------------|--------|--------------------------|--------------|-------------------------------------------------------------------------|-------|
+| max_seqlens      | 输入     | int                      | int          | NA                                                                      | NA    |
+| tensor_a      | 输入     | bfloat16/float16/float32 | [dim0, dim1] | dim1必须与tensor_b的dim1相等                                                  | 仅支持二维 |
+| tensor_b      | 输入     | bfloat16/float16/float32 | [dim0, dim1] | dim1必须与tensor_a的dim1相等                                                  | 仅支持二维 |
+| offset_a      | 输入     | int                      | [dim0]       | dim0的长度必须与offset_b的长度相等                                                 | 仅支持一维 |
+| offset_b      | 输入     | int                      | [dim0]       | dim0的长度必须与offset_a的长度相等                                                 | 仅支持一维 |
+| isReplace      | 输入(可选) | bool                     | 默认值：False    | 当前只支持默认值                                                                | NA    |
+| nPrefixFromRight   | 输入(可选) | int                      | 默认值：0        | 当前只支持默认值                                                                | NA    |
+| output_tensor | 输出     | bfloat16/float16/float32 | [dim0, dim1] | dim0的长度等于tensor_a和tensor_b的dim0之和，<br/>dim1的长度与tensor_a和tensor_b的dim1相等 | 结果为二维 |
 
 ### 编译与部署
 
@@ -27,18 +35,27 @@ import sysconfig
 import torch
 import torch_npu
 import fbgemm_gpu
-
+DEVICE = "npu:0"
 torch.npu.config.allow_internal_format = False
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
 # 准备输入
-tensor = torch.arange(0, length).to(dtype)
-permute = tensor[torch.randperm(tensor.size(0))]
+tensor_a = torch.tensor([[1,1,1,1,1,1,1,1],
+                         [2,2,2,2,2,2,2,2],
+                         [3,3,3,3,3,3,3,3]])
+tensor_b = torch.tensor([[4,4,4,4,4,4,4,4],
+                         [5,5,5,5,5,5,5,5],
+                         [6,6,6,6,6,6,6,6],
+                         [7,7,7,7,7,7,7,7],
+                         ])
+offset_a = torch.tensor([0, 1, 2, 3])
+offset_b = torch.tensor([0, 1, 3, 4])
+max_seqlens = 2  # 表示最大的offset偏移值
 
 # 执行算子
-output = torch.ops.fbgemm.invert_permute(permute)
+result = torch.ops.mxrec.concat_2d_jagged(max_seqlens, tensor_a, tensor_b, offset_a, offset_b)
 ```
 
 > **提示**  
 > 上述用例为通用场景执行，更详细精度、多场景测试用例，请参考完整测试文件：  
-> - [`RecSDK/cust_op/test/invert_permute/torch/test_invert_permute.py`](../../../../test/invert_permute/torch/test_invert_permute.py)
+> - [`Rec SDK/cust_op/test/concat_2d_jagged_test/torch/test_concat_2d_jagged_tensor.py`](../../../../test/concat_2d_jagged_test/torch/test_concat_2d_jagged_tensor.py)

@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
-from http.cookiejar import debug
 
-import numpy as np
-import os
 import random
-import subprocess
-import sys
 import sysconfig
 import pytest
-
+import numpy as np
 import torch
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
@@ -18,7 +13,7 @@ DEVICE = "npu:0"
 
 debug = False
 if debug:
-    seed=42
+    seed = 42
     random.seed(seed)
 
 
@@ -30,7 +25,7 @@ def concat_jagged_tensor_golden(value_a, value_b, offset_a, offset_b, max_seqlen
     offsetLen = len(offsetList[0])
     for j in range(offsetLen - 1):
         for i in range(offsetListLen):
-            for k in range(offsetList[i][j], offsetList[i][j+1]):
+            for k in range(offsetList[i][j], offsetList[i][j + 1]):
                 output.append(valuesList[i][k])
     return torch.stack(output)
 
@@ -44,13 +39,12 @@ def split_jagged_tensor_golden(input_values, offset_a, offset_b):
     for i in range(offsetLen - 1):
         for j in range(offsetcnt):
             slice_size = offsetList[j][i + 1] - offsetList[j][i]
-            outputs[j].append(input_values[index:index+slice_size])
+            outputs[j].append(input_values[index:index + slice_size])
             index += slice_size
     return [torch.vstack(array_lst) for array_lst in outputs]
 
 
-
-def random_seq_len(num: int, min_len: int=2, max_len: int = None):
+def random_seq_len(num: int, min_len: int = 2, max_len: int = None):
     # check
     if num < 1:
         raise ValueError("num 必须大于等于 1 否则无法生成递增序列")
@@ -76,6 +70,7 @@ def generate_increasing_sequence(num: int, seq_len: int):
     result = [0] + sorted(selected_middle) + [num]
     result_np = np.array(result, dtype=np.int32)
     return result_np
+
 
 def gen_data(jt_num, inputs_shape, input_col, input_dtype):
     input_values = []

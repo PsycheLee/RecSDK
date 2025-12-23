@@ -30,7 +30,7 @@
             {
                 "name": "offsets",
                 "param_type": "optional",
-                "type": "float",
+                "type": "int32",
                 "default_value": "0.0"
             },
             {

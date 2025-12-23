@@ -20,8 +20,6 @@ constexpr int32_t BUFFER_NUM = 2;
 
 using namespace AscendC;
 
-
-
 #define HardEvent_SetWait_Flag(event_name, SRC, DST)                                                             \
     {                                                                                                            \
         event_t event_name = static_cast<event_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::SRC##_##DST)); \
@@ -29,14 +27,14 @@ using namespace AscendC;
         wait_flag(PIPE_##SRC, PIPE_##DST, event_name);                                                           \
     }
 
-namespace AscendC{
+namespace AscendC {
     template <typename T>
     class ConcatJaggedTensorGradKernel {
     public:
     __aicore__ inline ConcatJaggedTensorGradKernel() = default;
 
     __aicore__ inline void Init(GM_ADDR values, GM_ADDR result, GM_ADDR workspace,
-    ConcatJaggedTensorGradTilingData *tilingData){
+    ConcatJaggedTensorGradTilingData *tilingData) {
         blockIdx_ = GetBlockIdx();
 
         jtNum_ = tilingData->jtNum;
@@ -52,22 +50,26 @@ namespace AscendC{
         if (blockIdx_ < formerCore_) {
             blockBatchOffsetBase_ = blockIdx_ * tilingData->batchNumInFormer;
         } else {
-            blockBatchOffsetBase_ = formerCore_ * tilingData->batchNumInFormer + (blockIdx_ - formerCore_) * tilingData->batchNumInTail;
+            blockBatchOffsetBase_ = formerCore_ * tilingData->batchNumInFormer +
+                                    (blockIdx_ - formerCore_) * tilingData->batchNumInTail;
         }
 
         pipe_.InitBuffer(moveQue_, ubMaxLength_ * sizeof(T));
     }
     __aicore__ inline void Process(GM_ADDR values, GM_ADDR result, GM_ADDR workspace,
-    ConcatJaggedTensorGradTilingData *tilingData){
-        for (uint32_t i=0; i<batchNum_; i++) {
+    ConcatJaggedTensorGradTilingData *tilingData) {
+        for (uint32_t i = 0; i < batchNum_; i++) {
             int64_t index = blockBatchOffsetBase_ + i;
             int64_t input_offset_base = tilingData->inputOffsetBegin[index] * inputColSize_;
             int64_t slice_size = tilingData->sliceSize[index] * inputColSize_;
             int64_t input_offset = 0;
 
             inputGm_.SetGlobalBuffer((__gm__ T *)values + input_offset_base);
-            outputGm_.SetGlobalBuffer((__gm__ T *)GetTensorAddr(result, index % jtNum_) + tilingData->outputOffsetBegin[index] * inputColSize_);
-            while(slice_size > 0){
+            outputGm_.SetGlobalBuffer(
+                (__gm__ T *)GetTensorAddr(result, index % jtNum_) +
+                tilingData->outputOffsetBegin[index] * inputColSize_
+            );
+            while(slice_size > 0) {
                 int64_t copySize = slice_size > ubMaxLength_ ? ubMaxLength_ : slice_size;
 
                 LocalTensor<T> moveTensor = moveQue_.AllocTensor<T>();
