@@ -37,9 +37,9 @@ def test_reduce_grads_case1():
     torch.npu.set_device(0)
 
     # 构造数据
-    k2v = {1:[1.0, 1.1, 1.2], 2:[2.0, 2.2, 2.3], 3:[3.3, 3.4, 3.5]}
+    k2v = {1: [1.0, 1.1, 1.2], 2: [2.0, 2.2, 2.3], 3: [3.3, 3.4, 3.5]}
     ks = [1, 2, 2, 3, 3, 3]
-    vs = [k2v[i] for i in ks]
+    vs = [k2v.get(i, [0, 0, 0]) for i in ks]
 
     keys = torch.tensor(ks, dtype=torch.int64)
     grads = torch.tensor(vs, dtype=torch.float32)
@@ -103,11 +103,11 @@ def test_reduce_grads_case1():
 def test_reduce_grads_case2(length, seg):
     torch.npu.set_device(0)
 
-    k2v = {1:[1.0, 1.1, 1.2], 2:[2.0, 2.2, 2.3], 3:[3.3, 3.4, 3.5]}
+    k2v = {1: [1.0, 1.1, 1.2], 2: [2.0, 2.2, 2.3], 3: [3.3, 3.4, 3.5]}
     valid_keys = [1, 2, 3]
 
     ks = [random.choice(valid_keys) for i in range(length)]
-    vs = [k2v[i] for i in ks]
+    vs = [k2v.get(i, [0, 0, 0]) for i in ks]
 
     keys = torch.tensor(ks, dtype=torch.int64)
     grads = torch.tensor(vs, dtype=torch.float32)
@@ -182,18 +182,19 @@ def reduce_grads_with_sort(keys, grads):
     exp_keys, inv, cnts = torch.unique(keys_cpu, sorted=True, return_inverse=True, return_counts=True)
 
     # 3.reduce
-    input = torch.zeros(exp_keys.size(0), grads_cpu.size(1))
-    exp_grads = input.scatter_reduce(0, inv.unsqueeze(1).expand_as(grads_cpu), grads_cpu, reduce='sum')
+    tmp = torch.zeros(exp_keys.size(0), grads_cpu.size(1))
+    exp_grads = tmp.scatter_reduce(0, inv.unsqueeze(1).expand_as(grads_cpu), grads_cpu, reduce='sum')
 
     return exp_keys, exp_grads
+
 
 def test_reduce_grads_case3():
     torch.npu.set_device(0)
 
-    k2v = {1:[1.0, 1.1, 1.2], 2:[2.0, 2.2, 2.3], 3:[3.3, 3.4, 3.5]}
+    k2v = {1: [1.0, 1.1, 1.2], 2: [2.0, 2.2, 2.3], 3: [3.3, 3.4, 3.5]}
 
     ks = [1, 2, 2, 3, 3, 3]
-    vs = [k2v[i] for i in ks]
+    vs = [k2v.get(i, [0, 0, 0]) for i in ks]
 
     keys = torch.tensor(ks, dtype=torch.int64)
     grads = torch.tensor(vs, dtype=torch.float32)
@@ -247,11 +248,11 @@ def test_reduce_grads_case3():
 def test_reduce_grads_case4(length, seg):
     torch.npu.set_device(0)
 
-    k2v = {1:[1.0, 1.1, 1.2], 2:[2.0, 2.2, 2.3], 3:[3.3, 3.4, 3.5]}
+    k2v = {1: [1.0, 1.1, 1.2], 2: [2.0, 2.2, 2.3], 3: [3.3, 3.4, 3.5]}
     valid_keys = [1, 2, 3]
 
     ks = [random.choice(valid_keys) for i in range(length)]
-    vs = [k2v[i] for i in ks]
+    vs = [k2v.get(i, [0, 0, 0]) for i in ks]
 
     keys = torch.tensor(ks, dtype=torch.int64)
     grads = torch.tensor(vs, dtype=torch.float32)
