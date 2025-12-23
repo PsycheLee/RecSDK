@@ -163,6 +163,7 @@ public:
         at::Tensor offsetA = saved[0];
         at::Tensor offsetB = saved[1];
         const int64_t maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
+        auto grad_output = grad_outputs[0]
         auto tensors = split_2d_jagged_npu(grad_outputs, maxSeqLen, offsetA, offsetB, 0, 0);
         at::Tensor tensor_a = tensors[0];
         at::Tensor tensor_b = tensors[1];
@@ -172,7 +173,7 @@ public:
 
 class SplitJaggedFunction: public torch::autograd::Function<SplitJaggedFunction> {
 public:
-    static tuple<Tensor, Tensor> forward(AutogradContext* ctx,
+    static tensor_list forward(AutogradContext* ctx,
                                          const Tensor &values,
                                          const SymInt &maxSeqlen,
                                          const Tensor &offsetA,
@@ -183,13 +184,18 @@ public:
         at::AutoDispatchBelowADInplaceOrView guard;
         ctx->save_for_backward({offsetA, offsetB});
         ctx->saved_data["maxSeqLen"] = maxSeqLen;
-        return split_2d_jagged_npu(values, maxSeqLen, offsetA, offsetB, dense_size, nPrefixToRight);
+        auto tensors = split_2d_jagged_npu(values, maxSeqLen, offsetA, offsetB, dense_size, nPrefixToRight);
+        at::Tensor tensor_a = tensors[0];
+        at::Tensor tensor_b = tensors[1];
+        return {tensor_a, tensor_b};
     }
 
-    static torch::autograd::variable_list backward(AutogradContext* ctx, tuple<Tensor, Tensor> grad_outputs)
+    static torch::autograd::variable_list backward(AutogradContext* ctx, tensor_list grad_outputs)
     {
-        auto tensor_back_a = std::get<0>(grad_outputs);
-        auto tensor_back_b = std::get<1>(grad_outputs);
+//        auto tensor_back_a = std::get<0>(grad_outputs);
+//        auto tensor_back_b = std::get<1>(grad_outputs);
+        auto tensor_back_a = grad_outputs[0];
+        auto tensor_back_b = grad_outputs[1];
         auto saved = ctx->get_saved_variables();
         at::Tensor offsetA = saved[0];
         at::Tensor offsetB = saved[1];
