@@ -10,7 +10,7 @@
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
-#<include <algorithm>
+#include <algorithm>
 
 #include <c10/util/Exception.h>
 #include "common/constants.h"
