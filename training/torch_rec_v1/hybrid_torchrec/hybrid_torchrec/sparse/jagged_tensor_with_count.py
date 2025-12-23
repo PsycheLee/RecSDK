@@ -173,8 +173,8 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
             splits.append(length_per_split)
         if self._counts is not None:
             count_dim = self._counts.shape[-1]
-            splits.append([count_dim* x for x in length_per_split])
-            if count_dim !=1:
+            splits.append([count_dim * x for x in length_per_split])
+            if count_dim != 1:
                 self._counts = self._counts.view(-1)
         return splits
 
@@ -201,7 +201,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
     ) -> "KeyedJaggedTensorWithCount":
         lengths, values, stride_per_rank_per_key, weights = unpack_tensors(tensors, variable_stride_per_key)
         counts = tensors[-1]
-        count_dim = int(len(counts)/torch.sum(lengths).item()) if counts is not None else 0
+        count_dim = int(len(counts) / torch.sum(lengths).item()) if counts is not None else 0
         if variable_stride_per_key:
             stride_per_key_per_rank_tensor: torch.Tensor = stride_per_rank_per_key.view(
                 num_workers, len(keys)
@@ -305,7 +305,7 @@ class KeyedJaggedTensorWithCount(KeyedExtendedJaggedTensor[JaggedTensorWithCount
                         if counts is not None:
                             _, new_counts, _ = torch.ops.fbgemm.permute_2D_sparse_data_input1D(
                                 torch.jit._unwrap_optional(recat),
-                                lengths  * count_dim,
+                                lengths * count_dim,
                                 counts,
                                 stride,
                                 None,

@@ -40,12 +40,12 @@ public:
         const ScoringParams& params = {},
         float score_decay = -1.0f
     ):
-        tableName_(tableName), 
-        admitThreshold_(admitThreshold),
-        evictThreshold_(evictThreshold), 
-        evictStepInterval_(evictStepInterval),
-        scoreParams_(params),
-        score_decay_(score_decay) {}
+    tableName_(tableName),
+    admitThreshold_(admitThreshold),
+    evictThreshold_(evictThreshold), 
+    evictStepInterval_(evictStepInterval),
+    scoreParams_(params),
+    score_decay_(score_decay) {}
 
     void StatisticsKeyCount(const int64_t* featureDataPtr, const int64_t* countDataPtr, int64_t startIndex,
                             int64_t endIndex, bool isCountDataEmpty, int64_t countDim);

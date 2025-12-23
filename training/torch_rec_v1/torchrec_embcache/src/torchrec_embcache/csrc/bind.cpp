@@ -84,10 +84,10 @@ PYBIND11_MODULE(embcache_pybind, m)
 
     py::class_<AdmitAndEvictConfig>(m, "AdmitAndEvictConfig")
         .def(py::init<>())
-        .def(py::init<int64_t, float, uint64_t, uint64_t, ScoringParams, float>(), 
+        .def(py::init<int64_t, float, uint64_t, uint64_t, ScoringParams, float>(),
              py::arg("admit_threshold") = INVALID_KEY,
              py::arg("not_admitted_default_value") = 0.0, py::arg("evict_threshold") = 0,
-             py::arg("evict_step_interval") = 0, py::arg("scoring_params") = ScoringParams(), 
+             py::arg("evict_step_interval") = 0, py::arg("scoring_params") = ScoringParams(),
              py::arg("score_decay") = -1.0)
         .def_readwrite("admit_threshold", &AdmitAndEvictConfig::admitThreshold)
         .def_readwrite("not_admitted_default_value", &AdmitAndEvictConfig::notAdmittedDefaultValue)

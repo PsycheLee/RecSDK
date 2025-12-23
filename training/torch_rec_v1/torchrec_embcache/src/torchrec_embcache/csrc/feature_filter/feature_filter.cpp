@@ -143,7 +143,6 @@ void FeatureFilter::FeatureScoreEvict()
             }
         });
 
-
     evictKeys.clear();
     for (size_t i = 0; i < evictCount; ++i) {
         // 从头开始取（值最小的元素）
@@ -161,9 +160,7 @@ void FeatureFilter::FeatureScoreEvict()
         featureRecordMap_.erase(feature);
         }
     }
-
     LOG_INFO("The table name: {}, get evict keys size: {}", tableName_, evictKeys.size());
-
 } 
 
 const std::unordered_map<int64_t, FeatureRecord>& FeatureFilter::GetFeatureCountMap()
@@ -222,7 +219,8 @@ void FeatureFilter::StatisticsKeyCount(const int64_t* featureDataPtr, const int6
 
     for (int64_t i = startIndex; i < endIndex; ++i) {
         auto feature = *(featureDataPtr + i);
-        int64_t rawCount, rawLabel;
+        int64_t rawCount;
+        int64_t rawLabel;
         if (isCountDataEmpty) {
             rawCount = 1;
             rawLabel = 0;
@@ -233,12 +231,12 @@ void FeatureFilter::StatisticsKeyCount(const int64_t* featureDataPtr, const int6
             } else if (countDim == 1) {
                 rawCount = *(countDataPtr + i);
                 rawLabel = 0;
-            } 
+            }
         }
-        if (rawCount < 0){
+        if (rawCount < 0) {
             rawCount = 0;
         }
-        if (rawLabel < 0){
+        if (rawLabel < 0) {
             rawLabel = 0;
         }
         

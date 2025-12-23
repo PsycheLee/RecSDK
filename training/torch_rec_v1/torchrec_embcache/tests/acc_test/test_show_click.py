@@ -41,11 +41,11 @@ from torchrec.distributed.planner import (
 )
 from torchrec.distributed.types import ShardingEnv
 from torchrec.optim.keyed import CombinedOptimizer
+from util import setup_logging
 
 from dataset import RandomRecDataset, Batch
 from model import ModelEc as Model
 from training.torch_rec_v1.torchrec_embcache.src.torchrec_embcache.distributed.configs import ScoringParams
-from util import setup_logging
 
 _SAVE_PATH = "save_dir/sparse"
 
@@ -153,7 +153,8 @@ def execute(rank: int, config: ExecuteConfig):
     setup_logging(rank)
     logging.info("this test %s", os.path.basename(__file__))
 
-    dataset = RandomRecDataset(BATCH_NUM, lookup_len, num_embeddings, table_num, is_evict_enabled=enable_evict, is_enable_score=is_enable_score)
+    dataset = RandomRecDataset(BATCH_NUM, lookup_len, num_embeddings, table_num, is_evict_enabled=enable_evict, 
+                               is_enable_score=is_enable_score)
 
     data_loader = DataLoader(
         dataset,
@@ -394,7 +395,7 @@ params = {
     "enable_admit": [True],
     "enable_evict": [True],
     "score_decay":[0.1],
-    "score_param":[[1,1]]
+    "score_param":[[1, 1]]
     }
 
 

@@ -24,10 +24,12 @@ from hybrid_torchrec.modules.hash_embeddingbag import check_embedding_config_val
 _DEFAULT_ADMIT_THRESHOLD: int = -1
 _DEFAULT_EVICT_THRESHOLD: int = 0
 
+
 @dataclass
 class ScoringParams:
     a: float = 1.0
     b: float = 0.0
+
 
 @dataclass
 class AdmitAndEvictConfig:

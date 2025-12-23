@@ -80,7 +80,7 @@ void FillNewIndices(const OffsetT* offsetsData, const IndexT* indicesData, Offse
 template <typename OffsetT, typename IndexT, bool ReturnCount>
 int64_t Deduplicate(OffsetT* newLengthsData, const OffsetT* newOffsetsData, const OffsetT* offsetsData,
                     const IndexT* indicesData, IndexT* newIndicesData, IndexT* unbucketizePermuteData,
-                    int32_t numFeatures, int32_t batchSize, int64_t bucketSize, 
+                    int32_t numFeatures, int32_t batchSize, int64_t bucketSize,
                     at::Tensor& idsCounts, const std::optional<at::Tensor>& labels)
 {
     int32_t uniqueOffset = 0;

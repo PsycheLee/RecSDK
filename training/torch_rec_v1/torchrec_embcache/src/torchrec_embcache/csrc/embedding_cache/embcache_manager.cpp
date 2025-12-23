@@ -719,7 +719,7 @@ void EmbcacheManager::RecordTimestamp(const at::Tensor& batchKeys, const std::ve
 
 
 void EmbcacheManager::RecordScore(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
-                                    const std::vector<int32_t>& tableIndices)
+                                  const std::vector<int32_t>& tableIndices)
 {
     LOG_INFO("Start invoke mgmt RecordScore");
     TimeCost recordScoreTC;
@@ -884,7 +884,8 @@ void EmbcacheManager::StatisticsKeyCount(const at::Tensor& batchKeys, const torc
     if (!featureFilters_[tableIndex]) {
         return;
     }
-    featureFilters_[tableIndex]->StatisticsKeyCount(featureDataPtr, countDataPtr, start, end, isCountDataEmpty, countDim);
+    featureFilters_[tableIndex]->StatisticsKeyCount(featureDataPtr, countDataPtr, start, end, isCountDataEmpty,
+                                                    countDim);
 }
 
 void EmbcacheManager::SaveFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSystem>& fileSystemPtr,
@@ -896,10 +897,10 @@ void EmbcacheManager::SaveFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
         SaveFeatureCount(fileSystemPtr, tableIndex, filePrefix, saveKeys);
     }
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsEvictEnabled()) {
-        if(embConfigs_[tableIndex].admitAndEvictConfig.IsScoreFilter()){
+        if (embConfigs_[tableIndex].admitAndEvictConfig.IsScoreFilter()) {
             SaveFeatureScore(fileSystemPtr, tableIndex, filePrefix);
         }
-        else{
+        else {
             SaveFeatureTimestamp(fileSystemPtr, tableIndex, filePrefix);
         }
     }
