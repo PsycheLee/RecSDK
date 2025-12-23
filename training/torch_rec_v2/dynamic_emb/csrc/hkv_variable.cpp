@@ -209,12 +209,29 @@ void HKVVariable<KeyType, ValueType, Strategy>::update(const size_t n, const tor
     }
 }
 
-// 2 × 3 = 6 种组合全部给出实例化
-template class HKVVariable<int64_t,  float, EvictStrategy::kLru>;
+// 2 × 3 × 3 = 18 种组合全部给出实例化
 template class HKVVariable<int64_t,  float, EvictStrategy::kCustomized>;
+template class HKVVariable<int64_t,  float, EvictStrategy::kLru>;
 template class HKVVariable<int64_t,  float, EvictStrategy::kLfu>;
-template class HKVVariable<uint64_t, float, EvictStrategy::kLru>;
+
+template class HKVVariable<int64_t,  half, EvictStrategy::kCustomized>;
+template class HKVVariable<int64_t,  half, EvictStrategy::kLru>;
+template class HKVVariable<int64_t,  half, EvictStrategy::kLfu>;
+
+template class HKVVariable<int64_t,  bfloat16_t, EvictStrategy::kCustomized>;
+template class HKVVariable<int64_t,  bfloat16_t, EvictStrategy::kLru>;
+template class HKVVariable<int64_t,  bfloat16_t, EvictStrategy::kLfu>;
+
 template class HKVVariable<uint64_t, float, EvictStrategy::kCustomized>;
+template class HKVVariable<uint64_t, float, EvictStrategy::kLru>;
 template class HKVVariable<uint64_t, float, EvictStrategy::kLfu>;
+
+template class HKVVariable<uint64_t,  half, EvictStrategy::kCustomized>;
+template class HKVVariable<uint64_t,  half, EvictStrategy::kLru>;
+template class HKVVariable<uint64_t,  half, EvictStrategy::kLfu>;
+
+template class HKVVariable<uint64_t,  bfloat16_t, EvictStrategy::kCustomized>;
+template class HKVVariable<uint64_t,  bfloat16_t, EvictStrategy::kLru>;
+template class HKVVariable<uint64_t,  bfloat16_t, EvictStrategy::kLfu>;
 
 } // namespace dyn_emb
