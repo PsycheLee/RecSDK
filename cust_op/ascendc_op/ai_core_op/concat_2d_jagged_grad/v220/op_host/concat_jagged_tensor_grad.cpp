@@ -17,6 +17,7 @@ See the License for the specific language governing permissions and
 #include "register/op_def_registry.h"
 #include "register/register.h"
 #include "tiling/platform/platform_ascendc.h"
+#include "ops_log.h"
 
 constexpr uint32_t RESERVED_UB_SIZE = 1024;
 constexpr uint32_t LIMIT_DIM_NUM = 2;
@@ -44,12 +45,21 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int32_t jtNum =  *context->GetAttrs()->GetInt(2);
 
     uint32_t *outputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
+    if (outputOffsetBegin == nullptr) {
+        OPS_LOG_E("[ERROR]", "Fail to allocate memery for outputOffsetBegin");
+    }
     uint32_t *sliceSize = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
+    if (sliceSize == nullptr) {
+        OPS_LOG_E("[ERROR]", "Fail to allocate memery for sliceSize");
+    }
     uint32_t *inputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
+    if (inputOffsetBegin == nullptr) {
+        OPS_LOG_E("[ERROR]", "Fail to allocate memery for inputOffsetBegin");
+    }
     int64_t sliceIndex = 0;
 
-    for(int i=0; i<offsetLen-1; i++){
-       for(int j=0; j<jtNum; j++){
+    for(int i = 0; i < offsetLen - 1; i++) {
+       for(int j = 0; j < jtNum; j++) {
            int64_t index = j * offsetLen + i;
            int64_t offset = offsets->GetData()[index];
            outputOffsetBegin[sliceIndex] = offset;
@@ -59,7 +69,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     }
 
     int64_t outputOffset = 0;
-    for(int i=0; i<jtNum*(offsetLen - 1); i++){
+    for(int i = 0; i < jtNum*(offsetLen - 1); i++) {
         inputOffsetBegin[i] = outputOffset;
         outputOffset += sliceSize[i];
     }
@@ -92,7 +102,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     auto scale_type = context->GetInputDesc(0)->GetDataType();
     if (scale_type == ge::DT_FLOAT) {
         tiling_key = 1;
-    } else if (scale_type == ge::DT_BF16){
+    } else if (scale_type == ge::DT_BF16) {
         tiling_key = 2;
     }
 
@@ -136,7 +146,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     uint32_t dimNum = x_shape->GetDimNum();
     uint32_t inputColSize = x_shape->GetDim(1);
 
-    for(int i = 0; i < jtNum; i++)  {
+    for (int i = 0; i < jtNum; i++) {
         gert::Shape* y_shape  = context->GetOutputShape(i);
         y_shape->SetDimNum(dimNum);
         y_shape->SetDim(0, offsets->GetData()[i*offsetLen]);

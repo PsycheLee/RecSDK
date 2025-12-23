@@ -34,7 +34,8 @@ namespace AscendC {
     __aicore__ inline ConcatJaggedTensorGradKernel() = default;
 
     __aicore__ inline void Init(GM_ADDR values, GM_ADDR result, GM_ADDR workspace,
-    ConcatJaggedTensorGradTilingData *tilingData) {
+    ConcatJaggedTensorGradTilingData *tilingData)
+    {
         blockIdx_ = GetBlockIdx();
 
         jtNum_ = tilingData->jtNum;
@@ -57,7 +58,8 @@ namespace AscendC {
         pipe_.InitBuffer(moveQue_, ubMaxLength_ * sizeof(T));
     }
     __aicore__ inline void Process(GM_ADDR values, GM_ADDR result, GM_ADDR workspace,
-    ConcatJaggedTensorGradTilingData *tilingData) {
+    ConcatJaggedTensorGradTilingData *tilingData)
+    {
         for (uint32_t i = 0; i < batchNum_; i++) {
             int64_t index = blockBatchOffsetBase_ + i;
             int64_t input_offset_base = tilingData->inputOffsetBegin[index] * inputColSize_;
@@ -69,7 +71,7 @@ namespace AscendC {
                 (__gm__ T *)GetTensorAddr(result, index % jtNum_) +
                 tilingData->outputOffsetBegin[index] * inputColSize_
             );
-            while(slice_size > 0) {
+            while (slice_size > 0) {
                 int64_t copySize = slice_size > ubMaxLength_ ? ubMaxLength_ : slice_size;
 
                 LocalTensor<T> moveTensor = moveQue_.AllocTensor<T>();

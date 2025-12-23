@@ -17,7 +17,7 @@ See the License for the specific language governing permissions and
 #include "register/op_def_registry.h"
 #include "register/register.h"
 #include "tiling/platform/platform_ascendc.h"
-
+#include "ops_log.h"
 
 constexpr uint32_t RESERVED_UB_SIZE = 1024;
 constexpr uint32_t LIMIT_DIM_NUM = 2;
@@ -34,27 +34,31 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
     uint64_t maxUbSize = ubSize - RESERVED_UB_SIZE;
     uint64_t coreNum = ascendcPlatform.GetCoreNumAiv();
-
     if (coreNum == 0) {
         OPS_LOG_E(context, "[ERROR] need more than 0 ai core");
         return ge::GRAPH_FAILED;
     }
-
     // 计算偏移地址和大小
     auto offsets = context->GetAttrs()->GetListInt(0);
     int32_t offsetLen = *context->GetAttrs()->GetInt(1);
     int32_t jtNum =  *context->GetAttrs()->GetInt(2);
 
     uint32_t *outputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
-    if (outputOffsetBegin == NULL) {
+    if (outputOffsetBegin == nullptr) {
         OPS_LOG_E("[ERROR]", "Fail to allocate memery for outputOffsetBegin");
     }
     uint32_t *sliceSize = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
+    if (sliceSize == nullptr) {
+        OPS_LOG_E("[ERROR]", "Fail to allocate memery for sliceSize");
+    }
     uint32_t *inputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
+    if (inputOffsetBegin == nullptr) {
+        OPS_LOG_E("[ERROR]", "Fail to allocate memery for inputOffsetBegin");
+    }
     int64_t sliceIndex = 0;
 
-    for(int i = 0; i < offsetLen - 1; i++) {
-       for(int j = 0; j < jtNum; j++){
+    for (int i = 0; i < offsetLen - 1; i++) {
+       for (int j = 0; j < jtNum; j++) {
            int64_t index = j * offsetLen + i;
            int64_t offset = offsets->GetData()[index];
            inputOffsetBegin[sliceIndex] = offset;
@@ -64,7 +68,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     }
 
     int64_t outputOffset = 0;
-    for(int i = 0; i < jtNum * (offsetLen - 1); i++) {
+    for (int i = 0; i < jtNum * (offsetLen - 1); i++) {
         outputOffsetBegin[i] = outputOffset;
         outputOffset += sliceSize[i];
     }
@@ -137,7 +141,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     int32_t offsetLen = *context->GetAttrs()->GetInt(1);
     int32_t jtNum = *context->GetAttrs()->GetInt(2);
     int64_t outputRow = 0;
-    for(int i = 0; i < jtNum; i++) {
+    for (int i = 0; i < jtNum; i++) {
         outputRow += offsets->GetData()[i * offsetLen];
     }
     const gert::Shape *x_shape = context->GetInputShape(0);

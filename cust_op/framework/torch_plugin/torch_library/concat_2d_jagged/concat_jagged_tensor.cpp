@@ -32,11 +32,11 @@ std::vector<T> tensor_to_vector(const at::Tensor& tensor)
     // 校验dtype 匹配
     const auto& dtype = tensor_cpu_contiguous.dtype();
     if constexpr (std::is_same_v<T, int64_t>) {
-        assert(dtype == at::kLong && "Tensor dtype must int64 (kLong)");
+        TORCH_CHECK(dtype == at::kLong, "Tensor dtype must int64 (kLong)");
     } else if constexpr (std::is_same_v<T, float>) {
-        assert(dtype == at::kFloat && "Tensor dtype must float32 (kFloat)");
+        TORCH_CHECK(dtype == at::kFloat, "Tensor dtype must float32 (kFloat)");
     } else if constexpr (std::is_same_v<T, int32_t>) {
-        assert(dtype == at::kInt && "Tensor dtype must int32 (kInt)");
+        TORCH_CHECK(dtype == at::kInt, "Tensor dtype must int32 (kInt)");
     }
     // 获取指针并拼接至vector
     const T* data_ptr = tensor_cpu_contiguous.data_ptr<T>();
@@ -47,7 +47,7 @@ std::vector<T> tensor_to_vector(const at::Tensor& tensor)
 
 c10::optional<at::IntArrayRef> vec_to_intarray(const std::vector<int64_t>& vec)
 {
-    if(!vec.empty()) {
+    if (!vec.empty()) {
         at::IntArrayRef arr_ref(vec);
         return c10::optional<at::IntArrayRef>(arr_ref);
     }
@@ -61,7 +61,8 @@ at::Tensor concat_2d_jagged_npu(
     const Tensor &offsetA,
     const Tensor &offsetB,
     const bool isReplace = false,
-    const int64_t nPrefixFromRight = 0) {
+    const int64_t nPrefixFromRight = 0)
+{
     // check values same dim
     TORCH_CHECK(valuesA.size(1) == valuesB.size(1), "values must be the same dimensional.");
     // check offset
@@ -99,7 +100,8 @@ tuple<Tensor, Tensor> split_2d_jagged_npu(
     const Tensor &offsetA,
     const Tensor &offsetB,
     const SymInt dense_size = 0,
-    const SymInt nPrefixToRight = 0) {
+    const SymInt nPrefixToRight = 0)
+{
     // check offset
     TORCH_CHECK(offsetA.dim() == 1, "offsetA must be a 1-dimensional tensor.");
     TORCH_CHECK(offsetB.dim() == 1, "offsetB must be a 1-dimensional tensor.");
