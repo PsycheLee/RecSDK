@@ -973,7 +973,7 @@ void EmbcacheManager::SaveFeatureScore(const std::shared_ptr<FileSystem>& fileSy
     size_t loopCount = 0;
     for (auto iter : scoreRecordMap) {
         evictRecordKeys.emplace_back(iter.first);
-        evictRecordTs.emplace_back(static_cast<int64_t>(iter.second.score));
+        evictRecordTs.emplace_back(static_cast<int64_t>(iter.second));
 
         if (loopCount > 0 && (loopCount % ONE_TIME_IO_WRITE == 0 || loopCount == (scoreRecordMap.size() - 1))) {
             WriteData(fileSystemPtr, evictKeyFile, reinterpret_cast<const char*>(evictRecordKeys.data()),
