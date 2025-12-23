@@ -153,7 +153,7 @@ public:
     {
         at::AutoDispatchBelowADInplaceOrView guard;
         ctx->save_for_backward({offsetA, offsetB});
-        ctx->saved_data["maxSeqLen"] = maxSeqLen
+        ctx->saved_data["maxSeqLen"] = maxSeqLen;
         return concat_2d_jagged_npu(maxSeqLen, valuesA, valuesB, offsetA, offsetB, isReplace, nPrefixFromRight);
     }
 
@@ -183,7 +183,7 @@ public:
         at::AutoDispatchBelowADInplaceOrView guard;
         ctx->save_for_backward({offsetA, offsetB});
         ctx->saved_data["maxSeqLen"] = maxSeqLen;
-        return split_2d_jagged_npu(values, maxSeqLen, offsetA, offsetB, isReplace, nPrefixFromRight);
+        return split_2d_jagged_npu(values, maxSeqLen, offsetA, offsetB, dense_size, nPrefixToRight);
     }
 
     static at::Tensor backward(AutogradContext* ctx, tuple<Tensor, Tensor> grad_outputs)
@@ -208,7 +208,7 @@ at::Tensor concat_2d_jagged_autograd(
     const Tensor &offsetB,
     const bool isReplace = false,
     const int64_t nPrefixFromRight = 0) {
-        return ConcatJaggedFunction::apply(maxSeqLen, valuesA, valuesB, offsetA, offsetB, false, 0)[0];
+        return ConcatJaggedFunction::apply(maxSeqLen, valuesA, valuesB, offsetA, offsetB, false, 0);
     }
 
 
@@ -219,7 +219,7 @@ tuple<Tensor, Tensor> split_2d_jagged_autograd(
     const Tensor &offsetB,
     const SymInt dense_size = 0,
     const SymInt nPrefixToRight = 0) {
-        return SplitJaggedFunction::apply(values, maxSeqlen, offsetA, offsetB, 0, 0)[0];
+        return SplitJaggedFunction::apply(values, maxSeqlen, offsetA, offsetB, 0, 0);
     }
 
 
