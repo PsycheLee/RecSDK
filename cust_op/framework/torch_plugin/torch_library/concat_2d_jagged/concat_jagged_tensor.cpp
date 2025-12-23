@@ -139,6 +139,87 @@ tuple<Tensor, Tensor> split_2d_jagged_npu(
     return make_tuple(outputA, outputB);
 }
 
+// 通过继承torch::autograd::funcation类实现前反向绑定
+class ConcatJaggedFunction: public torch::autograd::Function<ConcatJaggedFunction> {
+public:
+    static at::Tensor forward(AutogradContext* ctx,
+                              const int64_t &maxSeqLen,
+                              const Tensor &valuesA,
+                              const Tensor &valuesB,
+                              const Tensor &offsetA,
+                              const Tensor &offsetB,
+                              const bool isReplace = false,
+                              const int64_t nPrefixFromRight = 0)
+    {
+        at::AutoDispatchBelowADInplaceOrView guard;
+        ctx->save_for_backward({offsetA, offsetB});
+        ctx->saved_data['maxSeqLen'] = maxSeqLen
+        return concat_2d_jagged_npu(maxSeqLen, valuesA, valuesB, offsetA, offsetB, isReplace, nPrefixFromRight);
+    }
+
+    static tuple<Tensor, Tensor> backward(AutogradContext* ctx, Tensor grad_outputs)
+    {
+        auto saved = ctx->get_saved_variables();
+        at::Tensor offsetA = saved[0];
+        at::Tensor offsetB = saved[1];
+        const int64_t maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
+        tensor_a, tensor_b = split_2d_jagged_npu(grad_outputs, maxSeqLen, offsetA, offsetB, 0, 0);
+        return {Variable(), tensor_a, tensor_b, Variable(), Variable(), Variable(), Variable()};
+    }
+}
+
+class SplitJaggedFunction: public torch::autograd::Function<SplitJaggedFunction> {
+public:
+    static tuple<Tensor, Tensor> forward(AutogradContext* ctx,
+                                         const Tensor &values,
+                                         const SymInt &maxSeqlen,
+                                         const Tensor &offsetA,
+                                         const Tensor &offsetB,
+                                         const SymInt dense_size = 0,
+                                         const SymInt nPrefixToRight = 0)
+    {
+        at::AutoDispatchBelowADInplaceOrView guard;
+        ctx->save_for_backward({offsetA, offsetB});
+        ctx->saved_data['maxSeqLen'] = maxSeqLen
+        return split_2d_jagged_npu(maxSeqLen, valuesA, valuesB, offsetA, offsetB, isReplace, nPrefixFromRight);
+    }
+
+    static at::Tensor backward(AutogradContext* ctx, tuple<Tensor, Tensor> grad_outputs)
+    {
+        auto tensor_back_a = grad_outputs[0]
+        auto tensor_back_b = grad_outputs[1]
+        auto saved = ctx->get_saved_variables();
+        at::Tensor offsetA = saved[0];
+        at::Tensor offsetB = saved[1];
+        const int64_t maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
+        concat_tensor = concat_2d_jagged_npu(maxSeqLen, tensor_back_a, tensor_back_b, offsetA, offsetB, 0, 0);
+        return {concat_tensor, Variable(), Variable(), Variable(), Variable(), Variable()};
+    }
+}
+
+// 使用的时候调用apply()方法
+at::Tensor concat_2d_jagged_autograd(
+    const int64_t &maxSeqLen,
+    const Tensor &valuesA,
+    const Tensor &valuesB,
+    const Tensor &offsetA,
+    const Tensor &offsetB,
+    const bool isReplace = false,
+    const int64_t nPrefixFromRight = 0) {
+        return ConcatJaggedFunction::apply(maxSeqLen, valuesA, valuesB, offsetA, offsetB)[0];
+    }
+
+
+tuple<Tensor, Tensor> split_2d_jagged_autograd(
+    const Tensor &values,
+    const SymInt &maxSeqlen,
+    const Tensor &offsetA,
+    const Tensor &offsetB,
+    const SymInt dense_size = 0,
+    const SymInt nPrefixToRight = 0) {
+        return SplitJaggedFunction::apply(values, maxSeqlen, offsetA, offsetB)[0];
+    }
+
 
 // 在npu命名空间里注册concat_2d_jagged
 TORCH_LIBRARY_FRAGMENT(mxrec, m)
@@ -168,4 +249,11 @@ TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
 {
     m.impl("concat_2d_jagged", &concat_2d_jagged_npu);
     m.impl("split_2d_jagged", &split_2d_jagged_npu);
+}
+
+// 注册自动求导实现
+TORCH_LIBRARY_IMPL(mxrec, AutogradPrivateUse1, m)
+{
+    m.impl("concat_2d_jagged", &concat_2d_jagged_autograd);
+    m.impl("split_2d_jagged", &split_2d_jagged_autograd);
 }

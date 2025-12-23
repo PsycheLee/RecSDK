@@ -151,7 +151,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     uint32_t dimNum = x_shape->GetDimNum();
     gert::Shape* y_shape  = context->GetOutputShape(0);
     if (y_shape == nullptr) {
-        return ge::GRAPH_FAILED
+        return ge::GRAPH_FAILED;
     }
     y_shape->SetDimNum(dimNum);
     y_shape->SetDim(0, outputRow);

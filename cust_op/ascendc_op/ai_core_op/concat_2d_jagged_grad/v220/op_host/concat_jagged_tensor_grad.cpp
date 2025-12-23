@@ -152,7 +152,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     for (int i = 0; i < jtNum; i++) {
         gert::Shape* y_shape  = context->GetOutputShape(i);
         if (y_shape == nullptr) {
-            return ge::GRAPH_FAILED
+            return ge::GRAPH_FAILED;
         }
         y_shape->SetDimNum(dimNum);
         y_shape->SetDim(0, offsets->GetData()[i*offsetLen]);
