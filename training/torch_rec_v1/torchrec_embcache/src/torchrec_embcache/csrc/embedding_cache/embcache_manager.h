@@ -146,6 +146,9 @@ public:
     void RecordTimestamp(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
                          const at::Tensor& timestamps, const std::vector<int32_t>& tableIndices);
 
+    void RecordBatchKeys(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
+                         const std::vector<int32_t>& tableIndices);
+
     void StatisticsKeyCount(const at::Tensor& batchKeys, const torch::Tensor& offset, const at::Tensor& batchKeyCounts,
                             int64_t tableIndex);
 

@@ -392,6 +392,12 @@ class EmbCacheTrainPipelineSparseDist(TrainPipelineSparseDist[In, Out]):
                     sparse_features
                 )
 
+    def _record_batch_keys(self, context: EmbCacheTrainPipelineContext) -> None:
+        for module in self._pipelined_modules:
+            module_name = module.forward.name
+            sparse_features = context.sparse_features_after_post_dist[module_name]
+            module.record_batch_keys(sparse_features)
+
     def do_post_input_dist(self, context: EmbCacheTrainPipelineContext):
         with record_function("## _post_input_dist ##"):
             for name, module in zip(
@@ -701,6 +707,9 @@ class EmbCacheTrainPipelineSparseDist(TrainPipelineSparseDist[In, Out]):
         # 等待 swapin tensor 并 swapin
         self.swapin_tensors_to_npu(self.contexts[0])
         self.wait_and_swapin(self.contexts[0])
+
+        # 更新host侧的 batchkeys 记录
+        self._record_batch_keys(self.contexts[0])
 
         # forward
         with record_function("## forward ##"):

@@ -24,7 +24,7 @@
 using namespace Embcache;
 
 EmbcacheManager::EmbcacheManager(const std::vector<EmbConfig>& embConfigs, bool needAccumulateOffset)
-    : embNum_(embConfigs.size()), needAccumulateOffset_(needAccumulateOffset), incrementalKeySets_(embConfigs.size())
+    : embNum_(embConfigs.size()), needAccumulateOffset_(needAccumulateOffset), incrementalKeyBatches_(embConfigs.size())
 {
     ConfigGlobalEnv();
     Logger::SetLevel(GlobalEnv::glogStderrthreshold);
@@ -163,12 +163,6 @@ SwapInfo EmbcacheManager::ComputeSwapInfo(const at::Tensor& batchKeys, const std
         // 取出每个表的 key
         std::vector<int64_t> batchKeysVec(keyPtr + startIndex, keyPtr + endIndex);
 
-        // 保存每个表查询的key到增量key集合中
-        if (embConfigs_[idx].isIncremental) {
-            auto& incrementalKeySet = incrementalKeySets_[idx];
-            incrementalKeySet.insert(batchKeysVec.begin(), batchKeysVec.end());
-        }
-
         auto tp = swapManagers_[idx].ComputeSwapInfo(batchKeysVec);
 
         std::vector<int64_t>& swapoutKeysi = std::get<SWAP_INFO_TUPLE_INDEX0>(tp);
@@ -231,6 +225,42 @@ SwapInfo EmbcacheManager::ComputeSwapInfo(const at::Tensor& batchKeys, const std
     LOG_DEBUG("The getSwapInfoTC(ms): {}", getSwapInfoTC.ElapsedMS());
 
     return swapInfo;
+}
+
+void EmbcacheManager::RecordBatchKeys(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
+                                          const std::vector<int32_t>& tableIndices)
+{
+    TORCH_CHECK(batchKeys.is_contiguous(), "batchKeys must be contiguous")
+    TORCH_CHECK(batchKeys.dtype() == torch::kInt64, "batchKeys must be of type int64_t")
+    const std::vector<int32_t>& curTableIndices = tableIndices.empty() ? embTableIndies_ : tableIndices;
+    TORCH_CHECK(curTableIndices.size() == embTableIndies_.size(),
+                "tableIndices size must be equal to embTableIndies_ size");
+    auto newOffsetPerKey = GetNewOffsetPerKey(offsetPerKey, curTableIndices);
+    TORCH_CHECK(curTableIndices.size() + 1 == newOffsetPerKey.size(),
+                "tableIndices size+1 must be equal to newOffsetPerKey size");
+
+    auto* keyPtr = batchKeys.data_ptr<int64_t>();
+    TORCH_CHECK(keyPtr != nullptr, "keyPtr should not be nullptr");
+    int64_t keyNum = batchKeys.numel();
+
+    for (int64_t i = 0; i < curTableIndices.size(); i++) {
+        int64_t idx = curTableIndices[i];
+        TORCH_CHECK(idx >= 0 && idx < embNum_, "table index {} is out of range [0, {})", idx, embNum_);
+        auto startIndex = newOffsetPerKey[i];
+        auto endIndex = newOffsetPerKey[i + 1];
+        TORCH_CHECK(startIndex >= 0 && endIndex <= keyNum && startIndex <= endIndex,
+                    "Invalid offsetPerKey[{}]: {}, offsetPerKey[{}]: {}, keyNum: {}", i, startIndex, i + 1,
+                    endIndex, keyNum);
+
+        // 取出每个表的 key
+        std::vector<int64_t> batchKeysVec(keyPtr + startIndex, keyPtr + endIndex);
+
+        // 保存每个表查询的key到增量key集合中
+        if (embConfigs_[idx].isIncremental) {
+            auto& incrementalKeySet = incrementalKeySets_[idx];
+            incrementalKeySet.insert(batchKeysVec.begin(), batchKeysVec.end());
+        }
+    }
 }
 
 AsyncTask<SwapInfo> EmbcacheManager::ComputeSwapInfoAsync(const at::Tensor& batchKeys,
