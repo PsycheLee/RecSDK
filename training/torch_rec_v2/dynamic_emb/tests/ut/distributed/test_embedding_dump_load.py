@@ -86,7 +86,7 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
         self.mock_key_value_table.optstate_dim.return_value = 2
         
         # 创建mock的dynamic emb op
-        self.mock_key_value_table.export_batch.return_value =  None
+        self.mock_key_value_table.export_batch.return_value = None
         self.mock_key_value_table.load.return_value = None
         
         # Mock create_dynamicemb_table
@@ -211,7 +211,9 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
             emb_keys_file = os.path.join(emb_subdir, f"{table_name}_emb_keys.rank_{rank}.world_size_{world_size}")
             emb_values_file = os.path.join(emb_subdir, f"{table_name}_emb_values.rank_{rank}.world_size_{world_size}")
             emb_scores_file = os.path.join(emb_subdir, f"{table_name}_emb_scores.rank_{rank}.world_size_{world_size}")
-            opt_values_file = os.path.join(emb_subdir, f"{table_name}_emb_opt_values.rank_{rank}.world_size_{world_size}")
+            opt_values_file = os.path.join(
+                                emb_subdir, f"{table_name}_emb_opt_values.rank_{rank}.world_size_{world_size}"
+                            )
 
             meta_data = {
                 "evict_strategy": "kLru",
