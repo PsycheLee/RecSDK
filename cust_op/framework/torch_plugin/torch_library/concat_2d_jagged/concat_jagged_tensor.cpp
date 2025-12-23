@@ -165,8 +165,8 @@ public:
         const int64_t maxSeqlen = ctx->saved_data["maxSeqlen"].toInt();
         auto grad_output = grad_outputs[0];
         auto tensors = split_2d_jagged_npu(grad_outputs, maxSeqlen, offsetA, offsetB, 0, 0);
-        at::Tensor tensor_a = tensors[0];
-        at::Tensor tensor_b = tensors[1];
+        at::Tensor tensor_a = std::get<0>(tensors);
+        at::Tensor tensor_b = std::get<1>(tensors);
         return {Variable(), tensor_a, tensor_b, Variable(), Variable(), Variable(), Variable()};
     }
 };
@@ -185,8 +185,8 @@ public:
         ctx->save_for_backward({offsetA, offsetB});
         ctx->saved_data["maxSeqlen"] = maxSeqlen;
         auto tensors = split_2d_jagged_npu(values, maxSeqlen, offsetA, offsetB, dense_size, nPrefixToRight);
-        at::Tensor tensor_a = tensors[0];
-        at::Tensor tensor_b = tensors[1];
+        at::Tensor tensor_a = std::get<0>(tensors);
+        at::Tensor tensor_b = std::get<1>(tensors);
         return {tensor_a, tensor_b};
     }
 
