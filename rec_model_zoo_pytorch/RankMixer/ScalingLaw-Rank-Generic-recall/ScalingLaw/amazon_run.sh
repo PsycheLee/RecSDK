@@ -81,7 +81,15 @@ export NNODES=${NNODES}
 
 # Define the Python script
 PYTHON_SCRIPT=${train_workdir}/main.py
-PYTHON_ARGS="--config_file=${config_file} --data_dir=${data_dir} --save_dir=${save_dir}/modelfile/ --is_train=False --save_user_emb=False --get_infer_result=False --tensorboard_log_dir=${save_dir}/ScalingLaw/runs/exp_amzn_all/"
+PYTHON_ARGS="
+    --config_file=${config_file} \
+    --data_dir=${data_dir} \
+    --save_dir=${save_dir}/modelfile/ \
+    --is_train=False \
+    --save_user_emb=False \
+    --get_infer_result=False \
+    --tensorboard_log_dir=${save_dir}/ScalingLaw/runs/exp_amzn_all/"
+#按需添加--eval_batch_size=128修改batch size
 export PYTHONPATH=$(dirname $(realpath $(find ${cur_dir} -name "DLRM.py"))):${PYTHONPATH}
 
 #megatron开关，True则启用， False则使用原本的torchrec框架

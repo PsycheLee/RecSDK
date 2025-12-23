@@ -36,7 +36,7 @@ from data.eval_recall import get_eval_state
 from data.eval_recall import _avg
 from modeling.generic.indexing.mips_top_k import get_top_k_module
 from torch.utils.tensorboard import SummaryWriter
-from torch_npu.profiler import profile
+import datetime
 
 #新增
 import collections
@@ -49,6 +49,7 @@ if os.environ.get("NPU_FLAG", "True") == "False":
 
 if NPU_ENABLE:
     import torch_npu
+    from torch_npu.profiler import profile
 
 
 # 初始化传入参数
@@ -68,6 +69,7 @@ flags.DEFINE_boolean("save_user_emb", True, "If the model is used for saving use
 
 #新增
 flags.DEFINE_boolean("get_infer_result", False, "If save the input and output data for precision alignment.")
+flags.DEFINE_integer("eval_batch_size",None,"Override eval_batch_size in config file")
 
 FLAGS = flags.FLAGS
 
@@ -585,6 +587,7 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
         round_cnt = 0
         layer_data = None
         layer_data = collections.OrderedDict()
+    time_arr = []
     while True:
         try:
             scores, eval_seq_features = exec_cb(eval_iter)
@@ -678,6 +681,7 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
             end = time.time()
             print(f"E2E time: {end - start}")
             e2e_data['E2E'].append(end-start)
+            time_arr.append(end-start)
             if NPU_ENABLE:
                 torch.npu.synchronize()
             else:
@@ -686,7 +690,25 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
             if profiling_flag:
                 prof.step()
             eval_dict_all = {}
-        eval_iter += 1    
+        eval_iter += 1
+    #新增打印
+    print("收集端到端时间")
+    user_max_batch_size = train_conf["eval_batch_size"]
+    report = {'Batch_size': user_max_batch_size,
+                  'model_name': 'RankMixer'}
+
+    time_arr = time_arr[-10:]
+    tail_latency = round(time_arr[int(len(time_arr) * 0.99)] * 1000, 6)
+    p90_latency = round(time_arr[int(len(time_arr) * 0.90)] * 1000, 6)
+    avg_latency = round(sum(time_arr) / len(time_arr) * 1000, 6)
+    qps = int(1000.0 * user_max_batch_size / avg_latency)
+
+    report["QPS"] = qps
+    report["AVG Latency"] = avg_latency
+    report["P99 Latency"] = tail_latency
+    report["P90 Latency"] = p90_latency
+    print(report)
+
     if profiling_flag:
         save_profiler_to_execl(prof, profiler_save_path)
         prof.stop()
@@ -1206,6 +1228,8 @@ def eval_fn(config, data_dir, save_dir, feature_map_dir_or_path, period, already
 
     train_conf = common_config['train_conf']
     feature_conf = common_config['feature_conf']
+    if FLAGS.eval_batch_size is not None:
+        train_conf['eval_batch_size'] = FLAGS.eval_batch_size
     learning_rate = train_conf['learning_rate']
     lr_scaling = train_conf['lr_scaling']
     export_conf = common_config['export_conf']
@@ -1302,6 +1326,7 @@ def eval_fn(config, data_dir, save_dir, feature_map_dir_or_path, period, already
                 dataset=dataset_name,
                 all_item_ids=dataset.all_item_ids,
                 filter_invalid_ids=filter_invalid_ids)
+    save_model_state_dict(model,save_dir,export_conf)
 
 def save_user_emb_fn(config, data_dir, save_dir, feature_map_dir_or_path, period) -> None:
     """
@@ -1532,4 +1557,3 @@ def main_torchrun(argv):
 
 if __name__ == "__main__":
     app.run(main_torchrun)
-    
