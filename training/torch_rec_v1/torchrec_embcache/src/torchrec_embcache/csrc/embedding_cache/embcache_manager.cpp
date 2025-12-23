@@ -859,12 +859,10 @@ void EmbcacheManager::StatisticsKeyCount(const at::Tensor& batchKeys, const torc
     TORCH_CHECK(offset.numel() > tableIndex + 1, "param error, tableIndex need be smaller than offset length,"
                 " but got equal or greater than offset length.")
 
+    int64_t countDim = 1;
     bool isCountDataEmpty = batchKeyCounts.numel() == 0;
     if (!isCountDataEmpty) {
-        int64_t countNum = batchKeys.numel();
-        int64_t countNumFromCounts = countNum * batchKeyCounts.dim();
-        TORCH_CHECK(batchKeyCounts.numel() == countNumFromCounts,
-                    "batchKeys length should equal with batchKeyCounts length when batchKeyCounts is not empty.")
+        countDim = batchKeyCounts.numel() / batchKeys.numel();
     }
 
     auto* featureDataPtr = batchKeys.data_ptr<int64_t>();
@@ -886,7 +884,6 @@ void EmbcacheManager::StatisticsKeyCount(const at::Tensor& batchKeys, const torc
     if (!featureFilters_[tableIndex]) {
         return;
     }
-    int64_t countDim = batchKeyCounts.dim();
     featureFilters_[tableIndex]->StatisticsKeyCount(featureDataPtr, countDataPtr, start, end, isCountDataEmpty, countDim);
 }
 
@@ -968,23 +965,67 @@ void EmbcacheManager::SaveFeatureScore(const std::shared_ptr<FileSystem>& fileSy
     fileSystemPtr->CreateFileDir(evictKeyFile);
     std::vector<int64_t> evictRecordKeys;
     evictRecordKeys.reserve(ONE_TIME_IO_WRITE);
-    // write evict record timestamp
+    // write evict score
     std::string evictTsFile = filePrefix + EVICT_STR_PATH + SLICE_EVICT_TS_DATA_PATH;
     fileSystemPtr->CreateFileDir(evictTsFile);
-    std::vector<int64_t> evictRecordTs;
+    std::vector<double> evictRecordTs;
     evictRecordTs.reserve(ONE_TIME_IO_WRITE);
+    // write count data
+    std::string countDataFile = filePrefix + ADMIT_STR_PATH + SLICE_EVICT_COUNT_DATA_PATH;
+    fileSystemPtr->CreateFileDir(countDataFile);
+    std::vector<uint64_t> countData;
+    countData.reserve(ONE_TIME_IO_WRITE);
+    // write used count data
+    std::string usedCountDataFile = filePrefix + ADMIT_STR_PATH + SLICE_EVICT_USED_COUNT_DATA_PATH;
+    fileSystemPtr->CreateFileDir(usedCountDataFile);
+    std::vector<uint64_t> countUsedData;
+    countUsedData.reserve(ONE_TIME_IO_WRITE);
+    // write label data
+    std::string labelDataFile = filePrefix + ADMIT_STR_PATH + SLICE_EVICT_LABEL_DATA_PATH;
+    fileSystemPtr->CreateFileDir(labelDataFile);
+    std::vector<uint64_t> countLabelData;
+    countLabelData.reserve(ONE_TIME_IO_WRITE);
+    // write used label data
+    std::string usedLabelDataFile = filePrefix + ADMIT_STR_PATH + SLICE_EVICT_USED_LABEL_DATA_PATH;
+    fileSystemPtr->CreateFileDir(usedLabelDataFile);
+    std::vector<uint64_t> countUsedLabelData;
+    countUsedLabelData.reserve(ONE_TIME_IO_WRITE);
 
     size_t loopCount = 0;
     for (auto iter : scoreRecordMap) {
         evictRecordKeys.emplace_back(iter.first);
-        evictRecordTs.emplace_back(static_cast<int64_t>(iter.second));
+        evictRecordTs.emplace_back(static_cast<int64_t>(iter.second.score));
+
+        evictRecordCount.emplace_back(static_cast<int64_t>(iter.second.count));
+        evictRecordUsedCount.emplace_back(static_cast<int64_t>(iter.second.used_count));
+        evictRecordLabel.emplace_back(static_cast<int64_t>(iter.second.label));
+        evictRecordUsedLabel.emplace_back(static_cast<int64_t>(iter.second.used_label));
+
         if (loopCount > 0 && (loopCount % ONE_TIME_IO_WRITE == 0 || loopCount == (scoreRecordMap.size() - 1))) {
             WriteData(fileSystemPtr, evictKeyFile, reinterpret_cast<const char*>(evictRecordKeys.data()),
                       evictRecordKeys.size() * sizeof(int64_t));
             evictRecordKeys.clear();
             WriteData(fileSystemPtr, evictTsFile, reinterpret_cast<const char*>(evictRecordTs.data()),
-                      evictRecordTs.size() * sizeof(int64_t));
+                      evictRecordTs.size() * sizeof(double));
             evictRecordTs.clear();
+
+            // count data
+            WriteData(fileSystemPtr, countDataFile, reinterpret_cast<const char*>(evictRecordCount.data()),
+                      evictRecordCount.size() * sizeof(uint64_t));
+            evictRecordCount.clear();
+            // count used data
+            WriteData(fileSystemPtr, usedCountDataFile, reinterpret_cast<const char*>(evictRecordUsedCount.data()),
+                      evictRecordUsedCount.size() * sizeof(uint64_t));
+            evictRecordUsedCount.clear();
+            // label data
+            WriteData(fileSystemPtr, labelDataFile, reinterpret_cast<const char*>(evictRecordLabel.data()),
+                      evictRecordLabel.size() * sizeof(uint64_t));
+            evictRecordLabel.clear();
+            // used label data
+            WriteData(fileSystemPtr, usedLabelDataFile, reinterpret_cast<const char*>(evictRecordUsedLabel.data()),
+                      evictRecordUsedLabel.size() * sizeof(uint64_t));
+            evictRecordUsedLabel.clear();
+
         }
         loopCount++;
     }

@@ -64,7 +64,7 @@ void FeatureFilter::RecordFeatureScore(const int64_t* featureDataPtr, int64_t st
 
         auto destIter = scoreRecordMap_.find(feature);
         if (destIter != scoreRecordMap_.end()) {
-            destIter->second += score* score_decay_;
+            destIter->second = score;
         } else {
             scoreRecordMap_.insert({feature, score});
         }
@@ -109,6 +109,86 @@ void FeatureFilter::FeatureEvict()
     }
     LOG_INFO("The table name: {}, get evict keys size: {}", tableName_, evictKeys.size());
 }
+
+
+c
+{
+    std::vector<int64_t>& evictKeys = evictFeatureRecord_.GetEvictKeys();
+    if (evictThreshold_ == 0) {
+        LOG_DEBUG("Current table evictThreshold is 0, will skip.");
+        return;
+    }
+
+    if (scoreRecordMap_.empty()) {
+        LOG_DEBUG("scoreRecordMap_ is empty, no features to evict.");
+        return;
+    }
+
+    size_t totalSize = scoreRecordMap_.size();
+    size_t evictCount = totalSize / 10; // 淘汰10%
+
+    LOG_INFO("scoreRecordMap_.size {}, evictCount: {}", totalSize, evictCount);
+    // LOG_INFO("The table name: {}, get evict keys size: {}", tableName_, evictKeys.size());
+
+    // 如果计算出的淘汰数量为0，但map不为空，则至少淘汰1个元素
+    if (evictCount == 0 && totalSize > 0) {
+        evictCount = 1;
+    }
+
+    std::vector<std::pair<int64_t, double>> sortedScores(scoreRecordMap_.begin(), scoreRecordMap_.end());
+
+    // 按值升序排序 - 值小的排在前面
+    std::sort(sortedScores.begin(), sortedScores.end(),
+        [](const std::pair<int64_t, double>& a, const std::pair<int64_t, double>& b) {
+            if (a.second != b.second) {
+                return a.second < b.second;  // 按second升序
+            } else {
+                return a.first > b.first;    // second相等时，按first降序
+            }
+        });
+
+    // 打印排序后的结果
+    std::cout << "排序后的结果（键 -> 值）:" << std::endl;
+    for (const auto& pair : sortedScores) {
+        std::cout << "Key: " << pair.first << " -> Value: " << pair.second << std::endl;
+    }
+
+    evictKeys.clear();
+    for (size_t i = 0; i < evictCount; ++i) {
+        // 从头开始取（值最小的元素）
+        int64_t feature = sortedScores[i].first;
+        if (feature != INVALID_KEY) {
+            evictKeys.emplace_back(feature);
+            
+            // 调试打印：查看被淘汰的特征和对应的值
+            LOG_DEBUG("Evicting feature: {}, score: {}", feature, sortedScores[i].second);
+        }
+    }
+
+    for (const auto& feature : evictKeys) {
+        scoreRecordMap_.erase(feature);
+           
+    if (IsAdmitEnabled()) {
+        auto featureIt = featureRecordMap_.find(feature);
+        if (featureIt != featureRecordMap_.end()) {
+            std::cout << "  从featureRecordMap_中移除: " << feature 
+                      << " -> 值: " << featureIt->second.score << std::endl;
+        }
+        // 开启准入时同时移出准入map中的key
+        featureRecordMap_.erase(feature);
+        }
+    }
+
+    for (const auto& pair : featureRecordMap_) {
+        std::cout << "Key: " << pair.first << "  Value: " << pair.second.score << std::endl;
+    }
+
+
+
+    
+    LOG_INFO("The table name: {}, get evict keys size: {}", tableName_, evictKeys.size());
+
+} 
 
 const std::unordered_map<int64_t, FeatureRecord>& FeatureFilter::GetFeatureCountMap()
 {
@@ -216,8 +296,10 @@ void FeatureFilter::CountFilter(int64_t* featureDataPtr, int64_t startIndex, int
         auto feature = *(featureDataPtr + i);
         auto iter = featureRecordMap_.find(feature);
         if (iter != featureRecordMap_.end()) {
-            score = ComputeScore(iter->second.count, iter->second.label, this->scoreParams_);
-            iter->second.score = score;
+            auto count = iter->second.count - iter->second.used_count;
+            auto label = iter->second.label - iter->second.used_label;
+            score = ComputeScore(count, label, this->scoreParams_);
+            iter->second.score = iter->second.score * score_decay_ + score;
             if (score < thresholdCount) {
                 LOG_DEBUG("Feature filtered out due to insufficient count. TableName : {}, Feature : {}, Count : {}, "
                         "Threshold : {}", tableName_, feature, iter->second.count, thresholdCount);

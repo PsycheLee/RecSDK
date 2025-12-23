@@ -48,13 +48,15 @@ class Batch(Pipelineable):
 
 class RandomRecDataset(IterableDataset[Batch]):
     def __init__(self, batch_num, lookup_lens, num_embeddings, table_num,
-                 is_evict_enabled: bool = False, timestamp_min: int = None, timestamp_max: int = None):
+                 is_evict_enabled: bool = False, timestamp_min: int = None, timestamp_max: int = None,
+                 is_enable_score: bool = False) -> None:
         super().__init__()
         self.index = 0
         self.lookup_lens = lookup_lens
         self.num_embeddings = num_embeddings
         self.table_num = table_num
         self.batch_num = batch_num
+        self.is_enable_score = is_enable_score
         torch.manual_seed(1)
 
         # 淘汰相关参数
@@ -81,7 +83,17 @@ class RandomRecDataset(IterableDataset[Batch]):
     def generate_one_batch(self) -> Batch:
         input_dict = {}
         feature_len = len(self.num_embeddings)
-        if self.is_evict_enabled:
+        if self.is_enable_score:
+            for ind in range(feature_len):
+                name = f"feat{ind}"
+                ids = torch.arrange(0, 128)
+                lengths = torch.ones(self.lookup_lens).long()
+                input_dict[name] = JaggedTensor(values=ids, lengths=lengths)
+            kjt_tensor = KeyedJaggedTensor.from_jt_dict(input_dict)
+            label = [1]*100 +[0]*28
+            label = torch.tensor(label)
+
+        elif self.is_evict_enabled:
             for ind in range(feature_len):
                 name = f"feat{ind}"
                 id_range = self.num_embeddings[ind]

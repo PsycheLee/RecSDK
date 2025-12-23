@@ -51,6 +51,10 @@ const std::string SLICE_ATTR_PATH = "/slice.attribute";
 const std::string SLICE_DATA_PATH = "/slice.data";
 const std::string SLICE_EVICT_KEY_DATA_PATH = "/slice_evict_key.data";
 const std::string SLICE_EVICT_TS_DATA_PATH = "/slice_evict_ts.data";
+const std::string SLICE_EVICT_COUNT_DATA_PATH = "/slice_count.data";
+const std::string SLICE_EVICT_USED_COUNT_DATA_PATH = "/slice_used_count.data";
+const std::string SLICE_EVICT_LABEL_DATA_PATH = "/slice_count.data";
+const std::string SLICE_EVICT_USED_LABEL_DATA_PATH = "/slice_used_count.data";
 
 constexpr int KEY_ATTRIBUTE_DATA_LEN = 2;
 constexpr int EMB_ATTRIBUTE_DATA_LEN = 3;

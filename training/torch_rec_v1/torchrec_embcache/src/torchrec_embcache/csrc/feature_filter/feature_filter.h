@@ -24,7 +24,10 @@ namespace Embcache {
 struct FeatureRecord {
     uint64_t count;
     uint64_t label;
+    uint64_t used_count;
+    uint64_t used_label;
     double score;
+
 };
 
 class FeatureFilter {
@@ -50,6 +53,7 @@ public:
     void RecordTimestamp(const int64_t* featureDataPtr, int64_t startIndex, int64_t endIndex,
                          const int64_t* timestampDataPtr);
     void FeatureEvict();
+    FeatureScoreEvict();
 
     // 要从embTable中删除的key信息，待lookup执行到和GetSwapInfo相同步数后删除key对应emb
     EvictFeatureRecord evictFeatureRecord_;
