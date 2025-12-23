@@ -55,7 +55,7 @@ c10::optional<at::IntArrayRef> vec_to_intarray(const std::vector<int64_t>& vec)
 
 // 为NPU设备注册实现
 at::Tensor concat_2d_jagged_npu(
-    const int64_t &maxSeqLen,
+    const int64_t &maxSeqlen,
     const Tensor &valuesA,
     const Tensor &valuesB,
     const Tensor &offsetA,
@@ -143,7 +143,7 @@ tuple<Tensor, Tensor> split_2d_jagged_npu(
 class ConcatJaggedFunction: public torch::autograd::Function<ConcatJaggedFunction> {
 public:
     static at::Tensor forward(AutogradContext* ctx,
-                              const int64_t &maxSeqLen,
+                              const int64_t &maxSeqlen,
                               const Tensor &valuesA,
                               const Tensor &valuesB,
                               const Tensor &offsetA,
@@ -153,8 +153,8 @@ public:
     {
         at::AutoDispatchBelowADInplaceOrView guard;
         ctx->save_for_backward({offsetA, offsetB});
-        ctx->saved_data["maxSeqLen"] = maxSeqLen;
-        return concat_2d_jagged_npu(maxSeqLen, valuesA, valuesB, offsetA, offsetB, isReplace, nPrefixFromRight);
+        ctx->saved_data["maxSeqlen"] = maxSeqlen;
+        return concat_2d_jagged_npu(maxSeqlen, valuesA, valuesB, offsetA, offsetB, isReplace, nPrefixFromRight);
     }
 
     static torch::autograd::variable_list backward(AutogradContext* ctx, Tensor grad_outputs)
@@ -162,9 +162,9 @@ public:
         auto saved = ctx->get_saved_variables();
         at::Tensor offsetA = saved[0];
         at::Tensor offsetB = saved[1];
-        const int64_t maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
-        auto grad_output = grad_outputs[0]
-        auto tensors = split_2d_jagged_npu(grad_outputs, maxSeqLen, offsetA, offsetB, 0, 0);
+        const int64_t maxSeqlen = ctx->saved_data["maxSeqlen"].toInt();
+        auto grad_output = grad_outputs[0];
+        auto tensors = split_2d_jagged_npu(grad_outputs, maxSeqlen, offsetA, offsetB, 0, 0);
         at::Tensor tensor_a = tensors[0];
         at::Tensor tensor_b = tensors[1];
         return {Variable(), tensor_a, tensor_b, Variable(), Variable(), Variable(), Variable()};
@@ -173,7 +173,7 @@ public:
 
 class SplitJaggedFunction: public torch::autograd::Function<SplitJaggedFunction> {
 public:
-    static tensor_list forward(AutogradContext* ctx,
+    static tuple<Tensor, Tensor> forward(AutogradContext* ctx,
                                          const Tensor &values,
                                          const SymInt &maxSeqlen,
                                          const Tensor &offsetA,
@@ -183,8 +183,8 @@ public:
     {
         at::AutoDispatchBelowADInplaceOrView guard;
         ctx->save_for_backward({offsetA, offsetB});
-        ctx->saved_data["maxSeqLen"] = maxSeqLen;
-        auto tensors = split_2d_jagged_npu(values, maxSeqLen, offsetA, offsetB, dense_size, nPrefixToRight);
+        ctx->saved_data["maxSeqlen"] = maxSeqlen;
+        auto tensors = split_2d_jagged_npu(values, maxSeqlen, offsetA, offsetB, dense_size, nPrefixToRight);
         at::Tensor tensor_a = tensors[0];
         at::Tensor tensor_b = tensors[1];
         return {tensor_a, tensor_b};
@@ -199,22 +199,22 @@ public:
         auto saved = ctx->get_saved_variables();
         at::Tensor offsetA = saved[0];
         at::Tensor offsetB = saved[1];
-        const int64_t maxSeqLen = ctx->saved_data["maxSeqLen"].toInt();
-        auto concat_tensor = concat_2d_jagged_npu(maxSeqLen, tensor_back_a, tensor_back_b, offsetA, offsetB, false, 0);
+        const int64_t maxSeqlen = ctx->saved_data["maxSeqlen"].toInt();
+        auto concat_tensor = concat_2d_jagged_npu(maxSeqlen, tensor_back_a, tensor_back_b, offsetA, offsetB, false, 0);
         return {concat_tensor, Variable(), Variable(), Variable(), Variable(), Variable()};
     }
 };
 
 // 使用的时候调用apply()方法
 at::Tensor concat_2d_jagged_autograd(
-    const int64_t &maxSeqLen,
+    const int64_t &maxSeqlen,
     const Tensor &valuesA,
     const Tensor &valuesB,
     const Tensor &offsetA,
     const Tensor &offsetB,
     const bool isReplace = false,
     const int64_t nPrefixFromRight = 0) {
-        return ConcatJaggedFunction::apply(maxSeqLen, valuesA, valuesB, offsetA, offsetB, false, 0);
+        return ConcatJaggedFunction::apply(maxSeqlen, valuesA, valuesB, offsetA, offsetB, false, 0);
     }
 
 
