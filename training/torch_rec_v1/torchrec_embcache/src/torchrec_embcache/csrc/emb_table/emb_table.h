@@ -43,7 +43,7 @@ public:
     virtual void InsertOrAssign(const std::vector<int64_t>& keys, float* inEmbs, std::vector<float*> inOptims) = 0;
     virtual void RemoveEmbedding(const std::vector<int64_t>& keys) = 0;
     virtual void ForEachKey(const std::function<void(const int64_t, const float*)>& callback) = 0;
-    virtual void ForEachIncrementalKeys(const std::function<void(const int64_t, const float*)>& callback, 
+    virtual void ForEachIncrementalKeys(const std::function<void(const int64_t, const float*)>& callback,
                             const std::unordered_set<int64_t>* incrementalKeys = nullptr) = 0;
 
 protected:
@@ -409,7 +409,7 @@ public:
                 const uint64_t currentSize = fastHashMapPtr_->GetCurrentSize();
                 if (HM_UNLIKELY(currentSize >= hostVocabSize_)) {
                     LOG_ERROR("No enough space at host, currentSize: {}, hostVocabSize: {}", currentSize,
-                                hostVocabSize_);
+                              hostVocabSize_);
                     return BeforePutFuncState::BEFORE_NO_SPACE;
                 }
                 return memPoolPtr_->GetNewValueToBeInserted(addrValue);

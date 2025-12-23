@@ -228,7 +228,7 @@ SwapInfo EmbcacheManager::ComputeSwapInfo(const at::Tensor& batchKeys, const std
 }
 
 void EmbcacheManager::RecordBatchKeys(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
-                                          const std::vector<int32_t>& tableIndices)
+                                      const std::vector<int32_t>& tableIndices)
 {
     TORCH_CHECK(batchKeys.is_contiguous(), "batchKeys must be contiguous")
     TORCH_CHECK(batchKeys.dtype() == torch::kInt64, "batchKeys must be of type int64_t")
@@ -501,8 +501,7 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
                     ++count;
                     WriteEmbeddingEntry(key, value, ctx);
                 },
-                incrementalKeys
-            );
+                incrementalKeys);
         } else {
             embeddingTables_[i]->ForEachKey([&](const int64_t key, const float* value) {
                     ++count;

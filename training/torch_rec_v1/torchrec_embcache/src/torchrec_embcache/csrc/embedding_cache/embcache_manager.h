@@ -224,7 +224,7 @@ private:
         std::string keyDataFile;
         std::string embDataFile;
         std::string momentum1DataFile;
-        std:: string momentum2DataFile;
+        std::string momentum2DataFile;
 
         int keyFd = -1;
         int embFd = -1;
