@@ -1,7 +1,7 @@
 import os
 import torch
 import torch.distributed as dist
-from modeling.generic.sequential.features import SequentialFeatures
+from modeling.generic.sequential_v2.features import SequentialFeatures
 from modeling.generic.utils.constants import MAX_K
 from typing import Callable, Dict, List, Optional, Set
 from modeling.generic.indexing.candidate_index import CandidateIndex, TopKModule
