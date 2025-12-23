@@ -173,7 +173,7 @@ public:
 
 class SplitJaggedFunction: public torch::autograd::Function<SplitJaggedFunction> {
 public:
-    static tuple<Tensor, Tensor> forward(AutogradContext* ctx,
+    static std::vector<at::Tensor> forward(AutogradContext* ctx,
                                          const Tensor &values,
                                          const SymInt &maxSeqlen,
                                          const Tensor &offsetA,
@@ -228,7 +228,7 @@ tuple<Tensor, Tensor> split_2d_jagged_autograd(
     const SymInt nPrefixToRight = 0) {
         //return SplitJaggedFunction::apply(values, maxSeqlen, offsetA, offsetB, 0, 0);
         auto result = SplitJaggedFunction::apply(values, maxSeqlen, offsetA, offsetB, 0, 0);
-        return {std::get<0>(result), std::get<1>(result)};
+        return {result[0], result[1]};
 
     }
 
