@@ -74,6 +74,7 @@ class MockEmbeddingCollectionContext:
         self.reverse_indices = []
         self.sharding_contexts = []
 
+
 class MockInputDist:
     """模拟输入分发器"""
     def __init__(self, unbucketize_permute_tensor=None):
@@ -81,6 +82,7 @@ class MockInputDist:
 
     def __call__(self, features):
         return Mock()
+
 
 def create_mock_buffer(shape, dtype=torch.int64, device="cpu"):
     """生成模拟缓冲区"""
