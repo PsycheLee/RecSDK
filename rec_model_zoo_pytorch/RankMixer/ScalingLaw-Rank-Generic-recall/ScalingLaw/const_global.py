@@ -7,7 +7,7 @@ import torch
 import pandas as pd
 
 
-class MyClass(object):
+class DataTarget(object):
     def __init__(self, rootdir=".", filename="analysis.csv"):
         # 近30天内，数据样本总量
         self.num_all = 0
@@ -82,4 +82,4 @@ class MyClass(object):
 
 
 # 初始化统计对象
-myclass = MyClass()
+data_target = DataTarget()

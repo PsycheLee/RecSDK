@@ -21,7 +21,7 @@ from torch import optim
 from modeling.model_registry import ModelRegistry
 from modeling.model_initializer import ModelInitializer
 
-from const_global import myclass
+from const_global import data_target
 from data.data_loader import create_data_loader
 from data.eval import process_rank_scores, gather_all_list, avg_eval, MetricsCalculator
 from data.reco_dataset import get_reco_dataset
@@ -1067,7 +1067,7 @@ def train_fn(config, data_dir, save_dir, feature_map_dir_or_path, period) -> Non
     filter_invalid_ids = train_conf.get('filter_invalid_ids', False)
     
     if dataset_name == "ag-rank":
-        myclass.set_path(rootdir=save_dir, filename = "analysis.csv")
+        data_target.set_path(rootdir=save_dir, filename = "analysis.csv")
     gr_output_length = train_conf.get("gr_output_length", 0)
 
     logging.info("Training model on rank %s (local rank: %s); device: %s; world_size: %s;",
@@ -1197,7 +1197,7 @@ def train_fn(config, data_dir, save_dir, feature_map_dir_or_path, period) -> Non
 
     if dataset_name == "ag-rank":
         # 保存统计结果
-        myclass.save_data(rank)
+        data_target.save_data(rank)
 
     if rank == 0 and writer:    
         writer.close()
@@ -1296,7 +1296,7 @@ def eval_fn(config, data_dir, save_dir, feature_map_dir_or_path, period, already
 
     if dataset_name == "ag-rank":
         # 保存统计结果
-        myclass.save_data(rank)
+        data_target.save_data(rank)
     # 6. 测试模型
     evaluate_step(model=model,
                 exec_cb=eval_exec_cb,
@@ -1396,7 +1396,7 @@ def save_user_emb_fn(config, data_dir, save_dir, feature_map_dir_or_path, period
 
     if dataset_name == "ag-rank":
         # 保存统计结果
-        myclass.save_data(rank)
+        data_target.save_data(rank)
     # 6. 测试模型
     save_user_embs(model=model,
         exec_cb=eval_exec_cb,

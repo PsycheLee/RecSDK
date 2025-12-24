@@ -9,9 +9,9 @@ echo "Current Traing Period is ${date}"
 
 sitepkgs_dir=$(pip show torch |grep -w 'Location:' | awk '{print $2}')
 echo "site-packages dir: $sitepkgs_dir"
-# 配置CANN相关环境变量
+# 配置CANN相关环境变量（根据环境自行配置）
+# source .../setenv.bash
 
-source /data/wangzz/rankMixer/pckg/11291551/latest/bin/setenv.bash
 
 unset ASCEND_CUSTOM_OPP_PATH
 cur_dir=$(dirname $0)
@@ -21,7 +21,7 @@ echo ${train_workdir}
 
 
 file="${sitepkgs_dir}/fbgemm_gpu/split_table_batched_embeddings_ops_training.py"
-# 先检查是否已经存在 "NPU = 3"
+#配置device， 先检查是否已经存在 "NPU = 3"
 if ! grep -q "NPU = 3" "$file"; then
     sed -i '/CUDA = 1/a\    NPU = 3' "$file"
     echo "Inserted 'NPU = 3' into $file"
@@ -34,7 +34,6 @@ fi
 param="${1:-npu}"
 if [ "$param" = "gpu" ]; then
     echo "run on gpu!!!"
-    npu_flag=False
     export NPU_FLAG=False
 else
     echo "run on npu!!!"
