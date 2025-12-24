@@ -79,7 +79,7 @@ def gen_data(jt_num, inputs_shape, input_col, input_dtype):
         input_value = torch.from_numpy(input_value).to(input_dtype)
         input_values.append(input_value)
     offsets = []
-    seq_len = random_seq_len(num=min(inputs_shape), min_len=2)
+    seq_len = random_seq_len(num=min(inputs_shape), min_len=2, max_len=100)
     for i in range(0, jt_num):
         offset = generate_increasing_sequence(num=inputs_shape[i], seq_len=seq_len)
         offset = torch.from_numpy(offset).to(torch.int64)
@@ -94,8 +94,8 @@ def gen_data(jt_num, inputs_shape, input_col, input_dtype):
     return input_values, offsets, max_seqlens
 
 
-@pytest.mark.parametrize("input_shape", [[2, 3], [20, 15]])
-@pytest.mark.parametrize("input_col", [32, 16])
+@pytest.mark.parametrize("input_shape", [[100, 200], [1000, 100000]])
+@pytest.mark.parametrize("input_col", [128, 256, 512])
 @pytest.mark.parametrize("input_dtype", [torch.float16, torch.float32, torch.bfloat16])
 def test_concat_jagged_tensor(input_shape, input_col, input_dtype):
     jt_num = 2
@@ -119,8 +119,8 @@ def test_concat_jagged_tensor(input_shape, input_col, input_dtype):
 
 
 
-@pytest.mark.parametrize("output_shape", [[2, 3], [20, 15]])
-@pytest.mark.parametrize("input_col", [32, 16])
+@pytest.mark.parametrize("output_shape", [[100, 200], [1000, 100000]])
+@pytest.mark.parametrize("input_col", [128, 256, 512])
 @pytest.mark.parametrize("input_dtype", [torch.float16, torch.float32, torch.bfloat16])
 def test_split_jagged_tensor(output_shape, input_col, input_dtype):
     jt_num = 2

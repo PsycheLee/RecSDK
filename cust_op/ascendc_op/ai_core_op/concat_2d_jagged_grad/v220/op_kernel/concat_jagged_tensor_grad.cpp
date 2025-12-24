@@ -21,18 +21,7 @@ using namespace AscendC;
 extern "C" __global__ __aicore__ void concat_jagged_tensor_grad(GM_ADDR values, GM_ADDR result,
     GM_ADDR workspace, GM_ADDR tiling) {
     GET_TILING_DATA(tiling_data, tiling);
-
-    if (TILING_KEY_IS(0)) {
-        ConcatJaggedTensorGradKernel<half> op;
-        op.Init(values, result, workspace, &tiling_data);
-        op.Process(values, result, workspace, &tiling_data);
-    } else if (TILING_KEY_IS(1)) {
-        ConcatJaggedTensorGradKernel<float> op;
-        op.Init(values, result, workspace, &tiling_data);
-        op.Process(values, result, workspace, &tiling_data);
-    } else if (TILING_KEY_IS(2)) {
-        ConcatJaggedTensorGradKernel<bfloat16_t> op;
-        op.Init(values, result, workspace, &tiling_data);
-        op.Process(values, result, workspace, &tiling_data);
-    }
+    ConcatJaggedTensorGradKernel<DTYPE_VALUES> op;
+    op.Init(values, result, workspace, &tiling_data);
+    op.Process(values, result, workspace, &tiling_data);
 }

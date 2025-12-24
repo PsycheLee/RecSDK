@@ -83,6 +83,8 @@ namespace AscendC {
                 slice_size -= copySize;
                 input_offset += copySize;
                 HardEvent_SetWait_Flag(xLocal_copyout, MTE3, MTE2);
+
+                moveQue_.FreeTensor(moveTensor);
             }
         }
     }

@@ -44,21 +44,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int32_t offsetLen = *context->GetAttrs()->GetInt(1);
     int32_t jtNum =  *context->GetAttrs()->GetInt(2);
 
-    uint32_t *outputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
-    if (outputOffsetBegin == nullptr) {
-        OPS_LOG_E("[ERROR]", "Fail to allocate memery for outputOffsetBegin");
-        return ge::GRAPH_FAILED;
-    }
-    uint32_t *sliceSize = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
-    if (sliceSize == nullptr) {
-        OPS_LOG_E("[ERROR]", "Fail to allocate memery for sliceSize");
-        return ge::GRAPH_FAILED;
-    }
-    uint32_t *inputOffsetBegin = (uint32_t *)malloc(MAX_SLICE_SIZE * sizeof(uint32_t));
-    if (inputOffsetBegin == nullptr) {
-        OPS_LOG_E("[ERROR]", "Fail to allocate memery for inputOffsetBegin");
-        return ge::GRAPH_FAILED;
-    }
+    uint32_t sliceSize[MAX_SLICE_SIZE] = {0};
+    uint32_t inputOffsetBegin[MAX_SLICE_SIZE] = {0};
+    uint32_t outputOffsetBegin[MAX_SLICE_SIZE] = {0};
+
     int64_t sliceIndex = 0;
 
     for (int i = 0; i < offsetLen - 1; i++) {
@@ -100,15 +89,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint32_t ubMaxLength = maxUbSize / sizeof(xDtype);
     ubMaxLength = ubMaxLength & ~(ALIGN - 1);
 
-    // 设置tiling_key
-    uint32_t tiling_key = 0;
-    auto scale_type = context->GetInputDesc(0)->GetDataType();
-    if (scale_type == ge::DT_FLOAT) {
-        tiling_key = 1;
-    } else if (scale_type == ge::DT_BF16) {
-        tiling_key = 2;
-    }
-
     // 设置tiling
     ConcatJaggedTensorGradTilingData tiling;
     tiling.set_jtNum(jtNum);
@@ -123,7 +103,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_sliceSize(sliceSize);
     tiling.set_outputOffsetBegin(outputOffsetBegin);
 
-    context->SetTilingKey(tiling_key);
     context->SetBlockDim(coreNum);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
