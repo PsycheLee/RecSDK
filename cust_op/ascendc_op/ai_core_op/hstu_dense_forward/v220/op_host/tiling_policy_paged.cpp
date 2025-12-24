@@ -56,7 +56,7 @@ bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::Hstu
     int64_t headDimV;
     int64_t maxSeqLensK;
 
-    auto seqOffsetQShape = context->GetOptionalInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX)->GetStorageShape();
+    auto seqOffsetQShape = context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX)->GetStorageShape();
     batchSize = seqOffsetQShape.GetDim(0) - 1;
 
     OPS_CHECK((batchSize == 0 || batchSize > MAX_BATCH_SIZE),
@@ -95,6 +95,8 @@ bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::Hstu
               OPS_LOG_E("", "Q Jagged Shape Check failed"), return false);
     OPS_CHECK(!GeneralShapeCheck(batchSize, maxSeqLensK, headNumK, headDimK),
               OPS_LOG_E("", "K Jagged Shape Check failed"), return false);
+    OPS_CHECK(!GeneralShapeCheck(batchSize, maxSeqLensK, headNumK, headDimV, true),
+              OPS_LOG_E("", "V Jagged Shape Check failed"), return false);
     if (headNumQ != headNumK) {
         OPS_CHECK((headNumQ % headNumK != 0), OPS_LOG_E("", "For GQA, headNumQ must be divisible by headNumK"),
                   return false);

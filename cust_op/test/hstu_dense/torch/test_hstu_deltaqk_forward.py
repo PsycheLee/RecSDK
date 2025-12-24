@@ -114,8 +114,8 @@ class TestHstuDeltaqkDemo:
                                                     f"head_num_k({head_nums_k}) ")
         h_qk_ratio = head_nums_q // head_nums_k
 
-        seq_lens = np.zeros((batch_size,)).astype(np.int64)
-        seq_lens_k = np.zeros((batch_size,)).astype(np.int64)
+        seq_lens = np.zeros((batch_size,)).astype(np.int32)
+        seq_lens_k = np.zeros((batch_size,)).astype(np.int32)
         for batch_id in range(batch_size):
             seq_lens[batch_id] = seq_offset[batch_id + 1] - seq_offset[batch_id]
             seq_lens_k[batch_id] = seq_offset_k[batch_id + 1] - seq_offset_k[batch_id]
@@ -181,7 +181,7 @@ class TestHstuDeltaqkDemo:
     def test_hstu_deltaqk_forward(self, batch_size, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
                                   data_type):
         qkv_shape_info = QKVShapeInfo(float_type=data_type,
-                                      int_type=torch.int64,
+                                      int_type=torch.int32,
                                       batch_size=batch_size,
                                       max_seq_len=max_seq_len,
                                       num_heads_q=head_num,
@@ -205,7 +205,7 @@ class TestHstuDeltaqkDemo:
     def test_hstu_deltaqk_forward_128bs(self, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
                                         data_type):
         qkv_shape_info = QKVShapeInfo(float_type=data_type,
-                                      int_type=torch.int64,
+                                      int_type=torch.int32,
                                       batch_size=128,
                                       max_seq_len=max_seq_len,
                                       num_heads_q=head_num,
@@ -229,7 +229,7 @@ class TestHstuDeltaqkDemo:
     def test_hstu_deltaqk_forward_2048bs(self, head_num, max_seq_len, head_dim, enable_bias, mask_type, silu_scale,
                                          data_type):
         qkv_shape_info = QKVShapeInfo(float_type=data_type,
-                                      int_type=torch.int64,
+                                      int_type=torch.int32,
                                       batch_size=2048,
                                       max_seq_len=max_seq_len,
                                       num_heads_q=head_num,
@@ -257,7 +257,7 @@ class TestHstuDeltaqkDemo:
                                       mask_type, silu_scale, data_type):
         set_seed(1234)
         qkv_shape_info = QKVShapeInfo(float_type=data_type,
-                                      int_type=torch.int64,
+                                      int_type=torch.int32,
                                       batch_size=batch_size,
                                       max_seq_len=max_seq_len,
                                       num_heads_q=head_num_q,
@@ -285,7 +285,7 @@ class TestHstuDeltaqkDemo:
                                             enable_bias, mask_type, silu_scale, data_type):
         set_seed(1234)
         qkv_shape_info = QKVShapeInfo(float_type=data_type,
-                                      int_type=torch.int64,
+                                      int_type=torch.int32,
                                       batch_size=batch_size,
                                       max_seq_len=max_seq_len,
                                       num_heads_q=head_num_q,
@@ -317,7 +317,7 @@ class TestHstuDeltaqkDemo:
     def test_hstu_varlen_forward(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim_qk, head_dim_v,
                                  enable_bias, mask_type, silu_scale, data_type):
         qkv_shape_info = QKVShapeInfo(float_type=data_type,
-                                      int_type=torch.int64,
+                                      int_type=torch.int32,
                                       batch_size=batch_size,
                                       max_seq_len=max_seq_len,
                                       num_heads_q=head_num_q,
@@ -355,3 +355,31 @@ class TestHstuDeltaqkDemo:
                                 max_num_target=0,
                                 target_group_size=0)
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale, deterministic=True)
+
+
+    @pytest.mark.parametrize("batch_size", [4])
+    @pytest.mark.parametrize("head_num", [4])
+    @pytest.mark.parametrize("max_seq_len", [512])
+    @pytest.mark.parametrize("head_dim_qk", [72])
+    @pytest.mark.parametrize("head_dim_v", [64, 80])
+    @pytest.mark.parametrize("enable_bias", [False])
+    @pytest.mark.parametrize("mask_type", [MaskType.NONE])
+    @pytest.mark.parametrize("silu_scale", [1 / 1024])
+    @pytest.mark.parametrize("data_type", [torch.float32, torch.float16, torch.bfloat16])
+    @pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P.")
+    def test_hstu_deltaqk_forward(self, batch_size, head_num, max_seq_len, head_dim_qk, head_dim_v, enable_bias,
+                                  mask_type, silu_scale, data_type):
+        qkv_shape_info = QKVShapeInfo(float_type=data_type,
+                                      int_type=torch.int64,
+                                      batch_size=batch_size,
+                                      max_seq_len=max_seq_len,
+                                      num_heads_q=head_num,
+                                      num_heads_k=head_num,
+                                      head_dim_qk=head_dim_qk,
+                                      head_dim_v=head_dim_v)
+        mask_info = MaskGenInfo(mask_type=mask_type,
+                                max_num_context=0,
+                                max_num_target=0,
+                                target_group_size=0)
+        
+        self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale)
