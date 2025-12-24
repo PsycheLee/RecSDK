@@ -268,7 +268,8 @@ class TestModel:
             if embedding_config[0].is_incremental:
                 saver.load(ddp_model, f"save_dir/sparse/base_{SAVE_BASE_TIMES}")
                 for delta_time in range(SAVE_DELTA_TIMES):
-                    saver.load(ddp_model, f"save_dir/sparse/base_{SAVE_BASE_TIMES}_delta_{delta_time+1}")
+                    saver.load(ddp_model, f"save_dir/sparse/base_{SAVE_BASE_TIMES}_delta_{delta_time+1}",
+                               incremental=True)
             else:
                 saver.load(ddp_model, "save_dir/sparse")
             ddp_model.eval()
