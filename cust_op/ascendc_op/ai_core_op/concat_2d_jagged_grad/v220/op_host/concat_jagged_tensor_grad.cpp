@@ -72,7 +72,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     }
 
     int64_t outputOffset = 0;
-    for (int i = 0; i < jtNum*(offsetLen - 1); i++) {
+    for (int i = 0; i < jtNum * (offsetLen - 1); i++) {
         inputOffsetBegin[i] = outputOffset;
         outputOffset += sliceSize[i];
     }
@@ -152,6 +152,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     for (int i = 0; i < jtNum; i++) {
         gert::Shape* y_shape  = context->GetOutputShape(i);
         if (y_shape == nullptr) {
+            OPS_LOG_E("[ERROR]", "OutputShape should not be nullptr.");
             return ge::GRAPH_FAILED;
         }
         y_shape->SetDimNum(dimNum);
@@ -197,7 +198,6 @@ public:
         this->AICore().AddConfig("ascend910b");
         this->AICore().AddConfig("ascend910_93");
         this->AICore().AddConfig("ascend310p");
-        this->AICore().AddConfig("ascend910_95");
     }
 };
 

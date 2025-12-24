@@ -238,10 +238,6 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "                 Tensor offsetB, "
           "                 bool isReplace = False, "
           "                 SymInt nPrefixFromRight = 0) -> Tensor ");
-}
-
-TORCH_LIBRARY_FRAGMENT(mxrec, m)
-{
     m.def("split_2d_jagged(Tensor values, "
           "                SymInt maxSeqlen, "
           "                Tensor offsetA, "

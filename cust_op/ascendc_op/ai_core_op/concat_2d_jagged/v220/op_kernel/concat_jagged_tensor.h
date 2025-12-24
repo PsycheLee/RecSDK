@@ -57,6 +57,7 @@ namespace AscendC {
 
         pipe_.InitBuffer(moveQue_, ubMaxLength_ * sizeof(T));
     }
+
     __aicore__ inline void Process(GM_ADDR values, GM_ADDR result, GM_ADDR workspace,
     ConcatJaggedTensorTilingData *tilingData)
     {
