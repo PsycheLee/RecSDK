@@ -93,6 +93,10 @@ class TestBatchedDynamicEmbedding(unittest.TestCase):
         self.device = torch.device("cpu")
         self.mock_dynamicemb_options = [DynamicEmbTableOptions(), DynamicEmbTableOptions()]
 
+    def tearDown(self):
+        if dist.is_initialized():
+            dist.destroy_process_group()
+
     @patch("dynamic_emb.distributed.batched_dynamicemb_compute_kernel.BatchedDynamicEmbeddingTablesV2")
     def test_initialization(self, mock_batched_emb_tables):
         mock_emb_module = MagicMock()
