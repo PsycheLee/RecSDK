@@ -20,7 +20,7 @@ using namespace std;
 
 
 constexpr int EXPECTED_DIM_2D = 2;
-
+constexpr int MAX_OFFSET_LEN = 1024;
 
 template <typename T>
 std::vector<T> tensor_to_vector(const at::Tensor& tensor)
@@ -65,21 +65,42 @@ at::Tensor concat_2d_jagged_npu(
 {
     // check values same dim
     TORCH_CHECK(valuesA.size(1) == valuesB.size(1), "values must be the same dimensional.");
-    // check offset
+    // check offset dim
     TORCH_CHECK(offsetA.dim() == 1, "offsetA must be a 1-dimensional tensor.");
     TORCH_CHECK(offsetB.dim() == 1, "offsetB must be a 1-dimensional tensor.");
     // check offset size
     TORCH_CHECK(offsetA.size(0) == offsetA.size(0),
                 "offsetA and offsetB must have the same length.");
-    TORCH_CHECK(offsetA.size(0) >= 2, "offset must have length >= 2.")
+    TORCH_CHECK(offsetA.size(0) >= 2 && offsetA.size(0) <= MAX_OFFSET_LEN,
+                "offset must have length >= 2 and <= ", MAX_OFFSET_LEN);
+    // check values size
+    TORCH_CHECK(valuesA.size(0) >= offsetA[-1].item<int64_t>(),
+                "The length of valuesA should be greater than the maximum value of offsetA");
+    TORCH_CHECK(valuesB.size(0) >= offsetB[-1].item<int64_t>(),
+                "The length of valuesB should be greater than the maximum value of offsetB");
 
     TORCH_CHECK(valuesA.size(0) >= 1, "values must have length >= 1.");
+
+    //check type
+    TORCH_CHECK(valuesA.dtype() == at::kFloat || valuesA.dtype() == at::kHalf || valuesA.dtype() == at::kBFloat16,
+               "valuesA must have be kFloat or kHalf or kBFloat16 dtype.");
+    TORCH_CHECK(valuesB.dtype() == at::kFloat || valuesB.dtype() == at::kHalf || valuesB.dtype() == at::kBFloat16,
+               "valuesB must have be kFloat or kHalf or kBFloat16 dtype.");
+    TORCH_CHECK(offsetA.dtype() == at::kLong || offsetA.dtype() == at::kInt,
+                "offsetA must have be kLong or kInt dtype.");
+    TORCH_CHECK(offsetB.dtype() == at::kLong || offsetB.dtype() == at::kInt,
+                "offsetB must have be kLong or kInt dtype.");
+
+    TORCH_CHECK(valuesA.dtype() = valuesB.dtype(), "values must have same dtype.");
+
+
 
     // offsetlen
     int64_t offsetlen = offsetA.size(0);
 
     // offset
     at::Tensor offsets = at::cat({offsetA, offsetB}, 0);
+    at::Tensor offsets_int64 = offsets.to(at::kLong);
     std::vector<int64_t> offsetVector = tensor_to_vector<int64_t>(offsets);
     auto offsetArray = vec_to_intarray(offsetVector);
 
@@ -110,16 +131,28 @@ tuple<Tensor, Tensor> split_2d_jagged_npu(
     // check offset size
     TORCH_CHECK(offsetA.size(0) == offsetA.size(0),
                 "offsetA and offsetB must have the same length.");
-    TORCH_CHECK(offsetA.size(0) >= 2, "offset must have length >= 2.")
+
+    TORCH_CHECK(offsetA.size(0) >= 2 && offsetA.size(0) <= MAX_OFFSET_LEN,
+                "offset must have length >= 2 and <= ", MAX_OFFSET_LEN);
 
     // check values
     TORCH_CHECK(values.dim() == EXPECTED_DIM_2D, "values must be a 2-dimensional tensor.");
+
+    //check type
+    TORCH_CHECK(values.dtype() == at::kFloat || values.dtype() == at::kHalf || values.dtype() == at::kBFloat16,
+               "values must have be kFloat or kHalf or kBFloat16 dtype.");
+
+    TORCH_CHECK(offsetA.dtype() == at::kLong || offsetA.dtype() == at::kInt,
+                "offsetA must have be kLong or kInt dtype.");
+    TORCH_CHECK(offsetB.dtype() == at::kLong || offsetB.dtype() == at::kInt,
+                "offsetB must have be kLong or kInt dtype.");
 
     // offsetlen
     int64_t offsetlen = offsetA.size(0);
 
     // offset
     at::Tensor offsets = at::cat({offsetA, offsetB}, 0);
+    at::Tensor offsets_int64 = offsets.to(at::kLong);
     std::vector<int64_t> offsetVector = tensor_to_vector<int64_t>(offsets);
     auto offsetArray = vec_to_intarray(offsetVector);
 
