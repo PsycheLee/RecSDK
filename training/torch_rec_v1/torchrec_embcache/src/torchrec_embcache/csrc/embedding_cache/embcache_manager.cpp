@@ -476,7 +476,7 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         std::vector<int64_t> saveKeys;
         LOG_INFO("Start save table:{}.", tableName);
         auto embDim = embConfigs_[i].embDim;
-        std::unordered_set<int64_t>* incrementalKeys = &incrementalKeySets_[i]
+        std::unordered_set<int64_t>* incrementalKeys = &incrementalKeySets_[i];
         if (embConfigs_[i].isIncremental && !incremental) {
             incrementalKeySets_[i].clear();
         }
