@@ -47,3 +47,4 @@ class DynamicEmbParameterConstraints(ParameterConstraints):
         class_safe_check("use_dynamicemb", self.use_dynamicemb, (bool,))
         check(self.use_dynamicemb, "use_dynamicemb should be True")
         class_safe_check("dynamicemb_options", self.dynamicemb_options, (DynamicEmbTableOptions,))
+        super().__post_init__()

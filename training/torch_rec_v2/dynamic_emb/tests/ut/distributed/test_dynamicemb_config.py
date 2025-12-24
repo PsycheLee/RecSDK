@@ -33,7 +33,7 @@ from dynamic_emb.distributed.dynamicemb_config import (
     create_dynamicemb_table,
     get_optimizer_state_dim,
 )
-from dynamic_emb_extensions import InitializerArgs, DynamicEmbDataType, DynamicEmbTable, OptimizerType
+from dynamic_emb_extensions import InitializerArgs, DynamicEmbDataType, DynamicEmbTable, OptimizerType, SafeCheckMode
 
 
 class TestDynamicEmbPoolingMode:
@@ -132,7 +132,7 @@ class TestDynamicEmbInitializerArgs:
     @staticmethod
     def test_ne_ok():
         init_args = DynamicEmbInitializerArgs()
-        other_args = DynamicEmbInitializerArgs(mean=2.0)
+        other_args = DynamicEmbInitializerArgs(mean=0.9)
         assert init_args.__ne__(other_args)
 
 
@@ -221,7 +221,7 @@ class TestDynamicEmbTableOptions:
 
     @staticmethod
     def test_bucket_capacity_ok():
-        assert DynamicEmbTableOptions(bucket_capacity=3).init_capacity == 4
+        assert DynamicEmbTableOptions(bucket_capacity=3).bucket_capacity == 4
 
     @staticmethod
     def test_safe_check_mode_type_err():
@@ -328,6 +328,26 @@ class TestCreateDynamicEmbTable:
     @staticmethod
     def test_ok():
         table_options = DynamicEmbTableOptions(training=False)
+        # mock inferred from the context
+        table_options.index_type = torch.int64
+        table_options.embedding_dtype = torch.float32
+        table_options.evict_strategy = DynamicEmbEvictStrategy.LRU
+        table_options.dim = 8
+        table_options.init_capacity = 128
+        table_options.max_capacity = 256
+        table_options.local_hbm_for_values = 1024
+        table_options.bucket_capacity = 128
+        table_options.max_load_factor = 0.8
+        table_options.block_size = 128
+        table_options.io_block_size = 1024
+        table_options.device_id = 0
+        table_options.io_by_cpu = False
+        table_options.use_constant_memory = False
+        table_options.reserved_key_start_bit = 0
+        table_options.num_of_buckets_per_alloc = 1
+        table_options.initializer_args = DynamicEmbInitializerArgs()
+        table_options.safe_check_mode = SafeCheckMode.IGNORE
+        table_options.optimizer_type = OptimizerType.Null
         assert isinstance(create_dynamicemb_table(table_options), DynamicEmbTable)
 
 

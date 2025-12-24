@@ -18,8 +18,7 @@
 import pytest
 from fbgemm_gpu.split_table_batched_embeddings_ops_common import BoundsCheckMode
 from torchrec import DataType
-from torchrec.build.lib.torchrec.distributed.types import KeyValueParams
-from torchrec.distributed.types import CacheParams
+from torchrec.distributed.types import CacheParams, KeyValueParams
 from torchrec.modules.embedding_configs import ShardingType
 
 from dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints

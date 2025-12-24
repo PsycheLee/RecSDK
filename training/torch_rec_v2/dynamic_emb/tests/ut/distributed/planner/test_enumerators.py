@@ -83,25 +83,16 @@ class TestDynamicEmbeddingEnumerator:
         )
 
         self.const = DynamicEmbParameterConstraints(
-            sharding_types=[
-                ShardingType.ROW_WISE.value,
-            ],
-            enforce_hbm=True,
-            bounds_check_mode=BoundsCheckMode.NONE,
-            use_dynamicemb=True,
+            sharding_types=[ShardingType.ROW_WISE.value],
+            compute_kernels=["fused"],
             dynamicemb_options=DynamicEmbTableOptions(
                 global_hbm_for_values=1024,
                 initializer_args=DynamicEmbInitializerArgs(mode=DynamicEmbInitializerMode.NORMAL),
             ),
         )
         self.topology = Topology(
-            local_world_size=2,
             world_size=2,
             compute_device="npu",
-            hbm_cap=1 * 1024 * 1024 * 1024,
-            ddr_cap=2 * 1024 * 1024 * 1024,
-            intra_host_bw=256e9,
-            inter_host_bw=50e9,
         )
         self.enumerator = DynamicEmbeddingEnumerator(
             topology=self.topology,

@@ -21,7 +21,6 @@ from typing import Dict
 import pytest
 import torch
 from fbgemm_gpu.split_embedding_configs import SparseType
-from fbgemm_gpu.split_table_batched_embeddings_ops_common import BoundsCheckMode
 from torchrec import EmbeddingCollection, DataType, EmbeddingConfig
 from torchrec.distributed.fbgemm_qcomm_codec import CommType, get_qcomm_codecs_registry, QCommsConfig
 from torchrec.distributed.planner import Topology
@@ -124,12 +123,8 @@ class TestDynamicEmbeddingShardingPlanner:
             total_hbm_need = embedding_type_bytes * dim * eb_num_embeddings_next_power_of_2
 
             const = DynamicEmbParameterConstraints(
-                sharding_types=[
-                    ShardingType.ROW_WISE.value,
-                ],
-                enforce_hbm=True,
-                bounds_check_mode=BoundsCheckMode.NONE,
-                use_dynamicemb=True,
+                sharding_types=[ShardingType.ROW_WISE.value],
+                compute_kernels=["fused"],
                 dynamicemb_options=DynamicEmbTableOptions(
                     global_hbm_for_values=int(total_hbm_need),
                     initializer_args=DynamicEmbInitializerArgs(mode=DynamicEmbInitializerMode.NORMAL),
