@@ -283,11 +283,13 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
     uint32_t taskId)
 {
     if (this->computeTaskInfo[taskId].isStartFromZero) {
-        this->template DoQkMatmulImpl<true>(this->computeTaskInfo[taskId].iOffset, this->computeTaskInfo[taskId].kvOffset, taskId,
+        this->template DoQkMatmulImpl<true>(this->computeTaskInfo[taskId].iOffset,
+                            this->computeTaskInfo[taskId].kvOffset, taskId,
                             this->computeTaskInfo[taskId].computeASeqLen, this->computeTaskInfo[taskId].computeBSeqLen,
                             this->headDim, this->midkGt);
     } else {
-        this->template DoQkMatmulImpl<false>(this->computeTaskInfo[taskId].iOffset, this->computeTaskInfo[taskId].kvOffset, taskId,
+        this->template DoQkMatmulImpl<false>(this->computeTaskInfo[taskId].iOffset,
+                            this->computeTaskInfo[taskId].kvOffset, taskId,
                             this->computeTaskInfo[taskId].computeASeqLen, this->computeTaskInfo[taskId].computeBSeqLen,
                             this->headDim, this->midkGt);
     }

@@ -871,7 +871,6 @@ public:
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInB;
     TQue<TPosition::VECIN, 1> vecIn;
     TSCM<TPosition::GM, 1> scm;
-    
 
     // Gt
     GlobalTensor<qType> qGt;
