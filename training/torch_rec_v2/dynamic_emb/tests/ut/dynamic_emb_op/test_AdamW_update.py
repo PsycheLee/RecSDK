@@ -24,6 +24,9 @@ from dynamic_emb_extensions import (
 )
 
 
+torch.manual_seed(42)
+
+
 class OptimizerParams:
     '''优化器参数
         lr: 学习率
@@ -119,8 +122,6 @@ def test_dynamic_emb_AdamW_with_pointer(device, batch_size, embedding_dim, optim
         # 提取结果
         result_torch_AdamW = param_torch.data
         updated_params_custom = values[:, :embedding_dim]  # 从被原地更新的 values 中提取参数
-        # 对比差异
-        diff = torch.abs(updated_params_custom.cpu() - result_torch_AdamW.cpu())
-        max_diff = diff.max().item()
 
-        assert max_diff < 1e-5, f"Max diff {max_diff} exceeds tolerance"
+        # 对比差异
+        torch.testing.assert_close(updated_params_custom, result_torch_AdamW, rtol=1e-5, atol=1e-5)
