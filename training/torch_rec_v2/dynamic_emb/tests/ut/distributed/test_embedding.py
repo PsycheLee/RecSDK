@@ -178,9 +178,21 @@ class TestShardedDynamicEmbeddingCollection(unittest.TestCase):
 
         # 模拟 dedup_input_indices 算子输出（关键修复：匹配 unique_idx_list 长度）
         with patch("dynamic_emb.distributed.embedding.dedup_input_indices_op") as mock_dedup_op:
+
             def side_effect(*args):
-                (indices_input, offsets, d_table_offset, table_num, local_batchsize,
-                 reverse_idx, d_unique_nums, d_unique_offsets, unique_idx_list, new_offsets, new_lengths) = args
+                (
+                    indices_input,
+                    offsets,
+                    d_table_offset,
+                    table_num,
+                    local_batchsize,
+                    reverse_idx,
+                    d_unique_nums,
+                    d_unique_offsets,
+                    unique_idx_list,
+                    new_offsets,
+                    new_lengths,
+                ) = args
 
                 # 有效长度：table0 占 2 个，table1 占 1 个，总有效长度 3
                 d_unique_offsets.copy_(torch.tensor([0, 2, 3], dtype=torch.uint64, device="cpu"))
