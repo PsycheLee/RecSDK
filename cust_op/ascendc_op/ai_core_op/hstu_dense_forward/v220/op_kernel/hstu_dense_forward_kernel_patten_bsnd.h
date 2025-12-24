@@ -597,12 +597,11 @@ public:
         tmpBuff.FreeTensor(tmpLt);
     }
 
+#ifdef SUPPORT_910_95
     template<bool isFirst = true>
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k)
     {
-        printf("DoQkMatmulImpl\n");
-        printf("isFirst: %d\n",isFirst);
         if constexpr (isFirst && !std::is_same<qType, float>::value) {
             this->scm.FreeTensor(this->scmQKTensor);
             int64_t dim = xDim3;
@@ -617,7 +616,6 @@ public:
             scm.EnQue(scmLocal);
             scmQKTensor = scm.DeQue<qType>();
         }
-        printf("done carry\n");
         
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outOffset = midResultIdx * blockHeight * blockHeight;
@@ -666,6 +664,37 @@ public:
 
         qkMatmul.template IterateAll<false>(attnScoreGt[outOffset], 0, false, true);
     }
+#else
+    template<bool isFirst = true>
+    __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
+                                          uint32_t k)
+    {
+        int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
+        int64_t outOffset = midResultIdx * blockHeight * blockHeight;
+
+        qkMatmul.SetTensorA(qGt[qOffset]);
+        qkMatmul.SetTensorB(kGt[kOffset], true);
+        qkMatmul.SetTail(m, n, k);
+        qkMatmul.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
+
+        qkMatmul.template IterateAll<false>(attnScoreGt[outOffset], 0, false, true);
+    }
+
+    template<bool isFirst = true>
+    __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
+                                          uint32_t k, const GlobalTensor<qType>& midkGt)
+    {
+        int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
+        int64_t outOffset = midResultIdx * blockHeight * blockHeight;
+
+        qkMatmul.SetTensorA(qGt[qOffset]);
+        qkMatmul.SetTensorB(midkGt[kOffset], true);
+        qkMatmul.SetTail(m, n, k);
+        qkMatmul.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
+
+        qkMatmul.template IterateAll<false>(attnScoreGt[outOffset], 0, false, true);
+    }
+#endif
 
     __aicore__ inline void DoSvMatmulImpl(int64_t vOffset, uint32_t taskId, uint32_t transTaskId, int isAtomicAdd,
                                           uint32_t m, uint32_t n, uint32_t k)
@@ -859,32 +888,16 @@ public:
     LocalTensor<qType> qkUbB;
     LocalTensor<qType> scmQKTensor;
 
-    // Matmul
-    using QK_MM_A_T = std::conditional_t<
-        std::is_same_v<qType, float>,
-        matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
-        matmul::MatmulType<TPosition::TSCM, CubeFormat::NZ, qType, false>
-    >;
-    using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
-    using QK_MM_C_T = matmul::MatmulType<qkMMCPos, CubeFormat::ND, qType, false>;
-    using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
     using QK_MM_CB_T = std::conditional_t<
         std::is_same_v<qType, float>,
         matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType>, CopyQKB1<qType>>,
         matmul::MatmulCallBackFunc<nullptr, nullptr, CopyQKB1<qType>>
     >;
-
     static constexpr auto staticQkTilingCfg = GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(
         qkMMConfig, MATMUL_L1_SIZE);
     matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T> qkMatmul;
-
-    using SV_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false, LayoutMode::NONE, false,
-                                         TPosition::VECOUT>;
-    using SV_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
-    using SV_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
-    using SV_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
+    
     using SV_MM_CB_T = matmul::MatmulCallBackFunc<nullptr, nullptr, CopySVB1<qType>>;
-
     static constexpr auto staticSvTilingCfg = GetMatmulApiTiling<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T>(
         svMMConfig, MATMUL_L1_SIZE);
     matmul::Matmul<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T, staticSvTilingCfg, SV_MM_CB_T> svMatmul;

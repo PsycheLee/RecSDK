@@ -90,4 +90,26 @@ constexpr MatmulConfig mmStaticConfigQKFp32 =
 constexpr MatmulConfig mmStaticConfigSVFp32 =
     GetMMConfig<configMode>(svShapeFp32Params, quantParams, batchParams, svFuncParams);
 
+// Matmul
+using QK_MM_A_T = std::conditional_t<
+    std::is_same_v<qType, float>,
+    matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
+    matmul::MatmulType<TPosition::TSCM, CubeFormat::NZ, qType, false>
+>;
+using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
+using QK_MM_C_T = matmul::MatmulType<qkMMCPos, CubeFormat::ND, qType, false>;
+using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
+using QK_MM_CB_T = std::conditional_t<
+    std::is_same_v<qType, float>,
+    matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType>, CopyQKB1<qType>>,
+    matmul::MatmulCallBackFunc<nullptr, nullptr, CopyQKB1<qType>>
+>;
+
+using SV_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false, LayoutMode::NONE, false,
+                                        TPosition::VECOUT>;
+using SV_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
+using SV_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
+using SV_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
+using SV_MM_CB_T = matmul::MatmulCallBackFunc<nullptr, nullptr, CopySVB1<qType>>;
+
 #endif
