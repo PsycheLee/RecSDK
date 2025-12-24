@@ -124,9 +124,8 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
             ScoreFunctor::update_score_only(bucket_keys_ptr, key_pos, scores,
                                             kv_idx, score, bucket_capacity,
                                             false);
-            *current_key_ptr = key;
-            score = *BUCKET::scores(bucket_keys_ptr, bucket_capacity, key_pos);
             done = true;
+            (void)AscendC::Simt::AtomicExch(current_key_ptr, key);
           }
         }
         if (!done) {
@@ -160,6 +159,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
     }
     if (found_) {
       if (scores) {
+        score = *BUCKET::scores(bucket_keys_ptr, bucket_capacity, key_pos);
         scores[kv_idx] = score;
       }
       value_ptrs[kv_idx] = bucket_values_ptr + key_pos * dim;

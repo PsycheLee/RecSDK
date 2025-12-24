@@ -25,10 +25,10 @@ import torch
 import torch.distributed as dist
 from torchrec.distributed.embedding_types import GroupedEmbeddingConfig, ShardedEmbeddingTable
 from torchrec.modules.embedding_configs import DataType
-from torchrec.distributed.types import ShardTensor, ShardedTensorMetadata, ShardMetadata
+from torchrec.distributed.types import ShardedTensor, ShardedTensorMetadata, ShardMetadata
 
 mock_dynamicemb = MagicMock()
-sys.modules["dynamic_emb"] = mock_dynamicemb
+sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
 
 from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
@@ -45,10 +45,10 @@ class MockOptimizerType(enum.Enum):
 
 
 def init_distributed():
-    if not dist.is_inittialized():
+    if not dist.is_initialized():
         dist.init_process_group(
-            backend='gloo',
-            init_method='tcp://127.0.0.1:23457',
+            backend="gloo",
+            init_method="tcp://127.0.0.1:23457",
             world_size=1,
             rank=0
         )
@@ -61,7 +61,7 @@ class TestBatchedDynamicEmbedding(unittest.TestCase):
         self.mock_table1.name = "table_0"
         self.mock_table1.fused_params = {"dynamicemb_options": DynamicEmbTableOptions()}
         self.mock_table1.global_metadata = ShardedTensorMetadata(
-            shard_metadata=[ShardMetadata(shard_offsets=[0, 0], shard_sizes=[1, 1])])
+            shards_metadata=[ShardMetadata(shard_offsets=[0, 0], shard_sizes=[1, 1])])
         self.mock_table1.global_metadata.tensor_properties = Mock()
         self.mock_table1.num_features = Mock(return_value=1)
         self.mock_table1.num_embeddings = 1024
@@ -71,7 +71,7 @@ class TestBatchedDynamicEmbedding(unittest.TestCase):
         self.mock_table2.name = "table_1"
         self.mock_table2.fused_params = {"dynamicemb_options": DynamicEmbTableOptions()}
         self.mock_table2.global_metadata = ShardedTensorMetadata(
-            shard_metadata=[ShardMetadata(shard_offsets=[0, 0], shard_sizes=[1, 1])])
+            shards_metadata=[ShardMetadata(shard_offsets=[0, 0], shard_sizes=[1, 1])])
         self.mock_table2.global_metadata.tensor_properties = Mock()
         self.mock_table2.num_features = Mock(return_value=1)
         self.mock_table2.num_embeddings = 1024

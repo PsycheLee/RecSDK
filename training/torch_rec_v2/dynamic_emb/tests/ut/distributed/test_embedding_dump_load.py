@@ -23,6 +23,8 @@ import shutil
 from enum import Enum
 from unittest.mock import patch, MagicMock
 import torch
+import torch.nn as nn
+import torch.distributed as dist
 
 mock_dynamicemb_extensions = MagicMock()
 sys.modules["dynamic_emb_extensions"] = mock_dynamicemb_extensions
@@ -44,33 +46,26 @@ from dynamic_emb.distributed.dynamicemb_config import (
 # Mock Enums
 class EvictStrategy(Enum):
     LRU = 0
-    KLru = 1
+    kLru = 1
     FIFO = 2
     CUSTOMIZED = 3
 
 
 class TestDynamicEmbDumpLoad(unittest.TestCase):
     def setUp(self):
+        os.environ["MASTER_ADDR"] = "127.0.0.1"
+        os.environ["MASTER_PORT"] = "29500"
+        os.environ["WORLD_SIZE"] = "1"
+        os.environ["RANK"] = "0"
+        if not dist.is_initialized():
+            dist.init_process_group(backend="hccl")
+        
         # 创建测试目录
         self.test_dir = "test_dump_load"
         os.makedirs(self.test_dir, exist_ok=True)
 
         # 创建mock dynamicemb op接口
-        self.mock_export_batch = MagicMock()
         self.mock_key_value_table_load = MagicMock() 
-
-        # 创建mock的分布式环境
-        self.distributed_patcher = patch('torch.distributed.is_initialized', return_value=True)
-        self.mock_is_initialized = self.distributed_patcher.start()
-
-        self.dist_rank_patcher = patch('torch.distributed.get_rank', return_value=0)
-        self.mock_get_rank = self.dist_rank_patcher.start()
-
-        self.dist_world_size_patcher = patch('torch.distributed.get_world_size', return_value=1)
-        self.mock_get_world_size = self.dist_world_size_patcher.start()
-
-        self.init_pg_patcher = patch('torch.distributed.init_process_group', return_value=None)
-        self.mock_init_pg = self.init_pg_patcher.start()
 
         # 创建mock的optimizer
         self.mock_optimizer = MagicMock()
@@ -82,10 +77,20 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
         self.mock_key_value_table = MagicMock()
         self.mock_key_value_table.capacity.return_value = 5
         self.mock_key_value_table.dim.return_value = 10
-        self.mock_key_value_table.evict_strategy.return_value = EvictStrategy.KLru
-        self.mock_key_value_table.key_type.return_value = DynamicEmbDataType.Int64
-        self.mock_key_value_table.value_type.return_value = DynamicEmbDataType.Float32
+        self.mock_key_value_table.get_max_capacity.return_value = self.mock_key_value_table.capacity()
+        self.mock_key_value_table.get_emb_cols.return_value = self.mock_key_value_table.dim()
+        self.mock_key_value_table.evict_strategy.return_value = EvictStrategy.kLru
+        self.mock_key_value_table.get_key_type.return_value = DynamicEmbDataType.Int64
+        self.mock_key_value_table.get_value_type.return_value = DynamicEmbDataType.Float32
         self.mock_key_value_table.optstate_dim.return_value = 2
+        
+        batch_size = 5
+        self.mock_key_value_table.export_batch.return_value = (
+            torch.randint(0, 1000, (batch_size,), dtype=torch.int64),  # keys
+            torch.randn(batch_size, 10, dtype=torch.float32),          # embeddings
+            torch.randn(batch_size, 2, dtype=torch.float32),           # opt_states
+            torch.randn(batch_size, dtype=torch.float32),              # scores
+        )
         
         # Mock create_dynamicemb_table
         self.creat_table_patcher = patch(
@@ -117,15 +122,14 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
             self.model = self._create_test_model()
             
     def tearDown(self):
-        self.distributed_patcher.stop()
-        self.dist_rank_patcher.stop()
-        self.dist_world_size_patcher.stop()
-        self.init_pg_patcher.stop()
         self.creat_table_patcher.stop()
         
         # 清理测试目录
         if os.path.exists(self.test_dir):
             shutil.rmtree(self.test_dir)
+        
+        if dist.is_initialized():
+            dist.destroy_process_group()
 
     def _create_test_model(self):
         """创建简单的测试模型，包含BatchedDynamicEmbeddingTablesV2"""
@@ -158,13 +162,7 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
     def test_dynamic_emb_dump(self):
         """测试DynamicEmbDump的正确调用流程"""
         
-        with patch('dynamic_emb.distributed.dump_load.find_sharded_modules') as mock_find_sharded, \
-             patch(
-                'dynamic_emb.distributed.key_value_table.dyn_emb_capacity', 
-                side_effect=lambda table: table.capacity()
-             ), \
-             patch('dynamic_emb.distributed.key_value_table.dyn_emb_cols', side_effect=lambda table: table.dim()), \
-             patch("dynamic_emb.distributed.key_value_table.export_batch", self.mock_export_batch):
+        with patch('dynamic_emb.distributed.dump_load.find_sharded_modules') as mock_find_sharded:
             mock_find_sharded.return_value = [('embedding', 'embedding', self.model.embedding)]
 
             with patch('dynamic_emb.distributed.dump_load.get_dynamic_emb_module') as mock_get_dynamic_emb:
@@ -182,14 +180,13 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
             self.mock_create_dynamicemb_table.assert_called_once()
                        
             # 验证export_batch被正确调用
-            mock_export_batch.assert_called_once()
+            self.mock_key_value_table.export_batch.assert_called_once()
 
     
     def test_dynamic_emb_load(self):
         """测试DynamicEmbLoad的正确调用流程"""
         with patch('dynamic_emb.distributed.dump_load.find_sharded_modules') as mock_find_sharded, \
              patch('dynamic_emb.distributed.dump_load.get_dynamic_emb_module') as mock_get_dynamic_emb, \
-             patch('dynamic_emb.distributed.key_value_table.dyn_emb_cols', side_effect=lambda table: table.dim()), \
              patch('dynamic_emb.distributed.key_value_table.KeyValueTable.load', self.mock_key_value_table_load):
             mock_find_sharded.return_value = [('embedding', 'embedding', self.model.embedding)]
             mock_get_dynamic_emb.return_value = [self.model.embedding]
@@ -238,4 +235,3 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
-

@@ -19,23 +19,19 @@
 #include <type_traits>
 
 extern "C" __global__ __aicore__ void reduce_grad_op(
-    GM_ADDR srcGrads, GM_ADDR uniqueSrcIndices, GM_ADDR uniqueCnts,
-    const int len, const int dim, const int baseBlk, const int remainBlk,
-    GM_ADDR uniqueGrads)
+    GM_ADDR grad, GM_ADDR inverse, int len, int dim, int baseBlk, int remainBlk, GM_ADDR output)
 {
-    int blockId = AscendC::GetBlockIdx();
-    int blockCnt = (blockId < remainBlk) ? (baseBlk + 1) : baseBlk;
-    int blockStart = blockId * baseBlk + ((blockId < remainBlk) ? blockId : remainBlk);
+    int coreId = AscendC::GetBlockIdx();
+    int blkCnt = (coreId < remainBlk) ? (baseBlk + 1) : baseBlk;
+    int blkStart = coreId * baseBlk + ((coreId < remainBlk) ? coreId : remainBlk);
 
-    __gm__ const float* pGrads = reinterpret_cast<__gm__ const float*>(srcGrads);
-    __gm__ const int32_t* pUniqueSrcIndices = reinterpret_cast<__gm__ const int32_t*>(uniqueSrcIndices);
-    __gm__ const int64_t* pUniqueCnts = reinterpret_cast<__gm__ const int64_t*>(uniqueCnts);
-    __gm__ float* pUniqueGrads = reinterpret_cast<__gm__ float*>(uniqueGrads);
+    __gm__ const float* pGrad = reinterpret_cast<__gm__ const float*>(grad);
+    __gm__ const int64_t* pInverse = reinterpret_cast<__gm__ const int64_t*>(inverse);
+    __gm__ float* pOutput = reinterpret_cast<__gm__ float*>(output);
 
     AscendC::Simt::VF_CALL<DynamicEmbeddingReduceGradOPSimt::ReduceGradCompute>(
         AscendC::Simt::Dim3{DynamicEmbeddingReduceGradOPSimt::MAX_THREADS_PER_BLOCK, 1, 1},
-        pGrads, pUniqueSrcIndices, pUniqueCnts,
-        len, dim, blockStart, blockCnt, pUniqueGrads);
+        pGrad, pInverse, len, dim, blkStart, blkCnt, pOutput);
 
     AscendC::SyncAll();
 }

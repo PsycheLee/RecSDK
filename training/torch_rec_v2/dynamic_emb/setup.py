@@ -27,7 +27,7 @@ from pathlib import Path
 
 
 def modify_version():
-    default_version = "7.3.T50"
+    default_version = "7.3+t50"
 
     init_file = "dynamic_emb/__init__.py"
     with open(init_file, "r") as file:
