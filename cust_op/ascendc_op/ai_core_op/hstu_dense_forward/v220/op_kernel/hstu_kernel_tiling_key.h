@@ -16,7 +16,6 @@ See the License for the specific language governing permissions and
 #define HSTU_KERNEL_TILING_KEY_H
 
 #include "ascendc/host_api/tiling/template_argument.h"
-#include "hstu_common_const.h"
 
 // maskedType: { 0:mask_tril, 2:mask_none, 3:mask_custom }
 // enableBias: { 0:no_bias, 1:bias }

@@ -39,8 +39,6 @@ constexpr int NORMAL_TILING_KEY = 0;
 constexpr int JAGGED_TILING_KEY = 1;
 constexpr int PAGED_TILING_KEY = 2;
 
-constexpr int ASCENDC_TPL_2_BW = 2;
-
 template <typename T>
 __aicore__ inline T CeilDiv(T dividend, T divisor)
 {
