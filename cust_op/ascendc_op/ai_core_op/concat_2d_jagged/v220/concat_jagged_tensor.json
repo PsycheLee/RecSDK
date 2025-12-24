@@ -30,13 +30,13 @@
             {
                 "name": "offsets",
                 "param_type": "optional",
-                "type": "int32",
+                "type": "int",
                 "default_value": "0.0"
             },
             {
                 "name": "jt_num",
                 "param_type": "optional",
-                "type": "int32",
+                "type": "int",
                 "default_value": "0"
             }
         ]

@@ -108,10 +108,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
     currentWorkspace[0] = WORKSPACE_SIZE;
 
-    free(outputOffsetBegin);
-    free(sliceSize);
-    free(inputOffsetBegin);
-
     return ge::GRAPH_SUCCESS;
 }
 }
