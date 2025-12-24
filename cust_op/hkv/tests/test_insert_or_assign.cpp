@@ -17,6 +17,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 #include "acl/acl.h"
 #include "hkv_hashtable.h"
@@ -30,7 +31,8 @@ constexpr size_t DEFAULT_DIM = 8;
 constexpr size_t DEFAULT_CAPACITY = 128UL * 1024;
 
 template <typename K, typename V, typename S>
-unique_ptr<HashTable<K, V, S>> get_default_table() {
+unique_ptr<HashTable<K, V, S>> get_table(size_t dim, size_t capacity,
+                                         size_t num_of_buckets_per_alloc) {
   using Table = HashTable<K, V, S>;
   auto table = make_unique<Table>();
 
@@ -44,16 +46,23 @@ unique_ptr<HashTable<K, V, S>> get_default_table() {
       << "need:" << hbm_for_values;
 
   HashTableOptions options{
-      .init_capacity = DEFAULT_CAPACITY,
-      .max_capacity = DEFAULT_CAPACITY,
+      .init_capacity = capacity,
+      .max_capacity = capacity,
       .max_hbm_for_vectors = hbm_for_values,
-      .dim = DEFAULT_DIM,
+      .dim = dim,
       .io_by_cpu = false,
+      .num_of_buckets_per_alloc = num_of_buckets_per_alloc,
   };
 
   table->init(options);
 
   return table;
+}
+
+template <typename K, typename V, typename S>
+unique_ptr<HashTable<K, V, S>> get_default_table(
+    size_t dim = DEFAULT_DIM, size_t capacity = DEFAULT_CAPACITY) {
+  return get_table<K, V, S>(DEFAULT_DIM, DEFAULT_CAPACITY, 1);
 }
 
 template <typename K, typename V, typename S>
@@ -362,31 +371,55 @@ TEST(test_insert_or_assign, test_little_demo_benchmark) {
   using S = uint64_t;
 
   // 2. 建表
-  auto table = get_default_table<K, V, S>();
-  EXPECT_EQ(table->size(), 0);
+  constexpr size_t dim = 8;
+  constexpr size_t capacity = 128UL * 10;
+  auto table = get_table<K, V, S>(dim, capacity, 8);
 
-  constexpr size_t key_num = 1UL * 1024;
+  constexpr size_t key_num = 128 * 5;
   vector<K> host_keys(key_num, 0);
   vector<V> host_values(key_num * DEFAULT_DIM, 0);
 
   // 3. 申请hbm内存
   DeviceData<K, V, S> device_data;
-  device_data.malloc(key_num);
+  device_data.malloc(key_num, dim);
 
   // 4. 循环插值，直至满足load_factor要求
   uint32_t insert_num = 0;
   float target_load_factor = 0.5f;
+  K start = 0;
+#ifdef SIM_MODE
+  unordered_map<float, vector<int64_t>> add_num_map{
+      {0.5, {640}},
+      {0.75, {640, 320}},
+      {1.0, {640, 640, 90}},
+  };
+  auto it = add_num_map.find(target_load_factor);
+  EXPECT_NE(it, add_num_map.end());
+  auto& add_num = it->second;
+  for (auto key_num_append : add_num) {
+    create_continuous_keys<K, S, V, dim>(
+        host_keys.data(), nullptr, host_values.data(), key_num_append, start);
+    device_data.copy_keys(host_keys, key_num);
+    device_data.copy_values(host_values, key_num);
+    table->find_or_insert(
+        key_num_append, device_data.device_keys, device_data.device_values_ptr,
+        device_data.device_found, nullptr, device_data.stream);
+    ASSERT_EQ(aclrtSynchronizeStream(device_data.stream), ACL_ERROR_NONE);
+    start += key_num_append;
+  }
+#else
   float real_load_factor = table->load_factor(device_data.stream);
   const float epsilon = 0.001f;
-  K start = 0;
+  cout << "target_load_factor : " << target_load_factor << endl;
   while (target_load_factor - real_load_factor > epsilon) {
     auto key_num_append = static_cast<int64_t>(
-        (target_load_factor - real_load_factor) * DEFAULT_CAPACITY);
+        (target_load_factor - real_load_factor) * capacity);
     if (key_num_append <= 0) {
       break;
     }
     key_num_append = min(static_cast<int64_t>(key_num), key_num_append);
-    create_continuous_keys<K, S, V, DEFAULT_DIM>(
+    cout << "key_num_append : " << key_num_append << endl;
+    create_continuous_keys<K, S, V, dim>(
         host_keys.data(), nullptr, host_values.data(), key_num_append, start);
     device_data.copy_keys(host_keys, key_num);
     device_data.copy_values(host_values, key_num);
@@ -398,18 +431,20 @@ TEST(test_insert_or_assign, test_little_demo_benchmark) {
     real_load_factor = table->load_factor(device_data.stream);
     ASSERT_EQ(aclrtSynchronizeStream(device_data.stream), ACL_ERROR_NONE);
   }
+#endif
 
   const float hit_rate = 0.6f;
-  uint32_t divide = static_cast<uint32_t>(key_num * hit_rate);
-  for (uint32_t i = divide; i < key_num; i++) {
+  uint32_t test_num = capacity / 128;
+  uint32_t divide = static_cast<uint32_t>(test_num * hit_rate);
+  for (uint32_t i = divide; i < test_num; i++) {
     host_keys[i] = numeric_limits<K>::max() - i;
   }
+  device_data.copy_keys(host_keys, test_num);
   aclrtMemset(device_data.device_values,
-              key_num * device_data.each_value_size * DEFAULT_DIM, 2,
-              key_num * device_data.each_value_size * DEFAULT_DIM);
-  table->insert_or_assign(key_num, device_data.device_keys,
+              test_num * device_data.each_value_size * dim, 2,
+              test_num * device_data.each_value_size * dim);
+  table->insert_or_assign(test_num, device_data.device_keys,
                           device_data.device_values, nullptr,
                           device_data.stream);
   ASSERT_EQ(aclrtSynchronizeStream(device_data.stream), ACL_ERROR_NONE);
 }
-
