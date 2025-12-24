@@ -164,5 +164,3 @@ class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
         self.emb_module._update_score()
         new_scores = self.emb_module.get_score()
         self.assertEqual(new_scores["table1"], mock_timestamp + 1)
-
-
