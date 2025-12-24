@@ -115,7 +115,7 @@ def test_get_new_length_and_offsets_npu(
     for i in range(num_tables):
         d_unique_offsets_np.append(d_unique_offsets_np[-1] + unique_per_table)
     
-    d_unique_offsets = torch.tensor(d_unique_offsets_np, dtype=torch.uint64, device=device)
+    d_unique_offsets = torch.tensor(d_unique_offsets_np, dtype=torch.int64, device=device)
     d_table_offsets_in_feature = torch.tensor(d_table_offsets_in_feature_np, dtype=torch.int64, device=device)
     
     new_lengths_size = num_feature_total * local_batch_size
@@ -155,7 +155,7 @@ def test_get_new_length_and_offsets_npu(
         print(f"  Params: num_tables={num_tables}, local_batch_size={local_batch_size}, "
               f"features_per_table={features_per_table}, unique_per_table={unique_per_table}, dtype={dtype}")
         print(f"  Inputs:")
-        print(f"    d_unique_offsets (uint64): {d_unique_offsets.cpu().numpy()}")
+        print(f"    d_unique_offsets (int64): {d_unique_offsets.cpu().numpy()}")
         print(f"    d_table_offsets_in_feature (int64): {d_table_offsets_in_feature.cpu().numpy()}")
         print(f"  Expected new_offsets: {expected_new_offsets_cpu.numpy()}")
         print(f"  Actual new_offsets:   {actual_new_offsets.numpy()}")
