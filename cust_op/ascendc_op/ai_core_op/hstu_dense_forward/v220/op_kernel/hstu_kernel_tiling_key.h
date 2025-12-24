@@ -16,7 +16,7 @@ See the License for the specific language governing permissions and
 #define HSTU_KERNEL_TILING_KEY_H
 
 #include "ascendc/host_api/tiling/template_argument.h"
-
+#include "hstu_common_const.h"
 
 // maskedType: { 0:mask_tril, 2:mask_none, 3:mask_custom }
 // enableBias: { 0:no_bias, 1:bias }
@@ -24,10 +24,10 @@ See the License for the specific language governing permissions and
 // typeTilingKey: { 0:normal, 1:jagged, 2:paged }
 // deterministic: {0:False, 1:true}
 ASCENDC_TPL_ARGS_DECL(HstuDenseForward, // 算子OpType
-ASCENDC_TPL_UINT_DECL(maskedType, ASCENDC_TPL_8_BW, ASCENDC_TPL_UI_RANGE, 1, 0, 3),
+ASCENDC_TPL_UINT_DECL(maskedType, ASCENDC_TPL_2_BW, ASCENDC_TPL_UI_RANGE, 1, 0, 3),
 ASCENDC_TPL_BOOL_DECL(enableBias, 0, 1),
 ASCENDC_TPL_BOOL_DECL(isQkUseUb, 0, 1),
-ASCENDC_TPL_UINT_DECL(typeTilingKey, ASCENDC_TPL_8_BW, ASCENDC_TPL_UI_RANGE, 1, 0, 3),
+ASCENDC_TPL_UINT_DECL(typeTilingKey, ASCENDC_TPL_2_BW, ASCENDC_TPL_UI_RANGE, 1, 0, 2),
 ASCENDC_TPL_BOOL_DECL(deterministic, 0, 1),
 );
 

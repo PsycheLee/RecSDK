@@ -183,6 +183,7 @@ bool TilingPolicy::TilingAttribute(gert::TilingContext* context, optiling::HstuD
     tiling.set_maxSeqLenq(*maxSeqLen);
     tiling.set_maxSeqLenk(*maxSeqLenk);
     tiling.set_targetGroupSize(*targetGroupSize);
+    tiling.set_deterministic(*deterministic);
     return true;
 }
 
