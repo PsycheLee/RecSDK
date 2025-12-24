@@ -110,7 +110,6 @@ PYBIND11_MODULE(embcache_pybind, m)
     AddEmbCacheManager(m);
 
     py::class_<AsyncTask<SwapInfo>>(m, "AsyncSwapInfo").def("get", &AsyncTask<SwapInfo>::get);
-    py::class_<AsyncTask<void>>(m, "AsyncRecordBatchKeys").def("get", &AsyncTask<void>::get);
     py::class_<AsyncTask<SwapinTensor>>(m, "AsyncSwapinTensor").def("get", &AsyncTask<SwapinTensor>::get);
     py::class_<AsyncTask<void>>(m, "AsyncUpdate").def("get", &AsyncTask<void>::get);
     m.def("restore", &Restore, py::arg("unique_indices"), py::arg("unique_inverse"), py::arg("unique_offset"),

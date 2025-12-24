@@ -103,7 +103,7 @@ class EmbCacheTrainPipelineContext(TrainPipelineContext):
     swap_info_future: Dict[str, embcache_pybind.AsyncSwapInfo] = field(
         default_factory=dict
     )
-    record_batch_keys_future: Dict[str, embcache_pybind.AsyncRecordBatchKeys] = field(
+    record_batch_keys_future: Dict[str, Any] = field(
         default_factory=dict
     )
     swap_info: Dict[str, embcache_pybind.SwapInfo] = field(default_factory=dict)
