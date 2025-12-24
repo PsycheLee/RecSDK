@@ -7,7 +7,6 @@ try:
 except:
     import torch
     import grouped_gemm
-    ENABLE_NPU=False
 
 import torch.nn.functional as F
 import torch.nn as nn
@@ -712,7 +711,7 @@ class RankMixerBlock(BaseModel):
 @ModelRegistry.register(req_subs={"RankMixingInput", "RankMixerBlock"})
 class RankMixer(BaseModel):
     """
-    某节跳动的RankMixer模型，根据论文复现。
+    根据论文复现RankMixer模型。
     """
     def __init__(self, model_cfg: Dict, common_hp: Dict, model_cls_dict: Dict) -> None:
         super().__init__(model_cfg=model_cfg, common_hp=common_hp, model_cls_dict=model_cls_dict)

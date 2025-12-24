@@ -4,11 +4,11 @@ https://www.arxiv.org/pdf/2507.15551
 # 运行实例
 跑NPU：
 ```shell
-bash amazon_run.sh npu
+bash run.sh npu
 ```
 跑GPU:
 ```shell
-bash amazon_run.sh gpu
+bash run.sh gpu
 ```
 默认采集profiling，如果需要采集，需要配置环境变量：
 ```shell

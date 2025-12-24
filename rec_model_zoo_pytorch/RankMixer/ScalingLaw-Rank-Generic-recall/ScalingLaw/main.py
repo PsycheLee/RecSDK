@@ -690,13 +690,14 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
                 prof.step()
             eval_dict_all = {}
         eval_iter += 1
-    #新增打印
+    #latency计算
     print("收集端到端时间")
     user_max_batch_size = train_conf["eval_batch_size"]
     report = {'Batch_size': user_max_batch_size,
                   'model_name': 'RankMixer'}
 
-    time_arr = time_arr[-10:]
+    time_arr = time_arr[-20:]
+    time_arr.sort()
     tail_latency = round(time_arr[int(len(time_arr) * 0.99)] * 1000, 6)
     p90_latency = round(time_arr[int(len(time_arr) * 0.90)] * 1000, 6)
     avg_latency = round(sum(time_arr) / len(time_arr) * 1000, 6)
@@ -1075,7 +1076,6 @@ def train_fn(config, data_dir, save_dir, feature_map_dir_or_path, period) -> Non
     init_torch_config(local_rank, train_conf)
 
     # 1.2 这一部分根据业务数据格式，需要用特定的方式编辑feat_conf和model_conf
-
     feature_conf, model_conf, feature_map = refine_feat_and_model_conf(dataset=dataset_name,
                                                                        feature_conf=feature_conf,
                                                                        model_conf=model_conf,
