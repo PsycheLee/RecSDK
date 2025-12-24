@@ -135,6 +135,9 @@ public:
     AsyncTask<SwapInfo> ComputeSwapInfoAsync(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
                                              const std::vector<int32_t>& tableIndices);
 
+    AsyncTask<void> RecordBatchKeysAsync(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
+                                             const std::vector<int32_t>& tableIndices);
+
     AsyncTask<SwapinTensor> EmbeddingLookupAsync(const SwapInfo& swapInfo, const std::vector<int32_t>& tableIndices);
 
     AsyncTask<void> EmbeddingUpdateAsync(const SwapInfo& swapInfo, const at::Tensor& swapoutEmbs,
@@ -145,9 +148,6 @@ public:
 
     void RecordTimestamp(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
                          const at::Tensor& timestamps, const std::vector<int32_t>& tableIndices);
-
-    void RecordBatchKeys(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
-                         const std::vector<int32_t>& tableIndices);
 
     void StatisticsKeyCount(const at::Tensor& batchKeys, const torch::Tensor& offset, const at::Tensor& batchKeyCounts,
                             int64_t tableIndex);
@@ -210,6 +210,8 @@ private:
                                       int32_t tableIndex, const std::string& filePrefix,
                                       const std::vector<int64_t>& saveKeys,
                                       bool incremental);
+    void RecordBatchKeys(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
+                         const std::vector<int32_t>& tableIndices);
     std::vector<int64_t> GetNewOffsetPerKey(const std::vector<int64_t>& offsetPerKey,
                                             const std::vector<int32_t> curTableIndices) const;
     static int32_t GetOneTimeLoadCount(int32_t embDim);
@@ -234,7 +236,6 @@ private:
         std::vector<int64_t>* saveKeys = nullptr;
     };
 
-    // 👇 私有成员函数：合法访问所有成员
     void WriteEmbeddingEntry(int64_t key, const float* value, const EmbeddingTableWriteContext& ctx);
 
 private:

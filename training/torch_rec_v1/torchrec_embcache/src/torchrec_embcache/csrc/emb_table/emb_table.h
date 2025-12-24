@@ -43,7 +43,7 @@ public:
     virtual void InsertOrAssign(const std::vector<int64_t>& keys, float* inEmbs, std::vector<float*> inOptims) = 0;
     virtual void RemoveEmbedding(const std::vector<int64_t>& keys) = 0;
     virtual void ForEachKey(const std::function<void(const int64_t, const float*)>& callback) = 0;
-    virtual void ForEachIncrementalKeys(const std::function<void(const int64_t, const float*)>& callback,
+    virtual void ForEachIncrementalKey(const std::function<void(const int64_t, const float*)>& callback,
                             const std::unordered_set<int64_t>* incrementalKeys = nullptr) = 0;
 
 protected:
@@ -183,7 +183,7 @@ public:
         }
     }
 
-    void ForEachIncrementalKeys(
+    void ForEachIncrementalKey(
         const std::function<void(const int64_t, const float*)>& callback,
         const std::unordered_set<int64_t>* incrementalKeys = nullptr) override
     {
@@ -393,7 +393,7 @@ public:
         }
     }
 
-    void ForEachIncrementalKeys(
+    void ForEachIncrementalKey(
         const std::function<void(const int64_t, const float*)>& callback,
         const std::unordered_set<int64_t>* incrementalKeys = nullptr) override
     {

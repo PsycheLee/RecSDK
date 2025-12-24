@@ -21,6 +21,8 @@ SAVE_PATH_MAX_LEN = 1024
 TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"
 _MAX_RECURSIVE_TIMES = 500
 _MAX_LOOP_TIMES = 500
+_OPEN_FILE_MODE = 0o640
+_OPEN_FILE_FLAGS = os.O_CREAT | os.O_WRONLY | os.O_TRUNC
 
 
 class Saver:
@@ -79,7 +81,8 @@ class Saver:
         self._check_emb_cache_instance_len()
         safe_makedirs(path)
         if self.rank == 0:
-            with open(os.path.join(path, "meta.ini"), "w") as f:
+            meta_path = os.path.join(path, "meta.ini")
+            with os.fdopen(os.open(meta_path, _OPEN_FILE_FLAGS, _OPEN_FILE_MODE), "w") as f:
                 f.write(f"incremental={incremental}\n")
         logging.info("In save scene, path:%s, cache_module info:%s", path, self.cache_module)
         for mod in self.cache_module:

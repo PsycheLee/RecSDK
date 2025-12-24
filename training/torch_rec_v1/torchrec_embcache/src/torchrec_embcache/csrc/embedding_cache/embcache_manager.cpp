@@ -272,6 +272,15 @@ AsyncTask<SwapInfo> EmbcacheManager::ComputeSwapInfoAsync(const at::Tensor& batc
     });
 }
 
+AsyncTask<void> EmbcacheManager::RecordBatchKeysAsync(const at::Tensor& batchKeys,
+                                                      const std::vector<int64_t>& offsetPerKey,
+                                                      const std::vector<int32_t>& tableIndices)
+{
+    return AsyncTask<void>([this, batchKeys, offsetPerKey, tableIndices]() {
+        RecordBatchKeys(batchKeys, offsetPerKey, tableIndices);
+    });
+}
+
 SwapinTensor EmbcacheManager::EmbeddingLookup(const std::vector<std::vector<int64_t>>& swapinKeys,
                                               const std::vector<int32_t>& tableIndices)
 {
@@ -467,14 +476,9 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         std::vector<int64_t> saveKeys;
         LOG_INFO("Start save table:{}.", tableName);
         auto embDim = embConfigs_[i].embDim;
-        std::unordered_set<int64_t>* incrementalKeys = nullptr;
-        if (embConfigs_[i].isIncremental) {
-            if (incremental) {
-                incrementalKeys = &incrementalKeySets_[i];  // 取地址，不拷贝
-            } else {
-                // clear incremental keys if not incremental save
-                incrementalKeySets_[i].clear();
-            }
+        std::unordered_set<int64_t>* incrementalKeys = &incrementalKeySets_[i]
+        if (embConfigs_[i].isIncremental && !incremental) {
+            incrementalKeySets_[i].clear();
         }
 
         EmbeddingTableWriteContext ctx;
@@ -497,7 +501,7 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         ctx.saveKeys = embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled() ? &saveKeys : nullptr;
 
         if (incremental) {
-            embeddingTables_[i]->ForEachIncrementalKeys([&](const int64_t key, const float* value) {
+            embeddingTables_[i]->ForEachIncrementalKey([&](const int64_t key, const float* value) {
                     ++count;
                     WriteEmbeddingEntry(key, value, ctx);
                 },
