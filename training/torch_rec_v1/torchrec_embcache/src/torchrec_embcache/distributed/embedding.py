@@ -465,6 +465,10 @@ class EmbCacheShardedEmbeddingCollection(ShardedEmbeddingCollection):
     @property
     def embcache_mgr(self):
         return self._embcache_mgr
+    
+    @property
+    def config_list(self):
+        return self._embedding_bag_configs
 
     def _set_cache_mgr_for_ids_mapper(self):
         for ids_mapper in self.table2hashmap.values():

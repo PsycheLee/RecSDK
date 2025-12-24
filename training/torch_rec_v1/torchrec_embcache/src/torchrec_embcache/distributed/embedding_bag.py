@@ -506,6 +506,10 @@ class EmbCacheShardedEmbeddingBagCollection(ShardedEmbeddingBagCollection):
     def embcache_mgr(self):
         return self._embcache_mgr
     
+    @property
+    def config_list(self):
+        return self._embedding_bag_configs
+    
     def _init_mean_pooling_callback(
         self,
         input_feature_names: List[str],
