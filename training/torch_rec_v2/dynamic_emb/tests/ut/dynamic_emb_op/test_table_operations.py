@@ -266,24 +266,24 @@ def test_insert_or_assign_ignore_evict_strategy(dynamic_table):
     torch.npu.set_device(0)
     n = 10
     dim = 128
-    
+
     keys = torch.randint(0, 1000, (n,), dtype=torch.int64, device='npu:0')
     values = torch.randn(n, dim, dtype=torch.float32, device='npu:0')
     scores = torch.randint(1, 100, (n,), dtype=torch.int64, device='npu:0')
-    
+
     # 插入时忽略淘汰策略
     dynamic_table.load(
         n, keys, values, scores, True, True
     )
-    
+
     # 验证插入成功
     values_out = torch.zeros(n, dtype=torch.int64, device='npu:0')
     founds = torch.zeros(n, dtype=torch.bool, device='npu:0')
     demb.find_pointers(
         dynamic_table, n, keys, values_out, founds, None
     )
-    
-    assert founds.sum().item() > 0, "忽略淘汰策略后能找到键"
+
+    assert founds.sum().item() > 0, "使用自定义淘汰策略后能找到键"
 
 
 def test_export_batch(dynamic_table):
@@ -291,21 +291,21 @@ def test_export_batch(dynamic_table):
     torch.npu.set_device(0)
     n = 10
     dim = 128
-    
+
     keys = torch.randint(0, 1000, (n,), dtype=torch.int64, device='npu:0')
     values = torch.randn(n, dim, dtype=torch.float32, device='npu:0')
-    
-    # 插入时忽略淘汰策略
+
+    # 加载数据
     dynamic_table.load(
         n, keys, values, None, True, False
     )
-    
-    # 验证插入成功
+
+    # 导出数据
     keys_out = torch.empty(n, dtype=torch.int64, device='npu:0')
     values_out = torch.empty(n, dtype=torch.int64, device='npu:0')
     d_counter = torch.empty(n, dtype=torch.uint64, device='npu:0')
     dynamic_table.export_batch(
         n, 0, d_counter, keys_out, values_out, None
     )
-   
+
     assert keys_out.numel() == keys, "导出数据量符合预期"
