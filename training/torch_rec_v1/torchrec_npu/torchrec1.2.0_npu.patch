@@ -678,7 +678,7 @@ index 2b09f525..2db5d65f 100644
  from torchrec.optim.rowwise_adagrad import RowWiseAdagrad  # noqa
  from torchrec.optim.warmup import WarmupOptimizer, WarmupPolicy, WarmupStage  # noqa
 diff --git a/torchrec/optim/apply_optimizer_in_backward.py b/torchrec/optim/apply_optimizer_in_backward.py
-index 99ba72df..d2f30b36 100644
+index 99ba72df..709c3997 100644
 --- a/torchrec/optim/apply_optimizer_in_backward.py
 +++ b/torchrec/optim/apply_optimizer_in_backward.py
 @@ -12,6 +12,18 @@ from warnings import warn
@@ -700,7 +700,7 @@ index 99ba72df..d2f30b36 100644
  
  def apply_optimizer_in_backward(
      optimizer_class: Type[torch.optim.Optimizer],
-@@ -52,6 +64,13 @@ def apply_optimizer_in_backward(
+@@ -52,6 +64,12 @@ def apply_optimizer_in_backward(
          "This API is deprecated. Please use Pytorch Distributed's _apply_optimizer_in_backward API instead.",
          DeprecationWarning,
      )
@@ -710,12 +710,11 @@ index 99ba72df..d2f30b36 100644
 +                        torchrec.optim.optimizers.AccumulateAdagrad, torchrec.optim.optimizers.AccumulateSGD, \
 +                        torchrec.optim.optimizers.AccumulateAdam],\
 +                        but got {optimizer_class}")
-+    check(optimizer_kwargs is not None and isinstance(optimizer_kwargs, Dict), "optimizer_kwargs should be Dict")
      _apply_optimizer_in_backward(
          optimizer_class=optimizer_class,
          params=params,
 diff --git a/torchrec/optim/keyed.py b/torchrec/optim/keyed.py
-index 2f6b75d5..ec6b2ff1 100644
+index 2f6b75d5..e7aa8b59 100644
 --- a/torchrec/optim/keyed.py
 +++ b/torchrec/optim/keyed.py
 @@ -28,6 +28,7 @@ import torch
@@ -726,35 +725,8 @@ index 2f6b75d5..ec6b2ff1 100644
  
  OptimizerFactory = Callable[[List[Union[torch.Tensor, ShardedTensor]]], optim.Optimizer]
  
-@@ -317,6 +318,13 @@ class CombinedOptimizer(KeyedOptimizer):
-     def __init__(
-         self, optims: List[Union[KeyedOptimizer, Tuple[str, KeyedOptimizer]]]
-     ) -> None:
-+        check(isinstance(optims, List), "optims should be List")
-+        check(len(optims) <= MAX_MODULE_LOOP_TIMES, "optims should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
-+        for key_value in optims:
-+            check_optim = isinstance(key_value, KeyedOptimizer)
-+            check_optim_tuple = isinstance(key_value, Tuple) and len(key_value) == 2 and isinstance(key_value[1], KeyedOptimizer)
-+            check(check_optim or check_optim_tuple, "optims should be list of KeyedOptimizer")
-+
-         self.defaults: Dict[str, Any] = {}
-         # Append empty optimizer key if not passed.
-         self._optims: List[Tuple[str, KeyedOptimizer]] = []
-@@ -432,7 +440,12 @@ class KeyedOptimizerWrapper(KeyedOptimizer):
-         params: Mapping[str, Union[torch.Tensor, ShardedTensor]],
-         optim_factory: OptimizerFactory,
-     ) -> None:
-+        check(params is not None, "params should not be None")
-+        check(optim_factory is not None and callable(optim_factory), "optim_factory should be callable")
-+
-         self._optimizer: optim.Optimizer = optim_factory(list(params.values()))
-+        check(self._optimizer is not None and isinstance(self._optimizer, optim.Optimizer), "optim_factory should return Optimizer")
-+
-         super().__init__(params, self._optimizer.state, self._optimizer.param_groups)
- 
-     def zero_grad(self, set_to_none: bool = False) -> None:
 diff --git a/torchrec/optim/optimizers.py b/torchrec/optim/optimizers.py
-index 10ffcdb2..a2db69b3 100644
+index 10ffcdb2..d24ca89f 100644
 --- a/torchrec/optim/optimizers.py
 +++ b/torchrec/optim/optimizers.py
 @@ -15,6 +15,7 @@ import torch
@@ -765,16 +737,7 @@ index 10ffcdb2..a2db69b3 100644
  
  
  def in_backward_optimizer_filter(
-@@ -30,6 +31,8 @@ def in_backward_optimizer_filter(
-     include(bool): If true, only yields params with in_backward_optimizer. If false, returns the outside set
-         Defaults to include params that are not in_backward (False)
-     """
-+    check(named_parameters is not None and isinstance(named_parameters, Iterator), "named_parameters should be Iterator")
-+
-     for fqn, param in named_parameters:
-         if hasattr(param, "_in_backward_optimizers") == include:
-             yield fqn, param
-@@ -180,3 +183,33 @@ class Adagrad(Optimizer):
+@@ -180,3 +181,33 @@ class Adagrad(Optimizer):
      # pyre-ignore
      def step(self, closure=None) -> torch.Tensor:
          raise NotImplementedError
@@ -809,7 +772,7 @@ index 10ffcdb2..a2db69b3 100644
 +        AccumulateOptimizer.__init__(self, use_accumulate=use_accumulate, accumulate_step=accumulate_step)
 +        Adam.__init__(self, params, **kwargs)
 diff --git a/torchrec/sparse/jagged_tensor.py b/torchrec/sparse/jagged_tensor.py
-index 2bbe0914..428f4fda 100644
+index 2bbe0914..7dbdb8e1 100644
 --- a/torchrec/sparse/jagged_tensor.py
 +++ b/torchrec/sparse/jagged_tensor.py
 @@ -28,6 +28,7 @@ from torchrec.pt2.checks import (
@@ -829,36 +792,8 @@ index 2bbe0914..428f4fda 100644
  
  def _pin_and_move(tensor: torch.Tensor, device: torch.device) -> torch.Tensor:
      """
-@@ -594,6 +597,13 @@ class JaggedTensor(Pipelineable, metaclass=JaggedTensorMeta):
-         lengths: Optional[torch.Tensor] = None,
-         offsets: Optional[torch.Tensor] = None,
-     ) -> None:
-+        check(isinstance(values, torch.Tensor), "values should be torch.Tensor")
-+        check(isinstance(lengths, torch.Tensor), "lengths should be torch.Tensor")
-+
-+        if offsets is not None:
-+            check(isinstance(offsets, torch.Tensor), "offsets should be torch.Tensor")
-+            check(offsets[0] == 0, "offsets[0] should be 0")
-+            check((offsets[1:] == lengths.cumsum(0)).all(), "offsets[1:] should be equal with lengths.cumsum()")
- 
-         self._values: torch.Tensor = values
-         self._weights: Optional[torch.Tensor] = weights
-@@ -2008,6 +2018,13 @@ class KeyedJaggedTensor(Pipelineable, metaclass=JaggedTensorMeta):
-         Returns:
-             KeyedJaggedTensor: constructed KeyedJaggedTensor.
-         """
-+        check(jt_dict is not None and Dict, "jt_dict should be Dict")
-+        check(len(jt_dict) != 0, "jt_dict should not be empty")
-+        check(len(jt_dict) <= MAX_MODULE_LOOP_TIMES,
-+              "jt_dict should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
-+        for k in jt_dict:
-+            check(isinstance(jt_dict[k], JaggedTensor), "value in jt_dict should be JaggedTensor")
-+
-         kjt_keys = list(jt_dict.keys())
-         kjt_vals_list: List[torch.Tensor] = []
-         kjt_lens_list: List[torch.Tensor] = []
 diff --git a/torchrec/tensor_types.py b/torchrec/tensor_types.py
-index 6b88703d..5fa44cfb 100644
+index 6b88703d..2cee1ca2 100644
 --- a/torchrec/tensor_types.py
 +++ b/torchrec/tensor_types.py
 @@ -17,6 +17,9 @@ import torch
@@ -871,15 +806,6 @@ index 6b88703d..5fa44cfb 100644
  def down_size(N: int, size: torch.Size) -> Tuple[int, int]:
      assert size[-1] % N == 0, f"{size} last dim not divisible by {N}"
      return (*size[:-1], size[-1] // N)
-@@ -175,3 +178,8 @@ class UInt2Tensor(UIntXTensor):
- 
-     def __init__(self, elem: torch.Tensor) -> None:
-         super().__init__(UInt2Tensor.N, elem)
-+
-+
-+def check(discriminant, error_msg):
-+    if not discriminant:
-+        raise ValueError(error_msg)
 diff --git a/version.txt b/version.txt
 index 26aaba0e..d370c8ed 100644
 --- a/version.txt
