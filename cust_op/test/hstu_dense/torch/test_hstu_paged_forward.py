@@ -476,7 +476,6 @@ def paged_hstu_attn_kernel(
             kv_raw_metadata[2], dtype=torch.int32, device=device
         ),
         alpha=1.0 / (head_dim ** 0.5),
-        deterministic=False,
     )
     torch.npu.synchronize()
     attn_out_golden = attn_out_golden.view(-1, num_heads_q, head_dim)
@@ -537,7 +536,7 @@ def test_paged_hstu(
         head_dim,
         page_size,
         is_prev_hist,
-        deterministic=False
+        deterministic
 ):
     paged_hstu_attn_kernel(
         batch_size,
@@ -583,7 +582,7 @@ def test_paged_hstu_gqa(
         page_size,
         is_prev_hist,
         mask_type,
-        deterministic=False
+        deterministic
 ):
     paged_hstu_attn_kernel(
         batch_size,

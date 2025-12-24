@@ -69,7 +69,7 @@ at::Tensor hstu_paged_forward_impl_npu(
     TORCH_CHECK(!numTarget.defined() || targetGroupSize > 0,
                 "targetGroupSize must be greater than 0 when numTarget is defined");
 
-    auto attnOutput = deterministic ? at::zeros_like(denseQ) : at::empty_like(denseQ);
+    auto attnOutput = deterministic ? at::empty_like(denseQ) : at::zeros_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
     double realAlpha = alpha.value_or(1.0);
 
@@ -131,6 +131,10 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
+
+
+
+
 {
     m.impl("hstu_paged", TORCH_FN(hstu_paged_forward_impl_npu));
 }
