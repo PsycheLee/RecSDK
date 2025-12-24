@@ -19,11 +19,25 @@
 
 import abc
 from typing import Generic, Optional, Tuple, TypeVar
+import numpy as np
 import torch
 
 
 TableOptionType = TypeVar("TableOptionType")
 OptimizerInterface = TypeVar("OptimizerInterface")
+
+torch_dtype_to_np_dtype = {
+    torch.uint64: np.uint64,
+    torch.int64: np.int64,
+    torch.float32: np.float32,
+}
+
+KEY_TYPE = torch.int64
+EMBEDDING_TYPE = torch.float32
+SCORE_TYPE = torch.int64
+OPT_STATE_TYPE = torch.float32
+
+DEFAULT_LOAD_BATCH_SIZE = 65536
 
 # make it standalone to avoid recursive references.
 class Storage(abc.ABC, Generic[TableOptionType, OptimizerInterface]):

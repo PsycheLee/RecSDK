@@ -35,27 +35,22 @@ from dynamic_emb.distributed.dynamicemb_config import (
     torch_to_dyn_emb,
 )
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import BaseDynamicEmbeddingOptimizerV2
-from dynamic_emb.distributed.types import Cache, Storage
+from dynamic_emb.distributed.types import (
+    Cache, 
+    Storage,
+    KEY_TYPE,
+    EMBEDDING_TYPE,
+    SCORE_TYPE,
+    OPT_STATE_TYPE,
+    DEFAULT_LOAD_BATCH_SIZE,
+    torch_dtype_to_np_dtype,
+)
 from dynamic_emb_extensions import (
     DynamicEmbTable,
     EvictStrategy,
     find_pointers,
     load_from_pointer,
 )
-
-
-torch_dtype_to_np_dtype = {
-    torch.uint64: np.uint64,
-    torch.int64: np.int64,
-    torch.float32: np.float32,
-}
-
-KEY_TYPE = torch.int64
-EMBEDDING_TYPE = torch.float32
-SCORE_TYPE = torch.int64
-OPT_STATE_TYPE = torch.float32
-
-DEFAULT_LOAD_BATCH_SIZE = 65536
 
 
 @dataclass
