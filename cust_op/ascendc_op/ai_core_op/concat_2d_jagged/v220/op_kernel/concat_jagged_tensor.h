@@ -16,7 +16,6 @@ See the License for the specific language governing permissions and
 #ifndef CONCAT_JAGGED_TENSOR_H
 #define CONCAT_JAGGED_TENSOR_H
 #include "kernel_operator.h"
-constexpr int32_t BUFFER_NUM = 2;
 
 using namespace AscendC;
 
