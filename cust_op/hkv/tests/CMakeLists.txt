@@ -10,6 +10,9 @@ set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g -ggdb -Wl,-rpath=${GTEST_HOME}/lib:${CMAKE_CUR
 
 # 所有用例都依赖gtest
 link_libraries(gtest_module)
+if ("${RUN_MODE}" STREQUAL "sim")
+  add_definitions(-DSIM_MODE=1)
+endif()
 
 file(GLOB TEST_SRC_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 list(REMOVE_ITEM TEST_SRC_FILES ${CMAKE_CURRENT_SOURCE_DIR}/test_aclnn_helper.cpp)
