@@ -29,7 +29,7 @@ from torch import nn
 import torch.distributed as dist
 from torchrec.distributed.model_parallel import get_unwrapped_module
 
-from rec_sdk_common.validator.safe_checker import str_safe_check
+from rec_sdk_common.validator.safe_checker import dir_safe_check
 from rec_sdk_common.validator.validator import DirectoryValidator
 from dynamic_emb.distributed.batched_dynamicemb_table import BatchedDynamicEmbeddingTablesV2
 from dynamic_emb.distributed.embedding import ShardedDynamicEmbeddingCollection
@@ -138,13 +138,16 @@ def DynamicEmbDump(
     None
 
     """
-    str_safe_check("path", path)
 
     if torch_npu.npu.is_available():
         torch_npu.npu.synchronize()
 
-    DirectoryValidator("dump_path", path).should_not_contains_sensitive_words() \
-                                         .check()
+    DirectoryValidator("dump_path", path) \
+        .check_is_not_none() \
+        .check_not_soft_link() \
+        .should_not_contains_sensitive_words() \
+        .check_string_length() \
+        .check()
 
     if not os.path.exists(path):
         try:
@@ -152,9 +155,6 @@ def DynamicEmbDump(
         except OSError as e:
             raise OSError("can't build path:", path) from e
     else:
-        DirectoryValidator("dump_path", path) \
-                 .check_not_soft_link() \
-                 .check()
         if os.listdir(path):
             if not allow_overwrite:
                 raise RuntimeError(
@@ -177,8 +177,13 @@ def DynamicEmbDump(
         return
 
     for collection_path, _, _ in collections_list:
-        str_safe_check("collection_path", collection_path)
         full_collection_path = os.path.join(path, collection_path)
+        DirectoryValidator("full_collection_path", full_collection_path) \
+            .check_is_not_none() \
+            .check_not_soft_link() \
+            .should_not_contains_sensitive_words() \
+            .check_string_length() \
+            .check()
         if not os.path.exists(full_collection_path):
             os.makedirs(full_collection_path, exist_ok=True)
     dist.barrier(group=pg, device_ids=[torch_npu.npu.current_device()])
@@ -238,18 +243,11 @@ def DynamicEmbLoad(
     -------
     None
     """
-    str_safe_check("path", path)
 
     if torch_npu.npu.is_available():
         torch_npu.npu.synchronize()
 
-    if not os.path.exists(path):
-        raise FileNotFoundError(f"Path does not exist: {path}")
-    
-    DirectoryValidator("load_path", path) \
-        .should_not_contains_sensitive_words() \
-        .check_not_soft_link() \
-        .check()
+    dir_safe_check("load_path", path)
 
     collections_list: List[Tuple[str, str, nn.Module]] = find_sharded_modules(model, "")
     if len(collections_list) == 0:
@@ -267,8 +265,8 @@ def DynamicEmbLoad(
             _,
             current_collection_module,
         ) = current_collection
-        str_safe_check("collection_path", collection_path)
         full_collection_path = os.path.join(path, collection_path)
+        dir_safe_check("full_collection_path", full_collection_path)
         current_dynamic_emb_module_list = get_dynamic_emb_module(
             current_collection_module
         )
