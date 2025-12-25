@@ -81,6 +81,8 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     }
 
     // 计算copy最大行数
+    OPS_CHECK_PTR_NULL(context->GetRequiredInputShape(0), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("inputXDesc", context->GetInputDesc(0), return ge::GRAPH_FAILED);
     uint32_t inputColSize = context->GetRequiredInputShape(0)->GetOriginShape().GetDim(1);
     auto inputXDesc = context->GetInputDesc(0);
     ge::DataType xDtype{ge::DT_FLOAT};
@@ -103,9 +105,11 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_outputOffsetBegin(outputOffsetBegin);
 
     context->SetBlockDim(coreNum);
+    OPS_CHECK_PTR_NULL(context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
+    OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
     currentWorkspace[0] = WORKSPACE_SIZE;
 
     return ge::GRAPH_SUCCESS;
