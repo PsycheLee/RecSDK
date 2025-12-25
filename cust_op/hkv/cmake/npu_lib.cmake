@@ -8,7 +8,10 @@ endif()
 include(${ASCENDC_CMAKE_DIR}/ascendc.cmake)
 
 ascendc_library(ascendc_kernels_${RUN_MODE} SHARED ${KERNEL_FILES})
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-  ascendc_compile_options(ascendc_kernels_${RUN_MODE} PRIVATE -mllvm --cce-res-usage)
-endif()
 
+ascendc_compile_options(ascendc_kernels_${RUN_MODE} PRIVATE
+  -g
+  -O2
+  -mllvm -disable-machine-licm
+  --cce-res-usage
+)
