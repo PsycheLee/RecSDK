@@ -11,7 +11,6 @@ torch.ops.mxrec.concat_2d_jagged(max_seqlens, tensor_a, tensor_b, offset_a, offs
 
 torch.ops.mxrec.split_2d_jagged(tensor, max_seqlens, offsetA, offsetB) -> Tensor, Tensor
 ```
-
 ### 参数说明
 
 # concat_2d_jagged算子输入与输出
@@ -37,7 +36,6 @@ torch.ops.mxrec.split_2d_jagged(tensor, max_seqlens, offsetA, offsetB) -> Tensor
 | nPrefixToRight | 输入(可选) | int                      | 默认值：0        | 当前只支持默认值                                              | NA    |
 | output_tensor1 | 输出     | bfloat16/float16/float32 | [dim0, dim1] | dim0的长度等于offset_a的最后一个偏移的值，<br/>dim1的长度与values的dim1相等 | 结果为二维 |
 | output_tensor2 | 输出     | bfloat16/float16/float32 | [dim0, dim1] | dim0的长度等于offset_b的最后一个偏移的值，<br/>dim1的长度与values的dim1相等 | 结果为二维 |
-
 
 ### 编译与部署
 
@@ -71,7 +69,6 @@ max_seqlens = 2  # 表示最大的offset偏移值
 concated_tensor = torch.ops.mxrec.concat_2d_jagged(max_seqlens, tensor_a, tensor_b, offset_a, offset_b)
 # 执行split_2d_jagged以前向结果作为入参。
 split_tensor_a, split_tensor_b = torch.ops.mxrec.split_2d_jagged(concated_tensor, max_seqlens, offset_a, offset_b)
-
 ```
 
 > **提示**  

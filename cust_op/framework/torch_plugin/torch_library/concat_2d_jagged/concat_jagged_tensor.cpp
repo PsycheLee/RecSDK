@@ -18,7 +18,6 @@ using tensor_list = std::vector<at::Tensor>;
 using namespace at;
 using namespace std;
 
-
 constexpr int EXPECTED_DIM_2D = 2;
 constexpr int MAX_OFFSET_LEN = 1024;
 
@@ -80,7 +79,6 @@ at::Tensor concat_2d_jagged_npu(
                 "The length of valuesB should be greater than the maximum value of offsetB");
 
     TORCH_CHECK(valuesA.size(0) >= 1, "values must have length >= 1.");
-
     // check type
     TORCH_CHECK(valuesA.dtype() == at::kFloat || valuesA.dtype() == at::kHalf || valuesA.dtype() == at::kBFloat16,
                 "valuesA must have be kFloat or kHalf or kBFloat16 dtype.");
@@ -129,7 +127,6 @@ tuple<Tensor, Tensor> split_2d_jagged_npu(
     // check offset size
     TORCH_CHECK(offsetA.size(0) == offsetB.size(0),
                 "offsetA and offsetB must have the same length.");
-
     TORCH_CHECK(offsetA.size(0) >= 2 && offsetA.size(0) <= MAX_OFFSET_LEN,
                 "offset must have length >= 2 and <= ", MAX_OFFSET_LEN);
 
