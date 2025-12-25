@@ -89,17 +89,18 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
     GM_ADDR vGradAddr = baseAddr + 6 * seqLen * headNum * headDim * sizeof(half);
     GM_ADDR workspaceAddr = baseAddr + 7 * seqLen * headNum * headDim * sizeof(half);
 
-    const AddrArgs addrArgs = {gradAddr, qAddr, kAddr, vAddr, qGradAddr, kGradAddr, vGradAddr, workspaceAddr};
-    const BaseShapeArgs baseShape = {1, headNum, headDim, seqLen};
-    MmMgmtFp16R0Jagged<half, blockHeightQ, blockHeightK, headNum, headDim> mgmt;
-    mgmt.Init(&addrArgs, &baseShape);
-
     int64_t blockSize = blockHeightQ * blockHeightK;
     int64_t tensorSize = seqLen * headNum * headDim;
 
     TPipe tPipe;
     TQue<TPosition::VECIN, 1> queueTemp;
     tPipe.InitBuffer(queueTemp, 1, tensorSize * sizeof(half));
+    
+    const AddrArgs addrArgs = {gradAddr, qAddr, kAddr, vAddr, qGradAddr, kGradAddr, vGradAddr, workspaceAddr};
+    const BaseShapeArgs baseShape = {1, headNum, headDim, seqLen};
+    MmMgmtFp16R0Jagged<half, blockHeightQ, blockHeightK, headNum, headDim> mgmt;
+    mgmt.Init(&addrArgs, &baseShape);
+
 
     InitWorkSpace(queueTemp, mgmt.q_, seqLen, headNum, headDim, 10.0f);
     InitWorkSpace(queueTemp, mgmt.k_, seqLen, headNum, headDim, 10.0f);
