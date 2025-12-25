@@ -29,7 +29,7 @@ using namespace npu::hkv;
 extern "C" __global__ __aicore__ void allocate_bucket_others_kernel(
     GM_ADDR buckets_gm, size_t total_size_per_bucket, size_t num_of_buckets,
     const int start_index, GM_ADDR address, const uint32_t reserve_size,
-    const size_t bucket_max_size, size_t value_size) {
+    const size_t bucket_max_size, uint32_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   DISPATCH_VALUE_SIZE(

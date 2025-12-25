@@ -33,7 +33,7 @@ using V = float;
 
 extern "C" __global__ __aicore__ void create_atomic_scores_kernel(
     GM_ADDR buckets_gm, const size_t start, const size_t end,
-    const size_t bucket_max_size, size_t value_size) {
+    const size_t bucket_max_size, uint32_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   const uint64_t thread_all = SCORES_THREAD_NUM * GetBlockNum();
