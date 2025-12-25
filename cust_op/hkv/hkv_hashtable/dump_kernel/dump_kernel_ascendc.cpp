@@ -18,7 +18,7 @@
  * \file dump_kernel.cpp
  * \brief dump_kernel
  */
-#include "./v35/dump_kernel_ascendc.h"  // 使用纯Ascend C实现的头文件
+#include "./v22/dump_kernel_ascendc.h"  // 使用纯Ascend C实现的头文件
 
 #include <cstdint>
 
@@ -27,7 +27,7 @@
 
 using namespace npu::hkv;
 
-extern "C" __global__ __aicore__ void dump_kernel(
+extern "C" __global__ __aicore__ void dump_kernel_simd(
     GM_ADDR table, GM_ADDR buckets, GM_ADDR keys, GM_ADDR vals, GM_ADDR scores,
     const size_t offset, const size_t search_length, GM_ADDR dump_counter, size_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
