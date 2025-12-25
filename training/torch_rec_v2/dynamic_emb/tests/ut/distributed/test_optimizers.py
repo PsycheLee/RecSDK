@@ -28,6 +28,8 @@ from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import string_
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import convert_optimizer_type
 from dynamic_emb.distributed.optimizers.adam_dynamicemb_optimizer import AdamDynamicEmbeddingOptimizerV2
 
+_original_dynamic_emb_extensions = sys.modules.get("dynamic_emb_extensions")
+
 
 def setup_module():
     mock_dynamicemb = MagicMock()
@@ -35,8 +37,7 @@ def setup_module():
 
 
 def teardown_module():
-    import dynamic_emb_extensions
-    sys.modules["dynamic_emb_extensions"] = dynamic_emb_extensions
+    sys.modules["dynamic_emb_extensions"] = _original_dynamic_emb_extensions
 
 
 class TestOptimizers(unittest.TestCase):

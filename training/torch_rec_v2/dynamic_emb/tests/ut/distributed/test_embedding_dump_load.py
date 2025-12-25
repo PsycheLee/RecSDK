@@ -47,6 +47,8 @@ from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbDataType,
 )
 
+_original_dynamic_emb_extensions = sys.modules.get("dynamic_emb_extensions")
+
 
 def setup_module():
     mock_dynamicemb = MagicMock()
@@ -54,8 +56,7 @@ def setup_module():
 
 
 def teardown_module():
-    import dynamic_emb_extensions
-    sys.modules["dynamic_emb_extensions"] = dynamic_emb_extensions
+    sys.modules["dynamic_emb_extensions"] = _original_dynamic_emb_extensions
 
 
 class TestDynamicEmbDumpLoad(unittest.TestCase):

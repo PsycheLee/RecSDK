@@ -286,7 +286,8 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                     indices_input = indices
                 reverse_idx = torch.empty_like(indices, dtype=torch.int64, device=self._device)
                 unique_idx_list = [
-                    torch.empty_like(indices, dtype=torch.int64, device=self._device) for i in range(table_num)
+                    torch.empty_like(indices, dtype=torch.int64, device=self._device)
+                    for _ in range(table_num)
                 ]
                 d_unique_nums = torch.empty(table_num, dtype=torch.int64, device=self._device)
                 d_unique_offsets = torch.zeros(table_num + 1, dtype=torch.int64, device=self._device)

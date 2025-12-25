@@ -30,6 +30,8 @@ from torchrec.distributed.fbgemm_qcomm_codec import get_qcomm_codecs_registry, Q
 from dynamic_emb.distributed.embedding import ShardedDynamicEmbeddingCollection, DynamicEmbeddingCollectionSharder
 from dynamic_emb.distributed.sharding.rw_sequence_sharding import RwSequenceDynamicEmbeddingSharding
 
+_original_dynamic_emb_extensions = sys.modules.get("dynamic_emb_extensions")
+
 
 def setup_module():
     mock_dynamicemb = MagicMock()
@@ -37,8 +39,7 @@ def setup_module():
 
 
 def teardown_module():
-    import dynamic_emb_extensions
-    sys.modules["dynamic_emb_extensions"] = dynamic_emb_extensions
+    sys.modules["dynamic_emb_extensions"] = _original_dynamic_emb_extensions
 
 
 class MockKeyedJaggedTensor:

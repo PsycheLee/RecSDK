@@ -36,6 +36,13 @@ from dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
 
 
 class TestDynamicEmbeddingEnumerator:
+    def __init__(self):
+        self.sharder = None
+        self.ec = None
+        self.const = None
+        self.topology = None
+        self.enumerator = None
+
     def setup_method(self) -> None:
         optimizer_kwargs = {
             "optimizer": "adam",

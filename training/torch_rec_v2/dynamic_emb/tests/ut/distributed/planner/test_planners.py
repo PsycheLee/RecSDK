@@ -43,6 +43,15 @@ from dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
 
 
 class TestDynamicEmbParameterSharding:
+    def __init__(self):
+        self.eb_configs = None
+        self.ec = None
+        self.eb_sharder = None
+        self.dict_const = None
+        self.topology = None
+        self.enumerator = None
+        self.batch_size = None
+
     @staticmethod
     def test_ok():
         de_param_sharding = DynamicEmbParameterSharding(

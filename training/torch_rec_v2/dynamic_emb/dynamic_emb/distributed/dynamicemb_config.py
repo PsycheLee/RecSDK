@@ -257,47 +257,43 @@ class _ContextOptions:
     Internal Configurations that including three parts:
 
     1. Fixed
-        score_type: torch.dtype
+        score_type : torch.dtype
             Score represents how important an embedding item is. This specifies the type of the score.
 
     2. Inferred from the context: from params already defined in torchrec, or from the runtime env, e.g. world size.
-        embedding_dtype: Optional[torch.dtype], optional
+        embedding_dtype : Optional[torch.dtype], optional
             Data (weight) type of dynamic embedding table.
-        dim: Optional[int], optional
+        dim : Optional[int], optional
             The dimensionality of the value vectors. Default is -1, indicating it should be set explicitly.
-        max_capacity: Optional[int], optional
-                The maximum capacity of the shard of the embedding table on a single NPU. Automatically set in the
-                    shared planner.
+        max_capacity : Optional[int], optional
+                The maximum capacity of the shard of the embedding table on a single GPU. Automatically set in the shared planner.
                 It is not configurable, but it's important for the total memory consumption.
-                It will be automatically inferred from EmbeddingConfig.num_embeddings and the world size,
-                    rounded up to a power of 2，and minimized to the size of bucket capacity of the HKV.
+                It will be automatically inferred from EmbeddingConfig.num_embeddings and the world size, rounded up to a power of 2，
+                    and minimized to the size of bucket capacity of the HKV.
                 If init_capacity is set, max_capacity will not be smaller than init_capacity.
-        evict_strategy: DynamicEmbEvictStrategy
-            Strategy used for evicting entries when the table exceeds its capacity. Default is
-                DynamicEmbEvictStrategy.LRU.
-        local_hbm_for_values: int
+        evict_strategy : DynamicEmbEvictStrategy
+            Strategy used for evicting entries when the table exceeds its capacity. Default is DynamicEmbEvictStrategy.LRU.
+        local_hbm_for_values : int
             High-bandwidth memory allocated for local values, in bytes. Default is 0.
         num_aligned_embedding_per_rank: int
-            Number of aligned embedding per rank when the `num_embeddings` does not meet our
-                alignment requirements, default to None.
-        device_id: Optional[int], optional
-            NPU device index.
-        optimizer_type: OptimizerType
-            Used internally to determine how much memory optimizer states will consume,
+                Number of aligned embedding per rank when the `num_embeddings` does not meet our alignment requirements, default to None.
+        device_id : Optional[int], optional
+                CUDA device index.
+        optimizer_type: OptimizerType, used internally to determine how much memory optimizer states will consume,
             and default to `OptimizerType.Null`.
 
     3. Will be removed in the feature.
-        block_size: int
+        block_size : int
             The size of blocks used during operations. Default is 128.
-        io_block_size: int
+        io_block_size : int
             The size of input/output blocks during data transfer operations. Default is 1024.
-        io_by_cpu: bool
+        io_by_cpu : bool
             Flag indicating whether to use CPU for handling IO operations. Default is False.
-        use_constant_memory: bool
+        use_constant_memory : bool
             Flag to indicate if constant memory should be utilized. Default is False.
-        reserved_key_start_bit: int
+        reserved_key_start_bit : int
             Bit offset for reserved keys in the key space. Default is 0.
-        num_of_buckets_per_alloc: int
+        num_of_buckets_per_alloc : int
             Number of buckets allocated per memory allocation request. Default is 1.
 
     """
