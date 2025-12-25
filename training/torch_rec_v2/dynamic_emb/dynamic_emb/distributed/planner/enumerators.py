@@ -16,7 +16,7 @@
 # limitations under the License.
 # ==============================================================================
 
-import logging
+import math
 from typing import Dict, List, Optional, Tuple, Union
 
 import torch
@@ -45,20 +45,23 @@ from torchrec.distributed.types import (
 )
 from torchrec.modules.embedding_configs import DataType
 from torchrec.modules.embedding_tower import EmbeddingTower, EmbeddingTowerCollection
+from torchrec.tensor_types import check
 
 from dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
-
-
-# Use the logger from rec_sdk_common later.
-logger: logging.Logger = logging.getLogger(__name__)
-BATCH_SIZE: int = 512
+from dynamic_emb.distributed.dynamicemb_config import (
+    next_power_of_2,
+    MIN_BATCH_SIZE,
+    MAX_BATCH_SIZE,
+    DEFAULT_BATCH_SIZE,
+)
+from rec_sdk_common.validator.safe_checker import class_safe_check, int_safe_check
 
 
 class DynamicEmbeddingEnumerator(EmbeddingEnumerator):
     def __init__(
         self,
         topology: Topology,
-        batch_size: Optional[int] = BATCH_SIZE,
+        batch_size: Optional[int] = DEFAULT_BATCH_SIZE,
         constraints: Optional[Dict[str, DynamicEmbParameterConstraints]] = None,
         estimator: Optional[Union[ShardEstimator, List[ShardEstimator]]] = None,
         use_exact_enumerate_order: Optional[bool] = False,
@@ -68,7 +71,7 @@ class DynamicEmbeddingEnumerator(EmbeddingEnumerator):
 
         Args:
             topology: Topology
-                The topology of the GPU and Host memory.
+                The topology of the NPU and Host memory.
             batch_size: Optional[int], optional
                 The batch size for training. Defaults to BATCH_SIZE.
                 The creation and usage are consistent with the same types in TorchREC.
@@ -80,6 +83,15 @@ class DynamicEmbeddingEnumerator(EmbeddingEnumerator):
             use_exact_enumerate_order: Optional[bool], optional
                 Whether to enumerate shardable parameters in the exact name_children enumeration order.
         """
+        class_safe_check("topology", topology, (Topology,))
+        int_safe_check("batch_size", batch_size, min_value=MIN_BATCH_SIZE, max_value=MAX_BATCH_SIZE)
+        class_safe_check("constraints", constraints, (dict, type(None)))
+        if constraints is not None:
+            for k, v in constraints.items():
+                class_safe_check("key of constraints", k, (str,))
+                class_safe_check("value of constraints", v, (DynamicEmbParameterConstraints,))
+        check(estimator is None, "estimator should be None")
+        check(not use_exact_enumerate_order, "use_exact_enumerate_order should be False")
 
         super().__init__(topology, batch_size, constraints, estimator, use_exact_enumerate_order)
         self._constraints = constraints
@@ -242,7 +254,7 @@ def _extract_constraints_for_param(
     Optional[str],
     Optional[KeyValueParams],
 ]:
-    use_dynamicemb = False
+    use_dynamicemb = True
     input_lengths = [POOLING_FACTOR]
     col_wise_shard_dim = None
     cache_params = None
@@ -291,10 +303,14 @@ def _calculate_shard_sizes_and_offsets(
     col_wise_shard_dim: Optional[int] = None,
     device_memory_sizes: Optional[List[int]] = None,
 ) -> Tuple[List[List[int]], List[List[int]]]:
-    # The planner will redefine the offset and size, aligning them to powers of 2.
+    # The bucket size of the underlying HKV table must be aligned to a power of 2.
     if use_dynamicemb:
-        sizes = [[1, 1]] * world_size
-        offsets = [[i, 0] for i in range(world_size)]
+        (rows, columns) = tensor.shape
+        num_aligned_embedding_per_rank = int(next_power_of_2(math.ceil(rows / world_size)))
+        embedding_dim = columns
+        sizes = [[num_aligned_embedding_per_rank, embedding_dim]] * world_size
+        # A value of 0 indicates that column-wise sharding is not yet supported.
+        offsets = [[num_aligned_embedding_per_rank * i, 0] for i in range(world_size)]
         return sizes, offsets
 
     return calculate_shard_sizes_and_offsets(
