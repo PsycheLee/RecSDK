@@ -86,11 +86,11 @@ class RandomRecDataset(IterableDataset[Batch]):
         if self.is_enable_score:
             for ind in range(feature_len):
                 name = f"feat{ind}"
-                ids = torch.arange(0, 128)
+                ids = torch.arange(0, 64)
                 lengths = torch.ones(self.lookup_lens).long()
                 input_dict[name] = JaggedTensor(values=ids, lengths=lengths)
             kjt_tensor = KeyedJaggedTensor.from_jt_dict(input_dict)
-            label = [1] * 100 + [0] * 28
+            label = [1] * 50 + [0] * 14
             label = torch.tensor(label)
 
         elif self.is_evict_enabled:

@@ -19,7 +19,7 @@ class InitializerType(Enum):
 
 class ScoringParams:
     a: float
-    b: flaot
+    b: float
 
 class AdmitAndEvictConfig:
     admit_threshold: Optional[int]
@@ -28,6 +28,7 @@ class AdmitAndEvictConfig:
     evict_step_interval: Optional[int]
     scoring_params: Optional[ScoringParams]
     score_decay: Optional[float]
+    evict_percentage: Optional[float]
 
 
 class EmbConfig:

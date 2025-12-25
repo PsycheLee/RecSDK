@@ -69,3 +69,20 @@ class ModelEc(torch.nn.Module):
         result = permute_values_ec(result, self.feature_num)
         loss = result.sum()
         return loss, result
+    
+class ModelEcLabel(torch.nn.Module):
+    def __init__(self, ec, feature_num):
+        super().__init__()
+        self._ec = ec
+        self.feature_num = feature_num
+
+    @property
+    def ec(self):
+        return self._ec
+
+    def forward(self, batch: Batch):
+        result = self._ec(batch.sparse_features, batch.labels)
+        result = permute_values_ec(result, self.feature_num)
+        loss = result.sum()
+        return loss, result
+

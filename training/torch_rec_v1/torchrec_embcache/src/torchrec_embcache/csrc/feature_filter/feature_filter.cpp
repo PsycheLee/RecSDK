@@ -74,9 +74,8 @@ void FeatureFilter::RecordFeatureScore(const int64_t* featureDataPtr, int64_t st
     auto afterRecordSize = scoreRecordMap_.size();
     LOG_DEBUG("Enter RecordTimestamp, beforeRecordSize: {}, afterRecordSize: {}", beforeRecordSize, afterRecordSize);
 
-    // 因记录timestamp和计算swap info存在步数差异，因此记录timestamp时需同时记录淘汰keys
     if (recordTsBatchId_ > 0 && (recordTsBatchId_ + 1) % evictStepInterval_ == 0) {
-        FeatureEvict();
+        FeatureScoreEvict();
     }
     recordTsBatchId_++;
 }
@@ -125,7 +124,6 @@ void FeatureFilter::FeatureScoreEvict()
     }
 
     size_t totalSize = scoreRecordMap_.size();
-    float evict_percentage_ = 0.0f;
     size_t evictCount = totalSize * evict_percentage_; // 淘汰10%
 
     // 如果计算出的淘汰数量为0，但map不为空，则至少淘汰1个元素
@@ -276,6 +274,8 @@ void FeatureFilter::CountFilter(int64_t* featureDataPtr, int64_t startIndex, int
             auto label = iter->second.label - iter->second.used_label;
             score = ComputeScore(count, label, this->scoreParams_);
             iter->second.score = iter->second.score * score_decay_ + score;
+            iter->second.used_count += count;
+            iter->second.used_label += label;
             if (score < thresholdCount) {
                 *(featureDataPtr + i) = INVALID_KEY;
             }

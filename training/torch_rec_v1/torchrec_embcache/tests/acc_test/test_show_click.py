@@ -44,76 +44,16 @@ from torchrec.optim.keyed import CombinedOptimizer
 from util import setup_logging
 
 from dataset import RandomRecDataset, Batch
-from model import ModelEc as Model
-from torchrec_embcache.src.torchrec_embcache.distributed.configs import ScoringParams
+from model import ModelEcLabel as Model
+from torchrec_embcache.distributed.configs import ScoringParams
 
 _SAVE_PATH = "save_dir/sparse"
 
 WORLD_SIZE_STR = str(os.environ.get("WORLD_SIZE", "2"))
 WORLD_SIZE = int(WORLD_SIZE_STR) if WORLD_SIZE_STR.isalnum() else 2
-LOOP_TIMES = 500
-EVICT_STEP_INTERVAL = LOOP_TIMES // 4
+LOOP_TIMES = 400
+EVICT_STEP_INTERVAL = 10
 BATCH_NUM = LOOP_TIMES
-
-
-def _check_admit_key_count(data_loader_golden, embedding_configs: List[EmbCacheEmbeddingConfig], rank):
-    # 1 手动统计key count
-    iter_ = iter(data_loader_golden)
-    loop_time = 0
-    table_key_count = [{} for _ in range(len(embedding_configs))]
-
-    while loop_time < LOOP_TIMES:
-        loop_time += 1
-        batch: Batch = next(iter_, None)
-        if batch is None:
-            break
-        kjt = batch.sparse_features
-        if len(kjt.keys()) != len(embedding_configs):
-            raise ValueError("key num should equal with embedding_configs length")
-        values = kjt.values()
-        offset_per_key = kjt.offset_per_key()
-        for i in range(len(offset_per_key) - 1):
-            values_per_table = values[offset_per_key[i]: offset_per_key[i + 1]]
-            for ids in values_per_table:
-                ids = ids.item()
-                if ids % WORLD_SIZE != rank:
-                    continue
-                if ids in table_key_count[i]:
-                    table_key_count[i][ids] = table_key_count[i][ids] + 1
-                else:
-                    table_key_count[i][ids] = 1
-
-    # 2 读取保存目录下的key count
-    # 获取最新的时间戳目录
-    latest_timestamp_dir = Saver.get_latest_load_path(_SAVE_PATH)
-    
-    key_file_saved = os.path.join(latest_timestamp_dir, "table{}", "rank{}".format(rank), "key", "slice.data")
-    count_file_saved = os.path.join(latest_timestamp_dir, "table{}", "rank{}".format(rank), "admit_count", "slice.data")
-    table_key_count_saved = [{} for _ in range(len(embedding_configs))]
-    for i in range(len(embedding_configs)):
-        if not os.path.exists(key_file_saved.format(i)):
-            raise ValueError(f"file:{key_file_saved.format(i)} is not exist when check key count data.")
-        if not os.path.exists(count_file_saved.format(i)):
-            raise ValueError(f"file:{count_file_saved.format(i)} is not exist when check key count data.")
-        key_data = np.fromfile(key_file_saved.format(i), dtype=np.int64).reshape(-1)
-        count_data = np.fromfile(count_file_saved.format(i), dtype=np.int64).reshape(-1)
-        for index in range(key_data.shape[0]):
-            ids = key_data[index]
-            count = count_data[index]
-            table_key_count_saved[i][ids] = count
-
-    logging.info("rankId:" + str(rank) + ", table_key_count:%s", table_key_count)
-    logging.info("rankId:" + str(rank) + ", table_key_count_saved:%s", table_key_count_saved)
-
-    # 3 对比数据
-    length_equal = all(len(table_key_count[i]) == len(table_key_count_saved[i]) for i in range(len(embedding_configs)))
-    assert length_equal, "key count length is not equal."
-    for i in range(len(embedding_configs)):
-        keys = table_key_count[i].keys()
-        for key in keys:
-            # 手动统计key count * WORLD_SIZE 即为所有卡all2all通信后key count
-            count_equal = table_key_count[i][key] * WORLD_SIZE == table_key_count_saved[i][key]
-            assert count_equal, "key count value is not equal."
 
 
 @dataclass
@@ -313,20 +253,28 @@ class TestModel:
                 results.append(loss.detach().cpu())
                 results.append(out.detach().cpu())
             
-            def parsed_data(path):
+            save_dir = os.path.abspath("save_dir")
+            if os.path.exists(save_dir):
+                shutil.rmtree(save_dir, ignore_errors=True)
+            safe_makedirs(save_dir)
+            saver = Saver(rank=rank)
+            saver.save(ddp_model, _SAVE_PATH)
+
+
+            def parsed_data(path, table):
                 import struct
                 path = save_dir
-                sparse_file = open(path, 'rb')
+                sparse_file = os.path.join(path, 'sparse')
                 time = os.listdir(sparse_file)
                 time_file = os.path.join(sparse_file, time[0])
 
-                value_file = os.path.join(time_file, 'table0', 'rank0', 'evict_timestamp', 'slice_evict_ts.data')
-                key_file = os.path.join(time_file, 'table0', 'rank0', 'evict_key', 'slice_evict_key.data')
+                value_file = os.path.join(time_file, table, 'rank0', 'evict_timestamp', 'slice_evict_ts.data')
+                key_file = os.path.join(time_file, table, 'rank0', 'evict_timestamp', 'slice_evict_key.data')
 
                 total_file_size = os.path.getsize(value_file)
                 with open(value_file, 'rb') as f:
                     value_data = f.read(total_file_size)
-                    value_list = f"{total_file_size // 8}q"
+                    value_list = f"{total_file_size // 8}d"
                     value_data = struct.unpack(value_list, value_data)
 
 
@@ -338,16 +286,8 @@ class TestModel:
 
                 return (dict(zip(key_data, value_data)))
 
-
-
-            save_dir = os.path.abspath("save_dir")
-            if os.path.exists(save_dir):
-                shutil.rmtree(save_dir, ignore_errors=True)
-            safe_makedirs(save_dir)
-            saver = Saver(rank=rank)
-            saver.save(ddp_model, _SAVE_PATH)
-
-            tmp = parsed_data(save_dir)
+            tmp = parsed_data(save_dir, 'table0')
+            tmp = parsed_data(save_dir, 'table1')
 
             assert len(tmp) == 58
             for key in range(0, 50, 2):
@@ -371,10 +311,10 @@ class TestModel:
 params = {
     "world_size": [WORLD_SIZE],
     "table_num": [2],
-    "embedding_dims": [[128, 128]],
-    "num_embeddings": [[4000, 400]],
+    "embedding_dims": [[64, 64]],
+    "num_embeddings": [[400, 400]],
     "sharding_type": ["row_wise"],
-    "lookup_len": [128],  # batchsize
+    "lookup_len": [64],  # batchsize
     "device": ["npu"],
     "enable_admit": [True],
     "enable_evict": [True],

@@ -149,7 +149,6 @@ def bucketize_kjt_before_all2all(
         _,
         counts,
     ) = block_bucketize_sparse_features_cpu(bucket_params)
-    unbucketize_permute = unbucketize_permute.view(-1)
     if return_count:
         return (
             KeyedJaggedTensorWithCount(

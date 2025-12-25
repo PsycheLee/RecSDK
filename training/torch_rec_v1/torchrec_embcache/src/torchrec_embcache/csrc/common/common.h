@@ -71,7 +71,8 @@ struct AdmitAndEvictConfig {
 
     AdmitAndEvictConfig() = default;
     AdmitAndEvictConfig(int64_t admitThreshold, float notAdmittedDefaultValue, uint64_t evictThreshold,
-                        uint64_t evictStepInterval, ScoringParams score_param, float score_decay)
+                        uint64_t evictStepInterval, ScoringParams score_param, float score_decay, 
+                        float evict_percentage)
         : admitThreshold(admitThreshold),
           notAdmittedDefaultValue(notAdmittedDefaultValue),
           evictThreshold(evictThreshold),
