@@ -69,7 +69,7 @@ at::Tensor concat_2d_jagged_npu(
     TORCH_CHECK(offsetA.dim() == 1, "offsetA must be a 1-dimensional tensor.");
     TORCH_CHECK(offsetB.dim() == 1, "offsetB must be a 1-dimensional tensor.");
     // check offset size
-    TORCH_CHECK(offsetA.size(0) == offsetA.size(0),
+    TORCH_CHECK(offsetA.size(0) == offsetB.size(0),
                 "offsetA and offsetB must have the same length.");
     TORCH_CHECK(offsetA.size(0) >= 2 && offsetA.size(0) <= MAX_OFFSET_LEN,
                 "offset must have length >= 2 and <= ", MAX_OFFSET_LEN);
@@ -91,7 +91,7 @@ at::Tensor concat_2d_jagged_npu(
     TORCH_CHECK(offsetB.dtype() == at::kLong || offsetB.dtype() == at::kInt,
                 "offsetB must have be kLong or kInt dtype.");
 
-    TORCH_CHECK(valuesA.dtype() = valuesB.dtype(), "values must have same dtype.");
+    TORCH_CHECK(valuesA.dtype() == valuesB.dtype(), "values must have same dtype.");
 
 
 
@@ -101,7 +101,7 @@ at::Tensor concat_2d_jagged_npu(
     // offset
     at::Tensor offsets = at::cat({offsetA, offsetB}, 0);
     at::Tensor offsets_int64 = offsets.to(at::kLong);
-    std::vector<int64_t> offsetVector = tensor_to_vector<int64_t>(offsets);
+    std::vector<int64_t> offsetVector = tensor_to_vector<int64_t>(offsets_int64);
     auto offsetArray = vec_to_intarray(offsetVector);
 
     // tensor list
@@ -129,7 +129,7 @@ tuple<Tensor, Tensor> split_2d_jagged_npu(
     TORCH_CHECK(offsetA.dim() == 1, "offsetA must be a 1-dimensional tensor.");
     TORCH_CHECK(offsetB.dim() == 1, "offsetB must be a 1-dimensional tensor.");
     // check offset size
-    TORCH_CHECK(offsetA.size(0) == offsetA.size(0),
+    TORCH_CHECK(offsetA.size(0) == offsetB.size(0),
                 "offsetA and offsetB must have the same length.");
 
     TORCH_CHECK(offsetA.size(0) >= 2 && offsetA.size(0) <= MAX_OFFSET_LEN,
@@ -153,7 +153,7 @@ tuple<Tensor, Tensor> split_2d_jagged_npu(
     // offset
     at::Tensor offsets = at::cat({offsetA, offsetB}, 0);
     at::Tensor offsets_int64 = offsets.to(at::kLong);
-    std::vector<int64_t> offsetVector = tensor_to_vector<int64_t>(offsets);
+    std::vector<int64_t> offsetVector = tensor_to_vector<int64_t>(offsets_int64);
     auto offsetArray = vec_to_intarray(offsetVector);
 
     int64_t jtNum = 2;
