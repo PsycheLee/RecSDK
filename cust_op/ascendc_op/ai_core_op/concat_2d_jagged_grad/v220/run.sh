@@ -46,7 +46,7 @@ validate_ai_core() {
 ai_core="ai_core-Ascend910B1"
 if [ "$#" -eq 1 ]; then
   ai_core="$1"
-  validate_ai_core $ai_core
+  validate_ai_core "$ai_core"
 fi
 
 # 利用msopgen生成可编译文件

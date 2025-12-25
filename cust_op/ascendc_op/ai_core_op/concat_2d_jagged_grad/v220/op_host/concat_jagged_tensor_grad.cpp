@@ -57,7 +57,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
             outputOffsetBegin[sliceIndex] = offset;
             sliceSize[sliceIndex] = offsets->GetData()[index + 1] - offsets->GetData()[index];
             sliceIndex++;
-       }
+        }
     }
 
     int64_t outputOffset = 0;
@@ -82,11 +82,13 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     }
 
     // 计算copy最大行数
+    OPS_CHECK_PTR_NULL(context->GetRequiredInputShape(0), return ge::GRAPH_FAILED);
+    OPS_LOG_E_IF_NULL("inputXDesc", context->GetInputDesc(0), return ge::GRAPH_FAILED);
     uint32_t inputColSize = context->GetRequiredInputShape(0)->GetOriginShape().GetDim(1);
     auto inputXDesc = context->GetInputDesc(0);
     ge::DataType xDtype{ge::DT_FLOAT};
     xDtype = inputXDesc->GetDataType();
-    uint32_t ubMaxLength = maxUbSize / sizeof(xDtype);
+    uint32_t ubMaxLength = maxUbSize / ge::GetSizeByDataType(xDtype);
     ubMaxLength = ubMaxLength & ~(ALIGN - 1);
 
     // 设置tiling
@@ -104,9 +106,11 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_outputOffsetBegin(outputOffsetBegin);
 
     context->SetBlockDim(coreNum);
+    OPS_CHECK_PTR_NULL(context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
     size_t *currentWorkspace = context->GetWorkspaceSizes(1);
+    OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
     currentWorkspace[0] = WORKSPACE_SIZE;
 
     return ge::GRAPH_SUCCESS;
@@ -121,6 +125,10 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     int32_t jtNum = *context->GetAttrs()->GetInt(2);
 
     const gert::Shape *x_shape = context->GetInputShape(0);
+    if (x_shape == nullptr) {
+        OPS_LOG_E("[ERROR]", "InputShape should not be nullptr.");
+        return ge::GRAPH_FAILED;
+        }
     uint32_t dimNum = x_shape->GetDimNum();
     uint32_t inputColSize = x_shape->GetDim(1);
 
