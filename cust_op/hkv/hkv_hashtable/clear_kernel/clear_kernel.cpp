@@ -23,7 +23,7 @@ extern "C" __global__ __aicore__ void clear_kernel(GM_ADDR buckets,
                                                    GM_ADDR buckets_size,
                                                    size_t bucket_max_size,
                                                    size_t table_capacity,
-                                                   size_t value_size) {
+                                                   uint32_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   const uint64_t thread_all = THREAD_NUM * GetBlockNum();

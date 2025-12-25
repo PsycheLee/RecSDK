@@ -29,7 +29,7 @@ using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void dump_kernel(
     GM_ADDR table, GM_ADDR buckets, GM_ADDR keys, GM_ADDR vals, GM_ADDR scores,
-    const size_t offset, const size_t search_length, GM_ADDR dump_counter, size_t value_size) {
+    const size_t offset, const size_t search_length, GM_ADDR dump_counter, uint32_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   using K = uint64_t;
