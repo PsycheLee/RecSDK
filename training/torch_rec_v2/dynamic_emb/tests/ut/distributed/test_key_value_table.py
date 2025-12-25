@@ -16,13 +16,11 @@
 # limitations under the License.
 # ==============================================================================
 
-import torch
+import sys
 import unittest
 from unittest.mock import patch, Mock, MagicMock
 
-mock_dynamicemb = MagicMock()
-import sys
-sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
+import torch
 
 from dynamic_emb.distributed.key_value_table import (
     KeyValueTable,
@@ -41,6 +39,16 @@ from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     OptimizerArgs,
     BaseDynamicEmbeddingOptimizerV2,
 )
+
+
+def setup_module():
+    mock_dynamicemb = MagicMock()
+    sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
+
+
+def teardown_module():
+    import dynamic_emb_extensions
+    sys.modules["dynamic_emb_extensions"] = dynamic_emb_extensions
 
 
 class MockOptimizer(BaseDynamicEmbeddingOptimizerV2):

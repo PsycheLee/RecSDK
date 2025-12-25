@@ -15,8 +15,8 @@
 # limitations under the License.
 # ==============================================================================
 
-from typing import Dict, List, Optional
-import pytest
+import sys
+from typing import List, Optional
 import torch
 import unittest
 from unittest.mock import patch, MagicMock
@@ -25,14 +25,20 @@ from torch import distributed as dist
 from torch.futures import Future
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 
-
-mock_dynamicemb = MagicMock()
-import sys
-sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
 from dynamic_emb.distributed.sharding.rw_sharding import (
     bucketize_kjt_before_all2all,
     DynamicEmbRwSparseFeaturesDist,
 )
+
+
+def setup_module():
+    mock_dynamicemb = MagicMock()
+    sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
+
+
+def teardown_module():
+    import dynamic_emb_extensions
+    sys.modules["dynamic_emb_extensions"] = dynamic_emb_extensions
 
 
 def create_test_kjt(
