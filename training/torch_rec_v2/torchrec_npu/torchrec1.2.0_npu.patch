@@ -602,3 +602,516 @@ index b2a72503..5aacca1b 100644
 +        if self._compute_device == "cuda" or self._compute_device == "npu":
              hbm_per_device = [hbm_cap if hbm_cap else HBM_CAP] * world_size
          ddr_cap_per_rank = [ddr_cap if ddr_cap else DDR_CAP] * world_size
+
+@@ -616,6 +636,39 @@ class ParameterConstraints:
+     device_group: Optional[str] = None
+     key_value_params: Optional[KeyValueParams] = None
+
++    def __post_init__(self):
++        check(self.sharding_types is not None and isinstance(self.sharding_types, List),
++              "sharding_types should be List")
++        check(self.compute_kernels is not None and isinstance(self.compute_kernels, List),
++              "compute_kernels should be List")
++        check(len(self.sharding_types) <= MAX_MODULE_LOOP_TIMES,
++              "sharding_types should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
++        check(len(self.compute_kernels) <= MAX_MODULE_LOOP_TIMES,
++              "compute_kernels should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
++        sharding_types = set(self.sharding_types)
++        check(len(sharding_types) == 1, "sharding_types should be unique")
++        compute_kernels = set(self.compute_kernels)
++        check(len(compute_kernels) == 1, "compute_kernels should be unique")
++        sharding_type = next(iter(sharding_types))
++        compute_kernel = next(iter(compute_kernels))
++        supported = (("row_wise", "fused"),)
++        if (sharding_type, compute_kernel) not in supported:
++            raise ValueError(f"sharding_type {sharding_type} and compute_kernel {compute_kernel} are not supported, "
++                             f"(sharding_type, compute_kernel) supported are {supported}")
++        check(self.min_partition is None , "min_partition should be None")
++        check(self.pooling_factors == [POOLING_FACTOR] , f"pooling_factors should be [{POOLING_FACTOR}]")
++        check(self.num_poolings == None , "num_poolings should be None")
++        check(self.batch_sizes == None , "batch_sizes should be None")
++        check(self.is_weighted == False , "is_weighted should be False")
++        check(self.cache_params == None , "cache_params should be None")
++        check(self.enforce_hbm == None , "enforce_hbm should be None")
++        check(self.stochastic_rounding == None , "stochastic_rounding should be None")
++        check(self.bounds_check_mode == None , "bounds_check_mode should be None")
++        check(self.feature_names == None , "feature_names should be None")
++        check(self.output_dtype == None , "output_dtype should be None")
++        check(self.device_group == None , "device_group should be None")
++        check(self.key_value_params == None , "key_value_params should be None")
++
+
+ class PlannerErrorType(Enum):
+     """
+diff --git a/torchrec/distributed/planner/utils.py b/torchrec/distributed/planner/utils.py
+index 5d0a03a2..de179849 100644
+--- a/torchrec/distributed/planner/utils.py
++++ b/torchrec/distributed/planner/utils.py
+@@ -48,7 +48,7 @@ def placement(
+     """
+
+     param_device = compute_device
+-    if compute_device in {"cuda", "mtia"}:
++    if compute_device in {"cuda", "mtia", "npu"}:
+         param_device = torch.device(compute_device, rank % local_size)
+     return f"rank:{rank}/{param_device}"
+
+diff --git a/torchrec/distributed/sharding_plan.py b/torchrec/distributed/sharding_plan.py
+index 27b01130..e8b506db 100644
+--- a/torchrec/distributed/sharding_plan.py
++++ b/torchrec/distributed/sharding_plan.py
+@@ -75,7 +75,7 @@ def placement(
+     local_size: int,
+ ) -> str:
+     param_device = compute_device
+-    if compute_device in {"cuda", "mtia"}:
++    if compute_device in {"cuda", "mtia", "npu"}:
+         param_device = torch.device(compute_device, rank % local_size)
+     return f"rank:{rank}/{param_device}"
+
+@@ -325,7 +325,7 @@ def _get_compute_kernel(
+         compute_kernels += [
+             EmbeddingComputeKernel.FUSED.value,
+         ]
+-    if device_type in {"cuda"}:
++    if device_type in {"cuda", "npu"}:
+         compute_kernels += [
+             EmbeddingComputeKernel.FUSED_UVM.value,
+             EmbeddingComputeKernel.FUSED_UVM_CACHING.value,
+diff --git a/torchrec/distributed/train_pipeline/train_pipelines.py b/torchrec/distributed/train_pipeline/train_pipelines.py
+index 679950c1..f81c1a6a 100644
+--- a/torchrec/distributed/train_pipeline/train_pipelines.py
++++ b/torchrec/distributed/train_pipeline/train_pipelines.py
+@@ -127,14 +127,14 @@ class TrainPipelineBase(TrainPipeline[In, Out]):
+         self._device = device
+         self._memcpy_stream: Optional[torch.Stream] = (
+             torch.get_device_module(device).Stream()
+-            if device.type in ["cuda", "mtia"]
++            if device.type in ["cuda", "mtia", "npu"]
+             else None
+         )
+
+         # pyre-ignore
+         self._stream_context = (
+             torch.get_device_module(self._device).stream
+-            if self._device.type in ["cuda", "mtia"]
++            if self._device.type in ["cuda", "mtia", "npu"]
+             else torch.cuda.stream
+         )
+         self._cur_batch: Optional[In] = None
+@@ -375,22 +375,26 @@ class TrainPipelineSparseDist(TrainPipeline[In, Out]):
+             assert (
+                 not is_torchdynamo_compiling()
+             ), "Train Pipelines rely on cuda streams, which is not supported by Dynamo"
++        if device.type == "npu":
++            assert (
++                not is_torchdynamo_compiling()
++            ), "Train Pipelines rely on npu streams, which is not supported by Dynamo"
+
+         # pyre-ignore
+         self._stream_context = (
+             torch.get_device_module(self._device).stream
+-            if self._device.type in ["cuda", "mtia"]
++            if self._device.type in ["cuda", "mtia", "npu"]
+             else torch.cuda.stream
+         )
+
+         self._memcpy_stream: Optional[torch.Stream] = (
+             (torch.get_device_module(device).Stream(priority=-1))
+-            if device.type in ["cuda", "mtia"]
++            if device.type in ["cuda", "mtia", "npu"]
+             else None
+         )
+         self._data_dist_stream: Optional[torch.Stream] = (
+             (torch.get_device_module(device).Stream(priority=-1))
+-            if device.type in ["cuda", "mtia"]
++            if device.type in ["cuda", "mtia", "npu"]
+             else None
+         )
+
+diff --git a/torchrec/distributed/types.py b/torchrec/distributed/types.py
+index 45300f73..7567215d 100644
+--- a/torchrec/distributed/types.py
++++ b/torchrec/distributed/types.py
+@@ -77,6 +77,7 @@ from torch.distributed._shard.sharding_spec import (  # noqa
+     ShardMetadata,
+ )
+ from torchrec.streamable import Multistreamable
++MAX_WORLD_SIZE = 8
+
+
+ def _tabulate(
+@@ -823,6 +824,15 @@ class ShardingEnv:
+         pg: Optional[dist.ProcessGroup] = None,
+         output_dtensor: bool = False,
+     ) -> None:
++        if world_size < 1 or world_size > MAX_WORLD_SIZE:
++            raise ValueError(f"world_size must be in range [1, {MAX_WORLD_SIZE}], but got {world_size}")
++        if rank < 0 or rank >= world_size:
++            raise ValueError(f"rank must be in range [0, {world_size} - 1]")
++        if not (isinstance(pg, dist.ProcessGroup) and pg._get_backend_name() in ["gloo", "custom"]):
++            raise ValueError(f"ProcessGroup backend only support [gloo, hccl], but got {pg._get_backend_name()}")
++        if output_dtensor:
++            raise ValueError("output_dtensor is not supported yet")
++
+         self.world_size = world_size
+         self.rank = rank
+         self.process_group: Optional[dist.ProcessGroup] = pg
+diff --git a/torchrec/distributed/utils.py b/torchrec/distributed/utils.py
+index bd687760..67390a40 100644
+--- a/torchrec/distributed/utils.py
++++ b/torchrec/distributed/utils.py
+@@ -320,6 +320,9 @@ def optimizer_type_to_emb_opt_type(
+         trec_optim.PartialRowWiseAdam: EmbOptimType.PARTIAL_ROWWISE_ADAM,
+         trec_optim.Adagrad: EmbOptimType.EXACT_ADAGRAD,
+         trec_optim.RowWiseAdagrad: EmbOptimType.EXACT_ROWWISE_ADAGRAD,
++        trec_optim.AccumulateAdagrad: EmbOptimType.EXACT_ADAGRAD,
++        trec_optim.AccumulateAdam: EmbOptimType.ADAM,
++        trec_optim.AccumulateSGD: EmbOptimType.EXACT_SGD,
+     }
+     if optimizer_class not in lookup:
+         raise ValueError(f"Cannot cast {optimizer_class} to an EmbOptimType")
+diff --git a/torchrec/modules/embedding_configs.py b/torchrec/modules/embedding_configs.py
+index b665257a..1b6922f6 100644
+--- a/torchrec/modules/embedding_configs.py
++++ b/torchrec/modules/embedding_configs.py
+@@ -7,6 +7,7 @@
+
+ # pyre-strict
+
++import warnings
+ from dataclasses import dataclass, field
+ from enum import Enum, unique
+ from functools import partial
+@@ -17,6 +18,12 @@ import torch
+ from fbgemm_gpu.split_embedding_configs import SparseType
+ from fbgemm_gpu.split_table_batched_embeddings_ops_training import PoolingMode
+ from torchrec.types import DataType
++from torchrec.tensor_types import check
++
++
++_MAX_NUM_EMBEDDINGS = 1000000000
++_MAX_EMBEDDINGS_DIM = 4096
++_MAX_NAME_LENGTH = 4096
+
+
+ @unique
+@@ -116,6 +123,8 @@ def pooling_type_to_str(pooling_type: PoolingType) -> str:
+         return "sum"
+     elif pooling_type.value == PoolingType.MEAN.value:
+         return "mean"
++    elif pooling_type.value == PoolingType.NONE.value:
++        return "none"
+     else:
+         raise ValueError(f"Unsupported pooling type {pooling_type}")
+
+@@ -253,6 +262,26 @@ class EmbeddingConfig(BaseEmbeddingConfig):
+
+     pass
+
++    def __post_init__(self):
++        try:
++            from rec_sdk_common.validator.safe_checker import int_safe_check, str_safe_check, class_safe_chec
++            int_safe_check("num_embeddings", self.num_embeddings, min_value=1, max_value=_MAX_NUM_EMBEDDINGS)
++            int_safe_check("embedding_dim", self.embedding_dim, min_value=1, max_value=_MAX_EMBEDDINGS_DIM)
++            str_safe_check("name", self.name, min_len=1, max_len=_MAX_NAME_LENGTH)
++            class_safe_check("data_type", self.data_type, (DataType,))
++            class_safe_check("feature_names", self.feature_names, (list,))
++            for feature_name in self.feature_names:
++                str_safe_check("feature_name", feature_name, min_len=1, max_len=_MAX_NAME_LENGTH)
++            check(self.weight_init_max is None, "weight_init_max should be None")
++            check(self.weight_init_min is None, "weight_init_min should be None")
++            check(self.num_embeddings_post_pruning is None, "num_embeddings_post_pruning should be None")
++            check(self.init_fn is None, "init_fn should be None")
++            check(not self.need_pos, "need_pos should be False")
++        except ImportError as e:
++            warnings.warn(f"Module import failed: {e}, which may cause some security verification functions to fail. "
++                          f"Please ensure parameter correctness on your own.")
++        super().__post_init__()
++
+
+ class QuantConfig(NamedTuple):
+     activation: torch.quantization.PlaceholderObserver
+diff --git a/torchrec/modules/embedding_modules.py b/torchrec/modules/embedding_modules.py
+index d110fd57..c10b7633 100644
+--- a/torchrec/modules/embedding_modules.py
++++ b/torchrec/modules/embedding_modules.py
+@@ -7,6 +7,7 @@
+
+ # pyre-strict
+
++import warnings
+ import abc
+ from typing import Dict, List, Optional, Tuple, Union
+
+@@ -407,6 +408,18 @@ class EmbeddingCollection(EmbeddingCollectionInterface):
+         device: Optional[torch.device] = None,
+         need_indices: bool = False,
+     ) -> None:
++        try:
++            from rec_sdk_common.validator.safe_checker import class_safe_check
++            class_safe_check("tables", tables, (list,))
++            for table in tables:
++                class_safe_check("table", table, (EmbeddingConfig,))
++            class_safe_check("device", device, (torch.device, type(None)))
++            if device.type not in ["meta", "cpu", "npu"]:
++                raise ValueError(f"The device only support meta/cpu/npu, but get {device.type}.")
++            class_safe_check("need_indices", need_indices, (bool,))
++        except ImportError as e:
++            warnings.warn(f"Module import failed: {e}, which may cause some security verification functions to fail. "
++                          f"Please ensure parameter correctness on your own.")
+         super().__init__()
+         torch._C._log_api_usage_once(f"torchrec.modules.{self.__class__.__name__}")
+         self.embeddings: nn.ModuleDict = nn.ModuleDict()
+diff --git a/torchrec/optim/__init__.py b/torchrec/optim/__init__.py
+index 2b09f525..2db5d65f 100644
+--- a/torchrec/optim/__init__.py
++++ b/torchrec/optim/__init__.py
+@@ -36,6 +36,9 @@ from torchrec.optim.optimizers import (  # noqa
+     PartialRowWiseAdam,
+     PartialRowWiseLAMB,
+     SGD,
++    AccumulateAdagrad,
++    AccumulateSGD,
++    AccumulateAdam,
+ )
+ from torchrec.optim.rowwise_adagrad import RowWiseAdagrad  # noqa
+ from torchrec.optim.warmup import WarmupOptimizer, WarmupPolicy, WarmupStage  # noqa
+diff --git a/torchrec/optim/apply_optimizer_in_backward.py b/torchrec/optim/apply_optimizer_in_backward.py
+index 99ba72df..d2f30b36 100644
+--- a/torchrec/optim/apply_optimizer_in_backward.py
++++ b/torchrec/optim/apply_optimizer_in_backward.py
+@@ -12,6 +12,18 @@ from warnings import warn
+
+ import torch
+
++from torchrec.tensor_types import check
++from torchrec.optim.optimizers import (
++    SGD, Adam, Adagrad,
++    AccumulateAdagrad,
++    AccumulateSGD,
++    AccumulateAdam,
++)
++
++
++SUPPORT_OPTIM_TYPE_LIST = [torch.optim.SGD, torch.optim.Adam, torch.optim.Adagrad, SGD, Adam, Adagrad,
++                           AccumulateAdagrad, AccumulateSGD, AccumulateAdam]
++
+
+ def apply_optimizer_in_backward(
+     optimizer_class: Type[torch.optim.Optimizer],
+@@ -52,6 +64,13 @@ def apply_optimizer_in_backward(
+         "This API is deprecated. Please use Pytorch Distributed's _apply_optimizer_in_backward API instead.",
+         DeprecationWarning,
+     )
++    if optimizer_class not in SUPPORT_OPTIM_TYPE_LIST:
++        raise ValueError(f"Expected optimizer_class in [torch.optim.SGD, torch.optim.Adam, torch.optim.Adagrad, \
++                        torchrec.optim.optimizers.SGD, torchrec.optim.optimizers.Adam, torchrec.optim.optimizers.Adagrad],\
++                        torchrec.optim.optimizers.AccumulateAdagrad, torchrec.optim.optimizers.AccumulateSGD, \
++                        torchrec.optim.optimizers.AccumulateAdam],\
++                        but got {optimizer_class}")
++    check(optimizer_kwargs is not None and isinstance(optimizer_kwargs, Dict), "optimizer_kwargs should be Dict")
+     _apply_optimizer_in_backward(
+         optimizer_class=optimizer_class,
+         params=params,
+diff --git a/torchrec/optim/keyed.py b/torchrec/optim/keyed.py
+index 2f6b75d5..ec6b2ff1 100644
+--- a/torchrec/optim/keyed.py
++++ b/torchrec/optim/keyed.py
+@@ -28,6 +28,7 @@ import torch
+ from torch import optim
+ from torch.distributed._shard.sharded_tensor import ShardedTensor
+ from torch.distributed.tensor import DTensor
++from torchrec.tensor_types import check, MAX_MODULE_LOOP_TIMES
+
+ OptimizerFactory = Callable[[List[Union[torch.Tensor, ShardedTensor]]], optim.Optimizer]
+
+@@ -317,6 +318,13 @@ class CombinedOptimizer(KeyedOptimizer):
+     def __init__(
+         self, optims: List[Union[KeyedOptimizer, Tuple[str, KeyedOptimizer]]]
+     ) -> None:
++        check(isinstance(optims, List), "optims should be List")
++        check(len(optims) <= MAX_MODULE_LOOP_TIMES, "optims should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
++        for key_value in optims:
++            check_optim = isinstance(key_value, KeyedOptimizer)
++            check_optim_tuple = isinstance(key_value, Tuple) and len(key_value) == 2 and isinstance(key_value[1], KeyedOptimizer)
++            check(check_optim or check_optim_tuple, "optims should be list of KeyedOptimizer")
++
+         self.defaults: Dict[str, Any] = {}
+         # Append empty optimizer key if not passed.
+         self._optims: List[Tuple[str, KeyedOptimizer]] = []
+@@ -432,7 +440,12 @@ class KeyedOptimizerWrapper(KeyedOptimizer):
+         params: Mapping[str, Union[torch.Tensor, ShardedTensor]],
+         optim_factory: OptimizerFactory,
+     ) -> None:
++        check(params is not None, "params should not be None")
++        check(optim_factory is not None and callable(optim_factory), "optim_factory should be callable")
++
+         self._optimizer: optim.Optimizer = optim_factory(list(params.values()))
++        check(self._optimizer is not None and isinstance(self._optimizer, optim.Optimizer), "optim_factory should return Optimizer")
++
+         super().__init__(params, self._optimizer.state, self._optimizer.param_groups)
+
+     def zero_grad(self, set_to_none: bool = False) -> None:
+diff --git a/torchrec/optim/optimizers.py b/torchrec/optim/optimizers.py
+index 10ffcdb2..a2db69b3 100644
+--- a/torchrec/optim/optimizers.py
++++ b/torchrec/optim/optimizers.py
+@@ -15,6 +15,7 @@ import torch
+ from torch import nn
+
+ from torch.optim.optimizer import Optimizer
++from torchrec.tensor_types import check
+
+
+ def in_backward_optimizer_filter(
+@@ -30,6 +31,8 @@ def in_backward_optimizer_filter(
+     include(bool): If true, only yields params with in_backward_optimizer. If false, returns the outside set
+         Defaults to include params that are not in_backward (False)
+     """
++    check(named_parameters is not None and isinstance(named_parameters, Iterator), "named_parameters should be Iterator")
++
+     for fqn, param in named_parameters:
+         if hasattr(param, "_in_backward_optimizers") == include:
+             yield fqn, param
+@@ -180,3 +183,33 @@ class Adagrad(Optimizer):
+     # pyre-ignore
+     def step(self, closure=None) -> torch.Tensor:
+         raise NotImplementedError
++
++
++class AccumulateOptimizer:
++    def __init__(self, use_accumulate=False, accumulate_step=1):
++        # check
++        if not isinstance(accumulate_step, int) or accumulate_step <= 0:
++            raise ValueError("accumulate_step must be positive integer")
++        if not isinstance(use_accumulate, bool):
++            raise TypeError("use_accumulate must be bool")
++        # add accumulate flag and step
++        self.use_accumulate = use_accumulate
++        self.accumulate_step = accumulate_step
++
++
++class AccumulateAdagrad(Adagrad, AccumulateOptimizer):
++    def __init__(self, params, use_accumulate=False, accumulate_step=1, **kwargs):
++        AccumulateOptimizer.__init__(self, use_accumulate=use_accumulate, accumulate_step=accumulate_step)
++        Adagrad.__init__(self, params, **kwargs)
++
++
++class AccumulateSGD(SGD, AccumulateOptimizer):
++    def __init__(self, params, use_accumulate=False, accumulate_step=1, **kwargs):
++        AccumulateOptimizer.__init__(self, use_accumulate=use_accumulate, accumulate_step=accumulate_step)
++        SGD.__init__(self, params, **kwargs)
++
++
++class AccumulateAdam(Adam, AccumulateOptimizer):
++    def __init__(self, params, use_accumulate=False, accumulate_step=1, **kwargs):
++        AccumulateOptimizer.__init__(self, use_accumulate=use_accumulate, accumulate_step=accumulate_step)
++        Adam.__init__(self, params, **kwargs)
+diff --git a/torchrec/sparse/jagged_tensor.py b/torchrec/sparse/jagged_tensor.py
+index 2bbe0914..44a79102 100644
+--- a/torchrec/sparse/jagged_tensor.py
++++ b/torchrec/sparse/jagged_tensor.py
+@@ -28,6 +28,7 @@ from torchrec.pt2.checks import (
+     pt2_guard_size_oblivious,
+ )
+ from torchrec.streamable import Pipelineable
++from torchrec.tensor_types import check, MAX_MODULE_LOOP_TIMES
+
+ try:
+     torch.ops.load_library("//deeplearning/fbgemm/fbgemm_gpu:sparse_ops")
+@@ -50,6 +51,8 @@ except OSError:
+
+ logger: logging.Logger = logging.getLogger()
+
++MAX_VALUE = 2**31
++MAX_LENGTH = 10000
+
+ def _pin_and_move(tensor: torch.Tensor, device: torch.device) -> torch.Tensor:
+     """
+@@ -83,6 +86,10 @@ def _to_offsets(lengths: torch.Tensor) -> torch.Tensor:
+ def _to_lengths(offsets: torch.Tensor) -> torch.Tensor:
+     return offsets[1:] - offsets[:-1]
+
++def is_out_range(tensor, min_val, max_val):
++    out_of_range = (tensor < min_val) | (tensor > max_val)
++    return out_of_range.any().item()
++
+
+ @torch.jit.script_if_tracing
+ def _batched_lengths_to_offsets(lengths: torch.Tensor) -> torch.Tensor:
+@@ -594,6 +601,16 @@ class JaggedTensor(Pipelineable, metaclass=JaggedTensorMeta):
+         lengths: Optional[torch.Tensor] = None,
+         offsets: Optional[torch.Tensor] = None,
+     ) -> None:
++        check(isinstance(values, torch.Tensor), "values should be torch.Tensor")
++        check(isinstance(lengths, torch.Tensor), "lengths should be torch.Tensor")
++
++        check(values is not None and (values.is_floating_point() or not is_out_range(values, 0, 2**31)), "values should be int64 type in range [0, 2^31)")
++        check(lengths is not None and not is_out_range(lengths, 0, MAX_LENGTH), f"value should be [0, {MAX_LENGTH}]")
++        check(weights is None, "weights should be None")
++        if offsets is not None:
++            check(isinstance(offsets, torch.Tensor), "offsets should be torch.Tensor")
++            check(offsets[0] == 0, "offsets[0] should be 0")
++            check((offsets[1:] == lengths.cumsum(0)).all(), "offsets[1:] should be equal with lengths.cumsum()")
+
+         self._values: torch.Tensor = values
+         self._weights: Optional[torch.Tensor] = weights
+@@ -604,6 +621,13 @@ class JaggedTensor(Pipelineable, metaclass=JaggedTensorMeta):
+             _assert_tensor_has_no_elements_or_has_integers(lengths, "lengths")
+         self._lengths: Optional[torch.Tensor] = lengths
+         self._offsets: Optional[torch.Tensor] = offsets
++        self.param_check()
++
++    def param_check(self):
++        if not self._values.is_floating_point() and is_out_range(self._values, 0, 2 ** 31):
++            raise ValueError(f"Element in value Tensor must be in range[0, {MAX_VALUE}]")
++        if is_out_range(self._lengths, 0, MAX_LENGTH):
++            raise ValueError(f"Element in value Tensor must be in range[0, {MAX_LENGTH}]")
+
+     @staticmethod
+     def empty(
+@@ -2008,6 +2032,13 @@ class KeyedJaggedTensor(Pipelineable, metaclass=JaggedTensorMeta):
+         Returns:
+             KeyedJaggedTensor: constructed KeyedJaggedTensor.
+         """
++        check(jt_dict is not None and Dict, "jt_dict should be Dict")
++        check(len(jt_dict) != 0, "jt_dict should not be empty")
++        check(len(jt_dict) <= MAX_MODULE_LOOP_TIMES,
++              "jt_dict should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
++        for k in jt_dict:
++            check(isinstance(jt_dict[k], JaggedTensor), "value in jt_dict should be JaggedTensor")
++
+         kjt_keys = list(jt_dict.keys())
+         kjt_vals_list: List[torch.Tensor] = []
+         kjt_lens_list: List[torch.Tensor] = []
+diff --git a/torchrec/tensor_types.py b/torchrec/tensor_types.py
+index 6b88703d..5fa44cfb 100644
+--- a/torchrec/tensor_types.py
++++ b/torchrec/tensor_types.py
+@@ -17,6 +17,9 @@ import torch
+ import torch._prims_common as utils
+
+
++MAX_MODULE_LOOP_TIMES = 10000
++
++
+ def down_size(N: int, size: torch.Size) -> Tuple[int, int]:
+     assert size[-1] % N == 0, f"{size} last dim not divisible by {N}"
+     return (*size[:-1], size[-1] // N)
+@@ -175,3 +178,8 @@ class UInt2Tensor(UIntXTensor):
+
+     def __init__(self, elem: torch.Tensor) -> None:
+         super().__init__(UInt2Tensor.N, elem)
++
++
++def check(discriminant, error_msg):
++    if not discriminant:
++        raise ValueError(error_msg)
+diff --git a/version.txt b/version.txt
+index 26aaba0e..d370c8ed 100644
+--- a/version.txt
++++ b/version.txt
+@@ -1 +1 @@
+-1.2.0
++1.2.0+npu
