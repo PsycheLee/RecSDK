@@ -45,7 +45,7 @@ from util import setup_logging
 
 from dataset import RandomRecDataset, Batch
 from model import ModelEc as Model
-from training.torch_rec_v1.torchrec_embcache.src.torchrec_embcache.distributed.configs import ScoringParams
+from torchrec_embcache.src.torchrec_embcache.distributed.configs import ScoringParams
 
 _SAVE_PATH = "save_dir/sparse"
 

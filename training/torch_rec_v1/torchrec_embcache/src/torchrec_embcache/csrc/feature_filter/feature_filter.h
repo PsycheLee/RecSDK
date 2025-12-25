@@ -37,13 +37,15 @@ public:
         uint64_t evictThreshold,
         uint64_t evictStepInterval,
         const ScoringParams& params = {},
-        float score_decay = -1.0f)
+        float score_decay = -1.0f,
+        float evict_percentage = 0.0f)
         : tableName_(tableName),
           admitThreshold_(admitThreshold),
           evictThreshold_(evictThreshold),
           evictStepInterval_(evictStepInterval),
           scoreParams_(params),
-          score_decay_(score_decay) {}
+          score_decay_(score_decay,
+          evict_percentage_) {}
 
     void StatisticsKeyCount(const int64_t* featureDataPtr, const int64_t* countDataPtr, int64_t startIndex,
                             int64_t endIndex, bool isCountDataEmpty, int64_t countDim);
@@ -84,6 +86,7 @@ private:
     bool IsAdmitEnabled() const;
     ScoringParams scoreParams_;
     float score_decay_ = -1.0f;
+    float evict_percentage_ = 0.0f;
 };
 
 }  // namespace Embcache

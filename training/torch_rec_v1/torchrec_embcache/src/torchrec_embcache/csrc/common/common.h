@@ -67,6 +67,7 @@ struct AdmitAndEvictConfig {
 
     ScoringParams score_param;
     float score_decay = -1.0;
+    float evict_percentage = 0.0;
 
     AdmitAndEvictConfig() = default;
     AdmitAndEvictConfig(int64_t admitThreshold, float notAdmittedDefaultValue, uint64_t evictThreshold,
@@ -76,7 +77,8 @@ struct AdmitAndEvictConfig {
           evictThreshold(evictThreshold),
           evictStepInterval(evictStepInterval),
           score_param(std::move(score_param)),
-          score_decay(score_decay) {};
+          score_decay(score_decay),
+          evict_percentage(evict_percentage) {};
 
     bool IsAdmitEnabled() const
     {

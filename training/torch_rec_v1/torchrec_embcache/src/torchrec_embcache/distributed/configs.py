@@ -56,6 +56,7 @@ class AdmitAndEvictConfig:
 
     score_param: ScoringParams = field(default_factory=lambda: ScoringParams(a=1.0, b=0.0))
     score_decay: float = -1.0
+    evict_percentage: float = 0.0
 
     def __post_init__(self):
         """后置校验函数，确保参数类型和值的正确性"""

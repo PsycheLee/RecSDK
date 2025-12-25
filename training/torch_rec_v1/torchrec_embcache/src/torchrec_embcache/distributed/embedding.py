@@ -736,6 +736,7 @@ class EmbCacheShardedEmbeddingCollection(ShardedEmbeddingCollection):
             evict_step_interval=aaec_py.evict_step_interval,
             scoring_params=aaec_score_params,
             score_decay=aaec_py.score_decay,
+            evict_percentage=aaec_py.evict_percentage,
         )
         return aaec
 
