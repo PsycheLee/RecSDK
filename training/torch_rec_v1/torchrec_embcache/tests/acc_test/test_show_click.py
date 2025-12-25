@@ -52,7 +52,7 @@ _SAVE_PATH = "save_dir/sparse"
 WORLD_SIZE_STR = str(os.environ.get("WORLD_SIZE", "2"))
 WORLD_SIZE = int(WORLD_SIZE_STR) if WORLD_SIZE_STR.isalnum() else 2
 LOOP_TIMES = 400
-EVICT_STEP_INTERVAL = 10
+EVICT_STEP_INTERVAL = 100
 BATCH_NUM = LOOP_TIMES
 
 
@@ -292,10 +292,10 @@ class TestModel:
             assert len(tmp) == 58
             for key in range(0, 50, 2):
                 if key in tmp:
-                    assert tmp[key] == pytest.approx(4.4444444, rel=1e-8)
+                    assert tmp[key] == pytest.approx(2.22222222, rel=1e-8)
             for key in range(50, 58, 2):
                 if key in tmp:
-                    assert tmp[key] == pytest.approx(2.2222222, rel=1e-8)
+                    assert tmp[key] == pytest.approx(1.11111111, rel=1e-8)
 
             saver = Saver(rank=rank)
             saver.load(ddp_model, _SAVE_PATH)
