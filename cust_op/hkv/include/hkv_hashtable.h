@@ -1001,6 +1001,7 @@ class HashTable : public HashTableBase<K, V, S> {
         "Storage size of keys and scores in one bucket should be the mutiple "
         "of cache line size");
 
+    max_bucket_shift_ = static_cast<uint32_t>(std::log2(options_.max_bucket_size));
     // Construct table.
     create_table<key_type, value_type, score_type>(
         &table_, allocator_, block_dim_, options_.dim, options_.init_capacity,
@@ -1098,9 +1099,10 @@ class HashTable : public HashTableBase<K, V, S> {
 
     ACLRT_LAUNCH_KERNEL(insert_or_assign_kernel)(
       block_dim_, stream, table_->buckets, table_->buckets_size,
-      table_->buckets_num, options_.max_bucket_size, options_.dim,
+      table_->capacity, options_.max_bucket_size, options_.dim,
       const_cast<key_type*>(keys), const_cast<value_type*>(values),
-      const_cast<score_type*>(scores), n, global_epoch_, evict_strategy_, value_size_);
+      const_cast<score_type*>(scores), n, global_epoch_, evict_strategy_, value_size_,
+      max_bucket_shift_);
 
     NpuCheckError();
   }
@@ -2308,7 +2310,8 @@ class HashTable : public HashTableBase<K, V, S> {
   bool default_allocator_ = true;
   std::atomic<uint64_t> global_epoch_{
       static_cast<uint64_t>(IGNORED_GLOBAL_EPOCH)};
-  const size_t value_size_ = sizeof(V);
+  const uint32_t value_size_ = sizeof(V);
+  uint32_t max_bucket_shift_ = 0;
 };
 
 }  // namespace hkv
