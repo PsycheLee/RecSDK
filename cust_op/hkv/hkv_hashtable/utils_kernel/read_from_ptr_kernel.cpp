@@ -30,7 +30,7 @@ extern "C" __global__ __aicore__ void read_from_ptr_kernel(GM_ADDR src,
                                                            GM_ADDR dst,
                                                            const size_t dim,
                                                            size_t N,
-                                                           size_t value_size) {
+                                                           uint32_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   DISPATCH_VALUE_SIZE(
