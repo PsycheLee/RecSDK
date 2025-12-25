@@ -260,6 +260,12 @@ class TestModel:
             saver = Saver(rank=rank)
             saver.save(ddp_model, _SAVE_PATH)
 
+            saver.load(ddp_model, _SAVE_PATH)
+            for _ in range(200):
+                out, loss = pipe.progress(iter_)
+                results.append(loss.detach().cpu())
+                results.append(out.detach().cpu())
+
 
             def parsed_data(path, table):
                 import struct
@@ -277,7 +283,6 @@ class TestModel:
                     value_list = f"{total_file_size // 8}d"
                     value_data = struct.unpack(value_list, value_data)
 
-
                 total_file_size = os.path.getsize(key_file)
                 with open(key_file, 'rb') as f:
                     key_data = f.read(total_file_size)
@@ -285,6 +290,7 @@ class TestModel:
                     key_data = struct.unpack(key_list, key_data)
 
                 return (dict(zip(key_data, value_data)))
+
 
             tmp = parsed_data(save_dir, 'table0')
             tmp = parsed_data(save_dir, 'table1')
@@ -296,14 +302,6 @@ class TestModel:
             for key in range(50, 58, 2):
                 if key in tmp:
                     assert tmp[key] == pytest.approx(1.11111111, rel=1e-8)
-
-            saver = Saver(rank=rank)
-            saver.load(ddp_model, _SAVE_PATH)
-
-            for _ in range(200):
-                out, loss = pipe.progress(iter_)
-                results.append(loss.detach().cpu())
-                results.append(out.detach().cpu())
 
         return results
 
