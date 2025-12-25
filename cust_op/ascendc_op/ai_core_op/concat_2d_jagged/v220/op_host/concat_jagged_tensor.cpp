@@ -56,7 +56,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
             inputOffsetBegin[sliceIndex] = offset;
             sliceSize[sliceIndex] = offsets->GetData()[index + 1] - offsets->GetData()[index];
             sliceIndex++;
-       }
+        }
     }
 
     int64_t outputOffset = 0;

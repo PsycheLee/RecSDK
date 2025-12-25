@@ -51,12 +51,12 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int64_t sliceIndex = 0;
 
     for (int i = 0; i < offsetLen - 1; i++) {
-       for (int j = 0; j < jtNum; j++) {
-           int64_t index = j * offsetLen + i;
-           int64_t offset = offsets->GetData()[index];
-           outputOffsetBegin[sliceIndex] = offset;
-           sliceSize[sliceIndex] = offsets->GetData()[index + 1] - offsets->GetData()[index];
-           sliceIndex++;
+        for (int j = 0; j < jtNum; j++) {
+            int64_t index = j * offsetLen + i;
+            int64_t offset = offsets->GetData()[index];
+            outputOffsetBegin[sliceIndex] = offset;
+            sliceSize[sliceIndex] = offsets->GetData()[index + 1] - offsets->GetData()[index];
+            sliceIndex++;
        }
     }
 
