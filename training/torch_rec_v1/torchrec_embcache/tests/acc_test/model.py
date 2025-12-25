@@ -70,6 +70,7 @@ class ModelEc(torch.nn.Module):
         loss = result.sum()
         return loss, result
     
+    
 class ModelEcLabel(torch.nn.Module):
     def __init__(self, ec, feature_num):
         super().__init__()
