@@ -36,7 +36,6 @@ namespace AscendC {
     ConcatJaggedTensorTilingData *tilingData)
     {
         blockIdx_ = GetBlockIdx();
-
         jtNum_ = tilingData->jtNum;
         inputColSize_ = tilingData->inputColSize;
         ubMaxLength_ = tilingData->ubMaxLength;

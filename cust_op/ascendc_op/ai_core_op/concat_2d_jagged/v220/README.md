@@ -47,7 +47,6 @@ offsetLen = 4
 jtNum = 2
 ```
 输出：
-
 ```python
 result = tensor([[1,1,1,1,1,1,1,1],
                 [4,4,4,4,4,4,4,4],

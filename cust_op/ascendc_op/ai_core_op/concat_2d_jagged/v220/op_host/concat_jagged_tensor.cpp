@@ -177,6 +177,5 @@ public:
         this->AICore().AddConfig("ascend310p");
     }
 };
-
 OP_ADD(ConcatJaggedTensor);
 }
