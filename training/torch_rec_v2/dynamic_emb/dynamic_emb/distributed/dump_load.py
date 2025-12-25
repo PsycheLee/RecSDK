@@ -163,7 +163,7 @@ def DynamicEmbDump(
                 )
             else:
                 logging.warning(f"DynamicEmb Overwriting existing files in {path}")
-    dist.barrier(group=pg, device_ids=[torch.npu.current_device()])
+    dist.barrier(group=pg, device_ids=[torch_npu.npu.current_device()])
 
     # find embedding collections
     collections_list: List[Tuple[str, str, nn.Module]] = find_sharded_modules(model, "")

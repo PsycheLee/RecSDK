@@ -70,7 +70,7 @@ def test_find_pointers(optimizer_type, device, N, vocabulary_size, dim):
         0.5,
         128,
         1024,
-        -1,
+        device,
         False,
         False,
         0,
