@@ -28,7 +28,7 @@ using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void allocate_bucket_vectors_kernel(
     GM_ADDR buckets_gm, const size_t index, GM_ADDR address_gm,
-    size_t value_size) {
+    uint32_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   DISPATCH_VALUE_SIZE(
