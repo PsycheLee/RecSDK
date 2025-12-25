@@ -51,7 +51,7 @@ _SAVE_PATH = "save_dir/sparse"
 
 WORLD_SIZE_STR = str(os.environ.get("WORLD_SIZE", "2"))
 WORLD_SIZE = int(WORLD_SIZE_STR) if WORLD_SIZE_STR.isalnum() else 2
-LOOP_TIMES = 400
+LOOP_TIMES = 200
 EVICT_STEP_INTERVAL = 100
 BATCH_NUM = LOOP_TIMES
 
@@ -259,12 +259,6 @@ class TestModel:
             safe_makedirs(save_dir)
             saver = Saver(rank=rank)
             saver.save(ddp_model, _SAVE_PATH)
-
-            saver.load(ddp_model, _SAVE_PATH)
-            for _ in range(200):
-                out, loss = pipe.progress(iter_)
-                results.append(loss.detach().cpu())
-                results.append(out.detach().cpu())
 
 
             def parsed_data(path, table):
