@@ -367,18 +367,6 @@ index 43eeda32..e1575133 100644
                  ret += [
                      EmbeddingComputeKernel.FUSED_UVM.value,
                      EmbeddingComputeKernel.FUSED_UVM_CACHING.value,
-diff --git a/torchrec/distributed/model_parallel.py b/torchrec/distributed/model_parallel.py
-index 23ce0165..58423679 100644
---- a/torchrec/distributed/model_parallel.py
-+++ b/torchrec/distributed/model_parallel.py
-@@ -49,6 +49,7 @@ from torchrec.distributed.utils import (
- )
- from torchrec.optim.fused import FusedOptimizerModule
- from torchrec.optim.keyed import CombinedOptimizer, KeyedOptimizer
-+from torchrec.tensor_types import check, MAX_MODULE_LOOP_TIMES
- 
- try:
-     torch.ops.load_library("//deeplearning/fbgemm/fbgemm_gpu:sparse_ops")
 diff --git a/torchrec/distributed/planner/constants.py b/torchrec/distributed/planner/constants.py
 index 7dd86b06..57ee8d1d 100644
 --- a/torchrec/distributed/planner/constants.py
@@ -422,27 +410,6 @@ index 7dd86b06..57ee8d1d 100644
 +        return lookup.get(("npu", EmbeddingComputeKernel.FUSED.value))
  
      return lookup.get((compute_device, compute_kernel))
-diff --git a/torchrec/distributed/planner/planners.py b/torchrec/distributed/planner/planners.py
-index a7cd8479..b8e35951 100644
---- a/torchrec/distributed/planner/planners.py
-+++ b/torchrec/distributed/planner/planners.py
-@@ -67,6 +67,8 @@ from torchrec.distributed.types import (
-     ShardMetadata,
- )
- from torchrec.distributed.utils import none_throws
-+from torchrec.tensor_types import check
-+
- 
- logger: logging.Logger = logging.getLogger(__name__)
- 
-@@ -261,6 +263,7 @@ class EmbeddingShardingPlanner(ShardingPlanner):
-         Returns:
-             ShardingPlan: the sharding plan for the module.
-         """
-+        check(module is not None, "module can not be None")
-         if pg is None:
-             assert dist.is_initialized(), (
-                 "The default process group is not yet initialized. "
 diff --git a/torchrec/distributed/planner/shard_estimators.py b/torchrec/distributed/planner/shard_estimators.py
 index 97a5eb10..334e6327 100644
 --- a/torchrec/distributed/planner/shard_estimators.py
@@ -492,21 +459,20 @@ index 52909970..fad9df2d 100644
      )
  
 diff --git a/torchrec/distributed/planner/types.py b/torchrec/distributed/planner/types.py
-index b2a72503..add0977a 100644
+index b2a72503..abe833b5 100644
 --- a/torchrec/distributed/planner/types.py
 +++ b/torchrec/distributed/planner/types.py
-@@ -38,8 +38,9 @@ from torchrec.distributed.types import (
+@@ -38,8 +38,8 @@ from torchrec.distributed.types import (
  from torchrec.modules.embedding_configs import DataType
  from torchrec.modules.embedding_modules import EmbeddingCollectionInterface
  from torchrec.modules.mc_embedding_modules import ManagedCollisionEmbeddingCollection
 -
-+from torchrec.tensor_types import check, MAX_MODULE_LOOP_TIMES
  # ---- Perf ---- #
 +MAX_WORLD_SIZE = 83
  
  
  @dataclass(repr=True, eq=True)
-@@ -201,13 +202,14 @@ class Topology:
+@@ -201,13 +201,14 @@ class Topology:
              "cpu",
              "cuda",
              "mtia",
@@ -678,14 +644,13 @@ index 2b09f525..2db5d65f 100644
  from torchrec.optim.rowwise_adagrad import RowWiseAdagrad  # noqa
  from torchrec.optim.warmup import WarmupOptimizer, WarmupPolicy, WarmupStage  # noqa
 diff --git a/torchrec/optim/apply_optimizer_in_backward.py b/torchrec/optim/apply_optimizer_in_backward.py
-index 99ba72df..709c3997 100644
+index 99ba72df..e6e2415c 100644
 --- a/torchrec/optim/apply_optimizer_in_backward.py
 +++ b/torchrec/optim/apply_optimizer_in_backward.py
-@@ -12,6 +12,18 @@ from warnings import warn
+@@ -12,6 +12,17 @@ from warnings import warn
  
  import torch
  
-+from torchrec.tensor_types import check
 +from torchrec.optim.optimizers import (
 +    SGD, Adam, Adagrad,
 +    AccumulateAdagrad,
@@ -700,7 +665,7 @@ index 99ba72df..709c3997 100644
  
  def apply_optimizer_in_backward(
      optimizer_class: Type[torch.optim.Optimizer],
-@@ -52,6 +64,12 @@ def apply_optimizer_in_backward(
+@@ -52,6 +63,12 @@ def apply_optimizer_in_backward(
          "This API is deprecated. Please use Pytorch Distributed's _apply_optimizer_in_backward API instead.",
          DeprecationWarning,
      )
@@ -713,31 +678,11 @@ index 99ba72df..709c3997 100644
      _apply_optimizer_in_backward(
          optimizer_class=optimizer_class,
          params=params,
-diff --git a/torchrec/optim/keyed.py b/torchrec/optim/keyed.py
-index 2f6b75d5..e7aa8b59 100644
---- a/torchrec/optim/keyed.py
-+++ b/torchrec/optim/keyed.py
-@@ -28,6 +28,7 @@ import torch
- from torch import optim
- from torch.distributed._shard.sharded_tensor import ShardedTensor
- from torch.distributed.tensor import DTensor
-+from torchrec.tensor_types import check, MAX_MODULE_LOOP_TIMES
- 
- OptimizerFactory = Callable[[List[Union[torch.Tensor, ShardedTensor]]], optim.Optimizer]
- 
 diff --git a/torchrec/optim/optimizers.py b/torchrec/optim/optimizers.py
-index 10ffcdb2..d24ca89f 100644
+index 10ffcdb2..56a8f2d3 100644
 --- a/torchrec/optim/optimizers.py
 +++ b/torchrec/optim/optimizers.py
-@@ -15,6 +15,7 @@ import torch
- from torch import nn
- 
- from torch.optim.optimizer import Optimizer
-+from torchrec.tensor_types import check
- 
- 
- def in_backward_optimizer_filter(
-@@ -180,3 +181,33 @@ class Adagrad(Optimizer):
+@@ -180,3 +180,33 @@ class Adagrad(Optimizer):
      # pyre-ignore
      def step(self, closure=None) -> torch.Tensor:
          raise NotImplementedError
@@ -772,18 +717,10 @@ index 10ffcdb2..d24ca89f 100644
 +        AccumulateOptimizer.__init__(self, use_accumulate=use_accumulate, accumulate_step=accumulate_step)
 +        Adam.__init__(self, params, **kwargs)
 diff --git a/torchrec/sparse/jagged_tensor.py b/torchrec/sparse/jagged_tensor.py
-index 2bbe0914..7dbdb8e1 100644
+index 2bbe0914..a55ae688 100644
 --- a/torchrec/sparse/jagged_tensor.py
 +++ b/torchrec/sparse/jagged_tensor.py
-@@ -28,6 +28,7 @@ from torchrec.pt2.checks import (
-     pt2_guard_size_oblivious,
- )
- from torchrec.streamable import Pipelineable
-+from torchrec.tensor_types import check, MAX_MODULE_LOOP_TIMES
- 
- try:
-     torch.ops.load_library("//deeplearning/fbgemm/fbgemm_gpu:sparse_ops")
-@@ -50,6 +51,8 @@ except OSError:
+@@ -50,6 +50,8 @@ except OSError:
  
  logger: logging.Logger = logging.getLogger()
  
