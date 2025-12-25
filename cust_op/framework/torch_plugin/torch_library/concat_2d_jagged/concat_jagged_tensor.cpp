@@ -81,19 +81,17 @@ at::Tensor concat_2d_jagged_npu(
 
     TORCH_CHECK(valuesA.size(0) >= 1, "values must have length >= 1.");
 
-    //check type
+    // check type
     TORCH_CHECK(valuesA.dtype() == at::kFloat || valuesA.dtype() == at::kHalf || valuesA.dtype() == at::kBFloat16,
-               "valuesA must have be kFloat or kHalf or kBFloat16 dtype.");
+                "valuesA must have be kFloat or kHalf or kBFloat16 dtype.");
     TORCH_CHECK(valuesB.dtype() == at::kFloat || valuesB.dtype() == at::kHalf || valuesB.dtype() == at::kBFloat16,
-               "valuesB must have be kFloat or kHalf or kBFloat16 dtype.");
+                "valuesB must have be kFloat or kHalf or kBFloat16 dtype.");
     TORCH_CHECK(offsetA.dtype() == at::kLong || offsetA.dtype() == at::kInt,
                 "offsetA must have be kLong or kInt dtype.");
     TORCH_CHECK(offsetB.dtype() == at::kLong || offsetB.dtype() == at::kInt,
                 "offsetB must have be kLong or kInt dtype.");
 
     TORCH_CHECK(valuesA.dtype() == valuesB.dtype(), "values must have same dtype.");
-
-
 
     // offsetlen
     int64_t offsetlen = offsetA.size(0);
@@ -138,10 +136,9 @@ tuple<Tensor, Tensor> split_2d_jagged_npu(
     // check values
     TORCH_CHECK(values.dim() == EXPECTED_DIM_2D, "values must be a 2-dimensional tensor.");
 
-    //check type
+    // check type
     TORCH_CHECK(values.dtype() == at::kFloat || values.dtype() == at::kHalf || values.dtype() == at::kBFloat16,
-               "values must have be kFloat or kHalf or kBFloat16 dtype.");
-
+                "values must have be kFloat or kHalf or kBFloat16 dtype.");
     TORCH_CHECK(offsetA.dtype() == at::kLong || offsetA.dtype() == at::kInt,
                 "offsetA must have be kLong or kInt dtype.");
     TORCH_CHECK(offsetB.dtype() == at::kLong || offsetB.dtype() == at::kInt,
@@ -173,7 +170,7 @@ tuple<Tensor, Tensor> split_2d_jagged_npu(
 }
 
 // 通过继承torch::autograd::funcation类实现前反向绑定
-class ConcatJaggedFunction: public torch::autograd::Function<ConcatJaggedFunction> {
+class ConcatJaggedFunction : public torch::autograd::Function<ConcatJaggedFunction> {
 public:
     static at::Tensor forward(AutogradContext* ctx,
                               const int64_t &maxSeqlen,
@@ -204,7 +201,7 @@ public:
     }
 };
 
-class SplitJaggedFunction: public torch::autograd::Function<SplitJaggedFunction> {
+class SplitJaggedFunction : public torch::autograd::Function<SplitJaggedFunction> {
 public:
     static std::vector<at::Tensor> forward(AutogradContext* ctx,
                                          const Tensor &values,
@@ -244,7 +241,8 @@ at::Tensor concat_2d_jagged_autograd(
     const Tensor &offsetA,
     const Tensor &offsetB,
     const bool isReplace = false,
-    const int64_t nPrefixFromRight = 0) {
+    const int64_t nPrefixFromRight = 0)
+    {
         return ConcatJaggedFunction::apply(maxSeqlen, valuesA, valuesB, offsetA, offsetB, false, 0);
     }
 
@@ -255,7 +253,8 @@ tuple<Tensor, Tensor> split_2d_jagged_autograd(
     const Tensor &offsetA,
     const Tensor &offsetB,
     const SymInt dense_size = 0,
-    const SymInt nPrefixToRight = 0) {
+    const SymInt nPrefixToRight = 0)
+    {
         auto result = SplitJaggedFunction::apply(values, maxSeqlen, offsetA, offsetB, 0, 0);
         return {result[0], result[1]};
     }
