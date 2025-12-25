@@ -85,7 +85,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     auto inputXDesc = context->GetInputDesc(0);
     ge::DataType xDtype{ge::DT_FLOAT};
     xDtype = inputXDesc->GetDataType();
-    uint32_t ubMaxLength = maxUbSize / sizeof(xDtype);
+    uint32_t ubMaxLength = maxUbSize / ge::GetSizeByDataType(xDtype);
     ubMaxLength = ubMaxLength & ~(ALIGN - 1);
 
     // 设置tiling
