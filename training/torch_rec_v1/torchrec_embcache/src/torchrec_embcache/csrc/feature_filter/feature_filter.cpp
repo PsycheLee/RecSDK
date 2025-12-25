@@ -125,7 +125,8 @@ void FeatureFilter::FeatureScoreEvict()
     }
 
     size_t totalSize = scoreRecordMap_.size();
-    size_t evictCount = totalSize / 10; // 淘汰10%
+    float evict_percentage_ = 0.0f;
+    size_t evictCount = totalSize * evict_percentage_; // 淘汰10%
 
     // 如果计算出的淘汰数量为0，但map不为空，则至少淘汰1个元素
     if (evictCount == 0 && totalSize > 0) {
