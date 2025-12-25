@@ -30,7 +30,7 @@ extern "C" __global__ __aicore__ void find_or_insert_ptr_kernel_v2(
     GM_ADDR buckets, GM_ADDR buckets_size, uint64_t buckets_num,
     uint32_t bucket_capacity, uint32_t dim, GM_ADDR keys, GM_ADDR value_ptrs,
     GM_ADDR scores, GM_ADDR key_ptrs, uint64_t n, GM_ADDR founds,
-    uint64_t global_epoch, int32_t evict_strategy, size_t value_size) {
+    uint64_t global_epoch, int32_t evict_strategy, uint32_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   const uint64_t thread_all = THREAD_NUM * GetBlockNum();

@@ -20,7 +20,7 @@
 using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void rehash_kernel(
-    GM_ADDR table_gm, const size_t old_buckets_num, size_t value_size) {
+    GM_ADDR table_gm, const size_t old_buckets_num, uint32_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   __gm__ Table<uint64_t, float, uint64_t>* __restrict__ table =

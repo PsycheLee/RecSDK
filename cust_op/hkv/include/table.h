@@ -94,7 +94,7 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
       (*table)->bytes_per_slice /
       ((*table)->bucket_max_size * sizeof(V) * (*table)->dim);
   size_t num_of_allocated_buckets = 0;
-  constexpr size_t value_size = sizeof(V);
+  constexpr uint32_t value_size = sizeof(V);
   realloc_host<V**>(
       &((*table)->slices), (*table)->num_of_memory_slices * sizeof(V*),
       ((*table)->num_of_memory_slices + num_of_memory_slices) * sizeof(V*),
@@ -278,7 +278,7 @@ void destroy_table(Table<K, V, S>** table, BaseAllocator* allocator) {
   /* NOTICE: Only the buckets which index is the times of
    * `num_of_buckets_per_alloc` will hold a real address, and need to be freed
    */
-  constexpr size_t value_size = sizeof(V);
+  constexpr uint32_t value_size = sizeof(V);
   for (size_t i = 0; i < (*table)->buckets_num;
        i += (*table)->num_of_buckets_per_alloc) {
     uint8_t* h_address;
