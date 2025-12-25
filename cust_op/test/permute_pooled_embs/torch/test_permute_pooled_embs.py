@@ -17,16 +17,11 @@
 import itertools
 import random
 import sysconfig
-from math import e
-from typing import Any
-
-import numpy as np
-from numpy import dtype, int64
 import pytest
 import torch
 import torch_npu
 import fbgemm_gpu
-
+import numpy as np
 
 
 DEVICE = "npu:0"
@@ -61,8 +56,8 @@ def get_result(tensors: dict, device: str = 'cpu', is_mxrec: bool = False):
     return [x.cpu() if isinstance(x, torch.Tensor) else x for x in results]
 
 
-T = np.random.randint(2, 20, 6)
-B = [32, 128, 1024, 2048, 10240, 102400]
+T = np.random.randint(4, 41, 6)
+B = [32, 128, 512, 1024, 2048, 4096, 8192, 16384]
 SHAPE_LIST = list(itertools.product(T, B))
 
 
@@ -82,7 +77,7 @@ def test_permute_pooled_embs_aligned(types, shapes, is_mxrec):
     t, b = shapes
 
     # 每个特征的维度随机选择[32, 64]中的一个
-    choices = torch.tensor([32, 64], dtype=torch.int64)
+    choices = torch.tensor([16, 32, 64, 128], dtype=torch.int64)
     embs_dims = choices[torch.randint(0, len(choices), (t,), dtype=torch.int64)]
     offset_dim_list = torch.cat([torch.tensor([0], dtype=torch.int64), torch.cumsum(embs_dims, dim=0)])
     permute = torch.randperm(t, dtype=torch.int64)
