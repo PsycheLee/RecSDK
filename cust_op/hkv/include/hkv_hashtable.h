@@ -1095,11 +1095,25 @@ class HashTable : public HashTableBase<K, V, S> {
       check_evict_strategy(scores);
     }
 
+    unsigned __int128 one_u128 = 1;
+    uint64_t divisor_shift;
+    uint64_t divisor = table_->capacity;
+    for (divisor_shift = 0; divisor_shift < 64; divisor_shift++) {
+      if ((one_u128 << divisor_shift) >= divisor) {
+        break;
+      }
+    }
+    unsigned __int128 magic_u128 = ((one_u128 << 64) * (one_u128 << divisor_shift)) / divisor + 1;
+    uint64_t magic = static_cast<uint64_t>(magic_u128);
+
+    uint32_t max_bucket_shift = static_cast<uint32_t>(std::log2(options_.max_bucket_size));
+
     ACLRT_LAUNCH_KERNEL(insert_or_assign_kernel)(
       block_dim_, stream, table_->buckets, table_->buckets_size,
-      table_->buckets_num, options_.max_bucket_size, options_.dim,
+      table_->capacity, options_.max_bucket_size, options_.dim,
       const_cast<key_type*>(keys), const_cast<value_type*>(values),
-      const_cast<score_type*>(scores), n, global_epoch_, evict_strategy_, value_size_);
+      const_cast<score_type*>(scores), n, global_epoch_, evict_strategy_, value_size_,
+      max_bucket_shift, magic, divisor_shift - 1);
 
     NpuCheckError();
   }
@@ -2307,7 +2321,7 @@ class HashTable : public HashTableBase<K, V, S> {
   bool default_allocator_ = true;
   std::atomic<uint64_t> global_epoch_{
       static_cast<uint64_t>(IGNORED_GLOBAL_EPOCH)};
-  const size_t value_size_ = sizeof(V);
+  const uint32_t value_size_ = sizeof(V);
 };
 
 }  // namespace hkv
