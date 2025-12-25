@@ -66,7 +66,8 @@ EmbcacheManager::EmbcacheManager(const std::vector<EmbConfig>& embConfigs, bool 
                 aaeConfig.evictThreshold,
                 aaeConfig.evictStepInterval,
                 aaeConfig.score_param,
-                aaeConfig.score_decay);
+                aaeConfig.score_decay,
+                aaeConfig.evict_percentage);
         }
     }
     TORCH_CHECK(embConfigs.size() > 0, "ERROR, Size of embConfigs must > 0")

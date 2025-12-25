@@ -213,22 +213,6 @@ def weight_init(param: torch.nn.Parameter):
     param.data.copy_(result)
 
 
-def _get_init_weight(table_dims: List[int]):
-    init_embs = []
-    for dim in table_dims:
-        emb = torch.linspace(0, 1, steps=dim)
-        init_embs.append(emb)
-    return init_embs
-
-
-def _get_init_optimizer_slot(table_dims: List[int]):
-    init_slots = []
-    for dim in table_dims:
-        slot = torch.zeros((dim,))
-        init_slots.append(slot)
-    return init_slots
-
-
 class TestModel:
     def __init__(self, rank, world_size, device):
         self.rank = rank
