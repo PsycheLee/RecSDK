@@ -126,9 +126,14 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
         outputRow += offsets->GetData()[i * offsetLen];
     }
     const gert::Shape *x_shape = context->GetInputShape(0);
+    if (x_shape == nullptr) {
+        OPS_LOG_E("[ERROR]", "InputShape should not be nullptr.");
+        return ge::GRAPH_FAILED;
+        }
     uint32_t dimNum = x_shape->GetDimNum();
     gert::Shape* y_shape  = context->GetOutputShape(0);
     if (y_shape == nullptr) {
+        OPS_LOG_E("[ERROR]", "OutputShape should not be nullptr.");
         return ge::GRAPH_FAILED;
     }
     y_shape->SetDimNum(dimNum);
