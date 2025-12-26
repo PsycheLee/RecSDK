@@ -294,27 +294,16 @@ class TestDynamicEmbeddingCollectionSharder:
             pytest.fail(f"unexpected exception raised: {e}")
 
     @staticmethod
-    def test_fused_params_value_err():
+    @pytest.mark.parametrize("invalid_value", ["xxx", {123: "xxx"}])
+    def test_fused_params_value_err(invalid_value):
         with pytest.raises(ValueError):
-            DynamicEmbeddingCollectionSharder(
-                fused_params="xxx",
-            )
-            DynamicEmbeddingCollectionSharder(
-                fused_params={123: "xxx"},
-            )
+            DynamicEmbeddingCollectionSharder(fused_params=invalid_value)
 
     @staticmethod
-    def test_qcomm_codecs_registry_value_err():
+    @pytest.mark.parametrize("invalid_value", ["xxx", {123: "xxx"}, {"123": "xxx"}])
+    def test_qcomm_codecs_registry_value_err(invalid_value):
         with pytest.raises(ValueError):
-            DynamicEmbeddingCollectionSharder(
-                qcomm_codecs_registry="xxx",
-            )
-            DynamicEmbeddingCollectionSharder(
-                qcomm_codecs_registry={123: "xxx"},
-            )
-            DynamicEmbeddingCollectionSharder(
-                qcomm_codecs_registry={"123": "xxx"},
-            )
+            DynamicEmbeddingCollectionSharder(qcomm_codecs_registry=invalid_value)
 
     @staticmethod
     def test_use_index_dedup_value_err():
