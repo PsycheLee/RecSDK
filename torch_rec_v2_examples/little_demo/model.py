@@ -173,7 +173,7 @@ def get_planner(
                     mode=DynamicEmbInitializerMode.NORMAL
                 ),
                 training=training,
-                global_hbm_for_values=total_hbm_need,
+                global_hbm_for_values=int(total_hbm_need),
             ),
         )
         dict_const[eb_config.name] = const
