@@ -19,6 +19,7 @@
 
 import argparse
 from typing import List, Dict, Any
+import math
 
 import torch
 import torch.distributed as dist
@@ -40,7 +41,6 @@ from dynamic_emb import (
     DynamicEmbeddingShardingPlanner,
     DynamicEmbParameterConstraints,
     DynamicEmbeddingCollectionSharder,
-    EmbOptimType,
 )
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     EmbOptimType, 
