@@ -5,8 +5,8 @@
  * This source code is licensed under the BSD-style license found in the
  * LICENSE file in the root directory of this source tree.
  */
-#ifndef SCORNING_STRATEGY_H
-#define SCORNING_STRATEGY_H
+#ifndef SCORE_STRATEGY_H
+#define SCORE_STRATEGY_H
 
 #include <cstdint>
 #include "common/common.h"
@@ -19,4 +19,4 @@ namespace Embcache {
     }
 }
 
-#endif // SCORNING_STRATEGY_H
+#endif // SCORE_STRATEGY_H

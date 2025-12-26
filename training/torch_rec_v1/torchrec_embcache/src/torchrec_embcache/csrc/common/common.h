@@ -54,7 +54,10 @@ enum class BeforeRemoveFuncState {
 
 
 struct ScoringParams {
-    float a = 1.0;
+    '''
+    score = a* count + b *label
+    '''
+    float a = 1.0; 
     float b = 0.0;
 };
 

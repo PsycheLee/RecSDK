@@ -21,6 +21,7 @@ class ScoringParams:
     a: float
     b: float
 
+
 class AdmitAndEvictConfig:
     admit_threshold: Optional[int]
     not_admitted_default_value: Optional[float]

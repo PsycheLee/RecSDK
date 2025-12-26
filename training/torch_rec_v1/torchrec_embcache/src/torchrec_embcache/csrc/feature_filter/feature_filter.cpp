@@ -15,7 +15,7 @@
 #include <c10/util/Exception.h>
 #include "common/constants.h"
 #include "utils/logger.h"
-#include "scorning_strategy.h"
+#include "score_strategy.h"
 
 namespace Embcache {
 
@@ -156,8 +156,8 @@ void FeatureFilter::FeatureScoreEvict()
         scoreRecordMap_.erase(feature);
            
     if (IsAdmitEnabled()) {
-        auto featureIt = featureRecordMap_.find(feature);
-        featureRecordMap_.erase(feature);
+            auto featureIt = featureRecordMap_.find(feature);
+            featureRecordMap_.erase(feature);
         }
     }
     LOG_INFO("The table name: {}, get evict keys size: {}", tableName_, evictKeys.size());
