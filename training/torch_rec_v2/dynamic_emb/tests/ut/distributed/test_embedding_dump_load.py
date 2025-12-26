@@ -32,7 +32,6 @@ sys.modules["dynamic_emb_extensions"] = mock_dynamicemb_extensions
 
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import EmbOptimType
 from dynamic_emb.distributed.batched_dynamicemb_table import BatchedDynamicEmbeddingTablesV2
-from dynamic_emb.distributed.key_value_table import KeyValueTable
 from dynamic_emb.distributed.types import (
     KEY_TYPE, 
     EMBEDDING_TYPE, 
