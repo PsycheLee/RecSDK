@@ -219,83 +219,94 @@ torch::Tensor load_from_pointer(const torch::Tensor& pointers, torch::Tensor& ds
     return dst;
 }
 
-
+// 结构体保持不变，但我们现在直接存放 Tensor，方便内存管理
 struct DedupResult {
-    std::vector<int64_t> unique_elements;
-    std::vector<int32_t> counts;
-    std::vector<int32_t> reverse_indices;
+    at::Tensor unique_elements;
+    at::Tensor counts;
+    at::Tensor reverse_indices;
+    int32_t unique_count;
 };
 
 class OffsetIndexedDeduplicator {
 private:
-    int min_val;
-    int max_val;
-    // 预设栈空间最大支持的范围 (例如 20000，可根据需要调整)
-    static constexpr int MAX_STACK_RANGE = 100005; 
+    int64_t min_val;
+    int64_t max_val;
+    // 10w 的 range，建议直接用静态数组或 std::vector
+    // 这里使用 vector 动态分配，避免栈溢出风险，性能对于 10w 级别几乎无异
+    std::vector<int32_t> val_to_res_idx;
 
 public:
-    // 保持原接口，通过构造函数传入范围
-    OffsetIndexedDeduplicator(int min, int max) : min_val(min), max_val(max) {
-        // 安全检查：防止超出栈预留空间
-        if ((max - min + 1) > MAX_STACK_RANGE) {
-            // 实际工程中这里可以抛出异常或处理
-            throw std::runtime_error("Range exceeds MAX_STACK_RANGE");
-        }
+    OffsetIndexedDeduplicator(int64_t min, int64_t max) : min_val(min), max_val(max) {
+        val_to_res_idx.resize(max - min + 1, -1);
     }
 
     DedupResult deduplicate(const at::Tensor& data) {
-        const size_t n = data.numel();
-        DedupResult res;
+        const int64_t n = data.numel();
         
-        // 返回用的数组（接口要求），预分配空间以防运行中扩容
-        res.reverse_indices.resize(n);
+        // 1. 强制在 CPU 上预分配空间，彻底解决 PrivateUse1 报错
+        auto options_i64 = torch::TensorOptions().dtype(torch::kInt64).device(torch::kCPU);
+        auto options_i32 = torch::TensorOptions().dtype(torch::kInt32).device(torch::kCPU);
 
-        int reserve_size = std::min((size_t)MAX_STACK_RANGE, n);
-        res.unique_elements.reserve(reserve_size);
-        res.counts.reserve(reserve_size);
+        DedupResult res;
+        res.unique_elements = at::empty({n}, options_i64);
+        res.counts = at::zeros({n}, options_i32);
+        res.reverse_indices = at::empty({n}, options_i32);
 
-        // --- 核心：完全在栈上分配内存 ---
-        int val_to_res_idx[MAX_STACK_RANGE];    // 值到 res_idx 的映射
-        // 这一步是必须的：初始化为 -1，代表“没见过”
-        std::fill_n(val_to_res_idx, MAX_STACK_RANGE, -1);
+        // 2. 获取原始指针，这是性能优化的核心（避开 .item()）
+        const int64_t* input_ptr = data.data_ptr<int64_t>();
+        int64_t* unique_ptr = res.unique_elements.data_ptr<int64_t>();
+        int32_t* counts_ptr = res.counts.data_ptr<int32_t>();
+        int32_t* rev_ptr = res.reverse_indices.data_ptr<int32_t>();
+        int32_t* lookup_table = val_to_res_idx.data();
 
-        int unique_idx = 0; // 记录当前唯一元素的index
+        int32_t unique_idx = 0;
 
-        for (size_t i = 0; i < n; ++i) {
-            const int val = data[i].item<int>();
-            const int offset = val - min_val; // 偏移量
+        // 3. 核心算法：单次遍历，全指针操作
+        for (int64_t i = 0; i < n; ++i) {
+            const int64_t val = input_ptr[i];
+            const int64_t offset = val - min_val;
 
-            int target_idx = val_to_res_idx[offset]; // 找到当前值在unique_elements中的index
+            int32_t target_idx = lookup_table[offset];
 
-            // 判断和更新
-            if (target_idx == -1) { // 第一次见到
-                // 第一次见到：设置offset对应的unique_elements中的index
+            if (target_idx == -1) {
                 target_idx = unique_idx;
-                val_to_res_idx[offset] = target_idx;
-                // 输出1：去重后的数组
-                res.unique_elements.push_back(val);
-                res.counts.push_back(1); // 初始化计数
+                lookup_table[offset] = target_idx;
+                unique_ptr[unique_idx] = val;
+                counts_ptr[unique_idx] = 1;
                 unique_idx++;
             } else {
-                // 已存在元素的逻辑
-                // 输出2：每个 unique key 的计数更新
-                res.counts[target_idx]++;
+                counts_ptr[target_idx]++;
             }
-            // 输出3：逆向索引
-            res.reverse_indices[i] = target_idx;
+            rev_ptr[i] = target_idx;
         }
+
+        res.unique_count = unique_idx;
         return res;
     }
 };
 
 std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> offset_index_unique(const at::Tensor& key) {
-    OffsetIndexedDeduplicator deduplicator(key.min().item<int>(), key.max().item<int>());
-    auto res = deduplicator.deduplicate(key);
+    // 确保数据在 CPU 上。如果是 NPU Tensor，这一步会自动同步搬运
+    at::Tensor key_cpu = key.to(at::kCPU).contiguous();
+    
+    // 获取范围，注意 .item() 只能在 CPU Tensor 上高效执行一次
+    int64_t min_v = key_cpu.min().item<int64_t>();
+    int64_t max_v = key_cpu.max().item<int64_t>();
+
+    OffsetIndexedDeduplicator deduplicator(min_v, max_v);
+    auto res = deduplicator.deduplicate(key_cpu);
+
+    // 4. 裁剪并返回
+    // .narrow() 不会拷贝内存，只是创建一个视图
+    auto final_unique = res.unique_elements.narrow(0, 0, res.unique_count);
+    auto final_counts = res.counts.narrow(0, 0, res.unique_count);
+    
     return std::make_tuple(
-        at::from_blob(res.unique_elements.data(), {static_cast<int64_t>(res.unique_elements.size())}, key.options().dtype(torch::kInt64)),
-        at::from_blob(res.counts.data(), {static_cast<int64_t>(res.counts.size())}, key.options().dtype(torch::kInt32)),
-        at::from_blob(res.reverse_indices.data(), {static_cast<int64_t>(res.reverse_indices.size())}, key.options().dtype(torch::kInt32)),
-        at::from_blob(res.unique_elements.data(), {static_cast<int64_t>(res.unique_elements.size())}, key.options().dtype(torch::kInt64)));
+        final_unique, 
+        final_counts, 
+        res.reverse_indices, 
+        final_unique.clone() // 对应你原本的第四个返回值
+    );
 }
 
 std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> unique_op_impl(const at::Tensor& key)

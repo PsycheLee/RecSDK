@@ -16,59 +16,76 @@
 # ==============================================================================
 
 
-
 import time
 import torch
 import torch_npu
 import dynamic_emb_extensions
 
-
-def get_torch_unique_result(key: torch.Tensor) -> torch.Tensor:
-    return torch.unique(key, return_counts=True, return_inverse=True)
-
-
-def run_dynamic_emb_unique_test(key_size, range_max, dtype, device_id, warmup_iter=10, repeat_iter=100):
-    # 1. set device
+def verify_and_profile(key_size, range_max, dtype, device_id):
+    # 1. 环境准备
     torch.npu.set_device(device_id)
-
-    # 2. generate random key
     torch.manual_seed(42)
     
-    # key = torch.randint(0, range_max, (key_size,), dtype=dtype, device=f"npu:{device_id}")
+    # 生成测试数据 (NPU Tensor)
+    key = torch.randint(0, range_max, (key_size,), dtype=dtype, device=f"npu:{device_id}")
+
+    # 2. 运行 torch 原生算子获取基准结果
+    # torch.unique 返回: (unique_elements, inverse_indices, counts)
+    # 注意：torch 原生 unique 默认会对结果进行排序
+    t_start = time.perf_counter()
+    expected_unique, expected_inverse, expected_counts = torch.unique(
+        key, return_inverse=True, return_counts=True
+    )
+    torch.npu.synchronize()
+    t_torch = (time.perf_counter() - t_start) * 1000000
+
+    # 3. 运行自定义算子
+    # 假设你的返回顺序是 (unique, reverse_idx, counts, ...)
+    t_start = time.perf_counter()
+    my_unique, my_reverse, my_counts = dynamic_emb_extensions.unique_op(key)
+    torch.npu.synchronize()
+    t_custom = (time.perf_counter() - t_start) * 1000000
+
+    # 4. 准确性验证 (Accuracy Verification)
+    # 由于你的实现是基于 Offset 的，顺序是按元素出现的先后顺序，与 torch.unique 的升序不同
+    # 我们通过排序后再对比结果是否一致
     
-    key = torch.randint(0, range_max, (key_size,), dtype=dtype, device=torch.device("cpu"))
+    # 验证唯一元素集合是否一致
+    my_unique_sorted, sorted_indices = torch.sort(my_unique.cpu())
+    expected_unique_sorted = expected_unique.cpu()
+    
+    # 验证计数是否一致 (按排序后的顺序对齐)
+    my_counts_sorted = my_counts.cpu()[sorted_indices]
+    expected_counts_sorted = expected_counts.cpu()
 
-    # 3. warm up
-    for _ in range(warmup_iter):
-        dynamic_emb_extensions.unique_op(key)
-        torch_npu.synchronize(device_id)
-        # torch.npu.synchronize()
+    # 验证逆向索引 (通过恢复原始 Tensor 来验证最稳妥)
+    # 用 unique_elements[inverse_indices] 应该能还原回原始 key
+    reconstructed_key = my_unique.cpu()[my_reverse.cpu().long()]
+    is_inverse_correct = torch.equal(reconstructed_key, key.cpu())
 
-    # 4. measure torch unique time
-    torch_npu.synchronize(device_id)
-    start_time = time.perf_counter()
-    for _ in range(repeat_iter):
-        dynamic_emb_extensions.unique_op(key)
-        torch_npu.synchronize(device_id)
-    end_time = time.perf_counter()
-
-    avg_time = (end_time - start_time) * 1000000 / repeat_iter  # unit: us
-    print(f"dynamic_emb unique time: {avg_time:.6f} us")
-    return avg_time
-
+    print("-" * 30)
+    print(f"Test Scale: KeySize={key_size}, Range={range_max}")
+    print(f"Unique Elements Match: {torch.equal(my_unique_sorted, expected_unique_sorted)}")
+    print(f"Counts Match:         {torch.equal(my_counts_sorted, expected_counts_sorted)}")
+    print(f"Reverse Index Match:  {is_inverse_correct}")
+    print("-" * 30)
+    print(f"Torch Unique Time:   {t_torch:.2f} us")
+    print(f"Custom Unique Time:  {t_custom:.2f} us")
+    print(f"Speedup:             {t_torch / t_custom:.2x}x")
+    print("-" * 30)
 
 def main():
-    
-    dtype = torch.int64
+    data_type = torch.int64
     device_id = 0
-    warmup_iter = 10
-    repeat_iter = 100
-
-    key_size = 1000
-    range_max = 1000
-
-    run_dynamic_emb_unique_test(key_size, range_max, dtype, device_id, warmup_iter, repeat_iter)
-
+    # 测试不同规模
+    test_cases = [
+        (1000, 500),      # 小规模
+        (10000, 5000),    # 中规模
+        (100000, 10000),  # 临界规模
+    ]
+    
+    for key_size, range_max in test_cases:
+        verify_and_profile(key_size, range_max, data_type, device_id)
 
 if __name__ == "__main__":
     main()
