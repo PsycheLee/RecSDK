@@ -21,15 +21,14 @@ import os
 import sys
 import shutil
 import json
-from enum import Enum
-from unittest.mock import patch, MagicMock
+import warnings
+from unittest.mock import patch, MagicMock, call
 import torch
 import torch.nn as nn
 import torch.distributed as dist
 
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import EmbOptimType
 from dynamic_emb.distributed.batched_dynamicemb_table import BatchedDynamicEmbeddingTablesV2
-from dynamic_emb.distributed.key_value_table import KeyValueTable
 from dynamic_emb.distributed.types import (
     KEY_TYPE, 
     EMBEDDING_TYPE, 
@@ -37,7 +36,13 @@ from dynamic_emb.distributed.types import (
     OPT_STATE_TYPE
 )
 
-from dynamic_emb.distributed.dump_load import DynamicEmbDump, DynamicEmbLoad
+from dynamic_emb.distributed.dump_load import (
+    DynamicEmbDump, 
+    DynamicEmbLoad, 
+    find_sharded_modules, 
+    get_dynamic_emb_module, 
+    check_emb_collection_modules,
+)
 
 from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
@@ -103,7 +108,7 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
             return_value=self.mock_key_value_table
         )
         self.mock_create_dynamicemb_table = self.creat_table_patcher.start()
-        
+    
         # 创建表名
         self.test_table_name = 'test_table'
         self.test_table_names = ['test_table']
@@ -162,7 +167,47 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
             feature_table_map=self.feature_table_map,
             test_table_name=self.test_table_name
         )
-
+    
+    def _create_model_with_various_emb_attrs(self):
+            """创建包含_emb_module/_emb_modules/_lookups/ModuleList的测试模型"""
+            table_options = self.table_options
+            feature_table_map = self.feature_table_map
+            test_table_name = self.test_table_name
+            
+            class SubEmbModule(nn.Module):
+                def __init__(self, table_options, feature_table_map, test_table_name):
+                    super().__init__()
+                    self.emb = BatchedDynamicEmbeddingTablesV2(
+                        table_options=table_options,
+                        pooling_mode=DynamicEmbPoolingMode.NONE,
+                        feature_table_map=feature_table_map,
+                        table_names=[test_table_name],
+                        device=torch.device("npu:0")
+                    )
+            
+            class TestModelWithAttrs(nn.Module):
+                def __init__(self, table_options, feature_table_map, test_table_name):
+                    super().__init__()
+                    sub_emb = SubEmbModule(
+                        table_options=table_options,
+                        feature_table_map=feature_table_map,
+                        test_table_name=test_table_name
+                    )
+                    # 测试_emb_module属性
+                    self._emb_module = sub_emb.emb
+                    # 测试_emb_modules属性
+                    self._emb_modules = sub_emb.emb
+                    # 测试_lookups属性（包含ModuleList，让函数遍历）
+                    self._lookups = [
+                        sub_emb.emb,
+                        nn.ModuleList([sub_emb.emb, sub_emb.emb])  # 嵌套ModuleList
+                    ]
+            
+            return TestModelWithAttrs(
+                table_options=table_options,
+                feature_table_map=feature_table_map,
+                test_table_name=test_table_name
+            )
 
     def test_dynamic_emb_dump(self):
         """测试DynamicEmbDump的正确调用流程"""
@@ -249,6 +294,94 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
 
             # 验证load被正确调用
             self.mock_key_value_table.load.assert_called_once()
-         
+
+
+    def test_find_sharded_modules_invalid_input(self):
+        """测试find_sharded_modules输入非nn.Module抛异常"""
+        with self.assertRaises(ValueError) as ctx:
+            find_sharded_modules(module="not a module")
+        self.assertIn("param `module` must be an instance of torch.nn.Module", str(ctx.exception))
+
+
+    def test_find_sharded_modules_empty(self):
+        """测试find_sharded_modules返回空列表（模型无ShardedDynamicEmbeddingCollection）"""
+        # 创建空模型（无ShardedDynamicEmbeddingCollection）
+        class EmptyModel(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.linear = nn.Linear(10, 5)
+        
+        empty_model = EmptyModel()
+        result = find_sharded_modules(empty_model)
+        self.assertEqual(len(result), 0)
+
+
+    def test_get_dynamic_emb_module_invalid_input(self):
+        """测试get_dynamic_emb_module输入非nn.Module抛异常"""
+        with self.assertRaises(ValueError) as ctx:
+            get_dynamic_emb_module(model="not a module")
+        self.assertIn("param `model` must be an instance of torch.nn.Module", str(ctx.exception))
+
+
+    def test_check_emb_collection_modules_invalid_input(self):
+        """测试check_emb_collection_modules输入非nn.Module抛异常"""
+        ret_list = []
+        with self.assertRaises(ValueError) as ctx:
+            check_emb_collection_modules(module="not a module", ret_list=ret_list)
+        self.assertIn("param `module` must be an instance of torch.nn.Module", str(ctx.exception))
+
+
+    def test_check_emb_collection_modules_various_attributes(self):
+        """测试check_emb_collection_modules处理_emb_module/_emb_modules/_lookups/ModuleList"""
+        model = self._create_model_with_various_emb_attrs()
+        ret_list = []
+        check_emb_collection_modules(model, ret_list)
+        self.assertEqual(len(ret_list), 5)
+        self.assertTrue(all(isinstance(m, BatchedDynamicEmbeddingTablesV2) for m in ret_list))
+
+
+    def test_dynamic_emb_dump_path_exists_no_overwrite(self):
+        """测试DynamicEmbDump路径已存在且不允许覆盖抛异常"""
+        # 先创建非空目录
+        non_empty_dir = os.path.join(self.test_dir, "non_empty")
+        os.makedirs(non_empty_dir, exist_ok=True)
+        with open(os.path.join(non_empty_dir, "test.txt"), "w") as f:
+            f.write("test")
+     
+        with patch('dynamic_emb.distributed.dump_load.find_sharded_modules') as mock_find_sharded:
+            mock_find_sharded.return_value = [('embedding', 'embedding', self.model.embedding)]
+            
+            # 调用dump，不允许覆盖
+            with self.assertRaises(RuntimeError) as ctx:
+                DynamicEmbDump(
+                    path=non_empty_dir,
+                    model=self.model,
+                    allow_overwrite=False
+                )
+            self.assertIn("Cannot dump to", str(ctx.exception))
+            self.assertIn("because it already contains files", str(ctx.exception))
+
+
+    def test_dynamic_emb_load_empty_collections(self):
+        """测试DynamicEmbLoad没有找到collections_list的警告"""
+        # 创建空模型
+        class EmptyModel(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.linear = nn.Linear(10, 5)
+        
+        empty_model = EmptyModel()
+        
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            DynamicEmbLoad(
+                path=self.test_dir,
+                model=empty_model
+            )
+            # 验证警告被触发
+            self.assertEqual(len(w), 1)
+            self.assertIn("Input model don't have any ShardedDynamicEmbeddingCollection", str(w[0].message))
+
+
 if __name__ == '__main__':
     unittest.main()
