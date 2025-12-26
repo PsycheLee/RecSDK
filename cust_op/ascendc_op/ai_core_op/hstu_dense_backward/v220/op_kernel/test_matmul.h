@@ -142,12 +142,12 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
     float result = GetValueFromQueue<half>(queueTemp, mgmt.qkTemp_, 0);
     float gloden = 0.0016f;
     printf("QkMatmulTest result 0: %f, gloden: %f\n", result, gloden);
-    // assert(AbsScalar(result, gloden) < loss, "QkMatmulTest result 0 ERROR \n");
+    assert(AbsScalar(result, gloden) < loss, "QkMatmulTest result 0 ERROR \n");
 
     result = GetValueFromQueue<half>(queueTemp, mgmt.gvTemp_, 0);
     gloden = 0.0016f;
     printf("GvMatmulTest result 0: %f, gloden: %f\n", result, gloden);
-    // assert(AbsScalar(result, gloden) < loss, "GvMatmulTest result 0 ERROR \n");
+    assert(AbsScalar(result, gloden) < loss, "GvMatmulTest result 0 ERROR \n");
 
     mgmt.DoKGradMatmul(0, 0, 0, seqLen, seqLen, true);
     mgmt.DoQGradMatmul(0, 0, 0, seqLen, seqLen);
@@ -165,17 +165,17 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
     result = GetValueFromQueue<float>(queueTemp, mgmt.kGradAccumTemp_, 0);
     gloden = 0.001024f;
     printf("KGradMatmulTest result 0: %f, gloden: %f\n", result, gloden);
-    // assert(AbsScalar(result, gloden) < loss, "KGradMatmulTest result ERROR \n");
+    assert(AbsScalar(result, gloden) < loss, "KGradMatmulTest result ERROR \n");
 
     result = GetValueFromQueue<float>(queueTemp, mgmt.qGradAccumTemp_, 0);
     gloden = 0.001024f;
     printf("QGradMatmulTest result 0: %f, gloden: %f\n", result, gloden);
-    // assert(AbsScalar(result, gloden) < loss, "QGradMatmulTest result ERROR \n");
+    assert(AbsScalar(result, gloden) < loss, "QGradMatmulTest result ERROR \n");
 
     result = GetValueFromQueue<float>(queueTemp, mgmt.vGradAccumTemp_, 0);
     gloden = 0.001024f;
     printf("VGradMatmulTest result 0: %f, gloden: %f\n", result, gloden);
-    // assert(AbsScalar(result, gloden) < loss, "VGradMatmulTest result ERROR \n");
+    assert(AbsScalar(result, gloden) < loss, "VGradMatmulTest result ERROR \n");
 
     mgmt.QkOrGvMatmulWait();
     mgmt.QkOrGvMatmulWait();
@@ -183,12 +183,12 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
     result = GetValueFromQueue<half>(queueTemp, mgmt.qkTemp_[scoreTempOffset], 0);
     gloden = 0.0064f;
     printf("QkMatmulTest result 1: %f, gloden: %f\n", result, gloden);
-    // assert(AbsScalar(result, gloden) < loss, "QkMatmulTest result 0 ERROR \n");
+    assert(AbsScalar(result, gloden) < loss, "QkMatmulTest result 0 ERROR \n");
 
     result = GetValueFromQueue<half>(queueTemp, mgmt.gvTemp_[scoreTempOffset], 0);
     gloden = 0.0064f;
     printf("GvMatmulTest result 1: %f, gloden: %f\n", result, gloden);
-    // assert(AbsScalar(result, gloden) < loss, "GvMatmulTest result 0 ERROR \n");
+    assert(AbsScalar(result, gloden) < loss, "GvMatmulTest result 0 ERROR \n");
 
     mgmt.DoKGradMatmul(kGradTempOffset, blockSize, headDim, seqLen, seqLen, false);
     mgmt.DoQGradMatmul(qGradTempOffset, blockSize, headDim, seqLen, seqLen);
@@ -201,16 +201,16 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
     result = GetValueFromQueue<float>(queueTemp, mgmt.kGradAccumTemp_[kGradTempOffset], 0);
     gloden = 0.0081920f;
     printf("KGradMatmulTest result 1: %f, gloden: %f\n", result, gloden);
-    // assert(AbsScalar(result, gloden) < loss, "KGradMatmulTest result ERROR \n");
+    assert(AbsScalar(result, gloden) < loss, "KGradMatmulTest result ERROR \n");
 
     result = GetValueFromQueue<float>(queueTemp, mgmt.qGradAccumTemp_[qGradTempOffset], 0);
     gloden = 0.0081920f;
     printf("QGradMatmulTest result 1: %f, gloden: %f\n", result, gloden);
-    // assert(AbsScalar(result, gloden) < loss, "QGradMatmulTest result ERROR \n");
+    assert(AbsScalar(result, gloden) < loss, "QGradMatmulTest result ERROR \n");
 
     result = GetValueFromQueue<float>(queueTemp, mgmt.vGradAccumTemp_[vGradTempOffset], 0);
     gloden = 0.0081920f;
     printf("VGradMatmulTest result 1: %f, gloden: %f\n", result, gloden);
-    // assert(AbsScalar(result, gloden) < loss, "VGradMatmulTest result ERROR \n");
+    assert(AbsScalar(result, gloden) < loss, "VGradMatmulTest result ERROR \n");
 }
 #endif
