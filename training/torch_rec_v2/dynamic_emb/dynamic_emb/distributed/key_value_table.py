@@ -50,6 +50,7 @@ from dynamic_emb_extensions import (
     EvictStrategy,
     find_pointers,
     load_from_pointer,
+    device_timestamp,
 )
 
 
@@ -119,7 +120,7 @@ def batched_export_keys_values(
             batch_size * total_dim, dtype=value_dtype, device=npu_device
         )
         scores = torch.zeros(batch_size, dtype=SCORE_TYPE, device=npu_device)
-        d_counter = torch.zeros(1, dtype=torch.int64, device=npu_device)
+        d_counter = torch.zeros(1, dtype=torch.int64, device=npu_device).to(torch.uint64)
 
         dynamic_table.export_batch(batch_size, offset, d_counter, keys, values, scores)
 
