@@ -22,7 +22,7 @@ import sys
 import shutil
 import json
 import warnings
-from unittest.mock import patch, MagicMock, call
+from unittest.mock import patch, MagicMock
 import torch
 import torch.nn as nn
 import torch.distributed as dist
