@@ -15,9 +15,9 @@
 # limitations under the License.
 # ==============================================================================
 
-dynamic_package_path=$(dirname "$(dirname "$(which python3.11)")")/local/python3.11.0/lib/python3.11/site-packages/dynamic_emb
+dynamic_package_path=$(dirname "$(dirname "$(which python3.11)")")/lib/python3.11/site-packages/dynamic_emb
 so_path=$(dirname ${dynamic_package_path})
-common_package_path=$(dirname "$(dirname "$(which python3.11)")")/local/python3.11.0/lib/python3.11/site-packages/rec_sdk_common
+common_package_path=$(dirname "$(dirname "$(which python3.11)")")/lib/python3.11/site-packages/rec_sdk_common
 common_so_path=${common_package_path}/lib
 export PYTHONPATH=${so_path}:${common_so_path}:$PYTHONPATH
 export LD_LIBRARY_PATH=${so_path}:${common_so_path}:/usr/local/lib:$LD_LIBRARY_PATH
