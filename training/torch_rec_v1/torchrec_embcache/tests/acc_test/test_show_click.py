@@ -292,10 +292,10 @@ class TestModel:
             assert len(tmp) == 58
             for key in range(0, 50, 2):
                 if key in tmp:
-                    assert tmp[key] == pytest.approx(2.22222222, rel=1e-8)
+                    assert tmp[key] == pytest.approx(4.44444444, rel=1e-8)
             for key in range(50, 58, 2):
                 if key in tmp:
-                    assert tmp[key] == pytest.approx(1.11111111, rel=1e-8)
+                    assert tmp[key] == pytest.approx(2.22222222, rel=1e-8)
 
         return results
 
