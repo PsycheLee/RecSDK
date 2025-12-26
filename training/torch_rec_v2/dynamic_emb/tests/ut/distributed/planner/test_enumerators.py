@@ -15,6 +15,7 @@
 # limitations under the License.
 # ==============================================================================
 
+import pytest
 import torch
 from fbgemm_gpu.split_embedding_configs import SparseType
 from fbgemm_gpu.split_table_batched_embeddings_ops_common import BoundsCheckMode
@@ -35,6 +36,13 @@ from dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
 
 
 class TestDynamicEmbeddingEnumerator:
+    def __init__(self):
+        self.sharder = None
+        self.ec = None
+        self.const = None
+        self.topology = None
+        self.enumerator = None
+
     def setup_method(self) -> None:
         optimizer_kwargs = {
             "optimizer": "adam",
@@ -81,31 +89,29 @@ class TestDynamicEmbeddingEnumerator:
             device=torch.device("npu"),
         )
 
-        const = DynamicEmbParameterConstraints(
-            sharding_types=[
-                ShardingType.ROW_WISE.value,
-            ],
-            enforce_hbm=True,
-            bounds_check_mode=BoundsCheckMode.NONE,
-            use_dynamicemb=True,
+        self.const = DynamicEmbParameterConstraints(
+            sharding_types=[ShardingType.ROW_WISE.value],
+            compute_kernels=["fused"],
             dynamicemb_options=DynamicEmbTableOptions(
                 global_hbm_for_values=1024,
                 initializer_args=DynamicEmbInitializerArgs(mode=DynamicEmbInitializerMode.NORMAL),
             ),
         )
-        topology = Topology(
-            local_world_size=2,
+        self.topology = Topology(
             world_size=2,
             compute_device="npu",
-            hbm_cap=1 * 1024 * 1024 * 1024,
-            ddr_cap=2 * 1024 * 1024 * 1024,
-            intra_host_bw=256e9,
-            inter_host_bw=50e9,
         )
         self.enumerator = DynamicEmbeddingEnumerator(
-            topology=topology,
-            constraints={"user_id": const, "item_id": const},
+            topology=self.topology,
+            constraints={"user_id": self.const, "item_id": self.const},
         )
+
+    @staticmethod
+    def test_topology_type_err():
+        with pytest.raises(ValueError):
+            DynamicEmbeddingEnumerator(
+                topology="xxx",
+            )
 
     def test_init_ok(self):
         assert isinstance(self.enumerator, EmbeddingEnumerator)
@@ -113,9 +119,45 @@ class TestDynamicEmbeddingEnumerator:
     def test_rw_sharding_ok(self):
         sharding_options = self.enumerator.enumerate(self.ec, [self.sharder])
         # The rank size is 2.
-        expected_rw_shard_sizes = [[[1, 1], [1, 1]], [[1, 1], [1, 1]]]
-        expected_rw_shard_offsets = [[[0, 0], [1, 0]], [[0, 0], [1, 0]]]
+        expected_rw_shard_sizes = [[[4, 8], [4, 8]], [[8, 8], [8, 8]]]
+        expected_rw_shard_offsets = [[[0, 0], [4, 0]], [[0, 0], [8, 0]]]
         for i, sharding_option in enumerate(sharding_options):
             assert sharding_option.sharding_type == ShardingType.ROW_WISE.value
             assert [shard.size for shard in sharding_option.shards] == expected_rw_shard_sizes[i]
             assert [shard.offset for shard in sharding_option.shards] == expected_rw_shard_offsets[i]
+
+    def test_batch_size_value_err(self):
+        with pytest.raises(ValueError):
+            DynamicEmbeddingEnumerator(
+                topology=self.topology,
+                batch_size=-1,
+            )
+
+    def test_constraints_value_err(self):
+        with pytest.raises(ValueError):
+            DynamicEmbeddingEnumerator(
+                topology=self.topology,
+                constraints=["xxx"],
+            )
+            DynamicEmbeddingEnumerator(
+                topology=self.topology,
+                constraints={123: self.const},
+            )
+            DynamicEmbeddingEnumerator(
+                topology=self.topology,
+                constraints={"item_id": "xxx"},
+            )
+
+    def test_estimator_should_be_default_value(self):
+        with pytest.raises(ValueError):
+            DynamicEmbeddingEnumerator(
+                topology=self.topology,
+                estimator="xxx",
+            )
+
+    def test_use_exact_enumerate_order_should_be_default_value(self):
+        with pytest.raises(ValueError):
+            DynamicEmbeddingEnumerator(
+                topology=self.topology,
+                use_exact_enumerate_order=True,
+            )
