@@ -72,6 +72,39 @@ void realloc_host(P* ptr, size_t old_size, size_t new_size,
   return;
 }
 
+/* uint64_t快除法：
+ * r = x / y，如果y的值固定，则除法可以等效替换为如下公式
+ * 预计算部分（本函数内）：
+ * 1. shift = ceil(log2(y))
+ * 2. magic = ceil(2 ^ (64 + shift) / y)
+ * 运行时计算部分（kernel内）：
+ * 3. q = (x * magic) >> 32 由__umul64hi完成
+ * 4. t = ((x - q) >> 1) + q
+ * 5. r = t >> (shift - 1)
+ */
+template <class K, class V, class S>
+void precomputation_for_kernel_div(Table<K, V, S>& table) {
+  // x / max_bucket_size => x >> max_bucket_shift
+  table.max_bucket_shift =
+      static_cast<uint32_t>(std::log2(table.bucket_max_size));
+
+#ifndef FORBID_QUICK_DIV
+  unsigned __int128 one_u128 = 1;
+  uint64_t divisor_shift = 0;
+  const uint64_t& divisor = table.capacity;
+  for (divisor_shift = 0; divisor_shift < 64; divisor_shift++) {
+    if ((one_u128 << divisor_shift) >= divisor) {
+      break;
+    }
+  }
+  unsigned __int128 magic_u128 =
+      ((one_u128 << 64) * ((one_u128 << divisor_shift) - divisor)) / divisor +
+      1;
+  table.capacity_divisor_magic = static_cast<uint64_t>(magic_u128);
+  table.capacity_divisor_shift = divisor_shift - 1;
+#endif
+}
+
 /* Initialize the buckets with index from start to end. */
 template <class K, class V, class S>
 void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
@@ -254,6 +287,7 @@ void create_table(Table<K, V, S>** table, BaseAllocator* allocator,
   (*table)->max_hbm_for_vectors = max_hbm_for_vectors;
   (*table)->remaining_hbm_for_vectors = max_hbm_for_vectors;
   (*table)->primary = primary;
+  precomputation_for_kernel_div(**table);
 
   allocator->alloc(MemoryType::Device, (void**)&((*table)->buckets_size),
                    (*table)->buckets_num * sizeof(int));
@@ -321,6 +355,8 @@ void double_capacity(Table<K, V, S>** table, BaseAllocator* allocator,
 
   (*table)->capacity *= 2;
   (*table)->buckets_num *= 2;
+
+  precomputation_for_kernel_div(**table);
 }
 }  // namespace hkv
 }  // namespace npu

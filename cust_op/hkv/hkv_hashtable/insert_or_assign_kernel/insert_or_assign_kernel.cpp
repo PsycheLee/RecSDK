@@ -15,8 +15,8 @@
  */
 
 #include "./v35/insert_or_assign_kernel.h"
-#include "kernel_operator.h"
 #include "../../include/simt_vf_dispatcher.h"
+#include "kernel_operator.h"
 
 using namespace npu::hkv;
 
@@ -24,22 +24,25 @@ extern "C" __global__ __aicore__ void insert_or_assign_kernel(
     GM_ADDR buckets, GM_ADDR buckets_size, uint64_t capacity,
     uint32_t bucket_max_size, uint32_t dim, GM_ADDR keys, GM_ADDR values,
     GM_ADDR scores, uint64_t n, uint64_t global_epoch, int32_t evict_strategy,
-    uint32_t value_size, uint32_t max_bucket_shift) {
+    uint32_t value_size, uint32_t max_bucket_shift,
+    uint64_t capacity_divisor_magic, uint64_t capacity_divisor_shift) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   const uint32_t thread_all = THREAD_NUM * GetBlockNum();
-  uint64_t cur_score = (evict_strategy == npu::hkv::EvictStrategyInternal::kLru ||
-                        evict_strategy == npu::hkv::EvictStrategyInternal::kEpochLru)
-                           ? static_cast<uint64_t>(GetSystemCycle())
-                           : 0;
+  uint64_t cur_score =
+      (evict_strategy == npu::hkv::EvictStrategyInternal::kLru ||
+       evict_strategy == npu::hkv::EvictStrategyInternal::kEpochLru)
+          ? static_cast<uint64_t>(GetSystemCycle())
+          : 0;
 
-DISPATCH_VALUE_SIZE(
-      value_size,
-      DISPATCH_EVICT_STRATEGY(
-          evict_strategy,
-          (Simt::VF_CALL<
-              insert_or_assign_kernel_with_digest_vf<uint64_t, DTYPE, uint64_t, STRATEGY>>(
-              Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, buckets,
-              buckets_size, capacity, bucket_max_size, dim, keys, values,
-              scores, cur_score, n, thread_all, global_epoch, GetBlockIdx(), max_bucket_shift))));
+  DISPATCH_VALUE_SIZE(
+      value_size, DISPATCH_EVICT_STRATEGY(
+                      evict_strategy,
+                      (Simt::VF_CALL<insert_or_assign_kernel_with_digest_vf<
+                           uint64_t, DTYPE, uint64_t, STRATEGY>>(
+                          Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)},
+                          buckets, buckets_size, capacity, bucket_max_size, dim,
+                          keys, values, scores, cur_score, n, thread_all,
+                          global_epoch, GetBlockIdx(), max_bucket_shift,
+                          capacity_divisor_magic, capacity_divisor_shift))));
 }
