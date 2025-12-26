@@ -19,18 +19,16 @@
 
 import argparse
 from typing import List, Dict, Any
-import math
 
 import torch
 import torch.distributed as dist
 import torch.nn as nn
 from fbgemm_gpu.split_embedding_configs import SparseType
-from torchrec import DataType
 from torchrec.distributed.model_parallel import DistributedModelParallel
 from torchrec.distributed.planner import Topology
 from torchrec.distributed.planner.types import ShardingPlan
 from torchrec.distributed.types import ShardingType
-from torchrec.modules.embedding_configs import EmbeddingConfig, data_type_to_dtype
+from torchrec.modules.embedding_configs import EmbeddingConfig
 from torchrec.modules.embedding_modules import EmbeddingCollection
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 from dynamic_emb import (
@@ -41,12 +39,8 @@ from dynamic_emb import (
     DynamicEmbeddingShardingPlanner,
     DynamicEmbParameterConstraints,
     DynamicEmbeddingCollectionSharder,
+    EmbOptimType,
 )
-from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
-    EmbOptimType, 
-    convert_optimizer_type,
-)
-from dynamic_emb.distributed.dynamicemb_config import get_optimizer_state_dim
 
 
 class MovieLensModel(nn.Module):
@@ -139,32 +133,10 @@ def get_planner(
     device: torch.device,
     eb_configs: List[EmbeddingConfig],
     batch_size: int,
-    optimizer_type: EmbOptimType,
     training: bool,
 ) -> DynamicEmbeddingShardingPlanner:
-    DATA_TYPE_NUM_BITS: Dict[DataType, int] = {
-        DataType.FP32: 32,
-        DataType.FP16: 16,
-        DataType.BF16: 16,
-    }
-
     dict_const = {}
     for eb_config in eb_configs:
-        dim = eb_config.embedding_dim
-        tmp_type = eb_config.data_type
-        embedding_type_bytes = DATA_TYPE_NUM_BITS[tmp_type] / 8
-        emb_num_embeddings = eb_config.num_embeddings
-        emb_num_embeddings_next_power_of_2 = 2 ** math.ceil(
-            math.log2(emb_num_embeddings)
-        )  # HKV need embedding vector num is power of 2
-
-        total_dim = dim + get_optimizer_state_dim(
-            convert_optimizer_type(optimizer_type), dim, data_type_to_dtype(tmp_type)
-        )
-        total_hbm_need = (
-            embedding_type_bytes * total_dim * emb_num_embeddings_next_power_of_2
-        )
-
         const = DynamicEmbParameterConstraints(
             sharding_types=[ShardingType.ROW_WISE.value],
             compute_kernels=["fused"],
@@ -173,7 +145,6 @@ def get_planner(
                     mode=DynamicEmbInitializerMode.NORMAL
                 ),
                 training=training,
-                global_hbm_for_values=int(total_hbm_need),
             ),
         )
         dict_const[eb_config.name] = const
@@ -216,7 +187,6 @@ def apply_dmp(
         device,
         eb_configs,
         args.batch_size,
-        optimizer_type=optimizer_type,
         training=training,
     )
     plan: ShardingPlan = planner.collective_plan(

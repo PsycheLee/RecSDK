@@ -31,12 +31,12 @@ from torch.optim import Adam, AdamW
 from torch.serialization import add_safe_globals
 from torch.utils.data import DataLoader
 from torch.utils.data.distributed import DistributedSampler
+from dynamic_emb.distributed.dump_load import DynamicEmbDump, DynamicEmbLoad
 
 from dataset import collate_fn, MovieLensDataset
 from model import create_model
 from logger import logger
 
-from dynamic_emb.distributed.dump_load import DynamicEmbDump, DynamicEmbLoad
 
 # Filter FBGEMM warning, make notebook clean
 warnings.filterwarnings(
@@ -215,7 +215,7 @@ def dump(args):
     model = create_model(args, device)
     model.to(device)
 
-    optimizer = Adam(model.parameters(), lr=args.lr)
+    optimizer = create_optimizer(args, model)
     criterion = nn.MSELoss()
 
     for epoch in range(args.epochs):
@@ -255,7 +255,7 @@ def load(args):
     model = create_model(args, device)
     model.to(device)
 
-    optimizer = Adam(model.parameters(), lr=args.lr)
+    optimizer = create_optimizer(args, model)
     criterion = nn.MSELoss()
 
     # load
