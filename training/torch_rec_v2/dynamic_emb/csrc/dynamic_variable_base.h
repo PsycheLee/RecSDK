@@ -56,6 +56,10 @@ uint32_t get_optimizer_state_dim(OptimizerType opt_type, uint32_t emb_dim) {
     optstate_dim = emb_dim * 2;
     break;
   }
+  case OptimizerType::AdamW: {
+    optstate_dim = emb_dim * 2;
+    break;
+  }
   case OptimizerType::AdaGrad: {
     optstate_dim = emb_dim;
     break;

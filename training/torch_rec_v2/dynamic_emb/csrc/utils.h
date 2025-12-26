@@ -58,6 +58,7 @@ enum class OptimizerType : int {
   Null = 0, // used in inference mode.
   SGD,
   Adam,
+  AdamW,
   AdaGrad,
   RowWiseAdaGrad,
 };
