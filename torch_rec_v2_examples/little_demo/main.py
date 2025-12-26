@@ -222,7 +222,7 @@ def dump(args):
         train_sampler.set_epoch(epoch)
         train_one_epoch(model, train_loader, optimizer, criterion, (epoch, args.epochs))
 
-        # ShardedDyanmicEmbeddingCollection.state_dict() will return a dummy tensor.
+        # ShardedDynamicEmbeddingCollection.state_dict() will return a dummy tensor.
         torch.save(
             {
                 "model_state_dict": model.state_dict(),
