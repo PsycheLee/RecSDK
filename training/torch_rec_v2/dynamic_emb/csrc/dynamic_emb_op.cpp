@@ -219,6 +219,85 @@ torch::Tensor load_from_pointer(const torch::Tensor& pointers, torch::Tensor& ds
     return dst;
 }
 
+
+struct DedupResult {
+    std::vector<int64_t> unique_elements;
+    std::vector<int32_t> counts;
+    std::vector<int32_t> reverse_indices;
+};
+
+class OffsetIndexedDeduplicator {
+private:
+    int min_val;
+    int max_val;
+    // 预设栈空间最大支持的范围 (例如 20000，可根据需要调整)
+    static constexpr int MAX_STACK_RANGE = 100005; 
+
+public:
+    // 保持原接口，通过构造函数传入范围
+    OffsetIndexedDeduplicator(int min, int max) : min_val(min), max_val(max) {
+        // 安全检查：防止超出栈预留空间
+        if ((max - min + 1) > MAX_STACK_RANGE) {
+            // 实际工程中这里可以抛出异常或处理
+            throw std::runtime_error("Range exceeds MAX_STACK_RANGE");
+        }
+    }
+
+    DedupResult deduplicate(const at::Tensor& data) {
+        const size_t n = data.numel();
+        DedupResult res;
+        
+        // 返回用的数组（接口要求），预分配空间以防运行中扩容
+        res.reverse_indices.resize(n);
+
+        int reserve_size = std::min((size_t)MAX_STACK_RANGE, n);
+        res.unique_elements.reserve(reserve_size);
+        res.counts.reserve(reserve_size);
+
+        // --- 核心：完全在栈上分配内存 ---
+        int val_to_res_idx[MAX_STACK_RANGE];    // 值到 res_idx 的映射
+        // 这一步是必须的：初始化为 -1，代表“没见过”
+        std::fill_n(val_to_res_idx, MAX_STACK_RANGE, -1);
+
+        int unique_idx = 0; // 记录当前唯一元素的index
+
+        for (size_t i = 0; i < n; ++i) {
+            const int val = data[i].item<int>();
+            const int offset = val - min_val; // 偏移量
+
+            int target_idx = val_to_res_idx[offset]; // 找到当前值在unique_elements中的index
+
+            // 判断和更新
+            if (target_idx == -1) { // 第一次见到
+                // 第一次见到：设置offset对应的unique_elements中的index
+                target_idx = unique_idx;
+                val_to_res_idx[offset] = target_idx;
+                // 输出1：去重后的数组
+                res.unique_elements.push_back(val);
+                res.counts.push_back(1); // 初始化计数
+                unique_idx++;
+            } else {
+                // 已存在元素的逻辑
+                // 输出2：每个 unique key 的计数更新
+                res.counts[target_idx]++;
+            }
+            // 输出3：逆向索引
+            res.reverse_indices[i] = target_idx;
+        }
+        return res;
+    }
+};
+
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> offset_index_unique(const at::Tensor& key) {
+    OffsetIndexedDeduplicator deduplicator(key.min().item<int>(), key.max().item<int>());
+    auto res = deduplicator.deduplicate(key);
+    return std::make_tuple(
+        at::from_blob(res.unique_elements.data(), {static_cast<int64_t>(res.unique_elements.size())}, key.options().dtype(torch::kInt64)),
+        at::from_blob(res.counts.data(), {static_cast<int64_t>(res.counts.size())}, key.options().dtype(torch::kInt32)),
+        at::from_blob(res.reverse_indices.data(), {static_cast<int64_t>(res.reverse_indices.size())}, key.options().dtype(torch::kInt32)),
+        at::from_blob(res.unique_elements.data(), {static_cast<int64_t>(res.unique_elements.size())}, key.options().dtype(torch::kInt64)));
+}
+
 std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> unique_op_impl(const at::Tensor& key)
 {
     const at::OptionalDeviceGuard guard(device_of(key));
@@ -226,6 +305,10 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> unique_op_impl(const 
 
     auto input_key = key.contiguous();
     int64_t key_numel = input_key.numel();
+
+    if (key_numel <= 100000) {
+        return offset_index_unique(input_key);
+    }
     // 计算哈希表容量和分配workspace
     int64_t hashTableCapacity = static_cast<int64_t>(std::ceil(key_numel * HASH_TABLE_FACTOR));
     hashTableCapacity = std::max(hashTableCapacity, MIN_HASH_TABLE_CAPACITY);
