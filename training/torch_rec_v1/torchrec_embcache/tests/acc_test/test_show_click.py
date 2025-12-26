@@ -114,7 +114,8 @@ def execute(rank: int, config: ExecuteConfig):
                                                      evict_threshold=evict_threshold,
                                                      evict_step_interval=EVICT_STEP_INTERVAL,
                                                      score_param=score_param,
-                                                     score_decay=score_decay)
+                                                     score_decay=score_decay,
+                                                     evict_percentage=0.1)
         ec_config = EmbCacheEmbeddingConfig(
             name=f"table{i}",
             embedding_dim=embedding_dims[i],
@@ -289,7 +290,7 @@ class TestModel:
             tmp = parsed_data(save_dir, 'table0')
             tmp = parsed_data(save_dir, 'table1')
 
-            assert len(tmp) == 58
+            assert len(tmp) == 29
             for key in range(0, 50, 2):
                 if key in tmp:
                     assert tmp[key] == pytest.approx(4.44444444, rel=1e-8)

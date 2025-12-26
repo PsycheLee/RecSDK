@@ -247,7 +247,7 @@ void FeatureFilter::StatisticsKeyCount(const int64_t* featureDataPtr, const int6
             iter->second.count += count;
             iter->second.label += label;
         } else {
-            FeatureRecord featureRecord = {count, label};
+            FeatureRecord featureRecord = {count, label, 0, 0, 0};
             featureRecordMap_[feature] = featureRecord;
         }
     }
