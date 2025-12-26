@@ -169,45 +169,45 @@ class TestDynamicEmbDumpLoad(unittest.TestCase):
         )
     
     def _create_model_with_various_emb_attrs(self):
-            """创建包含_emb_module/_emb_modules/_lookups/ModuleList的测试模型"""
-            table_options = self.table_options
-            feature_table_map = self.feature_table_map
-            test_table_name = self.test_table_name
-            
-            class SubEmbModule(nn.Module):
-                def __init__(self, table_options, feature_table_map, test_table_name):
-                    super().__init__()
-                    self.emb = BatchedDynamicEmbeddingTablesV2(
-                        table_options=table_options,
-                        pooling_mode=DynamicEmbPoolingMode.NONE,
-                        feature_table_map=feature_table_map,
-                        table_names=[test_table_name],
-                        device=torch.device("npu:0")
-                    )
-            
-            class TestModelWithAttrs(nn.Module):
-                def __init__(self, table_options, feature_table_map, test_table_name):
-                    super().__init__()
-                    sub_emb = SubEmbModule(
-                        table_options=table_options,
-                        feature_table_map=feature_table_map,
-                        test_table_name=test_table_name
-                    )
-                    # 测试_emb_module属性
-                    self._emb_module = sub_emb.emb
-                    # 测试_emb_modules属性
-                    self._emb_modules = sub_emb.emb
-                    # 测试_lookups属性（包含ModuleList，让函数遍历）
-                    self._lookups = [
-                        sub_emb.emb,
-                        nn.ModuleList([sub_emb.emb, sub_emb.emb])  # 嵌套ModuleList
-                    ]
-            
-            return TestModelWithAttrs(
-                table_options=table_options,
-                feature_table_map=feature_table_map,
-                test_table_name=test_table_name
-            )
+        """创建包含_emb_module/_emb_modules/_lookups/ModuleList的测试模型"""
+        table_options = self.table_options
+        feature_table_map = self.feature_table_map
+        test_table_name = self.test_table_name
+        
+        class SubEmbModule(nn.Module):
+            def __init__(self, table_options, feature_table_map, test_table_name):
+                super().__init__()
+                self.emb = BatchedDynamicEmbeddingTablesV2(
+                    table_options=table_options,
+                    pooling_mode=DynamicEmbPoolingMode.NONE,
+                    feature_table_map=feature_table_map,
+                    table_names=[test_table_name],
+                    device=torch.device("npu:0")
+                )
+        
+        class TestModelWithAttrs(nn.Module):
+            def __init__(self, table_options, feature_table_map, test_table_name):
+                super().__init__()
+                sub_emb = SubEmbModule(
+                    table_options=table_options,
+                    feature_table_map=feature_table_map,
+                    test_table_name=test_table_name
+                )
+                # 测试_emb_module属性
+                self._emb_module = sub_emb.emb
+                # 测试_emb_modules属性
+                self._emb_modules = sub_emb.emb
+                # 测试_lookups属性（包含ModuleList，让函数遍历）
+                self._lookups = [
+                    sub_emb.emb,
+                    nn.ModuleList([sub_emb.emb, sub_emb.emb])  # 嵌套ModuleList
+                ]
+        
+        return TestModelWithAttrs(
+            table_options=table_options,
+            feature_table_map=feature_table_map,
+            test_table_name=test_table_name
+        )
 
     def test_dynamic_emb_dump(self):
         """测试DynamicEmbDump的正确调用流程"""
