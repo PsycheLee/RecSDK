@@ -38,7 +38,7 @@ index 4b636fd..af5d74c 100644
              raise RuntimeError(f"No parquet files exist in {self._input_path}.")
  
 diff --git a/tzrec/main.py b/tzrec/main.py
-index 355fac0..c2a02f8 100644
+index 355fac0..7f04187 100644
 --- a/tzrec/main.py
 +++ b/tzrec/main.py
 @@ -12,14 +12,18 @@
@@ -60,14 +60,15 @@ index 355fac0..c2a02f8 100644
  import pyarrow as pa
  import torch
  from torch import distributed as dist
-@@ -85,6 +89,19 @@ from tzrec.utils.plan_util import create_planner, get_default_sharders
+@@ -85,14 +89,32 @@ from tzrec.utils.plan_util import create_planner, get_default_sharders
  from tzrec.utils.state_dict_util import fix_mch_state, init_parameters
  from tzrec.version import __version__ as tzrec_version
  
-+NPU_ENABLE = False if torch.cuda.is_available() else True
 +CPU_ENABLE = os.environ.get("MODEL_CPU_ONLY", "false").upper() == "TRUE"
++GPU_ENABLE = torch.cuda.is_available() and not CPU_ENABLE
++NPU_ENABLE = not GPU_ENABLE and not CPU_ENABLE
 +
-+if NPU_ENABLE and not CPU_ENABLE:
++if NPU_ENABLE:
 +    import torch_npu
 +    lib_fbgemm_npu_api_so_path = os.getenv("LIB_FBGEMM_NPU_API_SO_PATH")
 +    torch_npu.npu.matmul.allow_hf32 = True
@@ -80,18 +81,20 @@ index 355fac0..c2a02f8 100644
  
  def init_process_group() -> Tuple[torch.device, str]:
      """Init process_group, device, rank, backend."""
-@@ -93,6 +110,10 @@ def init_process_group() -> Tuple[torch.device, str]:
+     rank = int(os.environ.get("LOCAL_RANK", 0))
+-    if torch.cuda.is_available():
++    if GPU_ENABLE:
          device: torch.device = torch.device(f"cuda:{rank}")
          backend = "nccl"
          torch.cuda.set_device(device)
-+    elif NPU_ENABLE and not CPU_ENABLE and torch_npu.npu.is_available():
++    elif NPU_ENABLE:
 +        device: torch.device = torch.device(f"npu")
 +        backend = "hccl"
 +        torch_npu.npu.set_device(device)
      else:
          device: torch.device = torch.device("cpu")
          backend = "gloo"
-@@ -279,10 +300,108 @@ def _evaluate(
+@@ -279,10 +301,118 @@ def _evaluate(
      is_local_rank_zero = int(os.environ.get("LOCAL_RANK", 0)) == 0
      model.eval()
      pipeline = create_train_pipeline(model)
@@ -136,7 +139,12 @@ index 355fac0..c2a02f8 100644
 +        "P90 Latency": p90
 +    }
 +
-+    run_mode = "NPU" if NPU_ENABLE else "GPU"
++    if GPU_ENABLE:
++        run_mode = "GPU"
++    elif NPU_ENABLE:
++        run_mode = "NPU"
++    else:
++        run_mode = "CPU"
 +    print_prefix = "performance: " + run_mode + "_" + model_name
 +    eval_str = print_prefix + "_" + str(e2e_result)
 +    device_name = str(model.device).split(":")[-1]
@@ -146,7 +154,12 @@ index 355fac0..c2a02f8 100644
 +
 +    logger.info(eval_str)
      step_iter = range(eval_config.num_steps) if use_step else itertools.count(0)
-+    prof_flat = True if (os.environ.get("MODEL_PROFILING_FLAG", "false").upper() == "TRUE") else False
++    prof_flat = (
++        True
++        if (os.environ.get("MODEL_PROFILING_FLAG", "false").upper() == "TRUE")
++        and not CPU_ENABLE
++        else False
++    )
 +    if prof_flat:
 +        if NPU_ENABLE:
 +            # config profiling
@@ -200,7 +213,7 @@ index 355fac0..c2a02f8 100644
  
      desc_suffix = ""
      if global_epoch is not None:
-@@ -294,13 +413,22 @@ def _evaluate(
+@@ -294,13 +424,22 @@ def _evaluate(
      plogger = None
      if is_local_rank_zero:
          plogger = ProgressLogger(desc=f"Evaluating{desc_suffix}")
@@ -226,7 +239,7 @@ index 355fac0..c2a02f8 100644
                  if (
                      plogger is not None
                      and i_step % eval_config.log_step_count_steps == 0
-@@ -308,22 +436,14 @@ def _evaluate(
+@@ -308,22 +447,14 @@ def _evaluate(
                      plogger.log(i_step)
              except StopIteration:
                  break
@@ -254,7 +267,7 @@ index 355fac0..c2a02f8 100644
  
  
  def _log_train(
-@@ -852,17 +972,50 @@ def evaluate(
+@@ -852,17 +983,50 @@ def evaluate(
      model = DistributedModelParallel(
          module=model, sharders=sharders, device=device, plan=plan
      )
@@ -314,7 +327,7 @@ index 355fac0..c2a02f8 100644
      summary_writer = None
      if is_rank_zero:
          summary_writer = SummaryWriter(os.path.join(pipeline_config.model_dir, "eval"))
-@@ -1339,3 +1492,17 @@ def predict(
+@@ -1339,3 +1503,17 @@ def predict(
          prof.stop()
      if is_local_rank_zero:
          logger.info("Predict Finished.")
@@ -325,7 +338,7 @@ index 355fac0..c2a02f8 100644
 +    os.environ['HCCL_DETERMINISTIC'] = 'True'
 +    os.environ['CLOSE_MATMUL_K_SHIFT'] = "1"
 +    os.environ['PYTHONHASHSEED'] = str(seed)
-+    if NPU_ENABLE and not CPU_ENABLE:
++    if NPU_ENABLE:
 +        torch_npu.npu.manual_seed_all(seed)
 +        torch_npu.npu.manual_seed(seed)
 +    torch.manual_seed(seed)
@@ -356,22 +369,23 @@ index 59b0b51..80dca06 100644
          # use TrainPipelineBase when model do not have sparse parameters.
          # pyre-ignore [6]
 diff --git a/tzrec/utils/plan_util.py b/tzrec/utils/plan_util.py
-index 63c3c6c..68b089f 100644
+index 63c3c6c..b584bb9 100644
 --- a/tzrec/utils/plan_util.py
 +++ b/tzrec/utils/plan_util.py
-@@ -65,6 +65,11 @@ from tzrec.protos import feature_pb2
+@@ -65,6 +65,12 @@ from tzrec.protos import feature_pb2
  from tzrec.utils.dynamicemb_util import has_dynamicemb
  from tzrec.utils.logging_util import logger
  
-+NPU_ENABLE = False if torch.cuda.is_available() else True
-+CPU_ENABLE = False if NPU_ENABLE else True
++CPU_ENABLE = os.environ.get("MODEL_CPU_ONLY", "false").upper() == "TRUE"
++GPU_ENABLE = torch.cuda.is_available() and not CPU_ENABLE
++NPU_ENABLE = not GPU_ENABLE and not CPU_ENABLE
 +
-+if NPU_ENABLE and not CPU_ENABLE:
++if NPU_ENABLE:
 +    import torch_npu
  
  def _bytes_to_float_bin(num_bytes: Union[float, int], bin_size: float) -> float:
      return float(num_bytes) / bin_size
-@@ -78,7 +83,6 @@ def create_planner(
+@@ -78,23 +84,22 @@ def create_planner(
      model: Optional[nn.Module] = None,
  ) -> EmbeddingShardingPlanner:
      """Create EmbeddingShardingPlanner."""
@@ -379,8 +393,9 @@ index 63c3c6c..68b089f 100644
      is_rank_zero = int(os.environ.get("RANK", 0)) == 0
  
      # build topo
-@@ -86,15 +90,15 @@ def create_planner(
-     if torch.cuda.is_available():
+     topo_kwargs = {}
+-    if torch.cuda.is_available():
++    if GPU_ENABLE:
          topo_kwargs["hbm_cap"] = torch.cuda.get_device_properties(device).total_memory
  
 -    ddr_cap_per_rank = int(float(psutil.virtual_memory().total) / local_world_size)
@@ -399,7 +414,7 @@ index 63c3c6c..68b089f 100644
          compute_device=device.type,
          **topo_kwargs,
      )
-@@ -146,24 +150,28 @@ def create_planner(
+@@ -146,24 +151,31 @@ def create_planner(
          global_constraints = ParameterConstraints(
              sharding_types=list(global_constraints_cfg.sharding_types)
              if len(global_constraints_cfg.sharding_types) > 0
@@ -411,17 +426,20 @@ index 63c3c6c..68b089f 100644
 +            else [],
          )
  
-+    # row_wise
-+    constraints = {
-+        f"{feature_name}_emb": ParameterConstraints(
-+            sharding_types=["row_wise"],
-+            compute_kernels=["fused"]
-+        )
-+        for feature_name in ["user_id", "cms_segid", "cms_group_id", "final_gender_code", "age_level",
-+                             "pvalue_level", "shopping_level", "occupation", "new_user_class_level", "adgroup_id",
-+                             "cate_id", "campaign_id", "customer", "brand", "price", "pid"
-+                             ]
-+    }
++    if CPU_ENABLE:
++        constraints = None
++    else:
++        constraints = {
++            f"{feature_name}_emb": ParameterConstraints(
++                sharding_types=["row_wise"],
++                compute_kernels=["fused"]
++            )
++            for feature_name in ["user_id", "cms_segid", "cms_group_id", "final_gender_code", "age_level",
++                                "pvalue_level", "shopping_level", "occupation", "new_user_class_level", "adgroup_id",
++                                "cate_id", "campaign_id", "customer", "brand", "price", "pid"
++                                ]
++        }
++
      # build planner
      planner = EmbeddingShardingPlanner(
          topology=topology,
@@ -438,12 +456,30 @@ index 63c3c6c..68b089f 100644
          debug=True,
      )
      return planner
-@@ -188,6 +196,8 @@ def get_default_sharders() -> List[ModuleSharder[nn.Module]]:
+@@ -171,7 +183,7 @@ def create_planner(
+ 
+ def get_default_sharders() -> List[ModuleSharder[nn.Module]]:
+     """Get embedding module default sharder."""
+-    if torch.cuda.is_available():
++    if GPU_ENABLE:
+         sharders = _get_default_sharders()
+         if has_dynamicemb:
+             from dynamicemb.shard import (
+@@ -188,6 +200,8 @@ def get_default_sharders() -> List[ModuleSharder[nn.Module]]:
                  ]
              )
          return sharders
-+    elif NPU_ENABLE and torch_npu.npu.is_available() and not CPU_ENABLE:
++    elif NPU_ENABLE:
 +        return _get_default_sharders()
      else:
          # ShardedEmbeddingCollection is not supported yet.
          sharders = []
+@@ -248,7 +262,7 @@ class DynamicProgrammingProposer(Proposer):
+         self._proposal_list: List[List[int]] = []
+         self._current_proposal: int = -1
+         self._storage_type = "hbm"
+-        if not torch.cuda.is_available():
++        if not GPU_ENABLE:
+             self._storage_type = "ddr"
+ 
+     def load(
