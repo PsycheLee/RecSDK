@@ -198,11 +198,9 @@ public:
 
     GlobalTensor<qType> qkTemp_;
     GlobalTensor<qType> gvTemp_;
-    GlobalTensor<qType> scoreTemp_;
     GlobalTensor<float> kGradAccumTemp_;  // qGrad share temp space with kGrad
     GlobalTensor<float> vGradAccumTemp_;
     GlobalTensor<float> qGradAccumTemp_;
-    GlobalTensor<qType> scoreGradTemp_;
 
     typename MatmulJF16R0Const<qType, blockHeightQ, blockHeightK, headNum, headDim>::QK_OR_GV_MATMUL qkOrGvMatmul_;
     typename MatmulJF16R0Const<qType, blockHeightQ, blockHeightK, headNum, headDim>::K_GRAD_MATMUL kGradMatmul_;
