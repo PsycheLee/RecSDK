@@ -54,43 +54,29 @@ class TestDynamicEmbParameterConstraints:
             )
 
     @staticmethod
-    def test_sharding_types_value_err():
+    @pytest.mark.parametrize(
+        "invalid_value",
+        [
+            None,
+            "xxx",
+            [ShardingType.ROW_WISE.value, ShardingType.TABLE_WISE.value],
+            [ShardingType.ROW_WISE.value] * 10001,
+        ],
+    )
+    def test_sharding_types_value_err(invalid_value):
         with pytest.raises(ValueError):
             DynamicEmbParameterConstraints(
-                sharding_types=None,
-                compute_kernels=["fused"],
-            )
-            DynamicEmbParameterConstraints(
-                sharding_types="xxx",
-                compute_kernels=["fused"],
-            )
-            DynamicEmbParameterConstraints(
-                sharding_types=[ShardingType.ROW_WISE.value, ShardingType.TABLE_WISE.value],
-                compute_kernels=["fused"],
-            )
-            DynamicEmbParameterConstraints(
-                sharding_types=[ShardingType.ROW_WISE.value] * 10001,
+                sharding_types=invalid_value,
                 compute_kernels=["fused"],
             )
 
     @staticmethod
-    def test_compute_kernels_value_err():
+    @pytest.mark.parametrize("invalid_value", [None, "xxx", ["fused", "dense"], ["fused"] * 10001])
+    def test_compute_kernels_value_err(invalid_value):
         with pytest.raises(ValueError):
             DynamicEmbParameterConstraints(
                 sharding_types=[ShardingType.ROW_WISE.value],
-                compute_kernels=None,
-            )
-            DynamicEmbParameterConstraints(
-                sharding_types=[ShardingType.ROW_WISE.value],
-                compute_kernels="xxx",
-            )
-            DynamicEmbParameterConstraints(
-                sharding_types=[ShardingType.ROW_WISE.value],
-                compute_kernels=["fused", "dense"],
-            )
-            DynamicEmbParameterConstraints(
-                sharding_types=[ShardingType.ROW_WISE.value],
-                compute_kernels=["fused"] * 10001,
+                compute_kernels=invalid_value,
             )
 
     @staticmethod
