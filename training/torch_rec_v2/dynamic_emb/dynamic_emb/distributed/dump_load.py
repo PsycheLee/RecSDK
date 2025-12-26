@@ -214,7 +214,7 @@ def DynamicEmbDump(
 def DynamicEmbLoad(
     path: str,
     model: nn.Module,
-    table_names: Optional[List[str]] = None,
+    table_names: Optional[Dict[str, List[str]]] = None,
     optim: bool = False,
     pg: dist.ProcessGroup = dist.group.WORLD,
 ):
@@ -232,8 +232,10 @@ def DynamicEmbLoad(
         The main folder for weight files.
     model : nn.Module
         The model containing dynamic embedding tables.
-    table_names : Optional[List[str]], optional
-        A List specifying which table to load. Defaults to None.
+    table_names : Optional[Dict[str, List[str]]] = None
+        A dictionary specifying which embedding collection and which table to load. 
+        The key is the name of the embedding collection,
+        and the value is a list of dynamic embedding table names within that collection. Defaults to None.
     optim : bool, optional
         Whether to load the optimizer states. Defaults to False.
     pg : dist.ProcessGroup, optional
