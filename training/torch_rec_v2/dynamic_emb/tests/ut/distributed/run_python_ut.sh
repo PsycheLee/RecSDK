@@ -29,7 +29,7 @@ fi
 mkdir result
 
 pytest --cov=$dynamic_package_path \
---cov-config ./coveragerc --cov-report=html --cov-report=xml --junit-xml=./final.xml \
+--cov-config ./.coveragerc --cov-report=html --cov-report=xml --junit-xml=./final.xml \
 --html=./final.html --self-contained-html --durations=5 -vv --cov-branch
 
 coverage xml -i --omit="*/tests/*"
