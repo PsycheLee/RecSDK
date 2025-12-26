@@ -21,6 +21,7 @@ import os
 import argparse
 import warnings
 import shutil
+import logger
 from typing import Union, Tuple
 
 import numpy as np
@@ -194,6 +195,7 @@ def train(args: argparse.Namespace) -> None:
         train_one_epoch(model, train_loader, optimizer, criterion, (epoch, args.epochs))
         test_one_epoch(model, test_loader, criterion, (epoch, args.epochs))
 
+
 def dump(args):
     os.makedirs(args.save_dir, exist_ok=True)
     train_dataset = MovieLensDataset(args.data_path, split="train")
@@ -232,6 +234,7 @@ def dump(args):
             ),
         )
     DynamicEmbDump(os.path.join(args.save_dir, "dynamicemb"), model, optim=True)
+
 
 def load(args):
     os.makedirs(args.save_dir, exist_ok=True)
@@ -278,7 +281,7 @@ def load(args):
         try:
             shutil.rmtree(args.save_dir)
         except Exception as e:
-            print(f"Warning: Failed to remove {args.save_dir}: {e}")
+            logger.warning(f"Failed to remove {args.save_dir}: {e}")
     dist.barrier(device_ids=[local_rank])
 
 

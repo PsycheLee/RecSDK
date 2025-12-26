@@ -159,7 +159,7 @@ def get_planner(
         )  # HKV need embedding vector num is power of 2
 
         total_dim = dim + get_optimizer_state_dim(
-        convert_optimizer_type(optimizer_type), dim, data_type_to_dtype(tmp_type)
+            convert_optimizer_type(optimizer_type), dim, data_type_to_dtype(tmp_type)
         )
         total_hbm_need = (
             embedding_type_bytes * total_dim * emb_num_embeddings_next_power_of_2
