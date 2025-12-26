@@ -21,7 +21,6 @@ import os
 import argparse
 import warnings
 import shutil
-import logger
 from typing import Union, Tuple
 
 import numpy as np
