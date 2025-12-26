@@ -229,6 +229,9 @@ struct Table {
   int slots_number = 0;                  // unused
   int device_id = 0;                     // Device id
   int tile_size;
+  uint32_t max_bucket_shift = 0;         // log2(bucket_max_size) for kernel
+  uint64_t capacity_divisor_magic = 0;   // quick div magic for kernel
+  uint64_t capacity_divisor_shift = 0;   // quick div shift for kernel
 };
 
 enum class OccupyResult {
