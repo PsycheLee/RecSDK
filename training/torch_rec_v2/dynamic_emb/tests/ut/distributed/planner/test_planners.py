@@ -184,27 +184,30 @@ class TestDynamicEmbeddingShardingPlanner:
                 ranks.extend(param_sharding.ranks)
         assert sorted(expected_ranks) == sorted(ranks)
 
-    def test_eb_configs_value_err(self):
+    @pytest.mark.parametrize("invalid_value", [["xxx"], None])
+    def test_eb_configs_value_err(self, invalid_value):
         with pytest.raises(ValueError):
             DynamicEmbeddingShardingPlanner(
-                eb_configs=["xxx"],
-                constraints=self.dict_const,
-            )
-            DynamicEmbeddingShardingPlanner(
-                eb_configs=None,
+                eb_configs=invalid_value,
                 constraints=self.dict_const,
             )
 
-    def test_constraints_value_err(self):
+    def test_constraints_value_err_case1(self):
         with pytest.raises(ValueError):
             DynamicEmbeddingShardingPlanner(
                 eb_configs=self.eb_configs,
                 constraints=None,
             )
+
+    def test_constraints_value_err_case2(self):
+        with pytest.raises(ValueError):
             DynamicEmbeddingShardingPlanner(
                 eb_configs=self.eb_configs,
                 constraints={123: self.dict_const["user_id"]},
             )
+
+    def test_constraints_value_err_case3(self):
+        with pytest.raises(ValueError):
             DynamicEmbeddingShardingPlanner(
                 eb_configs=self.eb_configs,
                 constraints={"xxx": 123},

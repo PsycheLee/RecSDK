@@ -133,16 +133,22 @@ class TestDynamicEmbeddingEnumerator:
                 batch_size=-1,
             )
 
-    def test_constraints_value_err(self):
+    def test_constraints_value_err_case1(self):
         with pytest.raises(ValueError):
             DynamicEmbeddingEnumerator(
                 topology=self.topology,
                 constraints=["xxx"],
             )
+
+    def test_constraints_value_err_case2(self):
+        with pytest.raises(ValueError):
             DynamicEmbeddingEnumerator(
                 topology=self.topology,
                 constraints={123: self.const},
             )
+
+    def test_constraints_value_err_case3(self):
+        with pytest.raises(ValueError):
             DynamicEmbeddingEnumerator(
                 topology=self.topology,
                 constraints={"item_id": "xxx"},
