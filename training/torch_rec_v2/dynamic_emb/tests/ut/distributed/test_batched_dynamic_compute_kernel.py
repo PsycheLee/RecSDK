@@ -25,18 +25,21 @@ import torch
 import torch.distributed as dist
 from torchrec.distributed.embedding_types import GroupedEmbeddingConfig, ShardedEmbeddingTable
 from torchrec.modules.embedding_configs import DataType
-from torchrec.distributed.types import ShardedTensor, ShardedTensorMetadata, ShardMetadata
+from torchrec.distributed.types import ShardedTensorMetadata, ShardMetadata
 
-mock_dynamicemb = MagicMock()
-sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
+from dynamic_emb.distributed.dynamicemb_config import DynamicEmbTableOptions
+from dynamic_emb.distributed.batched_dynamicemb_compute_kernel import BatchedDynamicEmbedding
 
-from dynamic_emb.distributed.dynamicemb_config import (
-    DynamicEmbTableOptions,
-    DynamicEmbKernel,
-)
-from dynamic_emb.distributed.batched_dynamicemb_compute_kernel import (
-    BatchedDynamicEmbedding,
-)
+_original_dynamic_emb_extensions = sys.modules.get("dynamic_emb_extensions")
+
+
+def setup_module():
+    mock_dynamicemb = MagicMock()
+    sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
+
+
+def teardown_module():
+    sys.modules["dynamic_emb_extensions"] = _original_dynamic_emb_extensions
 
 
 class MockOptimizerType(enum.Enum):

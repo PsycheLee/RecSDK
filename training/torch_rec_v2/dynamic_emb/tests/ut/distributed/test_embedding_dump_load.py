@@ -27,9 +27,6 @@ import torch
 import torch.nn as nn
 import torch.distributed as dist
 
-mock_dynamicemb_extensions = MagicMock()
-sys.modules["dynamic_emb_extensions"] = mock_dynamicemb_extensions
-
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import EmbOptimType
 from dynamic_emb.distributed.batched_dynamicemb_table import BatchedDynamicEmbeddingTablesV2
 from dynamic_emb.distributed.key_value_table import KeyValueTable
@@ -49,6 +46,17 @@ from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbInitializerMode,
     DynamicEmbDataType,
 )
+
+_original_dynamic_emb_extensions = sys.modules.get("dynamic_emb_extensions")
+
+
+def setup_module():
+    mock_dynamicemb = MagicMock()
+    sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
+
+
+def teardown_module():
+    sys.modules["dynamic_emb_extensions"] = _original_dynamic_emb_extensions
 
 
 class TestDynamicEmbDumpLoad(unittest.TestCase):

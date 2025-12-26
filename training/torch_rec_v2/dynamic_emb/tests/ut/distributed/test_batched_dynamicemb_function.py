@@ -16,17 +16,24 @@
 # limitations under the License.
 # ==============================================================================
 
+import sys
 import unittest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import patch, MagicMock
+
 import torch
 
-mock_dynamicemb = MagicMock()
-import sys
-sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
+from dynamic_emb.distributed.batched_dynamicemb_function import DynamicEmbeddingFunctionV2
 
-from dynamic_emb.distributed.batched_dynamicemb_function import (
-    DynamicEmbeddingFunctionV2,
-)
+_original_dynamic_emb_extensions = sys.modules.get("dynamic_emb_extensions")
+
+
+def setup_module():
+    mock_dynamicemb = MagicMock()
+    sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
+
+
+def teardown_module():
+    sys.modules["dynamic_emb_extensions"] = _original_dynamic_emb_extensions
 
 
 class MockStorage:

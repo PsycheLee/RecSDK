@@ -15,29 +15,7 @@
 # limitations under the License.
 # ==============================================================================
 
-import sysconfig
-
-import torch
-
 __version__ = "7.3+t50"
-
-# 加载算子库
-torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
-from dynamic_emb_extensions import (
-    InitializerArgs,
-    DynamicEmbTable,
-    DynamicEmbDataType,
-    EvictStrategy,
-    SafeCheckMode,
-    OptimizerType,
-    unique_op,
-    get_table_range_op,
-    segmented_unique_op,
-    get_new_length_and_offsets_op,
-    find_pointers,
-    load_from_pointer,
-    gather_embedding,
-)
 
 from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbInitializerMode,
@@ -51,6 +29,7 @@ from dynamic_emb.distributed.planner.types import DynamicEmbParameterConstraints
 from dynamic_emb.distributed.planner.planners import DynamicEmbeddingShardingPlanner
 from dynamic_emb.distributed.planner.enumerators import DynamicEmbeddingEnumerator
 from dynamic_emb.distributed.dump_load import DynamicEmbDump, DynamicEmbLoad
+from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import EmbOptimType
 
 
 # Finally, uniformly check the external interfaces.
@@ -66,4 +45,5 @@ __all__ = [
     DynamicEmbeddingEnumerator,
     DynamicEmbDump,
     DynamicEmbLoad,
+    EmbOptimType,
 ]
