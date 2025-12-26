@@ -54,9 +54,7 @@ enum class BeforeRemoveFuncState {
 
 
 struct ScoringParams {
-    '''
-    score = a* count + b *label
-    '''
+    // 对于每个特征 score = a* count + b *label
     float a = 1.0; 
     float b = 0.0;
 };
