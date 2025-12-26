@@ -76,34 +76,34 @@ class TestDynamicEmbInitializerArgs:
             DynamicEmbInitializerArgs(mode="xxx")
 
     @staticmethod
-    def test_mean_value_err():
+    @pytest.mark.parametrize("invalid_value", [-0.1, 1.1])
+    def test_mean_value_err(invalid_value):
         with pytest.raises(ValueError):
-            DynamicEmbInitializerArgs(mean=-0.1)
-            DynamicEmbInitializerArgs(mean=1.1)
+            DynamicEmbInitializerArgs(mean=invalid_value)
 
     @staticmethod
-    def test_std_dev_value_err():
+    @pytest.mark.parametrize("invalid_value", [-0.1, 1.1])
+    def test_std_dev_value_err(invalid_value):
         with pytest.raises(ValueError):
-            DynamicEmbInitializerArgs(std_dev=-0.1)
-            DynamicEmbInitializerArgs(std_dev=1.1)
+            DynamicEmbInitializerArgs(std_dev=invalid_value)
 
     @staticmethod
-    def test_lower_value_err():
+    @pytest.mark.parametrize("invalid_value", [-0.1, 1.1])
+    def test_lower_value_err(invalid_value):
         with pytest.raises(ValueError):
-            DynamicEmbInitializerArgs(lower=-0.1)
-            DynamicEmbInitializerArgs(lower=1.1)
+            DynamicEmbInitializerArgs(lower=invalid_value)
 
     @staticmethod
-    def test_upper_value_err():
+    @pytest.mark.parametrize("invalid_value", [-0.1, 1.1])
+    def test_upper_value_err(invalid_value):
         with pytest.raises(ValueError):
-            DynamicEmbInitializerArgs(upper=-0.1)
-            DynamicEmbInitializerArgs(upper=1.1)
+            DynamicEmbInitializerArgs(upper=invalid_value)
 
     @staticmethod
-    def test_value_err():
+    @pytest.mark.parametrize("invalid_value", [-0.1, 1.1])
+    def test_value_err(invalid_value):
         with pytest.raises(ValueError):
-            DynamicEmbInitializerArgs(value=-0.1)
-            DynamicEmbInitializerArgs(value=1.1)
+            DynamicEmbInitializerArgs(value=invalid_value)
 
     @staticmethod
     def test_eq_isinstance_err():

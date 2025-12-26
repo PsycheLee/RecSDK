@@ -811,7 +811,7 @@ index b665257a..1b6922f6 100644
 
 +    def __post_init__(self):
 +        try:
-+            from rec_sdk_common.validator.safe_checker import int_safe_check, str_safe_check, class_safe_chec
++            from rec_sdk_common.validator.safe_checker import int_safe_check, str_safe_check, class_safe_check
 +            int_safe_check("num_embeddings", self.num_embeddings, min_value=1, max_value=_MAX_NUM_EMBEDDINGS)
 +            int_safe_check("embedding_dim", self.embedding_dim, min_value=1, max_value=_MAX_EMBEDDINGS_DIM)
 +            str_safe_check("name", self.name, min_len=1, max_len=_MAX_NAME_LENGTH)
