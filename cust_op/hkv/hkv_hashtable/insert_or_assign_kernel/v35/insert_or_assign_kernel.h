@@ -36,7 +36,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_vf(
     GM_ADDR buckets_addr_gm, GM_ADDR buckets_size_addr_gm, uint64_t capacity,
     uint32_t bucket_max_size, uint32_t dim, GM_ADDR keys_addr_gm,
     GM_ADDR values_addr_gm, GM_ADDR scores_gm, S cur_score, uint64_t n,
-    uint32_t thread_all, uint64_t global_epoch, uint32_t block_index, uint32_t max_bucket_shift) {
+    uint32_t thread_all, uint64_t global_epoch, uint32_t block_index,
+    uint32_t max_bucket_shift, uint64_t capacity_divisor_magic,
+    uint64_t capacity_divisor_shift) {
   if (buckets_addr_gm == nullptr) {
     return;
   }
@@ -73,8 +75,8 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_vf(
 
     // 2. 计算key的hash值 && 定位key
     const K hashed_key = Murmur3HashDevice(key);
-    uint64_t global_idx =
-        static_cast<uint64_t>(hashed_key % capacity);
+    uint64_t global_idx = get_global_idx(hashed_key, capacity_divisor_magic,
+                                         capacity_divisor_shift, capacity);
     uint32_t key_pos = global_idx & (bucket_max_size - 1);
     uint64_t bkt_idx = global_idx >> max_bucket_shift;
 
@@ -174,7 +176,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
     GM_ADDR buckets_addr_gm, GM_ADDR buckets_size_addr_gm, uint64_t capacity,
     uint32_t bucket_max_size, uint32_t dim, GM_ADDR keys_addr_gm,
     GM_ADDR values_addr_gm, GM_ADDR scores_gm, S cur_score, uint64_t n,
-    uint32_t thread_all, uint64_t global_epoch, uint32_t block_index, uint32_t max_bucket_shift) {
+    uint32_t thread_all, uint64_t global_epoch, uint32_t block_index,
+    uint32_t max_bucket_shift, uint64_t capacity_divisor_magic,
+    uint64_t capacity_divisor_shift) {
   if (buckets_addr_gm == nullptr) {
     return;
   }
@@ -215,8 +219,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
     // 2. 计算key的hash值 && 定位key
     const K hashed_key = Murmur3HashDevice(key);
     target_digests = digests_from_hashed<K>(hashed_key);
-    uint64_t global_idx =
-        static_cast<uint64_t>(hashed_key % capacity);
+
+    uint64_t global_idx = get_global_idx(hashed_key, capacity_divisor_magic,
+                                         capacity_divisor_shift, capacity);
     uint32_t key_pos = global_idx & (bucket_max_size - 1);
     uint64_t bkt_idx = global_idx >> (max_bucket_shift);
 
@@ -238,7 +243,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
 
       __gm__ D* digests_ptr =
           BUCKET::digests(bucket_keys, bucket_max_size, pos_cur);
-      VecD_Comp probe_digests = 
+      VecD_Comp probe_digests =
           *reinterpret_cast<__gm__ VecD_Comp*>(digests_ptr);
       // 3.1 遍历digest，4个比较
       uint32_t possible_pos = 0;
@@ -248,8 +253,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
         if (cmp_result == 0) {
           break;
         }
-        uint32_t index =
-            (Simt::Ffs(static_cast<int32_t>(cmp_result)) - 1) >> 3;
+        uint32_t index = (Simt::Ffs(static_cast<int32_t>(cmp_result)) - 1) >> 3;
         cmp_result &= (cmp_result - 1);
         possible_pos = pos_cur + index;
 
@@ -260,9 +264,8 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
         if (try_key == key) {
           occupy_result = OccupyResult::DUPLICATE;
           key_pos = possible_pos;
-          ScoreFunctor::update_score_only(bucket_keys, key_pos, scores,
-                                          kv_idx, score, bucket_max_size,
-                                          false);
+          ScoreFunctor::update_score_only(bucket_keys, key_pos, scores, kv_idx,
+                                          score, bucket_max_size, false);
           break;
         }
       } while (true);
@@ -281,8 +284,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
         if (cmp_result == 0) {
           break;
         }
-        uint32_t index =
-            (Simt::Ffs(static_cast<int32_t>(cmp_result)) - 1) >> 3;
+        uint32_t index = (Simt::Ffs(static_cast<int32_t>(cmp_result)) - 1) >> 3;
         cmp_result &= (cmp_result - 1);
         possible_pos = pos_cur + index;
         if (offset == 0 && possible_pos < key_pos) {
@@ -297,9 +299,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
         if (try_key == static_cast<K>(EMPTY_KEY)) {
           occupy_result = OccupyResult::OCCUPIED_EMPTY;
           key_pos = possible_pos;
-          ScoreFunctor::update_with_digest(bucket_keys, key_pos, scores,
-                                            kv_idx, score, bucket_max_size,
-                                            get_digest<K>(key), true);
+          ScoreFunctor::update_with_digest(bucket_keys, key_pos, scores, kv_idx,
+                                           score, bucket_max_size,
+                                           get_digest<K>(key), true);
           atomicAdd(bucket_size, 1);
           break;
         }
@@ -383,4 +385,3 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
 }  // namespace npu
 
 #endif  // ASCENDC_INSERT_OR_ASSIGN_KERNEL_H_
-
