@@ -18,13 +18,13 @@
  * \file dump_kernel.cpp
  * \brief AscendC 核函数入口
  */
-#include "dump_kernel_ascendc.h"
-#include "dump_kernel_tiling.h"   //  tiling 结构定义
+#include "./v22/dump_kernel_ascendc.h"
+//#include "dump_kernel_tiling.h"   //  tiling 结构定义
 #include "kernel_operator.h"
 
 using namespace AscendC;
 
-extern "C" __global__ __aicore__ void dump_kernel(
+extern "C" __global__ __aicore__ void dump_kernel_simd(
     GM_ADDR table,      GM_ADDR buckets,
     GM_ADDR keys,       GM_ADDR vals,      GM_ADDR scores,
     GM_ADDR dump_counter,

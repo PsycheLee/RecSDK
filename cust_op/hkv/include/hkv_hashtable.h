@@ -40,6 +40,7 @@
 #include "aclrtlaunch_host_nano_kernel.h"
 #include "aclrtlaunch_clear_kernel.h"
 #include "aclrtlaunch_dump_kernel.h"
+#include "aclrtlaunch_dump_kernel_ascendc.h"
 #include "aclrtlaunch_rehash_kernel.h"
 #include "aclnnop/aclnn_reduce_sum.h"
 #include "types.h"
@@ -1867,7 +1868,7 @@ class HashTable : public HashTableBase<K, V, S> {
     tiling.value_size = static_cast<uint32_t>(value_size_);
     tiling.thread_num = 1024;
 
-    ACLRT_LAUNCH_KERNEL(dump_kernel)(block_dim_, stream, d_table_,
+    ACLRT_LAUNCH_KERNEL(dump_kernel_simd)(block_dim_, stream, d_table_,
                                      table_->buckets, keys, values, scores,
                                      offset, n, d_counter, value_size_);
     NpuCheckError();
