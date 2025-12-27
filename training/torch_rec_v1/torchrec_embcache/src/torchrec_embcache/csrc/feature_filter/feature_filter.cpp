@@ -155,7 +155,7 @@ void FeatureFilter::FeatureScoreEvict()
     for (const auto& feature : evictKeys) {
         scoreRecordMap_.erase(feature);
            
-    if (IsAdmitEnabled()) {
+        if (IsAdmitEnabled()) {
             auto featureIt = featureRecordMap_.find(feature);
             featureRecordMap_.erase(feature);
         }
