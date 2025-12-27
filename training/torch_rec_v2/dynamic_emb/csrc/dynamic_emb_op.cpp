@@ -794,6 +794,7 @@ void bind_dyn_emb_op(py::module& m)
         .value("Null", dyn_emb::OptimizerType::Null)
         .value("SGD", dyn_emb::OptimizerType::SGD)
         .value("Adam", dyn_emb::OptimizerType::Adam)
+        .value("AdamW", dyn_emb::OptimizerType::AdamW)
         .value("AdaGrad", dyn_emb::OptimizerType::AdaGrad)
         .value("RowWiseAdaGrad", dyn_emb::OptimizerType::RowWiseAdaGrad)
         .export_values();
