@@ -23,6 +23,7 @@
 #include "kernel_operator.h"
 
 using namespace AscendC;
+using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void dump_kernel_simd(
     GM_ADDR table,      GM_ADDR buckets,
@@ -33,7 +34,7 @@ extern "C" __global__ __aicore__ void dump_kernel_simd(
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
     /* 1. 取 tiling 数据 --------------------------------------------------- */
-    DumpKernelTilingData tiling{};
+    DumpKernelAscendcTilingData tiling{};
     tiling.offset        = static_cast<uint32_t>(offset);
     tiling.search_length = static_cast<uint32_t>(n);
     tiling.dim     = 8;       
