@@ -123,7 +123,6 @@ generate_report(){
         --show-details \
         --legend \
         --rc lcov_branch_coverage=1
-    lcov --summary "${COV_OUTPUT_DIR}/coverage_filtered.info"
 }
 
 generate_report
