@@ -1,155 +1,194 @@
-/*
- * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/**
+ * @file dump_kernel_ascendc.h
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * Copyright (C) 2025. Huawei Technologies Co., Ltd. All rights reserved.
  *
- * http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  */
 
-#ifndef ASCENDC_DUMP_KERNEL_ASCNDC_H_
-#define ASCENDC_DUMP_KERNEL_ASCNDC_H_
+#ifndef DUMP_KERNEL_ASCENDC_H
+#define DUMP_KERNEL_ASCENDC_H
 
 #include <kernel_operator.h>
 #include <cstdint>
-
 #include "../../../include/types.h"
 #include "../../../include/utils.h"
 
+#include "register/tilingdata_base.h"
+
+namespace optiling {
+
+BEGIN_TILING_DATA_DEF(DumpKernelAscendcTilingData)
+    TILING_DATA_FIELD_DEF(uint64_t, offset);           // 导出起始偏移
+    TILING_DATA_FIELD_DEF(uint64_t, search_length);      // 搜索长度
+    TILING_DATA_FIELD_DEF(uint32_t, bucket_max_size);  // 桶最大大小
+    TILING_DATA_FIELD_DEF(uint32_t, dim);               // 向量维度
+    TILING_DATA_FIELD_DEF(uint32_t, buckets_num);      // 桶数量
+    TILING_DATA_FIELD_DEF(uint32_t, value_size);       // 值类型大小
+    TILING_DATA_FIELD_DEF(uint32_t, thread_num);        // 线程数
+END_TILING_DATA_DEF;
+
+REGISTER_TILING_DATA_CLASS(DumpKernelAscendc, DumpKernelAscendcTilingData)
+
+}  // namespace optiling
+
 namespace npu {
 namespace hkv {
+
 using namespace AscendC;
 
-constexpr uint32_t ASCEND_C_VEC_SIZE = 16; // 16 elements per vector operation
-
-/**
- * @brief 纯Ascend C实现的dump内核函数
- * @tparam K 键类型
- * @tparam V 值类型
- * @tparam S 分数类型
- * @param table_gm 表的全局内存地址
- * @param buckets_gm 桶的全局内存地址
- * @param key_gm 输出键的全局内存地址
- * @param val_gm 输出值的全局内存地址
- * @param score_gm 输出分数的全局内存地址
- * @param offset 偏移量
- * @param search_length 搜索长度
- * @param dump_counter_gm 全局计数器的全局内存地址
- * @param ub_shared_kvs_mem 共享内存地址
- * @param block_acc 块内计数器
- * @param global_acc 全局计数器
- * @param blockIdx 块索引
- */
-template <class K, class V, class S>
-__aicore__ __gm__ __forceinline__ void dump_kernel_vf_ascendc(
-    GM_ADDR table_gm, GM_ADDR buckets_gm, GM_ADDR key_gm, GM_ADDR val_gm,
-    GM_ADDR score_gm, const size_t offset, const size_t search_length,
-    GM_ADDR dump_counter_gm, uint64_t ub_shared_kvs_mem, 
-    __ubuf__ uint32_t* block_acc, __ubuf__ uint32_t* global_acc, uint32_t blockIdx) {
+template <typename K, typename V, typename S>
+class DumpKernelAscendc {
+public:
+    __aicore__ inline DumpKernelAscendc() {}
     
-    // 参数验证
-    if ((!table_gm) || (!buckets_gm) || (!key_gm) || (!val_gm) || (!dump_counter_gm)) {
-        return;
-    }
-
-    // 类型转换
-    __gm__ Table<K, V, S>* __restrict__ table =
-        reinterpret_cast<__gm__ Table<K, V, S>*>(table_gm);
-    __gm__ Bucket<K, V, S>* __restrict__ buckets =
-        reinterpret_cast<__gm__ Bucket<K, V, S>*>(buckets_gm);
-    __gm__ K* __restrict__ d_key = reinterpret_cast<__gm__ K*>(key_gm);
-    __gm__ V* __restrict__ d_val = reinterpret_cast<__gm__ V*>(val_gm);
-    __gm__ S* __restrict__ d_score = reinterpret_cast<__gm__ S*>(score_gm);
-    __gm__ size_t* __restrict__ d_dump_counter =
-        reinterpret_cast<__gm__ size_t*>(dump_counter_gm);
-
-    // 获取表参数
-    const size_t bucket_max_size = table->bucket_max_size;
-    const size_t dim = table->dim;
-    const size_t buckets_num = table->buckets_num;
-
-    // 计算当前块需要处理的桶范围
-    const size_t total_blocks = GetBlockNum();
-    const size_t buckets_per_block = (buckets_num + total_blocks - 1) / total_blocks;
-    const size_t block_start_bucket = blockIdx * buckets_per_block;
-    const size_t block_end_bucket = (blockIdx + 1) * buckets_per_block > buckets_num ? 
-                                    buckets_num : (blockIdx + 1) * buckets_per_block;
-
-    // 初始化共享内存缓冲区
-    auto block_tuples = reinterpret_cast<__ubuf__ KVM<K, V, S>*>(ub_shared_kvs_mem);
-    block_acc[0] = 0;
-
-    // 遍历当前块负责的所有桶
-    for (size_t bucket_idx = block_start_bucket; bucket_idx < block_end_bucket; ++bucket_idx) {
-        __gm__ Bucket<K, V, S>* bucket = buckets + bucket_idx;
+    __aicore__ inline void Init(GM_ADDR table_gm, GM_ADDR buckets_gm, GM_ADDR key_gm, 
+                               GM_ADDR val_gm, GM_ADDR score_gm, GM_ADDR tiling_gm, 
+                               GM_ADDR dump_counter_gm) {
+        GET_TILING_DATA(tilingData, tiling_gm);
         
-        // 使用Ascend C向量指令批量处理桶内元素
-        for (size_t key_idx = 0; key_idx < bucket_max_size; key_idx += ASCEND_C_VEC_SIZE) {
-            // 计算当前批次的实际元素数量
-            size_t batch_size = (key_idx + ASCEND_C_VEC_SIZE > bucket_max_size) ? 
-                               (bucket_max_size - key_idx) : ASCEND_C_VEC_SIZE;
-
-            // 向量加载键
-            Vector<K, ASCEND_C_VEC_SIZE> keys_vec;
-            VectorLoad(keys_vec, bucket->keys_ + key_idx, batch_size);
-
-            // 向量加载分数
-            Vector<S, ASCEND_C_VEC_SIZE> scores_vec;
-            VectorLoad(scores_vec, bucket->scores_ + key_idx, batch_size);
-
-            // 向量检查键是否为保留键
-            for (size_t i = 0; i < batch_size; ++i) {
-                if (!IS_RESERVED_KEY<K>(keys_vec[i])) {
-                    // 原子操作获取本地索引
-                    size_t local_index = atomicAdd(block_acc, 1u);
-                    
-                    // 存储到共享内存
-                    block_tuples[local_index].key = keys_vec[i];
-                    block_tuples[local_index].value = &bucket->vectors[key_idx * dim + i * dim];
-                    block_tuples[local_index].score = scores_vec[i];
-                }
+        // 保存参数
+        offset = tilingData.offset;
+        search_length = tilingData.search_length;
+        bucket_max_size = tilingData.bucket_max_size;
+        dim = tilingData.dim;
+        buckets_num = tilingData.buckets_num;
+        
+        // 设置全局内存缓冲区
+        table_gt.SetGlobalBuffer((__gm__ Table<K, V, S>*)table_gm, 1);
+        buckets_gt.SetGlobalBuffer((__gm__ Bucket<K, V, S>*)buckets_gm, buckets_num);
+        keys_out_gt.SetGlobalBuffer((__gm__ K*)key_gm, search_length);
+        vals_out_gt.SetGlobalBuffer((__gm__ V*)val_gm, search_length * dim);
+        scores_out_gt.SetGlobalBuffer((__gm__ S*)score_gm, search_length);
+        dump_counter_gt.SetGlobalBuffer((__gm__ size_t*)dump_counter_gm, 1);
+        
+        // 初始化管道和队列
+        pipe.InitBuffer(que_tuples, 1, PROCESS_BLOCK_SIZE * sizeof(KVM<K, V, S>));
+        pipe.InitBuffer(que_keys, 1, PROCESS_BLOCK_SIZE * sizeof(K));
+        pipe.InitBuffer(que_vals, 1, PROCESS_BLOCK_SIZE * dim * sizeof(V));
+        pipe.InitBuffer(que_scores, 1, PROCESS_BLOCK_SIZE * sizeof(S));
+        
+        // 计算当前核的处理范围
+        uint32_t total_blocks = 64;
+        uint32_t total_threads = tilingData.thread_num * total_blocks;
+        uint32_t items_per_thread = (search_length + total_threads - 1) / total_threads;
+        
+        start_idx = GetBlockIdx() * tilingData.thread_num * items_per_thread;
+        end_idx = start_idx + tilingData.thread_num * items_per_thread;
+        if (end_idx > search_length) {
+            end_idx = search_length;
+        }
+    }
+    
+    __aicore__ inline void Process() {
+        // 分块处理，每块PROCESS_BLOCK_SIZE个元素
+        for (uint32_t block_start = start_idx; block_start < end_idx; block_start += PROCESS_BLOCK_SIZE) {
+            uint32_t block_end = block_start + PROCESS_BLOCK_SIZE;
+            if (block_end > end_idx) {
+                block_end = end_idx;
+            }
+            
+            uint32_t block_size = block_end - block_start;
+            
+            // 处理当前块
+            ProcessBlock(block_start, block_size);
+        }
+    }
+    
+    __aicore__ inline void ProcessBlock(uint32_t block_start, uint32_t block_size) {
+        LocalTensor<KVM<K, V, S>> tuples = que_tuples.AllocTensor<KVM<K, V, S>>();
+        LocalTensor<K> keys = que_keys.AllocTensor<K>();
+        LocalTensor<V> vals = que_vals.AllocTensor<V>();
+        LocalTensor<S> scores = que_scores.AllocTensor<S>();
+        
+        uint32_t valid_count = 0;
+        
+        // 收集有效的键值对
+        for (uint32_t i = 0; i < block_size; ++i) {
+            uint32_t global_idx = block_start + i + offset;
+            uint32_t bucket_idx = global_idx / bucket_max_size;
+            uint32_t key_idx = global_idx % bucket_max_size;
+            
+            if (bucket_idx >= buckets_num) {
+                continue;
+            }
+            
+            // 加载键并检查是否为保留键
+            K key = buckets_gt[bucket_idx].keys_[key_idx];
+            if (!IS_RESERVED_KEY<K>(key)) {
+                // 收集有效数据
+                tuples[valid_count].key = key;
+                tuples[valid_count].value = &buckets_gt[bucket_idx].vectors[key_idx * dim];
+                tuples[valid_count].score = buckets_gt[bucket_idx].scores_[key_idx];
+                valid_count++;
             }
         }
-    }
-
-    // 如果当前块没有收集到任何键值对，直接返回
-    if (block_acc[0] == 0) {
-        return;
-    }
-
-    // 原子操作更新全局计数器
-    global_acc[0] = atomicAdd(d_dump_counter, static_cast<size_t>(block_acc[0]));
-
-    // 将共享内存中的键值对复制到全局内存
-    for (size_t i = 0; i < block_acc[0]; ++i) {
-        const size_t global_idx = global_acc[0] + i;
         
-        // 复制键
-        d_key[global_idx] = block_tuples[i].key;
-        
-        // 使用Ascend C向量指令批量复制值
-        Vector<V, ASCEND_C_VEC_SIZE> values_vec;
-        for (size_t j = 0; j < dim; j += ASCEND_C_VEC_SIZE) {
-            size_t batch_size = (j + ASCEND_C_VEC_SIZE > dim) ? (dim - j) : ASCEND_C_VEC_SIZE;
-            VectorLoad(values_vec, block_tuples[i].value + j, batch_size);
-            VectorStore(values_vec, d_val + global_idx * dim + j, batch_size);
+        // 如果有有效数据，复制到输出缓冲区
+        if (valid_count > 0) {
+            // 原子操作获取全局位置
+            size_t global_offset = atomicAdd(dump_counter_gt[0], valid_count);
+            
+            // 复制键
+            for (uint32_t i = 0; i < valid_count; ++i) {
+                keys[i] = tuples[i].key;
+            }
+            DataCopy(keys_out_gt[global_offset], keys, valid_count);
+            
+            // 复制值
+            for (uint32_t i = 0; i < valid_count; ++i) {
+                for (uint32_t j = 0; j < dim; ++j) {
+                    vals[i * dim + j] = tuples[i].value[j];
+                }
+            }
+            DataCopy(vals_out_gt[global_offset * dim], vals, valid_count * dim);
+            
+            // 复制分数
+            for (uint32_t i = 0; i < valid_count; ++i) {
+                scores[i] = tuples[i].score;
+            }
+            DataCopy(scores_out_gt[global_offset], scores, valid_count);
         }
         
-        // 复制分数
-        if (d_score != nullptr) {
-            d_score[global_idx] = block_tuples[i].score;
-        }
+        que_tuples.FreeTensor(tuples);
+        que_keys.FreeTensor(keys);
+        que_vals.FreeTensor(vals);
+        que_scores.FreeTensor(scores);
     }
-}
+    
+    __aicore__ inline void Compute() {
+        Process();
+    }
+
+private:
+    // 分块大小常量
+    static constexpr uint32_t PROCESS_BLOCK_SIZE = 128;
+    
+    // 分块数据
+    uint64_t offset;
+    uint64_t search_length;
+    uint32_t bucket_max_size;
+    uint32_t dim;
+    uint32_t buckets_num;
+    uint32_t start_idx;
+    uint32_t end_idx;
+    
+    // 全局内存张量
+    GlobalTensor<Table<K, V, S>> table_gt;
+    GlobalTensor<Bucket<K, V, S>> buckets_gt;
+    GlobalTensor<K> keys_out_gt;
+    GlobalTensor<V> vals_out_gt;
+    GlobalTensor<S> scores_out_gt;
+    GlobalTensor<size_t> dump_counter_gt;
+    
+    // 管道和队列
+    TPipe pipe;
+    TQue<TPosition::VECCALC, 1> que_tuples;
+    TQue<TPosition::VECCALC, 1> que_keys;
+    TQue<TPosition::VECCALC, 1> que_vals;
+    TQue<TPosition::VECCALC, 1> que_scores;
+};
 
 }  // namespace hkv
 }  // namespace npu
 
-#endif  // ASCENDC_DUMP_KERNEL_ASCNDC_H_
+#endif  // DUMP_KERNEL_ASCENDC_H

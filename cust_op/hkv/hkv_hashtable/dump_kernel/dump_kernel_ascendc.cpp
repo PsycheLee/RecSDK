@@ -16,86 +16,31 @@
 
 /*!
  * \file dump_kernel.cpp
- * \brief dump_kernel
+ * \brief AscendC 核函数入口
  */
-#include "./v22/dump_kernel_ascendc.h"  // 使用纯Ascend C实现的头文件
-
-#include <cstdint>
-
+#include "dump_kernel_ascendc.h"
+#include "dump_kernel_tiling.h"   //  tiling 结构定义
 #include "kernel_operator.h"
-#include "../../include/simt_vf_dispatcher.h"
 
-using namespace npu::hkv;
+using namespace AscendC;
 
-extern "C" __global__ __aicore__ void dump_kernel_simd(
-    GM_ADDR table, GM_ADDR buckets, GM_ADDR keys, GM_ADDR vals, GM_ADDR scores,
-    const size_t offset, const size_t search_length, GM_ADDR dump_counter, size_t value_size) {
-  KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
+extern "C" __global__ __aicore__ void dump_kernel(
+    GM_ADDR table,      GM_ADDR buckets,
+    GM_ADDR keys,       GM_ADDR vals,      GM_ADDR scores,
+    GM_ADDR dump_counter,
+    GM_ADDR tiling_gm)          // 最后 1 个参数： tiling 首地址
+{
+    KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
-  using K = uint64_t;
-  using V = float;
-  using S = uint64_t;
+    /* 1. 取 tiling 数据 --------------------------------------------------- */
+    DumpKernelTilingData tiling;
+    TBuf<TPosition::HBM> tiling_buf;
+    tiling_buf.InitBuffer(reinterpret_cast<__gm__ uint8_t*>(tiling_gm),
+                          sizeof(DumpKernelTilingData));
+    tiling_buf.CopyTo(&tiling, sizeof(tiling));
 
-  AscendC::TPipe pipe;
-
-  // 初始化共享内存缓冲区
-  AscendC::TBuf<AscendC::TPosition::VECCALC> shared_kvs_mem;
-  pipe.InitBuffer(shared_kvs_mem, THREAD_NUM * sizeof(KVM<K, V, S>));
-  AscendC::LocalTensor<KVM<K, V, S>> shared_kvs_tensor =
-      shared_kvs_mem.Get<KVM<K, V, S>>();
-
-  // 初始化块内计数器
-  AscendC::TBuf<AscendC::TPosition::VECCALC> block_acc;
-  pipe.InitBuffer(block_acc, sizeof(uint32_t));
-  AscendC::LocalTensor<uint32_t> shared_block_acc_tensor =
-      block_acc.Get<uint32_t>();
-  __ubuf__ uint32_t* ub_shared_block_acc_mem =
-      reinterpret_cast<__ubuf__ uint32_t*>(shared_block_acc_tensor.GetPhyAddr());
-
-  // 初始化全局计数器
-  AscendC::TBuf<AscendC::TPosition::VECCALC> global_acc;
-  pipe.InitBuffer(global_acc, sizeof(uint32_t));
-  AscendC::LocalTensor<uint32_t> shared_global_acc_tensor =
-      global_acc.Get<uint32_t>();
-  __ubuf__ uint32_t* ub_shared_global_acc_mem =
-      reinterpret_cast<__ubuf__ uint32_t*>(
-          shared_global_acc_tensor.GetPhyAddr());
-
-  // 使用纯Ascend C实现，根据值大小分发
-  switch (value_size) {
-    case BYTE_1: {
-      using DTYPE = int8_t;
-      dump_kernel_vf_ascendc<K, DTYPE, S>(
-          table, buckets, keys, vals, scores, offset, search_length, 
-          dump_counter, shared_kvs_tensor.GetPhyAddr(), 
-          ub_shared_block_acc_mem, ub_shared_global_acc_mem, GetBlockIdx());
-      break;
-    }
-    case BYTE_2: {
-      using DTYPE = int16_t;
-      dump_kernel_vf_ascendc<K, DTYPE, S>(
-          table, buckets, keys, vals, scores, offset, search_length, 
-          dump_counter, shared_kvs_tensor.GetPhyAddr(), 
-          ub_shared_block_acc_mem, ub_shared_global_acc_mem, GetBlockIdx());
-      break;
-    }
-    case BYTE_4: {
-      using DTYPE = int32_t;
-      dump_kernel_vf_ascendc<K, DTYPE, S>(
-          table, buckets, keys, vals, scores, offset, search_length, 
-          dump_counter, shared_kvs_tensor.GetPhyAddr(), 
-          ub_shared_block_acc_mem, ub_shared_global_acc_mem, GetBlockIdx());
-      break;
-    }
-    case BYTE_8: {
-      using DTYPE = int64_t;
-      dump_kernel_vf_ascendc<K, DTYPE, S>(
-          table, buckets, keys, vals, scores, offset, search_length, 
-          dump_counter, shared_kvs_tensor.GetPhyAddr(), 
-          ub_shared_block_acc_mem, ub_shared_global_acc_mem, GetBlockIdx());
-      break;
-    }
-    default:
-      break;
-  }
+    /* 2. 实例化模板类并运行 ----------------------------------------------- */
+    DumpKernelAscendc<uint64_t, float, uint64_t> op;
+    op.Init(table, buckets, keys, vals, scores, tiling, dump_counter);
+    op.Process();
 }
