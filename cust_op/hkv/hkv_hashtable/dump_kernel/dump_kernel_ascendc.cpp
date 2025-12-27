@@ -28,16 +28,17 @@ extern "C" __global__ __aicore__ void dump_kernel_simd(
     GM_ADDR table,      GM_ADDR buckets,
     GM_ADDR keys,       GM_ADDR vals,      GM_ADDR scores,
     GM_ADDR dump_counter,
-    GM_ADDR tiling_gm)          // 最后 1 个参数： tiling 首地址
+    size_t offset, size_t n, uint32_t value_size_)          // 最后 1 个参数： tiling 首地址
 {
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
     /* 1. 取 tiling 数据 --------------------------------------------------- */
-    DumpKernelTilingData tiling;
-    TBuf<TPosition::HBM> tiling_buf;
-    tiling_buf.InitBuffer(reinterpret_cast<__gm__ uint8_t*>(tiling_gm),
-                          sizeof(DumpKernelTilingData));
-    tiling_buf.CopyTo(&tiling, sizeof(tiling));
+    DumpKernelTilingData tiling{};
+    tiling.offset        = static_cast<uint32_t>(offset);
+    tiling.search_length = static_cast<uint32_t>(n);
+    tiling.dim     = 8;       
+    tiling.value_size = static_cast<uint32_t>(value_size_);
+    tiling.thread_num = 1024;
 
     /* 2. 实例化模板类并运行 ----------------------------------------------- */
     DumpKernelAscendc<uint64_t, float, uint64_t> op;

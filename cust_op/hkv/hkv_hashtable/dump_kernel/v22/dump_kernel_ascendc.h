@@ -13,23 +13,33 @@
 #include "../../../include/types.h"
 #include "../../../include/utils.h"
 
-#include "register/tilingdata_base.h"
+// #include "register/tilingdata_base.h"
 
-namespace optiling {
+struct DumpKernelAscendcTilingData {
+    uint64_t offset;           // 导出起始偏移
+    uint64_t search_length;      // 搜索长度
+    uint32_t bucket_max_size;  // 桶最大大小
+    uint32_t dim;               // 向量维度
+    uint32_t buckets_num;      // 桶数量
+    uint32_t value_size;       // 值类型大小
+    uint32_t thread_num;        // 线程数
+};
 
-BEGIN_TILING_DATA_DEF(DumpKernelAscendcTilingData)
-    TILING_DATA_FIELD_DEF(uint64_t, offset);           // 导出起始偏移
-    TILING_DATA_FIELD_DEF(uint64_t, search_length);      // 搜索长度
-    TILING_DATA_FIELD_DEF(uint32_t, bucket_max_size);  // 桶最大大小
-    TILING_DATA_FIELD_DEF(uint32_t, dim);               // 向量维度
-    TILING_DATA_FIELD_DEF(uint32_t, buckets_num);      // 桶数量
-    TILING_DATA_FIELD_DEF(uint32_t, value_size);       // 值类型大小
-    TILING_DATA_FIELD_DEF(uint32_t, thread_num);        // 线程数
-END_TILING_DATA_DEF;
+// namespace optiling {
 
-REGISTER_TILING_DATA_CLASS(DumpKernelAscendc, DumpKernelAscendcTilingData)
+// BEGIN_TILING_DATA_DEF(DumpKernelAscendcTilingData)
+//     TILING_DATA_FIELD_DEF(uint64_t, offset);           // 导出起始偏移
+//     TILING_DATA_FIELD_DEF(uint64_t, search_length);      // 搜索长度
+//     TILING_DATA_FIELD_DEF(uint32_t, bucket_max_size);  // 桶最大大小
+//     TILING_DATA_FIELD_DEF(uint32_t, dim);               // 向量维度
+//     TILING_DATA_FIELD_DEF(uint32_t, buckets_num);      // 桶数量
+//     TILING_DATA_FIELD_DEF(uint32_t, value_size);       // 值类型大小
+//     TILING_DATA_FIELD_DEF(uint32_t, thread_num);        // 线程数
+// END_TILING_DATA_DEF;
 
-}  // namespace optiling
+// REGISTER_TILING_DATA_CLASS(DumpKernelAscendc, DumpKernelAscendcTilingData)
+
+// }  // namespace optiling
 
 namespace npu {
 namespace hkv {
@@ -44,7 +54,7 @@ public:
     __aicore__ inline void Init(GM_ADDR table_gm, GM_ADDR buckets_gm, GM_ADDR key_gm, 
                                GM_ADDR val_gm, GM_ADDR score_gm, GM_ADDR tiling_gm, 
                                GM_ADDR dump_counter_gm) {
-        GET_TILING_DATA(tilingData, tiling_gm);
+        tilingData = *(__gm__ DumpKernelAscendcTilingData*)tiling_gm;   
         
         // 保存参数
         offset = tilingData.offset;
@@ -171,6 +181,8 @@ private:
     uint32_t buckets_num;
     uint32_t start_idx;
     uint32_t end_idx;
+
+    DumpKernelAscendcTilingData tilingData;
     
     // 全局内存张量
     GlobalTensor<Table<K, V, S>> table_gt;

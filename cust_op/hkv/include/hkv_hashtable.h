@@ -1863,14 +1863,6 @@ class HashTable : public HashTableBase<K, V, S> {
     }
     n = std::min(table_->capacity - offset, n);
 
-    // 2. 构造 tiling 参数
-    DumpKernelTilingData tiling{};
-    tiling.offset        = static_cast<uint32_t>(offset);
-    tiling.search_length = static_cast<uint32_t>(n);
-    tiling.dim     = block_dim_;       
-    tiling.value_size = static_cast<uint32_t>(value_size_);
-    tiling.thread_num = 1024;
-
     ACLRT_LAUNCH_KERNEL(dump_kernel_simd)(block_dim_, stream, d_table_,
                                      table_->buckets, keys, values, scores,
                                      offset, n, d_counter, value_size_);
