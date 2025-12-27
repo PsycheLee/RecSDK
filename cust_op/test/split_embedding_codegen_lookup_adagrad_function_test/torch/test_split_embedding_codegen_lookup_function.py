@@ -207,6 +207,8 @@ def lookup_npu(indices, offsets, weights, jt_lst, params):
             unique_offset = torch.Tensor(unique_offset).to(DEVICEID).to(torch.int64)
             kwargs = dict(unique_indices=unique_indices, unique_offset=unique_offset, unique_inverse=unique_inverse)
         output = tbe(indice, offset, **kwargs)
+        if params.optim == RowWiseAdagrad:
+            continue
         loss = torch.sum(output ** 2 / 2)
         loss.backward()
     return output, tbe.weights_dev

@@ -143,6 +143,8 @@ static ge::graphStatus UniqueTilingKey(gert::TilingContext* context, const int &
         context->SetTilingKey(UNIQUE_ADAM);
     } else if (optimType == ADAGRAD) {
         context->SetTilingKey(UNIQUE_ADAGRAD);
+    } else if (optimType == SGD) {
+        context->SetTilingKey(UNIQUE_SGD);
     } else {
         OPS_LOG_E("Tiling Debug", "Unsupported optimtype!");
         return ge::GRAPH_FAILED;
