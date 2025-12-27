@@ -157,7 +157,6 @@ public:
             .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16, ge::DT_FLOAT16})
 #endif
             .FormatList({ge::FORMAT_ND});
-            .FormatList({ge::FORMAT_ND});
         this->Attr("mask_type").Int();
         this->Attr("max_seqlen_q").Int();
         this->Attr("max_seqlen_k").Int();
