@@ -284,7 +284,6 @@ public:
         int64_t weightOffsetBase = *(weightsOffsetsPtr + tableIndex);
 
 
-        
         KERNEL_LOG_INFO("Start processing loop, total=%ld, indicesNumOneBlock=%d", total, indicesNumOneBlock);
         // 新增：用于 reduction 的临时 buffer（标量）
         
@@ -325,10 +324,11 @@ KERNEL_LOG_INFO();
                 updateArgs[thisLen].thisOutOffset = thisOutOffset;
                 updateArgs[thisLen].thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM; // 设置动量偏移量
                 KERNEL_LOG_INFO("argLt input tensor");
+            #if USE_SIMT_GATHER
                 argLt.SetValue(thisLen + IndexEmbedDim * MAX_ARGS_PIPE_LEN, embedDim);
                 argLt.SetValue(thisLen + IndexThisOutOffset * MAX_ARGS_PIPE_LEN, thisOutOffset);
                 argLt.SetValue(thisLen + IndexThisMomentumOffset * MAX_ARGS_PIPE_LEN, thisIndForTotalTable * MOMENTUM_PAD_NUM);
-
+            #endif
                 thisLen += 1;
             }
             if (thisLen == 0) {
