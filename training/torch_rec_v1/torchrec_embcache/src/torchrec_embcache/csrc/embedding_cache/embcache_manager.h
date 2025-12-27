@@ -51,6 +51,10 @@ const std::string SLICE_ATTR_PATH = "/slice.attribute";
 const std::string SLICE_DATA_PATH = "/slice.data";
 const std::string SLICE_EVICT_KEY_DATA_PATH = "/slice_evict_key.data";
 const std::string SLICE_EVICT_TS_DATA_PATH = "/slice_evict_ts.data";
+const std::string SLICE_EVICT_COUNT_DATA_PATH = "/slice_count.data";
+const std::string SLICE_EVICT_USED_COUNT_DATA_PATH = "/slice_used_count.data";
+const std::string SLICE_EVICT_LABEL_DATA_PATH = "/slice_count.data";
+const std::string SLICE_EVICT_USED_LABEL_DATA_PATH = "/slice_used_count.data";
 
 constexpr int KEY_ATTRIBUTE_DATA_LEN = 2;
 constexpr int EMB_ATTRIBUTE_DATA_LEN = 3;
@@ -145,6 +149,9 @@ public:
     void RecordTimestamp(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
                          const at::Tensor& timestamps, const std::vector<int32_t>& tableIndices);
 
+    void RecordScore(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
+                         const std::vector<int32_t>& tableIndices);
+
     void StatisticsKeyCount(const at::Tensor& batchKeys, const torch::Tensor& offset, const at::Tensor& batchKeyCounts,
                             int64_t tableIndex);
 
@@ -199,6 +206,8 @@ private:
     void SaveFeatureCount(const std::shared_ptr<FileSystem>& fileSystemPtr,
                           int32_t tableIndex, const std::string& filePrefix, const std::vector<int64_t>& saveKeys);
     void SaveFeatureTimestamp(const std::shared_ptr<FileSystem>& fileSystemPtr,
+                              int32_t tableIndex, const std::string& filePrefix);
+    void SaveFeatureScore(const std::shared_ptr<FileSystem>& fileSystemPtr,
                               int32_t tableIndex, const std::string& filePrefix);
     void LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSystem>& fileSystemPtr,
                                       int32_t tableIndex, const std::string& filePrefix,
