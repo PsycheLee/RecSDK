@@ -61,6 +61,7 @@ namespace ATTR_INDEX_T {
     constexpr int TARGET_GROUP_SIZE_INDEX = 5;
     constexpr int IS_DELTA_QK_INDEX = 6;
     constexpr int ALPHA_INDEX = 7;
+    constexpr int DETERMINISTIC_INDEX = 8;
 }
 
 constexpr int NORMAL_TILING_KEY = 0;
@@ -87,6 +88,7 @@ constexpr int MAX_NUM_CONTEXT = BLOCK_HEIGHT;
 constexpr int MAX_NUM_TARGET = 512;
 
 constexpr int MIN_PAGE_SIZE = 32;
+constexpr int DATA_ALIGN_BYTES = 32;
 
 constexpr int MAX_DIM = 512;
 
