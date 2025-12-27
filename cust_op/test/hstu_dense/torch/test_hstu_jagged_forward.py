@@ -109,7 +109,7 @@ class TestHstuJaggedDemo:
         )
         torch.npu.synchronize()
         return output.cpu()
-
+#
     @staticmethod
     def golden_op_exec(qkv_tensors, mask_tensors, rel_attn_bias, silu_scale, max_seq_len, repeat_offset):
         q, k, v, seq_offset = qkv_tensors
