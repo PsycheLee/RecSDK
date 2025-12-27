@@ -25,7 +25,7 @@ extern "C" __global__ __aicore__ void insert_or_assign_kernel(
     uint32_t bucket_max_size, uint32_t dim, GM_ADDR keys, GM_ADDR values,
     GM_ADDR scores, uint64_t n, uint64_t global_epoch, int32_t evict_strategy,
     uint32_t value_size, uint32_t max_bucket_shift,
-    uint64_t capacity_divisor_magic, uint64_t capacity_divisor_shift) {
+    uint64_t capacity_divisor_magic, uint64_t capacity_divisor_shift, uint64_t ceil_n) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   const uint32_t thread_all = THREAD_NUM * GetBlockNum();
@@ -44,5 +44,5 @@ extern "C" __global__ __aicore__ void insert_or_assign_kernel(
                           buckets, buckets_size, capacity, bucket_max_size, dim,
                           keys, values, scores, cur_score, n, thread_all,
                           global_epoch, GetBlockIdx(), max_bucket_shift,
-                          capacity_divisor_magic, capacity_divisor_shift))));
+                          capacity_divisor_magic, capacity_divisor_shift, ceil_n))));
 }

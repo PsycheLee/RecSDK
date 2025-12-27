@@ -1096,13 +1096,15 @@ class HashTable : public HashTableBase<K, V, S> {
       check_evict_strategy(scores);
     }
 
+    uint64_t thread_all = 512 * block_dim_;
+    uint64_t ceil_n = ((n + thread_all - 1) / thread_all) * thread_all;
     ACLRT_LAUNCH_KERNEL(insert_or_assign_kernel)(
         block_dim_, stream, table_->buckets, table_->buckets_size,
         table_->capacity, options_.max_bucket_size, options_.dim,
         const_cast<key_type*>(keys), const_cast<value_type*>(values),
         const_cast<score_type*>(scores), n, global_epoch_, evict_strategy_,
         value_size_, table_->max_bucket_shift, table_->capacity_divisor_magic,
-        table_->capacity_divisor_shift);
+        table_->capacity_divisor_shift, ceil_n);
 
     NpuCheckError();
   }

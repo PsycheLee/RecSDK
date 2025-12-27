@@ -391,7 +391,8 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_cg_vf(
     uint32_t bucket_max_size, uint32_t dim, GM_ADDR keys_addr_gm,
     GM_ADDR values_addr_gm, GM_ADDR scores_gm, S cur_score, uint64_t n,
     uint32_t thread_all, uint64_t global_epoch, uint32_t block_index,
-    uint32_t max_bucket_shift) {
+    uint32_t max_bucket_shift, uint64_t capacity_divisor_magic,
+    uint64_t capacity_divisor_shift, uint64_t ceil_n) {
   if (buckets_addr_gm == nullptr) {
     return;
   }
@@ -424,7 +425,6 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_cg_vf(
   __gm__ K* bucket_keys = nullptr;
   __gm__ V* bucket_values = nullptr;
 
-  uint64_t ceil_n = ((n + thread_all - 1) / thread_all) * thread_all;
   for (uint64_t kv_idx = block_index * blockDim.x + threadIdx.x;
        kv_idx < ceil_n; kv_idx += thread_all) {
     VecD_Comp target_digests{0};
@@ -441,7 +441,8 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_cg_vf(
       // 2. 计算key的hash值 && 定位key
       const K hashed_key = Murmur3HashDevice(key);
       target_digests = digests_from_hashed<K>(hashed_key);
-      uint64_t global_idx = static_cast<uint64_t>(hashed_key % capacity);
+      uint64_t global_idx = get_global_idx(hashed_key, capacity_divisor_magic,
+                                         capacity_divisor_shift, capacity);
       key_pos = global_idx & (bucket_max_size - 1);
       bkt_idx = global_idx >> (max_bucket_shift);
 
@@ -598,7 +599,6 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_cg_vf(
     uint64_t value_ddr = (uint64_t)(buckets[bkt_idx].vectors);
 
     for (int i = 0; i < GROUP_SIZE; i++) {
-      __syncthreads();
       auto res_sync = __shfl(occupy_result, i, GROUP_SIZE);
       if ((res_sync != OccupyResult::REFUSED &&
            res_sync != OccupyResult::ILLEGAL)) {
