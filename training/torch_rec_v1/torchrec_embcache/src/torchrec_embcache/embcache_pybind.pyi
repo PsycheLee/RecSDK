@@ -17,11 +17,19 @@ class InitializerType(Enum):
     UNIFORM = 2
 
 
+class ScoringParams:
+    a: float
+    b: float
+
+
 class AdmitAndEvictConfig:
     admit_threshold: Optional[int]
     not_admitted_default_value: Optional[float]
     evict_threshold: Optional[int]
     evict_step_interval: Optional[int]
+    scoring_params: Optional[ScoringParams]
+    score_decay: Optional[float]
+    evict_percentage: Optional[float]
 
 
 class EmbConfig:
