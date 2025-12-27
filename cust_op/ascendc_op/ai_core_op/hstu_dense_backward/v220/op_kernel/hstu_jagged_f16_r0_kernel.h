@@ -16,6 +16,8 @@ See the License for the specific language governing permissions and
 #ifndef HSTU_JAGGED_F16_R0_KERNEL_H
 #define HSTU_JAGGED_F16_R0_KERNEL_H
 
+#include <cstdint>
+#include <cstdio>
 #include "hstu_dense_backward_kernel_common.h"
 #include "hstu_mask.h"
 #include "hstu_split_core_policy.h"
@@ -52,25 +54,83 @@ __aicore__ inline int64_t GetBatchSizeFromJaggedOffsetThis(GlobalTensor<oType>& 
     return batchSize;
 }
 
-struct JaggedFp8R0TaskInfo {
-    int64_t taskId;            // 基本块任务id，参与临时存储块的偏移计算
-    int64_t batchId;           // 基本块batch id
-    int64_t headId;            // 基本块head id
-    int64_t rowId;             // 基本块在当前qk矩阵中的行id，基本单位为blockHeight
-    int64_t colId;             // 基本块在当前qk矩阵中的列id，基本单位为blockHeight
-    int64_t accumId;           // 基本块累加id，用来获取q/k/v梯度的累加位置
-    int64_t blockLimit;        // 基本块在当前batch_head下的最大block偏移，超过后需要切换block
-    int64_t curSeqLen;         // 当前计算块的序列长度
-    int64_t qkLeftOffset;      // 基本块qk/gv乘法的左矩阵内存偏移
-    int64_t qkRightOffset;     // 基本块qk/gv乘法的右矩阵内存偏移
-    int64_t kGradLeftOffset;   // 基本块q/k梯度计算的左矩阵内存偏移，v的左矩阵在缓存中，单独计算
-    int64_t vGradRightOffset;  // 基本块q/k/v梯度计算的右矩阵内存偏移
-    int64_t qGradRightOffset;  // 不带bias场景下基本块q梯度计算的右矩阵内存偏移
-    int64_t rowLine;           // 基本块需要计算的行数
-    int64_t colLine;           // 基本块需要计算的列数
+struct ColLineBaseInfo {
+    uint32_t batchId;
+    uint32_t headId;
+    uint32_t colId;
+    uint32_t colLine;
+    uint32_t accumId;
+    uint32_t blockLimit;
+    uint32_t curSeqLen;
 };
 
-template <typename qType, typename oType, int64_t blockHeightQ, int64_t blockHeightK, int64_t headNum, int64_t headDim>
+struct JaggedFp8R0TaskInfo {
+    uint32_t taskId;  // 基本块任务id，参与临时存储块的偏移计算
+    ColLineBaseInfo* colBlockPtr;
+    uint32_t rowId;
+    int64_t kOrVOffset;  // 基本块qk/gv乘法的左矩阵内存偏移
+    int64_t qOrGoffset;  // 基本块qk/gv乘法的右矩阵内存偏移
+    uint32_t rowLine;  // 基本块需要计算的行数
+
+    __aicore__ inline const uint32_t GetTaskId()
+    {
+        return taskId;
+    }
+    __aicore__ inline const uint32_t GetKOrVOffset()
+    {
+        return kOrVOffset;
+    }
+    __aicore__ inline const uint32_t GetQOrGoffset()
+    {
+        return qOrGoffset;
+    }
+    __aicore__ inline const uint32_t GetRowLine()
+    {
+        return rowLine;
+    }
+    __aicore__ inline const uint32_t GetColLine()
+    {
+        return colBlockPtr->colLine;
+    }
+
+    __aicore__ inline const uint32_t GetBatchId()
+    {
+        return colBlockPtr->batchId;
+    }
+
+    __aicore__ inline const uint32_t GetHeadId()
+    {
+        return colBlockPtr->headId;
+    }
+
+    __aicore__ inline const uint32_t GetRowId()
+    {
+        return rowId;
+    }
+
+    __aicore__ inline const uint32_t GetColId()
+    {
+        return colBlockPtr->colId;
+    }
+
+    __aicore__ inline const uint32_t GetAccumId()
+    {
+        return colBlockPtr->accumId;
+    }
+
+    __aicore__ inline const uint32_t GetBlockLimit()
+    {
+        return colBlockPtr->blockLimit;
+    }
+
+    __aicore__ inline const uint32_t GetCurSeqLen()
+    {
+        return colBlockPtr->curSeqLen;
+    }
+};
+
+template <typename qType, typename oType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headNum,
+          uint32_t headDim>
 class HstuJaggedF16R0Kernel {
 public:
     __aicore__ inline HstuJaggedF16R0Kernel() {}
@@ -108,15 +168,18 @@ public:
         numContextGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numContext), batchSize_);
         numTargetGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numTarget), batchSize_);
 
-        vecOnceDataNum_ = DATA_ALIGN_BYTES / sizeof(float) * blockHeightQ;
-        pipe.InitBuffer(queueVecScoreQK_, USE_BUFFER_NUM, vecOnceDataNum_ * sizeof(float));
-        pipe.InitBuffer(queueVecScoreGV_, USE_BUFFER_NUM, vecOnceDataNum_ * sizeof(float));
-        pipe.InitBuffer(queueVecScoreMask_, USE_BUFFER_NUM, vecOnceDataNum_ * sizeof(float));
-        pipe.InitBuffer(queueVecScoreBias_, USE_BUFFER_NUM, vecOnceDataNum_ * sizeof(float));
+        vecOnceDataNum_ = blockHeightQ * 20;
 
-        pipe.InitBuffer(queueOutputScore_, USE_BUFFER_NUM, vecOnceDataNum_ * sizeof(qType));
-        pipe.InitBuffer(queueOutputBias_, USE_BUFFER_NUM, vecOnceDataNum_ * sizeof(qType));
-        pipe.InitBuffer(queueOutputTemp_, USE_BUFFER_NUM, vecOnceDataNum_ * sizeof(qType));
+        pipe.InitBuffer(queueVecScoreQK_, 1, vecOnceDataNum_ * sizeof(float));
+        pipe.InitBuffer(queueVecScoreGV_, 1, vecOnceDataNum_ * sizeof(float));
+        pipe.InitBuffer(queueVecScoreMask_, 1, vecOnceDataNum_ * sizeof(float));
+        pipe.InitBuffer(queueVecScoreBias_, 1, vecOnceDataNum_ * sizeof(float));
+        pipe.InitBuffer(tbufMid_, vecOnceDataNum_ * sizeof(float));
+        pipe.InitBuffer(tbufMidQk_, vecOnceDataNum_ * sizeof(float));
+        pipe.InitBuffer(tbufMidGV_, vecOnceDataNum_ * sizeof(float));
+
+        pipe.InitBuffer(queueOutputScore_, 1, vecOnceDataNum_ * sizeof(qType));
+        pipe.InitBuffer(queueOutputBias_, 1, vecOnceDataNum_ * sizeof(qType));
     }
     __aicore__ inline void PreInit(Args& args)
     {
@@ -140,17 +203,14 @@ public:
         endRowBlock_ = rowBlock[1];
     }
 
-    __aicore__ inline void GenerateFirstTask(bool isCol = true)
+    __aicore__ inline ColLineBaseInfo GenerateFirstTask(bool isCol = true)
     {
-        int64_t batchId = 0;
+        uint32_t batchId = 0;
         uint32_t curSeqLen = 0;
         uint32_t curBatchStartBlock = 0;
-        int64_t startBlock = 0;
-        if (isCol) {
-            startBlock = startColBlock_;
-        } else {
-            startBlock = startRowBlock_;
-        }
+        uint32_t startBlock = 0;
+
+        startBlock = startColBlock_;
 
         while (batchId < MAX_BATCH_SIZE) {
             curSeqLen = seqOffsetsGt_.GetValue(batchId + 1) - seqOffsetsGt_.GetValue(batchId);
@@ -162,237 +222,138 @@ public:
             batchId++;
         }
 
-        int64_t curBlockIdInBatch = startBlock - curBatchStartBlock;
-        auto curHeadBlock = (curSeqLen + blockHeightQ - 1) / blockHeightQ;
+        uint32_t curBlockIdInBatch = startBlock - curBatchStartBlock;
+        uint32_t curHeadBlock = (curSeqLen + blockHeightQ - 1) / blockHeightQ;
 
-        int64_t headId = curBlockIdInBatch / curHeadBlock;
+        uint32_t headId = curBlockIdInBatch / curHeadBlock;
 
-        if (isCol) {
-            computeTaskInfo_[0].rowId = 0;
-            computeTaskInfo_[0].colId = curBlockIdInBatch % curHeadBlock;
-            computeTaskInfo_[0].colLine = curSeqLen - computeTaskInfo_[0].colId * blockHeightQ;
-            if (computeTaskInfo_[0].colLine > blockHeightQ) {
-                computeTaskInfo_[0].colLine = blockHeightQ;
-            }
-        } else {
-            computeTaskInfo_[0].rowId = curBlockIdInBatch % curHeadBlock;
-            computeTaskInfo_[0].colId = 0;
-            computeTaskInfo_[0].rowLine = curSeqLen - computeTaskInfo_[0].rowId * blockHeightQ;
-            if (computeTaskInfo_[0].rowLine > blockHeightQ) {
-                computeTaskInfo_[0].rowLine = blockHeightQ;
-            }
-        }
-
-        computeTaskInfo_[0].taskId = 0;
-        computeTaskInfo_[0].batchId = batchId;
-        computeTaskInfo_[0].headId = headId;
-        computeTaskInfo_[0].accumId = 0;
-        computeTaskInfo_[0].blockLimit = curHeadBlock;
-        computeTaskInfo_[0].curSeqLen = curSeqLen;
+        uint32_t colId = curBlockIdInBatch % curHeadBlock;
+        uint32_t colLine = curSeqLen - colId * blockHeightQ;
+        colLine = colLine > blockHeightQ ? blockHeightQ : colLine;
+        ColLineBaseInfo colBaseInfo = {batchId, headId, colId, colLine, 0, curHeadBlock, curSeqLen};
+        return colBaseInfo;
     }
 
-    __aicore__ inline void UpdateNextBlock(int64_t taskId, bool isCol = true)
+    __aicore__ inline ColLineBaseInfo UpdateNextBlock(const ColLineBaseInfo& lastColLineInfo)
     {
-        int64_t lastTask = (taskId - 1) % COMPUTE_PIPE_NUM;
-        int64_t curTask = taskId % COMPUTE_PIPE_NUM;
+        uint32_t batchId = lastColLineInfo.batchId;
+        uint32_t headId = lastColLineInfo.headId;
+        uint32_t colId = lastColLineInfo.colId;
+        uint32_t accumId = lastColLineInfo.accumId;
+        uint32_t blockLimit = lastColLineInfo.blockLimit;
+        uint32_t curSeqLen = lastColLineInfo.curSeqLen;
+        uint32_t colLine;
 
-        if (isCol) {
-            computeTaskInfo_[curTask].colId += 1;
-            if (computeTaskInfo_[curTask].colId == computeTaskInfo_[lastTask].blockLimit) {
-                computeTaskInfo_[curTask].colId = 0;
-                computeTaskInfo_[curTask].headId += 1;
-            }
-            computeTaskInfo_[curTask].rowId = 0;
-        } else {
-            computeTaskInfo_[curTask].rowId += 1;
-            if (computeTaskInfo_[curTask].rowId == computeTaskInfo_[lastTask].blockLimit) {
-                computeTaskInfo_[curTask].rowId = 0;
-                computeTaskInfo_[curTask].headId += 1;
-            }
-            computeTaskInfo_[curTask].colId = 0;
+        colId += 1;
+        if (colId == lastColLineInfo.blockLimit) {
+            colId = 0;
+            headId += 1;
         }
 
-        if (computeTaskInfo_[curTask].headId == headNum) {
-            computeTaskInfo_[curTask].headId = 0;
-            computeTaskInfo_[curTask].batchId += 1;
+        if (headId == headNum) {
+            headId = 0;
+            batchId += 1;
 
-            uint32_t curSeqLen = seqOffsetsGt_.GetValue(computeTaskInfo_[curTask].batchId + 1) -
-                                 seqOffsetsGt_.GetValue(computeTaskInfo_[curTask].batchId);
+            curSeqLen = seqOffsetsGt_.GetValue(batchId + 1) - seqOffsetsGt_.GetValue(batchId);
             auto curHeadBlock = (curSeqLen + blockHeightQ - 1) / blockHeightQ;
 
-            computeTaskInfo_[curTask].blockLimit = curHeadBlock;
-            computeTaskInfo_[curTask].curSeqLen = curSeqLen;
+            blockLimit = curHeadBlock;
         }
 
-        if (isCol) {
-            computeTaskInfo_[curTask].colLine =
-                computeTaskInfo_[curTask].curSeqLen - computeTaskInfo_[curTask].colId * blockHeightQ;
-            if (computeTaskInfo_[curTask].colLine > blockHeightQ) {
-                computeTaskInfo_[curTask].colLine = blockHeightQ;
-            }
-        } else {
-            computeTaskInfo_[curTask].rowLine =
-                computeTaskInfo_[curTask].curSeqLen - computeTaskInfo_[curTask].rowId * blockHeightQ;
-            if (computeTaskInfo_[curTask].rowLine > blockHeightQ) {
-                computeTaskInfo_[curTask].rowLine = blockHeightQ;
-            }
-        }
+        colLine = curSeqLen - colId * blockHeightQ;
+        colLine = colLine > blockHeightQ ? blockHeightQ : colLine;
 
-        computeTaskInfo_[curTask].accumId += 1;
+        accumId += 1;
+
+        const ColLineBaseInfo colBaseInfo = {batchId, headId, colId, colLine, accumId, blockLimit, curSeqLen};
+        return colBaseInfo;
     }
 
-    __aicore__ inline void CalcBaseOffsetsJagged(int64_t taskId, bool isCol = true)
+    __aicore__ inline void InitTaskInfoCalcBaseOffsetsJagged(int64_t taskId, uint32_t rowId, ColLineBaseInfo& colInfo)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        computeTaskInfo_[curTaskId].qkLeftOffset =
-            seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].batchId) * headNum * headDim +
-            computeTaskInfo_[curTaskId].rowId * blockHeightQ * headNum * headDim +
-            computeTaskInfo_[curTaskId].headId * headDim;
+        computeTaskInfo_[curTaskId].taskId = taskId;
+        computeTaskInfo_[curTaskId].rowId = rowId;
+        computeTaskInfo_[curTaskId].colBlockPtr = &colInfo;
 
-        computeTaskInfo_[curTaskId].qkRightOffset =
-            seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].batchId) * headNum * headDim +
-            computeTaskInfo_[curTaskId].colId * blockHeightQ * headNum * headDim +
-            computeTaskInfo_[curTaskId].headId * headDim;
+        computeTaskInfo_[curTaskId].qOrGoffset = seqOffsetsGt_.GetValue(colInfo.batchId) * headNum * headDim +
+                                                 rowId * blockHeightQ * headNum * headDim + colInfo.headId * headDim;
 
-        computeTaskInfo_[curTaskId].kGradLeftOffset = (taskId % MID_USE_TIMES) * blockHeightQ * blockHeightQ;
+        computeTaskInfo_[curTaskId].kOrVOffset = seqOffsetsGt_.GetValue(colInfo.batchId) * headNum * headDim +
+                                                 colInfo.colId * blockHeightQ * headNum * headDim +
+                                                 colInfo.headId * headDim;
 
-        if (isCol) {
-            computeTaskInfo_[curTaskId].vGradRightOffset =
-                seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].batchId) * headNum * headDim +
-                computeTaskInfo_[curTaskId].rowId * blockHeightQ * headNum * headDim +
-                computeTaskInfo_[curTaskId].headId * headDim;
-
-            computeTaskInfo_[curTaskId].qGradRightOffset =
-                seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].batchId) * headNum * headDim +
-                computeTaskInfo_[curTaskId].colId * blockHeightQ * headNum * headDim +
-                computeTaskInfo_[curTaskId].headId * headDim;
-
-            computeTaskInfo_[curTaskId].rowLine =
-                computeTaskInfo_[curTaskId].curSeqLen - computeTaskInfo_[curTaskId].rowId * blockHeightQ;
-            if (computeTaskInfo_[curTaskId].rowLine > blockHeightQ) {
-                computeTaskInfo_[curTaskId].rowLine = blockHeightQ;
-            }
-        } else {
-            computeTaskInfo_[curTaskId].vGradRightOffset =
-                seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].batchId) * headNum * headDim +
-                computeTaskInfo_[curTaskId].colId * blockHeightQ * headNum * headDim +
-                computeTaskInfo_[curTaskId].headId * headDim;
-
-            computeTaskInfo_[curTaskId].colLine =
-                computeTaskInfo_[curTaskId].curSeqLen - computeTaskInfo_[curTaskId].colId * blockHeightQ;
-            if (computeTaskInfo_[curTaskId].colLine > blockHeightQ) {
-                computeTaskInfo_[curTaskId].colLine = blockHeightQ;
-            }
-        }
+        computeTaskInfo_[curTaskId].rowLine = colInfo.curSeqLen - computeTaskInfo_[curTaskId].rowId * blockHeightQ;
+        computeTaskInfo_[curTaskId].rowLine =
+            computeTaskInfo_[curTaskId].rowLine > blockHeightQ ? blockHeightQ : computeTaskInfo_[curTaskId].rowLine;
     }
 
     __aicore__ inline void DoJaggedQKMatmul(int64_t taskId)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t midResultIdx = taskId % MID_USE_TIMES;
-        MatmulArgs matmulArgs = {
-            .accumPipeId = midResultIdx,
-            .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
-            .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
-            .ActureQLen = computeTaskInfo_[curTaskId].rowLine,
-            .ActureKLen = computeTaskInfo_[curTaskId].colLine,
-        };
-        mm_mgmt_.DoQkMatmul(matmulArgs);
+        int64_t midScoreOffset = (taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
+        mm_mgmt_.DoQkMatmul(midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
+                            computeTaskInfo_[curTaskId].kOrVOffset, computeTaskInfo_[curTaskId].rowLine,
+                            computeTaskInfo_[curTaskId].GetColLine());
     }
 
     __aicore__ inline void DoJaggedGVMatmul(int64_t taskId)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t midResultIdx = taskId % MID_USE_TIMES;
-        int64_t outOffset = midResultIdx * blockHeightQ * blockHeightQ;
-
-        MatmulArgs matmulArgs = {
-            .accumPipeId = midResultIdx,
-            .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
-            .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
-            .ActureQLen = computeTaskInfo_[curTaskId].rowLine,
-            .ActureKLen = computeTaskInfo_[curTaskId].colLine,
-        };
-        mm_mgmt_.DoGvMatmul(matmulArgs);
+        int64_t midScoreOffset = (taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
+        mm_mgmt_.DoGvMatmul(midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
+                            computeTaskInfo_[curTaskId].kOrVOffset, computeTaskInfo_[curTaskId].rowLine,
+                            computeTaskInfo_[curTaskId].GetColLine());
     }
 
     __aicore__ inline void DoJaggedQGradMatmul(int64_t taskId)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t midAccumIdx = computeTaskInfo_[curTaskId].accumId % MID_USE_TIMES;
-        int64_t qGradRightOffset = computeTaskInfo_[curTaskId].qGradRightOffset;
+        int64_t midScoreOffset = (taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
 
-        int64_t outOffset = seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].batchId) * headNum * headDim +
-                            computeTaskInfo_[curTaskId].headId * computeTaskInfo_[curTaskId].curSeqLen * headDim +
-                            computeTaskInfo_[curTaskId].rowId * blockHeightQ * headDim;
-        qGradRightOffset = computeTaskInfo_[curTaskId].qGradRightOffset;
+        int64_t qGradOutOffset =
+            seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].GetBatchId()) * headNum * headDim +
+            computeTaskInfo_[curTaskId].GetHeadId() * computeTaskInfo_[curTaskId].GetCurSeqLen() * headDim +
+            computeTaskInfo_[curTaskId].rowId * blockHeightQ * headDim;
 
-        bool isNew = computeTaskInfo_[curTaskId].colId == 0;
-
-        MatmulArgs matmulArgs = {
-            .accumPipeId = midAccumIdx,
-            .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
-            .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
-            .ActureQLen = computeTaskInfo_[curTaskId].rowLine,
-            .ActureKLen = computeTaskInfo_[curTaskId].colLine,
-        };
-        mm_mgmt_.DoQGradMatmul(matmulArgs, outOffset, isNew);
+        mm_mgmt_.DoQGradMatmul(qGradOutOffset, midScoreOffset, computeTaskInfo_[curTaskId].kOrVOffset,
+                               computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine());
     }
 
     __aicore__ inline void DoJaggedKGradMatmul(int64_t taskId)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t midAccumIdx = computeTaskInfo_[curTaskId].accumId % MID_USE_TIMES;
-        int64_t outOffset = midAccumIdx * blockHeightQ * headDim;
-
-        bool isNew = false;
-        // 注意：这里应该根据maskType判断，但当前实现只支持MASK_TRIL
-        isNew = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
-
-        MatmulArgs matmulArgs = {
-            .accumPipeId = midAccumIdx,
-            .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
-            .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
-            .ActureQLen = computeTaskInfo_[curTaskId].colLine,
-            .ActureKLen = computeTaskInfo_[curTaskId].rowLine,
-        };
-        mm_mgmt_.DoKGradMatmul(matmulArgs, isNew);
+        int64_t midScoreOffset = (computeTaskInfo_[curTaskId].taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
+        int64_t kAccumOffset = (computeTaskInfo_[curTaskId].GetAccumId() % MID_USE_TIMES) * blockHeightK * headDim;
+        bool isFirstBlock = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
+        mm_mgmt_.DoKGradMatmul(kAccumOffset, midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
+                               computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(),
+                               isFirstBlock);
     }
 
     __aicore__ inline void DoJaggedVGradMatmul(int64_t taskId)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t midResultIdx = taskId % MID_USE_TIMES;
-        int64_t midAccumIdx = computeTaskInfo_[curTaskId].accumId % MID_USE_TIMES;
-
-        int64_t scoreTempOffset = midResultIdx * blockHeightQ * blockHeightQ;
-        int64_t outOffset = midAccumIdx * blockHeightQ * headDim;
-
-        bool isNew = false;
-        // 注意：这里应该根据maskType判断，但当前实现只支持MASK_TRIL
-        isNew = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
-
-        MatmulArgs matmulArgs = {
-            .accumPipeId = midAccumIdx,
-            .QOrGOffset = computeTaskInfo_[curTaskId].qkLeftOffset,
-            .KOrVOffset = computeTaskInfo_[curTaskId].qkRightOffset,
-            .ActureQLen = computeTaskInfo_[curTaskId].colLine,
-            .ActureKLen = computeTaskInfo_[curTaskId].rowLine,
-        };
-        mm_mgmt_.DoVGradMatmul(matmulArgs, isNew);
+        int64_t midScoreOffset = (computeTaskInfo_[curTaskId].taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
+        int64_t vAccumOffset = (computeTaskInfo_[curTaskId].GetAccumId() % MID_USE_TIMES) * blockHeightK * headDim;
+        bool isFirstBlock = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
+        mm_mgmt_.DoVGradMatmul(vAccumOffset, midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
+                               computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(),
+                               isFirstBlock);
     }
 
     __aicore__ inline void VecScoreJagged(int64_t taskId)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t attnBiasOffset = computeTaskInfo_[curTaskId].batchId * headNum * biasGradSeqLen_ * biasGradSeqLen_ +
-                                 computeTaskInfo_[curTaskId].headId * biasGradSeqLen_ * biasGradSeqLen_ +
-                                 computeTaskInfo_[curTaskId].rowId * blockHeightQ * biasGradSeqLen_ +
-                                 computeTaskInfo_[curTaskId].colId * blockHeightQ;
+        int64_t attnBiasOffset =
+            computeTaskInfo_[curTaskId].GetBatchId() * headNum * biasGradSeqLen_ * biasGradSeqLen_ +
+            computeTaskInfo_[curTaskId].GetHeadId() * biasGradSeqLen_ * biasGradSeqLen_ +
+            computeTaskInfo_[curTaskId].rowId * blockHeightQ * biasGradSeqLen_ +
+            computeTaskInfo_[curTaskId].GetColId() * blockHeightQ;
         int64_t attnBiasDiagonalOffset =
-            computeTaskInfo_[curTaskId].batchId * headNum * biasGradSeqLen_ * biasGradSeqLen_ +
-            computeTaskInfo_[curTaskId].headId * biasGradSeqLen_ * biasGradSeqLen_ +
-            computeTaskInfo_[curTaskId].colId * blockHeightQ * biasGradSeqLen_ +
+            computeTaskInfo_[curTaskId].GetBatchId() * headNum * biasGradSeqLen_ * biasGradSeqLen_ +
+            computeTaskInfo_[curTaskId].GetHeadId() * biasGradSeqLen_ * biasGradSeqLen_ +
+            computeTaskInfo_[curTaskId].GetColId() * blockHeightQ * biasGradSeqLen_ +
             computeTaskInfo_[curTaskId].rowId * blockHeightQ;
 
         int64_t maskOffset = 0;
@@ -401,7 +362,7 @@ public:
         useMask = blockMaskParams_[curTaskId].NeedMask();
 
         this->VecScoreImpl(taskId, attnBiasOffset, attnBiasDiagonalOffset, maskOffset,
-                           computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].colLine, useMask);
+                           computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(), useMask);
     }
 
     __aicore__ inline void CopyInPadding(LocalTensor<qType> dstTensor, GlobalTensor<qType> srcTensor, int64_t rowNum,
@@ -434,7 +395,7 @@ public:
                                         int64_t maskOffset, int64_t totalRowNum, int64_t totalColNum, bool useMask)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t midResultIdx = taskId % MID_USE_TIMES;
+        int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
 
         int64_t total = blockHeightQ * blockHeightQ;
         int64_t remain = total;
@@ -478,71 +439,66 @@ public:
                                          LocalTensor<float>& inputMask, LocalTensor<float>& inputBias, int64_t thisLen,
                                          bool useMask)
     {
-        LocalTensor<qType> outputMidTemp = queueOutputTemp_.AllocTensor<qType>();
+        LocalTensor<qType> outputMidTemp = tbufMid_.Get<qType>();
         if (!std::is_same<qType, float>::value) {
             CastQType2Float(inputQK, inputQK.template ReinterpretCast<qType>(), outputMidTemp, thisLen);
             CastQType2Float(inputGV, inputGV.template ReinterpretCast<qType>(), outputMidTemp, thisLen);
         }
-        queueOutputTemp_.FreeTensor(outputMidTemp);
     }
 
     __aicore__ inline void CalcuScoreWithFloat32(int64_t thisLen, bool useMask)
     {
-        auto inputQK = queueVecScoreQK_.DeQue<float>();
-        auto inputGV = queueVecScoreGV_.DeQue<float>();
+        LocalTensor<float> inputQK = queueVecScoreQK_.template DeQue<float>();
+        LocalTensor<float> inputGV = queueVecScoreGV_.template DeQue<float>();
+
+        LocalTensor<float> midQK = tbufMidQk_.Get<float>();
+        LocalTensor<float> midGV = tbufMidGV_.Get<float>();
+        Cast(midQK, inputQK.template ReinterpretCast<qType>(), RoundMode::CAST_NONE, thisLen);
+        Cast(midGV, inputGV.template ReinterpretCast<qType>(), RoundMode::CAST_NONE, thisLen);
+        queueVecScoreGV_.FreeTensor(inputGV);
+        queueVecScoreQK_.FreeTensor(inputQK);
         LocalTensor<float> inputMask =
             useMask ? queueVecScoreMask_.DeQue<float>() : queueVecScoreMask_.AllocTensor<float>();
         LocalTensor<float> inputBias = queueVecScoreBias_.AllocTensor<float>();
-
-        CastInputData(inputQK, inputGV, inputMask, inputBias, thisLen, useMask);
-
-        Muls<float>(inputQK, inputQK, alpha_, thisLen);
-        Silu<float>(inputBias, inputQK, thisLen);
-        Muls<float>(inputBias, inputBias, siluScale_, thisLen);
+        // CastInputData(inputQK, inputGV, inputMask, inputBias, thisLen, useMask);
+        LocalTensor<float> dsiluTemp = tbufMid_.Get<float>();
+        // 变量 inputQK inputGV inputMask inputBias
+        // v = qk_input * alpha
+        Muls<float>(midQK, midQK, alpha_, thisLen);
+        // inputBias = sigmoid_fast(v);   sigmoid_v = sigmoid_fast(v);
+        Sigmoid<float>(inputBias, midQK, thisLen);
+        // inputBias = inputBias * inputMask; sigmoid_v = sigmoid_v * mask
         if (useMask) {
             Mul<float>(inputBias, inputBias, inputMask, thisLen);
         }
+        // silu_out =  inputBias * inputQK  silu_out = v * sigmoid_v
+        Mul<float>(inputMask, inputBias, midQK, thisLen);
 
-        // score_grad = gv * siluScale * mask
-        Muls<float>(inputGV, inputGV, siluScale_, thisLen);
-        if (useMask) {
-            Mul<float>(inputGV, inputGV, inputMask, thisLen);
-        }
+        // dsilu_temp = sigmoid_v * (1 + v * (1 - sigmoid_v))
+        // dsilu_temp = v - v*sigmoid_v
+        Sub<float>(dsiluTemp, midQK, inputMask, thisLen);
+        // dsilu_temp = 1 + dsilu_temp
+        Adds<float>(dsiluTemp, dsiluTemp, 1, thisLen);
+        // dsilu_temp = sigmoid_v * dsilu_temp
+        Mul<float>(dsiluTemp, dsiluTemp, inputBias, thisLen);
+        // scoreTemp = silu_out * silu_scale
+        Muls(inputMask, inputMask, siluScale_, thisLen);
 
-        // bias_grad = (F.sigmoid(qkb) * (1 + qkb * (1 - F.sigmoid(qkb)))) * score_grad
-        //  F.sigmoid(qkb)
-        LocalTensor<uint8_t> sigmoidBuffer = queueOutputTemp_.AllocTensor<uint8_t>();
-        Sigmoid<float>(inputMask, inputQK, sigmoidBuffer, thisLen);
-        //  qkb * F.sigmoid(qkb)
-        LocalTensor<float> tmpBuffer = sigmoidBuffer.template ReinterpretCast<float>();
-        Mul<float>(tmpBuffer, inputQK, inputMask, thisLen);
-        //  qkb * (1 - F.sigmoid(qkb)) = qkb - qkb * F.sigmoid(qkb)
-        Sub<float>(tmpBuffer, inputQK, tmpBuffer, thisLen);
-        //  1 + qkb * (1 - F.sigmoid(qkb))
-        Adds<float>(tmpBuffer, tmpBuffer, 1, thisLen);
-        //  F.sigmoid(qkb) * (1 + qkb * (1 - F.sigmoid(qkb)))
-        Mul<float>(inputQK, inputMask, tmpBuffer, thisLen);
-
-        queueVecScoreMask_.FreeTensor(inputMask);
-        queueOutputTemp_.FreeTensor(sigmoidBuffer);
-
-        //  (F.sigmoid(qkb) * (1 + qkb * (1 - F.sigmoid(qkb)))) * score_grad
-        Mul<float>(inputQK, inputQK, inputGV, thisLen);
-        Muls<float>(inputQK, inputQK, alpha_, thisLen);
-
-        queueVecScoreGV_.FreeTensor(inputGV);
+        // scoreGradTemp = gv_input * silu_scale * dsilu_temp * alpha
+        Muls<float>(midGV, midGV, siluScale_ * alpha_, thisLen);
+        Mul<float>(inputBias, midGV, dsiluTemp, thisLen);
+        // Muls<float>(inputGV, inputGV, alpha_, thisLen);
 
         LocalTensor<qType> outputScore = queueOutputScore_.AllocTensor<qType>();
         LocalTensor<qType> outputBias = queueOutputBias_.AllocTensor<qType>();
-        Cast(outputScore, inputBias, RoundMode::CAST_RINT, thisLen);
-        Cast(outputBias, inputQK, RoundMode::CAST_RINT, thisLen);
-
-        queueVecScoreQK_.FreeTensor(inputQK);
+        Cast(outputScore, inputMask, RoundMode::CAST_RINT, thisLen);
+        Cast(outputBias, inputBias, RoundMode::CAST_RINT, thisLen);
+        queueVecScoreMask_.FreeTensor(inputMask);
         queueVecScoreBias_.FreeTensor(inputBias);
-
         queueOutputScore_.EnQue(outputScore);
         queueOutputBias_.EnQue(outputBias);
     }
+
     __aicore__ inline void ValidVecScore(int64_t thisLen, int64_t validRowNum, int64_t totalColNum, int64_t qkOffset,
                                          int64_t curMaskOffset, int64_t curAttnBiasOffset, int64_t curBiasGradOutOffset,
                                          bool useMask, BlockMaskGenerator& generator, int64_t rowInBlock)
@@ -566,10 +522,8 @@ public:
 
         LocalTensor<qType> outputScore = queueOutputScore_.DeQue<qType>();
         LocalTensor<qType> outputBias = queueOutputBias_.DeQue<qType>();
-        DataCopy<qType>(mm_mgmt_.scoreTemp_[scoreTempOffset], outputScore, thisLen);
-
-        CopyOutPadding(mm_mgmt_.scoreGradTemp_[curBiasGradOutOffset], outputBias, validRowNum, totalColNum,
-                       blockHeightQ);
+        DataCopy<qType>(mm_mgmt_.qkTemp_[scoreTempOffset], outputScore, thisLen);
+        DataCopy<qType>(mm_mgmt_.gvTemp_[scoreTempOffset], outputBias, thisLen);
 
         queueOutputScore_.FreeTensor(outputScore);
         queueOutputBias_.FreeTensor(outputBias);
@@ -579,19 +533,15 @@ public:
                                          bool isCol = true)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t midResultIdx = computeTaskInfo_[curTaskId].accumId % MID_USE_TIMES;
+        int64_t midResultIdx = computeTaskInfo_[curTaskId].GetAccumId() % MID_USE_TIMES;
         int64_t fromOffset = midResultIdx * blockHeightQ * headDim;
         int64_t toOffset = 0;
         int64_t total = 0;
         if (isCol) {
-            toOffset = seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].batchId) * headNum * headDim +
-                       computeTaskInfo_[curTaskId].colId * blockHeightQ * headNum * headDim +
-                       computeTaskInfo_[curTaskId].headId * headDim;
-            total = computeTaskInfo_[curTaskId].colLine * headDim;
+            toOffset = computeTaskInfo_[curTaskId].kOrVOffset;
+            total = computeTaskInfo_[curTaskId].GetColLine() * headDim;
         } else {
-            toOffset = seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].batchId) * headNum * headDim +
-                       computeTaskInfo_[curTaskId].rowId * blockHeightQ * headNum * headDim +
-                       computeTaskInfo_[curTaskId].headId * headDim;
+            toOffset = computeTaskInfo_[curTaskId].qOrGoffset;
             total = computeTaskInfo_[curTaskId].rowLine * headDim;
         }
 
@@ -617,22 +567,22 @@ public:
             queueVecScoreQK_.EnQue(input);
 
             LocalTensor<float> newInput = queueVecScoreQK_.DeQue<float>();
-            LocalTensor<qType> output = queueOutputTemp_.AllocTensor<qType>();
+            LocalTensor<qType> output = queueOutputScore_.AllocTensor<qType>();
             if (std::is_same<qType, float>::value) {
                 DataCopy(output.template ReinterpretCast<float>(), newInput, thisLen);
             } else {
                 Cast(output, newInput, RoundMode::CAST_RINT, thisLen);
             }
-            queueOutputTemp_.EnQue(output);
+            queueOutputScore_.EnQue(output);
             queueVecScoreQK_.FreeTensor(newInput);
 
-            LocalTensor<qType> newOutput = queueOutputTemp_.DeQue<qType>();
+            LocalTensor<qType> newOutput = queueOutputScore_.DeQue<qType>();
             uint16_t blockCount = thisLen / headDim;
             uint16_t blockLen = headDim * sizeof(qType) / DATA_ALIGN_BYTES;
             uint16_t dstStride = (headNum * headDim - headDim) * sizeof(qType) / DATA_ALIGN_BYTES;
             DataCopyParams copyParams{blockCount, blockLen, 0, dstStride};
             DataCopy(to[toOffset + curToOffset], newOutput, copyParams);
-            queueOutputTemp_.FreeTensor(newOutput);
+            queueOutputScore_.FreeTensor(newOutput);
 
             remain = remain - thisLen;
         }
@@ -656,8 +606,8 @@ public:
             mm_mgmt_.vGradMatmulWait();
             mm_mgmt_.kGradMatmulWait();
             mm_mgmt_.qGradMatmulWait();
-            if (computeTaskInfo_[(taskId - TWO) % COMPUTE_PIPE_NUM].accumId !=
-                computeTaskInfo_[(taskId - 1) % COMPUTE_PIPE_NUM].accumId) {
+            if (computeTaskInfo_[(taskId - TWO) % COMPUTE_PIPE_NUM].GetAccumId() !=
+                computeTaskInfo_[(taskId - 1) % COMPUTE_PIPE_NUM].GetAccumId()) {
                 DoTransJagged(taskId - TWO, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad_);
                 DoTransJagged(taskId - TWO, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad_);
             }
@@ -674,8 +624,8 @@ public:
             mm_mgmt_.vGradMatmulWait();
             mm_mgmt_.kGradMatmulWait();
             mm_mgmt_.qGradMatmulWait();
-            if (computeTaskInfo_[(taskId - TWO) % COMPUTE_PIPE_NUM].accumId !=
-                computeTaskInfo_[(taskId - 1) % COMPUTE_PIPE_NUM].accumId) {
+            if (computeTaskInfo_[(taskId - TWO) % COMPUTE_PIPE_NUM].GetAccumId() !=
+                computeTaskInfo_[(taskId - 1) % COMPUTE_PIPE_NUM].GetAccumId()) {
                 DoTransJagged(taskId - TWO, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad_);
                 DoTransJagged(taskId - TWO, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad_);
             }
@@ -721,21 +671,27 @@ public:
             return;
         }
 
-        GenerateFirstTask();
+        ColLineBaseInfo ColLineInfoGlobal[COMPUTE_PIPE_NUM];
+        ColLineInfoGlobal[startColBlock_ % COMPUTE_PIPE_NUM] = GenerateFirstTask();
+
         for (auto gColId = startColBlock_; gColId < endColBlock_; gColId += 1) {
-            int64_t colId = computeTaskInfo_[taskId % COMPUTE_PIPE_NUM].colId;
-            int64_t rowLimit = computeTaskInfo_[taskId % COMPUTE_PIPE_NUM].blockLimit;
+            ColLineBaseInfo& thisColLineInfo = ColLineInfoGlobal[gColId % COMPUTE_PIPE_NUM];
+
+            const int64_t colId = thisColLineInfo.colId;
+            const int64_t rowLimit = thisColLineInfo.blockLimit;
 
             for (int64_t rowId = 0; rowId < rowLimit; rowId++) {
-                auto& args = this->computeTaskInfo_[taskId % COMPUTE_PIPE_NUM];
+                JaggedFp8R0TaskInfo& args = this->computeTaskInfo_[taskId % COMPUTE_PIPE_NUM];
+                args.taskId = taskId;
+                args.colBlockPtr = &thisColLineInfo;
 
                 this->blockMaskParams_[taskId % COMPUTE_PIPE_NUM] = {static_cast<uint32_t>(rowId),
                                                                      static_cast<uint32_t>(colId),
-                                                                     static_cast<uint32_t>(args.curSeqLen),
+                                                                     static_cast<uint32_t>(thisColLineInfo.curSeqLen),
                                                                      blockHeightQ,
-                                                                     this->GetNumContext(args.batchId),
-                                                                     this->GetNumTarget(args.batchId),
-                                                                     this->targetGroupSize_,
+                                                                     0,
+                                                                     0,
+                                                                     0,
                                                                      1};
 
                 BlockMaskParams& maskinfo = this->blockMaskParams_[taskId % COMPUTE_PIPE_NUM];
@@ -745,17 +701,22 @@ public:
 
                 int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
                 int64_t nextTaskId = (taskId + 1) % COMPUTE_PIPE_NUM;
-                computeTaskInfo_[curTaskId].rowId = rowId;
-                CalcBaseOffsetsJagged(taskId);
+                InitTaskInfoCalcBaseOffsetsJagged(taskId, rowId, thisColLineInfo);
+
+                // printf("GetTaskId %d, GetKOrVOffset %d, GetKOrGoffset %d, GetRowLine %d, GetColLine %d, GetBatchId
+                // %d, "
+                //        "GetHeadId %d, GetRowId %d, GetColId %d, GetAccumId %d, GetBlockLimit %d, GetCurSeqLen %d\n",
+                //        args.GetTaskId(), args.GetKOrVOffset(), args.GetQOrGoffset(), args.GetRowLine(),
+                //        args.GetColLine(), args.GetBatchId(), args.GetHeadId(), args.GetRowId(), args.GetColId(),
+                //        args.GetAccumId(), args.GetBlockLimit(), args.GetCurSeqLen());
 
                 FirstJaggedStagePipeline(taskId);
 
                 taskId += 1;
-                computeTaskInfo_[nextTaskId] = computeTaskInfo_[curTaskId];
-                computeTaskInfo_[nextTaskId].taskId = taskId;
             }
-
-            UpdateNextBlock(taskId);
+            const int64_t nextGCol = gColId + 1;
+            ColLineInfoGlobal[nextGCol % COMPUTE_PIPE_NUM] =
+                UpdateNextBlock(ColLineInfoGlobal[gColId % COMPUTE_PIPE_NUM]);
         }
 
         FirstJaggedStageEnding(taskId);
@@ -807,16 +768,16 @@ public:
             queueVecScoreQK_.EnQue(input);
 
             LocalTensor<float> newInput = queueVecScoreQK_.DeQue<float>();
-            LocalTensor<qType> output = queueOutputTemp_.AllocTensor<qType>();
+            LocalTensor<qType> output = queueOutputScore_.AllocTensor<qType>();
             if (std::is_same<qType, float>::value) {
                 DataCopy(output.template ReinterpretCast<float>(), newInput, thisLen);
             } else {
                 Cast(output, newInput, RoundMode::CAST_RINT, thisLen);
             }
-            queueOutputTemp_.EnQue(output);
+            queueOutputScore_.EnQue(output);
             queueVecScoreQK_.FreeTensor(newInput);
 
-            LocalTensor<qType> newOutput = queueOutputTemp_.DeQue<qType>();
+            LocalTensor<qType> newOutput = queueOutputScore_.DeQue<qType>();
 
             uint16_t blockCount = thisLen / headDim;
             uint16_t blockLen = headDim * sizeof(qType) / DATA_ALIGN_BYTES;
@@ -826,7 +787,7 @@ public:
             int64_t curOutOffset = seqOffsetsGt_.GetValue(thisBatchIdx) * headNum * headDim + headIdx * headDim +
                                    (totalLen - remain) * headNum;
             DataCopy<qType>(mm_mgmt_.qGrad_[curOutOffset], newOutput, copyParams);
-            queueOutputTemp_.FreeTensor(newOutput);
+            queueOutputScore_.FreeTensor(newOutput);
 
             remain = remain - thisLen;
         }
@@ -867,7 +828,9 @@ public:
 
     TQue<TPosition::VECOUT, 1> queueOutputScore_;  // Init中 pipe.InitBuffer
     TQue<TPosition::VECOUT, 1> queueOutputBias_;   // Init中 pipe.InitBuffer
-    TQue<TPosition::VECOUT, 1> queueOutputTemp_;   // Init中 pipe.InitBuffer
+    TBuf<TPosition::VECCALC> tbufMid_;             // Init中 pipe.InitBuffer
+    TBuf<TPosition::VECCALC> tbufMidQk_;           // Init中 pipe.InitBuffer
+    TBuf<TPosition::VECCALC> tbufMidGV_;           // Init中 pipe.InitBuffer
 
     // Gt
     GlobalTensor<int64_t> numContextGt_;  // PreInit中SetGlobalBuffer赋指针和长度
