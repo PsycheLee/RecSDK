@@ -325,11 +325,10 @@ KERNEL_LOG_INFO();
                 updateArgs[thisLen].thisOutOffset = thisOutOffset;
                 updateArgs[thisLen].thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM; // 设置动量偏移量
                 KERNEL_LOG_INFO("argLt input tensor");
-                #ifdef USE_SIMT_GATHER
                 argLt.SetValue(thisLen + IndexEmbedDim * MAX_ARGS_PIPE_LEN, embedDim);
                 argLt.SetValue(thisLen + IndexThisOutOffset * MAX_ARGS_PIPE_LEN, thisOutOffset);
                 argLt.SetValue(thisLen + IndexThisMomentumOffset * MAX_ARGS_PIPE_LEN, thisIndForTotalTable * MOMENTUM_PAD_NUM);
-                #endif
+
                 thisLen += 1;
             }
             if (thisLen == 0) {
@@ -342,15 +341,7 @@ KERNEL_LOG_INFO();
             
             KERNEL_LOG_INFO("Allocated input tensor thisLen %d maxD %d", thisLen, maxD);
             
-#ifndef USE_SIMT_GATHER
-            // 使用传统循环方式的数据拷贝
-            for (int64_t i = 0; i < thisLen; i++) {
-                UpdateArgs theArgs = updateArgs[i];
-                DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
-                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
-            }
-
-#else
+#if USE_SIMT_GATHER
             // 使用SIMT方式的数据拷贝
             AscendC::Simt::VF_CALL<simt_gather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen ), 1, 1},
                              (__gm__ float *)outGT.GetPhyAddr(),
@@ -359,10 +350,13 @@ KERNEL_LOG_INFO();
                              (__ubuf__ float *)inputLt.GetPhyAddr(),
                              thisLen, 
                              maxD);
+#else
+            for (int64_t i = 0; i < thisLen; i++) {
+                UpdateArgs theArgs = updateArgs[i];
+                DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
+                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
+            }
 #endif
-
-
-
             queIn.EnQue(inputLt);
             
             KERNEL_LOG_INFO("Copied data to input queue maxD %ld, useRegBase %d", maxD, useRegBase);
