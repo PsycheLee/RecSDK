@@ -349,6 +349,7 @@ KERNEL_LOG_INFO();
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
             }
+
 #else
             // 使用SIMT方式的数据拷贝
             AscendC::Simt::VF_CALL<simt_gather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen ), 1, 1},
@@ -360,11 +361,6 @@ KERNEL_LOG_INFO();
                              maxD);
 #endif
 
-            // for (int64_t i = 0; i < thisLen; i++) {
-            //     UpdateArgs theArgs = updateArgs[i];
-            //     DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
-            //     DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
-            // }
 
 
             queIn.EnQue(inputLt);
