@@ -10,20 +10,14 @@
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
+#include <algorithm>
 
 #include <c10/util/Exception.h>
 #include "common/constants.h"
 #include "utils/logger.h"
+#include "score_strategy.h"
 
 namespace Embcache {
-
-FeatureFilter::FeatureFilter(const std::string& tableName, int64_t admitThreshold,
-                             uint64_t evictThreshold, uint64_t evictStepInterval)
-    : tableName_(tableName), admitThreshold_(admitThreshold),
-      evictThreshold_(evictThreshold), evictStepInterval_(evictStepInterval)
-{
-    TORCH_CHECK(evictStepInterval > 0, "evictStepInterval should be > 0");
-}
 
 void FeatureFilter::RecordTimestamp(const int64_t* featureDataPtr, int64_t startIndex, int64_t endIndex,
                                     const int64_t* timestampDataPtr)
@@ -47,6 +41,41 @@ void FeatureFilter::RecordTimestamp(const int64_t* featureDataPtr, int64_t start
     // 因记录timestamp和计算swap info存在步数差异，因此记录timestamp时需同时记录淘汰keys
     if (recordTsBatchId_ > 0 && (recordTsBatchId_ + 1) % evictStepInterval_ == 0) {
         FeatureEvict();
+    }
+    recordTsBatchId_++;
+}
+
+void FeatureFilter::RecordFeatureScore(const int64_t* featureDataPtr, int64_t startIndex, int64_t endIndex)
+{
+    // 添加空指针校验
+    TORCH_CHECK(featureDataPtr != nullptr, "featureDataPtr should not be nullptr");
+    TORCH_CHECK(startIndex >= 0, "startIndex should be >= 0");
+
+    auto beforeRecordSize = scoreRecordMap_.size();
+
+    for (int64_t i = startIndex; i < endIndex; ++i) {
+        auto feature = *(featureDataPtr + i);
+
+        auto srcIter = featureRecordMap_.find(feature);
+        if (srcIter == featureRecordMap_.end()) {
+            continue;
+        }
+
+        auto score = srcIter->second.score;
+
+        auto destIter = scoreRecordMap_.find(feature);
+        if (destIter != scoreRecordMap_.end()) {
+            destIter->second = score;
+        } else {
+            scoreRecordMap_.insert({feature, score});
+        }
+    }
+
+    auto afterRecordSize = scoreRecordMap_.size();
+    LOG_DEBUG("Enter RecordTimestamp, beforeRecordSize: {}, afterRecordSize: {}", beforeRecordSize, afterRecordSize);
+
+    if (recordTsBatchId_ > 0 && (recordTsBatchId_ + 1) % evictStepInterval_ == 0) {
+        FeatureScoreEvict();
     }
     recordTsBatchId_++;
 }
@@ -81,6 +110,59 @@ void FeatureFilter::FeatureEvict()
     LOG_INFO("The table name: {}, get evict keys size: {}", tableName_, evictKeys.size());
 }
 
+void FeatureFilter::FeatureScoreEvict()
+{
+    std::vector<int64_t>& evictKeys = evictFeatureRecord_.GetEvictKeys();
+    if (evictThreshold_ == 0) {
+        LOG_DEBUG("Current table evictThreshold is 0, will skip.");
+        return;
+    }
+
+    if (scoreRecordMap_.empty()) {
+        LOG_DEBUG("scoreRecordMap_ is empty, no features to evict.");
+        return;
+    }
+
+    size_t totalSize = scoreRecordMap_.size();
+    size_t evictCount = totalSize * evict_percentage_; // 淘汰10%
+
+    // 如果计算出的淘汰数量为0，但map不为空，则至少淘汰1个元素
+    if (evictCount == 0 && totalSize > 0) {
+        evictCount = 1;
+    }
+
+    std::vector<std::pair<int64_t, double>> sortedScores(scoreRecordMap_.begin(), scoreRecordMap_.end());
+
+    // 按值升序排序 - 值小的排在前面
+    std::sort(sortedScores.begin(), sortedScores.end(),
+        [](const std::pair<int64_t, double>& a, const std::pair<int64_t, double>& b) {
+            if (a.second != b.second) {
+                return a.second < b.second;  // 按second升序
+            } else {
+                return a.first > b.first;    // second相等时，按first降序
+            }
+        });
+
+    evictKeys.clear();
+    for (size_t i = 0; i < evictCount; ++i) {
+        // 从头开始取（值最小的元素）
+        int64_t feature = sortedScores[i].first;
+        if (feature != INVALID_KEY) {
+            evictKeys.emplace_back(feature);
+        }
+    }
+
+    for (const auto& feature : evictKeys) {
+        scoreRecordMap_.erase(feature);
+           
+        if (IsAdmitEnabled()) {
+            auto featureIt = featureRecordMap_.find(feature);
+            featureRecordMap_.erase(feature);
+        }
+    }
+    LOG_INFO("The table name: {}, get evict keys size: {}", tableName_, evictKeys.size());
+}
+
 const std::unordered_map<int64_t, FeatureRecord>& FeatureFilter::GetFeatureCountMap()
 {
     return featureRecordMap_;
@@ -91,6 +173,11 @@ const std::unordered_map<int64_t, std::time_t>& FeatureFilter::GetFeatureTimesta
     return timestampRecordMap_;
 }
 
+const std::unordered_map<int64_t, double>& FeatureFilter::GetScoreRecordMap()
+{
+    return scoreRecordMap_;
+}
+
 void FeatureFilter::LoadFeatureRecords(const std::vector<int64_t>& keys, std::vector<uint64_t>& counts)
 {
     if (keys.size() != counts.size()) {
@@ -98,6 +185,16 @@ void FeatureFilter::LoadFeatureRecords(const std::vector<int64_t>& keys, std::ve
     }
     for (size_t i = 0; i < keys.size(); ++i) {
         featureRecordMap_[keys[i]].count = counts[i];
+    }
+}
+
+void FeatureFilter::LoadScoreRecords(const std::vector<int64_t>& keys, std::vector<int64_t>& scores)
+{
+    if (keys.size() != scores.size()) {
+        throw std::runtime_error("Failed to load key count info, vector size is not same between keys and counts.");
+    }
+    for (size_t i = 0; i < keys.size(); ++i) {
+        scoreRecordMap_[keys[i]] = static_cast<double>(scores[i]);
     }
 }
 
@@ -112,7 +209,7 @@ void FeatureFilter::LoadTimestampRecords(const std::vector<int64_t>& keys, std::
 }
 
 void FeatureFilter::StatisticsKeyCount(const int64_t* featureDataPtr, const int64_t* countDataPtr, int64_t startIndex,
-                                       int64_t endIndex, bool isCountDataEmpty)
+                                       int64_t endIndex, bool isCountDataEmpty, int64_t countDim)
 {
     // 添加空指针校验
     TORCH_CHECK(featureDataPtr != nullptr, "featureDataPtr should not be nullptr");
@@ -122,19 +219,35 @@ void FeatureFilter::StatisticsKeyCount(const int64_t* featureDataPtr, const int6
 
     for (int64_t i = startIndex; i < endIndex; ++i) {
         auto feature = *(featureDataPtr + i);
-        // 确保 count 为非负数，并转换为 uint64_t 类型
-        int64_t rawCount = isCountDataEmpty ? 1 : *(countDataPtr + i);
+        int64_t rawCount;
+        int64_t rawLabel;
+        if (isCountDataEmpty) {
+            rawCount = 1;
+            rawLabel = 0;
+        } else {
+            if (countDim == 2) {
+                rawCount = *(countDataPtr + i * 2);
+                rawLabel = *(countDataPtr + i * 2 + 1);
+            } else if (countDim == 1) {
+                rawCount = *(countDataPtr + i);
+                rawLabel = 0;
+            }
+        }
         if (rawCount < 0) {
-            LOG_WARN("Negative count {} detected for feature {}, setting to 0", rawCount, feature);
             rawCount = 0;
         }
+        if (rawLabel < 0) {
+            rawLabel = 0;
+        }
+        
         auto count = static_cast<uint64_t>(rawCount);
-
+        auto label = static_cast<uint64_t>(rawLabel);
         auto iter = featureRecordMap_.find(feature);
         if (iter != featureRecordMap_.end()) {
             iter->second.count += count;
+            iter->second.label += label;
         } else {
-            FeatureRecord featureRecord = {count};
+            FeatureRecord featureRecord = {count, label, 0, 0, 0};
             featureRecordMap_[feature] = featureRecord;
         }
     }
@@ -150,16 +263,22 @@ void FeatureFilter::CountFilter(int64_t* featureDataPtr, int64_t startIndex, int
     if (!IsAdmitEnabled()) {
         return;
     }
-
+    double score = 0.0;
     TORCH_CHECK(admitThreshold_ >= 0, "admitThreshold_ should be >= 0");
     auto thresholdCount = static_cast<uint64_t>(admitThreshold_);
     for (int64_t i = startIndex; i < endIndex; ++i) {
         auto feature = *(featureDataPtr + i);
         auto iter = featureRecordMap_.find(feature);
-        if (iter != featureRecordMap_.end() && iter->second.count < thresholdCount) {
-            LOG_DEBUG("Feature filtered out due to insufficient count. TableName : {}, Feature : {}, Count : {}, "
-                      "Threshold : {}", tableName_, feature, iter->second.count, thresholdCount);
-            *(featureDataPtr + i) = INVALID_KEY;
+        if (iter != featureRecordMap_.end()) {
+            auto count = iter->second.count - iter->second.used_count;
+            auto label = iter->second.label - iter->second.used_label;
+            score = ComputeScore(count, label, this->scoreParams_);
+            iter->second.score = iter->second.score * score_decay_ + score;
+            iter->second.used_count += count;
+            iter->second.used_label += label;
+            if (score < thresholdCount) {
+                *(featureDataPtr + i) = INVALID_KEY;
+            }
         }
     }
 }

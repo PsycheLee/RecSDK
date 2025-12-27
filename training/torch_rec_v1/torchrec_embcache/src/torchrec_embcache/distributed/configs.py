@@ -26,6 +26,12 @@ _DEFAULT_EVICT_THRESHOLD: int = 0
 
 
 @dataclass
+class ScoringParams:
+    a: float = 1.0
+    b: float = 0.0
+
+
+@dataclass
 class AdmitAndEvictConfig:
     """
     AdmitAndEvictConfig is a dataclass that represents an admit and evict config of a single embedding table.
@@ -47,6 +53,10 @@ class AdmitAndEvictConfig:
 
     evict_threshold: Optional[int] = _DEFAULT_EVICT_THRESHOLD  # unit: seconds
     evict_step_interval: Optional[int] = 0
+
+    score_param: ScoringParams = field(default_factory=lambda: ScoringParams(a=1.0, b=0.0))
+    score_decay: float = -1.0
+    evict_percentage: float = 0.0
 
     def __post_init__(self):
         """后置校验函数，确保参数类型和值的正确性"""
