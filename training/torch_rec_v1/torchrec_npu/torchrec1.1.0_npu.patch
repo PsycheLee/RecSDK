@@ -518,7 +518,7 @@ index 52909970..fad9df2d 100644
      )
  
 diff --git a/torchrec/distributed/planner/types.py b/torchrec/distributed/planner/types.py
-index 4bb0a4f4..890f86c9 100644
+index 4bb0a4f4..ece3d717 100644
 --- a/torchrec/distributed/planner/types.py
 +++ b/torchrec/distributed/planner/types.py
 @@ -38,8 +38,10 @@ from torchrec.distributed.types import (
@@ -548,16 +548,16 @@ index 4bb0a4f4..890f86c9 100644
 +        check(hbm_cap is None or isinstance(hbm_cap, int), "hbm_cap should be int")
 +        check(ddr_cap is None or isinstance(ddr_cap, int), "ddr_cap should be int")
 +        check(local_world_size is None or isinstance(local_world_size, int), "local_world_size should be int")
-+        check(isinstance(hbm_mem_bw, float), "hbm_mem_bw should be float")
-+        check(isinstance(ddr_mem_bw, float), "ddr_mem_bw should be float")
-+        check(isinstance(hbm_to_ddr_mem_bw, float), "ddr_mem_bw should be float")
-+        check(isinstance(intra_host_bw, float), "intra_host_bw should be float")
-+        check(isinstance(inter_host_bw, float), "inter_host_bw should be float")
-+        check(isinstance(bwd_compute_multiplier, float), "bwd_compute_multiplier should be float")
++        check(isinstance(hbm_mem_bw, (int, float)), "hbm_mem_bw should be float")
++        check(isinstance(ddr_mem_bw, (int, float)), "ddr_mem_bw should be float")
++        check(isinstance(hbm_to_ddr_mem_bw, (int, float)), "ddr_mem_bw should be float")
++        check(isinstance(intra_host_bw, (int, float)), "intra_host_bw should be float")
++        check(isinstance(inter_host_bw, (int, float)), "inter_host_bw should be float")
++        check(isinstance(bwd_compute_multiplier, (int, float)), "bwd_compute_multiplier should be float")
 +        check(custom_topology_data is None or isinstance(custom_topology_data, CustomTopologyData),
 +              "custom_topology_data should be CustomTopologyData")
-+        check(isinstance(weighted_feature_bwd_compute_multiplier, float), "weighted_feature_bwd_compute_multiplier should be float")
-+        check(isinstance(uneven_sharding_perf_multiplier, float), "uneven_sharding_perf_multiplier should be float")
++        check(isinstance(weighted_feature_bwd_compute_multiplier, (int, float)), "weighted_feature_bwd_compute_multiplier should be float")
++        check(isinstance(uneven_sharding_perf_multiplier, (int, float)), "uneven_sharding_perf_multiplier should be float")
  
          self._compute_device = compute_device
          self._world_size = world_size
