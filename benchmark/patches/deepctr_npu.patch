@@ -1,8 +1,8 @@
 diff --git a/deepctr_torch/layers/core.py b/deepctr_torch/layers/core.py
-index 717bd7e..81a57f4 100644
+index 717bd7e..275022f 100644
 --- a/deepctr_torch/layers/core.py
 +++ b/deepctr_torch/layers/core.py
-@@ -1,9 +1,15 @@
+@@ -1,9 +1,17 @@
  import math
 +import os
  
@@ -10,16 +10,18 @@ index 717bd7e..81a57f4 100644
  import torch.nn as nn
  import torch.nn.functional as F
  
-+NPU_ENABLE = False if torch.cuda.is_available() else True
 +CPU_ENABLE = os.environ.get("MODEL_CPU_ONLY", "false").upper() == "TRUE"
-+if NPU_ENABLE and not CPU_ENABLE:
++GPU_ENABLE = torch.cuda.is_available() and not CPU_ENABLE
++NPU_ENABLE = not GPU_ENABLE and not CPU_ENABLE
++
++if NPU_ENABLE:
 +    import torch_npu
 +
  from .activation import activation_layer
  
  
 diff --git a/deepctr_torch/models/basemodel.py b/deepctr_torch/models/basemodel.py
-index cd36340..8388f8b 100644
+index cd36340..8ca645b 100644
 --- a/deepctr_torch/models/basemodel.py
 +++ b/deepctr_torch/models/basemodel.py
 @@ -15,6 +15,7 @@ import torch
@@ -30,19 +32,21 @@ index cd36340..8388f8b 100644
  from sklearn.metrics import *
  from torch.utils.data import DataLoader
  from tqdm import tqdm
-@@ -30,6 +31,11 @@ from ..layers import PredictionLayer
+@@ -30,6 +31,13 @@ from ..layers import PredictionLayer
  from ..layers.utils import slice_arrays
  from ..callbacks import History
  
-+NPU_ENABLE = False if torch.cuda.is_available() else True
 +CPU_ENABLE = os.environ.get("MODEL_CPU_ONLY", "false").upper() == "TRUE"
-+if NPU_ENABLE and not CPU_ENABLE:
++GPU_ENABLE = torch.cuda.is_available() and not CPU_ENABLE
++NPU_ENABLE = not GPU_ENABLE and not CPU_ENABLE
++
++if NPU_ENABLE:
 +    import torch_npu
 +
  
  class Linear(nn.Module):
      def __init__(self, feature_columns, feature_index, init_std=0.0001, device='cpu'):
-@@ -227,6 +233,7 @@ class BaseModel(nn.Module):
+@@ -227,6 +235,7 @@ class BaseModel(nn.Module):
          callbacks.model.stop_training = False
  
          # Train
@@ -50,7 +54,7 @@ index cd36340..8388f8b 100644
          print("Train on {0} samples, validate on {1} samples, {2} steps per epoch".format(
              len(train_tensor_data), len(val_y), steps_per_epoch))
          for epoch in range(initial_epoch, epochs):
-@@ -239,8 +246,17 @@ class BaseModel(nn.Module):
+@@ -239,8 +248,17 @@ class BaseModel(nn.Module):
              try:
                  with tqdm(enumerate(train_loader), disable=verbose != 1) as t:
                      for _, (x_train, y_train) in t:
@@ -69,7 +73,7 @@ index cd36340..8388f8b 100644
  
                          y_pred = model(x).squeeze()
  
-@@ -299,7 +315,6 @@ class BaseModel(nn.Module):
+@@ -299,7 +317,6 @@ class BaseModel(nn.Module):
                      for name in self.metrics:
                          eval_str += " - " + "val_" + name + \
                                      ": {0: .4f}".format(epoch_logs["val_" + name])
@@ -77,7 +81,7 @@ index cd36340..8388f8b 100644
              callbacks.on_epoch_end(epoch, epoch_logs)
              if self.stop_training:
                  break
-@@ -343,12 +358,129 @@ class BaseModel(nn.Module):
+@@ -343,12 +360,135 @@ class BaseModel(nn.Module):
  
          pred_ans = []
          with torch.no_grad():
@@ -151,7 +155,13 @@ index cd36340..8388f8b 100644
 +                with open(f"../save_results_{device_name}/performance_result.txt", "a", encoding="utf-8") as f:
 +                    f.write(eval_str + "\n")
 +
-+        if not CPU_ENABLE and (os.environ.get("MODEL_PROFILING_FLAG", "false").upper() == "TRUE"):
++        prof_flat = (
++            True
++            if (os.environ.get("MODEL_PROFILING_FLAG", "false").upper() == "TRUE")
++            and not CPU_ENABLE
++            else False
++        )
++        if prof_flat:
 +            if NPU_ENABLE:
 +                experimental_config = torch_npu.profiler._ExperimentalConfig(
 +                    export_type=[

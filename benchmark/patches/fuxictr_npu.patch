@@ -1,19 +1,21 @@
 diff --git a/fuxictr/pytorch/models/rank_model.py b/fuxictr/pytorch/models/rank_model.py
-index 1ce33aa..7a31da5 100644
+index 1ce33aa..4272476 100644
 --- a/fuxictr/pytorch/models/rank_model.py
 +++ b/fuxictr/pytorch/models/rank_model.py
-@@ -27,6 +27,10 @@ from fuxictr.pytorch.torch_utils import get_device, get_optimizer, get_loss, get
+@@ -27,6 +27,12 @@ from fuxictr.pytorch.torch_utils import get_device, get_optimizer, get_loss, get
  from fuxictr.utils import Monitor, not_in_whitelist
  from tqdm import tqdm
  
-+NPU_ENABLE = False if torch.cuda.is_available() else True
 +CPU_ENABLE = os.environ.get("MODEL_CPU_ONLY", "false").upper() == "TRUE"
-+if NPU_ENABLE and not CPU_ENABLE:
++GPU_ENABLE = torch.cuda.is_available() and not CPU_ENABLE
++NPU_ENABLE = not GPU_ENABLE and not CPU_ENABLE
++
++if NPU_ENABLE:
 +    import torch_npu
  
  class BaseModel(nn.Module):
      def __init__(self, 
-@@ -250,13 +254,127 @@ class BaseModel(nn.Module):
+@@ -250,13 +256,132 @@ class BaseModel(nn.Module):
  
      def predict(self, data_generator):
          self.eval()  # set to evaluation mode
@@ -75,15 +77,20 @@ index 1ce33aa..7a31da5 100644
 +                "P90 Latency": p90
 +            }
 +
-+            run_mode = "NPU" if NPU_ENABLE else "GPU"
-+            print_prefix = "performance: " + run_mode + "_" + model_name
++            print_prefix = "performance: " + device_name + "_" + model_name
 +            eval_str = print_prefix + "_" + str(e2e_result)
 +            os.makedirs(f"../../../save_results_{device_name}/", exist_ok=True)
 +            with open(f"../../../save_results_{device_name}/performance_result.txt", "a", encoding="utf-8") as f:
 +                f.write(eval_str + "\n")
 +
 +            # 性能数据采集
-+            if (os.environ.get("MODEL_PROFILING_FLAG", "false").upper() == "TRUE"):
++            prof_flat = (
++                True
++                if (os.environ.get("MODEL_PROFILING_FLAG", "false").upper() == "TRUE")
++                and not CPU_ENABLE
++                else False
++            )
++            if prof_flat:
 +                if NPU_ENABLE:
 +                    experimental_config = torch_npu.profiler._ExperimentalConfig(
 +                        export_type=[
@@ -144,21 +151,23 @@ index 1ce33aa..7a31da5 100644
              return y_pred
  
 diff --git a/fuxictr/pytorch/torch_utils.py b/fuxictr/pytorch/torch_utils.py
-index 4b220ce..8db881b 100644
+index 4b220ce..f789f1f 100644
 --- a/fuxictr/pytorch/torch_utils.py
 +++ b/fuxictr/pytorch/torch_utils.py
-@@ -25,6 +25,10 @@ import random
+@@ -25,6 +25,12 @@ import random
  from functools import partial
  import re
  
-+NPU_ENABLE = False if torch.cuda.is_available() else True
 +CPU_ENABLE = os.environ.get("MODEL_CPU_ONLY", "false").upper() == "TRUE"
-+if NPU_ENABLE and not CPU_ENABLE:
++GPU_ENABLE = torch.cuda.is_available() and not CPU_ENABLE
++NPU_ENABLE = not GPU_ENABLE and not CPU_ENABLE
++
++if NPU_ENABLE:
 +    import torch_npu
  
  def seed_everything(seed=1029):
      random.seed(seed)
-@@ -35,10 +39,12 @@ def seed_everything(seed=1029):
+@@ -35,10 +41,12 @@ def seed_everything(seed=1029):
      torch.backends.cudnn.deterministic = True
  
  def get_device(gpu=-1):
