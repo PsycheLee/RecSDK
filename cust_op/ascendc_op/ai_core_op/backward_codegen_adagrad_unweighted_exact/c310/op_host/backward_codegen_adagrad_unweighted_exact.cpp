@@ -21,6 +21,28 @@ See the License for the specific language governing permissions and
 #include "tiling/platform/platform_ascendc.h"
 #include "ops_log.h"
 
+// 日志开关宏定义，默认关闭日志输出
+#ifndef ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG
+#define ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG 1
+#endif
+
+// 自定义日志宏，用于Kernel层调试，只在GetBlockIdx()为0时打印日志
+#if ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG
+// 自定义日志宏，用于Host层调试
+#define HOST_LOG_INFO(fmt, ...) do { \
+    fprintf(stdout, "[HOST][INFO][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
+    fflush(stdout); \
+} while (0)
+
+#define HOST_LOG_ERROR(fmt, ...) do { \
+    fprintf(stderr, "[HOST][ERROR][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
+    fflush(stderr); \
+} while (0)
+#else
+#define HOST_LOG_INFO(fmt, ...)
+#define HOST_LOG_ERROR(fmt, ...)
+#endif
+
 namespace optiling {
 constexpr int DATA_TYPE_FLOAT32 = 0;
 constexpr int DATA_TYPE_INT64 = 1;
@@ -39,6 +61,7 @@ constexpr int D_OFFSETS_INDEX = 6;
 constexpr int INDICES_INDEX = 8;
 constexpr int OFFSETS_INDEX = 9;
 constexpr int LXU_CACHE_LOCATIONS_INDEX = 10;
+constexpr int MOMENTUM1_DEV_INDEX = 11; // momentum1_dev的索引
 constexpr int HASH_INDICES_INDEX = 19;
 constexpr int UNIQUE_ID_INDEX = 20;
 constexpr int UNIQUE_HASH_SIZE_INDEX = 21;
@@ -62,10 +85,13 @@ constexpr int UNIQUE_ADAGRAD = 4;
 constexpr int NORMAL_ADAM = 2;
 constexpr int UNIQUE_ADAM = 5;
 constexpr int NORMAL_SGD = 3;
+constexpr int UNIQUE_SGD = 6;
+constexpr int ROWWISE_ADAGRAD = 6;  // 修改Rowwise Adagrad Tiling Key为6，与Kernel层保持一致
 // optimize type
 constexpr int ADAGRAD = 1;
 constexpr int ADAM = 2;
 constexpr int SGD = 3;
+constexpr int ROWWISE_ADAGRAD_OPT = 6;  // 修改Rowwise Adagrad优化器类型为6，与PTA层保持一致
 
 static ge::graphStatus UniqueTilingFunc(gert::TilingContext* context,
                                         BackwardCodegenAdagradUnweightedExactTilingData& tilingData)
@@ -132,6 +158,13 @@ static ge::graphStatus NormalTilingKey(gert::TilingContext* context, const int &
         context->SetTilingKey(NORMAL_ADAGRAD);
     } else if (optimType == SGD) {
         context->SetTilingKey(NORMAL_SGD);
+        HOST_LOG_INFO("Set tiling key to NORMAL_SGD (%d)", NORMAL_SGD);
+    } else if (optimType == ROWWISE_ADAGRAD_OPT) {
+        context->SetTilingKey(ROWWISE_ADAGRAD);
+        HOST_LOG_INFO("Set tiling key to ROWWISE_ADAGRAD (%d)", ROWWISE_ADAGRAD);
+    } else {
+        HOST_LOG_ERROR("Unsupported optimizer type: %d", optimType);
+        return ge::GRAPH_FAILED;
     }
     return ge::GRAPH_SUCCESS;
 }
@@ -183,7 +216,19 @@ static ge::graphStatus ShapeTilingFunc(gert::TilingContext* context,
     if (weightsOffsetsDim0 == 1 && (maxD >= 1024 || (uniqueId != nullptr && maxD <= 256))) {
         useRegBase = false;
     }
-
+    HOST_LOG_INFO("useRegBase: %ld", useRegBase);
+    // 添加对rowwise adagrad的支持，设置momentumDim0
+    if (optimType == ROWWISE_ADAGRAD_OPT) {
+        // 对于rowwise adagrad，从momentum1_dev获取正确的维度
+        OPS_LOG_E_IF_NULL("momentum1DevIndexShape", context->GetInputShape(MOMENTUM1_DEV_INDEX), return ge::GRAPH_FAILED);
+        int64_t momentumDim0 = context->GetInputShape(MOMENTUM1_DEV_INDEX)->GetStorageShape().GetDim(0);
+        tilingData.set_momentumDim0(momentumDim0);
+        HOST_LOG_INFO("Rowwise Adagrad momentumDim0: %ld", momentumDim0);
+    } else {
+        // 对于其他优化器类型，保持原有逻辑
+        tilingData.set_momentumDim0(outDim0);
+        HOST_LOG_INFO("Standard optimizer momentumDim0: %ld", outDim0);
+    }
     tilingData.set_useRegBase(useRegBase);
     tilingData.set_gradOutputDim0(gradOutputDim0);
     tilingData.set_gradOutputDim1(gradOutputDim1);
@@ -238,7 +283,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     // Tiling
     size_t coreNum = ascendPlatform.GetCoreNumAiv();
     OPS_CHECK(coreNum == 0, OPS_LOG_E("Tiling Debug", "Core num is 0."), return ge::GRAPH_FAILED);
-
+    // coreNum = 1;
     int64_t splitBaseLen = tiling.get_indicesDim0() / coreNum;
     int64_t tailSplitIndex = tiling.get_indicesDim0() % coreNum;
 

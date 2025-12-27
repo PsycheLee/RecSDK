@@ -82,6 +82,7 @@ sed -i "${line1}s/OP_TILING_LIB/OP_TILING_LIB LOG_CPP/g" ./op_host/CMakeLists.tx
 
 line2=`awk '/target_compile_definitions(cust_op_proto PRIVATE OP_PROTO_LIB)/{print NR}' ./op_host/CMakeLists.txt`
 sed -i "${line2}s/OP_PROTO_LIB/OP_PROTO_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
+sed -i '1i\add_ops_compile_options(ALL OPTIONS --cce-long-call=true -g)' ./op_kernel/CMakeLists.txt
 
 bash build.sh
 
