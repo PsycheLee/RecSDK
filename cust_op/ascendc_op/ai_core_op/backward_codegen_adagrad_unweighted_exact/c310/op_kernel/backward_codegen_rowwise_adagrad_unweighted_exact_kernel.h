@@ -19,6 +19,10 @@ constexpr int64_t IndexEmbedDim = 0;
 constexpr int64_t IndexThisOutOffset = 1;
 constexpr int64_t IndexThisMomentumOffset = 2;
 
+// 定义是否使用SIMT方式，默认不使用，可通过编译时定义来改变行为
+#ifndef USE_SIMT_GATHER
+#define USE_SIMT_GATHER 0  // 默认为0，即不使用SIMT方式
+#endif
 
 // 日志开关宏定义，默认关闭日志输出
 #ifndef ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG
@@ -321,10 +325,11 @@ KERNEL_LOG_INFO();
                 updateArgs[thisLen].thisOutOffset = thisOutOffset;
                 updateArgs[thisLen].thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM; // 设置动量偏移量
                 KERNEL_LOG_INFO("argLt input tensor");
+                #ifdef USE_SIMT_GATHER
                 argLt.SetValue(thisLen + IndexEmbedDim * MAX_ARGS_PIPE_LEN, embedDim);
                 argLt.SetValue(thisLen + IndexThisOutOffset * MAX_ARGS_PIPE_LEN, thisOutOffset);
                 argLt.SetValue(thisLen + IndexThisMomentumOffset * MAX_ARGS_PIPE_LEN, thisIndForTotalTable * MOMENTUM_PAD_NUM);
-
+                #endif
                 thisLen += 1;
             }
             if (thisLen == 0) {
@@ -336,6 +341,16 @@ KERNEL_LOG_INFO();
             KERNEL_DUMP_TENSOR(momentum1DevGT, 50 * 128, "momentum1DevGT");
             
             KERNEL_LOG_INFO("Allocated input tensor thisLen %d maxD %d", thisLen, maxD);
+            
+#ifndef USE_SIMT_GATHER
+            // 使用传统循环方式的数据拷贝
+            for (int64_t i = 0; i < thisLen; i++) {
+                UpdateArgs theArgs = updateArgs[i];
+                DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
+                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
+            }
+#else
+            // 使用SIMT方式的数据拷贝
             AscendC::Simt::VF_CALL<simt_gather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen ), 1, 1},
                              (__gm__ float *)outGT.GetPhyAddr(),
                              (__gm__ float *)momentum1DevGT.GetPhyAddr(),
@@ -343,6 +358,7 @@ KERNEL_LOG_INFO();
                              (__ubuf__ float *)inputLt.GetPhyAddr(),
                              thisLen, 
                              maxD);
+#endif
 
             // for (int64_t i = 0; i < thisLen; i++) {
             //     UpdateArgs theArgs = updateArgs[i];
