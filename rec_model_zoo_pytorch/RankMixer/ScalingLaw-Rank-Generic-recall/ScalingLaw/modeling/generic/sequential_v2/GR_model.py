@@ -214,7 +214,7 @@ class GR_model(BaseModel):
         past_lengths = model_inputs['past_lengths']
         # num_rerank: 候选集商品的数量，训练时因为不会传入candidate_前缀的特征，所以训练时这个值是0
         num_rerank = model_inputs.get('candidate_' + self.infer_items_key, torch.tensor([[]])).shape[1]
-        attn_mask = self.attention_mask_module(model_inputs, self._max_sequence_length, num_rerank, num_user_tokens=self.user_feat_num) # ck修改 5-13
+        attn_mask = self.attention_mask_module(model_inputs, self._max_sequence_length, num_rerank, num_user_tokens=self.user_feat_num)
         seq_embeddings, past_embeddings, all_timestamps, past_lengths_after_input_processor, deep_results = self.generate_input_seqence(model_inputs=model_inputs, num_rerank=num_rerank)
         encoded_embeddings = self.generate_user_embeddings(past_lengths=past_lengths_after_input_processor,
                                                all_timestamps=all_timestamps,
@@ -222,7 +222,6 @@ class GR_model(BaseModel):
                                                attn_mask=attn_mask,
                                                num_rerank=num_rerank)
         results = self.feed_forward_module(encoded_embeddings)
-        # ck修改 4-28
         results["raw_output"] = encoded_embeddings
         if torch.onnx.is_in_onnx_export() or num_rerank > 0:
             return results

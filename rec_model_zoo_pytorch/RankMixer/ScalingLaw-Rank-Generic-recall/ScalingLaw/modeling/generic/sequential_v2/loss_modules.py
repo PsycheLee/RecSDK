@@ -177,7 +177,6 @@ class SampledSoftmaxLossForNextItemPred(LossModule):
             ])
         else:
             self._loss_weight_modules = None
-        # ck修改 4-28
         self.allowed_prediction_names = "raw_output"
 
     def dot_product(

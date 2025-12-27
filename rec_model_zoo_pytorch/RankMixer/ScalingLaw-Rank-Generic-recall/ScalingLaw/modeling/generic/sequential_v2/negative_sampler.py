@@ -161,6 +161,6 @@ class LocalNegativesSampler(NegativesSampler):
             device=positive_ids.device,
         )
         sampled_ids = self._all_item_ids[sampled_offsets.view(-1)].reshape(output_shape)
-        # ck修改 4-28 负样本直接采样 负样本归一化 负样本只使用item id
+        # 负样本直接采样 负样本归一化 负样本只使用item id
         sampled_input = self.process_batches(sampled_ids, model_inputs.copy())
         return sampled_ids, self.normalize_embeddings(self.embedding_module.get_all_item_id_only_embeddings(sampled_input))

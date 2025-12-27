@@ -12,13 +12,11 @@ from modeling.generic.utils.constants import Const
 
 import logging
 
-#新增
 import torch
 import collections
 from typing import Any
 from torch.fx import Interpreter
 from pathlib import Path
-#新增结束
 
 logging.basicConfig(stream=sys.stdout, level=logging.ERROR)
 def read_yml(file_path, use_e=False):

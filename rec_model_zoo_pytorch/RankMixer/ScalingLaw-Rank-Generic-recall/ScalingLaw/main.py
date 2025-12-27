@@ -37,8 +37,6 @@ from data.eval_recall import _avg
 from modeling.generic.indexing.mips_top_k import get_top_k_module
 from torch.utils.tensorboard import SummaryWriter
 import datetime
-
-#新增
 import collections
 from utils.common_utils import get_unique_path, to_clean_cpu_tensor
 
@@ -66,8 +64,6 @@ flags.DEFINE_string("period", None, "Period of task execution.")
 flags.DEFINE_string("tensorboard_log_dir", None, "Period of save log.")
 flags.DEFINE_boolean("is_train", True, "If the model is training or testing.")
 flags.DEFINE_boolean("save_user_emb", True, "If the model is used for saving user emb")
-
-#新增
 flags.DEFINE_boolean("get_infer_result", False, "If save the input and output data for precision alignment.")
 flags.DEFINE_integer("eval_batch_size",None,"Override eval_batch_size in config file")
 
@@ -581,7 +577,6 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
     ENABLE_SYNC_LOADER = int(os.environ.get('ENABLE_SYNC_LOADER', 0))    
     batch_limit = train_conf.get("batch_limit", 0)
     e2e_data = {"E2E":[]}
-    #新增
     if FLAGS.get_infer_result:
         round_cnt = 0
         layer_data = None
@@ -594,7 +589,7 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
             logging.info("finished")
             break
         if ENABLE_SYNC_LOADER == 1 and eval_iter >= batch_limit:
-            break;
+            break
         if not train_conf['is_recall']:
             # 评估函数由于不同业务要求不同，故需要不同业务各自实现。
             scores, ground_truth, group_keys = process_rank_scores(
@@ -614,12 +609,6 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
                 logging.info(
                     f"rank {rank}; batch-stat (eval): step {eval_iter} (EVAL in {cost:.2f}s)")
                 last_eval_time = time.perf_counter()
-
-            export_num_batch = export_conf.get("export_num_batch", 1)
-            if is_input_copied < export_num_batch:
-                model_input_export = copy.deepcopy(model_input)
-                model_input_export_list.append(model_input_export)
-                is_input_copied += 1
 
             del scores
             del ground_truth
@@ -669,7 +658,6 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
                         dtype=None,
                         filter_invalid_ids=filter_invalid_ids,
             )
-            #新增
             if FLAGS.get_infer_result:
                 if round_cnt == 0:
                     register_forward_output_hook(model, layer_data)
@@ -713,7 +701,8 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
         save_profiler_to_execl(prof, profiler_save_path)
         prof.stop()
     if not profiling_flag:
-        save_e2e_to_execl(e2e_data, profiler_save_path)
+        if profiler_save_path:
+            save_e2e_to_execl(e2e_data, profiler_save_path)
     if train_conf["is_recall"]:
         for k, v in eval_dict_all.items():
             eval_dict_all[k] = torch.cat(v, dim=-1)

@@ -64,7 +64,6 @@ class CausalAttentionMask(BaseModel):
         self.token_per_item = feat_conf.get("token_per_item", 2)
 
     def init_mask_for_export(self, seq_len, num_rerank, device, max_len):
-        # ck修改 5-13
         #max_len = seq_len * 2 + 2 + num_rerank
         _pos_indices = torch.arange(max_len).repeat(max_len).view(max_len, max_len).to(device)
         _base_mask = (_pos_indices.t() > _pos_indices).float()
@@ -73,7 +72,6 @@ class CausalAttentionMask(BaseModel):
 
     def forward(self, model_inputs: Dict[str, torch.Tensor], max_seq_len, num_rerank, num_user_tokens):
         device = model_inputs[self._infer_timestamps_key].device
-        # ck修改 5-13
         max_len = max_seq_len * self.token_per_item + num_rerank + 1 + num_user_tokens
             
         if not self.mask_candidates:
@@ -88,7 +86,6 @@ class CausalAttentionMask(BaseModel):
                 attn_mask = (t.t() >= indices).unsqueeze(0) 
             elif torch.onnx.is_in_onnx_export() or num_rerank > 0:
                 past_lengths = model_inputs['past_lengths']
-                # ck修改 5-13
                 past_lengths = num_user_tokens + past_lengths * self.token_per_item
                 _past_lengths = past_lengths.unsqueeze(-1).unsqueeze(-1)
                 _pos_indices, _identity, _base_mask = self.init_mask_for_export(seq_len=max_seq_len, num_rerank=num_rerank, device=device, max_len=max_len)

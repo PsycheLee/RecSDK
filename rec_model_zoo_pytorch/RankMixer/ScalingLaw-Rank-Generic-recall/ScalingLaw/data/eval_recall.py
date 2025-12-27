@@ -37,7 +37,6 @@ def eval_metrics_v2_from_tensors(
     Returns:
         keyed metric -> list of values for each example.
     """
-    # ck修改 3-27
     B, _ = target_ids.shape
     device = target_ids.device
 
@@ -52,9 +51,6 @@ def eval_metrics_v2_from_tensors(
         shared_input_embeddings = shared_input_embeddings.to(dtype)
 
     output = shared_input_embeddings
-    check_precision = False if os.environ.get("CHECK_PRECISION", "FALSE").upper() == "FALSE" else True
-    if check_precision:
-        return output, shared_input_embeddings
     return output
 
 def get_eval_state(

@@ -84,7 +84,7 @@ class LocalEmbeddingModuleWithSideInfo(EmbeddingModule):
             self.item_dyte[feature_name] = feature_dtype
             if feature_enabled == True:
                 self.enabled_item_features.append(feature_name)
-                # ck修改 4-28 在精排任务中如果启用 use_trained_emb，则给item id使用先前召回任务的参数 加入item id外的特征 增幅
+                # 在精排任务中如果启用 use_trained_emb，则给item id使用先前召回任务的参数 加入item id外的特征 增幅
                 if feature_name in self.recall_feat_dict.keys()  and self.use_trained_emb == True and self.is_recall == False:
                     save_emb_dir = train_conf.get("save_emb_dir", None)
                     _item_emb_table = torch.load(save_emb_dir)[feature_name]
@@ -119,7 +119,6 @@ class LocalEmbeddingModuleWithSideInfo(EmbeddingModule):
                 self._item_feature_names.append(feature_name)
                 self._candidate_item_feature_names.append('candidate_' + feature_name)
         
-        # ck修改 4-28 多个特征
         if self.use_trained_emb == True and self.is_recall == False:
             for feature_name in self.recall_feat_dict.keys():
                 _item_emb_table = torch.nn.Embedding(item_feature_columns[feature_name]["feature_count"] + 1, item_feature_columns[feature_name]["dim"], padding_idx=self.padding_index)
@@ -158,7 +157,6 @@ class LocalEmbeddingModuleWithSideInfo(EmbeddingModule):
                 else:
                     logging.error("feature_dtype %s is undefined for the user.", feature_dtype)
                 self._user_feature_names.append(feature_name)
-                # ck修改 5-13
                 if self.multi_user == True:
                     self._item_embedding_dim = common_hp["model_conf"].get("item_embedding_dim", 64)
                     if feature_dtype == "int":
@@ -173,14 +171,12 @@ class LocalEmbeddingModuleWithSideInfo(EmbeddingModule):
         self._item_info_embs = torch.nn.ModuleDict(item_info_embs)
         self._user_info_embs = torch.nn.ModuleDict(user_info_embs)
         self._candidate_item_info_embs = torch.nn.ModuleDict(candidate_item_info_embs)
-        # ck修改 5-13
         if self.multi_user == True:
             self._user_multi_emb_mlp = torch.nn.ModuleDict(user_multi_emb_mlp)
  
         self._item_embedding_dim = common_hp["model_conf"].get("item_embedding_dim", 64)
  
         # 计算物品和用户输入维度
-        # ck修改 4-28
         item_input_dim = 0
         for k, v in item_info_embs.items():
             try:
@@ -199,7 +195,6 @@ class LocalEmbeddingModuleWithSideInfo(EmbeddingModule):
         self.item_emb_mlp, self.user_emb_mlp = torch.nn.Identity(), torch.nn.Identity()
  
         if self._item_embedding_dim:
-            # ck修改 5-13
             if self.use_item_emb_mlp:
                 self.item_emb_mlp = torch.nn.Linear(item_input_dim, self._item_embedding_dim)
                 logging.info('Set item_emb_mlp to Linear: %s -> %s' % (item_input_dim, self._item_embedding_dim))
@@ -229,7 +224,6 @@ class LocalEmbeddingModuleWithSideInfo(EmbeddingModule):
  
     def reset_params(self):
         for name, params in self.named_parameters():
-            # ck修改 4-28
             not_init_names = [f"_item_info_embs.{text}.weight" for text in self.recall_feat_dict.keys()]
             if ('emb' in name and name not in not_init_names) or (name in not_init_names and (self.use_trained_emb == False or self.is_recall == True)):
                 logging.info("Initialize %s as truncated normal: %s params" % (name, params.data.size()))
@@ -259,7 +253,6 @@ class LocalEmbeddingModuleWithSideInfo(EmbeddingModule):
                     feature_value = torch.sum(feature_value, dim=-1)
                 feature_emb_list.append(feature_value)
         
-        # ck修改 4-28 增幅
         if self.use_trained_emb == True and self.is_recall == False:
             for feature_name in self.recall_feat_dict.keys():
                 item_feature_id = item_features["candidate_" + feature_name]
@@ -294,7 +287,6 @@ class LocalEmbeddingModuleWithSideInfo(EmbeddingModule):
                     feature_value = torch.sum(feature_value, dim=-1)
                 feature_emb_list.append(feature_value)
         
-        # ck修改 4-28 增幅
         if self.use_trained_emb == True and self.is_recall == False:
             for feature_name in self.recall_feat_dict.keys():
                 item_feature_id = item_features[feature_name]
@@ -303,7 +295,6 @@ class LocalEmbeddingModuleWithSideInfo(EmbeddingModule):
                 
         feature_embs = torch.cat(feature_emb_list, dim=-1)
         
-        # ck修改 4-28
         if self._item_embedding_dim != 0 and self.item_emb_mlp is not None:
             feature_embs = self.item_emb_mlp(feature_embs)
  
@@ -359,7 +350,7 @@ class LocalEmbeddingModuleWithSideInfo(EmbeddingModule):
         item_feature_id = item_features[self._item_id_name]
         return self._item_info_embs[self._item_id_name](item_feature_id)
  
-    # ck修改 4-28 需要获取全部item的embedding
+    # 获取全部item的embedding
     def get_all_item_id_only_embeddings(self, item_id) -> torch.Tensor:
         if isinstance(item_id, torch.Tensor):
             pass
