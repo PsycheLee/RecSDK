@@ -79,7 +79,7 @@ public:
 
         int64_t startIdx = row * qkOrGvShapeFp16Params.basicM * headNum * headDim + col * qkOrGvShapeFp16Params.basicK;
         DataCopy(aMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
-    };
+    }
 
     __aicore__ static inline void CopyQKB1_Strd_Trans(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm,
                                                       int row, int col, int useK, int useN, const uint64_t tilingPtr,
@@ -108,7 +108,7 @@ public:
 
         int64_t startIdx = row * vGradShapeFp16Params.basicK * headNum * headDim + col * vGradShapeFp16Params.basicN;
         DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
-    };
+    }
 
     // QkMatmul
     using QK_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
@@ -122,7 +122,7 @@ public:
     using QK_OR_GV_MATMUL =
         matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T>;
 
-    // QkMatmul
+    // KGradMatmul
     using KG_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
     using KG_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
     using KG_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
@@ -158,5 +158,4 @@ public:
     using Q_GRAD_MATMUL =
         matmul::Matmul<QG_MM_A_T, QG_MM_B_T, QG_MM_C_T, QG_MM_BIAS_T, staticQGradTilingCfg, QG_MM_CB_T>;
 };
-
 #endif
