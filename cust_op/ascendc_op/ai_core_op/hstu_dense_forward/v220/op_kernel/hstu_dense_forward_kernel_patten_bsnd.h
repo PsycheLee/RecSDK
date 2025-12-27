@@ -37,6 +37,7 @@ constexpr int UB_SIZE = 170 * 1024;  // 170KB
 constexpr int QUEUE_IN_NUM = 2;
 constexpr int SPLIT_CORE = 2;
 constexpr int ALIGN_16 = 16;
+constexpr int ALIGN_32 = 32;
 
 constexpr int VCORE_NUM_IN_ONE_AIC = 2;
 constexpr int COMPUTE_PIPE_NUM = 3;
@@ -79,8 +80,10 @@ __aicore__ inline void CopyQKA1(const LocalTensor<int8_t>& aMatrix, const __gm__
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
     int64_t dim = tilingP->dim;
     int64_t headNum = tilingP->headNum;
-    int32_t baseM = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicM : mmStaticConfigQKFp16.basicM;
-    int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK : mmStaticConfigQKFp16.basicK;
+    int32_t baseM = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicM :
+                    std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigQKFp8.basicM : mmStaticConfigQKFp16.basicM;
+    int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK :
+                    std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigQKFp8.basicK : mmStaticConfigQKFp16.basicK;
 
     auto alignOfM = AlignUp(useM, ALIGN_16);
     Nd2NzParams param = {
@@ -103,8 +106,10 @@ __aicore__ inline void CopyQKB1(const LocalTensor<int8_t>& bMatrix, const __gm__
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
     int64_t dim = tilingP->dim;
     int32_t headNumK = static_cast<int32_t>(dataPtr);
-    int32_t baseN = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicN : mmStaticConfigQKFp16.basicN;
-    int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK : mmStaticConfigQKFp16.basicK;
+    int32_t baseN = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicN :
+                    std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigQKFp8.basicN : mmStaticConfigQKFp16.basicN;
+    int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK :
+                    std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigQKFp8.basicK : mmStaticConfigQKFp16.basicK;
 
     auto alignOfN = AlignUp(useN, ALIGN_16);
     Nd2NzParams param = {
@@ -127,9 +132,17 @@ __aicore__ inline void CopySVB1(const LocalTensor<int8_t>& bMatrix, const __gm__
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
     int64_t dim = tilingP->vDim;
     int32_t headNumK = static_cast<int32_t>(dataPtr);
-    int32_t baseN = std::is_same<qType, float>::value ? mmStaticConfigSVFp32.basicN : mmStaticConfigSVFp16.basicN;
-    int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigSVFp32.basicK : mmStaticConfigSVFp16.basicK;
-    auto alignOfK = AlignUp(useK, ALIGN_16);
+    int32_t baseN = std::is_same<qType, float>::value ? mmStaticConfigSVFp32.basicN :
+                    std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigSVFp8.basicN : mmStaticConfigSVFp16.basicN;
+    int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigSVFp32.basicK :
+                    std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigSVFp8.basicK : mmStaticConfigSVFp16.basicK;
+
+    uint16_t alignOfK = 0;
+    if constexpr (std::is_same<qType, fp8_e4m3fn_t>::value) {
+        alignOfK = AlignUp(useK, ALIGN_32);
+    } else {
+        alignOfK = AlignUp(useK, ALIGN_16);
+    }
 
     Nd2NzParams param = {
         1, static_cast<uint16_t>(useK), static_cast<uint16_t>(useN), 0,
@@ -149,10 +162,14 @@ public:
     static constexpr int vectorScoreUbBlockElem =
         (isQkUseUb ? (blockHeight * blockHeight) : (VEC_PER_PROCESS * blockHeight)) / USE_QUEUE_NUM;
     static constexpr auto qkMMCPos = isQkUseUb ? TPosition::VECIN : TPosition::GM;
-    static constexpr MatmulConfig qkMMConfig = std::is_same<qType, float>::value ?
-        mmStaticConfigQKFp32 : mmStaticConfigQKFp16;
-    static constexpr MatmulConfig svMMConfig = std::is_same<qType, float>::value ?
-        mmStaticConfigSVFp32 : mmStaticConfigSVFp16;
+    static constexpr MatmulConfig qkMMConfig = std::is_same<qType, float>::value ? mmStaticConfigQKFp32 :
+                                               std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigQKFp8 :
+                                                                                        mmStaticConfigQKFp16;
+    static constexpr MatmulConfig svMMConfig = std::is_same<qType, float>::value ? mmStaticConfigSVFp32 :
+                                               std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigSVFp8 :
+                                                                                        mmStaticConfigSVFp16;
+    using scoreType = std::conditional_t<std::is_same<qType, fp8_e4m3fn_t>::value, float, qType>;
+
 
     __aicore__ inline HstuDenseForwardKernelPattenBsnd() {}
     __aicore__ inline void Init(const Args& args, const HstuDenseForwardTilingData* __restrict tilingDataPtr,
@@ -221,7 +238,11 @@ public:
             attnMaskGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(mask));
         }
 
-        attnOutputGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(attnOutput));
+        if constexpr (std::is_same<qType, fp8_e4m3fn_t>::value) {
+            attnOutputHalfGt.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(attnOutput));
+        } else {
+            attnOutputGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(attnOutput));
+        }
 
         const uint32_t coreNum = GetBlockNum() * VCORE_NUM_IN_ONE_AIC;
 
@@ -232,7 +253,14 @@ public:
         int64_t oneCoreTransMidElem = coreNum * oneBlockMidTransElem;
         int64_t kvOffset = oneCoreMidElem + oneCoreTransMidElem * 3; // svResultGt midkGt midvGt
 
-        attnScoreGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(workspace) + GetBlockIdx() * oneBlockMidElem);
+        attnScoreGt.SetGlobalBuffer(reinterpret_cast<__gm__ scoreType*>(workspace) + GetBlockIdx() * oneBlockMidElem);
+        // 申请一个attnScoreFp8Gt的workspace
+        if constexpr (std::is_same<qType, fp8_e4m3fn_t>::value) {
+            attnScoreFp8Gt.SetGlobalBuffer(
+                reinterpret_cast<__gm__ fp8_e4m3fn_t*>(
+                    reinterpret_cast<__gm__ int32_t*>(workspace) + oneCoreMidElem + coreNum * oneBlockMidTransElem +
+                    coreNum * DATA_ALIGN_BYTES / sizeof(int32_t)) + GetBlockIdx() * oneBlockMidElem);
+        }
         svResultGt.SetGlobalBuffer(
             reinterpret_cast<__gm__ float*>(workspace) + oneCoreMidElem + GetBlockIdx() * oneBlockMidTransElem,
             oneBlockMidTransElem);
@@ -251,6 +279,7 @@ public:
             pipe->InitBuffer(tmpBuff, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
             pipe->InitBuffer(biasIn, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
             pipe->InitBuffer(queMaskIn, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
+            pipe->InitBuffer(vecOutFp8, USE_QUEUE_NUM, blockHeight * blockHeight * sizeof(fp8_e4m3fn_t));
         } else {
             transUbBlockElem = vectorScoreUbBlockElem / 2;
             pipe->InitBuffer(queIn, USE_QUEUE_NUM, transUbBlockElem * sizeof(float));
@@ -261,7 +290,7 @@ public:
             pipe->InitBuffer(qkQueInA, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
             pipe->InitBuffer(qkQueInB, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
         }
-        
+
         if constexpr (deterministic) {
             SyncAll<true>();
             if (GetBlockIdx() == 0) {
@@ -278,19 +307,20 @@ public:
         }
     }
 
-    __aicore__ inline void CastQtype2Float(LocalTensor<float> distTensor, LocalTensor<qType> srcTensor,
+    template <typename T>
+    __aicore__ inline void CastQtype2Float(LocalTensor<float> distTensor, LocalTensor<T> srcTensor,
                                            LocalTensor<qType> midTensor, int64_t len)
     {
-        if constexpr (!std::is_same<qType, float>::value) {
+        if constexpr (!std::is_same<T, float>::value) {
             DataCopy<qType>(midTensor, srcTensor, len);
             Cast(distTensor, midTensor, RoundMode::CAST_NONE, len);
         }
     }
 
-    __aicore__ inline void CastFloat2Qtype(LocalTensor<qType>& distTensor, LocalTensor<float>& srcTensor,
+    __aicore__ inline void CastFloat2Qtype(LocalTensor<scoreType>& distTensor, LocalTensor<float>& srcTensor,
                                            LocalTensor<float>& midTensor, int64_t len)
     {
-        if constexpr (!std::is_same<qType, float>::value) {
+        if constexpr (!std::is_same<scoreType, float>::value) {
             DataCopy<float>(midTensor, srcTensor, len);
             Cast(distTensor, midTensor, RoundMode::CAST_RINT, len);
         }
@@ -340,7 +370,7 @@ public:
         if (needMask) {
             if constexpr (maskType == CausalMaskT::MASK_CUSTOM) {
                 inMaskLtFp32 = inMaskLt.template ReinterpretCast<float>();
-                CastQtype2Float(inMaskLtFp32, inMaskLt, tmpLt, thisLen);
+                CastQtype2Float<qType>(inMaskLtFp32, inMaskLt, tmpLt, thisLen);
                 Muls<float>(inMaskLtFp32, inMaskLtFp32, scale, thisLen);
             }
             Mul<float>(newOutLt, newOutLt, inMaskLtFp32, thisLen);
@@ -363,14 +393,14 @@ public:
         if constexpr (enableBias) {
             biasIn.DeQue();
             auto newBiasLt = biasLt.template ReinterpretCast<float>();
-            CastQtype2Float(newBiasLt, biasLt, tmpLt, thisLen);
+            CastQtype2Float<qType>(newBiasLt, biasLt, tmpLt, thisLen);
             Add<float>(newInLt, newInLt, newBiasLt, thisLen);
             biasIn.FreeTensor(biasLt);
         }
     }
 
     __aicore__ inline void CalcuScoreWithFloat32NoRab(
-        LocalTensor<qType>& inLt,
+        LocalTensor<scoreType>& inLt,
         LocalTensor<qType>& biasLt,
         LocalTensor<qType>& inMaskLt,
         LocalTensor<float>& inMaskLtFp32,
@@ -381,22 +411,11 @@ public:
         float scale)
     {
         if constexpr (!std::is_same<qType, float>::value) {
-            queIn.DeQue();
-            Cast(tmpLtFp32, inLt, RoundMode::CAST_NONE, thisLen);
-            queIn.FreeTensor(inLt);
-
-            auto biasLtFp32 = biasLt.template ReinterpretCast<float>();
-            Muls<float>(tmpLtFp32, tmpLtFp32, alpha, thisLen);
-            Silu<float>(biasLtFp32, tmpLtFp32, thisLen);
-            DoMaskOptional(inMaskLt, inMaskLtFp32, tmpLt, biasLtFp32, thisLen, needMask, scale);
-
-            auto outLt = queOut.AllocTensor<qType>();
-            Cast(outLt, biasLtFp32, RoundMode::CAST_RINT, thisLen);
-            queOut.EnQue(outLt);
+            CalcuScoreWithFloat32(inLt, biasLt, inMaskLt, inMaskLtFp32, tmpLt, tmpLtFp32, needMask, thisLen, scale);
         } else {
             queIn.DeQue();
 
-            auto outLt = queOut.AllocTensor<qType>();
+            auto outLt = queOut.AllocTensor<scoreType>();
             Muls<float>(inLt, inLt, alpha, thisLen);
             Silu<float>(outLt, inLt, thisLen);
             queIn.FreeTensor(inLt);
@@ -407,7 +426,7 @@ public:
     }
 
     __aicore__ inline void CalcuScoreWithFloat32(
-        LocalTensor<qType>& inLt,
+        LocalTensor<scoreType>& inLt,
         LocalTensor<qType>& biasLt,
         LocalTensor<qType>& inMaskLt,
         LocalTensor<float>& inMaskLtFp32,
@@ -419,10 +438,10 @@ public:
     {
         queIn.DeQue();
         auto newInLt = inLt.template ReinterpretCast<float>();
-        CastQtype2Float(newInLt, inLt, tmpLt, thisLen);
+        CastQtype2Float<scoreType>(newInLt, inLt, tmpLt, thisLen);
         DoBiasOptional(newInLt, biasLt, tmpLt, thisLen);
 
-        auto outLt = queOut.AllocTensor<qType>();
+        auto outLt = queOut.AllocTensor<scoreType>();
         auto newOutLt = outLt.template ReinterpretCast<float>();
         Muls<float>(newInLt, newInLt, alpha, thisLen);
         Silu<float>(newOutLt, newInLt, thisLen);
@@ -466,8 +485,8 @@ public:
         bool needMask = false;
         if (causalMask == 1) {
             DoCausalMask<float, CausalMaskT::MASK_TRIL>(inMaskLt, maskOffset, maskLen, this->blockHeight,
-                                                
-                maskLen / this->blockHeight, sclae);
+
+                                                        maskLen / this->blockHeight, sclae);
             needMask = true;
         }
 
@@ -508,7 +527,7 @@ public:
             int64_t thisMaskOffset = maskOffset + blockOffset * maxSeqLenK;
             inMaskLt = queMaskIn.AllocTensor<qType>();
             DataCopyMayPad(inMaskLt, attnMaskGt,
-                (uint16_t)(thisLen / blockHeight), n, thisMaskOffset);
+                           (uint16_t)(thisLen / blockHeight), n, thisMaskOffset);
             queMaskIn.EnQue(inMaskLt);
 
             needMask = true;
@@ -528,7 +547,7 @@ public:
             int64_t thisBiasOffset = biasOffset + blockOffset * maxSeqLenK;
             biasLt = biasIn.AllocTensor<qType>();
             DataCopyMayPad(biasLt, attnBiasGt,
-                (uint16_t)(thisLen / blockHeight), n, thisBiasOffset);
+                           (uint16_t)(thisLen / blockHeight), n, thisBiasOffset);
             biasIn.EnQue(biasLt);
         }
     }
@@ -552,6 +571,8 @@ public:
         LocalTensor<qType> biasLt;
         LocalTensor<qType> inMaskLt;
         LocalTensor<float> inMaskLtFp32;
+        LocalTensor<fp8_e4m3fn_t> tmpLtfp8;
+        LocalTensor<fp8_e4m3fn_t> newTmpLtfp8;
 
         if constexpr (!enableBias) {
             biasLt = biasIn.AllocTensor<qType>();
@@ -565,8 +586,7 @@ public:
             }
 
             int64_t thisOffset = offset + (total - remain);
-            auto inLt = queIn.AllocTensor<qType>();
-
+            auto inLt = queIn.AllocTensor<scoreType>();
             DataCopy(inLt, attnScoreGt[thisOffset], thisLen);
 
             queIn.EnQue(inLt);
@@ -579,14 +599,22 @@ public:
 
             if constexpr (enableBias) {
                 CalcuScoreWithFloat32(inLt, biasLt, inMaskLt, inMaskLtFp32, tmpLt, tmpLtFp32,
-                    needMask, thisLen, scale);
+                                      needMask, thisLen, scale);
             } else {
                 CalcuScoreWithFloat32NoRab(inLt, biasLt, inMaskLt, inMaskLtFp32, tmpLt, tmpLtFp32,
-                    needMask, thisLen, scale);
+                                           needMask, thisLen, scale);
             }
-
-            auto outLt = queOut.DeQue<qType>();
-            DataCopy(attnScoreGt[thisOffset], outLt, thisLen);
+            auto outLt = queOut.DeQue<scoreType>();
+            if constexpr (std::is_same<qType, fp8_e4m3fn_t>::value) {
+                tmpLtfp8 = vecOutFp8.AllocTensor<fp8_e4m3fn_t>();
+                Cast(tmpLtfp8, outLt, RoundMode::CAST_RINT, thisLen);
+                vecOutFp8.EnQue(tmpLtfp8);
+                newTmpLtfp8 = vecOutFp8.DeQue<fp8_e4m3fn_t>();
+                DataCopy(attnScoreFp8Gt[thisOffset], newTmpLtfp8, thisLen);
+                vecOutFp8.FreeTensor(newTmpLtfp8);
+            } else {
+                DataCopy(attnScoreGt[thisOffset], outLt, thisLen);
+            }
             queOut.FreeTensor(outLt);
 
             remain = remain - thisLen;
@@ -612,13 +640,13 @@ public:
             Nd2NzParams param = {
                 1, static_cast<uint16_t>(m), static_cast<uint16_t>(k), 0,
                 static_cast<uint16_t>(dim * headNum), static_cast<uint16_t>(alignOfM), 1, 0
-                };
+            };
             LocalTensor<qType> scmLocal = scm.AllocTensor<qType>();
             DataCopy(scmLocal, qGt[qOffset], param);
             scm.EnQue(scmLocal);
             scmQKTensor = scm.DeQue<qType>();
         }
-        
+
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outOffset = midResultIdx * blockHeight * blockHeight;
         if constexpr (std::is_same<qType, float>::value) {
@@ -645,7 +673,7 @@ public:
             Nd2NzParams param = {
                 1, static_cast<uint16_t>(m), static_cast<uint16_t>(k), 0,
                 static_cast<uint16_t>(dim * headNum), static_cast<uint16_t>(alignOfM), 1, 0
-                };
+            };
             LocalTensor<qType> scmLocal = scm.AllocTensor<qType>();
             DataCopy(scmLocal, qGt[qOffset], param);
             scm.EnQue(scmLocal);
@@ -706,18 +734,16 @@ public:
         int64_t outOffset = outMidIndex * blockHeight * MAX_BLOCK_DIM;
         int64_t sOffset = midResultIdx * blockHeight * blockHeight;
 
-        svMatmul.SetTensorA(attnScoreGt[sOffset]);
+        if constexpr (std::is_same<qType, fp8_e4m3fn_t>::value) {
+            svMatmul.SetTensorA(attnScoreFp8Gt[sOffset]);
+        } else {
+            svMatmul.SetTensorA(attnScoreGt[sOffset]);
+        }
         svMatmul.SetTensorB(vGt[vOffset]);
         svMatmul.SetTail(m, n, k);
         svMatmul.SetSelfDefineData(copyHeadNum); // 设置CopyQK的自定义headNum数据
 
-        if (isAtomicAdd == 0) {
-            // Override
-            svMatmul.template IterateAll<false>(svResultGt[outOffset], 0, false, true);
-        } else {
-            // Automic Add
-            svMatmul.template IterateAll<false>(svResultGt[outOffset], 1, false, true);
-        }
+        svMatmul.template IterateAll<false>(svResultGt[outOffset], static_cast<uint8_t>(isAtomicAdd), false, true);
     }
 
     __aicore__ inline void DoSvMatmulImpl(int64_t vOffset, uint32_t taskId, uint32_t transTaskId, int isAtomicAdd,
@@ -728,7 +754,11 @@ public:
         int64_t outOffset = outMidIndex * blockHeight * MAX_BLOCK_DIM;
         int64_t sOffset = midResultIdx * blockHeight * blockHeight;
 
-        svMatmul.SetTensorA(attnScoreGt[sOffset]);
+        if constexpr (std::is_same<qType, fp8_e4m3fn_t>::value) {
+            svMatmul.SetTensorA(attnScoreFp8Gt[sOffset]);
+        } else {
+            svMatmul.SetTensorA(attnScoreGt[sOffset]);
+        }
         svMatmul.SetTensorB(midvGt[vOffset]);
         svMatmul.SetTail(m, n, k);
         svMatmul.SetSelfDefineData(copyHeadNum); // 设置拷贝v矩阵的自定义headNum数据
@@ -761,6 +791,11 @@ public:
         dstCopyParams.srcStride = 0;
         dstCopyParams.dstStride = (xDim2 * vDim - vDim) * sizeof(qType) / DATA_ALIGN_BYTES;
 
+        DataCopyParams dstCopyParamsFp8;
+        dstCopyParamsFp8.blockLen = vDim * sizeof(half) / DATA_ALIGN_BYTES;
+        dstCopyParamsFp8.srcStride = 0;
+        dstCopyParamsFp8.dstStride = (xDim2 * vDim - vDim) * sizeof(half) / DATA_ALIGN_BYTES;
+
         int64_t copyLenEachLoopAlignHeadDim = transUbBlockElem / vDim * vDim;
 
         if constexpr (needAtomic == true) {
@@ -773,7 +808,6 @@ public:
                 thisLen = remain;
             }
             int64_t kThisOffset = inOffset + (total - remain) / vDim * MAX_BLOCK_DIM;
-
             srcCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
             LocalTensor<float> inLt = queIn.AllocTensor<float>();
             DataCopy(inLt, svResultGt[kThisOffset], srcCopyParams);
@@ -781,31 +815,54 @@ public:
             queIn.EnQue(inLt);
 
             LocalTensor<float> newInLt = queIn.DeQue<float>();
-            LocalTensor<qType> outLt = queOut.AllocTensor<qType>();
+            LocalTensor<qType> outLt;
+            LocalTensor<half> outLtHalf;
             if constexpr (std::is_same<qType, float>::value) {
+                outLt = queOut.AllocTensor<qType>();
                 DataCopy(outLt.template ReinterpretCast<float>(), newInLt, thisLen);
+                queOut.EnQue(outLt);
+            } else if constexpr (std::is_same<qType, fp8_e4m3fn_t>::value) {
+                outLtHalf = queOut.AllocTensor<half>();
+                Cast(outLtHalf, newInLt, RoundMode::CAST_RINT, thisLen);
+                queOut.EnQue(outLtHalf);
             } else {
+                outLt = queOut.AllocTensor<qType>();
                 Cast(outLt, newInLt, RoundMode::CAST_RINT, thisLen);
+                queOut.EnQue(outLt);
             }
-
-            queOut.EnQue(outLt);
             queIn.FreeTensor(newInLt);
 
-            LocalTensor<qType> newOutLt = queOut.DeQue<qType>();
-
             dstCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
+            dstCopyParamsFp8.blockCount = static_cast<uint16_t>(thisLen / vDim);
             int64_t thisLineOffset = (total - remain) / vDim;
             int64_t outOffset = outStartOffset + thisLineOffset * xDim2 * vDim;
-            if constexpr (needAtomic) {
-                AscendC::SetAtomicAdd<qType>();
-                AscendC::SetAtomicType<qType>();
-                DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
-                AscendC::SetAtomicNone();
+            if constexpr (std::is_same<qType, fp8_e4m3fn_t>::value) {
+                if constexpr (needAtomic) {
+                    LocalTensor<half> newOutLtHalf = queOut.DeQue<half>();
+                    AscendC::SetAtomicAdd<half>();
+                    AscendC::SetAtomicType<half>();
+                    DataCopy(attnOutputHalfGt[outOffset], newOutLtHalf, dstCopyParamsFp8);
+                    AscendC::SetAtomicNone();
+                    queOut.FreeTensor(newOutLtHalf);
+                } else {
+                    LocalTensor<half> newOutLtHalf = queOut.DeQue<half>();
+                    DataCopy(attnOutputHalfGt[outOffset], newOutLtHalf, dstCopyParamsFp8);
+                    queOut.FreeTensor(newOutLtHalf);
+                }
+            } else {
+                if constexpr (needAtomic) {
+                    LocalTensor<qType> newOutLt = queOut.DeQue<qType>();
+                    AscendC::SetAtomicAdd<qType>();
+                    AscendC::SetAtomicType<qType>();
+                    DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
+                    AscendC::SetAtomicNone();
+                    queOut.FreeTensor(newOutLt);
+                } else {
+                    LocalTensor<qType> newOutLt = queOut.DeQue<qType>();
+                    DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
+                    queOut.FreeTensor(newOutLt);
+                }
             }
-            else {
-                DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
-            }
-            queOut.FreeTensor(newOutLt);
 
             remain = remain - thisLen;
         }
@@ -873,17 +930,20 @@ public:
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInB;
     TQue<TPosition::VECIN, 1> vecIn;
     TSCM<TPosition::GM, 1> scm;
+    TQue<TPosition::VECOUT, USE_QUEUE_NUM> vecOutFp8;
 
     // Gt
     GlobalTensor<qType> qGt;
     GlobalTensor<qType> kGt;
     GlobalTensor<qType> vGt;
     GlobalTensor<qType> attnOutputGt;
-    GlobalTensor<qType> attnScoreGt;
+    GlobalTensor<scoreType> attnScoreGt;
     GlobalTensor<qType> attnBiasGt;
     GlobalTensor<qType> attnMaskGt;
     GlobalTensor<float> svResultGt;
     GlobalTensor<int32_t> syncGm;
+    GlobalTensor<qType> attnScoreFp8Gt;
+    GlobalTensor<half> attnOutputHalfGt;
 
     LocalTensor<qType> qkUbA;
     LocalTensor<qType> qkUbB;
@@ -895,25 +955,25 @@ public:
         std::is_same_v<qType, float>,
         matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
         matmul::MatmulType<TPosition::TSCM, CubeFormat::NZ, qType, false>
-    >;
+        >;
     using QK_MM_CB_T = std::conditional_t<
         std::is_same_v<qType, float>,
         matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType>, CopyQKB1<qType>>,
         matmul::MatmulCallBackFunc<nullptr, nullptr, CopyQKB1<qType>>
-    >;
+        >;
 #else
     using QK_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
     using QK_MM_CB_T = matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType>, CopyQKB1<qType>>;
 #endif
     using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
-    using QK_MM_C_T = matmul::MatmulType<qkMMCPos, CubeFormat::ND, qType, false>;
+    using QK_MM_C_T = matmul::MatmulType<qkMMCPos, CubeFormat::ND, scoreType, false>;
     using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
     static constexpr auto staticQkTilingCfg = GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(
         qkMMConfig, MATMUL_L1_SIZE);
     matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T> qkMatmul;
-    
+
     using SV_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false, LayoutMode::NONE, false,
-                                        TPosition::VECOUT>;
+                                         TPosition::VECOUT>;
     using SV_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
     using SV_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
     using SV_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
