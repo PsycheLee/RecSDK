@@ -86,7 +86,7 @@ public:
     __aicore__ inline TokenMixing(){};
 
     // 初始化函数，完成内存初始化相关操作
-    __aicore__ inline void Init(TokenMixingArgs* args, TPipe* pipe)
+    __aicore__ inline void Init(TokenMixingArgs* args, TPipe* pipe, LayerNormSeparateTiling tiling1)
     {
         this->args = args;
         this->pipe = pipe;
@@ -102,6 +102,8 @@ public:
         startRow_ = blockIdx * args->formerCoreRows;
         bshLength_ = args->perCoreComputeRows * args->xDim2WithPadding;
         bsLength_ = args->perCoreComputeRows;
+        para_ = {static_cast<uint32_t>(bsLength_), static_cast<uint32_t>(args->xDim2), static_cast<uint32_t>(args->xDim2WithPadding)};
+        tiling1_ = tiling1;
 
         xGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->x), bshLength_);
         xTGT.SetGlobalBuffer(reinterpret_cast<__gm__ T*>(args->x_t), bshLength_);
@@ -189,49 +191,58 @@ private:
         Duplicate(oneLocal, 1.0f, rowCount);
 
         Add(addTmpLocal, xLocal, xTLocal, bshLength_);
-        // shape
-        uint32_t meanShape[2] = {static_cast<uint32_t>(rowCount), 1};
-#ifdef SUPPORT_C310
-        uint32_t shape[2] = {static_cast<uint32_t>(rowCount), static_cast<uint32_t>(args->xDim2WithPadding)};
-#else
-        uint32_t shape[2] = {static_cast<uint32_t>(rowCount), static_cast<uint32_t>(args->xDim2)};
-#endif
-
-        // layerNorm拆分
-        // 计算Reduce
-        ReduceSum<float, Pattern::Reduce::AR, false>(meanLocal, addTmpLocal, shape, true);
-        PipeBarrier<PIPE_V>();
-        // 计算平均值mean
-        Muls(meanLocal, meanLocal, 1.0f / args->xDim2, rowCount);
-        // broadcast mean[rowCount] -> [rowCount, xDim2WithPadding]
-        uint32_t trueShape[2] = {static_cast<uint32_t>(rowCount), static_cast<uint32_t>(args->xDim2WithPadding)};
-        Broadcast<float, 2, 1>(tmpLocal, meanLocal, trueShape, meanShape);
-        if (args->xDim2 < args->xDim2WithPadding) {
-            for (uint64_t i = 0; i < rowCount; ++i) {
-                for (uint64_t j = args->xDim2; j < args->xDim2WithPadding; ++j) {
-                    tmpLocal.SetValue(i * args->xDim2WithPadding + j, 0.0f);
-                }
-            }
+        int64_t blockIdx = GetBlockIdx();
+        if (blockIdx == 0) {
+            printf("****************%f %f %f\n", addTmpLocal.GetValue(0), xLocal.GetValue(0), xTLocal.GetValue(0));
         }
-        // (x-mean) * (x-mean)
-        Sub(tmpLocal, addTmpLocal, tmpLocal, rowCount * args->xDim2WithPadding);
-        Mul(yLocal, tmpLocal, tmpLocal, rowCount * args->xDim2WithPadding);
-        // 计算var
-        ReduceSum<float, Pattern::Reduce::AR, false>(rstdLocal, yLocal, shape, true);
-        PipeBarrier<PIPE_V>();
-        Muls(rstdLocal, rstdLocal, 1.0f / args->xDim2, rowCount);
-        // 计算rstd=1/sqrt(var+epsilon)
-        Adds(rstdLocal, rstdLocal, args->epsilon, rowCount);
-        Sqrt(rstdLocal, rstdLocal, rowCount);
-        Div(rstdLocal, oneLocal, rstdLocal, rowCount);
-        Broadcast<float, 2, 1>(yLocal, rstdLocal, trueShape, meanShape);
-        // 计算layernorm=(rstd*(x-mean))*gamma+beta
-        Mul(yLocal, yLocal, tmpLocal, rowCount * args->xDim2WithPadding);
-        uint32_t gammaShape[2] = {1, static_cast<uint32_t>(args->xDim2WithPadding)};
-        Broadcast<float, 2, 0>(tmpLocal, gammaLocal, trueShape, gammaShape);
-        Mul(yLocal, yLocal, tmpLocal, rowCount * args->xDim2WithPadding);
-        Broadcast<float, 2, 0>(tmpLocal, betaLocal, trueShape, gammaShape);
-        Add(yLocal, yLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+        static constexpr AscendC::LayerNormConfig config{.isNoBeta = true, .isNoGamma = true, .isOnlyOutput = false};
+        LayerNorm<float, float, false, config>(yLocal, meanLocal, rstdLocal, addTmpLocal, gammaLocal, betaLocal, static_cast<T>(args->epsilon), para_, tiling1_);
+        if (blockIdx == 0) {
+            printf("****************%f\n",yLocal.GetValue(0));
+        }
+//         // shape
+//         uint32_t meanShape[2] = {static_cast<uint32_t>(rowCount), 1};
+// #ifdef SUPPORT_C310
+//         uint32_t shape[2] = {static_cast<uint32_t>(rowCount), static_cast<uint32_t>(args->xDim2WithPadding)};
+// #else
+//         uint32_t shape[2] = {static_cast<uint32_t>(rowCount), static_cast<uint32_t>(args->xDim2)};
+// #endif
+
+//         // layerNorm拆分
+//         // 计算Reduce
+//         ReduceSum<float, Pattern::Reduce::AR, false>(meanLocal, addTmpLocal, shape, true);
+//         PipeBarrier<PIPE_V>();
+//         // 计算平均值mean
+//         Muls(meanLocal, meanLocal, 1.0f / args->xDim2, rowCount);
+//         // broadcast mean[rowCount] -> [rowCount, xDim2WithPadding]
+//         uint32_t trueShape[2] = {static_cast<uint32_t>(rowCount), static_cast<uint32_t>(args->xDim2WithPadding)};
+//         Broadcast<float, 2, 1>(tmpLocal, meanLocal, trueShape, meanShape);
+//         if (args->xDim2 < args->xDim2WithPadding) {
+//             for (uint64_t i = 0; i < rowCount; ++i) {
+//                 for (uint64_t j = args->xDim2; j < args->xDim2WithPadding; ++j) {
+//                     tmpLocal.SetValue(i * args->xDim2WithPadding + j, 0.0f);
+//                 }
+//             }
+//         }
+//         // (x-mean) * (x-mean)
+//         Sub(tmpLocal, addTmpLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+//         Mul(yLocal, tmpLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+//         // 计算var
+//         ReduceSum<float, Pattern::Reduce::AR, false>(rstdLocal, yLocal, shape, true);
+//         PipeBarrier<PIPE_V>();
+//         Muls(rstdLocal, rstdLocal, 1.0f / args->xDim2, rowCount);
+//         // 计算rstd=1/sqrt(var+epsilon)
+//         Adds(rstdLocal, rstdLocal, args->epsilon, rowCount);
+//         Sqrt(rstdLocal, rstdLocal, rowCount);
+//         Div(rstdLocal, oneLocal, rstdLocal, rowCount);
+//         Broadcast<float, 2, 1>(yLocal, rstdLocal, trueShape, meanShape);
+//         // 计算layernorm=(rstd*(x-mean))*gamma+beta
+//         Mul(yLocal, yLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+//         uint32_t gammaShape[2] = {1, static_cast<uint32_t>(args->xDim2WithPadding)};
+//         Broadcast<float, 2, 0>(tmpLocal, gammaLocal, trueShape, gammaShape);
+//         Mul(yLocal, yLocal, tmpLocal, rowCount * args->xDim2WithPadding);
+//         Broadcast<float, 2, 0>(tmpLocal, betaLocal, trueShape, gammaShape);
+//         Add(yLocal, yLocal, tmpLocal, rowCount * args->xDim2WithPadding);
 
         outQueue.EnQue<T>(yLocal);
 
@@ -284,6 +295,8 @@ private:
     uint64_t loopCount_;
     uint64_t remainRows_;
     uint64_t startRow_;
+    LayerNormSeparateTiling tiling1_;
+    LayerNormPara para_;
 };
 }  // namespace TokenMixing_Kernel
 
@@ -312,7 +325,7 @@ extern "C" __global__ __aicore__ void token_mixing(GM_ADDR x, GM_ADDR x_t, GM_AD
     TPipe pipe;
     if (TILING_KEY_IS(0)) {
         TokenMixing_Kernel::TokenMixing<float> kernel;
-        kernel.Init(&args, &pipe);
+        kernel.Init(&args, &pipe, tiling_data.layernormTilingData);
         kernel.Process();
     }
 }

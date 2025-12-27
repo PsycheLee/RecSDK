@@ -124,6 +124,13 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tilingData.set_tailLoopCount(tailLoopCount);
     tilingData.set_tailRemainRows(tailRemainRows);
     context->SetBlockDim(coreNum);
+    std::vector<int64_t> shapeVec = {perCoreComputeRows, xShape[DIM2]};
+    ge::Shape srcShape(shapeVec);
+    uint32_t maxTmpSize = 0;
+    uint32_t minTmpSize = 0;
+    AscendC::GetLayerNormMaxMinTmpSize(srcShape, sizeof(float), false, maxTmpSize, minTmpSize);
+    const uint32_t stackBufferSize = minTmpSize;
+    AscendC::GetLayerNormNDTilingInfo(srcShape, stackBufferSize, sizeof(float), false, true, tilingData.layernormTilingData);
     // 保存分片数据
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
