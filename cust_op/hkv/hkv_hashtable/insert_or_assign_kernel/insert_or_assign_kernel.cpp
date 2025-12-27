@@ -38,7 +38,7 @@ extern "C" __global__ __aicore__ void insert_or_assign_kernel(
   DISPATCH_VALUE_SIZE(
       value_size, DISPATCH_EVICT_STRATEGY(
                       evict_strategy,
-                      (Simt::VF_CALL<insert_or_assign_kernel_with_digest_vf<
+                      (Simt::VF_CALL<insert_or_assign_kernel_with_cg_vf<
                            uint64_t, DTYPE, uint64_t, STRATEGY>>(
                           Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)},
                           buckets, buckets_size, capacity, bucket_max_size, dim,
