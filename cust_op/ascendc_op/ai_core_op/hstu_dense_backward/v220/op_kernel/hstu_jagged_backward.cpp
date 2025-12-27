@@ -20,6 +20,8 @@ See the License for the specific language governing permissions and
 
 #include "hstu_dense_backward_jagged_kernel.h"
 #include "hstu_dense_backward_kernel.h"
+#include "hstu_jagged_f16_r0_kernel.h"
+#include "static_switch.h"
 
 extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR q, GM_ADDR k, GM_ADDR v, GM_ADDR mask,
                                                           GM_ADDR attnBias, GM_ADDR seqOffset, GM_ADDR numContext,
@@ -27,8 +29,11 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
                                                           GM_ADDR vGrad, GM_ADDR attnBiasGrad, GM_ADDR workspace,
                                                           GM_ADDR tiling)
 {
+    GET_TILING_DATA(tilingData, tiling);
+    const HstuDenseBackwardTilingData* __restrict tilingDataPtr = &tilingData;
+
     HstuDenseBackward::Args args{grad,      q,     k,     v,     mask,         attnBias,  seqOffset, numContext,
-                                 numTarget, qGrad, kGrad, vGrad, attnBiasGrad, workspace, tiling};
+                                 numTarget, qGrad, kGrad, vGrad, attnBiasGrad, workspace, tiling, tilingDataPtr};
 
     if (TILING_KEY_IS(5)) {
         HstuDenseBackward::HstuDenseBackwardJaggedKernel<float, DTYPE_SEQ_OFFSET_Q> kernel;
@@ -48,5 +53,13 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
     } else if (TILING_KEY_IS(0)) {
         HstuDenseBackward::HstuDenseBackwardKernel<half> kernel;
         kernel.Compute(args);
+    } else if (TILING_KEY_IS(6)) {
+        HEAD_NUM_SWITCH(tilingDataPtr->headNum, HEAD_NUM, {
+            HEAD_DIM_SWITCH(tilingDataPtr->headDim, HEAD_DIM, {
+                HstuDenseBackward::HstuJaggedF16R0Kernel<DTYPE_Q, DTYPE_SEQ_OFFSET_Q, 256, 256, HEAD_NUM, HEAD_DIM> kernel;
+                kernel.Compute(args);
+            });
+        });
+
     }
 }

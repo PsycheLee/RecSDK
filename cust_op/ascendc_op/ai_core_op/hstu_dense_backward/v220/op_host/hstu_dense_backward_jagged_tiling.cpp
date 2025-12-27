@@ -106,6 +106,7 @@ ge::graphStatus InitJaggedTilingKey(gert::TilingContext *context, HstuDenseBackw
 {
     int64_t dataTypeLength = 0;
     ge::DataType gradType = context->GetInputTensor(INPUT_INDEX_T::GRAD_INDEX)->GetDataType();
+
     if (gradType == ge::DataType::DT_FLOAT) {
         dataTypeLength = DATA_TYPE_LENGTH_FLOAT;
         context->SetTilingKey(JAGGED_FLOAT_TILING_KEY);
@@ -123,7 +124,7 @@ ge::graphStatus InitJaggedTilingKey(gert::TilingContext *context, HstuDenseBackw
         return ge::GRAPH_FAILED;
     }
     tiling.set_dataTypeLength(dataTypeLength);
-
+    tiling.set_tilingKey(6);
     return ge::GRAPH_SUCCESS;
 }
 
