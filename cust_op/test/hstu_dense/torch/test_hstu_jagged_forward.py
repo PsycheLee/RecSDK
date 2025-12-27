@@ -53,9 +53,9 @@ def jagged_data_gen(qkv_shape_info: QKVShapeInfo, mask_info: MaskGenInfo, enable
     else:
         data_type = float_type
 
-    q = torch.rand(total_seqs, num_heads_q, head_dim_qk, dtype = data_type).uniform_(-1, 1)
-    k = torch.rand(total_seqs, num_heads_k, head_dim_qk, dtype = data_type).uniform_(-1, 1)
-    v = torch.rand(total_seqs, num_heads_k, head_dim_v, dtype = data_type).uniform_(-1, 1)
+    q = torch.rand(total_seqs, num_heads_q, head_dim_qk, dtype=data_type).uniform_(-1, 1)
+    k = torch.rand(total_seqs, num_heads_k, head_dim_qk, dtype=data_type).uniform_(-1, 1)
+    v = torch.rand(total_seqs, num_heads_k, head_dim_v, dtype=data_type).uniform_(-1, 1)
 
     rel_attn_bias = torch.rand(batch_size, num_heads_q, max_seq_len, max_seq_len).to(float_type) \
         if enable_bias else None
@@ -102,12 +102,6 @@ class TestHstuJaggedDemo:
         seq_offset = seq_offset.to("npu")
         num_context = num_context.to("npu")
         num_target = num_target.to("npu")
-        print(q.shape)
-        print("q=",q)
-        print(k.shape)
-        print("k=",k)
-        print(v.shape)
-        print("v=",v)
         # 函数重载：hstu_jagged -> hstu_jagged.equal
         output = torch.ops.mxrec.hstu_jagged(
             q_npu, k_npu, v_npu, mask_npu, bias_npu, mask_type, max_seq_len, silu_scale, seq_offset,
@@ -544,3 +538,41 @@ class TestHstuJaggedDemo:
                                 max_num_target=max_num_target,
                                 target_group_size=target_group_size)
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale, deterministic=True)
+
+    # fp8
+    @pytest.mark.parametrize("batch_size", [4, 128, 256])
+    @pytest.mark.parametrize("head_num_q", [8])
+    @pytest.mark.parametrize("head_num_k", [8, 4, 2, 1])
+    @pytest.mark.parametrize("max_seq_len", [15, 256])
+    @pytest.mark.parametrize("head_dim_qk", [64, 96, 128])
+    @pytest.mark.parametrize("head_dim_v", [16, 32, 48, 64, 80])
+    @pytest.mark.parametrize("enable_bias", [True, False])
+    @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
+    @pytest.mark.parametrize("float_data_type", [torch.float8_e4m3fn])
+    @pytest.mark.parametrize("int_data_type", [torch.int32])
+    @pytest.mark.parametrize("mask_type, target_group_size, max_num_context, max_num_target", [
+        (MaskType.NONE, 0, 0, 0),
+        (MaskType.CUSTOM, 0, 0, 0),
+        (MaskType.TRIL, 1, 0, 30),
+        (MaskType.TRIL, 3, 0, 30),
+        (MaskType.TRIL, 1, 6, 0),
+        (MaskType.TRIL, 3, 6, 0),
+        # (MaskType.TRIL, 1, 6, 30),
+        # (MaskType.TRIL, 3, 6, 30),
+    ])
+    def test_hstu_jagged_forward_fp8(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim_qk, head_dim_v,
+                                     enable_bias, mask_type, silu_scale, float_data_type, int_data_type, target_group_size,
+                                     max_num_context, max_num_target):
+        qkv_shape_info = QKVShapeInfo(float_type=float_data_type,
+                                      int_type=int_data_type,
+                                      batch_size=batch_size,
+                                      max_seq_len=max_seq_len,
+                                      num_heads_q=head_num_q,
+                                      num_heads_k=head_num_k,
+                                      head_dim_qk=head_dim_qk,
+                                      head_dim_v=head_dim_v)
+        mask_info = MaskGenInfo(mask_type=mask_type,
+                                max_num_context=max_num_context,
+                                max_num_target=max_num_target,
+                                target_group_size=target_group_size)
+        self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale)

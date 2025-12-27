@@ -170,7 +170,6 @@ public:
                                                                                         mmStaticConfigSVFp16;
     using scoreType = std::conditional_t<std::is_same<qType, fp8_e4m3fn_t>::value, float, qType>;
 
-
     __aicore__ inline HstuDenseForwardKernelPattenBsnd() {}
     __aicore__ inline void Init(const Args& args, const HstuDenseForwardTilingData* __restrict tilingDataPtr,
                                 TPipe* pipePtr)

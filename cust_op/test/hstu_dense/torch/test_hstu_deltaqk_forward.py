@@ -410,3 +410,35 @@ class TestHstuDeltaqkDemo:
                                 target_group_size=0)
         
         self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale)
+
+    # fp8
+    @pytest.mark.parametrize("batch_size", [4, 32, 128])
+    @pytest.mark.parametrize("head_num_q, head_num_k", [
+        (4, 2),
+        (4, 1),
+        (6, 3),
+        (8, 4),
+    ])
+    @pytest.mark.parametrize("max_seq_len", [15, 256])
+    @pytest.mark.parametrize("head_dim_qk", [64, 72, 96, 128])
+    @pytest.mark.parametrize("head_dim_v", [80, 64, 48, 32, 16])
+    @pytest.mark.parametrize("enable_bias", [True, False])
+    @pytest.mark.parametrize("mask_type", [MaskType.NONE, MaskType.CUSTOM, MaskType.TRIL])
+    @pytest.mark.parametrize("silu_scale", [0, 1 / 1024])
+    @pytest.mark.parametrize("data_type", [torch.float8_e4m3fn])
+    @pytest.mark.skipif(get_chip(), reason="This test case is Skipped for Ascend310P.")
+    def test_hstu_varlen_forward(self, batch_size, head_num_q, head_num_k, max_seq_len, head_dim_qk, head_dim_v,
+                                 enable_bias, mask_type, silu_scale, data_type):
+        qkv_shape_info = QKVShapeInfo(float_type=data_type,
+                                      int_type=torch.int32,
+                                      batch_size=batch_size,
+                                      max_seq_len=max_seq_len,
+                                      num_heads_q=head_num_q,
+                                      num_heads_k=head_num_k,
+                                      head_dim_qk=head_dim_qk,
+                                      head_dim_v=head_dim_v)
+        mask_info = MaskGenInfo(mask_type=mask_type,
+                                max_num_context=0,
+                                max_num_target=0,
+                                target_group_size=0)
+        self.execute(qkv_shape_info, mask_info, enable_bias, silu_scale)
