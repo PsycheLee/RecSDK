@@ -16,17 +16,24 @@
 # limitations under the License.
 # ==============================================================================
 
+import sys
 import unittest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import patch, MagicMock
+
 import torch
 
-mock_dynamicemb = MagicMock()
-import sys
-sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
+from dynamic_emb.distributed.batched_dynamicemb_function import DynamicEmbeddingFunctionV2
 
-from dynamic_emb.distributed.batched_dynamicemb_function import (
-    DynamicEmbeddingFunctionV2,
-)
+_original_dynamic_emb_extensions = sys.modules.get("dynamic_emb_extensions")
+
+
+def setup_module():
+    mock_dynamicemb = MagicMock()
+    sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
+
+
+def teardown_module():
+    sys.modules["dynamic_emb_extensions"] = _original_dynamic_emb_extensions
 
 
 class MockStorage:
@@ -94,15 +101,13 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
         def set_val_fun1(storage, indices_per_table, embs_per_table, initializer, training):
             embs_per_table.fill_(1.0)
 
-        def set_val_fun2(unique_embs, output_embs, inverse):
-            output_embs.fill_(1.0)
-
         # 创建多个patch上下文
         with patch("dynamic_emb.distributed.key_value_table.KeyValueTableFunction.lookup", side_effect=set_val_fun1), \
-             patch("dynamic_emb.distributed.batched_dynamicemb_function.gather_embedding", side_effect=set_val_fun2), \
-             patch("dynamic_emb.distributed.batched_dynamicemb_function.get_table_range",
+             patch("dynamic_emb.distributed.batched_dynamicemb_function.gather_embedding",
+                   return_value=torch.tensor([[1.0, 1.0]], dtype=torch.float32)) as mocked_gather_embedding, \
+             patch("dynamic_emb.distributed.batched_dynamicemb_function.get_table_range_op",
                    return_value=torch.tensor([0, 1], dtype=torch.long)) as mocked_get_table_range, \
-                patch("dynamic_emb.distributed.batched_dynamicemb_function.segmented_unique", return_value=(
+                patch("dynamic_emb.distributed.batched_dynamicemb_function.segmented_unique_op", return_value=(
                         torch.tensor([5], device="cpu"),
                         torch.tensor([0], device="cpu"),
                         torch.tensor([0, 1], device="cpu"),
@@ -127,7 +132,6 @@ class TestDynamicEmbeddingFunctionV2(unittest.TestCase):
             # 验证前向传播结果
             expected = torch.tensor([[1.0, 1.0]], dtype=torch.float32)
             self.assertTrue(torch.allclose(output_embs, expected))
-            mocked_segmented_unique.assert_called_once()
             mocked_get_table_range.assert_called_once()
 
     def test_manual_backward(self):

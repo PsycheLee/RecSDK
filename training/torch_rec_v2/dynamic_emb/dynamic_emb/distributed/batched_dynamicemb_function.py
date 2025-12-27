@@ -99,10 +99,10 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
             ]
             ctx.save_for_backward(*backward_tensors)
             ctx.input_dist_dedup = input_dist_dedup
-            if input_dist_dedup:
-                ctx.unique_indices = unique_indices
-                ctx.unique_embs = unique_embs
-                ctx.inverse = inverse
+
+            ctx.unique_indices = unique_indices
+            ctx.unique_embs = unique_embs
+            ctx.inverse = inverse
             ctx.indices_table_range = indices_table_range
             ctx.h_indices_table_range = indices_table_range.cpu()
             ctx.h_unique_indices_table_range = h_unique_indices_table_range
@@ -126,8 +126,9 @@ class DynamicEmbeddingFunctionV2(torch.autograd.Function):
         caching = caches[0] is not None
 
         unique_grads_indices, unique_grads = reduce_grads(
-            indices, grads, indices_table_range
-        )
+            indices, grads, ctx.indices_table_range, h_indices_table_range,
+            ctx.unique_indices, ctx.inverse, ctx.unique_indices_table_range,
+            h_unique_indices_table_range, False)
 
         optimizer.step()
         table_num = len(storages)

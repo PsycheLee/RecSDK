@@ -144,21 +144,38 @@ def test_different_safe_check_modes(safe_check_mode):
     assert table is not None
 
 
-@pytest.mark.parametrize("key_type,evict_strategy", [
-    (demb.DynamicEmbDataType.Int64, demb.EvictStrategy.kLru),
-    (demb.DynamicEmbDataType.Int64, demb.EvictStrategy.kLfu),
-    (demb.DynamicEmbDataType.Int64, demb.EvictStrategy.kCustomized),
-    (demb.DynamicEmbDataType.UInt64, demb.EvictStrategy.kLru),
-    (demb.DynamicEmbDataType.UInt64, demb.EvictStrategy.kLfu),
-    (demb.DynamicEmbDataType.UInt64, demb.EvictStrategy.kCustomized)
+@pytest.mark.parametrize("key_type, value_type, evict_strategy", [
+    (demb.DynamicEmbDataType.Int64, demb.DynamicEmbDataType.Float32, demb.EvictStrategy.kCustomized),
+    (demb.DynamicEmbDataType.Int64, demb.DynamicEmbDataType.Float32, demb.EvictStrategy.kLru),
+    (demb.DynamicEmbDataType.Int64, demb.DynamicEmbDataType.Float32, demb.EvictStrategy.kLfu),
+    
+    (demb.DynamicEmbDataType.Int64, demb.DynamicEmbDataType.Float16, demb.EvictStrategy.kCustomized),
+    (demb.DynamicEmbDataType.Int64, demb.DynamicEmbDataType.Float16, demb.EvictStrategy.kLru),
+    (demb.DynamicEmbDataType.Int64, demb.DynamicEmbDataType.Float16, demb.EvictStrategy.kLfu),
+
+    (demb.DynamicEmbDataType.Int64, demb.DynamicEmbDataType.BFloat16, demb.EvictStrategy.kCustomized),
+    (demb.DynamicEmbDataType.Int64, demb.DynamicEmbDataType.BFloat16, demb.EvictStrategy.kLru),
+    (demb.DynamicEmbDataType.Int64, demb.DynamicEmbDataType.BFloat16, demb.EvictStrategy.kLfu),
+
+    (demb.DynamicEmbDataType.UInt64, demb.DynamicEmbDataType.Float32, demb.EvictStrategy.kCustomized),
+    (demb.DynamicEmbDataType.UInt64, demb.DynamicEmbDataType.Float32, demb.EvictStrategy.kLru),
+    (demb.DynamicEmbDataType.UInt64, demb.DynamicEmbDataType.Float32, demb.EvictStrategy.kLfu),
+
+    (demb.DynamicEmbDataType.UInt64, demb.DynamicEmbDataType.Float16, demb.EvictStrategy.kCustomized),
+    (demb.DynamicEmbDataType.UInt64, demb.DynamicEmbDataType.Float16, demb.EvictStrategy.kLru),
+    (demb.DynamicEmbDataType.UInt64, demb.DynamicEmbDataType.Float16, demb.EvictStrategy.kLfu),
+
+    (demb.DynamicEmbDataType.UInt64, demb.DynamicEmbDataType.BFloat16, demb.EvictStrategy.kCustomized),
+    (demb.DynamicEmbDataType.UInt64, demb.DynamicEmbDataType.BFloat16, demb.EvictStrategy.kLru),
+    (demb.DynamicEmbDataType.UInt64, demb.DynamicEmbDataType.BFloat16, demb.EvictStrategy.kLfu)
 ])
 
 
-def test_all_template_combinations(key_type, evict_strategy):
+def test_all_template_combinations(key_type, value_type, evict_strategy):
     """测试所有在mock_hkv_variable.cpp中实例化的模板组合"""
     table = demb.DynamicEmbTable(
         key_type,
-        demb.DynamicEmbDataType.Float32,
+        value_type,
         evict_strategy,
         64,
         1024,
@@ -180,7 +197,7 @@ def test_all_template_combinations(key_type, evict_strategy):
     assert table.get_key_type() == key_type
     assert table.get_evict_strategy() == evict_strategy
     # 1. 覆盖 get_value_type
-    assert table.get_value_type() == demb.DynamicEmbDataType.Float32
+    assert table.get_value_type() == value_type
     # 2. 覆盖 get_max_capacity 
     assert table.get_max_capacity() == 2048 
     # 3. 覆盖 get_initializer_args

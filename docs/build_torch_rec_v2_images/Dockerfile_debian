@@ -117,7 +117,7 @@ RUN pip3 install -U pip && \
     pip3 install tensorboard==2.18.0 && \
     pip3 install ml-dtypes==0.5.4 && \
     pip3 install tornado==6.5.4 && \
-    pip3 install tensordict==0.10.0 \
+    pip3 install tensordict==0.10.0 &&\
     pip3 install black && \
     pip3 install cmake && \
     pip3 install hypothesis==6.70.1 && \

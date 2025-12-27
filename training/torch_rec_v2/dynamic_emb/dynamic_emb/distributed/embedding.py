@@ -17,10 +17,11 @@
 # limitations under the License.
 # ==============================================================================
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Any
 from itertools import accumulate
 
 import torch
+from torch.autograd.profiler import record_function
 from torchrec.distributed.embedding import (
     EmbeddingCollectionContext,
     EmbeddingCollectionSharder,
@@ -47,6 +48,7 @@ from torchrec.modules.embedding_modules import EmbeddingCollection
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
 from torchrec.distributed.sharding.sequence_sharding import SequenceShardingContext
 
+from rec_sdk_common.validator.safe_checker import class_safe_check
 from dynamic_emb.distributed.dynamicemb_config import DynamicEmbScoreStrategy
 from dynamic_emb.distributed.sharding.rw_sequence_sharding import RwSequenceDynamicEmbeddingSharding
 from dynamic_emb.distributed.planner.planners import DynamicEmbParameterSharding
@@ -64,6 +66,25 @@ class DynamicEmbeddingCollectionSharder(EmbeddingCollectionSharder):
 
     The usage is completely consistent with TorchREC's EmbeddingCollectionSharder.
     """
+
+    def __init__(
+        self,
+        fused_params: Optional[Dict[str, Any]] = None,
+        qcomm_codecs_registry: Optional[Dict[str, QuantizedCommCodecs]] = None,
+        use_index_dedup: bool = False,
+    ) -> None:
+        class_safe_check("fused_params", fused_params, (dict, type(None)))
+        if fused_params is not None:
+            for k, v in fused_params.items():
+                class_safe_check("key of fused_params", k, (str,))
+        class_safe_check("qcomm_codecs_registry", qcomm_codecs_registry, (dict, type(None)))
+        if qcomm_codecs_registry is not None:
+            for k, v in qcomm_codecs_registry.items():
+                class_safe_check("key of qcomm_codecs_registry", k, (str,))
+                class_safe_check("value of qcomm_codecs_registry", v, (QuantizedCommCodecs,))
+        class_safe_check("use_index_dedup", use_index_dedup, (bool,))
+
+        super().__init__(fused_params, qcomm_codecs_registry, use_index_dedup)
 
     def shard(
         self,
@@ -163,6 +184,8 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                     self._features_order_tensor,
                 )
             features_by_shards = features.split(self._feature_splits)
+            if self._use_index_dedup:
+                features_by_shards = self._dedup_indices(ctx, features_by_shards)
             awaitables = []
             for input_dist, features in zip(self._input_dists, features_by_shards):
                 awaitables.append(input_dist(features))
@@ -189,12 +212,10 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
         for sharding in self._sharding_type_to_sharding.values():
             if isinstance(sharding, RwSequenceDynamicEmbeddingSharding):
                 for config in sharding._grouped_embedding_configs:
-                    if (
-                            config.compute_kernel
-                            is EmbeddingComputeKernel.CUSTOMIZED_KERNEL
-                            and config.pooling is not None
-                    ):
+                    if config.compute_kernel is EmbeddingComputeKernel.CUSTOMIZED_KERNEL and config.pooling is not None:
                         config.fused_params["use_index_dedup"] = False
+                        if self._use_index_dedup:
+                            config.fused_params["use_index_dedup"] = True
             self._lookups.append(sharding.create_lookup())
 
     def _create_hash_size_info(
@@ -213,9 +234,7 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
             for table in sharding.embedding_tables():
                 nonfuse_table_feature_offsets.append(table.num_features())
 
-            nonfuse_table_feature_offsets_cumsum: List[int] = [0] + list(
-                accumulate(nonfuse_table_feature_offsets)
-            )
+            nonfuse_table_feature_offsets_cumsum: List[int] = [0] + list(accumulate(nonfuse_table_feature_offsets))
 
             # Register buffers for this shard
             self.register_buffer(
@@ -247,12 +266,8 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
             features_by_shards = []
             for i, input_feature in enumerate(input_feature_splits):
                 hash_size_offset = self.get_buffer(f"_hash_size_offset_tensor_{i}")
-                h_table_offset = self.get_buffer(
-                    f"_nonfuse_table_feature_offsets_host_{i}"
-                )
-                d_table_offset = self.get_buffer(
-                    f"_nonfuse_table_feature_offsets_device_{i}"
-                )
+                h_table_offset = self.get_buffer(f"_nonfuse_table_feature_offsets_host_{i}")
+                d_table_offset = self.get_buffer(f"_nonfuse_table_feature_offsets_device_{i}")
                 input_feature._values = input_feature._values.contiguous()
                 table_num = h_table_offset.shape[0] - 1
                 total_B = input_feature.offsets().shape[0] - 1
@@ -269,24 +284,13 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                     dtype_convert = True
                 else:
                     indices_input = indices
-                reverse_idx = torch.empty_like(
-                    indices, dtype=torch.int64, device=self._device
-                )
+                reverse_idx = torch.empty_like(indices, dtype=torch.int64, device=self._device)
                 unique_idx_list = [
                     torch.empty_like(indices, dtype=torch.int64, device=self._device)
-                    for i in range(table_num)
+                    for _ in range(table_num)
                 ]
-                h_unique_nums = torch.empty(table_num, dtype=torch.int64, device="cpu")
-                d_unique_nums = torch.empty(
-                    table_num, dtype=torch.int64, device=self._device
-                )
-
-                h_unique_offsets = torch.empty(
-                    table_num + 1, dtype=torch.int64, device="cpu"
-                )
-                d_unique_offsets = torch.zeros(
-                    table_num + 1, dtype=torch.int64, device=self._device
-                )
+                d_unique_nums = torch.empty(table_num, dtype=torch.int64, device=self._device)
+                d_unique_offsets = torch.zeros(table_num + 1, dtype=torch.int64, device=self._device)
 
                 new_offsets = torch.empty_like(offsets, device=self._device)
                 new_lengths = torch.empty_like(lengths, device=self._device)
@@ -303,23 +307,17 @@ class ShardedDynamicEmbeddingCollection(ShardedEmbeddingCollection):
                     new_offsets,
                     new_lengths,
                 )
-                unique_num = h_unique_offsets[-1].item()
-                unique_idx = torch.empty(
-                    unique_num, dtype=torch.int64, device=indices.device
-                )
+                unique_num = d_unique_offsets[-1].item()
+                unique_idx = torch.empty(unique_num, dtype=torch.int64, device=indices.device)
 
                 for i in range(table_num):
-                    start_pos = h_unique_offsets[i].item()
-                    end_pos = h_unique_offsets[i + 1].item()
+                    start_pos = d_unique_offsets[i].item()
+                    end_pos = d_unique_offsets[i + 1].item()
                     length = end_pos - start_pos
-                    unique_idx[start_pos:end_pos].copy_(
-                        unique_idx_list[i][:length], non_blocking=True
-                    )
+                    unique_idx[start_pos:end_pos].copy_(unique_idx_list[i][:length], non_blocking=True)
 
                 if dtype_convert:
-                    unique_idx_out = torch.empty(
-                        unique_num, dtype=indices.dtype, device=indices.device
-                    )
+                    unique_idx_out = torch.empty(unique_num, dtype=indices.dtype, device=indices.device)
                     unique_idx_out.copy_(unique_idx, non_blocking=True)
                 else:
                     unique_idx_out = unique_idx

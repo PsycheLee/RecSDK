@@ -28,7 +28,7 @@ using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void get_bucket_others_address_kernel(
     GM_ADDR buckets_gm, const int index, GM_ADDR address_gm,
-    size_t value_size) {
+    uint32_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   DISPATCH_VALUE_SIZE(

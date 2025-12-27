@@ -16,14 +16,12 @@
 # limitations under the License.
 # ==============================================================================
 
+import sys
 import unittest
 from unittest.mock import patch, Mock, MagicMock
-import torch
 from typing import List, Dict, Any
 
-mock_dynamicemb = MagicMock()
-import sys
-sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
+import torch
 
 from dynamic_emb.distributed.batched_dynamicemb_table import (
     BatchedDynamicEmbeddingTablesV2,
@@ -38,33 +36,60 @@ from dynamic_emb.distributed.dynamicemb_config import (
 )
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import EmbOptimType
 
+_original_dynamic_emb_extensions = sys.modules.get("dynamic_emb_extensions")
+
+
+def setup_module():
+    mock_dynamicemb = MagicMock()
+    sys.modules["dynamic_emb_extensions"] = mock_dynamicemb
+
+
+def teardown_module():
+    sys.modules["dynamic_emb_extensions"] = _original_dynamic_emb_extensions
+
 
 class TestBatchedDynamicEmbeddingTablesV2(unittest.TestCase):
     def setUp(self):
         self.mock_table = MagicMock()
-        with patch("dynamic_emb.distributed.batched_dynamicemb_table.device_timestamp") as mocked_device_timestamp, \
-        patch("dynamic_emb.distributed.key_value_table.create_dynamicemb_table", return_value=self.mock_table):
-            mocked_device_timestamp.return_value = (5)
-            dynamicemb_options_list: List[Dict[str, Any]] = []
-            dynamicemb_options_list.append(
-                DynamicEmbTableOptions(
-                    index_type=torch.int64,
-                    embedding_dtype=torch.float32,
-                    optimizer_type=EmbOptimType.ADAM,
-                    initializer_args=DynamicEmbInitializerArgs(
-                        mode=DynamicEmbInitializerMode.NORMAL,
-                        value=0.0,),
-                    dim=10
-                )
+        self.patched_device_timestamp = patch(
+            "dynamic_emb.distributed.batched_dynamicemb_table.device_timestamp"
+        )
+        self.patched_create_table = patch(
+            "dynamic_emb.distributed.key_value_table.create_dynamicemb_table",
+            return_value=self.mock_table
+        )
+        self.mocked_device_timestamp = self.patched_device_timestamp.start()
+        self.mocked_create_table = self.patched_create_table.start()
+        self.mocked_device_timestamp.return_value = (5)
+        dynamicemb_options_list: List[Dict[str, Any]] = []
+        dynamicemb_options_list.append(
+            DynamicEmbTableOptions(
+                index_type=torch.int64,
+                embedding_dtype=torch.float32,
+                optimizer_type=EmbOptimType.ADAM,
+                initializer_args=DynamicEmbInitializerArgs(
+                    mode=DynamicEmbInitializerMode.NORMAL,
+                    value=0.0,),
+                dim=10
             )
-            feature_table_map = [0]
-            self.emb_module = BatchedDynamicEmbeddingTablesV2(
-                table_options=dynamicemb_options_list,
-                pooling_mode=DynamicEmbPoolingMode.NONE,
-                feature_table_map=feature_table_map,
-                table_names=["table1"],
-                device=torch.device("cpu"),
-            )
+        )
+        feature_table_map = [0]
+        self.emb_module = BatchedDynamicEmbeddingTablesV2(
+            table_options=dynamicemb_options_list,
+            pooling_mode=DynamicEmbPoolingMode.NONE,
+            feature_table_map=feature_table_map,
+            table_names=["table1"],
+            device=torch.device("cpu"),
+        )
+
+    def tearDown(self):
+        self.patched_device_timestamp.stop()
+        self.patched_create_table.stop()
+
+        del self.mock_table
+        del self.emb_module
+        del self.mocked_device_timestamp
+        del self.mocked_create_table
 
     def test_create_cache_storage(self):
         self.emb_module._create_cache_storage()
