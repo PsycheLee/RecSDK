@@ -518,7 +518,7 @@ index 52909970..fad9df2d 100644
      )
  
 diff --git a/torchrec/distributed/planner/types.py b/torchrec/distributed/planner/types.py
-index 4bb0a4f4..dc06d268 100644
+index 4bb0a4f4..890f86c9 100644
 --- a/torchrec/distributed/planner/types.py
 +++ b/torchrec/distributed/planner/types.py
 @@ -38,8 +38,10 @@ from torchrec.distributed.types import (
@@ -532,7 +532,7 @@ index 4bb0a4f4..dc06d268 100644
  
  
  @dataclass(repr=True, eq=True)
-@@ -197,17 +199,13 @@ class Topology:
+@@ -197,17 +199,29 @@ class Topology:
          Representation of a network of devices in a cluster.
          """
          # validate input
@@ -541,9 +541,24 @@ index 4bb0a4f4..dc06d268 100644
 -            "cuda",
 -            "mtia",
 -        ], f"unsupported compute device {compute_device}"
--
++        check(isinstance(world_size, int), "world_size should be int")
 +        if world_size < 1 or world_size > MAX_WORLD_SIZE:
 +            raise ValueError(f"world_size must be in range [0, {MAX_WORLD_SIZE}], but got {world_size}")
++        check(isinstance(compute_device, str), "compute_device should be str")
++        check(hbm_cap is None or isinstance(hbm_cap, int), "hbm_cap should be int")
++        check(ddr_cap is None or isinstance(ddr_cap, int), "ddr_cap should be int")
++        check(local_world_size is None or isinstance(local_world_size, int), "local_world_size should be int")
++        check(isinstance(hbm_mem_bw, float), "hbm_mem_bw should be float")
++        check(isinstance(ddr_mem_bw, float), "ddr_mem_bw should be float")
++        check(isinstance(hbm_to_ddr_mem_bw, float), "ddr_mem_bw should be float")
++        check(isinstance(intra_host_bw, float), "intra_host_bw should be float")
++        check(isinstance(inter_host_bw, float), "inter_host_bw should be float")
++        check(isinstance(bwd_compute_multiplier, float), "bwd_compute_multiplier should be float")
++        check(custom_topology_data is None or isinstance(custom_topology_data, CustomTopologyData),
++              "custom_topology_data should be CustomTopologyData")
++        check(isinstance(weighted_feature_bwd_compute_multiplier, float), "weighted_feature_bwd_compute_multiplier should be float")
++        check(isinstance(uneven_sharding_perf_multiplier, float), "uneven_sharding_perf_multiplier should be float")
+ 
          self._compute_device = compute_device
          self._world_size = world_size
  
@@ -553,7 +568,7 @@ index 4bb0a4f4..dc06d268 100644
              hbm_per_device = [hbm_cap if hbm_cap else HBM_CAP] * world_size
          ddr_cap_per_rank = [ddr_cap if ddr_cap else DDR_CAP] * world_size
  
-@@ -616,6 +614,45 @@ class ParameterConstraints:
+@@ -616,6 +630,45 @@ class ParameterConstraints:
      device_group: Optional[str] = None
      key_value_params: Optional[KeyValueParams] = None
  
