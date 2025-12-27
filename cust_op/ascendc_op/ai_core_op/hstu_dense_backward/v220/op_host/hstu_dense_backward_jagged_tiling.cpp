@@ -124,7 +124,7 @@ ge::graphStatus InitJaggedTilingKey(gert::TilingContext *context, HstuDenseBackw
         return ge::GRAPH_FAILED;
     }
     tiling.set_dataTypeLength(dataTypeLength);
-    tiling.set_tilingKey(6);
+    context->SetTilingKey(6);
     return ge::GRAPH_SUCCESS;
 }
 
