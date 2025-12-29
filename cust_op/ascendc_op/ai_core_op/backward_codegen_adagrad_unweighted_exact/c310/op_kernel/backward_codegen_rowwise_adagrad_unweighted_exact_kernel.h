@@ -320,6 +320,7 @@ public:
                              thisLen, 
                              maxD);
 #else
+            KERNEL_LOG_INFO("Using SIMD gather copy");
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
