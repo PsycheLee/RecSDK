@@ -10,6 +10,7 @@ from torch.utils.data import DataLoader, TensorDataset
 import numpy as np
 from SIM import SIMModel, SIMLoss
 
+
 if torch.npu.is_available():
     import torch_npu
     torch_npu.npu.matmul.allow_hf32=True
@@ -21,11 +22,13 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--batch-size', type=int, default=32, help='batch size')
 args = parser.parse_args()
 
+
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s',
 )
 logger = logging.getLogger(__name__)
+
 
 def set_seed(seed=2025):
     random.seed(seed)
@@ -42,11 +45,13 @@ def set_seed(seed=2025):
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
 
+
 def save_tensor(pred, tensor_name = "pred_gpu.pt"):
     if isinstance(pred, torch.Tensor):
         tensor_to_save = pred.detach().cpu()
         logger.info(f"save tensor type: {type(tensor_to_save)}")
         torch.save(tensor_to_save, tensor_name)
+
 
 def load_tensor(path):
     try:
@@ -56,6 +61,7 @@ def load_tensor(path):
     except Exception as e:
         logger.info(f"{str(path)}：加载失败 -> {e}")
         return None
+
 
 def compare_accuracy_diff(npu_output, gpu_output, verbose=True):
     results = {}
@@ -80,6 +86,7 @@ def compare_accuracy_diff(npu_output, gpu_output, verbose=True):
         logger.info(f"均方根误差(RMSE): {results['rmse']:.6e}")
     return results
 
+
 def compare_result(
         tensor1,
         tensor2,
@@ -103,6 +110,7 @@ def compare_result(
         except AssertionError as e:
             logger.info("精度结果未对齐")
             logger.info(compare_accuracy_diff(tensor_1, tensor_2))
+
 
 def save_mode_tensor(model, test_loader, device):
     model.eval()
@@ -147,6 +155,7 @@ def save_mode_tensor(model, test_loader, device):
                 elif torch.cuda.is_available():
                     save_tensor(ctr_predictions, tensor_name = "pred_gpu_inductor.pt")
 
+
 def generate_training_data(num_samples=2000, seq_len=1000, item_embedding_dim=512, user_feature_dim=512, num_categories=100):
     """生成训练数据"""
     logger.info("生成训练数据...")
@@ -165,6 +174,7 @@ def generate_training_data(num_samples=2000, seq_len=1000, item_embedding_dim=51
         'user_features': user_features,
         'target_ctrs': target_ctrs
     }
+
 
 def train_model(model, train_loader, optimizer, criterion, device, epoch):
     """训练模型"""
@@ -207,7 +217,9 @@ def train_model(model, train_loader, optimizer, criterion, device, epoch):
                   f'({100. * batch_idx / len(train_loader):.0f}%)]\t损失: {loss.item():.6f}')
     
     avg_loss = total_loss / num_batches
+
     return avg_loss
+
 
 def evaluate_model(model, test_loader, criterion, device):
     """评估模型"""
@@ -419,6 +431,7 @@ def evaluate_model(model, test_loader, criterion, device):
     accuracy = correct_predictions / total_samples
     
     return avg_loss, accuracy
+
 
 def main():
     """主训练函数"""
