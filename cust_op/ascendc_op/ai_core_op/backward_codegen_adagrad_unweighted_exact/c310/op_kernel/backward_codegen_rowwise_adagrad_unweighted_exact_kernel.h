@@ -231,6 +231,9 @@ public:
 
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
+        if (validListLen < 1) {
+            return; 
+        }
         int MOMENTUM_PAD_NUM = 16;
         KERNEL_LOG_INFO("Enter UpdateEmbedRowwiseAda");
         KERNEL_DUMP_TENSOR(momentum1DevOutGT, 50, "momentum1DevOutGT");
@@ -241,6 +244,7 @@ public:
 
         // 参考ClearGrad函数的计算方式，初始化当前核的处理范围
         int64_t total = validListLen;  // 使用有效索引数量
+        uint64_t thisIndForTotalTable = indicesUniqGT.GetValue(offsetOfThisCore);
         int64_t tableIndex = 0;
         for (int64_t i = weightsOffsetsDim0; i >= 0; i--) {
             if (thisTableOffset >= hashSizeCumsumGT.GetValue(i)) {
@@ -278,7 +282,7 @@ public:
             int64_t thisLen = 0;
             while (thisLen < indicesNumOneBlock && remain > 0) {
                 // 从去重索引列表中获取索引
-                uint64_t thisIndForTotalTable = indicesUniqGT.GetValue(offsetOfThisCore + total - remain);
+                thisIndForTotalTable = indicesUniqGT.GetValue(offsetOfThisCore + total - remain);
                 remain = remain - 1;
 
                 while (thisIndForTotalTable >= tableHashEnd) {
