@@ -42,7 +42,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./hstu_dense_forward
-python3 $msopgen_path gen -i ../v220/hstu_dense_forward.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_forward -m 0 -op HstuDenseForward
+msopgen gen -i ../v220/hstu_dense_forward.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_forward -m 0 -op HstuDenseForward
 cp -rf ../v220/op_kernel hstu_dense_forward/
 cp -rf ../v220/op_host/*.h hstu_dense_forward/op_host/
 cp -rf ../v220/op_host/hstu_*.cpp hstu_dense_forward/op_host/

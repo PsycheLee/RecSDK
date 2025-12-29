@@ -43,7 +43,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./gather_for_rank1
-python3 $msopgen_path gen -i ../v220/gather_for_rank1.json -f tf -c ${ai_core} -lan cpp -out ./gather_for_rank1 -m 0 -op GatherForRank1
+msopgen gen -i ../v220/gather_for_rank1.json -f tf -c ${ai_core} -lan cpp -out ./gather_for_rank1 -m 0 -op GatherForRank1
 rm -rf gather_for_rank1/op_kernel/*.h
 rm -rf gather_for_rank1/op_kernel/*.cpp
 rm -rf gather_for_rank1/op_host/*.h
