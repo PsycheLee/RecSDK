@@ -393,7 +393,7 @@ public:
                 uint32_t old_flag = AtomicCas((__gm__ uint32_t*)workspace + thisIndForTotalTable, CLEAR, NEED_UPDATE);
                 if (old_flag == CLEAR) {
                     // 如果之前是CLEAR状态，说明这个索引是第一次被处理，记录到去重索引列表中
-                    indicesUniqGT.SetValue(validListLen, thisIndForTotalTable);
+                    indicesUniqGT.SetValue(offsetOfThisCore + validListLen, thisIndForTotalTable);
                     validListLen++;
                 }
                 

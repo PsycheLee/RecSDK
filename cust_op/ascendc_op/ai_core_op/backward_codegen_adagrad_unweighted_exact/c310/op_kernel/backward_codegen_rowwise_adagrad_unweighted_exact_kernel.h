@@ -266,7 +266,7 @@ public:
             int64_t thisLen = 0;
             while (thisLen < indicesNumOneBlock && remain > 0) {
                 // 从去重索引列表中获取索引
-                uint64_t thisIndForTotalTable = indicesUniqGT.GetValue(total - remain);
+                uint64_t thisIndForTotalTable = indicesUniqGT.GetValue(offsetOfThisCore + total - remain);
                 remain = remain - 1;
 
                 // 计算表索引和嵌入维度
