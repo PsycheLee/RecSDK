@@ -241,6 +241,13 @@ public:
 
         // 参考ClearGrad函数的计算方式，初始化当前核的处理范围
         int64_t total = validListLen;  // 使用有效索引数量
+        int64_t tableIndex = 0;
+        for (int64_t i = weightsOffsetsDim0; i >= 0; i--) {
+            if (thisTableOffset >= hashSizeCumsumGT.GetValue(i)) {
+                tableIndex = i;
+                break;
+            }
+        }
         int64_t remain = total;
         int numOfOut = 2;
         int indicesNumOneBlock = blockLen / numOfOut / maxD;
@@ -250,6 +257,11 @@ public:
         if (indicesNumOneBlock >= MAX_ARGS_PIPE_LEN) {
             indicesNumOneBlock = MAX_ARGS_PIPE_LEN;
         }
+
+        int64_t tableHashStart = hashSizeCumsumGT.GetValue(tableIndex);
+        int64_t tableHashEnd = hashSizeCumsumGT.GetValue(tableIndex + 1);
+        int64_t embedDim = *(dOffsetsPtr + tableIndex + 1) - *(dOffsetsPtr + tableIndex);
+        int64_t weightOffsetBase = *(weightsOffsetsPtr + tableIndex);
 
         TQue<TPosition::VECIN, 1> queGradSq;
         pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float)); // 只需 maxD 个 float
@@ -269,19 +281,14 @@ public:
                 uint64_t thisIndForTotalTable = indicesUniqGT.GetValue(offsetOfThisCore + total - remain);
                 remain = remain - 1;
 
-                // 计算表索引和嵌入维度
-                int64_t tableIndex = 0;
-                for (int64_t i = weightsOffsetsDim0; i >= 0; i--) {
-                    if (thisIndForTotalTable >= hashSizeCumsumGT.GetValue(i)) {
-                        tableIndex = i;
-                        break;
-                    }
+                while (thisIndForTotalTable >= tableHashEnd) {
+                    tableIndex = tableIndex + 1;
+                    tableHashStart = tableHashEnd;
+                    tableHashEnd = hashSizeCumsumGT.GetValue(tableIndex + 1);
+                    embedDim = *(dOffsetsPtr + tableIndex + 1) - *(dOffsetsPtr + tableIndex);
+                    weightOffsetBase = *(weightsOffsetsPtr + tableIndex);
                 }
                 
-                int64_t tableHashStart = hashSizeCumsumGT.GetValue(tableIndex);
-                int64_t tableHashEnd = hashSizeCumsumGT.GetValue(tableIndex + 1);
-                int64_t embedDim = *(dOffsetsPtr + tableIndex + 1) - *(dOffsetsPtr + tableIndex);
-                int64_t weightOffsetBase = *(weightsOffsetsPtr + tableIndex);
 
                 // 计算在当前表中的索引位置
                 int64_t thisIndForThisTable = thisIndForTotalTable - tableHashStart;
