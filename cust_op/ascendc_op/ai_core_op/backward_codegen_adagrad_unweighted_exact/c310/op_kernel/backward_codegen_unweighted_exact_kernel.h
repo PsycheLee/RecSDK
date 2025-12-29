@@ -519,7 +519,7 @@ public:
     GlobalTensor<float> momentum1DevOutGT;
     GlobalTensor<float> weightsDevOutGT;
     GlobalTensor<int64_t> hashSizeCumsumGT;
-    
+
     // 有效索引数量
     int64_t validListLen;
 };
