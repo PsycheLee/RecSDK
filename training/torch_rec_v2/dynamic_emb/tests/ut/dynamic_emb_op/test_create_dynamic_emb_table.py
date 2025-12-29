@@ -78,6 +78,7 @@ def dynamic_table(table_options: DynamicEmbTableOptions):
     demb.OptimizerType.Null,
     demb.OptimizerType.SGD,
     demb.OptimizerType.Adam,
+    demb.OptimizerType.AdamW,
     demb.OptimizerType.AdaGrad,
     demb.OptimizerType.RowWiseAdaGrad
 ])
