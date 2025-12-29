@@ -37,11 +37,13 @@ template <typename K = uint64_t, typename V = float, typename S = uint64_t,
           int Strategy = -1>
 __simt_vf__ __aicore__
 LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_vf(
-    GM_ADDR buckets_gm, uint64_t buckets_num, uint32_t bucket_capacity,
+    GM_ADDR buckets_gm, uint64_t capacity, uint32_t bucket_capacity,
     uint32_t dim, GM_ADDR keys_gm, GM_ADDR value_ptrs_gm, GM_ADDR scores_gm,
     GM_ADDR founds_gm, uint64_t n, bool update_score, uint64_t global_epoch,
-    const uint64_t total_thread_num, uint64_t system_cycle, uint32_t blockIdx) {
-  uint64_t kv_idx = blockIdx * blockDim.x + threadIdx.x;
+    const uint64_t total_thread_num, uint64_t system_cycle, uint32_t block_id,
+    uint32_t max_bucket_shift, uint64_t capacity_divisor_magic,
+    uint64_t capacity_divisor_shift) {
+  uint64_t kv_idx = block_id * blockDim.x + threadIdx.x;
 
   if (kv_idx >= n) {
     return;
@@ -69,19 +71,19 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_vf(
   __gm__ V* bucket_values_ptr = buckets->vectors;
   __gm__ S* bucket_scores_ptr = buckets->scores_;
 
-  uint32_t target_pos = INVALID_KEY_POS;
-  bool found = false;
   for (; kv_idx < n; kv_idx += total_thread_num) {
+    uint32_t target_pos = INVALID_KEY_POS;
+    bool found = false;
     K key = keys[kv_idx];
     if (!IS_RESERVED_KEY<K>(key)) {
       score = ScoreFunctor::desired_when_missed(scores, kv_idx, global_epoch,
                                                 system_cycle);
       // 计算哈希和桶位置
       const K hashed_key = Murmur3HashDevice(key);
-      uint64_t global_idx =
-          static_cast<uint64_t>(hashed_key % (buckets_num * bucket_capacity));
-      uint32_t key_pos = global_idx % bucket_capacity;
-      uint64_t bkt_idx = global_idx / bucket_capacity;
+      uint64_t global_idx = get_global_idx(hashed_key, capacity_divisor_magic,
+                                           capacity_divisor_shift, capacity);
+      uint32_t key_pos = global_idx & (bucket_capacity - 1);
+      uint64_t bkt_idx = global_idx >> max_bucket_shift;
 
       __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
       bucket_keys_ptr = bucket->keys_;
@@ -112,7 +114,6 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_vf(
             if (scores) {
               scores[kv_idx] = bucket_scores_ptr[target_pos];
             }
-            
             break;
           }
         }
