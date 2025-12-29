@@ -71,9 +71,8 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_vf(
   __gm__ V* bucket_values_ptr = buckets->vectors;
   __gm__ S* bucket_scores_ptr = buckets->scores_;
 
-  uint32_t target_pos = INVALID_KEY_POS;
-  bool found = false;
   for (; kv_idx < n; kv_idx += total_thread_num) {
+    bool found = false;
     K key = keys[kv_idx];
     if (!IS_RESERVED_KEY<K>(key)) {
       score = ScoreFunctor::desired_when_missed(scores, kv_idx, global_epoch,
@@ -91,7 +90,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_vf(
       bucket_scores_ptr = bucket->scores_;
 
       // 查找并更新逻辑（简化版）
-      target_pos = key_pos;
+      uint32_t target_pos = key_pos;
       uint32_t offset = 0;
       for (; offset < bucket_capacity; offset++) {
         uint32_t current_pos = (key_pos + offset) % bucket_capacity;
