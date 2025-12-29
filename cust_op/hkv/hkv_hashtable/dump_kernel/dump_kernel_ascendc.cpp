@@ -33,13 +33,18 @@ extern "C" __global__ __aicore__ void dump_kernel_simd(
 {
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
+    uint32_t total_blocks = 64;
+    //uint32_t total_threads = tilingData.thread_num * total_blocks;
+    uint32_t items_per_thread = 128;
+    uint32_t total_threads = (search_length + items_per_thread - 1) / items_per_thread;
+    uint32_t threads_per_block = (total_threads + total_blocks - 1) / total_blocks;
     /* 1. 取 tiling 数据 --------------------------------------------------- */
     DumpKernelAscendcTilingData tiling{};
     tiling.offset        = static_cast<uint32_t>(offset);
     tiling.search_length = static_cast<uint32_t>(n);
     tiling.dim     = 8;       
     tiling.value_size = static_cast<uint32_t>(value_size_);
-    tiling.thread_num = 1024;
+    tiling.thread_num = threads_per_block;
 
     /* 2. 实例化模板类并运行 ----------------------------------------------- */
     DumpKernelAscendc<uint64_t, float, uint64_t> op;

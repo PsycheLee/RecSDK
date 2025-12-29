@@ -92,14 +92,14 @@ class DumpKernelAscendc {
     pipe.InitBuffer(que_scores, 1, PROCESS_BLOCK_SIZE * sizeof(S));
 
     // 计算当前核的处理范围
-    uint32_t total_blocks = 64;
-    //uint32_t total_threads = tilingData.thread_num * total_blocks;
-    uint32_t items_per_thread = PROCESS_BLOCK_SIZE;
-    uint32_t total_threads = (search_length + items_per_thread - 1) / items_per_thread;
-    uint32_t threads_per_block = (total_threads + total_blocks - 1) / total_blocks;
+    // uint32_t total_blocks = 64;
+    // //uint32_t total_threads = tilingData.thread_num * total_blocks;
+    // uint32_t items_per_thread = PROCESS_BLOCK_SIZE;
+    // uint32_t total_threads = (search_length + items_per_thread - 1) / items_per_thread;
+    // uint32_t threads_per_block = (total_threads + total_blocks - 1) / total_blocks;
 
-    start_idx = GetBlockIdx() * threads_per_block * items_per_thread;
-    end_idx = start_idx + threads_per_block * items_per_thread;
+    start_idx = GetBlockIdx() * tilingData.thread_num * PROCESS_BLOCK_SIZE;
+    end_idx = start_idx + tilingData.thread_num * PROCESS_BLOCK_SIZE;
     if (end_idx > search_length) {
       end_idx = search_length;
     }
@@ -134,18 +134,23 @@ class DumpKernelAscendc {
                                       GM_ADDR bucket_values_ptr, GM_ADDR bucket_scores_ptr) {
     uint32_t block_size = block_end - block_start;
 
+    keys_in_gt.SetGlobalBuffer(reinterpret_cast<__gm__ K*>(bucket_keys_ptr),
+                                block_size);
+    vals_in_gt.SetGlobalBuffer(reinterpret_cast<__gm__ V*>(bucket_values_ptr),
+                                block_size * dim);
+    scores_in_gt.SetGlobalBuffer(reinterpret_cast<__gm__ S*>(bucket_scores_ptr),
+                                  block_size);
 
+    DataCopy(keys_out_gt[block_start], keys_in_gt, block_size);
 
-    DataCopy(keys_out_gt[block_start], keys, block_size);
+    DataCopy(vals_out_gt[block_start * dim], vals_in_gt, block_size * dim);
 
-    DataCopy(vals_out_gt[block_start * dim], vals, block_size * dim);
+    DataCopy(scores_out_gt[block_start], scores_in_gt, block_size);
 
-    DataCopy(scores_out_gt[block_start], scores, block_size);
-
-    que_tuples.FreeTensor(tuples);
-    que_keys.FreeTensor(keys);
-    que_vals.FreeTensor(vals);
-    que_scores.FreeTensor(scores);
+    // que_tuples.FreeTensor(tuples);
+    // que_keys.FreeTensor(keys);
+    // que_vals.FreeTensor(vals);
+    // que_scores.FreeTensor(scores);
   }
 
 
@@ -233,8 +238,13 @@ class DumpKernelAscendc {
   DumpKernelAscendcTilingData tilingData;
 
   // 全局内存张量
-  GlobalTensor<Table<K, V, S>> table_gt;
-  GlobalTensor<Bucket<K, V, S>> buckets_gt;
+//   GlobalTensor<Table<K, V, S>> table_gt;
+//   GlobalTensor<Bucket<K, V, S>> buckets_gt;
+  //我需要对每个key、val、score数组进行setglobalbuffer操作，
+  GlobalTensor<K> keys_in_gt;
+  GlobalTensor<V> vals_in_gt;
+  GlobalTensor<S> scores_in_gt;
+
   GlobalTensor<K> keys_out_gt;
   GlobalTensor<V> vals_out_gt;
   GlobalTensor<S> scores_out_gt;
