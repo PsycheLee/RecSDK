@@ -163,7 +163,7 @@ struct MmoeMatmulPassContext {
 void* printFloat(uint8_t* data, int32_t row, int32_t column)
 {
     if (data != nullptr) {
-        float* float_data = reinterpret_cast<float*>(data);
+        float* float_data = static_cast<float*>(static_cast<void*>(data));
         for (size_t i = 0; i < row; ++i) {
             for (size_t j = 0; j < column; j++) {
                 std::cout << float_data[i * column + j] << " ";
@@ -196,11 +196,11 @@ uint8_t* concat_matrics(const MmoeMatmulPassContext fusion_context, size_t k_dim
 
     uint8_t* result_bytes = new uint8_t[total_bytes];
 
-    T* result = reinterpret_cast<T*>(result_bytes);
+    T* result = static_cast<T*>(static_cast<void*>(result_bytes));
     size_t current_offset = 0;
     for (const auto& rel : fusion_context.matmul_node_context) {
         uint8_t* data = rel.tensor_ptr->GetData();
-        const T* src_data = reinterpret_cast<T*>(data);
+        const T* src_data = static_cast<T*>(static_cast<void*>(data));
 
         if (concat_dim == 0) {
             uint8_t* dest = result_bytes + current_offset;
