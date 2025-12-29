@@ -242,7 +242,11 @@ public:
         // 参考ClearGrad函数的计算方式，初始化当前核的处理范围
         int64_t total = validListLen;  // 使用有效索引数量
         int64_t remain = total;
-        int64_t indicesNumOneBlock = blockLen / 2 / maxD;  // 调整为合适的块大小
+        int numOfOut = 2;
+        int indicesNumOneBlock = blockLen / numOfOut / maxD;
+        int outIndex = 0 * maxD;
+        int outIndex1 = 1 * maxD;
+        UpdateArgs updateArgs[MAX_ARGS_PIPE_LEN];
         if (indicesNumOneBlock >= MAX_ARGS_PIPE_LEN) {
             indicesNumOneBlock = MAX_ARGS_PIPE_LEN;
         }
