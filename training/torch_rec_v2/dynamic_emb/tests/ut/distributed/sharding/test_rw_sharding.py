@@ -58,6 +58,7 @@ def create_test_kjt(
         lengths=lengths,
     )
 
+
 class TestBucketizeKjtBeforeAll2All(unittest.TestCase):
     def test_basic_bucketize(self):
         num_buckets = 2
@@ -65,20 +66,25 @@ class TestBucketizeKjtBeforeAll2All(unittest.TestCase):
         block_sizes = torch.tensor([5, 5], device=kjt.device())  # 每个特征的块大小
         dist_type_per_feature = {"feature_0": "continuous", "feature_1": "roundrobin"}
 
-        bucketized_lengths = torch.tensor([5,5,5,5], device="cpu")
-        bucketized_indices = torch.tensor([0,2,4,6,8,10,12,14,16,18,1,3,5,7,9,11,13,15,17,19], device="cpu")
+        bucketized_lengths = torch.tensor([5, 5, 5, 5], device="cpu")
+        bucketized_indices = torch.tensor(
+            [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19], device="cpu"
+        )
         bucketized_weights = None
         pos = None
-        unbucketize_permute = torch.tensor([0,2,4,6,8,10,12,14,16,18,1,3,5,7,9,11,13,15,17,19], device="cpu")
+        unbucketize_permute = torch.tensor(
+            [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19], device="cpu"
+        )
 
-        with patch("dynamic_emb.distributed.sharding.rw_sharding.block_bucketize_sparse_features")\
-                as mocked_block_bucketize_sparse_features:
+        with patch(
+            "dynamic_emb.distributed.sharding.rw_sharding.block_bucketize_sparse_features"
+        ) as mocked_block_bucketize_sparse_features:
             mocked_block_bucketize_sparse_features.return_value = (
                 bucketized_lengths,
                 bucketized_indices,
                 bucketized_weights,
                 pos,
-                unbucketize_permute
+                unbucketize_permute,
             )
 
             bucketized_kjt, permute = bucketize_kjt_before_all2all(
@@ -108,14 +114,15 @@ class TestBucketizeKjtBeforeAll2All(unittest.TestCase):
         pos = None
         unbucketize_permute = torch.tensor([], device="cpu")
 
-        with patch("dynamic_emb.distributed.sharding.rw_sharding.block_bucketize_sparse_features") \
-                as mocked_block_bucketize_sparse_features:
+        with patch(
+            "dynamic_emb.distributed.sharding.rw_sharding.block_bucketize_sparse_features"
+        ) as mocked_block_bucketize_sparse_features:
             mocked_block_bucketize_sparse_features.return_value = (
                 bucketized_lengths,
                 bucketized_indices,
                 bucketized_weights,
                 pos,
-                unbucketize_permute
+                unbucketize_permute,
             )
 
             bucketized, permute = bucketize_kjt_before_all2all(
@@ -126,26 +133,24 @@ class TestBucketizeKjtBeforeAll2All(unittest.TestCase):
             self.assertEqual(bucketized.values().numel(), 0)
             self.assertEqual(len(bucketized.lengths()), 0)
 
+
 def setup_distributed():
     if not dist.is_available():
         return False
     if dist.is_initialized():
         return True
     try:
-        dist.init_process_group(
-            backend='gloo',
-            init_method='tcp://127.0.0.1:23457',
-            world_size=1,
-            rank=0
-        )
+        dist.init_process_group(backend="gloo", init_method="tcp://127.0.0.1:23457", world_size=1, rank=0)
         return True
     except Exception as e:
         print(f"Failed to initialize process group: {e}")
         return False
 
+
 def cleanup_distributed():
     if dist.is_available() and dist.is_initialized():
         dist.destroy_process_group()
+
 
 class TestRwSparseFeaturesDist(unittest.TestCase):
     def setUp(self):
@@ -181,23 +186,28 @@ class TestRwSparseFeaturesDist(unittest.TestCase):
         kjt = create_test_kjt()
         dist_type = {"feature_0": "continuous", "feature_1": "roundrobin"}
 
-        bucketized_lengths = torch.tensor([5,5,5,5], device="cpu")
-        bucketized_indices = torch.tensor([0,2,4,6,8,10,12,14,16,18,1,3,5,7,9,11,13,15,17,19], device="cpu")
+        bucketized_lengths = torch.tensor([5, 5, 5, 5], device="cpu")
+        bucketized_indices = torch.tensor(
+            [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19], device="cpu"
+        )
         bucketized_weights = None
         pos = None
-        unbucketize_permute = torch.tensor([0,2,4,6,8,10,12,14,16,18,1,3,5,7,9,11,13,15,17,19], device="cpu")
+        unbucketize_permute = torch.tensor(
+            [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19], device="cpu"
+        )
 
         mock_kjt_all_to_all_instance = MagicMock()
         mock_final_kjt_result = MagicMock(spec=KeyedJaggedTensor)
-        mock_final_kjt_result.keys = ['feature_0', 'feature_1', 'feature_0', 'feature_1']
+        mock_final_kjt_result.keys = ["feature_0", "feature_1", "feature_0", "feature_1"]
         inner_future = Future()
         inner_future.set_result(mock_final_kjt_result)
         outer_future = Future()
         outer_future.set_result(inner_future)
         mock_kjt_all_to_all_instance.side_effect = [outer_future]
-        with patch('dynamic_emb.distributed.sharding.rw_sharding.KJTAllToAll') as MockKJTAllToAll:
-            with patch("dynamic_emb.distributed.sharding.rw_sharding.block_bucketize_sparse_features") \
-                    as mocked_block_bucketize_sparse_features:
+        with patch("dynamic_emb.distributed.sharding.rw_sharding.KJTAllToAll") as MockKJTAllToAll:
+            with patch(
+                "dynamic_emb.distributed.sharding.rw_sharding.block_bucketize_sparse_features"
+            ) as mocked_block_bucketize_sparse_features:
                 mocked_block_bucketize_sparse_features.return_value = (
                     bucketized_lengths,
                     bucketized_indices,
