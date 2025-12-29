@@ -78,7 +78,7 @@ void realloc_host(P* ptr, size_t old_size, size_t new_size,
  * 1. shift = ceil(log2(y))
  * 2. magic = ceil(2 ^ (64 + shift) / y)
  * 运行时计算部分（kernel内）：
- * 3. q = (x * magic) >> 32 由__umul64hi完成
+ * 3. q = (x * magic) >> 64 由__umul64hi完成
  * 4. t = ((x - q) >> 1) + q
  * 5. r = t >> (shift - 1)
  */
