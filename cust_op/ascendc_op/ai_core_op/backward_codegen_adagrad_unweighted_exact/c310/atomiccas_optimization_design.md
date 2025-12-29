@@ -1,3 +1,9 @@
+# 背景: A5查表算子反向性能不达标，包括新开发的rowwise_adagrad 功能未达标（平均1.6倍L20)，无其他优化手段。 
+# 现状代码，第二阶段计算grad和momentum是基于一个weights大小的workspace标记表，需要全表扫描，浪费性能。
+# 改进方案：基于atomicCas维护一个新的对indices全局去重的的表，第二阶段计算的过程中仅扫描 indices全局去重后的的表。
+# 影响范围：workspace 扩容 u8->uint32  + [indices] * sizeof(uint64)。 现状的所有查表反向算子。
+
+
 # 基于atomicCas的算子优化设计方案
 
 ## 1. atomicCas功能介绍
@@ -7,16 +13,27 @@
 - 若相等，则将其更新为 `value2`
 - 返回 `workspace` 的原始值
 
+T 支持 uint32_t/uint64_t  
+
 这个功能主要应用于：
 - 索引去重：确保相同索引仅被处理一次
 - 状态管理：安全更新多核共享状态
 - 无锁同步：避免传统锁机制带来的性能开销
 
+# 索引去重逻辑
+```
+old_flag = atomicCas(workspace[total_index], 0, NEED_UPDATE)
+if (old_flag == 0) {
+    // 未处理,
+} else {
+    // 已处理
+}
+```
 ## 2. 优化方案概述
 
 本方案将算子优化分为两个主要阶段：
 - 第一阶段：预处理阶段（ClearGrad/SetFlag/ComputeGrad）
-- 第二阶段：计算阶段（基于去重索引的计算）
+- 第二阶段：计算阶段momentum（基于去重索引的计算） U8 -> workspace + [indices]
 
 ## 3. 第一阶段：预处理阶段
 
