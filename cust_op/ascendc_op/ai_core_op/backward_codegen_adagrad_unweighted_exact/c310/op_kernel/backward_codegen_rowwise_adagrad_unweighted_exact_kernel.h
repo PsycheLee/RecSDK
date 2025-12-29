@@ -247,7 +247,7 @@ public:
         uint64_t thisIndForTotalTable = indicesUniqGT.GetValue(offsetOfThisCore);
         int64_t tableIndex = 0;
         for (int64_t i = weightsOffsetsDim0; i >= 0; i--) {
-            if (thisTableOffset >= hashSizeCumsumGT.GetValue(i)) {
+            if (thisIndForTotalTable >= hashSizeCumsumGT.GetValue(i)) {
                 tableIndex = i;
                 break;
             }
