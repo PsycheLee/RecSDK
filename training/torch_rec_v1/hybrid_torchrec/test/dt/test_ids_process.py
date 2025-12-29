@@ -117,7 +117,7 @@ def test_ids2indices_sequential_invalid_ids(input_size):
 
 @pytest.mark.parametrize("input_size", [10000])
 @pytest.mark.parametrize("pin_memory", [False])
-@pytest.mark.parametrize("num_mapper", [3])
+@pytest.mark.parametrize("num_mapper", [3, 5])
 def test_ids2indices_out(input_size, pin_memory, num_mapper):
     """Test ids2indices with sequential numbers"""
     logging.info("Testing sequential ids mapping")
