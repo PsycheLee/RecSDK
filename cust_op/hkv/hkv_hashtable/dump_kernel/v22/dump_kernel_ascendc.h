@@ -154,68 +154,68 @@ class DumpKernelAscendc {
   }
 
 
-  __aicore__ inline void ProcessBlock(uint32_t block_start,
-                                      uint32_t block_size) {
-    LocalTensor<KVM<K, V, S>> tuples = que_tuples.AllocTensor<KVM<K, V, S>>();
-    LocalTensor<K> keys = que_keys.AllocTensor<K>();
-    LocalTensor<V> vals = que_vals.AllocTensor<V>();
-    LocalTensor<S> scores = que_scores.AllocTensor<S>();
+//   __aicore__ inline void ProcessBlock(uint32_t block_start,
+//                                       uint32_t block_size) {
+//     LocalTensor<KVM<K, V, S>> tuples = que_tuples.AllocTensor<KVM<K, V, S>>();
+//     LocalTensor<K> keys = que_keys.AllocTensor<K>();
+//     LocalTensor<V> vals = que_vals.AllocTensor<V>();
+//     LocalTensor<S> scores = que_scores.AllocTensor<S>();
 
-    uint32_t valid_count = 0;
+//     uint32_t valid_count = 0;
 
-    // 收集有效的键值对
-    for (uint32_t i = 0; i < block_size; ++i) {
-      uint32_t global_idx = block_start + i + offset;
-      uint32_t bucket_idx = global_idx / bucket_max_size;
-      uint32_t key_idx = global_idx % bucket_max_size;
+//     // 收集有效的键值对
+//     for (uint32_t i = 0; i < block_size; ++i) {
+//       uint32_t global_idx = block_start + i + offset;
+//       uint32_t bucket_idx = global_idx / bucket_max_size;
+//       uint32_t key_idx = global_idx % bucket_max_size;
 
-      if (bucket_idx >= buckets_num) {
-        continue;
-      }
+//       if (bucket_idx >= buckets_num) {
+//         continue;
+//       }
 
-      // 加载键并检查是否为保留键
-      K key = buckets_gt[bucket_idx].keys_[key_idx];
-      if (!IS_RESERVED_KEY<K>(key)) {
-        // 收集有效数据
-        tuples[valid_count].key = key;
-        tuples[valid_count].value =
-            &buckets_gt[bucket_idx].vectors[key_idx * dim];
-        tuples[valid_count].score = buckets_gt[bucket_idx].scores_[key_idx];
-        valid_count++;
-      }
-    }
+//       // 加载键并检查是否为保留键
+//       K key = buckets_gt[bucket_idx].keys_[key_idx];
+//       if (!IS_RESERVED_KEY<K>(key)) {
+//         // 收集有效数据
+//         tuples[valid_count].key = key;
+//         tuples[valid_count].value =
+//             &buckets_gt[bucket_idx].vectors[key_idx * dim];
+//         tuples[valid_count].score = buckets_gt[bucket_idx].scores_[key_idx];
+//         valid_count++;
+//       }
+//     }
 
-    // 如果有有效数据，复制到输出缓冲区
-    if (valid_count > 0) {
-      // 原子操作获取全局位置
-      size_t global_offset = atomicAdd(dump_counter_gt[0], valid_count);
+//     // 如果有有效数据，复制到输出缓冲区
+//     if (valid_count > 0) {
+//       // 原子操作获取全局位置
+//       size_t global_offset = atomicAdd(dump_counter_gt[0], valid_count);
 
-      // 复制键
-      for (uint32_t i = 0; i < valid_count; ++i) {
-        keys[i] = tuples[i].key;
-      }
-      DataCopy(keys_out_gt[global_offset], keys, valid_count);
+//       // 复制键
+//       for (uint32_t i = 0; i < valid_count; ++i) {
+//         keys[i] = tuples[i].key;
+//       }
+//       DataCopy(keys_out_gt[global_offset], keys, valid_count);
 
-      // 复制值
-      for (uint32_t i = 0; i < valid_count; ++i) {
-        for (uint32_t j = 0; j < dim; ++j) {
-          vals[i * dim + j] = tuples[i].value[j];
-        }
-      }
-      DataCopy(vals_out_gt[global_offset * dim], vals, valid_count * dim);
+//       // 复制值
+//       for (uint32_t i = 0; i < valid_count; ++i) {
+//         for (uint32_t j = 0; j < dim; ++j) {
+//           vals[i * dim + j] = tuples[i].value[j];
+//         }
+//       }
+//       DataCopy(vals_out_gt[global_offset * dim], vals, valid_count * dim);
 
-      // 复制分数
-      for (uint32_t i = 0; i < valid_count; ++i) {
-        scores[i] = tuples[i].score;
-      }
-      DataCopy(scores_out_gt[global_offset], scores, valid_count);
-    }
+//       // 复制分数
+//       for (uint32_t i = 0; i < valid_count; ++i) {
+//         scores[i] = tuples[i].score;
+//       }
+//       DataCopy(scores_out_gt[global_offset], scores, valid_count);
+//     }
 
-    que_tuples.FreeTensor(tuples);
-    que_keys.FreeTensor(keys);
-    que_vals.FreeTensor(vals);
-    que_scores.FreeTensor(scores);
-  }
+//     que_tuples.FreeTensor(tuples);
+//     que_keys.FreeTensor(keys);
+//     que_vals.FreeTensor(vals);
+//     que_scores.FreeTensor(scores);
+//   }
 
   __aicore__ inline void Compute() { Process(); }
 
