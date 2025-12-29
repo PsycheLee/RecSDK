@@ -27,7 +27,7 @@
 using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void find_and_update_kernel_with_filter(
-    GM_ADDR buckets, uint64_t capacity, uint32_t bucket_capacity, uint32_t dim,
+    GM_ADDR buckets, uint64_t capacity, uint64_t buckets_num, uint32_t bucket_capacity, uint32_t dim,
     GM_ADDR keys, GM_ADDR value_ptrs, GM_ADDR scores, GM_ADDR founds,
     uint64_t n, bool update_score, uint64_t global_epoch,
     int32_t evict_strategy, uint32_t value_size, uint32_t max_bucket_shift,
@@ -44,7 +44,7 @@ extern "C" __global__ __aicore__ void find_and_update_kernel_with_filter(
           (Simt::VF_CALL<find_and_update_kernel_with_filter_vf<
                uint64_t, DTYPE, uint64_t, STRATEGY>>(
               Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, buckets, capacity,
-              bucket_capacity, dim, keys, value_ptrs, scores, founds, n,
+              buckets_num, bucket_capacity, dim, keys, value_ptrs, scores, founds, n,
               update_score, global_epoch, total_thread_num, system_cycle,
               GetBlockIdx(), max_bucket_shift, capacity_divisor_magic,
               capacity_divisor_shift))));
