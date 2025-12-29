@@ -41,11 +41,11 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
     uint32_t bucket_capacity, uint32_t dim, GM_ADDR keys_gm,
     GM_ADDR value_ptrs_gm, GM_ADDR scores_gm, GM_ADDR founds_gm, uint64_t n,
     bool update_score, uint64_t global_epoch, const uint64_t total_thread_num,
-    uint64_t system_cycle, uint32_t block_idx, uint32_t max_bucket_shift,
+    uint64_t system_cycle, uint32_t block_id, uint32_t max_bucket_shift,
     uint64_t capacity_divisor_magic, uint64_t capacity_divisor_shift) {
   using BUCKET = Bucket<K, V, S>;
   using ScoreFunctor = ScoreFunctor<K, V, S, Strategy>;
-  uint64_t kv_idx = block_idx * blockDim.x + threadIdx.x;
+  uint64_t kv_idx = block_id * blockDim.x + threadIdx.x;
   K key{static_cast<K>(EMPTY_KEY)};
   S score{static_cast<S>(EMPTY_SCORE)};
 
@@ -64,7 +64,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
 
   VecD_Comp target_digests{0};
   uint32_t key_pos = {0};
-  VecD_Comp empty_digests = empty_digests<K>();
+  VecD_Comp empty_digests_ = empty_digests<K>();
   for (; kv_idx < n; kv_idx += total_thread_num) {
     key = keys[kv_idx];
     occupy_result = OccupyResult::INITIAL;
@@ -127,7 +127,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
         }
       }
       if (!done) {
-        cmp_result = vcmpeq4(probe_digests, empty_digests);
+        cmp_result = vcmpeq4(probe_digests, empty_digests_);
         cmp_result &= 0x01010101;
         while (cmp_result != 0 && !done) {
           uint32_t index =
