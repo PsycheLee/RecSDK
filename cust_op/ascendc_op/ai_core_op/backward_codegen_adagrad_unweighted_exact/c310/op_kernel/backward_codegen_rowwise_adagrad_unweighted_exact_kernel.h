@@ -251,8 +251,6 @@ public:
             indicesNumOneBlock = MAX_ARGS_PIPE_LEN;
         }
 
-        UpdateArgs updateArgs[MAX_ARGS_PIPE_LEN];
-
         TQue<TPosition::VECIN, 1> queGradSq;
         pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float)); // 只需 maxD 个 float
         TQue<TPosition::VECIN, 1> queScalar;
