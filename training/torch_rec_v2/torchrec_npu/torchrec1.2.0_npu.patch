@@ -58,7 +58,7 @@ index 29258f6f..b67bdb54 100644
 +split_table_batched_embeddings_ops_training.ComputeDevice = ComputeDevice
 \ No newline at end of file
 diff --git a/torchrec/distributed/batched_embedding_kernel.py b/torchrec/distributed/batched_embedding_kernel.py
-index 119c304c..b287dab9 100644
+index 119c304c..3f008cd7 100644
 --- a/torchrec/distributed/batched_embedding_kernel.py
 +++ b/torchrec/distributed/batched_embedding_kernel.py
 @@ -9,6 +9,8 @@
@@ -550,7 +550,7 @@ index 52909970..fad9df2d 100644
      )
 
 diff --git a/torchrec/distributed/planner/types.py b/torchrec/distributed/planner/types.py
-index b2a72503..5aacca1b 100644
+index b2a72503..46e5ea7c 100644
 --- a/torchrec/distributed/planner/types.py
 +++ b/torchrec/distributed/planner/types.py
 @@ -38,8 +38,9 @@ from torchrec.distributed.types import (
@@ -772,7 +772,7 @@ index bd687760..67390a40 100644
      if optimizer_class not in lookup:
          raise ValueError(f"Cannot cast {optimizer_class} to an EmbOptimType")
 diff --git a/torchrec/modules/embedding_configs.py b/torchrec/modules/embedding_configs.py
-index b665257a..1b6922f6 100644
+index b665257a..83129524 100644
 --- a/torchrec/modules/embedding_configs.py
 +++ b/torchrec/modules/embedding_configs.py
 @@ -7,6 +7,7 @@
@@ -1009,7 +1009,7 @@ index 10ffcdb2..a2db69b3 100644
 +        AccumulateOptimizer.__init__(self, use_accumulate=use_accumulate, accumulate_step=accumulate_step)
 +        Adam.__init__(self, params, **kwargs)
 diff --git a/torchrec/sparse/jagged_tensor.py b/torchrec/sparse/jagged_tensor.py
-index 2bbe0914..44a79102 100644
+index 2bbe0914..1f076a11 100644
 --- a/torchrec/sparse/jagged_tensor.py
 +++ b/torchrec/sparse/jagged_tensor.py
 @@ -28,6 +28,7 @@ from torchrec.pt2.checks import (
@@ -1020,67 +1020,27 @@ index 2bbe0914..44a79102 100644
 
  try:
      torch.ops.load_library("//deeplearning/fbgemm/fbgemm_gpu:sparse_ops")
-@@ -50,6 +51,8 @@ except OSError:
-
- logger: logging.Logger = logging.getLogger()
-
-+MAX_VALUE = 2**31
-+MAX_LENGTH = 10000
-
- def _pin_and_move(tensor: torch.Tensor, device: torch.device) -> torch.Tensor:
-     """
-@@ -83,6 +86,10 @@ def _to_offsets(lengths: torch.Tensor) -> torch.Tensor:
- def _to_lengths(offsets: torch.Tensor) -> torch.Tensor:
-     return offsets[1:] - offsets[:-1]
-
-+def is_out_range(tensor, min_val, max_val):
-+    out_of_range = (tensor < min_val) | (tensor > max_val)
-+    return out_of_range.any().item()
-+
-
- @torch.jit.script_if_tracing
- def _batched_lengths_to_offsets(lengths: torch.Tensor) -> torch.Tensor:
-@@ -594,6 +601,16 @@ class JaggedTensor(Pipelineable, metaclass=JaggedTensorMeta):
+@@ -594,6 +595,10 @@ class JaggedTensor(Pipelineable, metaclass=JaggedTensorMeta):
          lengths: Optional[torch.Tensor] = None,
          offsets: Optional[torch.Tensor] = None,
      ) -> None:
 +        check(isinstance(values, torch.Tensor), "values should be torch.Tensor")
-+        check(isinstance(lengths, torch.Tensor), "lengths should be torch.Tensor")
-+
-+        check(values is not None and (values.is_floating_point() or not is_out_range(values, 0, 2**31)), "values should be int64 type in range [0, 2^31)")
-+        check(lengths is not None and not is_out_range(lengths, 0, MAX_LENGTH), f"value should be [0, {MAX_LENGTH}]")
-+        check(weights is None, "weights should be None")
-+        if offsets is not None:
-+            check(isinstance(offsets, torch.Tensor), "offsets should be torch.Tensor")
-+            check(offsets[0] == 0, "offsets[0] should be 0")
-+            check((offsets[1:] == lengths.cumsum(0)).all(), "offsets[1:] should be equal with lengths.cumsum()")
++        check(lengths is None or isinstance(lengths, torch.Tensor), "lengths should be torch.Tensor")
++        check(weights is None or isinstance(weights, torch.Tensor), "weights should be torch.Tensor")
++        check(offsets is None or isinstance(offsets, torch.Tensor), "offsets should be torch.Tensor")
 
          self._values: torch.Tensor = values
          self._weights: Optional[torch.Tensor] = weights
-@@ -604,6 +621,13 @@ class JaggedTensor(Pipelineable, metaclass=JaggedTensorMeta):
-             _assert_tensor_has_no_elements_or_has_integers(lengths, "lengths")
-         self._lengths: Optional[torch.Tensor] = lengths
-         self._offsets: Optional[torch.Tensor] = offsets
-+        self.param_check()
-+
-+    def param_check(self):
-+        if not self._values.is_floating_point() and is_out_range(self._values, 0, 2 ** 31):
-+            raise ValueError(f"Element in value Tensor must be in range[0, {MAX_VALUE}]")
-+        if is_out_range(self._lengths, 0, MAX_LENGTH):
-+            raise ValueError(f"Element in value Tensor must be in range[0, {MAX_LENGTH}]")
-
-     @staticmethod
-     def empty(
-@@ -2008,6 +2032,13 @@ class KeyedJaggedTensor(Pipelineable, metaclass=JaggedTensorMeta):
+@@ -2008,6 +2013,13 @@ class KeyedJaggedTensor(Pipelineable, metaclass=JaggedTensorMeta):
          Returns:
              KeyedJaggedTensor: constructed KeyedJaggedTensor.
          """
-+        check(jt_dict is not None and Dict, "jt_dict should be Dict")
++        check(isinstance(jt_dict, Dict), "jt_dict should be Dict")
 +        check(len(jt_dict) != 0, "jt_dict should not be empty")
 +        check(len(jt_dict) <= MAX_MODULE_LOOP_TIMES,
 +              "jt_dict should be less than or equal to %d" % MAX_MODULE_LOOP_TIMES)
-+        for k in jt_dict:
-+            check(isinstance(jt_dict[k], JaggedTensor), "value in jt_dict should be JaggedTensor")
++        for _, jt in jt_dict.items():
++            check(isinstance(jt, JaggedTensor), "value in jt_dict should be JaggedTensor")
 +
          kjt_keys = list(jt_dict.keys())
          kjt_vals_list: List[torch.Tensor] = []
