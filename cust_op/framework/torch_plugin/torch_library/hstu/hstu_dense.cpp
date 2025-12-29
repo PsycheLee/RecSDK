@@ -41,7 +41,7 @@ at::Tensor hstu_dense_forward_impl_npu(
     auto attnOutput = at::empty_like(denseQ);
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
-    const auto _acSeqOffset = at::Tensor();
+    const auto _acSeqOffset = at::empty(1, at::kInt);
     const auto _acSeqOffsetK = at::Tensor();
     const auto _acSeqOffsetT = at::Tensor();
     const auto _kvCacheNpu = at::Tensor();
@@ -56,6 +56,7 @@ at::Tensor hstu_dense_forward_impl_npu(
     const char *layout = "normal";
     const int64_t isDeltaQK = 0;
     double realAlpha = 1.0;
+    bool deterministic = false;
     EXEC_NPU_CMD(aclnnHstuDenseForward,
                  denseQ,
                  denseK,
@@ -79,6 +80,7 @@ at::Tensor hstu_dense_forward_impl_npu(
                  _acTargetGroupSize,
                  isDeltaQK,
                  realAlpha,
+                 deterministic,
                  attnOutput);
     return attnOutput;
 }
@@ -187,7 +189,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dense_backward_i
         attnBiasGradOutput = at::zeros({batchSize, headNum, biasGradSeqLen, biasGradSeqLen},
                                        at::device(denseGrad.device()).dtype(denseGrad.dtype()));
     }
-    auto _acSeqOffset = at::Tensor();
+    auto _acSeqOffset = at::empty(1, at::kInt);
     auto _denseNumContext = at::Tensor();
     auto _denseNumTarget = at::Tensor();
     auto _acTargetGroupSize = int();
