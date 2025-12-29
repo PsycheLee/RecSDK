@@ -64,12 +64,12 @@ public:
         buckets_num = tilingData.buckets_num;
         
         // 设置全局内存缓冲区
-        table_gt.SetGlobalBuffer((__gm__ Table<K, V, S>*)table_gm, 1);
-        buckets_gt.SetGlobalBuffer((__gm__ Bucket<K, V, S>*)buckets_gm, buckets_num);
-        keys_out_gt.SetGlobalBuffer((__gm__ K*)key_gm, search_length);
-        vals_out_gt.SetGlobalBuffer((__gm__ V*)val_gm, search_length * dim);
-        scores_out_gt.SetGlobalBuffer((__gm__ S*)score_gm, search_length);
-        dump_counter_gt.SetGlobalBuffer((__gm__ size_t*)dump_counter_gm, 1);
+        table_gt.SetGlobalBuffer(reinterpret_cast<__gm__ Table<K, V, S>*>table_gm, 1);
+        buckets_gt.SetGlobalBuffer(reinterpret_cast<__gm__ Bucket<K, V, S>*>buckets_gm, buckets_num);
+        keys_out_gt.SetGlobalBuffer(reinterpret_cast<__gm__ K*>(key_gm), search_length);
+        vals_out_gt.SetGlobalBuffer(reinterpret_cast<__gm__ V*>(val_gm), search_length * dim);
+        scores_out_gt.SetGlobalBuffer(reinterpret_cast<__gm__ S*>(score_gm), search_length);
+        dump_counter_gt.SetGlobalBuffer(reinterpret_cast<__gm__ size_t*>(dump_counter_gm), 1);
         
         // 初始化管道和队列
         pipe.InitBuffer(que_tuples, 1, PROCESS_BLOCK_SIZE * sizeof(KVM<K, V, S>));
