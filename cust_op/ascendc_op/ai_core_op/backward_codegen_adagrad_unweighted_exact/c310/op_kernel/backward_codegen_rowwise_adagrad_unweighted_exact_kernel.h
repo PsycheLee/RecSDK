@@ -19,7 +19,7 @@ constexpr int64_t IndexEmbedDim = 0;
 constexpr int64_t IndexThisOutOffset = 1;
 constexpr int64_t IndexThisMomentumOffset = 2;
 
-// 定义是否使用SIMT方式，默认不使用，可通过编译时定义来改变行为
+// 定义是否使用SIMT方式，默认为0，即不使用SIMT方式
 #ifndef USE_SIMT_GATHER
 #define USE_SIMT_GATHER 0  // 默认为0，即不使用SIMT方式
 #endif
@@ -239,54 +239,15 @@ public:
         __gm__ int64_t* weightsOffsetsPtr = (__gm__ int64_t*)weightsOffsets;
         __gm__ int64_t* offsetsPtr = (__gm__ int64_t*)offsets;
 
-        int64_t allLen = totalHashSize;
-        int64_t totalTableSizeSplit = allLen % GetBlockNum();
-        int64_t aCoreTableLen = allLen / GetBlockNum();
-
-        int64_t thisTableLen = 0;
-        int64_t thisTableOffset = 0;
-
-        if (GetBlockIdx() >= totalTableSizeSplit) {
-            thisTableLen = aCoreTableLen;
-            thisTableOffset =
-                totalTableSizeSplit * (aCoreTableLen + 1) + (GetBlockIdx() - totalTableSizeSplit) * aCoreTableLen;
-        } else {
-            thisTableLen = aCoreTableLen + 1;
-            thisTableOffset = GetBlockIdx() * (aCoreTableLen + 1);
-        }
-
-        KERNEL_LOG_INFO("thisTableLen=%ld, thisTableOffset=%ld", thisTableLen, thisTableOffset);
-
-        int64_t tableIndex = 0;
-        for (int64_t i = weightsOffsetsDim0; i >= 0; i--) {
-            if (thisTableOffset >= hashSizeCumsumGT.GetValue(i)) {
-                tableIndex = i;
-                break;
-            }
-        }
-
-        KERNEL_LOG_INFO("tableIndex=%ld", tableIndex);
-
-        int64_t total = thisTableLen;
+        // 参考ClearGrad函数的计算方式，初始化当前核的处理范围
+        int64_t total = validListLen;  // 使用有效索引数量
         int64_t remain = total;
-        int numOfOut = 2;
-        int indicesNumOneBlock = blockLen / numOfOut / maxD;
-        int outIndex = 0 * maxD;
-        int outIndex1 = 1 * maxD;
-        UpdateArgs updateArgs[MAX_ARGS_PIPE_LEN];
+        int64_t indicesNumOneBlock = blockLen / 2 / maxD;  // 调整为合适的块大小
         if (indicesNumOneBlock >= MAX_ARGS_PIPE_LEN) {
             indicesNumOneBlock = MAX_ARGS_PIPE_LEN;
         }
 
-        int64_t tableHashStart = hashSizeCumsumGT.GetValue(tableIndex);
-        int64_t tableHashEnd = hashSizeCumsumGT.GetValue(tableIndex + 1);
-        int64_t embedDim = *(dOffsetsPtr + tableIndex + 1) - *(dOffsetsPtr + tableIndex);
-        int64_t weightOffsetBase = *(weightsOffsetsPtr + tableIndex);
-
-
-        KERNEL_LOG_INFO("Start processing loop, total=%ld, indicesNumOneBlock=%d", total, indicesNumOneBlock);
-        // 新增：用于 reduction 的临时 buffer（标量）
-        
+        UpdateArgs updateArgs[MAX_ARGS_PIPE_LEN];
 
         TQue<TPosition::VECIN, 1> queGradSq;
         pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float)); // 只需 maxD 个 float
@@ -298,27 +259,31 @@ public:
         pipe.InitBuffer(queArg, 1, 3 * sizeof(int64_t) * MAX_ARGS_PIPE_LEN); // 只需 maxD 个 float
         KERNEL_LOG_INFO();
         LocalTensor<int64_t> argLt = queArg.AllocTensor<int64_t>();
-KERNEL_LOG_INFO();
+        KERNEL_LOG_INFO();
         while (remain > 0) {
             int64_t thisLen = 0;
             while (thisLen < indicesNumOneBlock && remain > 0) {
-                int64_t thisIndForTotalTable = thisTableOffset + total - remain;
+                // 从去重索引列表中获取索引
+                uint64_t thisIndForTotalTable = indicesUniqGT.GetValue(total - remain);
                 remain = remain - 1;
-                while (thisIndForTotalTable >= tableHashEnd) {
-                    tableIndex = tableIndex + 1;
-                    tableHashStart = tableHashEnd;
-                    tableHashEnd = hashSizeCumsumGT.GetValue(tableIndex + 1);
-                    embedDim = *(dOffsetsPtr + tableIndex + 1) - *(dOffsetsPtr + tableIndex);
-                    weightOffsetBase = *(weightsOffsetsPtr + tableIndex);
-                }
 
-                if (workspaceGT.GetValue(thisIndForTotalTable) != NEED_UPDATE) {
-                    continue;
+                // 计算表索引和嵌入维度
+                int64_t tableIndex = 0;
+                for (int64_t i = weightsOffsetsDim0; i >= 0; i--) {
+                    if (thisIndForTotalTable >= hashSizeCumsumGT.GetValue(i)) {
+                        tableIndex = i;
+                        break;
+                    }
                 }
+                
+                int64_t tableHashStart = hashSizeCumsumGT.GetValue(tableIndex);
+                int64_t tableHashEnd = hashSizeCumsumGT.GetValue(tableIndex + 1);
+                int64_t embedDim = *(dOffsetsPtr + tableIndex + 1) - *(dOffsetsPtr + tableIndex);
+                int64_t weightOffsetBase = *(weightsOffsetsPtr + tableIndex);
 
+                // 计算在当前表中的索引位置
                 int64_t thisIndForThisTable = thisIndForTotalTable - tableHashStart;
                 int64_t thisOutOffset = weightOffsetBase + thisIndForThisTable * embedDim;
-
 
                 updateArgs[thisLen].embedDim = embedDim;
                 updateArgs[thisLen].thisOutOffset = thisOutOffset;

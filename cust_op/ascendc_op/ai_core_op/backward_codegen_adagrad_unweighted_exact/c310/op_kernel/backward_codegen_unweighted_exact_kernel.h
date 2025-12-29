@@ -34,9 +34,11 @@ constexpr int DATA_TYPE_FLOAT32 = 0;
 constexpr int SUM_POOL = 0;
 constexpr int MEAN_POOL = 1;
 constexpr int NONE_POOL = 2;
-constexpr int8_t NEED_UPDATE = 33;
+constexpr uint32_t CLEAR = 0;        // 初始状态
+constexpr uint32_t NEED_UPDATE = 1;  // 需要更新状态
+constexpr uint32_t COMPUTE_GRAD = 2; // 计算梯度状态
 constexpr int MAX_ARGS_PIPE_LEN = 300;
-constexpr int FLAG_LEN = DATA_ALIGN_BYTES / sizeof(int8_t);
+constexpr int FLAG_LEN = DATA_ALIGN_BYTES / sizeof(uint32_t);
 
 struct Args {
     GM_ADDR gradOutput;
@@ -188,7 +190,9 @@ public:
         hashSizeCumsumGT.SetGlobalBuffer((__gm__ int64_t*)hashSizeCumsum, weightsOffsetsDim0 + 1);
 
         totalHashSize = hashSizeCumsumGT.GetValue(weightsOffsetsDim0);
-        workspaceGT.SetGlobalBuffer((__gm__ int8_t*)workspace, totalHashSize);
+        // 修改：workspace现在包含两个部分：标记区域(uint32_t)和去重索引列表(uint64_t)
+        workspaceGT.SetGlobalBuffer((__gm__ uint32_t*)workspace, totalHashSize);
+        indicesUniqGT.SetGlobalBuffer((__gm__ uint64_t*)((__gm__ uint32_t*)workspace + totalHashSize), indicesDim0);
     }
 
     __aicore__ inline void InitOffset()
@@ -209,8 +213,6 @@ public:
         // Init pipe
         pipe.InitBuffer(queIn, 2, blockLen * sizeof(float));
         pipe.InitBuffer(queOut, 2, blockLen * sizeof(float));
-
-        pipe.InitBuffer(queFlagOut, 2, DATA_ALIGN_BYTES);
     }
 
     __aicore__ inline void Init(Args args)
@@ -224,22 +226,6 @@ public:
         InitOffset();
         InitTensor();
         InitPipe();
-    }
-
-    __aicore__ inline void SetTheFlag(const GlobalTensor<int8_t>& IndexGt, int8_t flagValue)
-    {
-        LocalTensor<int8_t> flagOutLt = queFlagOut.AllocTensor<int8_t>();
-        LocalTensor<int32_t> clearLt = flagOutLt.ReinterpretCast<int32_t>();
-        Duplicate<int32_t>(clearLt, (int32_t)0, FLAG_LEN / sizeof(int32_t));
-        flagOutLt.SetValue(0, flagValue);
-
-        queFlagOut.EnQue(flagOutLt);
-        LocalTensor<int8_t> newFlagOutLt = queFlagOut.DeQue<int8_t>();
-
-        SetAtomicMax<int8_t>();
-        DataCopy(IndexGt, newFlagOutLt, FLAG_LEN);
-        SetAtomicNone();
-        queFlagOut.FreeTensor(newFlagOutLt);
     }
 
     template <typename T>
@@ -372,14 +358,8 @@ public:
         int64_t cachedHashStart = 0;
         int64_t cachedInputEmbedOffset = 0;
 
-
-        LocalTensor<int8_t> flagOutLt = queFlagOut.AllocTensor<int8_t>();
-        LocalTensor<int32_t> clearLt = flagOutLt.ReinterpretCast<int32_t>();
-        Duplicate<int32_t>(clearLt, (int32_t)0, FLAG_LEN / sizeof(int32_t));
-        flagOutLt.SetValue(0, NEED_UPDATE);
-
-        queFlagOut.EnQue(flagOutLt);
-        LocalTensor<int8_t> newFlagOutLt = queFlagOut.DeQue<int8_t>();
+        // 初始化有效索引计数器
+        validListLen = 0;
 
         while (remain > 0) {
             int64_t thisLen = 0;
@@ -408,10 +388,15 @@ public:
                     thisIndForThisTable = GetOffset(indices, indicesInd);
                 }
                 int64_t thisIndForTotalTable = cachedHashStart + thisIndForThisTable;
-                // SetTheFlag(workspaceGT[thisIndForTotalTable], NEED_UPDATE);
-                SetAtomicMax<int8_t>();
-                DataCopy(workspaceGT[thisIndForTotalTable], newFlagOutLt, FLAG_LEN);
-                SetAtomicNone();
+                
+                // 使用atomicCas实现索引去重
+                uint32_t old_flag = atomicCas(workspaceGT[thisIndForTotalTable], CLEAR, NEED_UPDATE);
+                if (old_flag == CLEAR) {
+                    // 如果之前是CLEAR状态，说明这个索引是第一次被处理，记录到去重索引列表中
+                    indicesUniqGT.SetValue(validListLen, thisIndForTotalTable);
+                    validListLen++;
+                }
+                
                 // Out offset
                 int64_t thisOutOffset = thisWeightOffset + thisIndForThisTable * embedDim;
 
@@ -465,7 +450,6 @@ public:
             SetAtomicNone();
             queOut.FreeTensor(newOutLt);
         }
-        queFlagOut.FreeTensor(newFlagOutLt);
     }
 
     // GM_ADDR
@@ -525,17 +509,20 @@ public:
     TQue<TPosition::VECIN, 1> queIn;
     TQue<TPosition::VECOUT, 1> queOut;
 
-    TQue<TPosition::VECOUT, 1> queFlagOut;
-
     // ThisCoreAddr
     GlobalTensor<float> devWeightsGT;
     GlobalTensor<float> outGT;
     GlobalTensor<float> gradOutputGT;
     GlobalTensor<float> momentum1DevGT;
-    GlobalTensor<int8_t> workspaceGT;
+    GlobalTensor<uint32_t> workspaceGT;  // 改为uint32_t类型
+    GlobalTensor<uint64_t> indicesUniqGT;  // 添加去重索引列表
     GlobalTensor<float> momentum1DevOutGT;
     GlobalTensor<float> weightsDevOutGT;
     GlobalTensor<int64_t> hashSizeCumsumGT;
+    
+    // 有效索引数量
+    int64_t validListLen;
 };
 }  // namespace BackwardCodegenUnweightedExact
 #endif
+```
