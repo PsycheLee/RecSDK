@@ -292,6 +292,7 @@ public:
                 updateArgs[thisLen].thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM; // 设置动量偏移量
                 KERNEL_LOG_INFO("argLt input tensor");
             #if USE_SIMT_GATHER
+                KERNEL_LOG_INFO("Allocated input tensor USE_SIMT_GATHER");
                 argLt.SetValue(thisLen + IndexEmbedDim * MAX_ARGS_PIPE_LEN, embedDim);
                 argLt.SetValue(thisLen + IndexThisOutOffset * MAX_ARGS_PIPE_LEN, thisOutOffset);
                 argLt.SetValue(thisLen + IndexThisMomentumOffset * MAX_ARGS_PIPE_LEN, thisIndForTotalTable * MOMENTUM_PAD_NUM);
@@ -309,6 +310,7 @@ public:
             KERNEL_LOG_INFO("Allocated input tensor thisLen %d maxD %d", thisLen, maxD);
             
 #if USE_SIMT_GATHER
+            KERNEL_LOG_INFO("Using SIMT gather copy");
             // 使用SIMT方式的数据拷贝
             AscendC::Simt::VF_CALL<simt_gather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen ), 1, 1},
                              (__gm__ float *)outGT.GetPhyAddr(),
