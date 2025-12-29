@@ -53,15 +53,15 @@ class DumpKernelAscendc {
 
   __aicore__ inline void Init(GM_ADDR table_gm, GM_ADDR buckets_gm,
                               GM_ADDR key_gm, GM_ADDR val_gm, GM_ADDR score_gm,
-                              GM_ADDR tiling_gm, GM_ADDR dump_counter_gm) {
-    tilingData = *(__gm__ DumpKernelAscendcTilingData*)tiling_gm;
+                              DumpKernelAscendcTilingData* tiling_gm, GM_ADDR dump_counter_gm) {
+    this->tilingData = tiling_gm;
 
     // 保存参数
-    offset = tilingData.offset;
-    search_length = tilingData.search_length;
-    bucket_max_size = tilingData.bucket_max_size;
-    dim = tilingData.dim;
-    buckets_num = tilingData.buckets_num;
+    offset = tilingData->offset;
+    search_length = tilingData->search_length;
+    bucket_max_size = tilingData->bucket_max_size;
+    dim = tilingData->dim;
+    buckets_num = tilingData->buckets_num;
 
     // __gm__ Bucket<K, V, S>* __restrict__ buckets =
     //     reinterpret_cast<__gm__ Bucket<K, V, S>*>(buckets_gm);
@@ -117,9 +117,9 @@ class DumpKernelAscendc {
       __gm__ Bucket<K, V, S>* __restrict__ buckets =
       reinterpret_cast<__gm__ Bucket<K, V, S>*>(buckets_gm_);
       __gm__ Bucket<K, V, S>* bucket = buckets + (block_start) / bucket_max_size;
-      GM_ADDR bucket_keys_ptr = bucket->keys_;
-      GM_ADDR bucket_values_ptr = bucket->vectors;
-      GM_ADDR bucket_scores_ptr = bucket->scores_;
+      GM_ADDR bucket_keys_ptr = (GM_ADDR)bucket->keys_;
+      GM_ADDR bucket_values_ptr = (GM_ADDR)bucket->vectors;
+      GM_ADDR bucket_scores_ptr = (GM_ADDR)bucket->scores_;
 
       uint32_t block_size = block_end - block_start;
 
@@ -235,7 +235,7 @@ class DumpKernelAscendc {
   GM_ADDR table_gm_;
   GM_ADDR buckets_gm_;
 
-  DumpKernelAscendcTilingData tilingData;
+  DumpKernelAscendcTilingData *tilingData;
 
   // 全局内存张量
 //   GlobalTensor<Table<K, V, S>> table_gt;
