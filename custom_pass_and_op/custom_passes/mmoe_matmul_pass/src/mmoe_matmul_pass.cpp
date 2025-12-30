@@ -4,7 +4,6 @@
 
 #include "all_ops.h"
 #include "ge_ir_build.h"
-#include "mmoe_matmul_pass.h"
 #include "register/register_custom_pass.h"
 
 using namespace ge;
