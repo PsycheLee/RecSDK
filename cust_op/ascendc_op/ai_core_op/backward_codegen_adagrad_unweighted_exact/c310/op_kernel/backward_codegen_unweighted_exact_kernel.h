@@ -120,7 +120,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
     __gm__ int64_t* hashSizeCumsumGT, // shape: [num_tables], 全表偏移前缀和
     __gm__ uint32_t* workspace,             // 去重标志位数组，初始化为 CLEAR
     __gm__ uint64_t* indicesUniq,           // 输出：全局去重后的 indices
-    __ubuf__ uint64_t* validListLenPtr,      // 全局计数器（需 host 初始化为 0）
+    __ubuf__ uint32_t* validListLenPtr,      // 全局计数器（需 host 初始化为 0）
     int64_t offsetOfThisCore,               // 当前 core 负责的 global indices 起始位置
     int64_t lenOfThisCore,                  // 当前 core 需处理的 indices 数量
     bool enableHash,
@@ -193,7 +193,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
 
         if (old_flag == CLEAR) {
             // 首次命中：原子分配输出位置
-            uint64_t uniqPos = AscendC::Simt::AtomicAdd(validListLenPtr, static_cast<uint64_t>(1));
+            uint32_t uniqPos = AscendC::Simt::AtomicAdd(validListLenPtr, static_cast<uint32_t>(1));
             indicesUniq[static_cast<uint64_t>(offsetOfThisCore) + uniqPos] = thisIndForTotalTable;
         }
     }
@@ -282,7 +282,7 @@ public:
         // 修改：workspace现在包含两个部分：标记区域(uint32_t)和去重索引列表(uint64_t)
         workspaceGT.SetGlobalBuffer((__gm__ uint32_t*)workspace, totalHashSize);
         indicesUniqGT.SetGlobalBuffer((__gm__ uint64_t*)((__gm__ uint32_t*)workspace + totalHashSize), indicesDim0);
-        validListLenPtrLt = tbuf.Get<uint64_t>();
+        validListLenPtrLt = tbuf.Get<uint32_t>();
     }
 
     __aicore__ inline void InitOffset()
@@ -303,7 +303,7 @@ public:
         // Init pipe
         pipe.InitBuffer(queIn, 2, blockLen * sizeof(float));
         pipe.InitBuffer(queOut, 2, blockLen * sizeof(float));
-        pipe.InitBuffer(tbuf, sizeof(uint64_t));
+        pipe.InitBuffer(tbuf, sizeof(uint32_t));
     }
 
     __aicore__ inline void Init(Args args)
@@ -557,7 +557,7 @@ public:
             (__gm__ int64_t*)hashSizeCumsum,
             (__gm__ uint32_t*)workspace,
             (__gm__ uint64_t*)indicesUniqGT.GetPhyAddr(),
-            (__ubuf__ uint64_t*)validListLenPtrLt.GetPhyAddr(),
+            (__ubuf__ uint32_t*)validListLenPtrLt.GetPhyAddr(),
             offsetOfThisCore,
             lenOfThisCore,
             enableHash,
@@ -635,7 +635,7 @@ public:
     GlobalTensor<float> weightsDevOutGT;
     GlobalTensor<int64_t> hashSizeCumsumGT;
 
-    LocalTensor<uint64_t> validListLenPtrLt;
+    LocalTensor<uint32_t> validListLenPtrLt;
     // 有效索引数量
     int64_t validListLen;
 };
