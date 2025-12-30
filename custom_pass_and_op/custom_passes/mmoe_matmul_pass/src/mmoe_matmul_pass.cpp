@@ -1,5 +1,5 @@
-#include <iostream>
 #include <cstring>
+#include <iostream>
 #include <set>
 
 #include "all_ops.h"
@@ -48,7 +48,7 @@ void FindNodesCanFusion(GraphPtr& graph, std::vector<GNode>& mm_nodes)
 graphStatus GetConstTransposeAttr(std::shared_ptr<GNode> mm_node, int32_t data_idx, bool& transpose_const)
 {
     if (data_idx == 0) {
-        if (mm_node->GetAttr(AscendString("transpose_x2"), transpose_const) != GRAPH_SUCCESS){
+        if (mm_node->GetAttr(AscendString("transpose_x2"), transpose_const) != GRAPH_SUCCESS) {
             return GRAPH_FAILED;
         }
     } else {
@@ -160,7 +160,8 @@ bool CheckConstType(AscendString node_type)
 }
 
 template <typename T>
-graphStatus concat_matrics(const MmoeMatmulPassContext fusion_context, size_t k_dim, int32_t concat_dim, uint8_t*& output_matric)
+graphStatus concat_matrics(const MmoeMatmulPassContext fusion_context, size_t k_dim, int32_t concat_dim,
+                           uint8_t*& output_matric)
 {
     if (concat_dim != 0 && concat_dim != 1) {
         return GRAPH_FAILED;
@@ -772,7 +773,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
                 std::cout << "add edge split to ori output edge failed" << std::endl;
                 return GRAPH_FAILED;
             }
-                }
+        }
     }
 
     replaced_count++;
@@ -782,7 +783,9 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
 
 graphStatus MmoeMatmulPass(GraphPtr& graph, CustomPassContext& context)
 {
-    std::cout << "msy_debug-----------------------MmoeMatmulPass begin-----------------------------" << std::endl;
+    std::cout << "msy_debug-----------------------MmoeMatmulPass "
+                 "begin-----------------------------"
+              << std::endl;
     std::vector<GNode> mm_nodes;
     FindNodesCanFusion(graph, mm_nodes);
 
