@@ -537,16 +537,16 @@ public:
     { 
             // ThisCoreLen
         validListLenPtrLt.SetValue(0, 0);
-
+        uint32_t numThreadOfPerCore;
         if (lenOfThisCore < (static_cast<int64_t>)MAX_THREADS_PER_BLOCK) {
-            uint32_t numThreadOfPerCore = lenOfThisCore;
+            numThreadOfPerCore = lenOfThisCore;
         } else {
-            uint32_t numThreadOfPerCore = MAX_THREADS_PER_BLOCK;
+            numThreadOfPerCore = MAX_THREADS_PER_BLOCK;
         } 
         
         int64_t lenOfPerThreadPerCore = lenOfThisCore / numThreadOfPerCore;
         int64_t leftCoreLen = lenOfThisCore % numThreadOfPerCore;
-
+        int64_t batchSize = (offsetsDim0 - 1) / (dOffsetsDim0 - 1);
     // 调用 SIMT kernel
         AscendC::Simt::VF_CALL<simt_dedup_indices>(
             AscendC::Simt::Dim3{numThreadOfPerCore, 1, 1},
