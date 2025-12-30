@@ -15,9 +15,9 @@ dos2unix  rab_module.patch
 git apply NPU_GR_SparseMOE.patch
 git apply rab_module.patch
 
-cp ../MTGR.patch ./
-dos2unix  MTGR.patch  
-git apply MTGR.patch
+cp ../MTGR_NPU.patch ./
+dos2unix  MTGR_NPU.patch  
+git apply MTGR_NPU.patch
 
 echo "补丁加载成功，可进入examples/hstu执行run_random_2k_xx.sh脚本"
 

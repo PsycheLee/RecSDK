@@ -1,5 +1,5 @@
 diff --git a/examples/hstu/benchmark/inference_benchmark_2b_random.py b/examples/hstu/benchmark/inference_benchmark_2b_random.py
-index 8a74a62..d13b9cd 100644
+index 8a74a62..4edb582 100644
 --- a/examples/hstu/benchmark/inference_benchmark_2b_random.py
 +++ b/examples/hstu/benchmark/inference_benchmark_2b_random.py
 @@ -40,8 +40,8 @@ from inference_ranking_gr import InferenceRankingGR
@@ -9,20 +9,34 @@ index 8a74a62..d13b9cd 100644
 -lib_fbgemm_npu_api_so_path = os.getenv('LIB_FBGEMM_NPU_API_SO_PATH')
 -torch.ops.load_library(lib_fbgemm_npu_api_so_path)
 +import sysconfig
-+torch.ops.load_library(f"{sysconfig.get_path("purelib")}/libfbgemm_npu.so")
++torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu.so")
  
  from pt_jagged_dense_convert import jagged_to_padded_dense_wrapper
  from pt_jagged_dense_convert import dense_to_jagged_wrapper
-@@ -207,7 +207,7 @@ def run_ranking_gr_inference():
-             if is_save_input_and_output:
+@@ -59,6 +59,7 @@ porf_path = os.getenv("PROF_SAVE_PATH")
+ USE_GRAPH = int(os.getenv("USE_GRAPH")) == 1
+ is_use_gpu_input = int(os.getenv("USE_GPU_INPUT")) == 1
+ is_save_input_and_output = int(os.getenv("SAVE_INPUT_AND_PUTPUT")) == 1
++is_save_model = int(os.getenv("SAVE_MODEL", "0")) == 1
+ batch_size = int(os.getenv("BATCH_SIZE", "1"))
+ layer_num = int(os.getenv("LAYER_NUM", "1"))
+ hidden_dim = int(os.getenv("HIDDEN_DIM", "1"))
+@@ -203,11 +204,11 @@ def run_ranking_gr_inference():
+ 
+         if use_random_parm:
+             for param in model_predict.parameters():
+-                torch.nn.init.uniform_(param, a=-parm_value, b=parm_value)
+-            if is_save_input_and_output:
++                torch.nn.init.normal_(param, mean=0, std=parm_value)
++            if is_save_model:
                  cpu_state_dict = {k: v.cpu() for k, v in model_predict.state_dict().items()}
                  torch.save(cpu_state_dict, MODEL_PATH)  # 保存模型权重
 -        else:
-+        else if MODEL_PATH is not None and os.path.exists(MODEL_PATH):
++        elif MODEL_PATH is not None and os.path.exists(MODEL_PATH):
              cpu_state_dict = torch.load(MODEL_PATH, map_location='cpu')
              model_predict.load_state_dict(cpu_state_dict)
  
-@@ -320,20 +320,23 @@ def run_ranking_gr_inference():
+@@ -320,20 +321,23 @@ def run_ranking_gr_inference():
                      model_predict.forward(item[0], item[1])
                      torch.npu.synchronize()
                      prof.step()
@@ -232,7 +246,7 @@ index 1fccce8..518535b 100644
          with torch_npu.npu.graph(graph[0], pool=memory_pool):
              static_uvqk = self._attention_layers[0].forward_input(
 diff --git a/examples/hstu/modules/paged_hstu_infer_layer.py b/examples/hstu/modules/paged_hstu_infer_layer.py
-index 20e386c..208eb4b 100644
+index 20e386c..f93b525 100644
 --- a/examples/hstu/modules/paged_hstu_infer_layer.py
 +++ b/examples/hstu/modules/paged_hstu_infer_layer.py
 @@ -44,13 +44,14 @@ class SparseMOE(torch.nn.Module):
@@ -325,7 +339,25 @@ index 20e386c..208eb4b 100644
              )
  
          if self.use_rab:
-@@ -626,10 +627,11 @@ class PagedHSTUInferLayer(torch.nn.Module):
+@@ -550,7 +551,7 @@ class PagedHSTUInferLayer(torch.nn.Module):
+             )
+ 
+     def post_init(self):
+-        if self.use_moe:
++        if self.use_moe and self.layer_idx > 1:
+             self.sparse_moe_linear.load_parm_post_init()
+         if self.use_rab:
+             self.relative_bias.load_parm_post_init()
+@@ -617,6 +618,8 @@ class PagedHSTUInferLayer(torch.nn.Module):
+                     seq_len,
+                 )
+             else:
++                # 精度对比模式打开确定性开关
++                deterministic = os.getenv("PERCISE_VALIDATE", "0") == "1"
+                 jagged_attn_output = torch.ops.mxrec.hstu_jagged(
+                     q=query,
+                     k=key,
+@@ -626,10 +629,12 @@ class PagedHSTUInferLayer(torch.nn.Module):
                      mask_type=0,
                      max_seq_len=jd.max_seqlen,
                      silu_scale=1.0 / (self._attention_dim_per_head ** 0.5),
@@ -335,11 +367,12 @@ index 20e386c..208eb4b 100644
 -                    num_target=None,
 +                    num_target=jd.num_candidates,
                      target_group_size=1,
-+                    alpha=self._alpha
++                    alpha=self._alpha,
++                    deterministic=deterministic
                  )
  
              jagged_attn_output = jagged_attn_output.view(
-@@ -653,7 +655,7 @@ class PagedHSTUInferLayer(torch.nn.Module):
+@@ -653,7 +658,7 @@ class PagedHSTUInferLayer(torch.nn.Module):
              layer_output = self._linear_proj(parallel_input)
  
  
@@ -348,7 +381,7 @@ index 20e386c..208eb4b 100644
              layer_output = self.sparse_moe_linear.forward(layer_output) if self.use_moe_op else self.sparse_moe_linear.forward_naive(layer_output)
  
          if self.use_ffn:  # 适用于专家数和选择数相等，简化
-@@ -747,10 +749,11 @@ class PagedHSTUInferLayer(torch.nn.Module):
+@@ -747,10 +752,11 @@ class PagedHSTUInferLayer(torch.nn.Module):
                      mask_type=0,
                      max_seq_len=jd.max_seqlen,
                      silu_scale=1.0 / (self._attention_dim_per_head ** 0.5),
@@ -362,7 +395,7 @@ index 20e386c..208eb4b 100644
                  )
  
              jagged_attn_output = jagged_attn_output.view(
-@@ -773,7 +776,7 @@ class PagedHSTUInferLayer(torch.nn.Module):
+@@ -773,7 +779,7 @@ class PagedHSTUInferLayer(torch.nn.Module):
          else:
              layer_output = self._linear_proj(parallel_input)
  
@@ -371,7 +404,7 @@ index 20e386c..208eb4b 100644
              layer_output = self.sparse_moe_linear.forward(layer_output) if self.use_moe_op else self.sparse_moe_linear.forward_naive(layer_output)
  
          if self.use_ffn:  # 适用于专家数和选择数相等，简化
-@@ -815,7 +818,6 @@ class PagedHSTUInferLayer(torch.nn.Module):
+@@ -815,7 +821,6 @@ class PagedHSTUInferLayer(torch.nn.Module):
  
          if self.use_rab:
              qk_attn = qk_attn + attn_bias
@@ -380,14 +413,26 @@ index 20e386c..208eb4b 100644
          qk_attn = qk_attn * process_jagged_mask(init_mask,batchsize, jaggedData.seqlen_offsets, total_max_seq_len, actual_len, self.user_candidate_len)
  
 diff --git a/examples/hstu/run_random_2k.sh b/examples/hstu/run_random_2k_05B.sh
-similarity index 91%
+similarity index 88%
 rename from examples/hstu/run_random_2k.sh
 rename to examples/hstu/run_random_2k_05B.sh
-index e71c2fe..4631b82 100644
+index e71c2fe..7b15208 100644
 --- a/examples/hstu/run_random_2k.sh
 +++ b/examples/hstu/run_random_2k_05B.sh
-@@ -22,32 +22,28 @@ export USE_GPU_INPUT=0
+@@ -4,7 +4,7 @@ rm -rf /tmp/torchinductor_*
+ export USE_COMPILE=0
+ 
+ #开启ACLgraph
+-export USE_GRAPH=1
++export USE_GRAPH=0
+ 
+ # 运行轮数(运行多少轮采集性能数据)
+ export RUN_NUM=10
+@@ -20,34 +20,31 @@ export USE_GPU_INPUT=0
+ 
+ #是否保存输入和输出tensor, 和GPU对比精度
  export SAVE_INPUT_AND_PUTPUT=0
++export SAVE_MODEL=0
  
  # 模型参数-
 -export MODEL_PATH="hstu3B.bin"
@@ -397,7 +442,8 @@ index e71c2fe..4631b82 100644
 +export LAYER_NUM=15
  export MOE_EXPERT_TOTAL_NUM=4
  export MOE_EXPERT_ACT_NUM=2
- export USE_FFN=1     #  USE_FFN 和 USE_MOE 不能同时开启
+-export USE_FFN=1     #  USE_FFN 和 USE_MOE 不能同时开启
++export USE_FFN=0     #  USE_FFN 和 USE_MOE 不能同时开启
  export USE_FFN_NUMBER=2
  # 不比较精度，可以使用随机初始化参数的模型
  export USE_RANDOM_PARM=1
@@ -425,19 +471,30 @@ index e71c2fe..4631b82 100644
  
  #batchsize 可选值 1 2 4
  export BATCH_SIZE=1
+@@ -69,6 +66,10 @@ export INDUCTOR_TINY_KERNEL=1
+ export TORCHNPU_PRECOMPILE_THREADS=20
+ export USE_MOE_OP=1
+ 
++#Graph pass
++export PRE_GRAPH_OPTIMIZER=1
++export POST_GRAD_GRAPH_OPTIMIZER=1
++
+ #执行
+ LOG_SUFFIX="$(date '+%Y%m%d_%H%M%S')_2k_compile${USE_COMPILE}_aclgraph${ENABLE_ACLGRAPH}_precise${GR_VLLM_PRECISE}_e2e${GR_VLLM_E2E}"
+ 
 diff --git a/examples/hstu/run_random_2k_1B.sh b/examples/hstu/run_random_2k_1B.sh
 new file mode 100644
-index 0000000..7d93ece
+index 0000000..2a876fb
 --- /dev/null
 +++ b/examples/hstu/run_random_2k_1B.sh
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,106 @@
 +rm -rf /tmp/torchinductor_*
 +
 +#开启编译
 +export USE_COMPILE=0
 +
 +#开启ACLgraph
-+export USE_GRAPH=1
++export USE_GRAPH=0
 +
 +# 运行轮数(运行多少轮采集性能数据)
 +export RUN_NUM=10
@@ -453,6 +510,7 @@ index 0000000..7d93ece
 +
 +#是否保存输入和输出tensor, 和GPU对比精度
 +export SAVE_INPUT_AND_PUTPUT=0
++export SAVE_MODEL=0
 +
 +# 模型参数-
 +export MODEL_PATH="MTGR_1B.pth"
@@ -461,7 +519,7 @@ index 0000000..7d93ece
 +export MOE_EXPERT_TOTAL_NUM=16
 +export MOE_EXPERT_ACT_NUM=16
 +export MOE_HIDDEN_SIZE=2048
-+export USE_FFN=1     #  USE_FFN 和 USE_MOE 不能同时开启
++export USE_FFN=0     #  USE_FFN 和 USE_MOE 不能同时开启
 +export USE_FFN_NUMBER=2
 +# 不比较精度，可以使用随机初始化参数的模型
 +export USE_RANDOM_PARM=1
@@ -499,6 +557,10 @@ index 0000000..7d93ece
 +export TORCHNPU_PRECOMPILE_THREADS=20
 +export USE_MOE_OP=1
 +
++#Graph pass
++export PRE_GRAPH_OPTIMIZER=1
++export POST_GRAD_GRAPH_OPTIMIZER=1
++
 +#执行
 +LOG_SUFFIX="$(date '+%Y%m%d_%H%M%S')_2k_compile${USE_COMPILE}_aclgraph${ENABLE_ACLGRAPH}_precise${GR_VLLM_PRECISE}_e2e${GR_VLLM_E2E}"
 +
@@ -534,10 +596,10 @@ index 0000000..7d93ece
 +fi
 diff --git a/examples/hstu/run_random_2k_2B.sh b/examples/hstu/run_random_2k_2B.sh
 new file mode 100644
-index 0000000..c1df58a
+index 0000000..90f8d96
 --- /dev/null
 +++ b/examples/hstu/run_random_2k_2B.sh
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,106 @@
 +rm -rf /tmp/torchinductor_*
 +
 +#开启编译
@@ -560,6 +622,7 @@ index 0000000..c1df58a
 +
 +#是否保存输入和输出tensor, 和GPU对比精度
 +export SAVE_INPUT_AND_PUTPUT=0
++export SAVE_MODEL=0
 +
 +# 模型参数-
 +export MODEL_PATH="MTGR_2B.pth"
@@ -567,8 +630,8 @@ index 0000000..c1df58a
 +export LAYER_NUM=15
 +export MOE_EXPERT_TOTAL_NUM=16
 +export MOE_EXPERT_ACT_NUM=16
-+export MOE_HIDDEN_SIZE=2048
-+export USE_FFN=1     #  USE_FFN 和 USE_MOE 不能同时开启
++export MOE_HIDDEN_SIZE=4096
++export USE_FFN=0     #  USE_FFN 和 USE_MOE 不能同时开启
 +export USE_FFN_NUMBER=2
 +# 不比较精度，可以使用随机初始化参数的模型
 +export USE_RANDOM_PARM=1
@@ -605,6 +668,10 @@ index 0000000..c1df58a
 +export INDUCTOR_TINY_KERNEL=1
 +export TORCHNPU_PRECOMPILE_THREADS=20
 +export USE_MOE_OP=1
++
++#Graph pass
++export PRE_GRAPH_OPTIMIZER=1
++export POST_GRAD_GRAPH_OPTIMIZER=1
 +
 +#执行
 +LOG_SUFFIX="$(date '+%Y%m%d_%H%M%S')_2k_compile${USE_COMPILE}_aclgraph${ENABLE_ACLGRAPH}_precise${GR_VLLM_PRECISE}_e2e${GR_VLLM_E2E}"
