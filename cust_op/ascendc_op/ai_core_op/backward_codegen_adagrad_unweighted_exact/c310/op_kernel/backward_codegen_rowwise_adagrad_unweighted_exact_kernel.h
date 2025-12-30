@@ -14,7 +14,6 @@
 #include <type_traits>
 #include "backward_codegen_unweighted_exact_kernel.h"
 
-constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
 constexpr int64_t IndexEmbedDim = 0;
 constexpr int64_t IndexThisOutOffset = 1;
 constexpr int64_t IndexThisMomentumOffset = 2;
