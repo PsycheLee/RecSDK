@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -45,7 +45,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./dense_to_jagged
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i dense_to_jagged.json -f tf -c ${ai_core} -lan cpp -out ./dense_to_jagged -m 0 -op DenseToJagged
+msopgen gen -i dense_to_jagged.json -f tf -c ${ai_core} -lan cpp -out ./dense_to_jagged -m 0 -op DenseToJagged
 rm -rf dense_to_jagged/op_kernel/*.h
 rm -rf dense_to_jagged/op_kernel/*.cpp
 rm -rf dense_to_jagged/op_host/*.h
