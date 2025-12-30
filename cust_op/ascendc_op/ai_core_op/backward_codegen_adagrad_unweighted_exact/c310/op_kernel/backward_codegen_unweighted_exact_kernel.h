@@ -564,6 +564,7 @@ public:
             offsetsDim0,
             batchSize
         );
+        validListLen = validListLenPtrLt[0];
     }
 
     // GM_ADDR
