@@ -33,11 +33,12 @@ at::Tensor hstu_jagged_forward_impl_npu(
     const c10::optional<at::Tensor>& numContext,
     const c10::optional<at::Tensor>& numTarget,
     const c10::optional<int64_t>& targetGroupSize,
-    const c10::optional<double>& alpha)
+    const c10::optional<double>& alpha,
+    const bool deterministic = false)
 {
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
 
-    auto acSeqOffset = seqOffset.to(torch::kInt64);
+    auto acSeqOffset = seqOffset;
     auto batchsize = acSeqOffset.size(0) - 1;
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
 
@@ -48,8 +49,8 @@ at::Tensor hstu_jagged_forward_impl_npu(
     auto maskNpu = c10::value_or_else(mask, [] {return at::Tensor(); });
 
     auto _zeros = at::zeros({batchsize}, acSeqOffset.options());
-    auto acNumContext = numContext.value_or(_zeros).to(torch::kInt64);
-    auto acNumTarget = numTarget.value_or(_zeros).to(torch::kInt64);
+    auto acNumContext = numContext.value_or(_zeros);
+    auto acNumTarget = numTarget.value_or(_zeros);
     auto acTargetGroupSize = targetGroupSize.value_or(0);
     double realAlpha = alpha.value_or(1.0);
 
@@ -60,7 +61,9 @@ at::Tensor hstu_jagged_forward_impl_npu(
         TORCH_CHECK(maskNpu.size(2) == maxSeqLen, "mask size 2 should be equal to maxSeqLen\n");
     }
 
-    auto attnOutput = at::zeros({denseQ.size(0), denseQ.size(1), denseV.size(2)}, denseQ.options());
+    auto attnOutput = deterministic ? at::empty({denseQ.size(0), denseQ.size(1), denseV.size(2)}, denseQ.options()):
+                                      at::zeros({denseQ.size(0), denseQ.size(1), denseV.size(2)}, denseQ.options());
+
     double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
 
     const auto acSeqOffsetK = acSeqOffset;
@@ -97,6 +100,7 @@ at::Tensor hstu_jagged_forward_impl_npu(
                  acTargetGroupSize,
                  isDeltaQK,
                  realAlpha,
+                 deterministic,
                  attnOutput);
     return attnOutput;
 }
@@ -193,19 +197,13 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_jagged_backward_
         TORCH_CHECK(CheckInList(targetGroupSize.value_or(0), {1, 3}), "The targetGroupSize should be in [1, 3]");
     }
 
-    auto acSeqOffset = seqOffset.to(torch::kInt64);
+    auto acSeqOffset = seqOffset;
     TORCH_CHECK(acSeqOffset.size(0) >= CONST_2, "acSeqOffset params error should have at least two element.");
 
     auto acAttnBias = attnBias.value_or(at::Tensor());
     auto acMask = mask.value_or(at::Tensor());
     auto acNumContext = numContext.value_or(at::Tensor());
-    if (acNumContext.defined()) {
-        acNumContext = acNumContext.to(torch::kInt64);
-    }
     auto acNumTarget = numTarget.value_or(at::Tensor());
-    if (acNumTarget.defined()) {
-        acNumTarget = acNumTarget.to(torch::kInt64);
-    }
 
     auto acTargetGroupSize = targetGroupSize.value_or(0);
     double realAlpha = alpha.value_or(1.0);
@@ -283,8 +281,9 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "                  Tensor seq_offset=None, "
           "                  Tensor? num_context=None, "
           "                  Tensor? num_target=None, "
-          "                  int? target_group_size=0,"
-          "                  float? alpha=1.0) -> Tensor");
+          "                  int? target_group_size=0, "
+          "                  float? alpha=1.0, "
+          "                  bool deterministic=False) -> Tensor");
     m.def("hstu_jagged_backward.equal(Tensor grad, "
           "                           Tensor q, "
           "                           Tensor k, "
@@ -387,7 +386,8 @@ at::Tensor hstu_jagged_autograd(const at::Tensor& q,
                                 const c10::optional<at::Tensor>& numContext,
                                 const c10::optional<at::Tensor>& numTarget,
                                 const c10::optional<int64_t>& targetGroupSize,
-                                const c10::optional<double>& alpha)
+                                const c10::optional<double>& alpha,
+                                const bool deterministic = false)
 {
     return HstuJaggedNpuFusion::apply(q, k, v, mask, attnBias, maskType,
                                       maxSeqLen, siluScale, seqOffset,

@@ -16,11 +16,6 @@
 
 set -e
 
-# 查找msopgen的路径，加入到环境变量PATH中
-msopgen_path=$(find /usr/local/ -name msopgen | grep bin)
-parent_dir=$(dirname "$msopgen_path")
-export PATH=$parent_dir:$PATH
-
 VALID_AI_CORES=(
     "ai_core-Ascend910_95"
 )
@@ -45,7 +40,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./ln_mul
-python3 $msopgen_path gen -i ../v220/ln_mul.json -f tf -c ${ai_core} -lan cpp -out ./ln_mul -m 0 -op LnMul
+msopgen gen -i ../v220/ln_mul.json -f tf -c ${ai_core} -lan cpp -out ./ln_mul -m 0 -op LnMul
 rm -rf ln_mul/op_kernel/*.h
 rm -rf ln_mul/op_kernel/*.cpp
 rm -rf ln_mul/host/*.h
@@ -72,6 +67,10 @@ fi
 # vendor_name字段值不能包含customize；包含会导致多算子部署场景CANN的vendors路径下config.ini文件内容截取错误
 sed -i 's:"customize":"ln_mul":g' CMakePresets.json
 
+if [ "$ai_core" = "ai_core-Ascend910_95" ]; then
+    sed -i "1i #define SUPPORT_910_95" ./op_kernel/ln_mul_kernel.h
+fi
+
 # 增加LOG_CPP编译选项支持错误日志打印
 sed -i "1 i include(../../../../cmake/func.cmake)" ./op_host/CMakeLists.txt
 
@@ -86,3 +85,32 @@ sed -i '/\${ASCEND_CANN_PACKAGE_PATH}\/include/a\
 ' ./cmake/*.cmake
 
 bash build.sh
+
+# 获取系统ID
+os_id=$(cat /etc/os-release | sed -n 's/^ID=//p' | sed 's/^"//;s/"$//')
+if [ -z "${os_id}" ]; then
+    echo "ERROR: get os_id failed"
+    exit 1
+fi
+
+# 获取架构
+arch=$(uname -m)
+if [ -z "${arch}" ]; then
+    echo "ERROR: get arch failed"
+    exit 1
+fi
+
+# 只允许字母/数字/点/下划线/连字符（覆盖常见 os_id 与 arch）
+SAFE_REGEX='^[A-Za-z0-9._-]+$'
+if ! [[ "$os_id" =~ $SAFE_REGEX ]]; then
+    echo "ERROR: invalid os_id: $os_id" >&2
+    exit 1
+fi
+if ! [[ "$arch" =~ $SAFE_REGEX ]]; then
+    echo "ERROR: invalid arch: $arch" >&2
+    exit 1
+fi
+
+# 安装编译成功的算子包
+installer="./build_out/custom_opp_${os_id}_${arch}.run"
+bash -- "$installer"
