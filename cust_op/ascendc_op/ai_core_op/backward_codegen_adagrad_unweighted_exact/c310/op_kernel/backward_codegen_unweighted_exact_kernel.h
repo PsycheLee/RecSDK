@@ -146,6 +146,7 @@ public:
         maxD = tilingData.maxD;
         enableHash = tilingData.enableHash;
         momentumDim0 = tilingData.momentumDim0; // 添加对momentumDim0的支持
+        totalHashSize = tilingData.totalHashSize;
     }
 
     __aicore__ inline void InitDataType()
@@ -189,7 +190,7 @@ public:
         weightsDevOutGT.SetGlobalBuffer((__gm__ float*)weightsDevOut, outDim0);
         hashSizeCumsumGT.SetGlobalBuffer((__gm__ int64_t*)hashSizeCumsum, weightsOffsetsDim0 + 1);
 
-        totalHashSize = hashSizeCumsumGT.GetValue(weightsOffsetsDim0);
+        // totalHashSize = hashSizeCumsumGT.GetValue(weightsOffsetsDim0);
         // 修改：workspace现在包含两个部分：标记区域(uint32_t)和去重索引列表(uint64_t)
         workspaceGT.SetGlobalBuffer((__gm__ uint32_t*)workspace, totalHashSize);
         indicesUniqGT.SetGlobalBuffer((__gm__ uint64_t*)((__gm__ uint32_t*)workspace + totalHashSize), indicesDim0);
@@ -391,11 +392,17 @@ public:
                 
                 // 使用atomicCas实现索引去重
                 uint32_t old_flag = AtomicCas((__gm__ uint32_t*)workspace + thisIndForTotalTable, CLEAR, NEED_UPDATE);
+                // uint32_t old_flag = AscendC::Simt::AtomicOr((__gm__ uint32_t*)workspace + thisIndForTotalTable, NEED_UPDATE);
                 if (old_flag == CLEAR) {
                     // 如果之前是CLEAR状态，说明这个索引是第一次被处理，记录到去重索引列表中
+                    // printf("totalHashSize %d , offsetOfThisCore + validListLen %d, lenOfThisCore %d, thisIndForTotalTable %d \n", totalHashSize, offsetOfThisCore + validListLen, lenOfThisCore, thisIndForTotalTable);
+                    // *(indicesUniqGTGmAddr + offsetOfThisCore + validListLen) = thisIndForTotalTable;
+                    
                     indicesUniqGT.SetValue(offsetOfThisCore + validListLen, thisIndForTotalTable);
+                    AscendC::DataCacheCleanAndInvalid<uint64_t, AscendC::CacheLine::SINGLE_CACHE_LINE, AscendC::DcciDst::CACHELINE_OUT>(indicesUniqGT[offsetOfThisCore + validListLen]);
                     validListLen++;
                 }
+                  这个原子性能差
                 
                 // Out offset
                 int64_t thisOutOffset = thisWeightOffset + thisIndForThisTable * embedDim;

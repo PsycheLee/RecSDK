@@ -172,7 +172,7 @@ __aicore__ __simd_vf__  inline void AdagradCompute(
     }
 
     // --- Step 4: Store momentum delta (match golden: store mean_sq, NOT new_momentum) ---
-    AscendC::MicroAPI::DataCopy(dstMoment, vSumTotal, maskScalar); // write mean_sq to [0] of momentum block
+    AscendC::MicroAPI::DataCopy(dstMoment, vNewMoment, maskScalar); // write mean_sq to [0] of momentum block
 }
 
 
@@ -335,7 +335,8 @@ public:
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
-                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
+                // DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
+                inputLt.SetValue(i * maxD * numOfOut + outIndex1, momentum1DevGT.GetValue(theArgs.thisMomentumOffset));
             }
 #endif
             queIn.EnQue(inputLt);
@@ -423,7 +424,8 @@ public:
                 int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;    
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
-                DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
+                momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, newOutLt.GetValue(thisMomentIndex));
+                // DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
             }
             SetAtomicNone();
             queOut.FreeTensor(newOutLt);
