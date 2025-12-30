@@ -294,7 +294,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int64_t splitBaseLen = tiling.get_indicesDim0() / coreNum;
     int64_t tailSplitIndex = tiling.get_indicesDim0() % coreNum;
 
-    tiling.set_totalHashSizen(totalHashSize);
+    tiling.set_totalHashSize(totalHashSize);
     tiling.set_splitBaseLen(splitBaseLen);
     tiling.set_tailSplitIndex(tailSplitIndex);
     
