@@ -70,7 +70,7 @@ struct JaggedFp8R0TaskInfo {
     uint32_t rowId;
     int64_t kOrVOffset;  // 基本块qk/gv乘法的左矩阵内存偏移
     int64_t qOrGoffset;  // 基本块qk/gv乘法的右矩阵内存偏移
-    uint32_t rowLine;  // 基本块需要计算的行数
+    uint32_t rowLine;    // 基本块需要计算的行数
 
     __aicore__ inline const uint32_t GetTaskId()
     {
@@ -165,6 +165,8 @@ public:
         BaseShapeArgs baseShape = {batchSize_, headNum, headDim, maxSeqLen_};
         mm_mgmt_.Init(&addrArgs, &baseShape);
 
+        enableTargetMask_ = backwardTilingData_->enableTargetMas == 1;
+        enableContextMask_ = backwardTilingData_->enableContextMask == 1;
         numContextGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numContext), batchSize_);
         numTargetGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numTarget), batchSize_);
 
@@ -181,6 +183,7 @@ public:
         pipe.InitBuffer(queueOutputScore_, 1, vecOnceDataNum_ * sizeof(qType));
         pipe.InitBuffer(queueOutputBias_, 1, vecOnceDataNum_ * sizeof(qType));
     }
+
     __aicore__ inline void PreInit(Args& args)
     {
         const int blockId = GetBlockIdx();
@@ -655,12 +658,18 @@ public:
     }
     __aicore__ inline int64_t GetNumContext(int64_t batchId)
     {
-        return numContextGt_.GetValue(batchId);
+        if (enableContextMask_) {
+            return numContextGt_.GetValue(batchId);
+        }
+        return 0;
     }
 
     __aicore__ inline int64_t GetNumTarget(int64_t batchId)
     {
-        return numTargetGt_.GetValue(batchId);
+        if (enableTargetMask_) {
+            return numTargetGt_.GetValue(batchId);
+        }
+        return 0;
     }
 
     __aicore__ inline void ComputeJaggedFirst()
@@ -689,9 +698,9 @@ public:
                                                                      static_cast<uint32_t>(colId),
                                                                      static_cast<uint32_t>(thisColLineInfo.curSeqLen),
                                                                      blockHeightQ,
-                                                                     0,
-                                                                     0,
-                                                                     0,
+                                                                     GetNumContext(thisColLineInfo.batchId),
+                                                                     GetNumTarget(thisColLineInfo.batchId),
+                                                                     targetGroupSize_,
                                                                      1};
 
                 BlockMaskParams& maskinfo = this->blockMaskParams_[taskId % COMPUTE_PIPE_NUM];
@@ -702,13 +711,6 @@ public:
                 int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
                 int64_t nextTaskId = (taskId + 1) % COMPUTE_PIPE_NUM;
                 InitTaskInfoCalcBaseOffsetsJagged(taskId, rowId, thisColLineInfo);
-
-                // printf("GetTaskId %d, GetKOrVOffset %d, GetKOrGoffset %d, GetRowLine %d, GetColLine %d, GetBatchId
-                // %d, "
-                //        "GetHeadId %d, GetRowId %d, GetColId %d, GetAccumId %d, GetBlockLimit %d, GetCurSeqLen %d\n",
-                //        args.GetTaskId(), args.GetKOrVOffset(), args.GetQOrGoffset(), args.GetRowLine(),
-                //        args.GetColLine(), args.GetBatchId(), args.GetHeadId(), args.GetRowId(), args.GetColId(),
-                //        args.GetAccumId(), args.GetBlockLimit(), args.GetCurSeqLen());
 
                 FirstJaggedStagePipeline(taskId);
 
@@ -798,6 +800,9 @@ public:
         SyncAll();
         this->DoCopyQGrad(seqOffsetsGt_);
     }
+    // targetMask
+    bool enableTargetMask_ = false;   // 初始化在Init中: enableTargetMask_ = backwardTilingData_->enableTargetMask;
+    bool enableContextMask_ = false;  // 初始化在Init中: enableContextMask_ = backwardTilingData_->enableContextMask;
 
     // Shape
     int64_t batchSize_ = 0;       // 初始化在Init中: batchSize_ = backwardTilingData_->batchSize;
