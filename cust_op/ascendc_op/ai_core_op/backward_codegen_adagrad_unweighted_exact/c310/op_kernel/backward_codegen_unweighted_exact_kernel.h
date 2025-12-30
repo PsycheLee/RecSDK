@@ -282,7 +282,7 @@ public:
         // 修改：workspace现在包含两个部分：标记区域(uint32_t)和去重索引列表(uint64_t)
         workspaceGT.SetGlobalBuffer((__gm__ uint32_t*)workspace, totalHashSize);
         indicesUniqGT.SetGlobalBuffer((__gm__ uint64_t*)((__gm__ uint32_t*)workspace + totalHashSize), indicesDim0);
-        validListLenPtrLt = tbuf.Get<float>();
+        validListLenPtrLt = tbuf.Get<uint64_t>();
     }
 
     __aicore__ inline void InitOffset()
