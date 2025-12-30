@@ -12,7 +12,7 @@ from SIM import SIMModel, SIMLoss
 
 
 if torch.cuda.is_available():
-    torch.backends.cuda.matmul.allow_hf32=True
+    torch.backends.cuda.matmul.allow_tf32=True
 elif torch.npu.is_available():
     import torch_npu
     torch_npu.npu.matmul.allow_hf32=True
