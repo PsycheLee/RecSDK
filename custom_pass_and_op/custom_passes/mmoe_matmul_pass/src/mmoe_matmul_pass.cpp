@@ -48,7 +48,7 @@ void FindNodesCanFusion(GraphPtr& graph, std::vector<GNode>& mm_nodes)
 graphStatus GetConstTransposeAttr(std::shared_ptr<GNode> mm_node, int32_t data_idx, bool& transpose_const)
 {
     if (data_idx == 0) {
-        if (mm_node->GetAttr(AscendString("transpose_x2"), transpose_const) != GRAPH_SUCCESS）{
+        if (mm_node->GetAttr(AscendString("transpose_x2"), transpose_const) != GRAPH_SUCCESS){
             return GRAPH_FAILED;
         }
     } else {
@@ -93,7 +93,6 @@ graphStatus GetConstTensor(GNodePtr mm_node, int32_t data_idx, Tensor& tensor)
         return GRAPH_FAILED;
     }
     mm_node->GetInputConstData(const_idx, tensor);
-    uint8_t* data = tensor.GetData();
 
     return GRAPH_SUCCESS;
 }
@@ -142,12 +141,12 @@ struct MmoeMatmulPassContext {
         return GRAPH_SUCCESS;
     }
 
-    void* AddMidlleNode(GNodePtr node)
+    void AddMiddleNode(GNodePtr node)
     {
         middle_tensors.emplace_back(std::move(node));
     }
 
-    void* AddMiddleNode(std::vector<GNodePtr> nodes)
+    void AddMiddleNode(std::vector<GNodePtr> nodes)
     {
         for (auto node : nodes) {
             middle_tensors.emplace_back(std::move(node));
@@ -161,10 +160,10 @@ bool CheckConstType(AscendString node_type)
 }
 
 template <typename T>
-uint8_t* concat_matrics(const MmoeMatmulPassContext fusion_context, size_t k_dim, int32_t concat_dim)
+graphStatus concat_matrics(const MmoeMatmulPassContext fusion_context, size_t k_dim, int32_t concat_dim, uint8_t*& output_matric)
 {
     if (concat_dim != 0 && concat_dim != 1) {
-        throw std::invalid_argument("concat_dim must be 0 or 1");
+        return GRAPH_FAILED;
     }
 
     int32_t out_combined_dim = fusion_context.combined_dim * fusion_context.matmul_node_context.size();
@@ -184,11 +183,6 @@ uint8_t* concat_matrics(const MmoeMatmulPassContext fusion_context, size_t k_dim
 
         if (concat_dim == 0) {
             uint8_t* dest = result_bytes + current_offset;
-            std::cout << "ori data addr is: " << static_cast<void*>(data)
-                      << "       dest addr is:" << static_cast<void*>(dest)
-                      << "         len is: " << k_dim * combined_dim * elem_size << std::endl;
-            std::cout << "k dim is: " << k_dim << "    combined_dim is: " << combined_dim
-                      << "   elem_size is: " << elem_size << std::endl;
             std::memcpy(dest, data, k_dim * combined_dim * elem_size);
             current_offset += combined_dim * k_dim * elem_size;
         } else {
@@ -202,7 +196,8 @@ uint8_t* concat_matrics(const MmoeMatmulPassContext fusion_context, size_t k_dim
         }
     }
 
-    return result_bytes;
+    output_matric = result_bytes;
+    return GRAPH_SUCCESS;
 }
 
 bool CompareShape(Shape shape1, Shape shape2)
@@ -365,11 +360,11 @@ graphStatus FindMatmulNodes(GNode& root_node, int32_t middle_nodes_count, MmoeMa
         bool transpose_x1;
         bool transpose_x2;
         if (cur_node->GetAttr(AscendString("transpose_x1"), transpose_x1) != GRAPH_SUCCESS) {
-            std::cout << "cur node get adj_x2 attr failed" << std::endl;
+            std::cout << "cur node get transpose_x1 attr failed" << std::endl;
             return GRAPH_FAILED;
         }
         if (cur_node->GetAttr(AscendString("transpose_x2"), transpose_x2) != GRAPH_SUCCESS) {
-            std::cout << "cur node get adj_x2 attr failed" << std::endl;
+            std::cout << "cur node get transpose_x2 attr failed" << std::endl;
             return GRAPH_FAILED;
         }
         if (transpose_x1 != context.transpose_x1 || transpose_x2 != context.transpose_x2) {
@@ -395,21 +390,6 @@ graphStatus FindMatmulNodes(GNode& root_node, int32_t middle_nodes_count, MmoeMa
             continue;
         }
 
-        bool transpose_add;
-        if (context.data_idx == 0) {
-            if (cur_node->GetAttr(AscendString("transpose_x1"), transpose_add) != GRAPH_SUCCESS) {
-                std::cout << "mm node get adj_x1 attr failed" << std::endl;
-                return GRAPH_FAILED;
-            }
-        } else {
-            if (cur_node->GetAttr(AscendString("transpose_x2"), transpose_add) != GRAPH_SUCCESS) {
-                std::cout << "mm node get adj_x1 attr failed" << std::endl;
-                return GRAPH_FAILED;
-            }
-        }
-        std::cout << "node: " << cur_node_name.GetString()
-                  << " has been added, middle_nodes size is: " << middle_nodes.size() << std::endl;
-
         context.AddNode(cur_node, context.data_idx);
         context.AddMiddleNode(middle_nodes);
     }
@@ -418,9 +398,8 @@ graphStatus FindMatmulNodes(GNode& root_node, int32_t middle_nodes_count, MmoeMa
 
 graphStatus AddReshapeNode(GraphPtr& graph, MmoeMatmulPassContext context, GNode& root_node, GNode& new_mm_node)
 {
-    std::cout << "start to add reshape node, middle size is: " << context.middle_tensors.size() << std::endl;
     if (context.middle_tensors.size() == 0) {
-        if (graph->AddDataEdge(root_node, context.root_output_idx, new_mm_node, context.data_idx) != GRAPH_FAILED) {
+        if (graph->AddDataEdge(root_node, context.root_output_idx, new_mm_node, context.data_idx) != GRAPH_SUCCESS) {
             std::cout << "add edge toor node to matmul data failed" << std::endl;
             return GRAPH_FAILED;
         }
@@ -454,16 +433,10 @@ graphStatus AddReshapeNode(GraphPtr& graph, MmoeMatmulPassContext context, GNode
     std::vector<int64_t> reshape_shape_int64 = context.cur_data_shape.GetDims();
     std::vector<int32_t> reshape_shape;
     reshape_shape.reserve(reshape_shape_int64.size());
-    std::cout << "reshape dst shaps is: [";
     for (auto dim : reshape_shape_int64) {
-        std::cout << dim << ", ";
         reshape_shape.emplace_back(static_cast<int32_t>(dim));
     }
-    std::cout << "]" << std::endl;
 
-    for (auto dim : reshape_shape) {
-        std::cout << "msy_debug----------------------------------:" << dim << std::endl;
-    }
     Tensor reshape_shape_tensor(reshape_shape_desc, reinterpret_cast<const uint8_t*>(reshape_shape.data()),
                                 reshape_shape.size() * sizeof(int32_t));
     reshape_shape_op.set_attr_value(reshape_shape_tensor);
@@ -518,7 +491,6 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     if (ret != GRAPH_SUCCESS) {
         return GRAPH_SUCCESS;
     }
-    std::cout << "start to handle node: " << mm_name.GetString() << std::endl;
     std::string new_mm_name = std::string(mm_name.GetString());
 
     std::shared_ptr<GNode> data_input;
@@ -602,8 +574,6 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
 
     AscendString root_node_name;
     root_node.GetName(root_node_name);
-    std::cout << "root node idx: " << root_output_idx << "; root node name is: " << root_node_name.GetString()
-              << std::endl;
     TensorDesc root_output_desc;
     if (root_node.GetOutputDesc(root_output_idx, root_output_desc) != GRAPH_SUCCESS) {
         std::cout << "get root node output desc failed" << std::endl;
@@ -620,7 +590,6 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
         return GRAPH_FAILED;
     }
 
-    std::cout << "end on find matmul nodes" << std::endl;
     if (fusion_context.matmul_node_context.size() <= 1) {
         std::cout << "matmul node in context less than 2" << std::endl;
         return GRAPH_SUCCESS;
@@ -635,7 +604,10 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     }
 
     int32_t combined_dims = fusion_context.combined_dim * fusion_context.matmul_node_context.size();
-    combined_data = concat_matrics<float>(fusion_context, k_dim, concat_dim);
+    if (concat_matrics<float>(fusion_context, k_dim, concat_dim, combined_data) != GRAPH_SUCCESS) {
+        std::cout << "concat_matrics failed" << std::endl;
+        return GRAPH_FAILED;
+    }
 
     Shape new_weight_shape;
     if ((data_idx == 0) == !transpose_const) {
@@ -796,7 +768,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
             return GRAPH_FAILED;
         }
         for (auto mm_output_node : mm_outputs) {
-            if (graph->AddDataEdge(split_gnode, i, *mm_output_node.first, mm_output_node.second) != GRAPH_FAILED) {
+            if (graph->AddDataEdge(split_gnode, i, *mm_output_node.first, mm_output_node.second) != GRAPH_SUCCESS) {
                 std::cout << "add edge split to ori output edge failed" << std::endl;
                 return GRAPH_FAILED;
             }
