@@ -757,6 +757,12 @@ class HashTableBase {
                                  score_type* scores = nullptr,  // (n)
                                  aclrtStream stream = 0) const = 0;
 
+  virtual void export_batch_new(size_type n, const size_type offset,
+                            size_type* d_counter,          // (1)
+                            key_type* keys,                // (n)
+                            value_type* values,            // (n, DIM)
+                            score_type* scores = nullptr,  // (n)
+                            aclrtStream stream = 0) const = 0;                               
   /**
    * @brief Indicates if the hash table has no elements.
    *

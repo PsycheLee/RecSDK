@@ -474,7 +474,9 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
         NPU_CHECK(
             aclrtMemset(d_dump_counter, sizeof(size_t), 0, sizeof(size_t)));
 
-        table->export_batch(key_num_per_op_warmup, 0, d_dump_counter, d_keys,
+        // table->export_batch(key_num_per_op_warmup, 0, d_dump_counter, d_keys,
+        //                     d_vectors, d_scores, stream);
+        table->export_batch_new(key_num_per_op_warmup, 0, d_dump_counter, d_keys,
                             d_vectors, d_scores, stream);
         NPU_CHECK(aclrtSynchronizeStream(stream));
         NPU_CHECK(aclrtFree(d_dump_counter));
@@ -619,7 +621,9 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
                             ACL_MEM_MALLOC_HUGE_FIRST));
       NPU_CHECK(aclrtMemset(d_dump_counter, sizeof(size_t), 0, sizeof(size_t)));
       timer.start();
-      table->export_batch(key_num_per_op / target_load_factor * safe_ratio, 0,
+      // table->export_batch(key_num_per_op / target_load_factor * safe_ratio, 0,
+      //                     d_dump_counter, d_keys, d_vectors, d_scores, stream);
+      table->export_batch_new(key_num_per_op / target_load_factor * safe_ratio, 0,
                           d_dump_counter, d_keys, d_vectors, d_scores, stream);
       NPU_CHECK(aclrtSynchronizeStream(stream));
       timer.end();
