@@ -11,11 +11,11 @@ import numpy as np
 from SIM import SIMModel, SIMLoss
 
 
-if torch.npu.is_available():
+if torch.cuda.is_available():
+    torch.backends.cuda.matmul.allow_hf32=True
+elif torch.npu.is_available():
     import torch_npu
     torch_npu.npu.matmul.allow_hf32=True
-elif torch.cuda.is_available():
-    torch.backends.cuda.matmul.allow_hf32=True
 
 
 parser = argparse.ArgumentParser()
@@ -34,17 +34,16 @@ def set_seed(seed=2025):
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
-    if torch.npu.is_available():
-        torch.npu.manual_seed(seed)
-        torch.npu.manual_seed_all(seed)
-        torch_npu.npu.manual_seed(seed)
-        torch_npu.npu.manual_seed_all(seed)
-    elif torch.cuda.is_available():
+    if torch.cuda.is_available():
         torch.cuda.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
-
+    elif torch.npu.is_available():
+        torch.npu.manual_seed(seed)
+        torch.npu.manual_seed_all(seed)
+        torch_npu.npu.manual_seed(seed)
+        torch_npu.npu.manual_seed_all(seed)
 
 def save_tensor(pred, tensor_name = "pred_gpu.pt"):
     if isinstance(pred, torch.Tensor):
@@ -134,10 +133,11 @@ def save_mode_tensor(model, test_loader, device):
                         time_intervals=time_ints
                     )
                 logger.info("save eager tensor")
-                if torch.npu.is_available():
-                    save_tensor(ctr_predictions, tensor_name = "pred_npu.pt")
-                elif torch.cuda.is_available():
+
+                if torch.cuda.is_available():
                     save_tensor(ctr_predictions, tensor_name = "pred_gpu.pt")
+                elif torch.npu.is_available():
+                    save_tensor(ctr_predictions, tensor_name = "pred_npu.pt")
 
                 # save inductor tensor
                 if os.environ.get('MODEL_COMPILE_FLAG', "False").upper() == "TRUE":
@@ -149,11 +149,12 @@ def save_mode_tensor(model, test_loader, device):
                         behavior_categories=behavior_cats,
                         time_intervals=time_ints
                     )
-                logger.info("save inductor tensor")
-                if torch.npu.is_available():
-                    save_tensor(ctr_predictions, tensor_name = "pred_npu_inductor.pt")
-                elif torch.cuda.is_available():
-                    save_tensor(ctr_predictions, tensor_name = "pred_gpu_inductor.pt")
+                    logger.info("save inductor tensor")
+
+                    if torch.cuda.is_available():
+                        save_tensor(ctr_predictions, tensor_name = "pred_gpu_inductor.pt")
+                    elif torch.npu.is_available():
+                        save_tensor(ctr_predictions, tensor_name = "pred_npu_inductor.pt")
 
 
 def generate_training_data(num_samples=2000, seq_len=1000, item_embedding_dim=512, user_feature_dim=512, num_categories=100):
@@ -265,8 +266,44 @@ def evaluate_model(model, test_loader, criterion, device):
                     loss = criterion(ctr_predictions, targets)
                     total_loss += loss.item()
 
+                # GPU profiling
+                if torch.cuda.is_available():
+                    # 正式采集profiling数据
+                    with torch.profiler.profile(
+                        activities=[
+                            torch.profiler.ProfilerActivity.CPU,
+                            torch.profiler.ProfilerActivity.CUDA
+                            ],
+                        # 等待24步，采集第25步，重复1次
+                        schedule=torch.profiler.schedule(
+                            wait=24, 
+                            warmup=0, 
+                            active=1, 
+                            repeat=1
+                        ),
+                        on_trace_ready=torch.profiler.tensorboard_trace_handler("./GPU_profiling_result"),
+                        record_shapes=True,
+                        profile_memory=False,
+                        with_stack=True
+                        ) as prof:
+                        logger.info("profiling start...")
+                        for step in range(steps):
+                            logger.info(f"profiling steps == {step}")
+                            # 前向传播
+                            ctr_predictions, _, _ = model(
+                                user_behavior_seq=user_behaviors,
+                                target_item_emb=target_items,
+                                user_features=user_feats,
+                                behavior_categories=behavior_cats,
+                                time_intervals=time_ints
+                            )
+                            # 计算损失
+                            loss = criterion(ctr_predictions, targets)
+                            total_loss += loss.item()
+                            prof.step()
+
                 # NPU profiling
-                if torch.npu.is_available():
+                elif torch.npu.is_available():
                     # 正式采集profiling数据
                     experimental_config = torch_npu.profiler._ExperimentalConfig(
                         export_type=[
@@ -288,7 +325,12 @@ def evaluate_model(model, test_loader, criterion, device):
                             torch_npu.profiler.ProfilerActivity.NPU
                             ],
                         # 等待24步，采集第25步，重复1次
-                        schedule=torch_npu.profiler.schedule(wait=24, warmup=0, active=1, repeat=1),
+                        schedule=torch_npu.profiler.schedule(
+                            wait=24, 
+                            warmup=0, 
+                            active=1, 
+                            repeat=1
+                        ),
                         on_trace_ready=torch_npu.profiler.tensorboard_trace_handler("./NPU_profiling_result"),
                         record_shapes=True,
                         profile_memory=False,
@@ -296,37 +338,6 @@ def evaluate_model(model, test_loader, criterion, device):
                         with_modules=False,
                         with_flops=False,
                         experimental_config=experimental_config) as prof:
-                        logger.info("profiling start...")
-                        for step in range(steps):
-                            logger.info(f"profiling steps == {step}")
-                            # 前向传播
-                            ctr_predictions, _, _ = model(
-                                user_behavior_seq=user_behaviors,
-                                target_item_emb=target_items,
-                                user_features=user_feats,
-                                behavior_categories=behavior_cats,
-                                time_intervals=time_ints
-                            )
-                            # 计算损失
-                            loss = criterion(ctr_predictions, targets)
-                            total_loss += loss.item()
-                            prof.step()
-
-                # GPU profiling
-                elif torch.cuda.is_available():
-                    # 正式采集profiling数据
-                    with torch.profiler.profile(
-                        activities=[
-                            torch.profiler.ProfilerActivity.CPU,
-                            torch.profiler.ProfilerActivity.CUDA
-                            ],
-                        # 等待24步，采集第25步，重复1次
-                        schedule=torch.profiler.schedule(wait=24, warmup=0, active=1, repeat=1),
-                        on_trace_ready=torch.profiler.tensorboard_trace_handler("./GPU_profiling_result"),
-                        record_shapes=True,
-                        profile_memory=False,
-                        with_stack=True
-                        ) as prof:
                         logger.info("profiling start...")
                         for step in range(steps):
                             logger.info(f"profiling steps == {step}")
@@ -436,10 +447,10 @@ def evaluate_model(model, test_loader, criterion, device):
 def main():
     """主训练函数"""
     # 设置设备
-    if torch.npu.is_available():
-        device = torch.device('npu')
-    elif torch.cuda.is_available():
+    if torch.cuda.is_available():
         device = torch.device('cuda')
+    elif torch.npu.is_available():
+        device = torch.device('npu')
     else:
         device = torch.device('cpu')
     logger.info(f"使用设备: {device}")
@@ -506,10 +517,10 @@ def main():
     # 模型精度比较
     if os.environ.get('COMPARE_ACCURACY_FLAG', "False").upper() == "TRUE":
         if os.environ.get('MODEL_COMPILE_FLAG', "False").upper() == "TRUE":
-            if torch.npu.is_available():
-                compare_result(tensor1= "pred_npu.pt",tensor2 = "pred_npu_inductor.pt")
-            elif torch.cuda.is_available():
+            if torch.cuda.is_available():
                 compare_result(tensor1= "pred_gpu.pt",tensor2 = "pred_gpu_inductor.pt")
+            elif torch.npu.is_available():
+                compare_result(tensor1= "pred_npu.pt",tensor2 = "pred_npu_inductor.pt")
         else:
             compare_result(tensor1= "pred_npu.pt",tensor2 = "pred_gpu.pt")
 
