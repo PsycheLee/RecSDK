@@ -120,7 +120,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
     __gm__ int64_t* hashSizeCumsumGT, // shape: [num_tables], 全表偏移前缀和
     __gm__ uint32_t* workspace,             // 去重标志位数组，初始化为 CLEAR
     __gm__ uint64_t* indicesUniq,           // 输出：全局去重后的 indices
-    __ubuf__ int64_t* validListLenPtr,      // 全局计数器（需 host 初始化为 0）
+    __ubuf__ uint64_t* validListLenPtr,      // 全局计数器（需 host 初始化为 0）
     int64_t offsetOfThisCore,               // 当前 core 负责的 global indices 起始位置
     int64_t lenOfThisCore,                  // 当前 core 需处理的 indices 数量
     bool enableHash,
