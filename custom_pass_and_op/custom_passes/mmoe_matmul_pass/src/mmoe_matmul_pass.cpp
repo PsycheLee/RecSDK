@@ -292,14 +292,11 @@ graphStatus FindSingleDownStreamNodes(GNodePtr& root_node, GNodePtr& out_node)
 
 graphStatus FindMatmulNodes(GNode& root_node, int32_t middle_nodes_count, MmoeMatmulPassContext& context)
 {
-    std::cout << "middle nodes output is: " << middle_nodes_count << std::endl;
     auto output_nodes = root_node.GetOutDataNodesAndPortIndexs(context.root_output_idx);
-    std::cout << "output_nodes num is: " << output_nodes.size() << std::endl;
     for (auto output_node : output_nodes) {
         GNodePtr cur_node = output_node.first;
         AscendString cur_node_name;
         cur_node->GetName(cur_node_name);
-        std::cout << "start on node: " << cur_node_name.GetString() << std::endl;
         std::vector<GNodePtr> middle_nodes;
         bool find_matmul_node = true;
         for (int32_t depth = 0; depth < middle_nodes_count; depth++) {
@@ -563,6 +560,9 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     if (GetCombinedDim(std::make_shared<GNode>(mm_node), data_idx, combined_dim) != GRAPH_SUCCESS) {
         std::cout << "get mm combined dim failed" << std::endl;
         return GRAPH_FAILED;
+    }
+    if (combined_dim > k_dim) {
+        return GRAPH_SUCCESS;
     }
     GNode root_node;
     std::vector<GNodePtr> middle_nodes;
