@@ -551,11 +551,11 @@ public:
         AscendC::Simt::VF_CALL<simt_dedup_indices>(
             AscendC::Simt::Dim3{numThreadOfPerCore, 1, 1},
 
-            (__gm__ uint64_t*)indicesGT.GetPhyAddr(),
-            (__gm__ uint64_t*)hashIndicesGT.GetPhyAddr(),
-            (__gm__ int64_t*)offsetsGT.GetPhyAddr(),
-            (__gm__ int64_t*)hashSizeCumsumGT.GetPhyAddr(),
-            (__gm__ uint32_t*)workspaceGT.GetPhyAddr(),
+            (__gm__ uint64_t*)indices,
+            (__gm__ uint64_t*)hashIndices,
+            (__gm__ int64_t*)offsets,
+            (__gm__ int64_t*)hashSizeCumsum,
+            (__gm__ uint32_t*)workspace,
             (__gm__ uint64_t*)indicesUniqGT.GetPhyAddr(),
             (__ubuf__ int64_t*)validListLenPtrLt.GetPhyAddr(),
             offsetOfThisCore,
