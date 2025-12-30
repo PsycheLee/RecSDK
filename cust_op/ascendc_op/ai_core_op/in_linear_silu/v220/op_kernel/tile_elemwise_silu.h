@@ -18,7 +18,7 @@ See the License for the specific language governing permissions and
 
 #include "catlass/catlass.hpp"
 
-namespace in_linear_silu {
+namespace InLinearSilu_Kernel {
 template <class ArchTag_, class ComputeType_, uint32_t COMPUTE_LENGTH_>
 struct TileElemWiseSilu {
     using ArchTag = ArchTag_;
@@ -26,22 +26,23 @@ struct TileElemWiseSilu {
 
     static constexpr uint32_t COMPUTE_LENGTH = COMPUTE_LENGTH_;
 
-    CATLASS_DEVICEE
+    CATLASS_DEVICE
     TileElemWiseSilu() {}
 
-    CATLASS_DEVICEE
+    CATLASS_DEVICE
     void operator()(AscendC::LocalTensor<ElementCompute> const& dstLocal,
                     AscendC::LocalTensor<ElementCompute> const& srcLocal, uint32_t length)
     {
         // split silu
         Muls(dstLocal, srcLocal, (ElementCompute)-1, length);
         AscendC::PipeBarrier<PIPE_V>();
-        Muls(dstLocal, srcLocal, (ElementCompute)-1, length);
+        Exp(dstLocal, dstLocal, length);
         AscendC::PipeBarrier<PIPE_V>();
-        Muls(dstLocal, srcLocal, (ElementCompute)-1, length);
+        Adds(dstLocal, dstLocal, (ElementCompute)1, length);
         AscendC::PipeBarrier<PIPE_V>();
-        Muls(dstLocal, srcLocal, (ElementCompute)-1, length);
-        AscendC::PipeBarrier<PIPE_V>();
+        Div(dstLocal, srcLocal, dstLocal, length);
     }
 };
-}  // namespace in_linear_silu
+}  // namespace InLinearSilu_Kernel
+
+#endif

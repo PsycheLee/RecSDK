@@ -14,7 +14,7 @@
 # limitations under the License.
 # ==============================================================================
 
-set -e
+set -x
 
 SCRIPT_DIR="$(dirname "$(realpath "$0")")"
 OUTPUT_DIR=$SCRIPT_DIR/output
@@ -26,7 +26,7 @@ CMAKE_SOURCE_DIR=$SCRIPT_DIR
 op_name="in_linear_silu"
 OpName="$(echo "$op_name" | sed -r 's/(^|_)([a-z])/\U\2/g')"
 
-if [[ "x${CATLASS_HOME}x" == "xx"]]; then
+if [[ "x${CATLASS_HOME}x" == "xx" ]]; then
   if [[ -d ${CMAKE_SOURCE_DIR}/third_party/catlass ]]; then
     CATLASS_HOME=${CMAKE_SOURCE_DIR}/third_party/catlass
   else
@@ -36,12 +36,13 @@ if [[ "x${CATLASS_HOME}x" == "xx"]]; then
   fi
 fi
 
-if [[ "x${CATLASS_HOME}x" == "xx"]]; then
+if [[ "x${CATLASS_HOME}x" == "xx" ]]; then
   echo "[ERROR] CATLASS_HOME not specified" >&2
   echo "Pls download CATLASS_HOME v1.3.0 from https://raw.gitcode.com/cann/catlass/archive/refs/heads/v1.3.0.zip"
 fi
 
 CMAKE_OPTIONS+=("-DCATLASS_HOME=${CATLASS_HOME}")
+CMAKE_OPTIONS+=("-DCATLASS_BISHENG_ARCH=a2")
 
 VALID_AI_CORES=(
     "ai_core-Ascend910B1"
@@ -79,25 +80,25 @@ cmake -S "$CMAKE_SOURCE_DIR" -B "$BUILD_DIR" \
                     -DCMAKE_INSTALL_PREFIX="$OUTPUT_DIR" \
                     "${CMAKE_OPTIONS[@]}" -Dop_name=${op_name}
 
-if [$? -ne 0 ]
-then
-  exit 1
-fi
-
-cmake --build "$BUILD_DIR" --TARGET "$TARGET" -j
-        cmake --install "$BUILD_DIR" --component "$TARGET"
-if [ $? -ne 0]
-then
-  exit 1
-fi
-
-bash ./build/msopgen/build_out/custom_opp_*_*.run
 if [ $? -ne 0 ]
 then
   exit 1
 fi
 
-if test -f ./build/msopgen/build_out/custom_opp_*_*.run
+cmake --build "$BUILD_DIR" --target "$TARGET" -j
+        cmake --install "$BUILD_DIR" --component "$TARGET"
+if [ $? -ne 0 ]
+then
+  exit 1
+fi
+
+bash ./build/in_linear_silu/build_out/custom_opp_*_*.run
+if [ $? -ne 0 ]
+then
+  exit 1
+fi
+
+if test -f ./build/in_linear_silu/build_out/custom_opp_*_*.run
 then
   exit 0
 fi

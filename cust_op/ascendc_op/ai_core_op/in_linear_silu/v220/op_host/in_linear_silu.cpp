@@ -17,9 +17,7 @@ See the License for the specific language governing permissions and
 
 #include "register/op_def_registry.h"
 #include "tiling/platform/platform_ascendc.h"
-#include "ops_log.h"
-
-using namespace std;
+// #include "ops_log.h"
 
 namespace {
 constexpr size_t ATTR_INDEX_SPLIT_LIST = 0;
@@ -33,23 +31,23 @@ namespace optiling {
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
     InLinearSiluTilingData tiling;
-    OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("xShape", context->GetInputShape(INPUT_INDEX_X), return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("wShape", context->GetInputShape(INPUT_INDEX_WEIGHT), return ge::GRAPH_FAILED);
-    OPS_LOG_E_IF_NULL("xInputDesc", context->GetInputDesc(0), return ge::GRAPH_FAILED);
+    // OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
+    // OPS_LOG_E_IF_NULL("xShape", context->GetInputShape(INPUT_INDEX_X), return ge::GRAPH_FAILED);
+    // OPS_LOG_E_IF_NULL("wShape", context->GetInputShape(INPUT_INDEX_WEIGHT), return ge::GRAPH_FAILED);
+    // OPS_LOG_E_IF_NULL("xInputDesc", context->GetInputDesc(0), return ge::GRAPH_FAILED);
     const ge::DataType selfDataType = context->GetInputDesc(0)->GetDataType();
     const gert::Shape x_shape = context->GetInputShape(INPUT_INDEX_X)->GetStorageShape();
     const gert::Shape weight_shape = context->GetInputShape(INPUT_INDEX_WEIGHT)->GetStorageShape();
     tiling.set_m(x_shape.GetDim(0));
-    tiling.set_m(x_shape.GetDim(1));
-    tiling.set_m(weight_shape.GetDim(0));
+    tiling.set_k(x_shape.GetDim(1));
+    tiling.set_n(weight_shape.GetDim(0));
     const auto attrs = context->GetAttrs();
-    OPS_LOG_E_IF_NULL("attrs", attrs, return ge::GRAPH_FAILED);
+    // OPS_LOG_E_IF_NULL("attrs", attrs, return ge::GRAPH_FAILED);
     auto requires_grad = attrs->GetBool(ATTR_INDEX_REQUIRES_GRAD);
     tiling.set_requiresGrad(requires_grad);
 
     auto split_arg_list = attrs->GetListInt(ATTR_INDEX_SPLIT_LIST)->GetData();
-    tiling.set_splitList(static_cast<int64_t*>(split_arg_list));
+    tiling.set_splitList((int64_t*)split_arg_list);
 
     tiling.set_transB(true);
 
@@ -58,13 +56,13 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     const int64_t totalCoreNum = ascendcPlatform.GetCoreNumAic();
 
     size_t* currentWorkspace = context->GetWorkspaceSizes(1);
-    OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
+    // OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
     size_t systemWorkspacesSize = ascendcPlatform.GetLibApiWorkSpaceSize();
     currentWorkspace[0] = systemWorkspacesSize;
 
     context->SetBlockDim(totalCoreNum);
     context->SetTilingKey(static_cast<uint64_t>(selfDataType));
-    OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
+    // OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
     return ge::GRAPH_SUCCESS;
@@ -74,34 +72,34 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 namespace ge {
 static ge::graphStatus InferShape(gert::InferShapeContext* context)
 {
-    OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
+    // OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
     const gert::Shape* x_shape = context->GetInputShape(INPUT_INDEX_X);
-    OPS_LOG_E_IF_NULL("x_shape", x_shape, return ge::GRAPH_FAILED);
+    // OPS_LOG_E_IF_NULL("x_shape", x_shape, return ge::GRAPH_FAILED);
     const gert::Shape* weight_shape = context->GetInputShape(INPUT_INDEX_WEIGHT);
-    OPS_LOG_E_IF_NULL("weight_shape", weight_shape, return ge::GRAPH_FAILED);
+    // OPS_LOG_E_IF_NULL("weight_shape", weight_shape, return ge::GRAPH_FAILED);
     const auto attrs = context->GetAttrs();
     auto split_arg_list = attrs->GetListInt(ATTR_INDEX_SPLIT_LIST)->GetData();
 
     for (int i = 0; i < 4; ++i) {
         const auto output_shape = context->GetOutputShape(i);
         string ops_desc = "output_shape" + std::to_string(i);
-        OPS_LOG_E_IF_NULL(ops_desc.c_str(), output_shape, return ge::GRAPH_FAILED);
+        // OPS_LOG_E_IF_NULL(ops_desc.c_str(), output_shape, return ge::GRAPH_FAILED);
         output_shape->SetDimNum(2);
-        output_shape->SetDim(0, row);
+        output_shape->SetDim(0, x_shape->GetDim(0));
         output_shape->SetDim(1, split_arg_list[i]);
     }
 
     const auto linear_output_shape = context->GetOutputShape(4);
-    OPS_LOG_E_IF_NULL("linear_output_shape", linear_output_shape, return ge::GRAPH_FAILED);
+    // OPS_LOG_E_IF_NULL("linear_output_shape", linear_output_shape, return ge::GRAPH_FAILED);
     linear_output_shape->SetDimNum(2);
     linear_output_shape->SetDim(0, x_shape->GetDim(0));
     linear_output_shape->SetDim(1, weight_shape->GetDim(1));
     return GRAPH_SUCCESS;
 }
 
-static ge::graphStatus InferDtype(gert::InferDataTypeContext* context)
+static ge::graphStatus InferDataType(gert::InferDataTypeContext* context)
 {
-    OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
+    // OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
     const auto inputDataType = context->GetInputDataType(0);
     context->SetOutputDataType(0, inputDataType);
     context->SetOutputDataType(1, inputDataType);
@@ -157,9 +155,9 @@ public:
             .DataType({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
             .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND})
             .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND});
-        this->Attr("split_arg_list").AttrType(OPTIONAL).ListInt();
-        this->Attr("requires_grad").AttrType(OPTIONAL).Bool();
-        this->SetInferShape(ge::InferShape).SetInferDataType(ge::InferDtype);
+        this->Attr("split_arg_list").ListInt();
+        this->Attr("requires_grad").Bool();
+        this->SetInferShape(ge::InferShape).SetInferDataType(ge::InferDataType);
 
         this->AICore().SetTiling(optiling::TilingFunc);
         this->AICore().AddConfig("ascend910b");

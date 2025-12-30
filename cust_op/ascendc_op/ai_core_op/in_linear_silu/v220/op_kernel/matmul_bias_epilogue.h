@@ -26,7 +26,7 @@ See the License for the specific language governing permissions and
 #include <stdio.h>
 
 using namespace Catlass;
-namespace in_linear_silu {
+namespace InLinearSilu_Kernel {
 template <class BlockMmad_, class BlockEpilogue_, class BlockScheduler_>
 class MatmulBiasEpilogue {
 public:
@@ -53,9 +53,9 @@ public:
         GM_ADDR ptrA;
         LayoutA layoutA;
         GM_ADDR ptrB;
-        LayoutA layoutB;
+        LayoutB layoutB;
         GM_ADDR ptrC;
-        LayoutA layoutC;
+        LayoutC layoutC;
         GM_ADDR ptrBias;
         GM_ADDR ptrLinear;
         bool requiresGrad;
@@ -67,7 +67,7 @@ public:
 
         CATLASS_HOST_DEVICE
         Params(GemmCoord const& problemShape_, GM_ADDR ptrA_, LayoutA const& layoutA_, GM_ADDR ptrB_,
-               LayoutA const& layoutB_, GM_ADDR ptrC_, LayoutA const& layoutC_, GM_ADDR ptrBias_, GM_ADDR ptrLinear_,
+               LayoutB const& layoutB_, GM_ADDR ptrC_, LayoutC const& layoutC_, GM_ADDR ptrBias_, GM_ADDR ptrLinear_,
                bool requiresGrad_, EpilogueParams const& epilogueParams_)
             : problemShape(problemShape_),
               ptrA(ptrA_),
@@ -94,18 +94,18 @@ public:
         GM_ADDR ptrLinear;
         int64_t splitList[SPLIT_NUM];
         bool requiresGrad = true;
-        Arguments(GemmCoord problemShape_, size_t elemwntSize_, GM_ADDR ptrA_, GM_ADDR ptrB, GM_ADDR ptrBias_,
-                  GM_ADDR* ptrUVQK, GM_ADDR ptrLinear_, const int* splitList_, bool requiresGrad_)
+        Arguments(GemmCoord problemShape_, size_t elementSize_, GM_ADDR ptrA_, GM_ADDR ptrB_, GM_ADDR ptrBias_,
+                  GM_ADDR* ptrUVQK_, GM_ADDR ptrLinear_, const int* splitList_, bool requiresGrad_)
             : problemShape(problemShape_),
               elementSize(elementSize_),
               ptrA(ptrA_),
               ptrB(ptrB_),
               ptrBias(ptrBias_),
-              ptrlINEAR(ptrLinear_),
+              ptrLinear(ptrLinear_),
               requiresGrad(requiresGrad_)
         {
             for (int i = 0; i < SPLIT_NUM; i++) {
-                ptrUVQK[i] = ptrUVQK[i];
+                ptrUVQK[i] = ptrUVQK_[i];
                 splitList[i] = splitList_[i];
             }
         }
@@ -126,9 +126,9 @@ public:
 
     static Params ToUnderlyingArguments(const Arguments& args, uint8_t* workspace)
     {
-        Layout layoutA{args.problemShape.m(), args.problemShape.k()};
-        Layout layoutB{args.problemShape.k(), args.problemShape.n()};
-        Layout layoutC{args.problemShape.m(), args.problemShape.n()};
+        LayoutA layoutA{args.problemShape.m(), args.problemShape.k()};
+        LayoutB layoutB{args.problemShape.k(), args.problemShape.n()};
+        LayoutC layoutC{args.problemShape.m(), args.problemShape.n()};
         EpilogueParams epilogueParams((GM_ADDR*)(args.ptrUVQK), layoutC, args.splitList, args.requiresGrad);
         Params params{args.problemShape, args.ptrA,     layoutA,
                       args.ptrB,         layoutB,       ((workspace == nullptr) ? args.ptrLinear : workspace),
@@ -158,32 +158,20 @@ public:
         AscendC::GlobalTensor<ElementB> gmB;
         gmB.SetGlobalBuffer((__gm__ ElementB*)params.ptrB);
         AscendC::GlobalTensor<ElementC> gmC;
-        gmB.SetGlobalBuffer((__gm__ ElementC*)params.ptrC);
+        gmC.SetGlobalBuffer((__gm__ ElementC*)params.ptrC);
         AscendC::GlobalTensor<ElementBias> gmBias;
-        gmB.SetGlobalBuffer((__gm__ ElementBias*)params.ptrBias);
+        gmBias.SetGlobalBuffer((__gm__ ElementBias*)params.ptrBias);
 
         layout::RowMajor layoutC(params.problemShape.m(), params.problemShape.n());
         int blockId = 0;
-        for (uint23_t loopIdx = AscendC::GetBlockIdx(); loopIdx < coreLoops; loopIdx += AscendC::GetBlockNum()) {
+        for (uint32_t loopIdx = AscendC::GetBlockIdx(); loopIdx < coreLoops; loopIdx += AscendC::GetBlockNum()) {
             GemmCoord blockCoord = matmulBlockScheduler.GetBlockCoord(loopIdx);
             GemmCoord actualBlockShape = matmulBlockScheduler.GetActualBlockShape(blockCoord);
 
             // Compute initial location in logical coordinates
-            MatrixCoord offsetA
-            {
-                blockCoord.m() * L1TileShape::M, blockCoord.k() * L1TileShape :;
-                K
-            };
-            MatrixCoord offsetB
-            {
-                blockCoord.k() * L1TileShape::K, blockCoord.n() * L1TileShape :;
-                N
-            };
-            MatrixCoord offsetC
-            {
-                blockCoord.m() * L1TileShape::M, blockCoord.n() * L1TileShape :;
-                N
-            };
+            MatrixCoord offsetA{blockCoord.m() * L1TileShape::M, blockCoord.k() * L1TileShape::K};
+            MatrixCoord offsetB{blockCoord.k() * L1TileShape::K, blockCoord.n() * L1TileShape::N};
+            MatrixCoord offsetC{blockCoord.m() * L1TileShape::M, blockCoord.n() * L1TileShape::N};
             int64_t gmOffsetA = params.layoutA.GetOffset(offsetA);
             int64_t gmOffsetB = params.layoutB.GetOffset(offsetB);
             int64_t gmOffsetC = params.layoutC.GetOffset(offsetC);
@@ -214,8 +202,7 @@ public:
 
         // Get aicore information
         uint32_t aicoreIndex = AscendC::GetBlockIdx() / AscendC::GetSubBlockNum();
-        uint32_t aicoreNum = AscendC :;
-        GetBlockNum();
+        uint32_t aicoreNum = AscendC::GetBlockNum();
         uint32_t subcoreIndex = AscendC::GetSubBlockIdx();
 
         // Loop through the epilogue calculations of each basic block
@@ -226,10 +213,10 @@ public:
             GemmCoord blockCoord = matmulBlockScheduler.GetBlockCoord(loopIdx);
             GemmCoord actualBlockShape = matmulBlockScheduler.GetActualBlockShape(blockCoord);
             // Get the data and layout of C under the current basic block
-            auto gmBlockC = gmC[layoutC.GetOffset(blockCoord.GetCoordMN() * blockCoord.GetCoordMN())];
+            auto gmBlockC = gmC[layoutC.GetOffset(blockCoord.GetCoordMN() * blockShape.GetCoordMN())];
             auto layoutBlockC = layoutC.GetTileLayout(actualBlockShape.GetCoordMN());
 
-            Arch::CrossCoreWaitFlagWithReverse<0x2, PIPE_MTE3>(crossCorePingPong[blockId % 2]);
+            Arch::CrossCoreWaitFlagWithReverse<0x2, PIPE_MTE2>(crossCorePingPong[blockId % 2]);
             blockEpilogue(blockShape, blockCoord, actualBlockShape, gmBlockC, layoutBlockC, params.requiresGrad);
             AscendC::PipeBarrier<PIPE_ALL>();
             blockId++;
@@ -245,5 +232,7 @@ private:
     Arch::CrossCoreFlagWithReverse<> crossCorePingPong1{4, 5};
     Arch::CrossCoreFlagWithReverse<> crossCorePingPong[2] = {crossCorePingPong0, crossCorePingPong1};
     Arch::Resource<ArchTag> resource;
-}
-}  // namespace in_linear_silu
+};
+}  // namespace InLinearSilu_Kernel
+
+#endif

@@ -18,19 +18,19 @@ See the License for the specific language governing permissions and
 
 #include "in_linear_silu_kernel.h"
 
-using namespace in_linear_silu;
+using namespace InLinearSilu_Kernel;
 
 extern "C" __global__ __aicore__ void in_linear_silu(GM_ADDR x, GM_ADDR weight, GM_ADDR bias, GM_ADDR user,
                                                      GM_ADDR value, GM_ADDR query, GM_ADDR key, GM_ADDR linearOutput,
                                                      GM_ADDR workspace, GM_ADDR tiling)
 {
-    KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2)
+    KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
     GET_TILING_DATA(tiling_data, tiling);
     Catlass::GemmCoord problemShape{tiling_data.m, tiling_data.n, tiling_data.k};
 
     if (TILING_KEY_IS(27)) {
         // bf16
-        if (!tiling_data.tranB) {
+        if (!tiling_data.transB) {
             InLinearSiluImpl<layout::RowMajor, bfloat16_t>(problemShape, x, weight, bias, user, value, query, key,
                                                            linearOutput, tiling_data.splitList);
         } else {
@@ -39,7 +39,7 @@ extern "C" __global__ __aicore__ void in_linear_silu(GM_ADDR x, GM_ADDR weight, 
         }
     } else if (TILING_KEY_IS(0)) {
         // float32
-        if (!tiling_data.tranB) {
+        if (!tiling_data.transB) {
             InLinearSiluImpl<layout::RowMajor, float>(problemShape, x, weight, bias, user, value, query, key,
                                                       linearOutput, tiling_data.splitList);
         } else {
@@ -48,7 +48,7 @@ extern "C" __global__ __aicore__ void in_linear_silu(GM_ADDR x, GM_ADDR weight, 
         }
     } else if (TILING_KEY_IS(1)) {
         // float16
-        if (!tiling_data.tranB) {
+        if (!tiling_data.transB) {
             InLinearSiluImpl<layout::RowMajor, half>(problemShape, x, weight, bias, user, value, query, key,
                                                      linearOutput, tiling_data.splitList);
         } else {

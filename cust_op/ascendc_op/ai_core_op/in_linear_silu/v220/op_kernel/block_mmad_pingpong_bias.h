@@ -25,23 +25,23 @@ See the License for the specific language governing permissions and
 #include "catlass/gemm/tile/tile_copy.hpp"
 #include "catlass/gemm/tile/tile_mmad.hpp"
 
-namespace in_linear_silu {
+namespace InLinearSilu_Kernel {
 template <bool ENABLE_UNIT_FLAG_ = false>
-struct XuniMmadAtlasA2PingpongBias : public Catlass::Gemm::MmadAtlasA2 {
+struct MmadPingpongBias : public Catlass::Gemm::MmadAtlasA2 {
     static constexpr uint32_t STAGES = 2;
     static constexpr bool ENABLE_UNIT_FLAG = ENABLE_UNIT_FLAG_;
 };
 
-}  // namespace in_linear_silu
+}  // namespace InLinearSilu_Kernel
 
 namespace Catlass::Gemm::Block {
 template <bool ENABLE_UNIT_FLAG_, class L1TileShape_, class L0TileShape_, class AType_, class BType_, class CType_,
           class BiasType_, class TileCopy_, class TileMmad_>
-struct BlockMmad<in_linear_silu::XuniMmadAtlasA2PingpongBias<ENABLE_UNIT_FLAG_>, L1TileShape_, L0TileShape_, AType_,
+struct BlockMmad<InLinearSilu_Kernel::MmadPingpongBias<ENABLE_UNIT_FLAG_>, L1TileShape_, L0TileShape_, AType_,
                  BType_, CType_, BiasType_, TileCopy_, TileMmad_> {
 public:
     // Type Aliases
-    using DispatchPolicy = in_linear_silu::XuniMmadAtlasA2PingpongBias<ENABLE_UNIT_FLAG_>;
+    using DispatchPolicy = InLinearSilu_Kernel::MmadPingpongBias<ENABLE_UNIT_FLAG_>;
     using ArchTag = typename DispatchPolicy::ArchTag;
     using L1TileShape = L1TileShape_;
     using L0TileShape = L0TileShape_;
@@ -59,7 +59,7 @@ public:
     using CopyGmToL1Bias = typename TileCopy_::CopyGmToL1Bias;
     using CopyL1ToL0A = typename TileCopy_::CopyL1ToL0A;
     using CopyL1ToL0B = typename TileCopy_::CopyL1ToL0B;
-    using CopyL0ToGm = typename TileCopy_::CopyL0ToGm;
+    using CopyL0CToGm = typename TileCopy_::CopyL0CToGm;
     using ElementAccumulator =
         typename Gemm::helper::ElementAccumulatorSelector<ElementA, ElementB>::ElementAccumulator;
     using CopyL1ToBT = typename TileCopy_::CopyL1ToBT;
@@ -81,9 +81,9 @@ public:
     static constexpr uint32_t L0B_SIZE = ArchTag::L0B_SIZE;
     static constexpr uint32_t L0C_SIZE = ArchTag::L0C_SIZE;
     static constexpr uint32_t BT_SIZE = ArchTag::BIAS_SIZE;
-    static constexpr uint32_t L0A_PINGPONG_BUF_SIZE = LOA_SIZE / STAGES;
-    static constexpr uint32_t L0B_PINGPONG_BUF_SIZE = LOB_SIZE / STAGES;
-    static constexpr uint32_t BIAS_BUF_SIZE = L0TileShape::N * SIZEOF(ElementAccumulator);
+    static constexpr uint32_t L0A_PINGPONG_BUF_SIZE = L0A_SIZE / STAGES;
+    static constexpr uint32_t L0B_PINGPONG_BUF_SIZE = L0B_SIZE / STAGES;
+    static constexpr uint32_t BIAS_BUF_SIZE = L0TileShape::N * sizeof(ElementAccumulator);
     static constexpr uint32_t BIAS_MTE2_MTE1_EVENT_ID = 5;
 
     // Check LayoutC
@@ -100,16 +100,16 @@ public:
     static_assert((L0A_TILE_SIZE * STAGES) <= L0A_SIZE, "L0TileShape exceeding the L0A space!");
     static_assert((L0B_TILE_SIZE * STAGES) <= L0B_SIZE, "L0TileShape exceeding the L0B space!");
     static_assert(L0C_TILE_SIZE <= L0C_SIZE, "L0TileShape exceeding the L0C space!");
-    static_assert((BIAS_BUF_SIZE * STAGES) <= L0C_SIZE,
+    static_assert((BIAS_BUF_SIZE * STAGES) <= BT_SIZE,
                   "BIAS_BUF_SIZE * STAGES exceeding the BT space! Reduce L0TileShape::N");
 
     static_assert(L1TileShape::M == L0TileShape::M && L1TileShape::N == L0TileShape::N,
                   "The situation where the basic blocks of L1 and L0 differ on the m and n axes is not supported yet");
-    static_assert(L0TileShape::K == L1TileShape::K, "L0TileShape::K cannot exceed L1TileShape::K");
+    static_assert(L0TileShape::K <= L1TileShape::K, "L0TileShape::K cannot exceed L1TileShape::K");
 
     // Construct
     CATLASS_DEVICE
-    BlockMmad(Arch::Resource<ArchTag>& resource, uint2_t l1BufAddrStart = 0)
+    BlockMmad(Arch::Resource<ArchTag>& resource, uint32_t l1BufAddrStart = 0)
     {
         uint32_t l1AOffset = l1BufAddrStart;
         uint32_t l1BOffset = l1BufAddrStart + L1A_SIZE * STAGES;
@@ -178,6 +178,9 @@ public:
         auto layoutInL0C = LayoutCInL0::MakeLayoutInL0C(MakeCoord(mRound, nRound));
 
         uint32_t kActual = min(actualShape.k(), L1TileShape::K);
+
+        auto l1BiasTensor = l1BiasTensorList[biasListId];
+        auto l0BiasTensor = l0BiasTensorList[biasListId];
 
         // load first matrix A tile from GM to L1
         AscendC::WaitFlag<AscendC::HardEvent::MTE1_MTE2>(l1AEventList[l1ListId]);
@@ -298,7 +301,7 @@ public:
                         if ((kPartIdx == kPartLoop - 1) && (nPartIdx == nPartLoop - 1)) {
                             AscendC::SetFlag<AscendC::HardEvent::MTE1_MTE2>(l1BEventList[l1ListId]);
                         }
-                        // Notify to do mmad
+                        // Notify to move to next L0B tile
                         AscendC::SetFlag<AscendC::HardEvent::MTE1_M>(EVENT_ID0);
 
                         // Locate the current tile on L0C
@@ -328,7 +331,7 @@ public:
                         }
 
                         // Notify to do mmad
-                        AscendC::SetFlag<AscendC::HardEvent::MTE1_M>(l0BEventList[l0BListId]);
+                        AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(l0BEventList[l0BListId]);
                         l0BListId = (l0BListId + 1 < STAGES) ? (l0BListId + 1) : 0;
                     }
                     AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(l0AEventList[l0AListId]);
@@ -353,18 +356,18 @@ public:
 
         AscendC::SetFlag<AscendC::HardEvent::FIX_MTE2>(EVENT_ID0);
 
-        BIASlISTiD = (BIASlISTiD + 1) % STAGES;
+        biasListId = (biasListId + 1) % STAGES;
     }
 
 protected:
     // Multi-stage tensors list
     AscendC::LocalTensor<ElementA> l1ATensorList[STAGES];
     AscendC::LocalTensor<ElementB> l1BTensorList[STAGES];
-    AscendC::LocalTensor<ElementBias> l1BiasTensor[STAGES];
+    AscendC::LocalTensor<ElementBias> l1BiasTensorList[STAGES];
     AscendC::LocalTensor<ElementA> l0ATensorList[STAGES];
     AscendC::LocalTensor<ElementB> l0BTensorList[STAGES];
     AscendC::LocalTensor<ElementAccumulator> l0CTensor;
-    AscendC::LocalTensor<ElementAccumulator> l0BiasTensor[STAGES];
+    AscendC::LocalTensor<ElementAccumulator> l0BiasTensorList[STAGES];
 
     // Multi-stage event id list
     int32_t l1AEventList[STAGES];
@@ -388,5 +391,7 @@ protected:
     CopyL1ToL0B copyL1ToL0B;
     CopyL1ToBT copyL1ToBT;
     CopyL0CToGm copyL0CToGm;
-}
+};
 }  // namespace Catlass::Gemm::Block
+
+#endif

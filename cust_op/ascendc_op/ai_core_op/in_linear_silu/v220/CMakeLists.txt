@@ -4,15 +4,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(CMAKE_VERBOSE_MAKEFILE ON)
 
-######## Catlass
+######### Catlass
 set(CATLASS_INCLUDE_DIR ${CATLASS_HOME}/include)
 set(ASCEND_CMAKE_PATH ${CATLASS_HOME}/cmake/modules)
 list(APPEND CMAKE_MODULE_PATH ${ASCEND_CMAKE_PATH})
 
-######## Project Information
+######### Project Information
 project(${PROJECT_NAME} LANGUAGES ASCEND CXX)
 
-set(MSOPGEN_PROJECT_SOURCE_DIR ${CMAKE_CURRENT_BINARY_DIR}/msopgen)
+set(MSOPGEN_PROJECT_SOURCE_DIR ${CMAKE_CURRENT_BINARY_DIR}/in_linear_silu)
 set(MSOPGEN_CMAKE_CURRENT_BINARY_DIR ${MSOPGEN_PROJECT_SOURCE_DIR}/build_out)
 
 if(DEFINED CATLASS_BISHENG_ARCH AND (${CATLASS_BISHENG_ARCH} STREQUAL "a5"))
@@ -24,14 +24,14 @@ endif()
 if(NOT EXISTS ${MSOPGEN_PROJECT_SOURCE_DIR})
     # create tmp directory
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/tmp)
-    # msopgen can only generate to a directory with 755 persmission
+    # msopgen can only generate to a directory with 755 permission
     execute_process(
         COMMAND chmod 755 ${CMAKE_CURRENT_BINARY_DIR}/tmp
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
     )
     # copy json configuration file (use file(COPY ...) instead of file(COPY_FILE ...) for CMake <3.21)
     file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/${op_name}.json DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/tmp)
-    # msopgen cann only generate from a 644 json configuration file
+    # msopgen can only generate from a 644 json configuration file
     execute_process(
         COMMAND chmod 644 ${CMAKE_CURRENT_BINARY_DIR}/tmp/${op_name}.json
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
@@ -39,24 +39,23 @@ if(NOT EXISTS ${MSOPGEN_PROJECT_SOURCE_DIR})
     find_program(MSOPGEN NAMES msopgen HINTS ${ASCEND_HOME_PATH})
     add_custom_target(generated_msopgen_project
         COMMAND ${CMAKE_COMMAND} -E make_directory ${MSOPGEN_PROJECT_SOURCE_DIR}
-        COMMAND ${MSOPGEN} gen -i tmp/${op_name}.json -c ${NPU_MODEL} -lan cpp -out msopgen
-        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/op_host/${op_name}.cpp ${MSOPGEN_PROJECT_SOURCE_DIR}/op_host}
-        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/op_host/${op_name}_tiling.h ${MSOPGEN_PROJECT_SOURCE_DIR}/op_host}
-        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/op_kernel/${op_name}.cpp ${MSOPGEN_PROJECT_SOURCE_DIR}/op_kernel}
-        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/op_kernel/${op_name}*.h ${MSOPGEN_PROJECT_SOURCE_DIR}/op_kernel}
-        COMMAND ${CMAKE_COMMAND} -E echo "add_ops_compile_options\\(ALL OPTIONS -DCATLASS_BISHENG_ARCH=${CATLASS_BISHENG_ARCH} -I${CATLASS_INCLUDE_DIR} -DIS_A5=${IS_A5}" > ${MSOPGEN_PROJECT_SOURCE_DIR}/op_kernel/CMakeLists.txt
-        COMMAND ${CMAKE_COMMAND} -E echo $<IF:$<EQUAL:${IS_A5},1>, " -DENABLE_CV_COMM_VIA_SSBUF=true", ""> >> ${MSOPGEN_PROJECT_SOURCE_DIR}/op_kernel/CMakeLists.txt
-        COMMAND ${CMAKE_COMMAND} -E echo ")" >> ${MSOPGEN_PROJECT_SOURCE_DIR}/op_kernel/CMakeLists.txt
+        COMMAND ${MSOPGEN} gen -i tmp/${op_name}.json -c ${NPU_MODEL} -lan cpp -out ./in_linear_silu -op InLinearSilu
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/op_host/${op_name}.cpp ${MSOPGEN_PROJECT_SOURCE_DIR}/op_host
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/op_host/${op_name}_tiling.h ${MSOPGEN_PROJECT_SOURCE_DIR}/op_host
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/op_kernel/${op_name}.cpp ${MSOPGEN_PROJECT_SOURCE_DIR}/op_kernel
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/op_kernel/*.h ${MSOPGEN_PROJECT_SOURCE_DIR}/op_kernel
+        COMMAND ${CMAKE_COMMAND} -E echo "add_ops_compile_options\\(ALL OPTIONS -DCATLASS_BISHENG_ARCH=${CATLASS_BISHENG_ARCH} -DIS_A5=${IS_A5} -I${CATLASS_INCLUDE_DIR}\\)" >> ${MSOPGEN_PROJECT_SOURCE_DIR}/op_kernel/CMakeLists.txt
+        COMMAND sed -i "1 i include\\(../../../../../cmake/func.cmake\\)" ${MSOPGEN_PROJECT_SOURCE_DIR}/op_host/CMakeLists.txt
         # uncomment this line to change the vendor name to "catlass" to avoid conflict
-        COMMAND set -i "s/customize/${op_name}/g" ${MSOPGEN_PROJECT_SOURCE_DIR}/CMakePresets.json
+        COMMAND sed -i "s/customize/${op_name}/g" ${MSOPGEN_PROJECT_SOURCE_DIR}/CMakePresets.json
         BYPRODUCTS ${MSOPGEN_PROJECT_SOURCE_DIR}
     )
     if(DEFINED ENABLE_ASCENDC_DUMP AND ENABLE_ASCENDC_DUMP)
-        execute_process(COMMAND ${CMAKE_COMMAND} -E echo -e "    add_compile_definitions(ENABLE_ASCENDC_DUMP)\n    add_compile_definitions(ASCENDC_DUMP=1)\n    add_compile_definitions(ASCENDC_DEBUG)\n    add_compile_definitions(ascend_dump)" >> ${MSOPGEN_PROJECT_SOURCE_DIR}/op_kernel/CMakeLists.txt)
+        execute_process(COMMAND ${CMAKE_COMMAND} -E echo -e "    add_compile_definitions(ENABLE_ASCENDC_DUMP)\n    add_compile_definitions(ASCENDC_DUMP=1)\n    add_compile_definitions(ASCENDC_DEBUG)\n    link_libraries(ascend_dump)" >> ${MSOPGEN_PROJECT_SOURCE_DIR}/op_kernel/CMakeLists.txt)
     endif()
 
 else()
-    add_custom_target(generated_msopgen_projext
+    add_custom_target(generated_msopgen_project
         COMMENT "msOpGen project directory already exists"
     )
 endif()

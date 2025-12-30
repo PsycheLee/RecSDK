@@ -16,7 +16,7 @@ See the License for the specific language governing permissions and
 #ifndef _IN_LINEAR_SILU_KERNEL_H
 #define _IN_LINEAR_SILU_KERNEL_H
 
-#if define(IS_A5) && IS_A5
+#if defined(IS_A5) && IS_A5
 #define IS_A2 0
 #define USE_TLA 1
 #else
@@ -25,12 +25,12 @@ See the License for the specific language governing permissions and
 #define USE_TLA 0
 #endif
 
-if IS_A2
+#if IS_A2
 #define ARCH_CODE AtlasA2
 #define CATLASS_ARCH_A2_ENABLED
 #endif
 
-    if IS_A5
+#if IS_A5
 #define ARCH_CODE AtlasA5
 #define CATLASS_ARCH_A5_ENABLED
 #if USE_TLA == 0
@@ -40,14 +40,14 @@ if IS_A2
 
 #include <acl/acl.h>
 
-#include "catlass/gemm/kernel/basic_matmul.hpp"
+constexpr int32_t SPLIT_NUM = 4;
 
 #include "catlass/arch/arch.hpp"
 #include "catlass/catlass.hpp"
 #include "catlass/gemm/block/block_mmad.hpp"
 #include "catlass/gemm/block/block_swizzle.hpp"
 #include "catlass/gemm/device/device_gemm.hpp"
-#include "catlass/dispatch/dispatch_policy.hpp"
+#include "catlass/gemm/dispatch_policy.hpp"
 #include "catlass/gemm/gemm_type.hpp"
 #include "catlass/epilogue/block/block_epilogue.hpp"
 #include "catlass/epilogue/dispatch_policy.hpp"
@@ -61,23 +61,22 @@ if IS_A2
 #if USE_TLA
 #include "catlass/gemm/block/block_mmad_pingpong_tla.hpp"
 #include "matmul_bias_epilogue_tla.h"
-#include "table.h" / layout.hpp
-        using namespace tla;
+#include "tla/layout.hpp"
+using namespace tla;
 #else
 #include "block_mmad_pingpong_bias.h"
-#include "matmul_bias_epilogue.hpp"
+#include "matmul_bias_epilogue.h"
 #endif
 
 #include "block_epilogue_elemwise_split.h"
 
-constexpr int32_t SPLIT_NUM = 4;
-
-namespace in_linear_silu {
+namespace InLinearSilu_Kernel {
 using namespace Catlass;
 
 template <class LayoutB, class InDType>
 CATLASS_DEVICE void InLinearSiluImpl(GemmCoord problemShape, GM_ADDR x, GM_ADDR weight, GM_ADDR bias, GM_ADDR user,
-                                     GM_ADDR value, GM_ADDR query, GM_ADDR key, GM_ADDR linearOuput, int64_t* splitList)
+                                     GM_ADDR value, GM_ADDR query, GM_ADDR key, GM_ADDR linearOutput,
+                                     int64_t* splitList)
 {
     using LayoutA = layout::RowMajor;
     using LayoutC = layout::RowMajor;
@@ -93,19 +92,18 @@ CATLASS_DEVICE void InLinearSiluImpl(GemmCoord problemShape, GM_ADDR x, GM_ADDR 
 
 #if USE_TLA
     using MmadDispatchPolicy = Gemm::MmadPingpong<ArchTag, true>;
-    using L1TileShape = GemmShape<Int<m>, Int<n>, Int<k1>>;
-    using L0TileShape = GemmShape<Int<m>, Int<n>, Int<k0>>;
+    using L1TileShape = Shape<Int<m>, Int<n>, Int<k1>>;
+    using L0TileShape = Shape<Int<m>, Int<n>, Int<k0>>;
 #else
     // 1. catlass仓模板有bug，重写
     // 2. 2025.12.25 catlass仓模板bug修复， 性能不行， 继续使用自定义模板
-    using DispatchPolicy = linear_silu_split::MmadPingpongBias<true>;
+    using DispatchPolicy = InLinearSilu_Kernel::MmadPingpongBias<true>;
     using L1TileShape = GemmShape<m, n, k1>;
     using L0TileShape = GemmShape<m, n, k0>;
 #endif
-
     using AType = Gemm::GemmType<InDType, LayoutA>;
     using BType = Gemm::GemmType<InDType, LayoutB>;
-    using BiasType = Gemm::GemmType<InDType, LayoutBias>;
+    using BiasType = Gemm::GemmType<float, LayoutBias>;
     using CType = Gemm::GemmType<InDType, LayoutC>;
     using DType = Gemm::GemmType<InDType, LayoutD>;
 
@@ -128,7 +126,7 @@ CATLASS_DEVICE void InLinearSiluImpl(GemmCoord problemShape, GM_ADDR x, GM_ADDR 
 #endif
 
     // Block level, define BlockEpilogue
-    using EpilogueDispatchPolicy = MyEpilogueAtlasA2ElemWiseSplit;
+    using EpilogueDispatchPolicy = MyEpilogueElemWiseSplit;
     using ComputeType = Gemm::GemmType<float, LayoutD>;
     constexpr uint32_t computeLength = (m * n) / 2;
     using TileElemWiseEpilogue = TileElemWiseSilu<ArchTag, ComputeType, computeLength>;
@@ -168,6 +166,6 @@ CATLASS_DEVICE void InLinearSiluImpl(GemmCoord problemShape, GM_ADDR x, GM_ADDR 
     MatmulKernel matmulKernel;
     matmulKernel(params);
 }
-}  // namespace in_linear_silu
+}  // namespace InLinearSilu_Kernel
 
 #endif

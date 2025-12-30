@@ -23,23 +23,28 @@ See the License for the specific language governing permissions and
 #include "catlass/matrix_coord.hpp"
 #include "catlass/layout/layout.hpp"
 
-namespace in_linear_silu {
+namespace InLinearSilu_Kernel {
 struct MyEpilogueElemWiseSplit {
     using ArchTag = Arch::ARCH_CODE;
     static constexpr uint32_t OPERANDS_NUM = 2;
 };
-}  // namespace in_linear_silu
+}  // namespace InLinearSilu_Kernel
 
 namespace Catlass::Epilogue::Block {
-using namespace linear_silu_split;
+using namespace InLinearSilu_Kernel;
 template <class CType_, class DType_, class TileElemWiseEpilogue_, class TileCopy_>
-class BlockEpilogue<in_linear_silu::MyEpilogueElemWiseSplit, CType_, DType_, TileElemWiseEpilogue_, TileCopy_> {
+class BlockEpilogue<InLinearSilu_Kernel::MyEpilogueElemWiseSplit, CType_, DType_, TileElemWiseEpilogue_, TileCopy_> {
 public:
     // Type aliases
-    using DispatchPolicy = in_linear_silu::MyEpilogueElemWiseSplit;
+    using DispatchPolicy = InLinearSilu_Kernel::MyEpilogueElemWiseSplit;
     using ArchTag = typename DispatchPolicy::ArchTag;
     using ElementC = typename CType_::Element;
     using LayoutC = typename CType_::Layout;
+    using ElementX = typename CType_::Element;
+    using LayoutX = typename CType_::Layout;
+
+    using ElementL = typename DType_::Element;
+    using LayoutL = typename DType_::Layout;
 
     using ElementD = typename DType_::Element;
     using LayoutD = typename DType_::Layout;
@@ -156,8 +161,8 @@ public:
         AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(EVENT_ID0);
 
         // Perform epilogue calculation
-        auto row = actual SubblockShape.row();
-        auto column = actual SubblockShape.column();
+        auto row = actualSubblockShape.row();
+        auto column = actualBlockShape.column();
 
         AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(EVENT_ID0);
         // cast for input
@@ -204,7 +209,7 @@ public:
             // 本UVQK对应的UB
             auto ubDOffset = start - gmSubblockCoordD.column();
             auto tileLayoutUbD =
-                layoutComputeInUb.GetTileLayout(MatrixCoor(static_cast<uint32_t>(row), columnUVQKOverLap));
+                layoutComputeInUb.GetTileLayout(MatrixCoord(static_cast<uint32_t>(row), columnUVQKOverLap));
 
             // 本UVQK对应的GM
             AscendC::GlobalTensor<ElementD> gmD;

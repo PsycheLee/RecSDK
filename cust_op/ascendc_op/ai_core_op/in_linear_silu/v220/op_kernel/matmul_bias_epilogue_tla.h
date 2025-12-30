@@ -29,7 +29,7 @@ See the License for the specific language governing permissions and
 #include "tla/tensor.hpp"
 
 using namespace Catlass;
-namespace in_linear_silu {
+namespace InLinearSilu_Kernel {
 template <class BlockMmad_, class BlockEpilogue_, class BlockScheduler_>
 class MatmulBiasTlaEpilogue {
 public:
@@ -60,9 +60,9 @@ public:
         GM_ADDR ptrA;
         LayoutA layoutA;
         GM_ADDR ptrB;
-        LayoutA layoutB;
+        LayoutB layoutB;
         GM_ADDR ptrC;
-        LayoutA layoutC;
+        LayoutC layoutC;
         GM_ADDR ptrBias;
         GM_ADDR ptrLinear;
         bool requiresGrad;
@@ -101,18 +101,18 @@ public:
         GM_ADDR ptrLinear;
         int64_t splitList[SPLIT_NUM];
         bool requiresGrad = true;
-        Arguments(GemmCoord problemShape_, size_t elemwntSize_, GM_ADDR ptrA_, GM_ADDR ptrB, GM_ADDR ptrBias_,
-                  GM_ADDR* ptrUVQK, GM_ADDR ptrLinear_, const int* splitList_, bool requiresGrad_)
+        Arguments(GemmCoord problemShape_, size_t elementSize_, GM_ADDR ptrA_, GM_ADDR ptrB, GM_ADDR ptrBias_,
+                  GM_ADDR* ptrUVQK_, GM_ADDR ptrLinear_, const int* splitList_, bool requiresGrad_)
             : problemShape(problemShape_),
               elementSize(elementSize_),
               ptrA(ptrA_),
               ptrB(ptrB_),
               ptrBias(ptrBias_),
-              ptrlINEAR(ptrLinear_),
+              ptrLinear(ptrLinear_),
               requiresGrad(requiresGrad_)
         {
             for (int i = 0; i < SPLIT_NUM; i++) {
-                ptrUVQK[i] = ptrUVQK[i];
+                ptrUVQK[i] = ptrUVQK_[i];
                 splitList[i] = splitList_[i];
             }
         }
@@ -133,9 +133,9 @@ public:
 
     static Params ToUnderlyingArguments(const Arguments& args, uint8_t* workspace)
     {
-        Layout layoutA{args.problemShape.m(), args.problemShape.k()};
-        Layout layoutB{args.problemShape.k(), args.problemShape.n()};
-        Layout layoutC{args.problemShape.m(), args.problemShape.n()};
+        LayoutA layoutA{args.problemShape.m(), args.problemShape.k()};
+        LayoutB layoutB{args.problemShape.k(), args.problemShape.n()};
+        LayoutC layoutC{args.problemShape.m(), args.problemShape.n()};
         EpilogueParams epilogueParams((GM_ADDR*)(args.ptrUVQK), layoutC, args.splitList, args.requiresGrad);
         Params params{args.problemShape, args.ptrA,     layoutA,
                       args.ptrB,         layoutB,       ((workspace == nullptr) ? args.ptrLinear : workspace),
@@ -146,7 +146,7 @@ public:
 
     // Methods
     CATLASS_DEVICE
-    MatmulBiasEpilogue() {}
+    MatmulBiasTlaEpilogue() {}
 
     template <int32_t CORE_TYPE = g_coreType>
     CATLASS_DEVICE void operator()(Params const& params);
@@ -166,7 +166,7 @@ public:
         AscendC::GlobalTensor<ElementB> gmB;
         gmB.SetGlobalBuffer((__gm__ ElementB*)params.ptrB);
         AscendC::GlobalTensor<ElementC> gmC;
-        gmB.SetGlobalBuffer((__gm__ ElementC*)params.ptrC);
+        gmC.SetGlobalBuffer((__gm__ ElementC*)params.ptrC);
 
         // Matrix A or Matrix B does not have duplicate data reads. Setting L2 Cache to Disable,
         // data reads will bypass L2 Cache.
@@ -206,22 +206,22 @@ public:
             GemmCoord actualBlockShape = matmulBlockScheduler.GetActualBlockShape(blockCoord);
 
             auto tensorBlockC = GetTile(tensorC, tla::MakeCoord(blockCoord.m() * L1_TILE_M, blockCoord.n() * L1_TILE_N),
-                                        tla::makeShape(actualBlockShape.m(), actualBlockShape.n()));
+                                        tla::MakeShape(actualBlockShape.m(), actualBlockShape.n()));
 
             if ASCEND_IS_AIC {
                 auto tensorBlockA =
                     GetTile(tensorA, tla::MakeCoord(blockCoord.m() * L1_TILE_M, blockCoord.k() * L1_TILE_K),
-                            tla::makeShape(actualBlockShape.m(), actualBlockShape.k()));
+                            tla::MakeShape(actualBlockShape.m(), actualBlockShape.k()));
                 auto tensorBlockB =
                     GetTile(tensorB, tla::MakeCoord(blockCoord.k() * L1_TILE_K, blockCoord.n() * L1_TILE_N),
-                            tla::makeShape(actualBlockShape.k(), actualBlockShape.n()));
+                            tla::MakeShape(actualBlockShape.k(), actualBlockShape.n()));
 
                 // Compute block-scoped matrix multiply-add
                 if constexpr (std::is_void_v<ElementBias>) {
                     blockMmad(tensorBlockA, tensorBlockB, tensorBlockC, actualBlockShape);
                 } else {
                     auto tensorBlockBias = GetTile(tensorBias, tla::MakeCoord(blockCoord.n() * L1_TILE_N),
-                                                   tla::makeShape(actualBlockShape.n()));
+                                                   tla::MakeShape(actualBlockShape.n()));
                     blockMmad(tensorBlockA, tensorBlockB, tensorBlockC, actualBlockShape, tensorBlockBias);
                 }
                 Arch::CrossCoreSetFlagWithReverse<0x2, PIPE_FIX>(flagAicFinishStore);
@@ -248,6 +248,6 @@ private:
     Arch::CrossCoreFlagWithReverse<> crossCorePingPong[2] = {crossCorePingPong0, crossCorePingPong1};
     Arch::Resource<ArchTag> resource;
 };
-}  // namespace in_linear_silu
+}  // namespace InLinearSilu_Kernel
 
 #endif
