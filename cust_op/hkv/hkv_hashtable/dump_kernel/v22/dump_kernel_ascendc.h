@@ -136,7 +136,7 @@ class DumpKernelAscendc {
    __aicore__ inline void ProcessBlock1(uint32_t block_start,
                                       uint32_t block_size, GM_ADDR bucket_keys_ptr,
                                       GM_ADDR bucket_values_ptr, GM_ADDR bucket_scores_ptr) {
-    uint32_t block_size = block_end - block_start;
+    //uint32_t block_size = block_end - block_start;
 
     keys_in_gt.SetGlobalBuffer(reinterpret_cast<__gm__ K*>(bucket_keys_ptr),
                                 block_size);
