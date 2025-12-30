@@ -561,7 +561,7 @@ public:
             offsetsDim0,
             batchSize
         );
-        validListLen = static_cast<int64_t>(validListLenPtrLt[0]);
+        validListLen = static_cast<int64_t>(validListLenPtrLt.GetValue(0));
     }
 
     // GM_ADDR
