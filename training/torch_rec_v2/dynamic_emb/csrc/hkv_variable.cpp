@@ -127,17 +127,13 @@ void HKVVariable<KeyType, ValueType, Strategy>::find_pointers(
 template <typename KeyType, typename ValueType, EvictStrategy Strategy>
 int HKVVariable<KeyType, ValueType, Strategy>::optstate_dim() const
 {
-    // Mock implementation: hkv_table_.optstate_dim();
-    std::cout << "Mock optstate_dim called." << std::endl;
-    return 0;
+    return hkv_table_option_.dim - dim_;
 }
 
 template <typename KeyType, typename ValueType, EvictStrategy Strategy>
 int HKVVariable<KeyType, ValueType, Strategy>::get_emb_cols() const
 {
-    // Mock implementation: hkv_table_.cols();
-    std::cout << "Mock cols called." << std::endl;
-    return 0;
+    return dim_;
 }
 
 template <typename KeyType, typename ValueType, EvictStrategy Strategy>
