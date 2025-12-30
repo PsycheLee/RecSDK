@@ -303,7 +303,7 @@ public:
         // Init pipe
         pipe.InitBuffer(queIn, 2, blockLen * sizeof(float));
         pipe.InitBuffer(queOut, 2, blockLen * sizeof(float));
-        pipe.InitBuffer(tbuf, 1, size(uint64_t));
+        pipe.InitBuffer(tbuf, 1, sizeof(uint64_t));
     }
 
     __aicore__ inline void Init(Args args)
