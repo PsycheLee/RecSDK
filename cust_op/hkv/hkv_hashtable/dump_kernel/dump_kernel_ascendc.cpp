@@ -25,7 +25,7 @@
 using namespace AscendC;
 using namespace npu::hkv;
 
-extern "C" __global__ __aicore__ void dump_kernel_simd(
+extern "C" __global__ __aicore__ void dump_kernel_ascendc(
     GM_ADDR table,      GM_ADDR buckets,
     GM_ADDR keys,       GM_ADDR vals,      GM_ADDR scores,
     GM_ADDR dump_counter,
