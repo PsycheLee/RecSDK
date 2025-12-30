@@ -240,20 +240,18 @@ def evaluate_model(model, test_loader, criterion, device):
             
             # compile mode
             if os.environ.get('MODEL_COMPILE_FLAG', "False").upper() == "TRUE":
-                if os.environ.get('MODEL_ACLGRAPH_FLAG', "False").upper() == "TRUE":
-                    model = torch.compile(model, dynamic=False, backend="inductor", mode="reduce-overhead")
-                    logger.info("Inductor Aclgraph MODE YES")
-                else:
-                    model = torch.compile(model, dynamic=False, backend="inductor")
-                    logger.info("Inductor MODE YES")
-                
+                model = torch.compile(model, dynamic=False, backend="inductor")
+                logger.info("Inductor MODE YES")
+            elif os.environ.get('MODEL_ACLGRAPH_FLAG', "False").upper() == "TRUE":
+                model = torch.compile(model, dynamic=False, backend="inductor", mode="reduce-overhead")
+                logger.info("Aclgraph MODE YES")
+
             # 采集profiling
             if os.environ.get('MODEL_PROFILING_FLAG', "False").upper() == "TRUE":
                 # 运行step次数
                 steps = 30
                 # 空跑预热
                 for step in range(steps):
-                    logger.info(f"profiling steps == {step}")
                     # 前向传播
                     ctr_predictions, _, _ = model(
                         user_behavior_seq=user_behaviors,
