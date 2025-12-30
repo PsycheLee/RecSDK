@@ -170,6 +170,7 @@ public:
         numContextGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numContext), batchSize_);
         numTargetGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numTarget), batchSize_);
 
+        // 20通过ub的大小计算得到
         vecOnceDataNum_ = blockHeightQ * 20;
 
         pipe.InitBuffer(queueVecScoreQK_, 1, vecOnceDataNum_ * sizeof(float));
