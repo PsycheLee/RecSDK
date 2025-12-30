@@ -22,10 +22,15 @@ See the License for the specific language governing permissions and
 #include <unistd.h>
 #include <sys/syscall.h>
 #include "securec.h"
-//#include "base/dlog_pub.h"
-//#include "toolchain/slog.h"
 #include "base/err_msg.h"
- 
+#if __has_include("toolchain/slog.h")
+    #include "toolchain/slog.h"
+#elif __has_include("base/dlog_pub.h")
+    #include "base/dlog_pub.h"
+#else
+    #error "Neither slog.h nor dlog_pub.h found!"
+#endif
+
 namespace ops {
 namespace utils {
 
