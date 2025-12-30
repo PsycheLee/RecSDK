@@ -131,5 +131,12 @@ static inline bool is_on_device(const void* ptr) {
 }
 #endif
 
+#if defined(__CCE__)
+template <typename T>
+__forceinline__ __device__ T ldg_with_cache_policy(__gm__ T* ptr) {
+  return __ldg<LD_L2CacheType::L2_CACHE_HINT_NOTALLOC_CLEAN, L1CacheType::CACHEABLE>(ptr);
+}
+#endif
+
 }  // namespace hkv
 }  // namespace npu
