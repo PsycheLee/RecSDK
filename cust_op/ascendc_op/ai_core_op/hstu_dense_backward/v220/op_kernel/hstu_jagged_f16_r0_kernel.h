@@ -165,7 +165,7 @@ public:
         BaseShapeArgs baseShape = {batchSize_, headNum, headDim, maxSeqLen_};
         mm_mgmt_.Init(&addrArgs, &baseShape);
 
-        enableTargetMask_ = backwardTilingData_->enableTargetMas == 1;
+        enableTargetMask_ = backwardTilingData_->enableTargetMask == 1;
         enableContextMask_ = backwardTilingData_->enableContextMask == 1;
         numContextGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numContext), batchSize_);
         numTargetGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numTarget), batchSize_);

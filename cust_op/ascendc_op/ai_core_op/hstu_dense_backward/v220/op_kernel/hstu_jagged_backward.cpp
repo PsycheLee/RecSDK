@@ -52,7 +52,7 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
         if (isConstHeadNum && isConstHeadDim && isConstMaskType && isConstEnableBias) {
             HEAD_NUM_SWITCH(tilingDataPtr->headNum, HEAD_NUM, {
                 HEAD_DIM_SWITCH(tilingDataPtr->headDim, HEAD_DIM, {
-                    HstuDenseBackward::HstuJaggedF16R0Kernel<DTYPE_Q, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
+                    HstuDenseBackward::HstuJaggedF16R0Kernel<bfloat16_t, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
                                                              BLOCK_HEIGHT_256, HEAD_NUM, HEAD_DIM>
                         kernel;
                     kernel.Compute(args);
@@ -62,10 +62,20 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
             HstuDenseBackward::HstuDenseBackwardJaggedKernel<bfloat16_t, DTYPE_SEQ_OFFSET_Q> kernel;
             kernel.Compute(args);
         }
-
     } else if (TILING_KEY_IS(3)) {
-        HstuDenseBackward::HstuDenseBackwardJaggedKernel<half, DTYPE_SEQ_OFFSET_Q> kernel;
-        kernel.Compute(args);
+        if (isConstHeadNum && isConstHeadDim && isConstMaskType && isConstEnableBias) {
+            HEAD_NUM_SWITCH(tilingDataPtr->headNum, HEAD_NUM, {
+                HEAD_DIM_SWITCH(tilingDataPtr->headDim, HEAD_DIM, {
+                    HstuDenseBackward::HstuJaggedF16R0Kernel<half, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
+                                                             BLOCK_HEIGHT_256, HEAD_NUM, HEAD_DIM>
+                        kernel;
+                    kernel.Compute(args);
+                });
+            });
+        } else {
+            HstuDenseBackward::HstuDenseBackwardJaggedKernel<half, DTYPE_SEQ_OFFSET_Q> kernel;
+            kernel.Compute(args);
+        }
     } else if (TILING_KEY_IS(2)) {
         HstuDenseBackward::HstuDenseBackwardKernel<float> kernel;
         kernel.Compute(args);
