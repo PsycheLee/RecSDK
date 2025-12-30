@@ -98,14 +98,14 @@ class DumpKernelAscendc {
     // uint32_t total_threads = (search_length + items_per_thread - 1) / items_per_thread;
     // uint32_t threads_per_block = (total_threads + total_blocks - 1) / total_blocks;
 
-    start_idx = GetBlockIdx() * tilingData.thread_num * PROCESS_BLOCK_SIZE;
-    end_idx = start_idx + tilingData.thread_num * PROCESS_BLOCK_SIZE;
+    start_idx = GetBlockIdx() * tilingData->thread_num * PROCESS_BLOCK_SIZE;
+    end_idx = start_idx + tilingData->thread_num * PROCESS_BLOCK_SIZE;
     if (end_idx > search_length) {
       end_idx = search_length;
     }
-    pipe->InitBuffer(que_keys, 1, PROCESS_BLOCK_SIZE * sizeof(K));
-    pipe->InitBuffer(que_vals, 1, PROCESS_BLOCK_SIZE * dim * sizeof(V));
-    pipe->InitBuffer(que_scores, 1, PROCESS_BLOCK_SIZE * sizeof(S));
+    pipe.InitBuffer(que_keys, 1, PROCESS_BLOCK_SIZE * sizeof(K));
+    pipe.InitBuffer(que_vals, 1, PROCESS_BLOCK_SIZE * dim * sizeof(V));
+    pipe.InitBuffer(que_scores, 1, PROCESS_BLOCK_SIZE * sizeof(S));
 
   }
 
@@ -238,6 +238,7 @@ class DumpKernelAscendc {
   __aicore__ inline void Compute() { Process(); }
 
  private:
+  TPipe pipe;
   // 分块大小常量
   static constexpr uint32_t PROCESS_BLOCK_SIZE = 128;
 
