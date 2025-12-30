@@ -231,6 +231,7 @@ public:
 
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
+        this->UniqIndices();
         if (validListLen < 1) {
             return; 
         }
@@ -446,7 +447,7 @@ public:
         ClearGrad();
         pipe_barrier(PIPE_ALL);
         SyncAll();
-
+        
         ComputeGrad();
         pipe_barrier(PIPE_ALL);
         SyncAll();

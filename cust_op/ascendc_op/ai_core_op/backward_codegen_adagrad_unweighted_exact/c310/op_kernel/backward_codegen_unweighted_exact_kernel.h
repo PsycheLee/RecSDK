@@ -39,6 +39,7 @@ constexpr uint32_t NEED_UPDATE = 1;  // 需要更新状态
 constexpr uint32_t COMPUTE_GRAD = 2; // 计算梯度状态
 constexpr int MAX_ARGS_PIPE_LEN = 300;
 constexpr int FLAG_LEN = DATA_ALIGN_BYTES / sizeof(uint32_t);
+constexpr uint32_t MAX_THREADS_PER_BLOCK = 1024;
 
 struct Args {
     GM_ADDR gradOutput;
@@ -111,6 +112,93 @@ __aicore__ inline void CpLocal2Gm(const GlobalTensor<T>& gt, const LocalTensor<T
         DataCopyPad(gt[alignLen / sizeof(T)], lt[alignLen / sizeof(T)], dataCopyExtParams);
     }
 }
+
+__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedup_indices(
+    __gm__ uint64_t* indices,               // 原始 indices（若 enableHash=false）
+    __gm__ uint64_t* hashIndices,           // 哈希后 indices（若 enableHash=true）
+    __gm__ int64_t* offsets,                // shape: [offsetsDim0], 单调递增
+    __gm__ int64_t* hashSizeCumsumGT, // shape: [num_tables], 全表偏移前缀和
+    __gm__ uint32_t* workspace,             // 去重标志位数组，初始化为 CLEAR
+    __gm__ uint64_t* indicesUniq,           // 输出：全局去重后的 indices
+    __ubuf__ int64_t* validListLenPtr,      // 全局计数器（需 host 初始化为 0）
+    int64_t offsetOfThisCore,               // 当前 core 负责的 global indices 起始位置
+    int64_t lenOfThisCore,                  // 当前 core 需处理的 indices 数量
+    bool enableHash,
+    int64_t offsetsDim0,                    // = B * T + 1
+    int64_t batchSize                       // = B (每个 table 的 batch 数)
+) {
+    int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
+    int32_t numThreads = AscendC::Simt::GetThreadNum<0>();
+
+    // === Step 1: 分配本线程负责的连续 local 范围 ===
+    if (lenOfThisCore == 0) return;
+
+    int64_t elements_per_thread = lenOfThisCore / numThreads;
+    int64_t remainder = lenOfThisCore % numThreads;
+
+    int64_t start, end;
+    if (threadIdx < remainder) {
+        start = threadIdx * (elements_per_thread + 1);
+        end   = start + elements_per_thread + 1;
+    } else {
+        start = threadIdx * elements_per_thread + remainder;
+        end   = start + elements_per_thread;
+    }
+
+    if (start >= lenOfThisCore) return;
+
+    // === Step 2: 定位第一个 global_index_pos 所属的 offsets 段（仅一次二分）===
+    int64_t global_first = offsetOfThisCore + start;
+    int64_t currentOffsetIndex = 0;
+
+    // 二分查找：找到最大的 k 满足 offsets[k] <= global_first
+    int64_t low = 0, high = offsetsDim0 - 2; // 注意：比较到 offsets[k+1]，所以 k 最大为 offsetsDim0-2
+    while (low <= high) {
+        int64_t mid = (low + high) >> 1;
+        if (offsets[mid] <= global_first) {
+            currentOffsetIndex = mid;
+            low = mid + 1;
+        } else {
+            high = mid - 1;
+        }
+    }
+
+    // === Step 3: 遍历本线程负责的连续段 ===
+    for (int64_t local_i = start; local_i < end; ++local_i) {
+        int64_t global_index_pos = offsetOfThisCore + local_i;
+
+        // 线性推进 currentOffsetIndex 直到覆盖当前 global_index_pos
+        // 条件：global_index_pos >= offsets[currentOffsetIndex + 1]
+        while (currentOffsetIndex + 1 < offsetsDim0 &&
+               global_index_pos >= offsets[currentOffsetIndex + 1]) {
+            currentOffsetIndex++;
+        }
+
+        // 计算 table index
+        int64_t tableIndex = currentOffsetIndex / batchSize;
+
+        // 获取原始 index 值
+        uint64_t raw_index = enableHash ? hashIndices[global_index_pos] : indices[global_index_pos];
+
+        // 计算全表偏移
+        int64_t hashStart = hashSizeCumsumGT.GetValue(tableIndex);
+        uint64_t thisIndForTotalTable = hashStart + raw_index;
+
+        // 原子去重
+        uint32_t old_flag = AscendC::Simt::AtomicCas(
+            workspace + thisIndForTotalTable,
+            static_cast<uint32_t>(CLEAR),
+            static_cast<uint32_t>(NEED_UPDATE)
+        );
+
+        if (old_flag == CLEAR) {
+            // 首次命中：原子分配输出位置
+            int64_t uniqPos = AscendC::Simt::AtomicAdd(validListLenPtr, 1LL);
+            indicesUniq[offsetOfThisCore + uniqPos] = thisIndForTotalTable;
+        }
+    }
+}
+
 
 class BackwardCodegenUnweightedExactKernel {
 public:
@@ -194,6 +282,7 @@ public:
         // 修改：workspace现在包含两个部分：标记区域(uint32_t)和去重索引列表(uint64_t)
         workspaceGT.SetGlobalBuffer((__gm__ uint32_t*)workspace, totalHashSize);
         indicesUniqGT.SetGlobalBuffer((__gm__ uint64_t*)((__gm__ uint32_t*)workspace + totalHashSize), indicesDim0);
+        validListLenPtrLt = tbuf.Get<float>();
     }
 
     __aicore__ inline void InitOffset()
@@ -214,6 +303,7 @@ public:
         // Init pipe
         pipe.InitBuffer(queIn, 2, blockLen * sizeof(float));
         pipe.InitBuffer(queOut, 2, blockLen * sizeof(float));
+        pipe.InitBuffer(tbuf, 1, size(uint64_t));
     }
 
     __aicore__ inline void Init(Args args)
@@ -389,24 +479,8 @@ public:
                     thisIndForThisTable = GetOffset(indices, indicesInd);
                 }
                 int64_t thisIndForTotalTable = cachedHashStart + thisIndForThisTable;
-                
-                // 使用atomicCas实现索引去重
-                uint32_t old_flag = AtomicCas((__gm__ uint32_t*)workspace + thisIndForTotalTable, CLEAR, NEED_UPDATE);
-                // uint32_t old_flag = AscendC::Simt::AtomicOr((__gm__ uint32_t*)workspace + thisIndForTotalTable, NEED_UPDATE);
-                if (old_flag == CLEAR) {
-                    // 如果之前是CLEAR状态，说明这个索引是第一次被处理，记录到去重索引列表中
-                    // printf("totalHashSize %d , offsetOfThisCore + validListLen %d, lenOfThisCore %d, thisIndForTotalTable %d \n", totalHashSize, offsetOfThisCore + validListLen, lenOfThisCore, thisIndForTotalTable);
-                    // *(indicesUniqGTGmAddr + offsetOfThisCore + validListLen) = thisIndForTotalTable;
-                    
-                    indicesUniqGT.SetValue(offsetOfThisCore + validListLen, thisIndForTotalTable);
-                    AscendC::DataCacheCleanAndInvalid<uint64_t, AscendC::CacheLine::SINGLE_CACHE_LINE, AscendC::DcciDst::CACHELINE_OUT>(indicesUniqGT[offsetOfThisCore + validListLen]);
-                    validListLen++;
-                }
-
-                
                 // Out offset
                 int64_t thisOutOffset = thisWeightOffset + thisIndForThisTable * embedDim;
-
                 int64_t inputBatchInd = thisOffsetIndex % gradOutputDim0;
 
                 int64_t inputOffset;
@@ -457,6 +531,39 @@ public:
             SetAtomicNone();
             queOut.FreeTensor(newOutLt);
         }
+    }
+
+    __aicore__ inline void UniqIndices() 
+    { 
+            // ThisCoreLen
+        validListLenPtrLt.SetValue(0, 0);
+
+        if (lenOfThisCore < (static_cast<int64_t>)MAX_THREADS_PER_BLOCK) {
+            uint32_t numThreadOfPerCore = lenOfThisCore;
+        } else {
+            uint32_t numThreadOfPerCore = MAX_THREADS_PER_BLOCK;
+        } 
+        
+        int64_t lenOfPerThreadPerCore = lenOfThisCore / numThreadOfPerCore;
+        int64_t leftCoreLen = lenOfThisCore % numThreadOfPerCore;
+
+    // 调用 SIMT kernel
+        AscendC::Simt::VF_CALL<simt_dedup_indices>(
+            AscendC::Simt::Dim3{numThreadOfPerCore, 1, 1},
+
+            (__gm__ uint64_t*)indicesGT.GetPhyAddr(),
+            (__gm__ uint64_t*)hashIndicesGT.GetPhyAddr(),
+            (__gm__ int64_t*)offsetsGT.GetPhyAddr(),
+            (__gm__ int64_t*)hashSizeCumsumGT.GetPhyAddr(),
+            (__gm__ uint32_t*)workspaceGT.GetPhyAddr(),
+            (__gm__ uint64_t*)indicesUniqGT.GetPhyAddr(),
+            (__ubuf__ int64_t*)validListLenPtrLt.GetPhyAddr(),
+            offsetOfThisCore,
+            lenOfThisCore,
+            enableHash,
+            offsetsDim0,
+            batchSize
+        );
     }
 
     // GM_ADDR
@@ -515,6 +622,7 @@ public:
     TPipe pipe;
     TQue<TPosition::VECIN, 1> queIn;
     TQue<TPosition::VECOUT, 1> queOut;
+    TBuf<TPosition::VECCALC> tbuf;
 
     // ThisCoreAddr
     GlobalTensor<float> devWeightsGT;
@@ -527,6 +635,7 @@ public:
     GlobalTensor<float> weightsDevOutGT;
     GlobalTensor<int64_t> hashSizeCumsumGT;
 
+    LocalTensor<uint64_t> validListLenPtrLt;
     // 有效索引数量
     int64_t validListLen;
 };
