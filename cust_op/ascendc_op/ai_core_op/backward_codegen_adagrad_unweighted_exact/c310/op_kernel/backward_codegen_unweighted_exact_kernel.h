@@ -303,7 +303,7 @@ public:
         // Init pipe
         pipe.InitBuffer(queIn, 2, blockLen * sizeof(float));
         pipe.InitBuffer(queOut, 2, blockLen * sizeof(float));
-        pipe.InitBuffer(tbuf, 1, sizeof(uint64_t));
+        pipe.InitBuffer(tbuf, sizeof(uint64_t));
     }
 
     __aicore__ inline void Init(Args args)
@@ -557,7 +557,7 @@ public:
             (__gm__ int64_t*)hashSizeCumsum,
             (__gm__ uint32_t*)workspace,
             (__gm__ uint64_t*)indicesUniqGT.GetPhyAddr(),
-            (__ubuf__ int64_t*)validListLenPtrLt.GetPhyAddr(),
+            (__ubuf__ uint64_t*)validListLenPtrLt.GetPhyAddr(),
             offsetOfThisCore,
             lenOfThisCore,
             enableHash,
