@@ -193,7 +193,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
 
         if (old_flag == CLEAR) {
             // 首次命中：原子分配输出位置
-            int64_t uniqPos = AscendC::Simt::AtomicAdd(validListLenPtr, 1LL);
+            int64_t uniqPos = AscendC::Simt::AtomicAdd(validListLenPtr, 1ULL);
             indicesUniq[offsetOfThisCore + uniqPos] = thisIndForTotalTable;
         }
     }
