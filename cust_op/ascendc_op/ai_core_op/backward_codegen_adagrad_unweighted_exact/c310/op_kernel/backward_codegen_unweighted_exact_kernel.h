@@ -402,7 +402,7 @@ public:
                     AscendC::DataCacheCleanAndInvalid<uint64_t, AscendC::CacheLine::SINGLE_CACHE_LINE, AscendC::DcciDst::CACHELINE_OUT>(indicesUniqGT[offsetOfThisCore + validListLen]);
                     validListLen++;
                 }
-                  这个原子性能差
+
                 
                 // Out offset
                 int64_t thisOutOffset = thisWeightOffset + thisIndForThisTable * embedDim;
