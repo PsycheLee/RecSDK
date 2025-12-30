@@ -449,9 +449,6 @@ public:
         int64_t cachedHashStart = 0;
         int64_t cachedInputEmbedOffset = 0;
 
-        // 初始化有效索引计数器
-        validListLen = 0;
-
         while (remain > 0) {
             int64_t thisLen = 0;
             while (thisLen < indicesNumOneBlock && remain > 0) {
@@ -564,7 +561,7 @@ public:
             offsetsDim0,
             batchSize
         );
-        validListLen = static_cast<uint64_t>(validListLenPtrLt[0]);
+        validListLen = static_cast<int64_t>(validListLenPtrLt[0]);
     }
 
     // GM_ADDR
