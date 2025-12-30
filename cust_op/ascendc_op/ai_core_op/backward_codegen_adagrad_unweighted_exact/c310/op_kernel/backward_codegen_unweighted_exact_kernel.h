@@ -181,7 +181,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
         uint64_t raw_index = enableHash ? hashIndices[global_index_pos] : indices[global_index_pos];
 
         // 计算全表偏移
-        int64_t hashStart = hashSizeCumsumGT.GetValue(tableIndex);
+        int64_t hashStart = hashSizeCumsumGT[tableIndex];
         uint64_t thisIndForTotalTable = hashStart + raw_index;
 
         // 原子去重
@@ -538,7 +538,7 @@ public:
             // ThisCoreLen
         validListLenPtrLt.SetValue(0, 0);
         uint32_t numThreadOfPerCore;
-        if (lenOfThisCore < (static_cast<int64_t>)MAX_THREADS_PER_BLOCK) {
+        if (lenOfThisCore < static_cast<int64_t>(MAX_THREADS_PER_BLOCK)) {
             numThreadOfPerCore = lenOfThisCore;
         } else {
             numThreadOfPerCore = MAX_THREADS_PER_BLOCK;
