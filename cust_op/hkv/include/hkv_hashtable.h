@@ -35,6 +35,7 @@
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
 #include "aclrtlaunch_find_or_insert_ptr_kernel_v2.h"
 #include "aclrtlaunch_insert_or_assign_kernel.h"
+#include "aclrtlaunch_find_ptr_with_digest_kernel.h"
 #include "aclrtlaunch_find_ptr_kernel.h"
 #include "aclrtlaunch_find_and_update_kernel_with_filter.h"
 #include "aclrtlaunch_find_and_update_kernel.h"
@@ -1641,9 +1642,10 @@ class HashTable : public HashTableBase<K, V, S> {
     if (n == 0) {
       return;
     }
-    ACLRT_LAUNCH_KERNEL(find_ptr_kernel)(
-      block_dim_, stream, table_->buckets, table_->buckets_num, options_.max_bucket_size,
-      options_.dim, const_cast<key_type*>(keys), values, scores, founds, n, global_epoch_, value_size_);
+    ACLRT_LAUNCH_KERNEL(find_ptr_with_digest_kernel)(
+      block_dim_, stream, table_->buckets, table_->capacity, table_->buckets_num, options_.max_bucket_size,
+      options_.dim, const_cast<key_type*>(keys), values, scores, founds, n, global_epoch_, value_size_,
+      table_->max_bucket_shift, table_->capacity_divisor_magic, table_->capacity_divisor_shift);
     NpuCheckError();
   }
 
