@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -81,10 +81,6 @@ else
 fi
 
 cd ..
-
-sed -i '/\${ASCEND_CANN_PACKAGE_PATH}\/include/a\
-\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc
-' ./cmake/*.cmake
 
 bash build.sh
 

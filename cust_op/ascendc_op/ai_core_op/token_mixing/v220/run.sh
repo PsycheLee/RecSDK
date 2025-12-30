@@ -16,9 +16,6 @@
 
 set -e
 
-onnx_path=$(dirname "$(readlink -f "$0")")/../../../build/scripts/onnx_plugin
-json_file=$onnx_path/json.hpp
-
 VALID_AI_CORES=(
     "ai_core-Ascend910B1"
     "ai_core-Ascend910B2"
@@ -48,7 +45,7 @@ fi
 # 利用msopgen生成可编译文件
 rm -rf ./token_mixing
 msopgen gen -i token_mixing.json -f tf -c ${ai_core} -lan cpp -out ./token_mixing -m 0 -op TokenMixing
-rm -rf token_mixining/op_kernel/*.h
+rm -rf token_mixing/op_kernel/*.h
 rm -rf token_mixing/op_kernel/*.cpp
 rm -rf token_mixing/op_host/*.h
 rm -rf token_mixing/op_host/*.cpp
