@@ -21,9 +21,10 @@
 using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void find_ptr_with_digest_kernel(
-    GM_ADDR buckets, uint64_t buckets_num,
+    GM_ADDR buckets, uint64_t capacity, uint64_t buckets_num,
     uint32_t bucket_capacity, uint32_t dim, GM_ADDR keys, GM_ADDR value_ptrs,
-    GM_ADDR scores, GM_ADDR founds, uint64_t n, uint64_t global_epoch, uint32_t value_size) {
+    GM_ADDR scores, GM_ADDR founds, uint64_t n, uint64_t global_epoch, uint32_t value_size,
+    uint32_t max_bucket_shift, uint64_t capacity_divisor_magic, uint64_t capacity_divisor_shift) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   const uint64_t thread_all = THREAD_NUM * GetBlockNum();
@@ -32,6 +33,7 @@ extern "C" __global__ __aicore__ void find_ptr_with_digest_kernel(
     value_size,
     (Simt::VF_CALL<find_ptr_with_digest_kernel_vf<uint64_t, DTYPE, uint64_t>>(
         Simt::Dim3{static_cast<uint32_t>(THREAD_NUM), 1, 1}, buckets,
-        buckets_num, bucket_capacity, dim, keys, value_ptrs, scores, founds,
-        n, thread_all, global_epoch, GetBlockIdx())));
+        capacity, buckets_num, bucket_capacity, dim, keys, value_ptrs, scores, founds,
+        n, thread_all, global_epoch, GetBlockIdx(), max_bucket_shift, capacity_divisor_magic,
+        capacity_divisor_shift)));
 }
