@@ -238,7 +238,6 @@ class DumpKernelAscendc {
   __aicore__ inline void Compute() { Process(); }
 
  private:
-  TPipe pipe;
   // 分块大小常量
   static constexpr uint32_t PROCESS_BLOCK_SIZE = 128;
 
