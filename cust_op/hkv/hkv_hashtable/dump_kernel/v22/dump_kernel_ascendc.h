@@ -103,6 +103,10 @@ class DumpKernelAscendc {
     if (end_idx > search_length) {
       end_idx = search_length;
     }
+    pipe->InitBuffer(que_keys, 1, PROCESS_BLOCK_SIZE * sizeof(K));
+    pipe->InitBuffer(que_vals, 1, PROCESS_BLOCK_SIZE * dim * sizeof(V));
+    pipe->InitBuffer(que_scores, 1, PROCESS_BLOCK_SIZE * sizeof(S));
+
   }
 
   __aicore__ inline void Process() {
@@ -140,17 +144,31 @@ class DumpKernelAscendc {
                                 block_size * dim);
     scores_in_gt.SetGlobalBuffer(reinterpret_cast<__gm__ S*>(bucket_scores_ptr),
                                   block_size);
+                        
+    LocalTensor<K> keys = que_keys.AllocTensor<K>();
+    LocalTensor<V> vals = que_vals.AllocTensor<V>();
+    LocalTensor<S> scores = que_scores.AllocTensor<S>();
 
-    DataCopy(keys_out_gt[block_start], keys_in_gt, block_size);
+    DataCopy(keys, keys_in_gt, block_size);
+    DataCopy(vals, vals_in_gt, block_size * dim);
+    DataCopy(scores, scores_in_gt, block_size);
 
-    DataCopy(vals_out_gt[block_start * dim], vals_in_gt, block_size * dim);
+    que_keys.EnQue(keys);
+    que_vals.EnQue(vals);
+    que_scores.EnQue(scores);
 
-    DataCopy(scores_out_gt[block_start], scores_in_gt, block_size);
+    LocalTensor<K> keys_out = que_keys.DeQue<K>();
+    LocalTensor<V> vals_out = que_vals.DeQue<V>();
+    LocalTensor<S> scores_out = que_scores.DeQue<S>();
+    
+    DataCopy(keys_out_gt[block_start], keys_out, block_size);
+    DataCopy(vals_out_gt[block_start * dim], vals_out, block_size * dim);
+    DataCopy(scores_out_gt[block_start], scores_out, block_size);
 
     // que_tuples.FreeTensor(tuples);
-    // que_keys.FreeTensor(keys);
-    // que_vals.FreeTensor(vals);
-    // que_scores.FreeTensor(scores);
+    que_keys.FreeTensor(keys_out);
+    que_vals.FreeTensor(vals_out);
+    que_scores.FreeTensor(scores_out);
   }
 
 
