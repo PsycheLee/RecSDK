@@ -412,7 +412,6 @@ def evaluate_model(model, test_loader, criterion, device):
                     "model_name": "SIM",
                     "QPS": QPS,
                     "AVG Latency": e2e_avg_time,
-                    "Step_avg_time": step_avg_time,
                     "P99 Latency": p99,
                     "P90 Latency": p90
                 }
