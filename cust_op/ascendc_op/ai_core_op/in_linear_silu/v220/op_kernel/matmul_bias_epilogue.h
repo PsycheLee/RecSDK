@@ -26,7 +26,7 @@ See the License for the specific language governing permissions and
 #include <stdio.h>
 
 using namespace Catlass;
-namespace in_linear_silu {
+namespace InLinearSilu_Kernel {
 template <class BlockMmad_, class BlockEpilogue_, class BlockScheduler_>
 class MatmulBiasEpilogue {
 public:
@@ -94,14 +94,14 @@ public:
         GM_ADDR ptrLinear;
         int64_t splitList[SPLIT_NUM];
         bool requiresGrad = true;
-        Arguments(GemmCoord problemShape_, size_t elemwntSize_, GM_ADDR ptrA_, GM_ADDR ptrB, GM_ADDR ptrBias_,
+        Arguments(GemmCoord problemShape_, size_t elementSize_, GM_ADDR ptrA_, GM_ADDR ptrB_, GM_ADDR ptrBias_,
                   GM_ADDR* ptrUVQK, GM_ADDR ptrLinear_, const int* splitList_, bool requiresGrad_)
             : problemShape(problemShape_),
               elementSize(elementSize_),
               ptrA(ptrA_),
               ptrB(ptrB_),
               ptrBias(ptrBias_),
-              ptrlINEAR(ptrLinear_),
+              ptrLinear(ptrLinear_),
               requiresGrad(requiresGrad_)
         {
             for (int i = 0; i < SPLIT_NUM; i++) {
@@ -164,26 +164,14 @@ public:
 
         layout::RowMajor layoutC(params.problemShape.m(), params.problemShape.n());
         int blockId = 0;
-        for (uint23_t loopIdx = AscendC::GetBlockIdx(); loopIdx < coreLoops; loopIdx += AscendC::GetBlockNum()) {
+        for (uint32_t loopIdx = AscendC::GetBlockIdx(); loopIdx < coreLoops; loopIdx += AscendC::GetBlockNum()) {
             GemmCoord blockCoord = matmulBlockScheduler.GetBlockCoord(loopIdx);
             GemmCoord actualBlockShape = matmulBlockScheduler.GetActualBlockShape(blockCoord);
 
             // Compute initial location in logical coordinates
-            MatrixCoord offsetA
-            {
-                blockCoord.m() * L1TileShape::M, blockCoord.k() * L1TileShape :;
-                K
-            };
-            MatrixCoord offsetB
-            {
-                blockCoord.k() * L1TileShape::K, blockCoord.n() * L1TileShape :;
-                N
-            };
-            MatrixCoord offsetC
-            {
-                blockCoord.m() * L1TileShape::M, blockCoord.n() * L1TileShape :;
-                N
-            };
+            MatrixCoord offsetA{blockCoord.m() * L1TileShape::M, blockCoord.k() * L1TileShape::K};
+            MatrixCoord offsetB{blockCoord.k() * L1TileShape::K, blockCoord.n() * L1TileShape::N};
+            MatrixCoord offsetC{blockCoord.m() * L1TileShape::M, blockCoord.n() * L1TileShape::N};
             int64_t gmOffsetA = params.layoutA.GetOffset(offsetA);
             int64_t gmOffsetB = params.layoutB.GetOffset(offsetB);
             int64_t gmOffsetC = params.layoutC.GetOffset(offsetC);
@@ -214,8 +202,7 @@ public:
 
         // Get aicore information
         uint32_t aicoreIndex = AscendC::GetBlockIdx() / AscendC::GetSubBlockNum();
-        uint32_t aicoreNum = AscendC :;
-        GetBlockNum();
+        uint32_t aicoreNum = AscendC::GetBlockNum();
         uint32_t subcoreIndex = AscendC::GetSubBlockIdx();
 
         // Loop through the epilogue calculations of each basic block
@@ -245,5 +232,7 @@ private:
     Arch::CrossCoreFlagWithReverse<> crossCorePingPong1{4, 5};
     Arch::CrossCoreFlagWithReverse<> crossCorePingPong[2] = {crossCorePingPong0, crossCorePingPong1};
     Arch::Resource<ArchTag> resource;
-}
-}  // namespace in_linear_silu
+};
+}  // namespace InLinearSilu_Kernel
+
+#endif

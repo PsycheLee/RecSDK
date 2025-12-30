@@ -19,8 +19,6 @@ See the License for the specific language governing permissions and
 #include "tiling/platform/platform_ascendc.h"
 #include "ops_log.h"
 
-using namespace std;
-
 namespace {
 constexpr size_t ATTR_INDEX_SPLIT_LIST = 0;
 constexpr size_t ATTR_INDEX_REQUIRES_GRAD = 1;
@@ -41,15 +39,15 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     const gert::Shape x_shape = context->GetInputShape(INPUT_INDEX_X)->GetStorageShape();
     const gert::Shape weight_shape = context->GetInputShape(INPUT_INDEX_WEIGHT)->GetStorageShape();
     tiling.set_m(x_shape.GetDim(0));
-    tiling.set_m(x_shape.GetDim(1));
-    tiling.set_m(weight_shape.GetDim(0));
+    tiling.set_k(x_shape.GetDim(1));
+    tiling.set_n(weight_shape.GetDim(0));
     const auto attrs = context->GetAttrs();
     OPS_LOG_E_IF_NULL("attrs", attrs, return ge::GRAPH_FAILED);
     auto requires_grad = attrs->GetBool(ATTR_INDEX_REQUIRES_GRAD);
     tiling.set_requiresGrad(requires_grad);
 
     auto split_arg_list = attrs->GetListInt(ATTR_INDEX_SPLIT_LIST)->GetData();
-    tiling.set_splitList(static_cast<int64_t*>(split_arg_list));
+    tiling.set_splitList((int64_t*)split_arg_list);
 
     tiling.set_transB(true);
 
@@ -87,7 +85,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
         string ops_desc = "output_shape" + std::to_string(i);
         OPS_LOG_E_IF_NULL(ops_desc.c_str(), output_shape, return ge::GRAPH_FAILED);
         output_shape->SetDimNum(2);
-        output_shape->SetDim(0, row);
+        output_shape->SetDim(0, x_shape->GetDim(0));
         output_shape->SetDim(1, split_arg_list[i]);
     }
 

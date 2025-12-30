@@ -18,7 +18,7 @@ See the License for the specific language governing permissions and
 
 #include "in_linear_silu_kernel.h"
 
-using namespace in_linear_silu;
+using namespace InLinearSilu_Kernel;
 
 extern "C" __global__ __aicore__ void in_linear_silu(GM_ADDR x, GM_ADDR weight, GM_ADDR bias, GM_ADDR user,
                                                      GM_ADDR value, GM_ADDR query, GM_ADDR key, GM_ADDR linearOutput,

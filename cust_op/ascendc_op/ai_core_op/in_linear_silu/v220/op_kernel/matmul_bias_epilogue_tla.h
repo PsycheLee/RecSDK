@@ -29,7 +29,7 @@ See the License for the specific language governing permissions and
 #include "tla/tensor.hpp"
 
 using namespace Catlass;
-namespace in_linear_silu {
+namespace InLinearSilu_Kernel {
 template <class BlockMmad_, class BlockEpilogue_, class BlockScheduler_>
 class MatmulBiasTlaEpilogue {
 public:
@@ -248,6 +248,6 @@ private:
     Arch::CrossCoreFlagWithReverse<> crossCorePingPong[2] = {crossCorePingPong0, crossCorePingPong1};
     Arch::Resource<ArchTag> resource;
 };
-}  // namespace in_linear_silu
+}  // namespace InLinearSilu_Kernel
 
 #endif
