@@ -35,13 +35,18 @@ def _determine_ranktable_format() -> bool:
     return is_new_chip
 
 
+def _validate_list_in_dict(data_dict: dict, key: str):
+    if key not in data_dict:
+        raise AttributeError(f"Lack of attribute {key}")
+    
+    list_to_check = data_dict.get(key)
+    if not list_to_check:
+        raise ValueError(f"{key} is empty.")
+
+
 def _parse_new_ranktable_format(ranktable_info: dict) -> Dict[int, int]:
-    if RankTableInfo.RANK_LIST.value not in ranktable_info:
-        raise AttributeError("Lack of attribute rank_list")
+    _validate_list_in_dict(ranktable_info, RankTableInfo.RANK_LIST.value)
     rank_list = ranktable_info.get(RankTableInfo.RANK_LIST.value)
-    if not rank_list:
-        raise ValueError("Rank_list is empty")
-    class_safe_check("Rank_list", rank_list, (list,))
 
     rank_to_device_dict = {}
     for infos in rank_list:
@@ -64,10 +69,7 @@ def _parse_new_ranktable_format(ranktable_info: dict) -> Dict[int, int]:
 
 
 def _parse_ranktable_format(ranktable_info: dict) -> Dict[int, int]:
-    if RankTableInfo.SERVER_LIST.value not in ranktable_info:
-        raise AttributeError("Lack of attribute server_list.")
-    if not ranktable_info.get(RankTableInfo.SERVER_LIST.value):
-        raise ValueError("Server_list is empty.")
+    _validate_list_in_dict(ranktable_info, RankTableInfo.SERVER_LIST.value)
     if RankTableInfo.DEVICE.value not in ranktable_info.get(RankTableInfo.SERVER_LIST.value)[0]:
         raise AttributeError(f"Lack of attribute device.")
 
