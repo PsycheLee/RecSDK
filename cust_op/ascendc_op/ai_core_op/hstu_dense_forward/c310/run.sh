@@ -44,6 +44,8 @@ fi
 rm -rf ./hstu_dense_forward
 msopgen gen -i ../v220/hstu_dense_forward.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_forward -m 0 -op HstuDenseForward
 cp -rf ../v220/op_kernel hstu_dense_forward/
+# 用 c310 目录下的 A5 版本文件覆盖 bsnd.h
+cp -rf hstu_dense_forward_kernel_patten_bsnd.h hstu_dense_forward/op_kernel/
 cp -rf ../v220/op_host/*.h hstu_dense_forward/op_host/
 cp -rf ../v220/op_host/hstu_*.cpp hstu_dense_forward/op_host/
 cp -rf ../v220/op_host/tiling_policy.cpp hstu_dense_forward/op_host/
@@ -77,6 +79,15 @@ line=`expr ${line} + 2`
 sed -i "${line}s/True/False/g" CMakePresets.json
 
 sed -i "1i #define SUPPORT_910_95" ./op_kernel/matmul_constexpr.h
+sed -i "1i #define SUPPORT_910_95" ./op_host/hstu_dense_forward.cpp
+
+# 在文件末尾（最后一个 #endif 之前）添加 A5 版本的 include
+# 找到最后一个 #endif 的行号
+last_endif_line=$(grep -n "^#endif" ./op_kernel/hstu_dense_forward_kernel_patten_bsnd.h | tail -1 | cut -d: -f1)
+if [ -n "$last_endif_line" ]; then
+    # 在该行之前插入 include
+    sed -i "${last_endif_line}i #include \"hstu_dense_forward_kernel_patten_bsnd_a5.h\"" ./op_kernel/hstu_dense_forward_kernel_patten_bsnd.h
+fi
 
 add_cmake_line="install(FILES \${CMAKE_CURRENT_SOURCE_DIR}/../../../v220/hstu_dense_forward.json DESTINATION packages/vendors/\${vendor_name}/op_impl/ai_core/tbe/\${vendor_name}_impl/dynamic)"
 sed -i '$a\'"$add_cmake_line" ./op_kernel/CMakeLists.txt
