@@ -306,7 +306,7 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
   V* d_vectors_huge;
   NPU_CHECK(aclrtMalloc((void**)&d_keys_huge, init_capacity * sizeof(K),
                         ACL_MEM_MALLOC_HUGE_FIRST));
-  NPU_CHECK(aclrtMalloc((void**)&d_scores_real, init_capacity * sizeof(S),
+  NPU_CHECK(aclrtMalloc((void**)&d_scores_huge, init_capacity * sizeof(S),
                         ACL_MEM_MALLOC_HUGE_FIRST));
   NPU_CHECK(aclrtMalloc((void**)&d_vectors_huge, init_capacity * sizeof(V) * dim,
                         ACL_MEM_MALLOC_HUGE_FIRST));
