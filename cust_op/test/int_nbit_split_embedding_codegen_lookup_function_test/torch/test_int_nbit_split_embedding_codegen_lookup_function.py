@@ -21,6 +21,7 @@ torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
 DEVICE = "npu:0"
 
+
 def set_seed(seed):
     random.seed(seed)
     np.random.seed(seed)
