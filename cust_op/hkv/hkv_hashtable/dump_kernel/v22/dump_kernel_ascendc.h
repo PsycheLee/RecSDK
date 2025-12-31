@@ -63,19 +63,9 @@ class DumpKernelAscendc {
     dim = tilingData->dim;
     buckets_num = tilingData->buckets_num;
 
-    // __gm__ Bucket<K, V, S>* __restrict__ buckets =
-    //     reinterpret_cast<__gm__ Bucket<K, V, S>*>(buckets_gm);
-
     buckets_gm_ = buckets_gm;
     table_gm_ = table_gm;
 
-    // 设置全局内存缓冲区
-    // keys_in_gt.SetGlobalBuffer(reinterpret_cast<__gm__ K*>(buckets->keys_),
-    //                             search_length);
-    // vals_in_gt.SetGlobalBuffer(reinterpret_cast<__gm__ V*>(buckets->vals_),
-    //                             search_length * dim);
-    // scores_in_gt.SetGlobalBuffer(reinterpret_cast<__gm__ S*>(buckets->scores_),
-    //                               search_length);
     keys_out_gt.SetGlobalBuffer(reinterpret_cast<__gm__ K*>(key_gm),
                                 search_length);
     vals_out_gt.SetGlobalBuffer(reinterpret_cast<__gm__ V*>(val_gm),
@@ -91,28 +81,18 @@ class DumpKernelAscendc {
     pipe.InitBuffer(que_vals, 1, PROCESS_BLOCK_SIZE * dim * sizeof(V));
     pipe.InitBuffer(que_scores, 1, PROCESS_BLOCK_SIZE * sizeof(S));
 
-    // 计算当前核的处理范围
-    // uint32_t total_blocks = 64;
-    // //uint32_t total_threads = tilingData.thread_num * total_blocks;
-    // uint32_t items_per_thread = PROCESS_BLOCK_SIZE;
-    // uint32_t total_threads = (search_length + items_per_thread - 1) / items_per_thread;
-    // uint32_t threads_per_block = (total_threads + total_blocks - 1) / total_blocks;
-
-    start_idx = GetBlockIdx() * tilingData->thread_num * PROCESS_BLOCK_SIZE;
-    end_idx = start_idx + tilingData->thread_num * PROCESS_BLOCK_SIZE;
+    start_idx = GetBlockIdx() * buckets_num;
+    end_idx = start_idx + buckets_num;
     if (end_idx > search_length) {
       end_idx = search_length;
     }
-    pipe.InitBuffer(que_keys, 1, PROCESS_BLOCK_SIZE * sizeof(K));
-    pipe.InitBuffer(que_vals, 1, PROCESS_BLOCK_SIZE * dim * sizeof(V));
-    pipe.InitBuffer(que_scores, 1, PROCESS_BLOCK_SIZE * sizeof(S));
 
   }
 
   __aicore__ inline void Process() {
     // 分块处理，每块PROCESS_BLOCK_SIZE个元素
     for (uint32_t block_start = start_idx; block_start < end_idx;
-         block_start += PROCESS_BLOCK_SIZE) {
+         block_start += 1) {
       uint32_t block_end = block_start + PROCESS_BLOCK_SIZE;
       if (block_end > end_idx) {
         block_end = end_idx;
@@ -120,7 +100,7 @@ class DumpKernelAscendc {
 
       __gm__ Bucket<K, V, S>* __restrict__ buckets =
       reinterpret_cast<__gm__ Bucket<K, V, S>*>(buckets_gm_);
-      __gm__ Bucket<K, V, S>* bucket = buckets + (block_start) / bucket_max_size;
+      __gm__ Bucket<K, V, S>* bucket = buckets + block_start;
       GM_ADDR bucket_keys_ptr = (GM_ADDR)bucket->keys_;
       GM_ADDR bucket_values_ptr = (GM_ADDR)bucket->vectors;
       GM_ADDR bucket_scores_ptr = (GM_ADDR)bucket->scores_;
@@ -128,7 +108,7 @@ class DumpKernelAscendc {
       uint32_t block_size = block_end - block_start;
 
       // 处理当前块
-      ProcessBlock1(block_start, block_size, bucket_keys_ptr, bucket_values_ptr,
+      ProcessBlock1(block_start, PROCESS_BLOCK_SIZE, bucket_keys_ptr, bucket_values_ptr,
                     bucket_scores_ptr);
     }
   }
@@ -161,9 +141,9 @@ class DumpKernelAscendc {
     LocalTensor<V> vals_out = que_vals.DeQue<V>();
     LocalTensor<S> scores_out = que_scores.DeQue<S>();
     
-    DataCopy(keys_out_gt[block_start], keys_out, block_size);
-    DataCopy(vals_out_gt[block_start * dim], vals_out, block_size * dim);
-    DataCopy(scores_out_gt[block_start], scores_out, block_size);
+    DataCopy(keys_out_gt[block_start * block_size], keys_out, block_size);
+    DataCopy(vals_out_gt[block_start * dim * block_size], vals_out, block_size * dim);
+    DataCopy(scores_out_gt[block_start * block_size], scores_out, block_size);
 
     // que_tuples.FreeTensor(tuples);
     que_keys.FreeTensor(keys_out);

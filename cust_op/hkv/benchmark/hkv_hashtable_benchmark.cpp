@@ -301,6 +301,16 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
   K* d_evict_keys;
   S* d_evict_scores;
 
+  K* d_keys_huge;
+  S* d_scores_huge;
+  V* d_vectors_huge;
+  NPU_CHECK(aclrtMalloc((void**)&d_keys_huge, init_capacity * sizeof(K),
+                        ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_scores_real, init_capacity * sizeof(S),
+                        ACL_MEM_MALLOC_HUGE_FIRST));
+  NPU_CHECK(aclrtMalloc((void**)&d_vectors_huge, init_capacity * sizeof(V) * dim,
+                        ACL_MEM_MALLOC_HUGE_FIRST));
+
   NPU_CHECK(aclrtMalloc((void**)&d_keys, key_num_per_op * sizeof(K),
                         ACL_MEM_MALLOC_HUGE_FIRST));
   NPU_CHECK(aclrtMalloc((void**)&d_scores_real, key_num_per_op * sizeof(S),
@@ -474,9 +484,7 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
         NPU_CHECK(
             aclrtMemset(d_dump_counter, sizeof(size_t), 0, sizeof(size_t)));
 
-        // table->export_batch(key_num_per_op_warmup, 0, d_dump_counter, d_keys,
-        //                     d_vectors, d_scores, stream);
-        table->export_batch_new(key_num_per_op_warmup, 0, d_dump_counter, d_keys,
+        table->export_batch(key_num_per_op_warmup, 0, d_dump_counter, d_keys,
                             d_vectors, d_scores, stream);
         NPU_CHECK(aclrtSynchronizeStream(stream));
         NPU_CHECK(aclrtFree(d_dump_counter));
@@ -513,6 +521,19 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
         NPU_CHECK(aclrtSynchronizeStream(stream));
         NPU_CHECK(aclrtFree(d_vectors_ptr));
         NPU_CHECK(aclrtFree(d_found));
+        break;
+      }
+      case API_Select::export_batch_new: {
+        size_t* d_dump_counter = nullptr;
+        NPU_CHECK(aclrtMalloc((void**)&d_dump_counter, sizeof(size_t),
+                              ACL_MEM_MALLOC_HUGE_FIRST));
+        NPU_CHECK(
+            aclrtMemset(d_dump_counter, sizeof(size_t), 0, sizeof(size_t)));
+
+        table->export_batch_new(key_num_per_op_warmup, 0, d_dump_counter, d_keys_huge,
+                            d_vectors_huge, d_scores_huge, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        NPU_CHECK(aclrtFree(d_dump_counter));
         break;
       }
       default: {
@@ -621,9 +642,7 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
                             ACL_MEM_MALLOC_HUGE_FIRST));
       NPU_CHECK(aclrtMemset(d_dump_counter, sizeof(size_t), 0, sizeof(size_t)));
       timer.start();
-      // table->export_batch(key_num_per_op / target_load_factor * safe_ratio, 0,
-      //                     d_dump_counter, d_keys, d_vectors, d_scores, stream);
-      table->export_batch_new(key_num_per_op / target_load_factor * safe_ratio, 0,
+      table->export_batch(key_num_per_op / target_load_factor * safe_ratio, 0,
                           d_dump_counter, d_keys, d_vectors, d_scores, stream);
       NPU_CHECK(aclrtSynchronizeStream(stream));
       timer.end();
@@ -677,6 +696,24 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
       NPU_CHECK(aclrtFree(d_found));
       break;
     }
+    case API_Select::export_batch_new: {
+      size_t* d_dump_counter;
+
+      // Try to export close to but less than `key_num_per_op` data.
+      // It's normal to happen `illegal memory access` error occasionally.
+      float safe_ratio = 0.995;
+
+      NPU_CHECK(aclrtMalloc((void**)&d_dump_counter, sizeof(size_t),
+                            ACL_MEM_MALLOC_HUGE_FIRST));
+      NPU_CHECK(aclrtMemset(d_dump_counter, sizeof(size_t), 0, sizeof(size_t)));
+      timer.start();
+      table->export_batch_new(key_num_per_op / target_load_factor * safe_ratio, 0,
+                          d_dump_counter, d_keys_huge, d_vectors_huge, d_scores_huge, stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      NPU_CHECK(aclrtFree(d_dump_counter));
+      break;
+    }
     default: {
       std::cout << "[Unsupport API]\n";
     }
@@ -688,7 +725,10 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
   NPU_CHECK(aclrtFreeHost(h_scores));
   NPU_CHECK(aclrtFreeHost(h_found));
 
-  NPU_CHECK(aclrtFree(d_keys));
+  NPU_CHECK(aclrtFree(d_keys_huge));
+  NPU_CHECK(aclrtFree(d_scores_huge));
+  NPU_CHECK(aclrtFree(d_vectors_huge));
+  
   NPU_CHECK(aclrtFree(d_scores_real));
   NPU_CHECK(aclrtFree(d_vectors));
   NPU_CHECK(aclrtFree(d_def_val));
@@ -718,7 +758,8 @@ void print_title_a() {
        << "| find_or_insert* "
        << "| find_and_update "
        << "|   find* "
-       << "| export_batch ";
+       << "| export_batch "
+       << "| export_batch_new ";
   cout << "|\n";
 
   //<< "| load_factor "
@@ -732,6 +773,8 @@ void print_title_a() {
        //<< "|   find* "
        << "|--------:"
        //<< "| export_batch "
+       << "|-------------:"
+       //<< "| export_batch_new "
        << "|-------------:";
   cout << "|\n";
 }
@@ -954,6 +997,10 @@ void test_main(std::vector<API_Select>& apis, const size_t dim,
           std::cout << rep(7);
           break;
         }
+        case API_Select::export_batch_new: {
+          std::cout << rep(7);
+          break;
+        }
         default: {
           std::cout << "[Unsupport API]";
         }
@@ -1005,6 +1052,7 @@ void benchmark_hkv_hashtable(uint32_t block_dim) {
         API_Select::find_and_update,
         API_Select::find_ptr,
         API_Select::export_batch,
+        API_Select::export_batch_new,
       };
       cout << "### On pure HBM mode: " << endl;
       print_configuration(8, 128 * 1024 * 1024UL, 4);

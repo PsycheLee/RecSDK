@@ -1871,7 +1871,7 @@ class HashTable : public HashTableBase<K, V, S> {
 
     ACLRT_LAUNCH_KERNEL(dump_kernel_ascendc)(block_dim_, stream, d_table_,
                                      table_->buckets, keys, values, scores,
-                                     d_counter, offset, n, value_size_);
+                                     d_counter, 0, n, value_size_);
     NpuCheckError();
   }
 
