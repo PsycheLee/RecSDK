@@ -21,22 +21,22 @@ import abc
 import copy
 import enum
 from dataclasses import dataclass, field
-from typing import Any, Dict, Tuple, Optional
+from typing import Any, Dict, Optional
 
 import torch
-from dynamic_emb_extensions import (
-    OptimizerType,
-    DynamicEmbTable,
-)
+
+from dynamic_emb_extensions import OptimizerType, DynamicEmbDataType
 
 
 @enum.unique
 class EmbOptimType(enum.Enum):
     ADAM = "adam"
+    ADAMW = "adamW"
     NONE = "none"
 
     def __str__(self) -> str:
         return self.value
+
 
 def string_to_opt_type(optimizer_str: str) -> EmbOptimType:
     try:
@@ -44,12 +44,17 @@ def string_to_opt_type(optimizer_str: str) -> EmbOptimType:
     except ValueError:
         raise ValueError(f"'{optimizer_str}' is not a valid EmbOptimType.")
 
+
 def convert_optimizer_type(optimizer: EmbOptimType) -> OptimizerType:
-    if optimizer != EmbOptimType.ADAM:
+    if optimizer == EmbOptimType.ADAM:
+        return OptimizerType.Adam
+    elif optimizer == EmbOptimType.ADAMW:
+        return OptimizerType.AdamW
+    else:
         raise ValueError(
-            f"Not supported optimizer type ,optimizer type = {optimizer} {type(optimizer)} {optimizer.value}."
+            f"Not supported optimizer type, optimizer type = {optimizer} {type(optimizer)} {optimizer.value}."
         )
-    return OptimizerType.Adam
+
 
 @dataclass
 class OptimizerArgs:
@@ -62,11 +67,10 @@ class OptimizerArgs:
     beta2: float = 0.999
     other: dict = field(default_factory=dict)
 
+
 def get_required_arg(args: Dict[str, Any], key: str) -> Any:
     if key not in args:
-        raise ValueError(
-            f"Input args does not contain required optimizer argument: {key}"
-        )
+        raise ValueError(f"Input args does not contain required optimizer argument: {key}")
     return args[key]
 
 
@@ -83,32 +87,28 @@ class BaseDynamicEmbeddingOptimizerV2(abc.ABC):
         grads: torch.Tensor,
         embs: torch.Tensor,
         states: Optional[torch.Tensor],
-    ) -> None:
-        ...
+    ) -> None: ...
 
     @abc.abstractmethod
     def fused_update(
         self,
         grads: torch.Tensor,
         values: torch.Tensor,
-    ) -> None:
-        ...
+    ) -> None: ...
 
     @abc.abstractmethod
     def fused_update_with_pointer(
         self,
         grads: torch.Tensor,
         value_ptr: torch.Tensor,  # pointers to embeddng + optimizer states
-    ) -> None:
-        ...
+        value_type: Optional[DynamicEmbDataType] = None,
+    ) -> None: ...
 
     @abc.abstractmethod
-    def get_opt_args(self) -> Dict[str, Any]:
-        ...
+    def get_opt_args(self) -> Dict[str, Any]: ...
 
     @abc.abstractmethod
-    def set_opt_args(self, args: Dict[str, Any]) -> None:
-        ...
+    def set_opt_args(self, args: Dict[str, Any]) -> None: ...
 
     @abc.abstractmethod
     def get_state_dim(self, emb_dim: int) -> int:
@@ -118,14 +118,12 @@ class BaseDynamicEmbeddingOptimizerV2(abc.ABC):
 
     def set_learning_rate(self, new_lr: float) -> None:
         self._opt_args.learning_rate = new_lr
-        return
 
     def get_initial_optim_states(self) -> float:
         return self._opt_args.initial_accumulator_value
 
     def set_initial_optim_states(self, value: float) -> None:
         self._opt_args.initial_accumulator_value = value
-        return
 
     def step(self) -> None:
         pass
