@@ -19,10 +19,9 @@
 
 import os
 import enum
-import logging
 import warnings
 import glob
-from typing import List, Optional, Tuple, cast, Optional, Union, Dict
+from typing import List, Tuple, cast, Optional, Union, Dict
 from dataclasses import dataclass, field
 from itertools import accumulate
 from functools import partial
@@ -32,18 +31,15 @@ import torch.distributed as dist
 import torch_npu
 from torch import Tensor, nn
 
-from dynamic_emb_extensions import (
-    device_timestamp,
-    OptimizerType,
-)
+from dynamic_emb_extensions import device_timestamp, OptimizerType
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     BaseDynamicEmbeddingOptimizerV2,
     OptimizerArgs,
     EmbOptimType,
     convert_optimizer_type,
-    OptimizerType,
 )
 from dynamic_emb.distributed.optimizers.adam_dynamicemb_optimizer import AdamDynamicEmbeddingOptimizerV2
+from dynamic_emb.distributed.optimizers.adamw_dynamicemb_optimizer import AdamWDynamicEmbeddingOptimizerV2
 from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbTableOptions,
     DynamicEmbPoolingMode,
@@ -51,9 +47,7 @@ from dynamic_emb.distributed.dynamicemb_config import (
     DynamicEmbScoreStrategy,
     DynamicEmbEvictStrategy,
 )
-from dynamic_emb.distributed.batched_dynamicemb_function import (
-    DynamicEmbeddingFunctionV2,
-)
+from dynamic_emb.distributed.batched_dynamicemb_function import DynamicEmbeddingFunctionV2
 from dynamic_emb.distributed.types import Cache, Storage
 from dynamic_emb.distributed.key_value_table import KeyValueTable
 from dynamic_emb.distributed.initializers.dynamicemb_initializers import NormalInitializer
@@ -66,10 +60,12 @@ class WeightDecayMode(enum.IntEnum):
     COUNTER = 3
     COWCLIP = 4
 
+
 class CounterWeightDecayMode(enum.IntEnum):
     NONE = 0
     L2 = 1
     DECOUPLE = 2
+
 
 class LearningRateMode(enum.IntEnum):
     EQUAL = -1
@@ -77,14 +73,17 @@ class LearningRateMode(enum.IntEnum):
     TAIL_ID_LR_DECREASE = 1
     COUNTER_SGD = 2
 
+
 class GradSumDecay(enum.IntEnum):
     NO_DECAY = -1
     CTR_DECAY = 0
+
 
 @dataclass
 class TailIdThreshold:
     val: float = 0
     is_ratio: bool = False
+
 
 @dataclass
 class CounterBasedRegularizationDefinition:
@@ -96,6 +95,7 @@ class CounterBasedRegularizationDefinition:
     grad_sum_decay: GradSumDecay = GradSumDecay.NO_DECAY
     tail_id_threshold: TailIdThreshold = field(default_factory=TailIdThreshold)
     max_counter_update_freq: int = 1000
+
 
 @dataclass
 class CowClipDefinition:
@@ -109,17 +109,11 @@ def encode_meta_json_file_path(root_path: str, table_name: str) -> str:
     return os.path.join(root_path, f"{table_name}_opt_args.json")
 
 
-def encode_checkpoint_file_path(
-    root_path: str, table_name: str, rank: int, world_size: int, item: str
-) -> str:
+def encode_checkpoint_file_path(root_path: str, table_name: str, rank: int, world_size: int, item: str) -> str:
     valid_items = ["keys", "values", "scores", "opt_values"]
     if item not in valid_items:
-        raise ValueError(
-            f"Invalid item '{item}'. Must be one of: {', '.join(valid_items)}"
-        )
-    return os.path.join(
-        root_path, f"{table_name}_emb_{item}.rank_{rank}.world_size_{world_size}"
-    )
+        raise ValueError(f"Invalid item '{item}'. Must be one of: {', '.join(valid_items)}")
+    return os.path.join(root_path, f"{table_name}_emb_{item}.rank_{rank}.world_size_{world_size}")
 
 
 def find_files(root_path: str, table_name: str, suffix: str) -> Tuple[List[str], int]:
@@ -138,7 +132,7 @@ def find_files(root_path: str, table_name: str, suffix: str) -> Tuple[List[str],
     if len(files) == 0:
         return [], 0
     files = sorted(files)
-    
+
     # /model/checkpoints/user_embedding_emb_values.rank_0.world_size_1 --> world_size_[1] --> 1
     world_size = int(files[0].split(".")[-1].split("_")[-1])
     if len(files) != world_size:
@@ -174,9 +168,7 @@ def get_loading_files(
 
     if num_key_files != num_value_files:
         if num_key_files == 0:
-            raise RuntimeError(
-                f"No key files found under path {root_path} for table {name}"
-            )
+            raise RuntimeError(f"No key files found under path {root_path} for table {name}")
         raise RuntimeError(
             f"The number of key files under path {root_path} for table {name} does not match the number of value files."
         )
@@ -185,16 +177,16 @@ def get_loading_files(
         return (
             [encode_checkpoint_file_path(root_path, name, rank, world_size, "keys")],
             [encode_checkpoint_file_path(root_path, name, rank, world_size, "values")],
-            [encode_checkpoint_file_path(root_path, name, rank, world_size, "scores")]
-            if num_score_files == num_key_files
-            else [],
-            [
-                encode_checkpoint_file_path(
-                    root_path, name, rank, world_size, "opt_values"
-                )
-            ]
-            if num_opt_files == num_key_files
-            else [],
+            (
+                [encode_checkpoint_file_path(root_path, name, rank, world_size, "scores")]
+                if num_score_files == num_key_files
+                else []
+            ),
+            (
+                [encode_checkpoint_file_path(root_path, name, rank, world_size, "opt_values")]
+                if num_opt_files == num_key_files
+                else []
+            ),
         )
     return (
         key_files,
@@ -239,12 +231,8 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         eta: float = 0.001,  # used by LARS-SGD,
         beta1: float = 0.9,  # used by LAMB and ADAM
         beta2: float = 0.999,  # used by LAMB and ADAM
-        counter_based_regularization: Optional[
-            CounterBasedRegularizationDefinition
-        ] = None,  # used by Rowwise Adagrad
-        cowclip_regularization: Optional[
-            CowClipDefinition
-        ] = None,  # used by Rowwise Adagrad
+        counter_based_regularization: Optional[CounterBasedRegularizationDefinition] = None,  # used by Rowwise Adagrad
+        cowclip_regularization: Optional[CowClipDefinition] = None,  # used by Rowwise Adagrad
         *args,
         **kwargs,
     ) -> None:
@@ -296,9 +284,7 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         T_ = len(self._dynamicemb_options)
         if T_ == 0:
             raise ValueError(f"T_ ({T_}) must be greater than 0")
-        self.feature_table_map: List[int] = (
-            feature_table_map if feature_table_map is not None else list(range(T_))
-        )
+        self.feature_table_map: List[int] = feature_table_map if feature_table_map is not None else list(range(T_))
         # logical table number.
         T = len(self.feature_table_map)
         if T_ > T:
@@ -330,9 +316,7 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
             if option.init_capacity is None:
                 option.init_capacity = option.max_capacity
 
-        self._optimizer: Union[
-             BaseDynamicEmbeddingOptimizerV2
-        ] = None
+        self._optimizer: Union[BaseDynamicEmbeddingOptimizerV2] = None
         self._create_optimizer(
             optimizer,
             stochastic_rounding,
@@ -371,15 +355,6 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
             count_dtype = torch.long
         else:
             count_dtype = torch.int32
-        reserve_keys = torch.tensor(
-            2, dtype=self.index_type, device=torch.device(self.device_id)
-        )
-        reserve_vals = torch.tensor(
-            2, dtype=count_dtype, device=torch.device(self.device_id)
-        )
-        counter = torch.tensor(
-            1, dtype=count_dtype, device=torch.device(self.device_id)
-        )
 
     def _create_cache_storage(self) -> None:
         self._storages: List[Storage] = []
@@ -391,9 +366,7 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
                 option.optimizer_type = convert_optimizer_type(self._optimizer_type)
             elif not option.training and option.optimizer_type != OptimizerType.Null:
                 option.optimizer_type = OptimizerType.Null
-                warnings.warn(
-                    "Set OptimizerType to Null as not on training mode.", UserWarning
-                )
+                warnings.warn("Set OptimizerType to Null as not on training mode.", UserWarning)
             self._caches.append(None)
             self._storages.append(KeyValueTable(option, self._optimizer))
 
@@ -401,9 +374,7 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         def _get_initializer(initializer_args):
             mode = initializer_args.mode
             if mode != DynamicEmbInitializerMode.NORMAL:
-                raise ValueError(
-                    f"Not supported initializer type({mode}) {type(mode)} {mode.value}."
-                )
+                raise ValueError(f"Not supported initializer type({mode}) {type(mode)} {mode.value}.")
             initializer = NormalInitializer(initializer_args)
             return initializer
 
@@ -436,45 +407,14 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         self.stochastic_rounding = stochastic_rounding
 
         self.weight_decay_mode = weight_decay_mode
-        if (weight_decay_mode == WeightDecayMode.COUNTER) != (
-            counter_based_regularization is not None
-        ):
+        if (weight_decay_mode == WeightDecayMode.COUNTER) != (counter_based_regularization is not None):
             raise AssertionError(
                 "Need to set weight_decay_mode=WeightDecayMode.COUNTER together with valid counter_based_regularization"
             )
-        if (weight_decay_mode == WeightDecayMode.COWCLIP) != (
-            cowclip_regularization is not None
-        ):
+        if (weight_decay_mode == WeightDecayMode.COWCLIP) != (cowclip_regularization is not None):
             raise AssertionError(
                 "Need to set weight_decay_mode=WeightDecayMode.COWCLIP together with valid cowclip_regularization"
             )
-
-        self._used_rowwise_adagrad_with_counter: bool = False
-
-        if counter_based_regularization is None:
-            counter_based_regularization = CounterBasedRegularizationDefinition()
-        if cowclip_regularization is None:
-            cowclip_regularization = CowClipDefinition()
-        self._max_counter_update_freq: int = -1
-        # Extract parameters from CounterBasedRegularizationDefinition or CowClipDefinition
-        # which are passed as entries for OptimizerArgs
-        if self._used_rowwise_adagrad_with_counter:
-            if self.weight_decay_mode == WeightDecayMode.COUNTER:
-                self._max_counter_update_freq = (
-                    counter_based_regularization.max_counter_update_freq
-                )
-                opt_arg_weight_decay_mode = (
-                    counter_based_regularization.counter_weight_decay_mode
-                )
-                counter_halflife = counter_based_regularization.counter_halflife
-            else:
-                opt_arg_weight_decay_mode = (
-                    cowclip_regularization.counter_weight_decay_mode
-                )
-                counter_halflife = cowclip_regularization.counter_halflife
-        else:
-            opt_arg_weight_decay_mode = weight_decay_mode
-            counter_halflife = -1
 
         optimizer_args = OptimizerArgs(
             learning_rate=learning_rate,
@@ -486,12 +426,7 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
             momentum=momentum,
         )
         self._optimizer_args = optimizer_args
-        if optimizer_type != EmbOptimType.ADAM:
-            raise ValueError(
-                f"Not supported optimizer type ,optimizer type = {optimizer_type} {type(optimizer_type)} {optimizer_type.value}."
-            )
-        self._optimizer = AdamDynamicEmbeddingOptimizerV2(optimizer_args)
-
+        self._optimizer = _create_optimizer_instance(optimizer_type, optimizer_args)
 
     def split_embedding_weights(self) -> List[Tensor]:
         """
@@ -499,11 +434,7 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         """
         splits = []
         for t, _ in enumerate(self._dynamicemb_options):
-            splits.append(
-                torch.empty(
-                    (1, 1), device=torch.device("npu"), dtype=self.embedding_dtype
-                )
-            )
+            splits.append(torch.empty((1, 1), device=torch.device("npu"), dtype=self.embedding_dtype))
         return splits
 
     def flush(self) -> None:
@@ -580,9 +511,7 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         # if self.training:
         for table_name in self._table_names:
             if table_name not in self._scores.keys():
-                raise RuntimeError(
-                    f"Must set score for table '{table_name}' whose score_strategy is customized."
-                )
+                raise RuntimeError(f"Must set score for table '{table_name}' whose score_strategy is customized.")
             scores.append(self._scores[table_name])
 
         if self.pooling_mode == DynamicEmbPoolingMode.NONE:
@@ -633,14 +562,14 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
         table_scores: List[int] = named_score.values()
         for table_name, table_score in zip(table_names, table_scores):
             if not isinstance(table_score, int):
-                raise ValueError(
-                    f"Table's score is expect to int but got {type(table_score)}"
-                )
+                raise ValueError(f"Table's score is expect to int but got {type(table_score)}")
             if table_score == 0:
                 raise ValueError(f"Can't set table's score to 0.")
             index = self._table_names.index(table_name)
             if self._dynamicemb_options[index].score_strategy != DynamicEmbScoreStrategy.CUSTOMIZED:
-                raise ValueError("Can only set score for table whose score_strategy is DynamicEmbScoreStrategy.CUSTOMIZED.")
+                raise ValueError(
+                    "Can only set score for table whose score_strategy is DynamicEmbScoreStrategy.CUSTOMIZED."
+                )
 
             if table_name in self._scores and self._scores[table_name] > table_score:
                 if warning_for_cstm_score():
@@ -716,18 +645,10 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
                 continue
 
             meta_file_path = encode_meta_json_file_path(save_dir, table_name)
-            emb_key_path = encode_checkpoint_file_path(
-                save_dir, table_name, rank, world_size, "keys"
-            )
-            emb_value_path = encode_checkpoint_file_path(
-                save_dir, table_name, rank, world_size, "values"
-            )
-            emb_score_path = encode_checkpoint_file_path(
-                save_dir, table_name, rank, world_size, "scores"
-            )
-            opt_value_path = encode_checkpoint_file_path(
-                save_dir, table_name, rank, world_size, "opt_values"
-            )
+            emb_key_path = encode_checkpoint_file_path(save_dir, table_name, rank, world_size, "keys")
+            emb_value_path = encode_checkpoint_file_path(save_dir, table_name, rank, world_size, "values")
+            emb_score_path = encode_checkpoint_file_path(save_dir, table_name, rank, world_size, "scores")
+            opt_value_path = encode_checkpoint_file_path(save_dir, table_name, rank, world_size, "opt_values")
 
             if isinstance(storage, KeyValueTable) and not storage._use_score:
                 dist.barrier()  # sync global timestamp
@@ -787,3 +708,17 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
                     opt_value_files[i] if len(opt_value_files) > 0 else None,
                     include_optim=optim,
                 )
+
+
+def _create_optimizer_instance(
+    optimizer_type: EmbOptimType, optimizer_args: OptimizerArgs
+) -> BaseDynamicEmbeddingOptimizerV2:
+    if optimizer_type == EmbOptimType.ADAM:
+        return AdamDynamicEmbeddingOptimizerV2(optimizer_args)
+    elif optimizer_type == EmbOptimType.ADAMW:
+        return AdamWDynamicEmbeddingOptimizerV2(optimizer_args)
+    else:
+        raise ValueError(
+            f"Not supported optimizer type, optimizer type = {optimizer_type} {type(optimizer_type)} "
+            f"{optimizer_type.value}."
+        )
