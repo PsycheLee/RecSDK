@@ -1,4 +1,3 @@
-
 #include <iostream>
 #include "register_custom_pass.h"
 #include "all_ops.h"
@@ -14,16 +13,6 @@ constexpr const char* kOpNameConstant = "Constant";
 constexpr const char* kOpNameMatmulV2 = "MatMulV2";
 constexpr const char* kOpNameMatmulV3 = "MatMulV3";
 constexpr const int32_t RecursionSearchMaxLevel = 10;
-
-#define CHECK_RET_SUCCESS(op, msg)                                                                  \
-    do {                                                                                            \
-        auto ret = (op);                                                                            \
-        if (ret != GRAPH_SUCCESS) {                                                                 \
-            std::cout << "msy_debug---------------------Failed on operation: " << msg << std::endl; \
-            return ret;                                                                             \
-        } else {                                                                                    \
-        }                                                                                           \
-    } while (0)
 
 GNode FindLastNode(GNode& node, int32_t index)
 {
@@ -110,16 +99,27 @@ graphStatus CheckMatmulShape(std::vector<GNode> matmul_node_list, bool& transpos
 {
     GNode node_matmul = matmul_node_list[0];
 
-    CHECK_RET_SUCCESS(node_matmul.GetAttr("transpose_x1", transpose_attr_x1_compare),
-                      "get matmul transpose_x1 compare attr");
-    CHECK_RET_SUCCESS(node_matmul.GetAttr("transpose_x2", transpose_attr_x2_compare),
-                      "get matmul transpose_x2 compare attr");
+    if (node_matmul.GetAttr("transpose_x1", transpose_attr_x1_compare) != GRAPH_SUCCESS) {
+        std::cout << "get matmul transpose_x1 compare attr failed" << std::endl;
+        return GRAPH_FAILED;
+    }
+
+    if (node_matmul.GetAttr("transpose_x2", transpose_attr_x2_compare) != GRAPH_SUCCESS) {
+        std::cout << "get matmul transpose_x2 compare attr failed" << std::endl;
+        return GRAPH_FAILED;
+    }
 
     TensorDesc matmul_input_0;
 
-    CHECK_RET_SUCCESS(node_matmul.GetInputDesc(0, matmul_input_0), "get matmul input 0 desc");
+    if (node_matmul.GetInputDesc(0, matmul_input_0) != GRAPH_SUCCESS) {
+        std::cout << "get matmul input 0 desc failed" << std::endl;
+        return GRAPH_FAILED;
+    }
     TensorDesc matmul_input_1;
-    CHECK_RET_SUCCESS(node_matmul.GetInputDesc(1, matmul_input_1), "get matmul input 1 desc");
+    if (node_matmul.GetInputDesc(1, matmul_input_1) != GRAPH_SUCCESS) {
+        std::cout << "get matmul input 1 desc failed" << std::endl;
+        return GRAPH_FAILED;
+    }
     Shape matmul_input_0_shape = matmul_input_0.GetShape();
     std::vector<int64_t> matmul_input_0_dims = matmul_input_0_shape.GetDims();
     Shape matmul_input_1_shape = matmul_input_1.GetShape();
@@ -128,16 +128,28 @@ graphStatus CheckMatmulShape(std::vector<GNode> matmul_node_list, bool& transpos
         GNode node_matmul = matmul_node_list[matmul_index];
         bool transpose_attr_x1 = false;
         bool transpose_attr_x2 = false;
-        CHECK_RET_SUCCESS(node_matmul.GetAttr("transpose_x1", transpose_attr_x1), "get matmul transpose_x1 attr");
-        CHECK_RET_SUCCESS(node_matmul.GetAttr("transpose_x2", transpose_attr_x2), "get matmul transpose_x2 attr");
+        if (node_matmul.GetAttr("transpose_x1", transpose_attr_x1) != GRAPH_SUCCESS) {
+            std::cout << "get matmul transpose_x1 attr failed" << std::endl;
+            return GRAPH_FAILED;
+        }
+        if (node_matmul.GetAttr("transpose_x2", transpose_attr_x2) != GRAPH_SUCCESS) {
+            std::cout << "get matmul transpose_x2 attr failed" << std::endl;
+            return GRAPH_FAILED;
+        }
         if (transpose_attr_x1_compare != transpose_attr_x1 || transpose_attr_x2_compare != transpose_attr_x2) {
             return GRAPH_FAILED;
         }
 
         TensorDesc input_0;
-        CHECK_RET_SUCCESS(node_matmul.GetInputDesc(0, input_0), "get matmul input 0 desc");
+        if (node_matmul.GetInputDesc(0, input_0) != GRAPH_SUCCESS) {
+            std::cout << "get matmul input 0 desc failed" << std::endl;
+            return GRAPH_FAILED;
+        }
         TensorDesc input_1;
-        CHECK_RET_SUCCESS(node_matmul.GetInputDesc(1, input_1), "get matmul input 1 desc");
+        if (node_matmul.GetInputDesc(1, input_1) != GRAPH_SUCCESS) {
+            std::cout << "get matmul input 1 desc failed" << std::endl;
+            return GRAPH_FAILED;
+        }
         Shape input_0_shape = input_0.GetShape();
         std::vector<int64_t> input_0_dims = input_0_shape.GetDims();
         Shape input_1_shape = input_1.GetShape();
@@ -175,8 +187,14 @@ graphStatus ProcessPackNode(GraphPtr& graph, std::vector<GNode> matmul_node_list
 
         TensorDesc matmul_input_desc_0;
         TensorDesc matmul_input_desc_1;
-        CHECK_RET_SUCCESS(matmulNode.GetInputDesc(0, matmul_input_desc_0), "get matmul input 0 desc");
-        CHECK_RET_SUCCESS(matmulNode.GetInputDesc(1, matmul_input_desc_1), "get matmul input 1 desc");
+        if (matmulNode.GetInputDesc(0, matmul_input_desc_0) != GRAPH_SUCCESS) {
+            std::cout << "get matmul input 0 desc failed" << std::endl;
+            return GRAPH_FAILED;
+        }
+        if (matmulNode.GetInputDesc(1, matmul_input_desc_1) != GRAPH_SUCCESS) {
+            std::cout << "get matmul input 1 desc failed" << std::endl;
+            return GRAPH_FAILED;
+        }
 
         TensorDesc pack_input_0_desc(matmul_input_desc_0);
         TensorDesc pack_input_1_desc(matmul_input_desc_1);
@@ -184,20 +202,37 @@ graphStatus ProcessPackNode(GraphPtr& graph, std::vector<GNode> matmul_node_list
         pack_1_node.UpdateInputDesc(matmul_index, pack_input_1_desc);
 
         std::pair<GNodePtr, int32_t> matmulInputMap = matmulNode.GetInDataNodesAndPortIndexs(0);
-        CHECK_RET_SUCCESS(graph->RemoveEdge(*matmulInputMap.first, matmulInputMap.second, matmulNode, 0),
-                          "RemoveEdge matmul 0 and matmul 0 input");
-        CHECK_RET_SUCCESS(graph->AddDataEdge(*matmulInputMap.first, matmulInputMap.second, pack_0_node, matmul_index),
-                          "AddDataEdge pack and matmul 0 input");
+        if (graph->RemoveEdge(*matmulInputMap.first, matmulInputMap.second, matmulNode, 0) != GRAPH_SUCCESS) {
+            std::cout << "RemoveEdge matmul 0 and matmul 0 input failed" << std::endl;
+            return GRAPH_FAILED;
+        }
+
+        if (graph->AddDataEdge(*matmulInputMap.first, matmulInputMap.second, pack_0_node, matmul_index) !=
+            GRAPH_SUCCESS) {
+            std::cout << "AddDataEdge pack and matmul 0 input failed" << std::endl;
+            return GRAPH_FAILED;
+        }
 
         matmulInputMap = matmulNode.GetInDataNodesAndPortIndexs(1);
-        CHECK_RET_SUCCESS(graph->RemoveEdge(*matmulInputMap.first, matmulInputMap.second, matmulNode, 1),
-                          "RemoveEdge matmul 1 and matmul 1 input");
-        CHECK_RET_SUCCESS(graph->AddDataEdge(*matmulInputMap.first, matmulInputMap.second, pack_1_node, matmul_index),
-                          "AddDataEdge pack and matmul 1 input");
+        if (graph->RemoveEdge(*matmulInputMap.first, matmulInputMap.second, matmulNode, 1) != GRAPH_SUCCESS) {
+            std::cout << "RemoveEdge matmul 1 and matmul 1 input failed" << std::endl;
+            return GRAPH_FAILED;
+        }
+        if (graph->AddDataEdge(*matmulInputMap.first, matmulInputMap.second, pack_1_node, matmul_index) !=
+            GRAPH_SUCCESS) {
+            std::cout << "AddDataEdge pack and matmul 1 input failed" << std::endl;
+            return GRAPH_FAILED:
+        }
     }
 
-    CHECK_RET_SUCCESS(pack_0.InferShapeAndType(), "infer pack_0 op shape and type");
-    CHECK_RET_SUCCESS(pack_1.InferShapeAndType(), "infer pack_1 op shape and type");
+    if (pack_0.InferShapeAndType() != GRAPH_SUCCESS) {
+        std::cout << "infer pack_0 op shape and type failed" << std::endl;
+        return GRAPH_FAILED;
+    }
+    if (pack_1.InferShapeAndType() != GRAPH_SUCCESS) {
+        std::cout << "infer pack_1 op shape and type failed" << std::endl;
+        return GRAPH_FAILED;
+    }
     return GRAPH_SUCCESS;
 }
 
@@ -211,19 +246,34 @@ graphStatus ProcessBatchMatmulNode(GraphPtr& graph, GNode& pack_0_node, GNode& p
     batch_matmul_node.SetAttr("adj_x2", transpose_attr_x2_compare);
 
     TensorDesc pack_ouput_desc_0;
-    CHECK_RET_SUCCESS(pack_0_node.GetOutputDesc(0, pack_ouput_desc_0), "get pack_0 output 0 desc");
+    if (pack_0_node.GetOutputDesc(0, pack_ouput_desc_0) != GRAPH_SUCCESS) {
+        std::cout << "get pack_0 output 0 desc failed" << std::endl;
+        return GRAPH_FAILED;
+    }
 
     TensorDesc batch_matmul_input_0_desc(pack_ouput_desc_0);
     batch_matmul_node.UpdateInputDesc(0, batch_matmul_input_0_desc);
     TensorDesc pack_ouput_desc_1;
-    CHECK_RET_SUCCESS(pack_1_node.GetOutputDesc(0, pack_ouput_desc_1), "get pack_1 output 0 desc");
+    if (pack_1_node.GetOutputDesc(0, pack_ouput_desc_1) != GRAPH_SUCCESS) {
+        std::cout << "get pack_1 output 0 desc failed" << std::endl;
+        return GRAPH_FAILED;
+    }
 
     TensorDesc batch_matmul_input_1_desc(pack_ouput_desc_1);
     batch_matmul_node.UpdateInputDesc(1, batch_matmul_input_1_desc);
-    CHECK_RET_SUCCESS(batch_matmul.InferShapeAndType(), "infer batch_matmul op shape and type");
+    if (batch_matmul.InferShapeAndType() != GRAPH_SUCCESS) {
+        std::cout << "infer batch_matmul op shape and type failed" << std::endl;
+        return GRAPH_FAILED;
+    }
 
-    CHECK_RET_SUCCESS(graph->AddDataEdge(pack_0_node, 0, batch_matmul_node, 0), "AddDataEdge pack_0 and batch_matmul");
-    CHECK_RET_SUCCESS(graph->AddDataEdge(pack_1_node, 0, batch_matmul_node, 1), "AddDataEdge pack_1 and batch_matmul");
+    if (graph->AddDataEdge(pack_0_node, 0, batch_matmul_node, 0) != GRAPH_SUCCESS) {
+        std::cout << "AddDataEdge pack_0 and batch_matmul failed" << std::endl;
+        return GRAPH_FAILED;
+    }
+    if (graph->AddDataEdge(pack_1_node, 0, batch_matmul_node, 1) != GRAPH_SUCCESS) {
+        std::cout << "AddDataEdge pack_1 and batch_matmul failed" << std::endl;
+        return GRAPH_FAILED;
+    }
     return GRAPH_SUCCESS;
 }
 
@@ -245,19 +295,34 @@ graphStatus ProcessSplitAndSqueezeNode(GraphPtr& graph, std::vector<GNode> matmu
     GNode split_dim_gnode = graph->AddNodeByOp(split_dim_op);
     split.SetInput("split_dim", split_dim_op);
     TensorDesc split_dim_gnode_desc(split_dim_desc);
-    CHECK_RET_SUCCESS(split_dim_gnode.UpdateOutputDesc(0, split_dim_gnode_desc), "update split output desc");
+    if (split_dim_gnode.UpdateOutputDesc(0, split_dim_gnode_desc) != GRAPH_SUCCESS) {
+        std::cout << "update split output desc failed" << std::endl;
+        return GRAPH_FAILED;
+    }
 
     split_node.UpdateInputDesc(0, split_dim_gnode_desc);
     TensorDesc batch_matmul_ouput_desc;
-    CHECK_RET_SUCCESS(batch_matmul_node.GetOutputDesc(0, batch_matmul_ouput_desc), "get batch_matmul output desc");
+    if (batch_matmul_node.GetOutputDesc(0, batch_matmul_ouput_desc) != GRAPH_SUCCESS) {
+        std::cout << "get batch_matmul output desc failed" << std::endl;
+        return GRAPH_FAILED;
+    }
 
     TensorDesc split_input_1_desc(batch_matmul_ouput_desc);
     split_node.UpdateInputDesc(1, split_input_1_desc);
-    CHECK_RET_SUCCESS(split.InferShapeAndType(), "infer split op shape and type");
+    if (split.InferShapeAndType() != GRAPH_SUCCESS) {
+        std::cout << "infer split op shape and type failed" << std::endl;
+        return GRAPH_FAILED;
+    }
     split.BreakConnect();
 
-    CHECK_RET_SUCCESS(graph->AddDataEdge(split_dim_gnode, 0, split_node, 0), "AddDataEdge split_const and split");
-    CHECK_RET_SUCCESS(graph->AddDataEdge(batch_matmul_node, 0, split_node, 1), "AddDataEdge batch_matmul and split");
+    if (graph->AddDataEdge(split_dim_gnode, 0, split_node, 0) != GRAPH_SUCCESS) {
+        std::cout << "AddDataEdge split_const and split failed" << std::endl;
+        return GRAPH_FAILED;
+    }
+    if (graph->AddDataEdge(batch_matmul_node, 0, split_node, 1) != GRAPH_SUCCESS) {
+        std::cout << "AddDataEdge batch_matmul and split failed" << std::endl;
+        return GRAPH_FAILED;
+    }
 
     for (int32_t matmul_index = 0; matmul_index < matmul_node_list.size(); matmul_index++) {
         GNode matmulNode = matmul_node_list[matmul_index];
@@ -266,27 +331,43 @@ graphStatus ProcessSplitAndSqueezeNode(GraphPtr& graph, std::vector<GNode> matmu
         GNode squeeze_node = graph->AddNodeByOp(squeeze);
 
         TensorDesc split_ouput_desc;
-        CHECK_RET_SUCCESS(split_node.GetOutputDesc(matmul_index, split_ouput_desc), "get split output desc");
+        if (split_node.GetOutputDesc(matmul_index, split_ouput_desc) != GRAPH_SUCCESS) {
+            std::cout << "get split output desc failed" << std::endl;
+            return GRAPH_FAILED;
+        }
 
         TensorDesc squeeze_input_desc(split_ouput_desc);
         squeeze_node.UpdateInputDesc(0, squeeze_input_desc);
-        CHECK_RET_SUCCESS(squeeze.InferShapeAndType(), "infer squeeze op shape and type");
+        if (squeeze.InferShapeAndType() != GRAPH_SUCCESS) {
+            std::cout << "infer squeeze op shape and type failed" << std::endl;
+            return GRAPH_FAILED;
+        }
 
-        CHECK_RET_SUCCESS(graph->AddDataEdge(split_node, matmul_index, squeeze_node, 0),
-                          "AddDataEdge splt and squeeze");
+        if (graph->AddDataEdge(split_node, matmul_index, squeeze_node, 0) != GRAPH_SUCCESS) {
+            std::cout << "AddDataEdge splt and squeeze failed" << std::endl;
+            return GRAPH_FAILED;
+        }
 
         for (int32_t i = 0; i < matmulNode.GetOutputsSize(); i++) {
             std::vector<std::pair<GNodePtr, int32_t>> outputNodes = matmulNode.GetOutDataNodesAndPortIndexs(i);
             for (int32_t j = 0; j < outputNodes.size(); j++) {
-                CHECK_RET_SUCCESS(graph->RemoveEdge(matmulNode, i, *outputNodes[j].first, outputNodes[j].second),
-                                  "RemoveEdge matmul and matmul output");
+                if (graph->RemoveEdge(matmulNode, i, *outputNodes[j].first, outputNodes[j].second) != GRAPH_SUCCESS) {
+                    std::cout << "RemoveEdge matmul and matmul output failed" << std::endl;
+                    return GRAPH_FAILED;
+                }
 
-                CHECK_RET_SUCCESS(graph->AddDataEdge(squeeze_node, i, *outputNodes[j].first, outputNodes[j].second),
-                                  "AddDataEdge squeeze and matmul output");
+                if (graph->AddDataEdge(squeeze_node, i, *outputNodes[j].first, outputNodes[j].second) !=
+                    GRAPH_SUCCESS) {
+                    std::cout << "AddDataEdge squeeze and matmul output failed" << std::endl;
+                    return GRAPH_FAILED;
+                }
             }
         }
 
-        CHECK_RET_SUCCESS(graph->RemoveNode(matmulNode), "RemoveEdge matmul node");
+        if (graph->RemoveNode(matmulNode) != GRAPH_SUCCESS) {
+            std::cout << "RemoveEdge matmul node failed" << std::endl;
+            return GRAPH_FAILED;
+        }
     }
     return GRAPH_SUCCESS;
 }
