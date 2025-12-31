@@ -35,7 +35,14 @@ def _determine_ranktable_format() -> bool:
     return is_new_chip
 
 
-def _parse_new_ranktable_format(rank_list: list) -> Dict[int, int]:
+def _parse_new_ranktable_format(ranktable_info: dict) -> Dict[int, int]:
+    if RankTableInfo.RANK_LIST.value not in ranktable_info:
+        raise AttributeError("Lack of attribute rank_list")
+    rank_list = ranktable_info.get(RankTableInfo.RANK_LIST.value)
+    if not rank_list:
+        raise ValueError("Rank_list is empty")
+    class_safe_check("Rank_list", rank_list, (list,))
+
     rank_to_device_dict = {}
     for infos in rank_list:
         if RankTableInfo.DEVICE_ID.value not in infos:
@@ -98,14 +105,7 @@ def _get_rank_info_with_ranktable() -> Dict[int, int]:
     use_new_format = _determine_ranktable_format()
 
     if use_new_format:
-        if RankTableInfo.RANK_LIST.value not in ranktable_info:
-            raise AttributeError("lack of attribute rank_list")
-        rank_list = ranktable_info.get(RankTableInfo.RANK_LIST.value)
-        if not rank_list:
-            raise ValueError("rank_list is empty")
-        class_safe_check("rank_list", rank_list, (list,))
-
-        rank_to_device_dict = _parse_new_ranktable_format(rank_list)
+        rank_to_device_dict = _parse_new_ranktable_format(ranktable_info)
     else:
         rank_to_device_dict = _parse_ranktable_format(ranktable_info)
 
