@@ -187,7 +187,6 @@ graphStatus concat_matrics(const MmoeMatmulPassContext fusion_context, size_t k_
             std::memcpy(dest, data, k_dim * combined_dim * elem_size);
             current_offset += combined_dim * k_dim * elem_size;
         } else {
-            std::cout << "ori data addr is: " << static_cast<void*>(data) << std::endl;
             for (size_t k = 0; k < k_dim; ++k) {
                 uint8_t* src = data + k * combined_dim * elem_size;
                 uint8_t* dest = result_bytes + current_offset + k * out_combined_dim * elem_size;
@@ -227,7 +226,6 @@ graphStatus FindRootNode(GNode& cur_node, GNode& root_node, std::vector<GNodePtr
     cur_node.GetType(cur_node_type);
     AscendString cur_name;
     cur_node.GetName(cur_name);
-    std::cout << "cur_node name is:" << cur_name.GetString() << std::endl;
     if (cur_node_type != kTypeReshape && cur_node_type != kTypeSqueeze) {
         if (CheckConstType(cur_node_type)) {
             return GRAPH_FAILED;
@@ -235,7 +233,6 @@ graphStatus FindRootNode(GNode& cur_node, GNode& root_node, std::vector<GNodePtr
         root_node = cur_node;
         AscendString root_name;
         root_node.GetName(root_name);
-        std::cout << "root_node_name is:" << root_name.GetString() << std::endl;
         return GRAPH_SUCCESS;
     }
 
@@ -424,7 +421,6 @@ graphStatus AddReshapeNode(GraphPtr& graph, MmoeMatmulPassContext context, GNode
     std::string reshape_shape_node_name = reshape_name + "/Shape";
     op::Const reshape_shape_op(reshape_shape_node_name.c_str());
     reshape_op.SetInput(reshapeShapeName, reshape_shape_op);
-    std::cout << "reshape out_dims is: " << reshape_out_dims << std::endl;
     TensorDesc reshape_shape_desc(ge::Shape({reshape_out_dims}), FORMAT_ND, DT_INT32);
     reshape_shape_desc.SetOriginShape(ge::Shape({reshape_out_dims}));
 
@@ -475,7 +471,7 @@ graphStatus AddReshapeNode(GraphPtr& graph, MmoeMatmulPassContext context, GNode
     }
 
     if (reshape_op.InferShapeAndType() != GRAPH_SUCCESS) {
-        std::cout << "infershape to reshape" << std::endl;
+        std::cout << "infershape to reshape failed" << std::endl;
         return GRAPH_FAILED;
     }
     reshape_op.BreakConnect();
