@@ -1,4 +1,4 @@
-# EXEC_NPU_CMD 宏展开详解
+# EXEC_NPU_CMD 宏展开与 ACLNN 算子开发详解
 
 ## 1. 宏定义结构
 
@@ -38,6 +38,7 @@ do {
     aclOpExecutor** executor_addr = &executor;
 
     // 初始化大内存
+    InitHugeMemThreadLocal initMemFunc = reinterpret_cast<InitHugeMemThreadLocal>(initMemAddr);
     if (initMemFunc) {
         initMemFunc(nullptr, false);
     }
@@ -49,7 +50,7 @@ do {
         workspace_size_addr,                       // 追加的 workspace_size 指针
         executor_addr                              // 追加的 executor 指针
     );
-    // 结果是一个 tuple: (aclTensor*, aclTensor*, ..., uint64_t**, aclOpExecutor**)
+    // 结果是一个 tuple: (aclTensor*, aclTensor*, ..., uint64_t*, aclOpExecutor**)
 
     // ========== 第四步：调用 GetWorkspaceSize（第一阶段）==========
     static auto getWorkspaceSizeFunc = ConvertToOpApiFunc(converted_params, getWorkspaceSizeFuncAddr);
@@ -61,17 +62,23 @@ do {
     // ========== 第五步：分配 workspace ==========
     void* workspace_addr = nullptr;
     if (workspace_size != 0) {
+        at::TensorOptions options = at::TensorOptions(torch_npu::utils::get_npu_device_type());
         auto workspace_tensor = at::empty({workspace_size}, options.dtype(kByte));
         workspace_addr = const_cast<void*>(workspace_tensor.storage().data());
     }
 
     // ========== 第六步：调用执行函数（第二阶段）==========
-    auto acl_call = [...]() -> int {
+    auto acl_call = [converted_params, workspace_addr, workspace_size, acl_stream, executor]() -> int {
         typedef int (*OpApiFunc)(void*, uint64_t, aclOpExecutor*, const aclrtStream);
         OpApiFunc opApiFunc = reinterpret_cast<OpApiFunc>(opApiFuncAddr);
         // 调用: aclnnHstuDenseForward(workspace_addr, workspace_size, executor, stream)
         auto api_ret = opApiFunc(workspace_addr, workspace_size, executor, acl_stream);
-        ...
+        TORCH_CHECK(api_ret == 0, ...);
+        ReleaseConvertTypes(converted_params);  // 释放 aclTensor* 等资源
+        ReleaseHugeMem releaseMemFunc = reinterpret_cast<ReleaseHugeMem>(releaseMemAddr);
+        if (releaseMemFunc) {
+            releaseMemFunc(nullptr, false);
+        }
         return api_ret;
     };
 
@@ -81,12 +88,18 @@ do {
     cmd.SetCustomHandler(acl_call);
     cmd.Run();  // 这里会调度到 NPU 执行
 
+    // 清理
+    UnInitHugeMemThreadLocal unInitMemFunc = reinterpret_cast<UnInitHugeMemThreadLocal>(unInitMemAddr);
+    if (unInitMemFunc) {
+        unInitMemFunc(nullptr, false);
+    }
+
 } while (false)
 ```
 
 ## 3. ACLNN 两阶段接口模式
 
-根据[昇腾社区文档](https://segmentfault.com/a/1190000045617460)，ACLNN 采用两阶段调用：
+ACLNN 采用两阶段调用：
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -99,6 +112,7 @@ do {
 │      &workspaceSize,                 // [out] workspace 大小    │
 │      &executor                       // [out] 执行器句柄        │
 │  )                                                              │
+│  → 内部调用 TilingFunc 计算 tiling 参数                          │
 │  → 返回需要的 workspace 大小，创建 executor                      │
 └─────────────────────────────────────────────────────────────────┘
                               ↓
@@ -111,11 +125,108 @@ do {
 │      executor,                       // 第一阶段返回的执行器     │
 │      stream                          // NPU stream              │
 │  )                                                              │
-│  → 实际执行算子                                                  │
+│  → 将 tiling 数据和 tensor 地址传给 kernel                       │
+│  → 调度 kernel 到 NPU 执行                                      │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-## 4. ConvertTypes 的作用
+## 4. 代码生成机制
+
+### 4.1 自动生成 vs 手写
+
+| 部分 | 位置 | 手写/自动生成 |
+|------|------|--------------|
+| OpDef 定义 | `op_host/hstu_dense_forward.cpp` | 手写 |
+| Tiling 逻辑 | `op_host/tiling_policy_*.cpp` | 手写 |
+| ACLNN 接口 | `libcust_opapi.so` | **自动生成** |
+| Kernel 入口 | `op_kernel/hstu_dense_forward.cpp` | 手写 |
+| Kernel 实现 | `op_kernel/*_kernel.h` | 手写 |
+
+### 4.2 编译流程
+
+```
+OpDef 定义 (op_host/hstu_dense_forward.cpp)
+    │
+    ├── class HstuDenseForward : public OpDef
+    │       ├── this->Input("q")...
+    │       ├── this->Input("k")...
+    │       ├── this->Output("attn_output")...
+    │       ├── this->Attr("mask_type")...
+    │       └── this->AICore().SetTiling(TilingFunc)
+    │
+    ↓ CANN 编译器
+    │
+libcust_opapi.so (自动生成)
+    ├── aclnnHstuDenseForwardGetWorkspaceSize()
+    │       → 解析输入 tensor shape/dtype
+    │       → 调用 TilingFunc() 计算 tiling
+    │       → 返回 workspace_size
+    │
+    └── aclnnHstuDenseForward()
+            → 调度 kernel 执行
+```
+
+## 5. Host 端 Tiling 代码位置
+
+```
+op_host/
+├── hstu_dense_forward.cpp      # OpDef 定义 + TilingFunc 入口
+├── tiling_policy_factory.cpp   # 策略工厂
+├── tiling_policy.cpp           # 基类
+├── tiling_policy_normal.cpp    # normal 模式 tiling
+├── tiling_policy_jagged.cpp    # jagged 模式 tiling
+└── tiling_policy_paged.cpp     # paged 模式 tiling
+```
+
+关键代码：
+```cpp
+// hstu_dense_forward.cpp
+namespace optiling {
+static ge::graphStatus TilingFunc(gert::TilingContext* context)
+{
+    auto layout = GetLayoutHelpFunc<gert::TilingContext>(context);
+    auto tilingPolicy = TilingPolicyFactory::CreatePolicy(layout);
+    return tilingPolicy->TilingProcess(context);  // 调用具体策略
+}
+}
+
+// 在 OpDef 中注册:
+this->AICore().SetTiling(optiling::TilingFunc);
+```
+
+## 6. Kernel 计算代码位置
+
+```
+op_kernel/
+├── hstu_dense_forward.cpp              # kernel 入口函数
+├── hstu_dense_forward_kernel.h         # normal 模式 kernel
+├── hstu_dense_forward_jagged_kernel.h  # jagged 模式 kernel
+└── hstu_paged_forward_kernel.h         # paged 模式 kernel
+```
+
+关键代码：
+```cpp
+// kernel 入口函数
+extern "C" __global__ __aicore__ void hstu_dense_forward(
+    GM_ADDR q, GM_ADDR k, GM_ADDR v, ..., GM_ADDR workspace, GM_ADDR tiling)
+{
+    HstuDenseForward::Args args{q, k, v, ..., workspace, tiling};
+
+    // 读取 tiling 数据
+    GET_TILING_DATA(tilingData, args.tiling);
+
+    // 根据 tiling_key 选择不同的 kernel 实现
+    if (TILING_KEY_IS(0)) {
+        InvokeHstuOpImpl<HstuDenseForwardKernel<...>>(args);
+    } else if (TILING_KEY_IS(1)) {
+        InvokeHstuOpImpl<HstuDenseForwardJaggedKernel<...>>(args);
+    } else if (TILING_KEY_IS(2)) {
+        InvokeHstuOpImpl<HstuDenseForwardPagedKernel<...>>(args);
+    }
+}
+```
+
+## 7. ConvertTypes 的作用
 
 ```cpp
 template <typename... Ts> constexpr auto ConvertTypes(Ts&... args)
@@ -127,11 +238,44 @@ template <typename... Ts> constexpr auto ConvertTypes(Ts&... args)
 对每个参数调用 `ConvertType`：
 - `at::Tensor` → `aclTensor*` (通过 `aclCreateTensor`)
 - `at::Scalar` → `aclScalar*` (通过 `aclCreateScalar`)
+- `at::IntArrayRef` → `aclIntArray*` (通过 `aclCreateIntArray`)
 - `int64_t` → `int64_t` (直接传递)
 - `const char*` → `const char*` (直接传递)
 - `uint64_t*` → `uint64_t*` (直接传递)
 
-## 5. 参数传递流程图
+## 8. 完整调用链
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           PyTorch 侧                                        │
+│  EXEC_NPU_CMD(aclnnHstuDenseForward, denseQ, denseK, ...)                  │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    ↓
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    libcust_opapi.so (自动生成)                              │
+│  aclnnHstuDenseForwardGetWorkspaceSize()                                   │
+│    → 调用 TilingFunc() [op_host/hstu_dense_forward.cpp]                    │
+│    → 调用 TilingPolicyPaged::TilingProcess() [op_host/tiling_policy_paged] │
+│    → 返回 workspace_size, 创建 executor                                    │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    ↓
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    libcust_opapi.so (自动生成)                              │
+│  aclnnHstuDenseForward(workspace, workspace_size, executor, stream)        │
+│    → 将 tiling 数据传给 kernel                                             │
+│    → 调度 kernel 到 NPU 执行                                               │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    ↓
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                         NPU AICORE                                          │
+│  hstu_dense_forward(q, k, v, ..., workspace, tiling)                       │
+│    [op_kernel/hstu_dense_forward.cpp]                                      │
+│    → GET_TILING_DATA(tilingData, args.tiling)  // 读取 tiling 数据         │
+│    → HstuDenseForwardPagedKernel::Compute()    // 执行计算                 │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+## 9. 参数传递流程图
 
 ```
 PyTorch 侧                    ACLNN 侧                      Kernel 侧
@@ -143,25 +287,34 @@ at::Tensor denseV      →    aclTensor* v         →    GM_ADDR v
 at::Tensor attnOutput  →    aclTensor* out       →    GM_ADDR attnOutput
                             uint64_t* wsSize     →    (内部处理)
                             aclOpExecutor** exec →    (内部处理)
-                                                      GM_ADDR workspace
-                                                      GM_ADDR tiling
+                                                      GM_ADDR workspace  ← 框架分配
+                                                      GM_ADDR tiling     ← TilingFunc 生成
 ```
 
-## 6. 关键点
+## 10. 关键点
 
-1. **参数顺序**：EXEC_NPU_CMD 传入的参数顺序必须与 `aclnnXxxGetWorkspaceSize` 函数签名一致
-2. **workspace 和 executor**：由宏自动追加到参数末尾
-3. **kernel 参数**：由 ACLNN 框架根据 OpDef 定义自动映射到 kernel 函数参数
+1. **参数顺序一致性**：
+   - EXEC_NPU_CMD 传入的参数顺序
+   - OpDef 中 Input/Output 定义顺序
+   - Kernel 函数签名参数顺序
+   - **三者必须完全一致！**
 
-这就是为什么 op_host 中的 Input/Output 定义顺序必须与 kernel 函数签名一致的原因！
+2. **workspace 和 executor**：由宏自动追加到 GetWorkspaceSize 参数末尾
 
-## 7. 源码位置
+3. **workspace 和 tiling**：由框架自动追加到 kernel 参数末尾
+
+4. **Tiling 数据传递**：Host 端 TilingFunc 计算的 tiling 数据通过 `GM_ADDR tiling` 传给 kernel
+
+## 11. 源码位置
 
 - 宏定义: `cust_op/framework/torch_plugin/torch_library/common/pytorch_npu_helper.hpp:512-561`
 - ConvertType 函数: `pytorch_npu_helper.hpp:207-262`
 - ConvertTypes 模板: `pytorch_npu_helper.hpp:463-466`
+- OpDef 定义: `op_host/hstu_dense_forward.cpp:88-170`
+- Tiling 策略: `op_host/tiling_policy_*.cpp`
+- Kernel 入口: `op_kernel/hstu_dense_forward.cpp:58-92`
 
-## 8. 参考资料
+## 12. 参考资料
 
 - [如何在c++侧编译运行一个aclnn（AOL）算子？](https://segmentfault.com/a/1190000045617460)
 - [昇腾社区 CANN 文档](https://www.hiascend.com/document)
