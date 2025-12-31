@@ -47,6 +47,7 @@ def _validate_list_in_dict(data_dict: dict, key: str):
 def _parse_new_ranktable_format(ranktable_info: dict) -> Dict[int, int]:
     _validate_list_in_dict(ranktable_info, RankTableInfo.RANK_LIST.value)
     rank_list = ranktable_info.get(RankTableInfo.RANK_LIST.value)
+    class_safe_check("rank_list", rank_list, (list,))
 
     rank_to_device_dict = {}
     for infos in rank_list:
