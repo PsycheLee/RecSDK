@@ -1,5 +1,9 @@
 /**
+<<<<<<< HEAD
  * Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
+=======
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+>>>>>>> 05b5fac8 ([feat][A5][HKV]增加assign_scores接口)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,4 +50,8 @@ extern "C" __global__ __aicore__ void assign_scores_kernel(
               bucket_capacity, dim, keys, scores, n, global_epoch,
               total_thread_num, system_cycle, GetBlockIdx(), max_bucket_shift,
               capacity_divisor_magic, capacity_divisor_shift))));
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> 05b5fac8 ([feat][A5][HKV]增加assign_scores接口)

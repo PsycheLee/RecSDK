@@ -1,5 +1,5 @@
 /* *
- * Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -64,6 +64,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void assign_scores_kernel_vf(
   __gm__ K* bucket_keys_ptr = buckets->keys_;
 
   for (; kv_idx < n; kv_idx += total_thread_num) {
+    uint32_t target_pos = INVALID_KEY_POS;
     K key = keys[kv_idx];
     if (!IS_RESERVED_KEY<K>(key)) {
       // 计算哈希和桶位置
@@ -77,9 +78,10 @@ LAUNCH_BOUND(THREAD_NUM) inline void assign_scores_kernel_vf(
       bucket_keys_ptr = bucket->keys_;
 
       // 查找并更新逻辑（简化版）
+      target_pos = key_pos;
       uint32_t offset = 0;
       for (; offset < bucket_capacity; offset++) {
-        uint32_t current_pos = (key_pos + offset) & (bucket_capacity - 1);
+        uint32_t current_pos = (key_pos + offset) % bucket_capacity;
         auto current_key_ptr = bucket_keys_ptr + current_pos;
         auto current_key = *current_key_ptr;
         if (current_key == static_cast<K>(EMPTY_KEY)) {
@@ -90,8 +92,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void assign_scores_kernel_vf(
               Simt::AtomicCas(current_key_ptr, current_key, LOCKED_KEY);
           // 抢占成功
           if (try_key == current_key) {
+            target_pos = current_pos;
             ScoreFunctor::update_without_missed(
-                bucket_keys_ptr, bucket_capacity, current_pos, scores, kv_idx,
+                bucket_keys_ptr, bucket_capacity, key_pos, scores, kv_idx,
                 global_epoch, system_cycle);
             (void)Simt::AtomicExch(current_key_ptr, key);
             break;

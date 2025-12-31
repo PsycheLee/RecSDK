@@ -90,7 +90,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
     constexpr uint32_t STRIDE = sizeof(VecD_Comp) / sizeof(D);
     for (uint32_t offset = 0; offset < bucket_capacity + STRIDE && !done;
          offset += STRIDE) {
-      uint32_t pos_cur = align_to<STRIDE>(key_pos);
+      uint32_t pos_cur = align_to<4>(key_pos);
       pos_cur = (pos_cur + offset) & (bucket_capacity - 1);
 
       __gm__ D* digests_ptr =

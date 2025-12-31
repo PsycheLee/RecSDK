@@ -1,5 +1,5 @@
 /* *
- * Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,18 +45,8 @@ LAUNCH_BOUND(THREAD_NUM) inline void assign_scores_kernel_with_filter_vf(
   using BUCKET = Bucket<K, V, S>;
   using ScoreFunctor = ScoreFunctor<K, V, S, Strategy>;
   uint64_t kv_idx = block_id * blockDim.x + threadIdx.x;
-
-  if (kv_idx >= n) {
-    return;
-  }
-  if (!buckets_gm) {
-    return;
-  }
-  if (!keys_gm) {
-    return;
-  }
-
   K key{static_cast<K>(EMPTY_KEY)};
+  S score{static_cast<S>(EMPTY_SCORE)};
 
   __gm__ Bucket<K, V, S>* __restrict__ buckets =
       reinterpret_cast<__gm__ Bucket<K, V, S>*>(buckets_gm);
@@ -64,12 +54,16 @@ LAUNCH_BOUND(THREAD_NUM) inline void assign_scores_kernel_with_filter_vf(
   __gm__ S* __restrict__ scores = reinterpret_cast<__gm__ S*>(scores_gm);
 
   __gm__ K* bucket_keys_ptr = buckets->keys_;
+  __gm__ V* bucket_values_ptr = buckets->vectors;
+  __gm__ S* bucket_scores_ptr = buckets->scores_;
+  OccupyResult occupy_result{OccupyResult::INITIAL};
 
   VecD_Comp target_digests{0};
   uint32_t key_pos = {0};
   const VecD_Comp empty_digests_val = empty_digests<K>();
   for (; kv_idx < n; kv_idx += total_thread_num) {
     key = keys[kv_idx];
+    occupy_result = OccupyResult::INITIAL;
     bool done = false;
 
     if (!IS_RESERVED_KEY<K>(key)) {
@@ -81,8 +75,10 @@ LAUNCH_BOUND(THREAD_NUM) inline void assign_scores_kernel_with_filter_vf(
       uint64_t bkt_idx = global_idx >> max_bucket_shift;
       __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
       bucket_keys_ptr = bucket->keys_;
+      bucket_values_ptr = bucket->vectors;
     } else {
-      continue;
+      occupy_result = OccupyResult::ILLEGAL;
+      done = true;
     }
 
     // One more loop to handle empty keys.
@@ -115,6 +111,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void assign_scores_kernel_with_filter_vf(
         auto try_key =
             AscendC::Simt::AtomicCas(current_key_ptr, key, LOCKED_KEY);
         if (try_key == key) {
+          occupy_result = OccupyResult::DUPLICATE;
           key_pos = possible_pos;
           ScoreFunctor::update_without_missed(bucket_keys_ptr, bucket_capacity,
                                               key_pos, scores, kv_idx,
@@ -138,6 +135,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void assign_scores_kernel_with_filter_vf(
           }
           auto current_key = bucket_keys_ptr[possible_pos];
           if (current_key == static_cast<K>(EMPTY_KEY)) {
+            occupy_result = OccupyResult::OCCUPIED_EMPTY;
             done = true;
           }
         }
