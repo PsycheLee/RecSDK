@@ -49,5 +49,5 @@ extern "C" __global__ __aicore__ void dump_kernel_ascendc(
     /* 2. 实例化模板类并运行 ----------------------------------------------- */
     DumpKernelAscendc<uint64_t, float, uint64_t> op;
     op.Init(table, buckets, keys, vals, scores, &tiling, dump_counter);
-    op.Process1();
+    op.Process();
 }
