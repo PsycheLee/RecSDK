@@ -97,6 +97,10 @@ void FindSameLevelMatmulNode(GraphPtr& graph, CustomPassContext& custom_context,
 graphStatus CheckMatmulShape(std::vector<GNode> matmul_node_list, bool& transpose_attr_x1_compare,
                              bool& transpose_attr_x2_compare)
 {
+    if (matmul_node_list.size() == 0) {
+        std::cout << "mamtul_node_list is empty" << std::endl;
+        return GRAPH_FAILED;
+    }
     GNode node_matmul = matmul_node_list[0];
 
     if (node_matmul.GetAttr("transpose_x1", transpose_attr_x1_compare) != GRAPH_SUCCESS) {
@@ -158,6 +162,10 @@ graphStatus CheckMatmulShape(std::vector<GNode> matmul_node_list, bool& transpos
             std::cout << "matmul_input_0_dims not equal" << std::endl;
             return GRAPH_FAILED;
         }
+        if (input_0_dims.size() < 2) {
+            std::cout << "invalid matmul input dims" << std::endl;
+            return GRAPH_FAILED;
+        }
         if (matmul_input_0_dims[0] != input_0_dims[0] || matmul_input_0_dims[1] != input_0_dims[1]) {
             std::cout << "left input shape does not the same" << std::endl;
             return GRAPH_FAILED;
@@ -214,6 +222,10 @@ graphStatus ProcessPackNode(GraphPtr& graph, std::vector<GNode> matmul_node_list
         }
 
         matmulInputMap = matmulNode.GetInDataNodesAndPortIndexs(1);
+        if (matmulInputMap.first == nullptr) {
+            std::cout << "get matmul data nodes input gnode failed" << std::endl;
+            return GRAPH_FAILED;
+        }
         if (graph->RemoveEdge(*matmulInputMap.first, matmulInputMap.second, matmulNode, 1) != GRAPH_SUCCESS) {
             std::cout << "RemoveEdge matmul 1 and matmul 1 input failed" << std::endl;
             return GRAPH_FAILED;
@@ -384,8 +396,8 @@ graphStatus ReplaceMatmul(GraphPtr& graph, CustomPassContext& custom_context,
             std::vector<GNode> matmul_node_list = matmul_list_pair.second;
             if ((matmul_node_list.size() > 1) && (matmul_level != 1)) {
                 graphStatus ret = GRAPH_FAILED;
-                bool transpose_attr_x1_compare;
-                bool transpose_attr_x2_compare;
+                bool transpose_attr_x1_compare = false;
+                bool transpose_attr_x2_compare = false;
                 ret = CheckMatmulShape(matmul_node_list, transpose_attr_x1_compare, transpose_attr_x2_compare);
                 std::cout << "root node is: " << concat_node_name << ";matmul level is: " << matmul_level
                           << ";matmul count it:" << matmul_node_list.size() << std::endl;
@@ -425,7 +437,7 @@ graphStatus FusePackBatchMatmulSplitPass(GraphPtr& graph, CustomPassContext& cus
     std::cout << "start on fuse pack batch matmul split pass" << std::endl;
     std::map<std::string, std::map<int32_t, std::vector<GNode>>> matmul_node_map;
     FindSameLevelMatmulNode(graph, custom_context, matmul_node_map);
-    int32_t affect_count;
+    int32_t affect_count = 0;
     auto ret = ReplaceMatmul(graph, custom_context, matmul_node_map, affect_count);
     std::cout << "fuse pack batch matmul split pass affect count is: " << affect_count << std::endl;
     return ret;
