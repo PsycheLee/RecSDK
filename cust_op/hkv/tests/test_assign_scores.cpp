@@ -64,8 +64,8 @@ class AssignScoresTest : public ::testing::Test {
   template <typename T>
   T* alloc_device_mem(size_t count) {
     T* ptr = nullptr;
-    EXPECT_EQ(aclrtMalloc(reinterpret_cast<void**>(&ptr),
-                          count * sizeof(T), ACL_MEM_MALLOC_HUGE_FIRST),
+    EXPECT_EQ(aclrtMalloc(reinterpret_cast<void**>(&ptr), count * sizeof(T),
+                          ACL_MEM_MALLOC_HUGE_FIRST),
               ACL_ERROR_NONE);
     return ptr;
   }

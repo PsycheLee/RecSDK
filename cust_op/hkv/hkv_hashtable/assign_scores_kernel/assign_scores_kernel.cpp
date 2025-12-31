@@ -51,7 +51,11 @@ extern "C" __global__ __aicore__ void assign_scores_kernel(
               total_thread_num, system_cycle, GetBlockIdx(), max_bucket_shift,
               capacity_divisor_magic, capacity_divisor_shift))));
 <<<<<<< HEAD
+<<<<<<< HEAD
 }
 =======
 }
 >>>>>>> 05b5fac8 ([feat][A5][HKV]增加assign_scores接口)
+=======
+}
+>>>>>>> afdd778e ([feat][A5][HKV]增加assign_scores接口)
