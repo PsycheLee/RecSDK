@@ -16,11 +16,11 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
-#include <memory>
-#include <vector>
 #include <algorithm>
+#include <memory>
 #include <random>
 #include <unordered_map>
+#include <vector>
 #include "acl/acl.h"
 #include "hkv_hashtable.h"
 #include "test_util.h"
@@ -64,8 +64,8 @@ class AssignScoresTest : public ::testing::Test {
   template <typename T>
   T* alloc_device_mem(size_t count) {
     T* ptr = nullptr;
-    EXPECT_EQ(aclrtMalloc(reinterpret_cast<void**>(&ptr),
-                          count * sizeof(T), ACL_MEM_MALLOC_HUGE_FIRST),
+    EXPECT_EQ(aclrtMalloc(reinterpret_cast<void**>(&ptr), count * sizeof(T),
+                          ACL_MEM_MALLOC_HUGE_FIRST),
               ACL_ERROR_NONE);
     return ptr;
   }
@@ -116,7 +116,8 @@ TEST_F(AssignScoresTest, basic_function) {
   vector<K> host_keys(key_num, 0);
   vector<V> host_values(key_num * dim, 0);
   vector<S> host_scores(key_num, 0);
-  create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(), host_values.data(), key_num);
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(),
+                                       host_values.data(), key_num);
 
   K* device_keys = alloc_device_mem<K>(key_num);
   V* device_values = alloc_device_mem<V>(key_num * dim);
@@ -127,7 +128,8 @@ TEST_F(AssignScoresTest, basic_function) {
   copy_to_device(device_scores, host_scores.data(), key_num);
 
   // 插入数据
-  table.insert_or_assign(key_num, device_keys, device_values, device_scores, stream_);
+  table.insert_or_assign(key_num, device_keys, device_values, device_scores,
+                         stream_);
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
   EXPECT_EQ(table.size(), key_num);
 
@@ -160,7 +162,7 @@ TEST_F(AssignScoresTest, basic_function) {
     if (host_found[i]) {
       found_num++;
       // 验证分数已更新（考虑 epochlfu 策略可能会修改分数格式）
-      EXPECT_NE(real_scores[i], host_scores[i]) 
+      EXPECT_NE(real_scores[i], host_scores[i])
           << "Score at index " << i << " should be updated";
     }
   }
@@ -192,7 +194,8 @@ TEST_F(AssignScoresTest, empty_table) {
 
   vector<K> host_keys(key_num, 0);
   vector<S> host_scores(key_num, 0);
-  create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(), nullptr, key_num);
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(),
+                                       nullptr, key_num);
 
   K* device_keys = alloc_device_mem<K>(key_num);
   S* device_scores = alloc_device_mem<S>(key_num);
@@ -256,7 +259,8 @@ TEST_F(AssignScoresTest, single_key) {
   copy_to_device(device_values, host_values.data(), dim);
   copy_to_device(device_scores, &host_score, key_num);
 
-  table.insert_or_assign(key_num, device_keys, device_values, device_scores, stream_);
+  table.insert_or_assign(key_num, device_keys, device_values, device_scores,
+                         stream_);
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
   EXPECT_EQ(table.size(), key_num);
 
@@ -312,26 +316,28 @@ TEST_F(AssignScoresTest, partial_keys_exist) {
   vector<K> insert_keys(insert_key_num, 0);
   vector<V> insert_values(insert_key_num * dim, 0);
   vector<S> insert_scores(insert_key_num, 0);
-  create_continuous_keys<K, S, V, dim>(insert_keys.data(), insert_scores.data(), 
-                                        insert_values.data(), insert_key_num, 1);
+  create_continuous_keys<K, S, V, dim>(insert_keys.data(), insert_scores.data(),
+                                       insert_values.data(), insert_key_num, 1);
 
   K* device_insert_keys = alloc_device_mem<K>(insert_key_num);
   V* device_insert_values = alloc_device_mem<V>(insert_key_num * dim);
   S* device_insert_scores = alloc_device_mem<S>(insert_key_num);
 
   copy_to_device(device_insert_keys, insert_keys.data(), insert_key_num);
-  copy_to_device(device_insert_values, insert_values.data(), insert_key_num * dim);
+  copy_to_device(device_insert_values, insert_values.data(),
+                 insert_key_num * dim);
   copy_to_device(device_insert_scores, insert_scores.data(), insert_key_num);
 
-  table.insert_or_assign(insert_key_num, device_insert_keys, device_insert_values, 
-                         device_insert_scores, stream_);
+  table.insert_or_assign(insert_key_num, device_insert_keys,
+                         device_insert_values, device_insert_scores, stream_);
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
   EXPECT_EQ(table.size(), insert_key_num);
 
   // 尝试更新 1000 个 keys (1-1000)，只有前 500 个存在
   vector<K> update_keys(update_key_num, 0);
   vector<S> update_scores(update_key_num, 0);
-  create_continuous_keys<K, S, V, dim>(update_keys.data(), update_scores.data(), nullptr, update_key_num, 1);
+  create_continuous_keys<K, S, V, dim>(update_keys.data(), update_scores.data(),
+                                       nullptr, update_key_num, 1);
 
   // 设置新分数
   for (size_t i = 0; i < update_key_num; i++) {
@@ -345,7 +351,8 @@ TEST_F(AssignScoresTest, partial_keys_exist) {
   copy_to_device(device_update_scores, update_scores.data(), update_key_num);
 
   // 执行 assign_scores，不存在的 keys 应该被忽略
-  table.assign_scores(update_key_num, device_update_keys, device_update_scores, stream_);
+  table.assign_scores(update_key_num, device_update_keys, device_update_scores,
+                      stream_);
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
   EXPECT_EQ(table.size(), insert_key_num);  // 表大小不变
 
@@ -354,8 +361,8 @@ TEST_F(AssignScoresTest, partial_keys_exist) {
   bool* device_found = alloc_device_mem<bool>(insert_key_num);
   S* device_out_scores = alloc_device_mem<S>(insert_key_num);
 
-  table.find(insert_key_num, device_insert_keys, device_values_ptr, device_found,
-             device_out_scores, stream_);
+  table.find(insert_key_num, device_insert_keys, device_values_ptr,
+             device_found, device_out_scores, stream_);
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
 
   auto host_found = std::unique_ptr<bool[]>(new bool[insert_key_num]());
@@ -367,7 +374,7 @@ TEST_F(AssignScoresTest, partial_keys_exist) {
   for (size_t i = 0; i < insert_key_num; i++) {
     if (host_found[i]) {
       found_count++;
-      EXPECT_NE(real_scores[i], insert_scores[i]) 
+      EXPECT_NE(real_scores[i], insert_scores[i])
           << "Score at index " << i << " should be updated";
     }
   }
