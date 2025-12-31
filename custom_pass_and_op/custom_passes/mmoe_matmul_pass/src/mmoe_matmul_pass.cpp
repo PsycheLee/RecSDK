@@ -102,7 +102,7 @@ struct MmoeMatmulPassContext {
         GNodePtr node;
         std::shared_ptr<Tensor> tensor_ptr;
 
-        MatmulNodeContext(GNodePtr n, shared_ptr<Tensor> t) : node(std::move(n)), tensor_ptr(std::move(t)) {};
+        MatmulNodeContext(GNodePtr n, std::shared_ptr<Tensor> t) : node(std::move(n)), tensor_ptr(std::move(t)) {};
     };
     std::vector<GNodePtr> middle_tensors;
     Shape root_shape;
@@ -395,7 +395,7 @@ graphStatus AddReshapeNode(GraphPtr& graph, MmoeMatmulPassContext context, GNode
 {
     if (context.middle_tensors.size() == 0) {
         if (graph->AddDataEdge(root_node, context.root_output_idx, new_mm_node, context.data_idx) != GRAPH_SUCCESS) {
-            std::cout << "add edge toor node to matmul data failed" << std::endl;
+            std::cout << "add edge root node to matmul data failed" << std::endl;
             return GRAPH_FAILED;
         }
         return GRAPH_SUCCESS;
