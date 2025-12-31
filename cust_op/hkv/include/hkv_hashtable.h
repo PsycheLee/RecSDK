@@ -43,6 +43,8 @@
 #include "aclrtlaunch_clear_kernel.h"
 #include "aclrtlaunch_dump_kernel.h"
 #include "aclrtlaunch_rehash_kernel.h"
+#include "aclrtlaunch_assign_scores_kernel_with_filter.h"
+#include "aclrtlaunch_assign_scores_kernel.h"
 #include "aclnnop/aclnn_reduce_sum.h"
 #include "types.h"
 #include "memory_pool.h"
@@ -1492,17 +1494,26 @@ class HashTable : public HashTableBase<K, V, S> {
    * @param unique_key If all keys in the same batch are unique.
    */
   void assign_scores(const size_type n,
-                     const key_type* keys,                // (n)
-                     const score_type* scores = nullptr,  // (n)
-                     aclrtStream stream = 0, bool unique_key = true) {
+    const key_type* keys,                // (n)
+    const score_type* scores = nullptr,  // (n)
+    aclrtStream stream = 0, bool unique_key = true) {
     if (n == 0) {
       return;
     }
 
     check_evict_strategy(scores);
 
-    std::cout << "[Unsupport assign_scores yet]\n";
-
+    constexpr uint32_t MinBucketCapacityFilter = sizeof(VecD_Load) / sizeof(D);
+    if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
+      ACLRT_LAUNCH_KERNEL(assign_scores_kernel)
+      (block_dim_, stream, table_->buckets, table_->capacity, options_.max_bucket_size,
+      options_.dim, (void*)keys, (void*)scores, n, global_epoch_, evict_strategy, value_size_,
+      table_->max_bucket_shift, table_->capacity_divisor_magic, table_->capacity_divisor_shift);
+    } else {
+      throw std::runtime_error(
+      "Not support update score when keys are not unique or bucket "
+      "capacity is smaller than %d.", MinBucketCapacityFilter);
+    }
     NpuCheckError();
   }
 
@@ -1690,7 +1701,7 @@ class HashTable : public HashTableBase<K, V, S> {
     constexpr uint32_t MinBucketCapacityFilter = sizeof(VecD_Load) / sizeof(D);
     if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
       ACLRT_LAUNCH_KERNEL(find_and_update_kernel_with_filter)
-      (block_dim_, stream, table_->buckets, table_->capacity, table_->buckets_num, options_.max_bucket_size,
+      (block_dim_, stream, table_->buckets, table_->capacity, options_.max_bucket_size,
         options_.dim, (void*)keys, values, scores, founds, n, true, global_epoch_, evict_strategy, value_size_,
         table_->max_bucket_shift, table_->capacity_divisor_magic, table_->capacity_divisor_shift);
     } else {
