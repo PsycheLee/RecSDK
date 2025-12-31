@@ -314,7 +314,177 @@ at::Tensor attnOutput  →    aclTensor* out       →    GM_ADDR attnOutput
 - Tiling 策略: `op_host/tiling_policy_*.cpp`
 - Kernel 入口: `op_kernel/hstu_dense_forward.cpp:58-92`
 
-## 12. 参考资料
+## 12. op_host 目录文件职责详解
+
+### 12.1 目录结构
+
+```
+op_host/
+├── hstu_dense_forward.cpp          # 算子定义入口
+├── hstu_dense_forward_tiling.h     # Tiling 数据结构定义
+├── tiling_policy_define.h          # 常量和索引定义
+│
+├── tiling_policy.h                 # 策略基类接口
+├── tiling_policy.cpp               # 策略基类实现（通用逻辑）
+│
+├── tiling_policy_factory.h         # 策略工厂（创建策略）
+├── tiling_policy_factory.cpp       # 策略工厂实现
+│
+├── tiling_policy_normal.h          # Normal 模式策略
+├── tiling_policy_normal.cpp        # Normal 模式实现
+│
+├── tiling_policy_normal_v200.h     # Normal V200 模式策略
+├── tiling_policy_normal_v200.cpp   # Normal V200 模式实现
+│
+├── tiling_policy_jagged.h          # Jagged 模式策略
+├── tiling_policy_jagged.cpp        # Jagged 模式实现
+│
+├── tiling_policy_paged.h           # Paged 模式策略
+└── tiling_policy_paged.cpp         # Paged 模式实现
+```
+
+### 12.2 各文件详细职责
+
+| 文件 | 职责 |
+|------|------|
+| **hstu_dense_forward.cpp** | OpDef 定义（Input/Output/Attr）、注册 TilingFunc、InferShape、InferDtype |
+| **hstu_dense_forward_tiling.h** | 定义 `HstuDenseForwardTilingData` 结构体，包含传给 kernel 的所有 tiling 参数 |
+| **tiling_policy_define.h** | 定义常量（MAX_BATCH_SIZE, BLOCK_HEIGHT 等）、Input/Attr 索引枚举 |
+| **tiling_policy.h/cpp** | 策略基类，定义 `TilingProcess` 流程和通用方法 |
+| **tiling_policy_factory.h/cpp** | 工厂模式，根据 layout 字符串创建对应策略实例 |
+| **tiling_policy_normal.h/cpp** | Normal 模式（固定 batch）的 tiling 逻辑 |
+| **tiling_policy_jagged.h/cpp** | Jagged 模式（变长序列）的 tiling 逻辑 |
+| **tiling_policy_paged.h/cpp** | **Paged 模式（KV Cache 分页）的 tiling 逻辑** |
+
+### 12.3 策略继承关系
+
+```
+TilingPolicy (基类)
+    ├── TilingPolicyNormal      (layout="normal")
+    ├── TilingPolicyNormalV200  (layout="normalv200")
+    ├── TilingPolicyJagged      (layout="jagged")
+    │       └── TilingPolicyPaged  (layout="paged", 继承自 Jagged)
+```
+
+### 12.4 Layout 类型枚举
+
+```cpp
+enum class LAYOUT_TYPE {
+    NORMAL = 0,      // 固定 batch 模式
+    NORMALV200 = 1,  // V200 芯片专用
+    JAGGED = 2,      // 变长序列模式
+    PAGED = 3,       // KV Cache 分页模式
+    INVALID = 4
+};
+```
+
+### 12.5 Tiling 流程（TilingProcess）
+
+```cpp
+// tiling_policy.cpp
+ge::graphStatus TilingPolicy::TilingProcess(gert::TilingContext* context)
+{
+    // step0: 平台支持检查
+    CheckIsSupport(context);
+
+    // step1: 获取属性 (maskType, maxSeqLen, siluScale, alpha 等)
+    TilingAttribute(context, tiling);
+
+    // step2: 获取 shape 并检查 (Q/K/V shape, batchSize 等)
+    TilingShape(context, tiling);  // 各子类重写
+
+    // step3: 计算核心 tiling 参数 (baseM, baseN 等)
+    TilingCore(context, tiling);
+
+    // step4: 高阶 API tiling (MatMul tiling)
+    TilingHighLevelApi(context, tiling);
+
+    // step5: 设置 tiling key (选择哪个 kernel)
+    TilingKeySet(context, tiling);  // 各子类重写
+
+    // step6: 保存 tiling 数据到 buffer
+    TilingSaveToBuffer(context, tiling);
+
+    // step7: 计算 workspace 大小
+    TilingWorkSpace(context, tiling);  // 各子类重写
+}
+```
+
+### 12.6 Paged 模式特有逻辑
+
+`tiling_policy_paged.cpp` 重写了以下方法：
+
+| 方法 | 职责 |
+|------|------|
+| `TilingShape()` | 额外检查 pageIds, pageOffsets, lastPageLen, kvCache |
+| `TilingShapePaged()` | 检查 pageSize 有效值 (32/64/128/256) |
+| `TilingWorkSpace()` | 计算 paged 模式的 workspace 大小 |
+| `TilingKeySet()` | 设置 `PAGED_TILING_KEY = 2` |
+
+## 13. 入参检查代码位置
+
+### 13.1 检查层次
+
+入参检查主要在 Host 端 Tiling 层进行：
+
+```
+EXEC_NPU_CMD(aclnnHstuDenseForward, ...)
+        ↓
+aclnnHstuDenseForwardGetWorkspaceSize() [自动生成]
+        ↓
+TilingFunc() [op_host/hstu_dense_forward.cpp]
+        ↓
+TilingPolicyPaged::TilingProcess() [op_host/tiling_policy.cpp]
+        ├── CheckIsSupport()      → 平台检查
+        ├── TilingAttribute()     → 属性非空检查
+        ├── TilingShape()         → Shape 检查 ← 主要入参检查
+        │       ├── batchSize 范围
+        │       ├── Q/K/V 维度和 shape
+        │       ├── num_context/num_target shape
+        │       └── TilingShapePaged()
+        │               ├── pagedIds/pagedOffset/lastPageLen 非空
+        │               ├── kvCache 非空
+        │               └── pageSize 有效值
+        ├── TilingCore()          → 核心 tiling 计算
+        └── TilingWorkSpace()     → workspace 计算
+```
+
+### 13.2 Paged 模式入参检查（tiling_policy_paged.cpp）
+
+| 行号 | 检查内容 |
+|------|---------|
+| 61-62 | `batchSize` 范围检查 `(0, MAX_BATCH_SIZE]` |
+| 68-69 | Q/K/V 维度数检查（必须是 3 维） |
+| 87 | K/V shape 一致性检查 |
+| 88 | Q/K seqlen 关系检查 |
+| 89 | headNum 一致性检查 |
+| 90 | headDim 一致性检查 |
+| 91-94 | 通用 shape 范围检查 |
+| 99 | Q/K shape 一致性（非 delta 模式） |
+| 106-112 | num_context shape 检查 |
+| 119-125 | num_target shape 检查 |
+| 136-138 | **pagedIds, pagedOffset, lastPageLen 非空检查** |
+| 141-143 | **kvCache 非空检查** |
+| 145-148 | 各 offset shape 非空检查 |
+| 156-158 | offset 长度一致性检查 |
+| 160-162 | pageSize 有效值检查 (32/64/128/256) |
+
+### 13.3 OPS_CHECK 宏用法
+
+```cpp
+// 条件为 true 时触发错误（与 assert 相反！）
+OPS_CHECK(condition, error_log, return_statement);
+
+// 指针为空时触发错误
+OPS_CHECK_PTR_NULL(ptr, return_statement);
+
+// 示例
+OPS_CHECK(batchSize > MAX_BATCH_SIZE,
+    OPS_LOG_E("", "batchSize limit (0, %d], but get %lld", MAX_BATCH_SIZE, batchSize),
+    return false);
+```
+
+## 14. 参考资料
 
 - [如何在c++侧编译运行一个aclnn（AOL）算子？](https://segmentfault.com/a/1190000045617460)
 - [昇腾社区 CANN 文档](https://www.hiascend.com/document)
