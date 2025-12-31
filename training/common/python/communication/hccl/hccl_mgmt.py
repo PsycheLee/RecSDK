@@ -38,9 +38,7 @@ def _determine_ranktable_format() -> bool:
 def _validate_list_in_dict(data_dict: dict, key: str):
     if key not in data_dict:
         raise AttributeError(f"Lack of attribute {key}")
-    
-    list_to_check = data_dict.get(key)
-    if not list_to_check:
+    if not data_dict.get(key):
         raise ValueError(f"{key} is empty.")
 
 
