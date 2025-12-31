@@ -4,7 +4,7 @@
 * This program is distributed in the hope that it will be useful,
 * but WITHOUT ANY WARRANTY; without even the implied warranty of
 * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-*/
+ */
 #include <torch/library.h>
 #include <limits>
 #include "torch/extension.h"
@@ -112,15 +112,15 @@ at::Tensor int_nbit_split_embedding_codegen_lookup_function_npu(
         offsets_processed = offsets.toType(indices.scalar_type());
     }
 
-    int64_t batchs = (offsets_processed.numel() - 1) / featCnt;
-    Tensor table_offsets = torch::arange(D_offsets.size(0), offsets_processed.device()) * batchs;
-    Tensor offset_per_key = offsets_processed.index_select(0, table_offsets).to(at::kInt);
-
     // 3. 基础检查
     TORCH_CHECK(featCnt > 0, "weights_offsets size must be great than 0.");
     TORCH_CHECK(totalLen > 0, "indices can not be empty tensor.");
     TORCH_CHECK(offsets_processed.size(0) > 1, "offsets dim_0 must be great than 1.");
     TORCH_CHECK(weights_tys.size(0) == featCnt, "weights_tys size must equal weights_offsets size.");
+
+    int64_t batchs = (offsets_processed.numel() - 1) / featCnt;
+    Tensor table_offsets = torch::arange(D_offsets.size(0), offsets_processed.device()) * batchs;
+    Tensor offset_per_key = offsets_processed.index_select(0, table_offsets).to(at::kInt);
 
     if (static_cast<SparseType>(output_dtype) == SparseType::INT8) {
         auto weights_tys_cpu = weights_tys.to(at::kCPU);
