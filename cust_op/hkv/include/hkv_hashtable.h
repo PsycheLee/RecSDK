@@ -1511,9 +1511,9 @@ class HashTable : public HashTableBase<K, V, S> {
       table_->max_bucket_shift, table_->capacity_divisor_magic, table_->capacity_divisor_shift);
     } else {
       throw std::runtime_error(
-      "Not support update score when keys are not unique or bucket "
-      "capacity is smaller than %d.", MinBucketCapacityFilter);
-    }
+        "Not support update score when keys are not unique or bucket "
+        "capacity is smaller than " + std::to_string(MinBucketCapacityFilter) + ".");
+  }
     NpuCheckError();
   }
 
