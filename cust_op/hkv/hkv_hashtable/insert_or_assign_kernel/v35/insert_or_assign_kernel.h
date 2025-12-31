@@ -160,7 +160,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_vf(
       size_t bucket_value_start = target_pos * dim;
       size_t value_start = kv_idx * dim;
       for (size_t i = 0; i < dim; i++) {
-        bucket_values[bucket_value_start + i] = values[value_start + i];
+        __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV,
+              L1CacheType::NON_CACHEABLE>(
+            bucket_values + bucket_value_start + i, values[value_start + i]);
       }
 
       // key也是原子标记位，所有key的操作必须原子化
@@ -372,7 +374,9 @@ LAUNCH_BOUND(THREAD_NUM) inline void insert_or_assign_kernel_with_digest_vf(
       size_t bucket_value_start = key_pos * dim;
       size_t value_start = kv_idx * dim;
       for (size_t i = 0; i < dim; i++) {
-        bucket_values[bucket_value_start + i] = values[value_start + i];
+        __stg<ST_L2CacheType::L2_CACHE_HINT_NORMAL_FV,
+              L1CacheType::NON_CACHEABLE>(
+            bucket_values + bucket_value_start + i, values[value_start + i]);
       }
 
       // key也是原子标记位，所有key的操作必须原子化
