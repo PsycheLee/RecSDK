@@ -48,14 +48,17 @@ def _parse_new_ranktable_format(ranktable_info: dict) -> Dict[int, int]:
         if RankTableInfo.DEVICE_ID.value not in infos:
             raise AttributeError("lack of attribute device_id")
         device_id = infos.get(RankTableInfo.DEVICE_ID.value)
-        int_safe_check("device_id", device_id, min_value=0, max_value=CommParams.MAX_DEVICE_ID.value)
+
+        import common_binding
+        logic_id = common_binding.get_logic_id(int(device_id))
+        int_safe_check("logic_id", logic_id, min_value=0, max_value=CommParams.MAX_LOGIC_ID.value)
 
         if RankTableInfo.RANK_ID.value not in infos:
             raise AttributeError("lack of attribute rank_id")
         rank_id = infos.get(RankTableInfo.RANK_ID.value)
         int_safe_check("rank_id", rank_id, min_value=0, max_value=CommParams.MAX_RANK_ID.value)
 
-        rank_to_device_dict[rank_id] = device_id
+        rank_to_device_dict[rank_id] = logic_id
 
     return rank_to_device_dict
 
