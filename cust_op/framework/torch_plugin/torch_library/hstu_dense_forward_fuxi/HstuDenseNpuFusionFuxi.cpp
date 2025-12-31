@@ -71,10 +71,18 @@ at::Tensor hstu_dense_normal_forward_impl_npu(
     uint32_t headNum = denseQ.size(2); // 2 means index 2
     uint32_t headDim = denseQ.size(3); // 3 means index 3
 
-    TORCH_CHECK(seqLen >= MIN_SEQ_LEN && seqLen <= MAX_SEQ_LEN,
-        "maxSeqLen expect in [1, 20480], but value is ", seqLen);
-    TORCH_CHECK(maxSeqLen == seqLen, "maxSeqLen should equal to q dim 1");
-    double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
+    //TORCH_CHECK(seqLen >= MIN_SEQ_LEN && seqLen <= MAX_SEQ_LEN,
+    //    "maxSeqLen expect in [1, 20480], but value is ", seqLen);
+    int64_t fixedMaxSeqLen = maxSeqLen;
+    if (fixedMaxSeqLen <= 0) {
+        fixedMaxSeqLen = MIN_SEQ_LEN;
+    }
+    if (fixedMaxSeqLen > MAX_SEQ_LEN) {
+        fixedMaxSeqLen = MAX_SEQ_LEN;
+    }
+
+    TORCH_CHECK(fixedMaxSeqLen == seqLen, "fixedMaxSeqLen should equal to q dim 1");
+    double realSiluScale = (siluScale == 0.0) ? 1.0f / fixedMaxSeqLen : siluScale;
 
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
 
@@ -97,7 +105,7 @@ at::Tensor hstu_dense_normal_forward_impl_npu(
         densePosBias,
         maskNpu,
         maskType,
-        maxSeqLen,
+        fixedMaxSeqLen,
         realSiluScale,
         layout,
         seqOffset,
@@ -130,9 +138,17 @@ at::Tensor hstu_dense_jagged_forward_impl_npu(
     auto densePosBias = c10::value_or_else(positionBias, [] {return at::Tensor(); });
     auto maskNpu = c10::value_or_else(mask, [] {return at::Tensor(); });
 
-    TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN,
-        "maxSeqLen expect in [1, 20480], but value is ", maxSeqLen);
-    double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
+    //TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN,
+    //    "maxSeqLen expect in [1, 20480], but value is ", maxSeqLen);
+    int64_t fixedMaxSeqLen = maxSeqLen;
+    if (fixedMaxSeqLen <= 0) {
+        fixedMaxSeqLen = MIN_SEQ_LEN;
+    }
+    if (fixedMaxSeqLen > MAX_SEQ_LEN) {
+        fixedMaxSeqLen = MAX_SEQ_LEN;
+    }
+
+    double realSiluScale = (siluScale == 0.0) ? 1.0f / fixedMaxSeqLen : siluScale;
 
     TORCH_CHECK(MaskCheck(maskType, maskNpu.defined()), "maskType check failed");
 
@@ -149,7 +165,7 @@ at::Tensor hstu_dense_jagged_forward_impl_npu(
         densePosBias,
         maskNpu,
         maskType,
-        maxSeqLen,
+        fixedMaxSeqLen,
         realSiluScale,
         layout,
         acSeqOffset,

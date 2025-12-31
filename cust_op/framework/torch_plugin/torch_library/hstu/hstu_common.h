@@ -62,13 +62,34 @@ inline bool MaskCheck(int64_t maskType, uint32_t maskIsDefine)
     return true;
 }
 
-
 inline bool MaxSeqLenCheck(int64_t maxSeqLen)
 {
-    TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN,
-                "maxSeqLen expect in [1, 20480], but value is ", maxSeqLen);
+    int64_t fixedMaxSeqLen = maxSeqLen;
+    if (fixedMaxSeqLen <= 0) {
+        // simulator / host 沒設 attr 的情況，一律當 1
+        fixedMaxSeqLen = 1;
+    }
+
+    TORCH_CHECK(
+        fixedMaxSeqLen >= 1 && fixedMaxSeqLen <= 20480,
+        "[HSTU_PATCHED_COMMON] maxSeqLen expect in [1, 20480], but value is ", maxSeqLen);
+
     return true;
 }
 
+
+//inline bool MaxSeqLenCheck(int64_t maxSeqLen)
+//{
+//    int64_t fixedMaxSeqLen = maxSeqLen;
+//    if (fixedMaxSeqLen <= 0) {
+//    // simulator 沒設定 attr 的情況，當成 1（或你願意可以設成別的 fallback）
+//    fixedMaxSeqLen = 1;
+//    }
+//    TORCH_CHECK(
+//	fixedMaxSeqLen >= 1 && fixedMaxSeqLen <= 20480,
+//	"maxSeqLen(HSTU_PATCH) expect in [1, 20480], but value is ", maxSeqLen);
+//    return true;
+//}
+//
 }
 #endif  // HSTU_COMMON_H

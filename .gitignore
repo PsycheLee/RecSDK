@@ -1,3 +1,97 @@
 .idea/
 cmake-build-debug/
 .vscode/
+
+## zihan
+
+# vim swap files
+*.swp
+*.swo
+*.swm
+*.swn
+*.sw?
+*.bak
+*~
+
+
+# ---- Python ----
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.eggs/
+
+
+# ---- Build & Output（你项目中的编译产物） ----
+cust_op/ascendc_op/build/
+cust_op/ascendc_op/output/
+cust_op/framework/torch_plugin/torch_library/**/build/
+**/build_out/**
+**/cmake/**
+cust_op/ascendc_op/ai_core_op/asynchronous_complete_cumsum/**
+cust_op/ascendc_op/ai_core_op/backward_codegen_adagrad_unweighted_exact/v220/backward_codegen_adagrad_unweighted_exact/**
+
+# 如果上面的通配符太激进，无法生效，建议显式忽略以下常见编译目录：
+/cust_op/ascendc_op/ai_core_op/*/v220/cust_op_by_addr/
+/cust_op/ascendc_op/ai_core_op/*/v220/dense_embedding_codegen_lookup_function/
+/cust_op/ascendc_op/ai_core_op/*/v220/dense_embedding_codegen_lookup_function_grad/
+/cust_op/ascendc_op/ai_core_op/*/v220/dense_to_jagged/
+/cust_op/ascendc_op/ai_core_op/*/v220/disetangle_attention/
+/cust_op/ascendc_op/ai_core_op/*/v220/fused_lazy_adam/
+/cust_op/ascendc_op/ai_core_op/*/v220/fused_sgd/
+/cust_op/ascendc_op/ai_core_op/*/v220/gather_for_rank1/
+/cust_op/ascendc_op/ai_core_op/*/v220/hstu_dense_backward/
+/cust_op/ascendc_op/ai_core_op/*/v220/hstu_dense_backward_fuxi/
+/cust_op/ascendc_op/ai_core_op/*/v220/hstu_dense_forward/
+/cust_op/ascendc_op/ai_core_op/*/v220/hstu_dense_forward_fuxi/
+/cust_op/ascendc_op/ai_core_op/*/v220/index_select_for_rank1_backward/
+/cust_op/ascendc_op/ai_core_op/*/v220/jagged_to_padded_dense/
+/cust_op/ascendc_op/ai_core_op/*/v220/lccl/
+/cust_op/ascendc_op/ai_core_op/*/v220/pcie_through/
+/cust_op/ascendc_op/ai_core_op/*/v220/permute2d_sparse_data/
+/cust_op/ascendc_op/ai_core_op/*/v220/relative_attn_bias_backward/
+/cust_op/ascendc_op/ai_core_op/*/v220/relative_attn_bias_pos/
+/cust_op/ascendc_op/ai_core_op/*/v220/relative_attn_bias_time/
+/cust_op/ascendc_op/ai_core_op/*/v220/split_embedding_codegen_forward_unweighted/
+
+# ONNX plugin 临时文件
+cust_op/ascendc_op/build/scripts/onnx_plugin/json-3.9.1/
+cust_op/ascendc_op/build/scripts/onnx_plugin/v3.9.1.tar.gz
+cust_op/ascendc_op/build/scripts/onnx_plugin/json.hpp
+
+# ori
+*.ori
+*.oribak
+
+# 忽略所有 prof 目录 (Ascend Profiling output)
+prof/
+# 忽略特定日志文件
+*_log
+
+# ---- Test logs / profiling 输出目录（不应提交） ----
+cust_op/test/**/prof*/
+cust_op/test/**/log*/
+cust_op/test/**/extra-info/
+cust_op/test/**/kernel_meta/
+cust_op/test/**/msprof*/
+cust_op/test/**/1210_*/
+cust_op/test/**/1211_*/
+
+# 通配所有临时测试生成目录
+cust_op/test/**/tmp*/
+cust_op/test/**/run*/
+
+
+# ---- 临时文件（运行脚本生成） ----
+*.tmp
+*.log
+*.out
+*.err
+
+
+# ---- System / OS ----
+.DS_Store
+Thumbs.db
+
+

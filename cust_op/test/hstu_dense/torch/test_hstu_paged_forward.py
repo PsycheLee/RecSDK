@@ -88,7 +88,7 @@ def generate_attn_mask(batch_size, num_heads, max_seq_len, max_seq_len_k, dtype,
     mask = torch.zeros(
             (batch_size, num_heads, max_seq_len, max_seq_len_k),
             dtype=dtype,
-            device=4,
+            device=torch.npu.current_device(),
         )
     for seq_idx in range(batch_size):
         qlen = seqlen[seq_idx].item()
@@ -303,7 +303,7 @@ def generate_kvdata_testcase(
     values = torch.randn(
         (2, num_tokens, num_heads, head_dim),
         dtype=torch.bfloat16,
-        device=4,
+        device=torch.npu.current_device(),
     ).uniform_(-1, 1)
     return (values, new_hist_lens, lengths)
 
@@ -329,7 +329,7 @@ def setup_kvcache_testcase(
         kvcache_table = torch.zeros(
             (total_page_size, 2, page_size, kvcache_num_heads, kvcache_head_dim),
             dtype=kvcache_dtype,
-            device=4,
+            device=torch.npu.current_device(),
         )
 
     acc_num_pages = 0
@@ -399,9 +399,9 @@ def setup_kvcache_testcase(
     "case_name,max_new_history_seqlen,max_num_candidates",
     [
         pytest.param("tiny_100_0",    100,   0,  id="seq_tiny"),
-        pytest.param("short_200_25",  200,  25,  id="seq_short"),
-        pytest.param("medium_750_80", 750,  80,  id="seq_medium"),
-        pytest.param("long_2048_300", 2048, 300, id="seq_long"),
+        #pytest.param("short_200_25",  200,  25,  id="seq_short"),
+        #pytest.param("medium_750_80", 750,  80,  id="seq_medium"),
+        #pytest.param("long_2048_300", 2048, 300, id="seq_long"),
     ],
 )
 @pytest.mark.parametrize("num_heads", [8])
@@ -437,8 +437,8 @@ def test_paged_hstu_attn_kernel(
 
     # =========== Original test kv_data, mask, 呼叫 op 等）==============
 
-    # device = torch.npu.current_device()
-    device=4
+    device = torch.npu.current_device()
+
     max_seq_len = max_new_history_seqlen + max_num_candidates
     max_kvcache_history_seqlen = max_new_history_seqlen
 

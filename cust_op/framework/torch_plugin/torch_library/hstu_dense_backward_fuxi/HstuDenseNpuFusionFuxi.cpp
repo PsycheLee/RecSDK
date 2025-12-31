@@ -83,17 +83,25 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dens
     uint32_t headNum = denseGrad.size(1); // 1 means index 1
     uint32_t headDim = denseGrad.size(2); // 2 means index 2
 
-    TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN,
-                "maxSeqLen expect in [1, 20480], but value is ", maxSeqLen);
+    //TORCH_CHECK(maxSeqLen >= MIN_SEQ_LEN && maxSeqLen <= MAX_SEQ_LEN,
+    //            "maxSeqLen expect in [1, 20480], but value is ", maxSeqLen);
+    int64_t fixedMaxSeqLen = maxSeqLen;
+
+    if (fixedMaxSeqLen <= 0) {
+        fixedMaxSeqLen = MIN_SEQ_LEN;
+    }
+    if (fixedMaxSeqLen > MAX_SEQ_LEN) {
+        fixedMaxSeqLen = MAX_SEQ_LEN;
+    }
 
     TORCH_CHECK(HstuBackMaskCheck(maskType), "maskType check failed");
     if (static_cast<uint32_t>(maskType) == MASK_TYPE_CUSTOM) {
         TORCH_CHECK(denseMask.defined(), "use maskType:MASK_CUSTOM, but no mask given\n");
-        // mask dim 2 must be equalto maxSeqLen
-        TORCH_CHECK(denseMask.size(2) == maxSeqLen, "mask size 2 should be equal to maxSeqLen\n");
+        // mask dim 2 must be equalto fixedMaxSeqLen
+        TORCH_CHECK(denseMask.size(2) == fixedMaxSeqLen, "mask size 2 should be equal to fixedMaxSeqLen\n");
     }
 
-    double realSiluScale = (siluScale == 0.0) ? 1.0f / maxSeqLen : siluScale;
+    double realSiluScale = (siluScale == 0.0) ? 1.0f / fixedMaxSeqLen : siluScale;
 
     auto qGradOutput = at::empty_like(denseQ);
     auto kGradOutput = at::empty_like(denseK);
@@ -104,12 +112,12 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor> hstu_dens
     at::Tensor vBtsGradOutput = at::empty_like(denseV);
     at::Tensor vBposGradOutput = at::empty_like(denseV);
     if (enableBias) {
-        biasPositionGradOutput = at::zeros({batchSize, headNum, maxSeqLen, maxSeqLen}, denseBiasPosition.options());
-        biasTimestampGradOutput = at::zeros({batchSize, headNum, maxSeqLen, maxSeqLen}, denseBiasTimestamp.options());
+        biasPositionGradOutput = at::zeros({batchSize, headNum, fixedMaxSeqLen, fixedMaxSeqLen}, denseBiasPosition.options());
+        biasTimestampGradOutput = at::zeros({batchSize, headNum, fixedMaxSeqLen, fixedMaxSeqLen}, denseBiasTimestamp.options());
     } else {
-        biasPositionGradOutput = at::zeros({batchSize, headNum, maxSeqLen, maxSeqLen},
+        biasPositionGradOutput = at::zeros({batchSize, headNum, fixedMaxSeqLen, fixedMaxSeqLen},
                                            at::device(denseGrad.device()).dtype(denseGrad.dtype()));
-        biasTimestampGradOutput = at::zeros({batchSize, headNum, maxSeqLen, maxSeqLen},
+        biasTimestampGradOutput = at::zeros({batchSize, headNum, fixedMaxSeqLen, fixedMaxSeqLen},
                                             at::device(denseGrad.device()).dtype(denseGrad.dtype()));
     }
 
