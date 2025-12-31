@@ -37,12 +37,12 @@ template <typename K = uint64_t, typename V = float, typename S = uint64_t,
           int Strategy = -1>
 __simt_vf__ __aicore__
 LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
-    GM_ADDR buckets_gm, uint64_t capacity, uint64_t buckets_num,
-    uint32_t bucket_capacity, uint32_t dim, GM_ADDR keys_gm,
-    GM_ADDR value_ptrs_gm, GM_ADDR scores_gm, GM_ADDR founds_gm, uint64_t n,
-    bool update_score, uint64_t global_epoch, const uint64_t total_thread_num,
-    uint64_t system_cycle, uint32_t block_id, uint32_t max_bucket_shift,
-    uint64_t capacity_divisor_magic, uint64_t capacity_divisor_shift) {
+    GM_ADDR buckets_gm, uint64_t capacity, uint32_t bucket_capacity,
+    uint32_t dim, GM_ADDR keys_gm, GM_ADDR value_ptrs_gm, GM_ADDR scores_gm,
+    GM_ADDR founds_gm, uint64_t n, bool update_score, uint64_t global_epoch,
+    const uint64_t total_thread_num, uint64_t system_cycle, uint32_t block_id,
+    uint32_t max_bucket_shift, uint64_t capacity_divisor_magic,
+    uint64_t capacity_divisor_shift) {
   using BUCKET = Bucket<K, V, S>;
   using ScoreFunctor = ScoreFunctor<K, V, S, Strategy>;
   uint64_t kv_idx = block_id * blockDim.x + threadIdx.x;
@@ -59,12 +59,11 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
 
   __gm__ K* bucket_keys_ptr = buckets->keys_;
   __gm__ V* bucket_values_ptr = buckets->vectors;
-  __gm__ S* bucket_scores_ptr = buckets->scores_;
   OccupyResult occupy_result{OccupyResult::INITIAL};
 
   VecD_Comp target_digests{0};
   uint32_t key_pos = {0};
-  VecD_Comp empty_digests_ = empty_digests<K>();
+  const VecD_Comp empty_digests_ = empty_digests<K>();
   for (; kv_idx < n; kv_idx += total_thread_num) {
     key = keys[kv_idx];
     occupy_result = OccupyResult::INITIAL;
@@ -75,10 +74,10 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
     if (!IS_RESERVED_KEY<K>(key)) {
       const K hashed_key = Murmur3HashDevice(key);
       target_digests = digests_from_hashed<K>(hashed_key);
-      uint64_t global_idx = get_global_idx(hashed_key, capacity_divisor_magic,
-                                           capacity_divisor_shift, capacity);
+      const uint64_t global_idx = get_global_idx(
+          hashed_key, capacity_divisor_magic, capacity_divisor_shift, capacity);
       key_pos = global_idx & (bucket_capacity - 1);
-      uint64_t bkt_idx = global_idx >> max_bucket_shift;
+      const uint64_t bkt_idx = global_idx >> max_bucket_shift;
       __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
       bucket_keys_ptr = bucket->keys_;
       bucket_values_ptr = bucket->vectors;
@@ -91,13 +90,13 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
     constexpr uint32_t STRIDE = sizeof(VecD_Comp) / sizeof(D);
     for (uint32_t offset = 0; offset < bucket_capacity + STRIDE && !done;
          offset += STRIDE) {
-      uint32_t pos_cur = align_to<STRIDE>(key_pos);
+      uint32_t pos_cur = align_to<4>(key_pos);
       pos_cur = (pos_cur + offset) & (bucket_capacity - 1);
 
       __gm__ D* digests_ptr =
           BUCKET::digests(bucket_keys_ptr, bucket_capacity, pos_cur);
 
-      VecD_Comp probe_digests =
+      const VecD_Comp probe_digests =
           *(reinterpret_cast<__gm__ VecD_Comp*>(digests_ptr));
       uint32_t possible_pos = 0;
       // Perform a vectorized comparison by byte,
@@ -108,14 +107,13 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
       while (cmp_result != 0 && !done) {
         // NPU uses little endian,
         // and the lowest byte in register stores in the lowest address.
-        uint32_t index =
+        const uint32_t index =
             (AscendC::Simt::Ffs(static_cast<int32_t>(cmp_result)) - 1) >> 3;
         cmp_result &= (cmp_result - 1);
         possible_pos = pos_cur + index;
 
-        auto current_key_ptr = BUCKET::keys(bucket_keys_ptr, possible_pos);
-        auto try_key =
-            AscendC::Simt::AtomicCas(current_key_ptr, key, LOCKED_KEY);
+        __gm__ K* current_key_ptr = BUCKET::keys(bucket_keys_ptr, possible_pos);
+        K try_key = AscendC::Simt::AtomicCas(current_key_ptr, key, LOCKED_KEY);
         if (try_key == key) {
           occupy_result = OccupyResult::DUPLICATE;
           key_pos = possible_pos;
@@ -130,7 +128,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
         cmp_result = vcmpeq4(probe_digests, empty_digests_);
         cmp_result &= 0x01010101;
         while (cmp_result != 0 && !done) {
-          uint32_t index =
+          const uint32_t index =
               (AscendC::Simt::Ffs(static_cast<int32_t>(cmp_result)) - 1) >> 3;
           cmp_result &= (cmp_result - 1);
           possible_pos = pos_cur + index;
@@ -139,7 +137,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_with_filter_vf(
           if (offset == 0 && possible_pos < key_pos) {
             continue;
           }
-          auto current_key = bucket_keys_ptr[possible_pos];
+          K current_key = bucket_keys_ptr[possible_pos];
           if (current_key == static_cast<K>(EMPTY_KEY)) {
             occupy_result = OccupyResult::OCCUPIED_EMPTY;
             done = true;
