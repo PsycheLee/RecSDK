@@ -318,12 +318,28 @@ class DoubleTableForwardCase:
 
 
 @pytest.fixture
-def multi_table_case(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, B, table_num, L):  # noqa: PLR0913
+def multi_table_case(
+        pooling_mode,
+        weighted,
+        weights_ty,
+        indices_dtype,
+        output_dtype,
+        B,
+        table_num,
+        L):    # pylint: disable=too-many-arguments
     return RandomMultiTableCase(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, B, table_num, L)
 
 
 @pytest.fixture
-def double_table_case(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, tables, B, L):  # noqa: PLR0913
+def double_table_case(
+        pooling_mode,
+        weighted,
+        weights_ty,
+        indices_dtype,
+        output_dtype,
+        tables,
+        B,
+        L):    # pylint: disable=too-many-arguments
     return DoubleTableForwardCase(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, tables, B, L)
 
 
