@@ -622,8 +622,8 @@ at::Tensor reduce_grads_all(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& un
     at::Tensor cGrad = grad.contiguous();
     at::Tensor cInverse = inverse.contiguous();
     at::Tensor cUniqueGrad = uniqueGrad.contiguous();
-    at::Tensor cRawSeg = rawSeg.data_ptr();
-    at::Tensor cUniqueSeg = uniqueSeg.data_ptr();
+    at::Tensor cRawSeg = rawSeg.contiguous();
+    at::Tensor cUniqueSeg = uniqueSeg.contiguous();
 
     int num = cGrad.numel();
     int blkNum = (num + MAX_THREADS_PER_BLOCK - 1) / MAX_THREADS_PER_BLOCK;
