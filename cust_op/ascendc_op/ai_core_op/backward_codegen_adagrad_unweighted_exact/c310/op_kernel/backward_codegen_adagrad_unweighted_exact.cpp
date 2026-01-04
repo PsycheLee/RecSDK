@@ -98,19 +98,14 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
             kernel.Compute(args);
         }
     } else if (TILING_KEY_IS(6)) {  // ROWWISE_ADAGRAD
-        KERNEL_LOG_INFO("Executing ROWWISE_ADAGRAD branch");
         BackwardCodegenRowwiseAdagradUnweightedExact::BackwardCodegenRowwiseAdagradUnweightedExactKernel kernel;
         if (tiling_data.useOptimize) {
-            KERNEL_LOG_INFO("Running optimized ROWWISE_ADAGRAD");
             kernel.Compute(args);
             kernel.UpdateEmbedRowwiseAda();  // Rowwise Adagrad更新函数
         } else {
-            KERNEL_LOG_INFO("Running non-optimized ROWWISE_ADAGRAD");
+
             kernel.Compute(args);
         }
-    } else {
-        KERNEL_LOG_INFO("Unknown tiling key");
     }
 
-    KERNEL_LOG_INFO("Kernel completed: backward_codegen_adagrad_unweighted_exact");
 }
