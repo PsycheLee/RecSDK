@@ -479,13 +479,13 @@ public:
     }
 
     __aicore__ inline bool GenMask(
-        LocalTensor<float>& inMaskLt, int causalMask, int64_t maskLen, int64_t maskOffset, float sclae)
+        LocalTensor<float>& inMaskLt, int causalMask, int64_t maskLen, int64_t maskOffset, float scale)
     {
         bool needMask = false;
         if (causalMask == 1) {
             DoCausalMask<float, CausalMaskT::MASK_TRIL>(inMaskLt, maskOffset, maskLen, this->blockHeight,
 
-                                                        maskLen / this->blockHeight, sclae);
+                                                        maskLen / this->blockHeight, scale);
             needMask = true;
         }
 
