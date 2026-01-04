@@ -40,11 +40,6 @@ public:
     using ArchTag = typename DispatchPolicy::ArchTag;
     using ElementC = typename CType_::Element;
     using LayoutC = typename CType_::Layout;
-    using ElementX = typename CType_::Element;
-    using LayoutX = typename CType_::Layout;
-
-    using ElementL = typename DType_::Element;
-    using LayoutL = typename DType_::Layout;
 
     using ElementD = typename DType_::Element;
     using LayoutD = typename DType_::Layout;
