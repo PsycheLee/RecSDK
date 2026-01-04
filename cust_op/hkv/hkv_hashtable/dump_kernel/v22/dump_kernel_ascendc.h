@@ -151,6 +151,81 @@ class DumpKernelAscendc {
     que_scores.FreeTensor(scores_out);
   }
 
+  __aicore__ inline void ProcessBlock2(uint32_t block_start,
+                                       uint32_t block_size,
+                                       GM_ADDR bucket_keys_ptr,
+                                       GM_ADDR bucket_values_ptr,
+                                       GM_ADDR bucket_scores_ptr) {
+    // 设置输入缓冲区
+    keys_in_gt.SetGlobalBuffer(reinterpret_cast<__gm__ K*>(bucket_keys_ptr),
+                               block_size);
+    vals_in_gt.SetGlobalBuffer(reinterpret_cast<__gm__ V*>(bucket_values_ptr),
+                               block_size * dim);
+    scores_in_gt.SetGlobalBuffer(reinterpret_cast<__gm__ S*>(bucket_scores_ptr),
+                                 block_size);
+
+    // 分配本地张量
+    LocalTensor<K> keys = que_keys.AllocTensor<K>();
+    LocalTensor<V> vals = que_vals.AllocTensor<V>();
+    LocalTensor<S> scores = que_scores.AllocTensor<S>();
+
+    // 分配有效数据缓冲区
+    LocalTensor<K> valid_keys = que_keys.AllocTensor<K>();
+    LocalTensor<V> valid_vals = que_vals.AllocTensor<V>();
+    LocalTensor<S> valid_scores = que_scores.AllocTensor<S>();
+
+    // 从全局内存复制到本地内存
+    DataCopy(keys, keys_in_gt, block_size);
+    DataCopy(vals, vals_in_gt, block_size * dim);
+    DataCopy(scores, scores_in_gt, block_size);
+
+    // 计数有效数据
+    uint32_t valid_count = 0;
+
+    // 遍历所有键值对，检查有效性
+    for (uint32_t i = 0; i < block_size; ++i) {
+      // 检查键是否为保留键
+      if (!IS_RESERVED_KEY<K>(keys[i])) {
+        // 复制有效数据
+        valid_keys[valid_count] = keys[i];
+
+        // 复制向量数据
+        for (uint32_t j = 0; j < dim; ++j) {
+          valid_vals[valid_count * dim + j] = vals[i * dim + j];
+        }
+        // 检查分数指针是否为空
+        if (scores[i] != 0) {  // 假设0表示空指针
+          // 复制分数
+          valid_scores[valid_count] = scores[i];
+        }
+        // 增加有效计数
+        valid_count++;
+      }
+    }
+
+    // 如果有有效数据，使用原子操作获取全局偏移并复制数据
+    if (valid_count > 0) {
+      // 原子操作获取全局位置
+      size_t global_offset = atomicAdd(dump_counter_gt[0], valid_count);
+
+      // 复制有效键到全局内存
+      DataCopy(keys_out_gt[global_offset], valid_keys, valid_count);
+
+      // 复制有效值到全局内存
+      DataCopy(vals_out_gt[global_offset * dim], valid_vals, valid_count * dim);
+
+      // 复制有效分数到全局内存
+      DataCopy(scores_out_gt[global_offset], valid_scores, valid_count);
+    }
+
+    // 释放本地张量
+    que_keys.FreeTensor(keys);
+    que_vals.FreeTensor(vals);
+    que_scores.FreeTensor(scores);
+    que_keys.FreeTensor(valid_keys);
+    que_vals.FreeTensor(valid_vals);
+    que_scores.FreeTensor(valid_scores);
+  }
 
 //   __aicore__ inline void ProcessBlock(uint32_t block_start,
 //                                       uint32_t block_size) {
