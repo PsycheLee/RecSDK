@@ -66,6 +66,13 @@ class DumpKernelAscendc {
     buckets_gm_ = buckets_gm;
     table_gm_ = table_gm;
 
+    __gm__ S* __restrict__ d_score = reinterpret_cast<__gm__ S*>(score_gm);
+    if (d_score == nullptr) {
+      scores_provided_ = false;
+    } else {
+      scores_provided_ = true;
+    }
+    
     keys_out_gt.SetGlobalBuffer(reinterpret_cast<__gm__ K*>(key_gm),
                                 search_length);
     vals_out_gt.SetGlobalBuffer(reinterpret_cast<__gm__ V*>(val_gm),
@@ -108,7 +115,7 @@ class DumpKernelAscendc {
       uint32_t block_size = block_end - block_start;
 
       // 处理当前块
-      ProcessBlock1(block_start, PROCESS_BLOCK_SIZE, bucket_keys_ptr, bucket_values_ptr,
+      ProcessBlock2(block_start, PROCESS_BLOCK_SIZE, bucket_keys_ptr, bucket_values_ptr,
                     bucket_scores_ptr);
     }
   }
@@ -177,24 +184,26 @@ class DumpKernelAscendc {
     // 从全局内存复制到本地内存
     DataCopy(keys, keys_in_gt, block_size);
     DataCopy(vals, vals_in_gt, block_size * dim);
-    DataCopy(scores, scores_in_gt, block_size);
+    if (scores_provided_) {
+      DataCopy(scores, scores_in_gt, block_size);
+    }
 
     // 计数有效数据
     uint32_t valid_count = 0;
 
     // 遍历所有键值对，检查有效性
     for (uint32_t i = 0; i < block_size; ++i) {
+      K key = keys[i];
       // 检查键是否为保留键
-      if (!IS_RESERVED_KEY<K>(keys[i])) {
+      if (!IS_RESERVED_KEY<K>(key)) {
         // 复制有效数据
-        valid_keys[valid_count] = keys[i];
-
+        valid_keys[valid_count] = key;
         // 复制向量数据
         for (uint32_t j = 0; j < dim; ++j) {
           valid_vals[valid_count * dim + j] = vals[i * dim + j];
         }
         // 检查分数指针是否为空
-        if (scores[i] != 0) {  // 假设0表示空指针
+        if (scores_provided_) {
           // 复制分数
           valid_scores[valid_count] = scores[i];
         }
@@ -215,7 +224,9 @@ class DumpKernelAscendc {
       DataCopy(vals_out_gt[global_offset * dim], valid_vals, valid_count * dim);
 
       // 复制有效分数到全局内存
-      DataCopy(scores_out_gt[global_offset], valid_scores, valid_count);
+      if (scores_provided_) {
+        DataCopy(scores_out_gt[global_offset], valid_scores, valid_count);
+      }
     }
 
     // 释放本地张量
@@ -304,6 +315,8 @@ class DumpKernelAscendc {
   uint32_t buckets_num;
   uint32_t start_idx;
   uint32_t end_idx;
+
+  bool scores_provided_;
 
   GM_ADDR table_gm_;
   GM_ADDR buckets_gm_;
