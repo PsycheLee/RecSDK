@@ -80,9 +80,11 @@ def test_reduce_grads_case1():
 
     grad_npu = grads.to('npu:0')
     inverse_npu = inverse.to('npu:0')
-    not_used = torch.tensor([])
-    result_key, result_grad = dynamic_emb_extensions.reduce_grads(not_used, grad_npu,
-        not_used, segments, unique_key, inverse_npu, not_used, unique_seg, False)
+    segment_npu = segments.to('npu:0')
+    unique_seg_npu = unique_seg.to('npu:0')
+    key_npu = keys.to('npu:0')
+    result_key, result_grad = dynamic_emb_extensions.reduce_grads(key_npu, grad_npu,
+        segment_npu, segments, unique_key, inverse_npu, unique_seg_npu, unique_seg, False)
     result_grad = result_grad.to('cpu')
     logging.debug(f'ret unique grads:\n{result_grad}')
 
@@ -153,9 +155,11 @@ def test_reduce_grads_case2(length, seg):
 
     grad_npu = grads.to('npu:0')
     inverse_npu = inverse.to('npu:0')
-    not_used = torch.tensor([])
-    result_key, result_grad = dynamic_emb_extensions.reduce_grads(not_used, grad_npu,
-        not_used, segments, unique_key, inverse_npu, not_used, unique_seg, False)
+    segment_npu = segments.to('npu:0')
+    unique_seg_npu = unique_seg.to('npu:0')
+    key_npu = keys.to('npu:0')
+    result_key, result_grad = dynamic_emb_extensions.reduce_grads(key_npu, grad_npu,
+        segment_npu, segments, unique_key, inverse_npu, unique_seg_npu, unique_seg, False)
     result_grad = result_grad.to('cpu')
     logging.debug(f'ret unique grads:\n{result_grad}')
 
@@ -169,7 +173,6 @@ def test_reduce_grads_case2(length, seg):
         ret_key = result_key[beg:end]
         assert torch.equal(ret_key, unique_key[beg:end])
         assert torch.allclose(exp, ret_grad)
-
 
 # 计算预期值
 def reduce_grads_with_sort(keys, grads):
@@ -186,7 +189,6 @@ def reduce_grads_with_sort(keys, grads):
     exp_grads = tmp.scatter_reduce(0, inv.unsqueeze(1).expand_as(grads_cpu), grads_cpu, reduce='sum')
 
     return exp_keys, exp_grads
-
 
 def test_reduce_grads_case3():
     torch.npu.set_device(0)
