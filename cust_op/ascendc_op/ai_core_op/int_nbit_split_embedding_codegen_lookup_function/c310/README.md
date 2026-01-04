@@ -87,6 +87,16 @@ def int_nbit_split_embedding(dev_weights, weights_offsets, weights_tys,
 | fp8_exponent_bias | 属性    | int64 | NA                                             | NA | FP8 反量化时的 bias，若未启用 FP8 传 -1                    |
 | out | 输出    | FP32/FP16/BF16/uint8 | bag: [B, total_D]；nobag: [len(indices), max_D] | NA | 查表结果；仅当所有表的权重类型为 INT8 时才允许 uint8 输出             |
 
+# Embedding 维度约束
+
+## FP8 量化权重约束
+- **维度对齐**：embedding 维度（D）必须是 **4 的倍数**
+- **维度上限**：D <= **4096**
+
+## Nobag 模式特殊约束
+- **维度一致性**：nobag 模式下，所有表的 embedding 维度必须相同，即 `D_offsets[i+1] - D_offsets[i]` 对所有表 i 都相等
+- **维度值**：所有表的 D 必须等于 `max_D`（即 `D_offsets[-1] - D_offsets[0]`）
+
 # 编译与部署
 参考 [RecSDK/cust_op/README.md](../../../../README.md) “单算子使用说明”章节的编译、适配层部署流程。
 
