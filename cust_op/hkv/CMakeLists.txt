@@ -35,6 +35,8 @@ file(GLOB KERNEL_FILES
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_and_update_kernel/find_and_update_kernel_with_filter.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_and_update_kernel/find_and_update_kernel.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/dump_kernel/dump_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/assign_scores_kernel/assign_scores_kernel_with_filter.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/assign_scores_kernel/assign_scores_kernel.cpp
 )
 
 if("${RUN_MODE}" STREQUAL "cpu")
