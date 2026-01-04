@@ -64,7 +64,6 @@ LAUNCH_BOUND(THREAD_NUM) inline void assign_scores_kernel_with_filter_vf(
   __gm__ S* __restrict__ scores = reinterpret_cast<__gm__ S*>(scores_gm);
 
   __gm__ K* bucket_keys_ptr = buckets->keys_;
-  __gm__ S* bucket_scores_ptr = buckets->scores_;
 
   VecD_Comp target_digests{0};
   uint32_t key_pos = {0};
