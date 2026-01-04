@@ -26,7 +26,7 @@ constexpr int64_t headDim = 16;
 constexpr int64_t blockHeightQ = 256;
 constexpr int64_t blockHeightK = 256;
 constexpr int64_t ubSize = 160 * 1024;
-constexpr float valueScale = 100.0f;
+constexpr float valueScale = 10.0f;
 constexpr float loss = 0.00001f;
 
 using namespace AscendC;
@@ -91,10 +91,21 @@ __aicore__ inline void VectorScoreTest(GM_ADDR baseAddr)
     InitWorkSpace<half>(tempLt, vectorScore.qkTemp_, blockHeightQ, blockHeightK, valueScale);
     InitWorkSpace<half>(tempLt, vectorScore.gvTemp_, blockHeightQ, blockHeightK, valueScale);
     vectorScore.VecScoreJagged(0, 0, 0, 0, 0, seqLen, headNum, blockMaskParam);
-    float qkResult = GetValueFromQueue<half>(tempLt, vectorScore.qkTemp_, 0);
-    float gvResult = GetValueFromQueue<half>(tempLt, vectorScore.gvTemp_, 0);
-    printf("qkResult: %f, gvResult: %f\n", qkResult, gvResult);
-    // assert(AbsScalar(qkResult, valueScale) < loss, "QkResult ERROR \n");
-    // assert(AbsScalar(gvResult, valueScale) < loss, "GvResult ERROR \n");
+    float qkResult00 = GetValueFromQueue<half>(tempLt, vectorScore.qkTemp_, 0);
+    float gvResult00 = GetValueFromQueue<half>(tempLt, vectorScore.gvTemp_, 0);
+    float qkResult01 = GetValueFromQueue<half>(tempLt, vectorScore.qkTemp_, 256);
+    float gvResult01 = GetValueFromQueue<half>(tempLt, vectorScore.gvTemp_, 256);
+
+    float qkGolden00 = 0.0550f;
+    float gvGolden00 = 0.0525f;
+    float qkGolden01 = 0.0f;
+    float gvGolden01 = 0.0f;
+
+    printf("qkResult00: %f, gvResult00: %f, qkGolden00: %f, gvGolden00: %f\n", qkResult00, gvResult00, qkGolden00, gvGolden00);
+    printf("qkResult01: %f, gvResult01: %f, qkGolden01: %f, gvGolden01: %f\n", qkResult01, gvResult01, qkGolden01, gvGolden01);
+    // assert(AbsScalar(qkResult00, qkGolden00) < loss, "QkResult00 ERROR \n");
+    // assert(AbsScalar(gvResult00, gvGolden00) < loss, "GvResult00 ERROR \n");
+    // assert(AbsScalar(qkResult01, qkGolden01) < loss, "QkResult01 ERROR \n");
+    // assert(AbsScalar(gvResult01, gvGolden01) < loss, "GvResult01 ERROR \n");
 }
 #endif
