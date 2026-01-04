@@ -37,8 +37,8 @@ struct MmadPingpongBias : public Catlass::Gemm::MmadAtlasA2 {
 namespace Catlass::Gemm::Block {
 template <bool ENABLE_UNIT_FLAG_, class L1TileShape_, class L0TileShape_, class AType_, class BType_, class CType_,
           class BiasType_, class TileCopy_, class TileMmad_>
-struct BlockMmad<InLinearSilu_Kernel::MmadPingpongBias<ENABLE_UNIT_FLAG_>, L1TileShape_, L0TileShape_, AType_,
-                 BType_, CType_, BiasType_, TileCopy_, TileMmad_> {
+struct BlockMmad<InLinearSilu_Kernel::MmadPingpongBias<ENABLE_UNIT_FLAG_>, L1TileShape_, L0TileShape_, AType_, BType_,
+                 CType_, BiasType_, TileCopy_, TileMmad_> {
 public:
     // Type Aliases
     using DispatchPolicy = InLinearSilu_Kernel::MmadPingpongBias<ENABLE_UNIT_FLAG_>;
@@ -134,7 +134,7 @@ public:
             l1BiasEventList[i] = i + 2 * STAGES;
             l0BiasEventList[i] = i + 2 * STAGES;
 
-            // The event id that needs to be set befor the loop
+            // The event id that needs to be set before the loop
             AscendC::SetFlag<AscendC::HardEvent::MTE1_MTE2>(l1AEventList[i]);
             AscendC::SetFlag<AscendC::HardEvent::MTE1_MTE2>(l1BEventList[i]);
             AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(l0AEventList[i]);
