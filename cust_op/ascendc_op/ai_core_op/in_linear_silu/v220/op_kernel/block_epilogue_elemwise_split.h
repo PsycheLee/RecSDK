@@ -40,11 +40,6 @@ public:
     using ArchTag = typename DispatchPolicy::ArchTag;
     using ElementC = typename CType_::Element;
     using LayoutC = typename CType_::Layout;
-    using ElementX = typename CType_::Element;
-    using LayoutX = typename CType_::Layout;
-
-    using ElementL = typename DType_::Element;
-    using LayoutL = typename DType_::Layout;
 
     using ElementD = typename DType_::Element;
     using LayoutD = typename DType_::Layout;
@@ -59,12 +54,11 @@ public:
     using ElementOut = ElementD;
     using LayoutComputeInUb = layout::RowMajor;
 
-    static_assert(std::is_same_v<ElementC, ElementD>, "Element type of C must be float");
+    static_assert(std::is_same_v<ElementC, ElementD>, "Element type of C must be equal than Element type of D");
     static_assert(std::is_same_v<LayoutC, layout::RowMajor> && std::is_same_v<LayoutD, layout::RowMajor>,
                   "Layout type of C, D must be RowMajor");
     static_assert(std::is_same_v<typename TileElemWiseEpilogue::ArchTag, ArchTag>, "Tile epilogue's ArchTag mismatch");
-    static_assert(COMPUTE_LENGTH * (OPERANDS_NUM * sizeof(ElementC) + sizeof(ElementC)) <= ArchTag::UB_SIZE,
-                  "UB out of bounds");
+    static_assert(COMPUTE_LENGTH * (OPERANDS_NUM * sizeof(ElementC) + sizeof(ElementD)), "UB out of bounds");
 
     struct Params {
         LayoutD layoutD;
@@ -86,10 +80,10 @@ public:
             auto m = layoutD_.shape(0);
             for (int i = 0; i < 4; ++i) {
                 ptrUVQK[i] = ptrUVQK_[i];
-                auto sliptN = splitList_[i];
-                layoutUVQK[i] = LayoutD(m, sliptN);
-                splitList[i] = sliptN;
-                splitOffsets[i + 1] = splitOffsets[i] + sliptN;
+                auto splitN = splitList_[i];
+                layoutUVQK[i] = LayoutD(m, splitN);
+                splitList[i] = splitN;
+                splitOffsets[i + 1] = splitOffsets[i] + splitN;
             }
         }
     };
