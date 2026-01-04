@@ -80,7 +80,6 @@ public:
         TQue<TPosition::VECIN, 1> queArg;
         pipe.InitBuffer(queArg, 1, 3 * sizeof(int64_t) * MAX_ARGS_PIPE_LEN);
 
-
         while (remain > 0) {
             int64_t thisLen = 0;
             while (thisLen < indicesNumOneBlock && remain > 0) {
@@ -111,7 +110,8 @@ public:
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
-                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
+                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], 
+                         MOMENTUM_PAD_NUM);
             }
 
             queIn.EnQue(inputLt);
@@ -120,7 +120,6 @@ public:
             LocalTensor<float> outLt = queOut.AllocTensor<float>();
             LocalTensor<float> gradSq = queGradSq.AllocTensor<float>();
             LocalTensor<float> accumScalar = queScalar.AllocTensor<float>();
-
 
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
@@ -156,15 +155,13 @@ public:
                 Muls<float>(outLt[thisGradIndex], outLt[thisGradIndex], -1.0f, embedDim);
             }
 
-
             queGradSq.FreeTensor(gradSq);
             queScalar.FreeTensor(accumScalar);
             queScalar.FreeTensor(adaptiveLr);
 
-
             queOut.EnQue(outLt);
-            queIn.FreeTensor(newInputLt); 
-            LocalTensor<float> newOutLt = queOut.DeQue<float>();    
+            queIn.FreeTensor(newInputLt);
+            LocalTensor<float> newOutLt = queOut.DeQue<float>();
             SetAtomicAdd<float>();
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
@@ -173,6 +170,7 @@ public:
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
                 DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
             }
+            
             SetAtomicNone();
             queOut.FreeTensor(newOutLt);
             

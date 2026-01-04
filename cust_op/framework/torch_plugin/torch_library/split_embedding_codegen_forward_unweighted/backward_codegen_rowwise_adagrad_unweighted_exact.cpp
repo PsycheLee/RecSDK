@@ -100,9 +100,11 @@ public:
         saved_tensors.push_back(unique_offsets.has_value() ? unique_offsets.value() : at::Tensor());
         saved_tensors.push_back(unique_inverse.has_value() ? unique_inverse.value() : at::Tensor());
         saved_tensors.push_back(offset_per_key);
-        saved_tensors.push_back(table_grad_accumulate_offsets.has_value() ? table_grad_accumulate_offsets.value() : at::Tensor());
-        saved_tensors.push_back(grad_accumulate_offsets.has_value() ? grad_accumulate_offsets.value() : at::Tensor());
-        
+        saved_tensors.push_back(
+            table_grad_accumulate_offsets.has_value() ? table_grad_accumulate_offsets.value() : at::Tensor());
+        saved_tensors.push_back(
+            grad_accumulate_offsets.has_value() ? grad_accumulate_offsets.value() : at::Tensor());
+
         if (grad_accumulate.has_value()) {
             saved_tensors.insert(saved_tensors.end(), grad_accumulate.value().begin(), grad_accumulate.value().end());
         }
@@ -189,8 +191,8 @@ public:
             torch::Dispatcher::singleton()
                 .findSchemaOrThrow("fbgemm::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda", "")
                 .typed<decltype(split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda)>();
-        
-        constexpr int64_t PAD_SIZE = 16; 
+
+        constexpr int64_t PAD_SIZE = 16;
         auto padded_momentum = at::empty({momentum1_dev.numel(), PAD_SIZE}, momentum1_dev.options());
         padded_momentum.slice(1, 0, 1).squeeze(1).copy_(momentum1_dev);
 
@@ -202,8 +204,8 @@ public:
             momentum1_placements, momentum1_offsets, grad_accumulate, grad_accumulate_offsets, hash_indices, unique_ids,
             unique_offsets, unique_inverse, offset_per_key, table_grad_accumulate_offsets, eps, learning_rate,
             use_optimize);
-        momentum1_dev.copy_(padded_momentum.slice(1, 0, 1).squeeze(1)); 
-            
+        momentum1_dev.copy_(padded_momentum.slice(1, 0, 1).squeeze(1));
+
         // Create a variable_list with correct size (42 elements)
         variable_list result(42);
         result[0] = Tensor();           // placeholder autograd tensor
@@ -310,9 +312,10 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
 {
     std::optional<std::vector<at::Tensor>> grad_accumulate_vector = std::nullopt;
     if (grad_accumulate.has_value()) {
-        grad_accumulate_vector = std::vector<at::Tensor>(grad_accumulate.value().begin(), grad_accumulate.value().end());
+        grad_accumulate_vector = 
+            std::vector<at::Tensor>(grad_accumulate.value().begin(), grad_accumulate.value().end());
     }
-    
+
     return SplitLookupRowwiseAdagrad::apply(
         placeholder_autograd_tensor,
         output_dtype,
