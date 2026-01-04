@@ -27,9 +27,9 @@ extern "C" __global__ __aicore__ void reduce_grad_all_op(
 
     __gm__ const float* pGrad = reinterpret_cast<__gm__ const float*>(grad);
     __gm__ const int64_t* pInverse = reinterpret_cast<__gm__ const int64_t*>(inverse);
-    __gm__ float* pOutput = reinterpret_cast<__gm__ float*>(output);
     __gm__ const int64_t* pRawSeg = reinterpret_cast<__gm__ const int64_t*>(rawSeg);
-    __gm__ float* pUniqueSeg = reinterpret_cast<__gm__ const int64_t*>(uniqueSeg);
+    __gm__ const int64_t* pUniqueSeg = reinterpret_cast<__gm__ const int64_t*>(uniqueSeg);
+    __gm__ float* pOutput = reinterpret_cast<__gm__ float*>(output);
 
     AscendC::Simt::VF_CALL<DynamicEmbeddingReduceGradOPSimt::ReduceGradAllCompute>(
         AscendC::Simt::Dim3{DynamicEmbeddingReduceGradOPSimt::MAX_THREADS_PER_BLOCK, 1, 1},
