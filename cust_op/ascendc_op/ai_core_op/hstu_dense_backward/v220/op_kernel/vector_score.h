@@ -13,15 +13,10 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
-#ifndef HSTU_JAGGED_F16_R0_KERNEL_H
-#define HSTU_JAGGED_F16_R0_KERNEL_H
+#ifndef HSTU_VECTOR_SCORE_H
+#define HSTU_VECTOR_SCORE_H
 
-#include <cstdint>
-#include <cstdio>
-#include "hstu_dense_backward_kernel_common.h"
 #include "hstu_mask.h"
-#include "hstu_split_core_policy.h"
-#include "matmul_mgmt_j_f16_r0.h"
 #include "hstu_common_const.h"
 
 using HstuDenseBackward::BlockMaskGenerator;
@@ -60,14 +55,15 @@ public:
     }
 };
 
-template <typename qType, typename oType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headDim>
+template <typename qType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headDim>
 class HstuF16R0VectorScore
-    : public VectorScoreInterface<HstuF16R0VectorScore<qType, oType, blockHeightQ, blockHeightK, headDim>> {
+    : public VectorScoreInterface<HstuF16R0VectorScore<qType, blockHeightQ, blockHeightK, headDim>> {
 public:
     __aicore__ inline HstuF16R0VectorScore() {}
 
     __aicore__ inline void Init(TPipe* pipePtr, VectorScoreAttrs* attrs, VectorScoreGtInfo* gtInfo)
     {
+        pipePtr_ = pipePtr;
         siluScale_ = attrs->siluScale;
         alpha_ = attrs->alpha;
         aivNum_ = GetBlockNum() * VCORE_NUM_IN_ONE_AIC;
