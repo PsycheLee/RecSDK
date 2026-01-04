@@ -17,11 +17,12 @@
 #ifndef REDUCE_GRAD_SEG_OP_KERNEL_H
 #define REDUCE_GRAD_SEG_OP_KERNEL_H
 
-#include "kernel_operator.h"
 #include <cmath>
 #include <cstdint>
 #include <limits>
 #include <type_traits>
+
+#include "kernel_operator.h"
 
 namespace DynamicEmbeddingReduceGradOPSimt {
 

@@ -566,7 +566,7 @@ void dedup_input_indices_npu(const at::Tensor indices, const at::Tensor offsets,
  * unique unique数组（dev）
  */
 at::Tensor reduce_grads_seg(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& unique, at::Tensor& inverse,
-                             at::Tensor& uniqueSeg)
+    at::Tensor& uniqueSeg)
 {
     int dim = grad.size(1);
     at::Tensor uniqueGrad = at::zeros({unique.size(0), dim}, grad.options());
@@ -594,8 +594,8 @@ at::Tensor reduce_grads_seg(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& un
         int baseBlk = blkNum / coreNum;
         int remainBlk = blkNum % coreNum;
 
-        ACLRT_LAUNCH_KERNEL(reduce_grad_seg_op)(coreNum, stream, segGrad.data_ptr(), segInverse.data_ptr(), segGrad.size(0),
-                                            segGrad.size(1), baseBlk, remainBlk, segUniqueGrad.data_ptr());
+        ACLRT_LAUNCH_KERNEL(reduce_grad_seg_op)(coreNum, stream, segGrad.data_ptr(), segInverse.data_ptr(),
+            segGrad.size(0), segGrad.size(1), baseBlk, remainBlk, segUniqueGrad.data_ptr());
 
         if (!uniqueGrad.is_contiguous()) {
             // 如何内存不连续，contiguous会分配新内存
@@ -607,7 +607,7 @@ at::Tensor reduce_grads_seg(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& un
 }
 
 at::Tensor reduce_grads_all(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& unique, at::Tensor& inverse,
-                             at::Tensor& uniqueSeg)
+    at::Tensor& uniqueSeg)
 {
     int dim = grad.size(1);
     at::Tensor uniqueGrad = at::zeros({unique.size(0), dim}, grad.options());

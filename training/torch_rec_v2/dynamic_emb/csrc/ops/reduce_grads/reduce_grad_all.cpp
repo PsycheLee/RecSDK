@@ -13,10 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "kernel_operator.h"
-#include "reduce_grad_all_op_kernel.h"
 #include <type_traits>
+
+#include "reduce_grad_all_op_kernel.h"
 
 extern "C" __global__ __aicore__ void reduce_grad_all_op(
     GM_ADDR grad, GM_ADDR inverse, GM_ADDR rawSeg, GM_ADDR uniqueSeg,
