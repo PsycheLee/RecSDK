@@ -15,28 +15,6 @@ string(STRIP "${python_site_packages_path}" python_site_packages_path)
 set(CMAKE_CXX_FLAGS "-fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack -fPIE -pie -s ${CMAKE_CXX_FLAGS}")
 set(CMAKE_CXX_FLAGS "-fabi-version=11 ${CMAKE_CXX_FLAGS}")
 
-
-
-if(NOT DEFINED ASCEND_TOOLKIT_HOME)
-    set(ASCEND_TOOLKIT_HOME "/usr/local/Ascend/ascend-toolkit/latest")
-endif()
-
-execute_process(
-    COMMAND uname -m
-    OUTPUT_VARIABLE ARCH
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-
-if(ARCH STREQUAL "x86_64")
-    set(PLATFORM "x86_64-linux")
-elseif(ARCH STREQUAL "aarch64")
-    set(PLATFORM "aarch64-linux")
-else()
-    set(PLATFORM "${ARCH}-linux")
-endif()
-
-
-
 # 路径
 set(PYTORCH_INSTALL_PATH ${python_site_packages_path}/torch)
 set(PYTORCH_NPU_INSTALL_PATH ${python_site_packages_path}/torch_npu)
@@ -45,7 +23,6 @@ set(ASCEND_DRIVER_PATH /usr/local/Ascend/driver)
 link_directories(${PYTORCH_INSTALL_PATH}/lib)
 link_directories(${PYTORCH_NPU_INSTALL_PATH}/lib)
 link_directories(${ASCEND_DRIVER_PATH}/lib64/common)
-link_directories(${ASCEND_TOOLKIT_HOME}/lib64)
 
 # 获取pytorch版本
 execute_process(
@@ -72,5 +49,4 @@ include_directories(${PYTORCH_NPU_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/distributed)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/api/include)
-include_directories(${ASCEND_TOOLKIT_HOME}/${PLATFORM}/include)
 include_directories(${ASCEND_DRIVER_PATH}/kernel/libc_sec/include)
