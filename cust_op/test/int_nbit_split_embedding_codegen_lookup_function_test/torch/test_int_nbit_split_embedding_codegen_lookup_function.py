@@ -390,9 +390,9 @@ def _run_multi_table_test(config: TestConfig) -> None:
 
         # 计算容差
         tol = (
-            1e-3 if output_dtype == SparseType.FP16
-            else 2 ** -7 if output_dtype == SparseType.BF16
-            else 1e-4 if output_dtype == SparseType.FP32
+            1e-3 if config.output_dtype == SparseType.FP16
+            else 2 ** -7 if config.output_dtype == SparseType.BF16
+            else 1e-4 if config.output_dtype == SparseType.FP32
             else 0
         )
 
