@@ -91,7 +91,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void assign_scores_kernel_vf(
           // 抢占成功
           if (try_key == current_key) {
             ScoreFunctor::update_without_missed(
-                bucket_keys_ptr, bucket_capacity, key_pos, scores, kv_idx,
+                bucket_keys_ptr, bucket_capacity, current_pos, scores, kv_idx,
                 global_epoch, system_cycle);
             (void)Simt::AtomicExch(current_key_ptr, key);
             break;
