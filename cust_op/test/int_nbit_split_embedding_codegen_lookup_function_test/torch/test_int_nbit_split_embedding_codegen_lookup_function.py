@@ -293,56 +293,6 @@ class TestConfig:
     L_list: Optional[List[int]] = None
 
 
-@dataclass
-class RandomMultiTableCase:
-    pooling_mode: PoolingMode
-    weighted: bool
-    weights_ty: SparseType
-    indices_dtype: torch.dtype
-    output_dtype: SparseType
-    B: int
-    table_num: int
-    L: int
-
-
-@dataclass
-class DoubleTableForwardCase:
-    pooling_mode: PoolingMode
-    weighted: bool
-    weights_ty: SparseType
-    indices_dtype: torch.dtype
-    output_dtype: SparseType
-    tables: List[Tuple[int, int]]
-    B: int
-    L: List[int]
-
-
-@pytest.fixture
-def multi_table_case(
-        pooling_mode,
-        weighted,
-        weights_ty,
-        indices_dtype,
-        output_dtype,
-        B,
-        table_num,
-        L):    # pylint: disable=too-many-arguments
-    return RandomMultiTableCase(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, B, table_num, L)
-
-
-@pytest.fixture
-def double_table_case(
-        pooling_mode,
-        weighted,
-        weights_ty,
-        indices_dtype,
-        output_dtype,
-        tables,
-        B,
-        L):    # pylint: disable=too-many-arguments
-    return DoubleTableForwardCase(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, tables, B, L)
-
-
 def _run_multi_table_test(config: TestConfig) -> None:
     """
     执行多表测试的公共逻辑
@@ -422,13 +372,16 @@ def _run_multi_table_test(config: TestConfig) -> None:
 
 @pytest.mark.parametrize("pooling_mode", [PoolingMode.SUM, PoolingMode.MEAN, PoolingMode.NONE])
 @pytest.mark.parametrize("weighted", [True, False])
-@pytest.mark.parametrize("weights_ty", [SparseType.FP8])
 @pytest.mark.parametrize("indices_dtype", [torch.int32, torch.int64])
 @pytest.mark.parametrize("output_dtype", [SparseType.FP16, SparseType.FP32, SparseType.BF16])
-@pytest.mark.parametrize("B", [64])
 @pytest.mark.parametrize("table_num", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-@pytest.mark.parametrize("L", [100])
-def test_random_multi_table_forward(multi_table_case: RandomMultiTableCase) -> None:
+def test_random_multi_table_forward(
+        pooling_mode: PoolingMode,
+        weighted: bool,
+        indices_dtype: torch.dtype,
+        output_dtype: SparseType,
+        table_num: int,
+) -> None:
     """
     统一的多表测试用例，支持bag和nobag模式
 
@@ -439,21 +392,25 @@ def test_random_multi_table_forward(multi_table_case: RandomMultiTableCase) -> N
     - nobag模式下，weighted必须为False，indices_dtype必须为int32（通过参数化限制）
     """
     # nobag模式的限制检查
-    if multi_table_case.pooling_mode == PoolingMode.NONE:
-        if multi_table_case.weighted:
+    default_B = 64
+    default_L = 100
+    weights_ty = SparseType.FP8
+
+    if pooling_mode == PoolingMode.NONE:
+        if weighted:
             pytest.skip("nobag mode does not support weighted")
-        if multi_table_case.indices_dtype != torch.int32:
+        if indices_dtype != torch.int32:
             pytest.skip("nobag mode only supports int32 indices")
 
     config = TestConfig(
-        pooling_mode=multi_table_case.pooling_mode,
-        weighted=multi_table_case.weighted,
-        weights_ty=multi_table_case.weights_ty,
-        indices_dtype=multi_table_case.indices_dtype,
-        output_dtype=multi_table_case.output_dtype,
-        B=multi_table_case.B,
-        table_num=multi_table_case.table_num,
-        L=multi_table_case.L,
+        pooling_mode=pooling_mode,
+        weighted=weighted,
+        weights_ty=weights_ty,
+        indices_dtype=indices_dtype,
+        output_dtype=output_dtype,
+        B=default_B,
+        table_num=table_num,
+        L=default_L,
     )
     _run_multi_table_test(config)
 
@@ -479,45 +436,53 @@ NOBAG_TABLES = [
 
 @pytest.mark.parametrize("pooling_mode", [PoolingMode.SUM, PoolingMode.MEAN])
 @pytest.mark.parametrize("weighted", [True, False])
-@pytest.mark.parametrize("weights_ty", [SparseType.FP8])
 @pytest.mark.parametrize("indices_dtype", [torch.int32, torch.int64])
 @pytest.mark.parametrize("output_dtype", [SparseType.FP16, SparseType.FP32, SparseType.BF16])
 @pytest.mark.parametrize("tables", BAG_TABLES)
-@pytest.mark.parametrize("B", [64])
-@pytest.mark.parametrize("L", [[40, 50]])
-def test_double_table_forward_bag(double_table_case: DoubleTableForwardCase) -> None:
+def test_double_table_forward_bag(
+        pooling_mode: PoolingMode,
+        weighted: bool,
+        indices_dtype: torch.dtype,
+        output_dtype: SparseType,
+        tables: List[Tuple[int, int]],
+) -> None:
     """双表测试用例（Bag模式），使用预定义的表配置"""
+    weights_ty = SparseType.FP8
     config = TestConfig(
-        pooling_mode=double_table_case.pooling_mode,
-        weighted=double_table_case.weighted,
-        weights_ty=double_table_case.weights_ty,
-        indices_dtype=double_table_case.indices_dtype,
-        output_dtype=double_table_case.output_dtype,
-        B=double_table_case.B,
-        tables=double_table_case.tables,
-        L_list=double_table_case.L,
+        pooling_mode=pooling_mode,
+        weighted=weighted,
+        weights_ty=weights_ty,
+        indices_dtype=indices_dtype,
+        output_dtype=output_dtype,
+        B=64,
+        tables=tables,
+        L_list=[40, 50],
     )
     _run_multi_table_test(config)
 
 
 @pytest.mark.parametrize("pooling_mode", [PoolingMode.NONE])
 @pytest.mark.parametrize("weighted", [False])
-@pytest.mark.parametrize("weights_ty", [SparseType.FP8])
 @pytest.mark.parametrize("indices_dtype", [torch.int32])
 @pytest.mark.parametrize("output_dtype", [SparseType.FP16, SparseType.FP32, SparseType.BF16])
 @pytest.mark.parametrize("tables", NOBAG_TABLES)
-@pytest.mark.parametrize("B", [64])
-@pytest.mark.parametrize("L", [[40, 50]])
-def test_double_table_forward_nobag(double_table_case: DoubleTableForwardCase) -> None:
+def test_double_table_forward_nobag(
+        pooling_mode: PoolingMode,
+        weighted: bool,
+        indices_dtype: torch.dtype,
+        output_dtype: SparseType,
+        tables: List[Tuple[int, int]],
+) -> None:
     """双表测试用例（Nobag模式），使用预定义的表配置"""
+    weights_ty = SparseType.FP8
     config = TestConfig(
-        pooling_mode=double_table_case.pooling_mode,
-        weighted=double_table_case.weighted,
-        weights_ty=double_table_case.weights_ty,
-        indices_dtype=double_table_case.indices_dtype,
-        output_dtype=double_table_case.output_dtype,
-        B=double_table_case.B,
-        tables=double_table_case.tables,
-        L_list=double_table_case.L,
+        pooling_mode=pooling_mode,
+        weighted=weighted,
+        weights_ty=weights_ty,
+        indices_dtype=indices_dtype,
+        output_dtype=output_dtype,
+        B=64,
+        tables=tables,
+        L_list=[40, 50],
     )
     _run_multi_table_test(config)
