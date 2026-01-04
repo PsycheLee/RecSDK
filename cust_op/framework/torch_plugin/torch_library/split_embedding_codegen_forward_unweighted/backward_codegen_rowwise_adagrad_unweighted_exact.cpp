@@ -356,8 +356,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
         grad_accumulate_offsets,
         eps,
         learning_rate,
-        true // use_optimize
-    );
+        true);
 }
 
 at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu(
@@ -528,8 +527,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
         std::nullopt, // grad_accumulate_offsets
         eps,
         learning_rate,
-        true // use_optimize
-    );
+        true);
 }
 };  // namespace fbgemm_npu_lookups
 
