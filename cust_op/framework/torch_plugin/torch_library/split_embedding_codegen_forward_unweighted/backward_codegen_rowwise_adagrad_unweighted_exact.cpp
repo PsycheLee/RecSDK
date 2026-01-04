@@ -312,7 +312,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
 {
     std::optional<std::vector<at::Tensor>> grad_accumulate_vector = std::nullopt;
     if (grad_accumulate.has_value()) {
-        grad_accumulate_vector = 
+        grad_accumulate_vector =
             std::vector<at::Tensor>(grad_accumulate.value().begin(), grad_accumulate.value().end());
     }
 
@@ -645,7 +645,8 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
     m.impl(
         "split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda",
         torch::dispatch(c10::DispatchKey::PrivateUse1,
-                        TORCH_FN(fbgemm_npu_lookups::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu)));
+                        TORCH_FN(fbgemm_npu_lookups::
+                                 split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu)));
 }
 
 // dispatch FBGEMM 1.2.0 interface to NPU op
