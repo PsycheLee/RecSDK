@@ -11,3 +11,4 @@ if [ "$?" -eq 0 ]; then
     echo "注意NPU上需要编辑npu_env.sh环境变量"
 else
     echo "执行脚本报错，请重新运行脚本继续打入Patch代码"
+fi
