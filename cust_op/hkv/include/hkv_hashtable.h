@@ -1505,7 +1505,7 @@ class HashTable : public HashTableBase<K, V, S> {
 
     constexpr uint32_t MinBucketCapacityFilter = sizeof(VecD_Load) / sizeof(D);
     if (unique_key && options_.max_bucket_size >= MinBucketCapacityFilter) {
-      ACLRT_LAUNCH_KERNEL(assign_scores_kernel)
+      ACLRT_LAUNCH_KERNEL(assign_scores_kernel_with_filter)
       (block_dim_, stream, table_->buckets, table_->capacity, options_.max_bucket_size,
       options_.dim, (void*)keys, (void*)scores, n, global_epoch_, evict_strategy, value_size_,
       table_->max_bucket_shift, table_->capacity_divisor_magic, table_->capacity_divisor_shift);
