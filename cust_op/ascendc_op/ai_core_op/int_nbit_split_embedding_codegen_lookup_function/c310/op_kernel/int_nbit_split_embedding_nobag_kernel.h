@@ -149,7 +149,7 @@ private:
 
         // 步骤3：计算maxRows（这些缓冲区对应的元素个数一致）
         int64_t bytesPerRow = alignedEmbedDimBytes + alignedRowBytes + alignedRowBytes + alignedRowBytes
-                            + alignedRowBytes * sizeof(uint32_t);
+                              + alignedRowBytes * sizeof(uint32_t);
         int64_t newqueOutBytes = 0;
         if constexpr (!std::is_same_v<OutputType, float>) {
             bytesPerRow += maxD * sizeof(OutputType);
@@ -213,7 +213,6 @@ private:
     {
         // 获取当前表的量化类型
         uint8_t weightType = weightsTysGT.GetValue(tableIndex);
-
         if (weightType == static_cast<uint8_t>(SparseType::FP8)) {
             CopyInFP8(startIndices, thisLen, embedDim, thisWeightOffset);
         } else {
@@ -249,8 +248,8 @@ private:
         // 步骤3：手写FP8 → FP32转换，直接写入queOut（消除冗余拷贝）
         LocalTensor<float> floatLt = queOut.AllocTensor<float>();
         int64_t totalElements = thisLen * alignedRowBytes;  // 包含padding
-        FP8U8ToFP32Bitpack(quantizedLt, floatLt, totalElements, fp8BodyShift, 
-                          fp8Multiplier, fp8MaskBuf, fp8TmpByteBuf, fp8SignUint32Buf);
+        FP8U8ToFP32Bitpack(quantizedLt, floatLt, totalElements, fp8BodyShift,
+                           fp8Multiplier, fp8MaskBuf, fp8TmpByteBuf, fp8SignUint32Buf);
 
         queOut.EnQue(floatLt);
         queIn.FreeTensor(quantizedLt);
