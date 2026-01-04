@@ -318,13 +318,34 @@ class DoubleTableForwardCase:
 
 
 @pytest.fixture
-def random_multi_table_case(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, B, table_num, L):
-    return RandomMultiTableCase(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, B, table_num, L)
+def random_multi_table_case(request) -> RandomMultiTableCase:
+    p = request.node.callspec.params
+    return RandomMultiTableCase(
+        pooling_mode=p["pooling_mode"],
+        weighted=p["weighted"],
+        weights_ty=p["weights_ty"],
+        indices_dtype=p["indices_dtype"],
+        output_dtype=p["output_dtype"],
+        B=p["B"],
+        table_num=p["table_num"],
+        L=p["L"],
+    )
 
 
 @pytest.fixture
-def double_table_case(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, tables, B, L):
-    return DoubleTableForwardCase(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, tables, B, L)
+def double_table_case(request) -> DoubleTableForwardCase:
+    p = request.node.callspec.params
+    return DoubleTableForwardCase(
+        pooling_mode=p["pooling_mode"],
+        weighted=p["weighted"],
+        weights_ty=p["weights_ty"],
+        indices_dtype=p["indices_dtype"],
+        output_dtype=p["output_dtype"],
+        tables=p["tables"],
+        B=p["B"],
+        L=p["L"],
+    )
+
 
 def _run_multi_table_test(config: TestConfig) -> None:
     """
