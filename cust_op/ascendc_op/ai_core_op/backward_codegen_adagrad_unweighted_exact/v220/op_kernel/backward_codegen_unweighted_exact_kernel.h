@@ -223,22 +223,6 @@ public:
         InitPipe();
     }
 
-    __aicore__ inline void SetTheFlag(const GlobalTensor<int8_t>& IndexGt, int8_t flagValue)
-    {
-        LocalTensor<int8_t> flagOutLt = queFlagOut.AllocTensor<int8_t>();
-        LocalTensor<int32_t> clearLt = flagOutLt.ReinterpretCast<int32_t>();
-        Duplicate<int32_t>(clearLt, (int32_t)0, FLAG_LEN);
-        flagOutLt.SetValue(0, flagValue);
-
-        queFlagOut.EnQue(flagOutLt);
-        LocalTensor<int8_t> newFlagOutLt = queFlagOut.DeQue<int8_t>();
-
-        SetAtomicMax<int8_t>();
-        DataCopy(IndexGt, newFlagOutLt, FLAG_LEN);
-        SetAtomicNone();
-        queFlagOut.FreeTensor(newFlagOutLt);
-    }
-
     template <typename T>
     __aicore__ inline void ClearGT(const GlobalTensor<T>& clearGt, int64_t clearSize)
     {
