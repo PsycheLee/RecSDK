@@ -432,7 +432,7 @@ def _run_multi_table_test(config: TestConfig) -> None:
 @pytest.mark.parametrize("B", [64])
 @pytest.mark.parametrize("table_num", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 @pytest.mark.parametrize("L", [100])
-def test_random_multi_table_forward(random_multi_table_case: RandomMultiTableCase) -> None:
+def test_random_multi_table_forward(random_multi_table_case: RandomMultiTableCase, **_unused_params) -> None:
     """
     统一的多表测试用例，支持bag和nobag模式
 
@@ -489,7 +489,7 @@ NOBAG_TABLES = [
 @pytest.mark.parametrize("tables", BAG_TABLES)
 @pytest.mark.parametrize("B", [64])
 @pytest.mark.parametrize("L", [[40, 50]])
-def test_double_table_forward_bag(double_table_case: DoubleTableForwardCase) -> None:
+def test_double_table_forward_bag(double_table_case: DoubleTableForwardCase, **_unused_params) -> None:
     """双表测试用例（Bag模式），使用预定义的表配置"""
     config = TestConfig(
         pooling_mode=double_table_case.pooling_mode,
@@ -512,7 +512,7 @@ def test_double_table_forward_bag(double_table_case: DoubleTableForwardCase) -> 
 @pytest.mark.parametrize("tables", NOBAG_TABLES)
 @pytest.mark.parametrize("B", [64])
 @pytest.mark.parametrize("L", [[40, 50]])
-def test_double_table_forward_nobag(double_table_case: DoubleTableForwardCase) -> None:
+def test_double_table_forward_nobag(double_table_case: DoubleTableForwardCase, **_unused_params) -> None:
     """双表测试用例（Nobag模式），使用预定义的表配置"""
     config = TestConfig(
         pooling_mode=double_table_case.pooling_mode,
