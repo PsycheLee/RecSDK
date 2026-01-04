@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -23,11 +23,11 @@ namespace optiling {
 constexpr size_t MAX_SPLIT_NUM = 4;
 
 BEGIN_TILING_DATA_DEF(InLinearSiluTilingData)
-  TILING_DATA_FIELD_DEF(uint32_t, m);
-  TILING_DATA_FIELD_DEF(uint32_t, n);
-  TILING_DATA_FIELD_DEF(uint32_t, k);
-  TILING_DATA_FIELD_DEF(bool, transB);
-  TILING_DATA_FIELD_DEF(bool, requiresGrad);
+TILING_DATA_FIELD_DEF(uint32_t, m);
+TILING_DATA_FIELD_DEF(uint32_t, n);
+TILING_DATA_FIELD_DEF(uint32_t, k);
+TILING_DATA_FIELD_DEF(bool, transB);
+TILING_DATA_FIELD_DEF(bool, requiresGrad);
 TILING_DATA_FIELD_DEF_ARR(int64_t, MAX_SPLIT_NUM, splitList);
 END_TILING_DATA_DEF;
 
