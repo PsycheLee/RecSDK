@@ -655,12 +655,13 @@ std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& indices, at::Tensor&
         auto result = segmented_unique_op_npu(indices, dRawSeg);
         at::Tensor uniqueTensor = std::get<0>(result);
         at::Tensor inverseTensor = std::get<1>(result);
-        at::Tensor uniqueSegTensor = std::get<3>(result);
+        at::Tensor dUniqueSegTensor = std::get<2>(result);
+        at::Tensor hUniqueSegTensor = std::get<3>(result);
 
         if (grad.numel() <= MAX_ELEM_THRESHOLD) {
-            uniqueGrad = reduce_grads_all(grad, dRawSeg, uniqueTensor, inverseTensor, uniqueSegTensor);
+            uniqueGrad = reduce_grads_all(grad, dRawSeg, uniqueTensor, inverseTensor, dUniqueSegTensor);
         } else {
-            uniqueGrad = reduce_grads_seg(grad, dRawSeg, uniqueTensor, inverseTensor, uniqueSegTensor);
+            uniqueGrad = reduce_grads_seg(grad, hRawSeg, uniqueTensor, inverseTensor, hUniqueSegTensor);
         }
 
         return std::make_tuple(uniqueTensor, uniqueGrad);
@@ -669,7 +670,7 @@ std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& indices, at::Tensor&
     if (grad.numel() <= MAX_ELEM_THRESHOLD) {
         uniqueGrad = reduce_grads_all(grad, dRawSeg, unique, inverse, dUniqueSeg);
     } else {
-        uniqueGrad = reduce_grads_seg(grad, dRawSeg, unique, inverse, dUniqueSeg);
+        uniqueGrad = reduce_grads_seg(grad, hRawSeg, unique, inverse, hUniqueSeg);
     }
 
     return std::make_tuple(unique, uniqueGrad);
