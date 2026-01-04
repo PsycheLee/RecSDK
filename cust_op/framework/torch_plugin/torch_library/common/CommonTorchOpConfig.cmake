@@ -51,25 +51,12 @@ include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/distributed)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/api/include)
 include_directories(${ASCEND_DRIVER_PATH}/kernel/libc_sec/include) 
 
-# 读取硬件型号
-execute_process(
-        COMMAND bash -c "npu-smi info -t board -i 0 -c 0 2>/dev/null | grep 'Chip Name' | awk -F': ' '{print \$2}'"
-        OUTPUT_VARIABLE NPU_CHIP_NAME
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-
-# 根据NPU芯片名称判断是否为A5芯片，并定义预处理器宏
-if(NPU_CHIP_NAME)
-    string(TOUPPER "${NPU_CHIP_NAME}" NPU_CHIP_NAME_UPPER)
-    if(NPU_CHIP_NAME_UPPER MATCHES "910_95")
-        add_definitions(-DNPU_CHIP_A5=1)
-        message(STATUS "Detected A5 chip: ${NPU_CHIP_NAME}, defining NPU_CHIP_A5 macro")
-    else()
-        add_definitions(-DNPU_CHIP_A5=0)
-        message(STATUS "Detected non-A5 chip: ${NPU_CHIP_NAME}, NPU_CHIP_A5=0")
-    endif()
-else()
-    # 如果无法检测到芯片名称，默认定义A5宏
+# 根据 BUILD_VER 判断是否为 A5 芯片，并定义预处理器宏
+if(BUILD_VER STREQUAL "A5")
     add_definitions(-DNPU_CHIP_A5=1)
-    message(STATUS "Cannot detect NPU chip name, defaulting to NPU_CHIP_A5=1")
+    message(STATUS "BUILD_VER is A5, defining NPU_CHIP_A5=1")
+else()
+    # v220 或其他版本都是非 A5
+    add_definitions(-DNPU_CHIP_A5=0)
+    message(STATUS "BUILD_VER is ${BUILD_VER}, defining NPU_CHIP_A5=0")
 endif()
