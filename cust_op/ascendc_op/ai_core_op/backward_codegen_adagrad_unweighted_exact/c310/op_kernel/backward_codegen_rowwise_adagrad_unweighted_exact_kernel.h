@@ -110,7 +110,7 @@ public:
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
-                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], 
+                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset],
                          MOMENTUM_PAD_NUM);
             }
 
@@ -166,14 +166,13 @@ public:
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
-                int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;    
+                int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
                 DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
             }
             
             SetAtomicNone();
             queOut.FreeTensor(newOutLt);
-            
         }
     }
 

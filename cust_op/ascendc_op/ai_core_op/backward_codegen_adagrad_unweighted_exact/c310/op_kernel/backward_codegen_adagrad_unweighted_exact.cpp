@@ -104,5 +104,4 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
             kernel.Compute(args);
         }
     }
-
 }

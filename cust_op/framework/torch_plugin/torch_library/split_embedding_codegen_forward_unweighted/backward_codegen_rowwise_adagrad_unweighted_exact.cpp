@@ -312,7 +312,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
 {
     std::optional<std::vector<at::Tensor>> grad_accumulate_vector = std::nullopt;
     if (grad_accumulate.has_value()) {
-        grad_accumulate_vector = 
+        grad_accumulate_vector =
             std::vector<at::Tensor>(grad_accumulate.value().begin(), grad_accumulate.value().end());
     }
 
@@ -356,8 +356,7 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
         grad_accumulate_offsets,
         eps,
         learning_rate,
-        true // use_optimize
-    );
+        true);
 }
 
 at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu(
@@ -392,14 +391,14 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
 
     const auto grad_output_conti = grad_output.contiguous();
     
-    EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact, grad_output_conti, dev_weights, uvm_weights, lxu_cache_weights,
-                 weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
-                 lxu_cache_locations, momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
-                 _unused, _unused, _unused, _unused,
-                 hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key, t_max_D,
-                 total_hash_size_bits, pooling_mode, BT_block_size, max_segment_length_per_warp, stochastic_rounding,
-                 info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements, optim_type,
-                 eps, learning_rate, beta, beta, iter, use_optimize, output, momentum1_dev, _unused, dev_weights);
+    EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact, grad_output_conti, dev_weights, uvm_weights, 
+                lxu_cache_weights, weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
+                lxu_cache_locations, momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
+                _unused, _unused, _unused, _unused,
+                hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key, t_max_D,
+                total_hash_size_bits, pooling_mode, BT_block_size, max_segment_length_per_warp, stochastic_rounding,
+                info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements, optim_type,
+                eps, learning_rate, beta, beta, iter, use_optimize, output, momentum1_dev, _unused, dev_weights);
 
     if (!use_optimize) {
         Tensor unique_offsets_size = unique_offsets * t_max_D * output.element_size();
@@ -620,7 +619,7 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
     m.impl(
         "split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda",
         torch::dispatch(c10::DispatchKey::PrivateUse1,
-                        TORCH_FN(fbgemm_npu_lookups::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu)));
+            TORCH_FN(fbgemm_npu_lookups::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu)));
 }
 
 // dispatch FBGEMM 1.2.0 interface to NPU op

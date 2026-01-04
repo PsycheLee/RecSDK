@@ -382,7 +382,7 @@ public:
                     thisIndForThisTable = GetOffset(indices, indicesInd);
                 }
                 int64_t thisIndForTotalTable = hashSizeCumsumGT.GetValue(tableIndex) + thisIndForThisTable;
-				SetAtomicMax<int8_t>();
+                SetAtomicMax<int8_t>();
                 DataCopy(workspaceGT[thisIndForTotalTable], newFlagOutLt, FLAG_LEN);
                 SetAtomicNone();
                 // Out offset
