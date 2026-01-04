@@ -151,3 +151,4 @@ LAUNCH_BOUND(THREAD_NUM) inline void assign_scores_kernel_with_filter_vf(
 }  // namespace npu
 
 #endif  // ASCENDC_ASSIGN_SCORES_KERNEL_WITH_FILTER_H_
+
