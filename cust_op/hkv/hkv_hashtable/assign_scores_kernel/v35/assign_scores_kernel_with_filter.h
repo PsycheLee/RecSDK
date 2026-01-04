@@ -82,7 +82,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void assign_scores_kernel_with_filter_vf(
       __gm__ Bucket<K, V, S>* bucket = buckets + bkt_idx;
       bucket_keys_ptr = bucket->keys_;
     } else {
-      done = true;
+      continue;
     }
 
     // One more loop to handle empty keys.
