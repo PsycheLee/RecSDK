@@ -9,7 +9,7 @@ from typing import List, Tuple, Optional
 
 import pytest
 import torch
-import torch_npu  # noqa: F401
+import torch_npu
 import numpy as np
 
 from fbgemm_gpu.split_embedding_configs import SparseType
@@ -25,6 +25,7 @@ DEVICE = "npu:0"
 
 # 配置日志
 logging.getLogger().setLevel(logging.INFO)
+
 
 def set_seed(seed):
     random.seed(seed)
@@ -242,38 +243,38 @@ def _generate_table_config(
 ) -> Tuple[List[Tuple[int, int]], List[int]]:
     """
     生成随机表配置
-    
+
     Args:
         table_num: 表的数量
         L: bag长度的取值范围
         is_nobag: 是否为nobag模式（nobag模式下所有表的D维度必须相同）
-    
+
     Returns:
         (tables, L_list): tables是(E, D)的列表，L_list是每张表的bag长度列表
     """
     tables = []
     L_list = []
-    
+
     # nobag模式下，所有表的D维度必须相同，在循环外生成
     if is_nobag:
         D_base = random.randint(1, 1024)
         D = D_base * 4
-    
+
     for _ in range(table_num):
         # 行数：1-20000之间随机选择
         E = random.randint(1, 20000)
-        
+
         # 列数：1-1024之间随机选择一个数乘以4（确保是4的倍数，符合FP8对齐要求）
         if not is_nobag:
             D_base = random.randint(1, 1024)
             D = D_base * 4
-        
+
         tables.append((E, D))
-        
+
         # bag长度：从1到L之间随机选择
         L_t = random.randint(1, L)
         L_list.append(L_t)
-    
+
     return tables, L_list
 
 
@@ -292,10 +293,43 @@ class TestConfig:
     L_list: Optional[List[int]] = None
 
 
+@dataclass
+class RandomMultiTableCase:
+    pooling_mode: PoolingMode
+    weighted: bool
+    weights_ty: SparseType
+    indices_dtype: torch.dtype
+    output_dtype: SparseType
+    B: int
+    table_num: int
+    L: int
+
+
+@dataclass
+class DoubleTableForwardCase:
+    pooling_mode: PoolingMode
+    weighted: bool
+    weights_ty: SparseType
+    indices_dtype: torch.dtype
+    output_dtype: SparseType
+    tables: List[Tuple[int, int]]
+    B: int
+    L: List[int]
+
+
+@pytest.fixture
+def random_multi_table_case(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, B, table_num, L):
+    return RandomMultiTableCase(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, B, table_num, L)
+
+
+@pytest.fixture
+def double_table_case(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, tables, B, L):
+    return DoubleTableForwardCase(pooling_mode, weighted, weights_ty, indices_dtype, output_dtype, tables, B, L)
+
 def _run_multi_table_test(config: TestConfig) -> None:
     """
     执行多表测试的公共逻辑
-    
+
     Args:
         config: 测试配置参数
     """
@@ -311,13 +345,13 @@ def _run_multi_table_test(config: TestConfig) -> None:
         is_nobag = (config.pooling_mode == PoolingMode.NONE)
         tables, L_list = _generate_table_config(config.table_num, config.L, is_nobag=is_nobag)
         T = len(tables)
-    
+
     # 生成embedding_specs，对D进行对齐处理
     embedding_specs = []
     for E, D in tables:
         D_aligned = round_up(D, max(config.weights_ty.align_size(), config.output_dtype.align_size()))
         embedding_specs.append((E, D_aligned, config.weights_ty))
-    
+
     # 构建模块
     ref_module = _build_module(
         embedding_specs=embedding_specs,
@@ -333,10 +367,10 @@ def _run_multi_table_test(config: TestConfig) -> None:
         indices_dtype=config.indices_dtype,
         device=DEVICE,
     )
-    
+
     # 同步权重
     _sync_random_weights(ref_module, test_module, [config.weights_ty] * T)
-    
+
     # 执行测试
     for indices, offsets, per_sample_weights in _generate_workload(
             B=config.B, T=T, L=L_list, tables=tables, weighted=config.weighted, indices_dtype=config.indices_dtype
@@ -351,9 +385,9 @@ def _run_multi_table_test(config: TestConfig) -> None:
         offsets_npu = offsets.to(device=DEVICE)
         psw_npu = psw.to(device=DEVICE) if psw is not None else None
         test_out = call_operator(test_module, indices_npu, offsets_npu, psw_npu)
-        
+
         assert golden_out.shape == test_out.shape
-        
+
         # 计算容差
         tol = (
             1e-3 if output_dtype == SparseType.FP16
@@ -361,7 +395,7 @@ def _run_multi_table_test(config: TestConfig) -> None:
             else 1e-4 if output_dtype == SparseType.FP32
             else 0
         )
-        
+
         try:
             torch.testing.assert_close(test_out.cpu(), golden_out.cpu(), rtol=tol, atol=tol)
         except AssertionError as err:
@@ -377,19 +411,10 @@ def _run_multi_table_test(config: TestConfig) -> None:
 @pytest.mark.parametrize("B", [64])
 @pytest.mark.parametrize("table_num", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 @pytest.mark.parametrize("L", [100])
-def test_random_multi_table_forward(
-        pooling_mode: PoolingMode,
-        weighted: bool,
-        weights_ty: SparseType,
-        indices_dtype: torch.dtype,
-        output_dtype: SparseType,
-        B: int,
-        table_num: int,
-        L: int,
-) -> None:
+def test_random_multi_table_forward(random_multi_table_case: RandomMultiTableCase) -> None:
     """
     统一的多表测试用例，支持bag和nobag模式
-    
+
     - 表的个数由table_num指定
     - 每张表的shape随机生成：行数在1-20000之间，列数是1-1024之间随机数乘以4（确保是4的倍数）
     - 每张表的bag长度从1-L之间随机选择
@@ -397,21 +422,21 @@ def test_random_multi_table_forward(
     - nobag模式下，weighted必须为False，indices_dtype必须为int32（通过参数化限制）
     """
     # nobag模式的限制检查
-    if pooling_mode == PoolingMode.NONE:
-        if weighted:
+    if random_multi_table_case.pooling_mode == PoolingMode.NONE:
+        if random_multi_table_case.weighted:
             pytest.skip("nobag mode does not support weighted")
-        if indices_dtype != torch.int32:
+        if random_multi_table_case.indices_dtype != torch.int32:
             pytest.skip("nobag mode only supports int32 indices")
-    
+
     config = TestConfig(
-        pooling_mode=pooling_mode,
-        weighted=weighted,
-        weights_ty=weights_ty,
-        indices_dtype=indices_dtype,
-        output_dtype=output_dtype,
-        B=B,
-        table_num=table_num,
-        L=L,
+        pooling_mode=random_multi_table_case.pooling_mode,
+        weighted=random_multi_table_case.weighted,
+        weights_ty=random_multi_table_case.weights_ty,
+        indices_dtype=random_multi_table_case.indices_dtype,
+        output_dtype=random_multi_table_case.output_dtype,
+        B=random_multi_table_case.B,
+        table_num=random_multi_table_case.table_num,
+        L=random_multi_table_case.L,
     )
     _run_multi_table_test(config)
 
@@ -443,26 +468,17 @@ NOBAG_TABLES = [
 @pytest.mark.parametrize("tables", BAG_TABLES)
 @pytest.mark.parametrize("B", [64])
 @pytest.mark.parametrize("L", [[40, 50]])
-def test_double_table_forward_bag(
-        pooling_mode: PoolingMode,
-        weighted: bool,
-        weights_ty: SparseType,
-        indices_dtype: torch.dtype,
-        output_dtype: SparseType,
-        tables: List[Tuple[int, int]],
-        B: int,
-        L: List[int],
-) -> None:
+def test_double_table_forward_bag(double_table_case: DoubleTableForwardCase) -> None:
     """双表测试用例（Bag模式），使用预定义的表配置"""
     config = TestConfig(
-        pooling_mode=pooling_mode,
-        weighted=weighted,
-        weights_ty=weights_ty,
-        indices_dtype=indices_dtype,
-        output_dtype=output_dtype,
-        B=B,
-        tables=tables,
-        L_list=L,
+        pooling_mode=double_table_case.pooling_mode,
+        weighted=double_table_case.weighted,
+        weights_ty=double_table_case.weights_ty,
+        indices_dtype=double_table_case.indices_dtype,
+        output_dtype=double_table_case.output_dtype,
+        B=double_table_case.B,
+        tables=double_table_case.tables,
+        L_list=double_table_case.L,
     )
     _run_multi_table_test(config)
 
@@ -475,26 +491,16 @@ def test_double_table_forward_bag(
 @pytest.mark.parametrize("tables", NOBAG_TABLES)
 @pytest.mark.parametrize("B", [64])
 @pytest.mark.parametrize("L", [[40, 50]])
-def test_double_table_forward_nobag(
-        pooling_mode: PoolingMode,
-        weighted: bool,
-        weights_ty: SparseType,
-        indices_dtype: torch.dtype,
-        output_dtype: SparseType,
-        tables: List[Tuple[int, int]],
-        B: int,
-        L: List[int],
-) -> None:
+def test_double_table_forward_nobag(double_table_case: DoubleTableForwardCase) -> None:
     """双表测试用例（Nobag模式），使用预定义的表配置"""
     config = TestConfig(
-        pooling_mode=pooling_mode,
-        weighted=weighted,
-        weights_ty=weights_ty,
-        indices_dtype=indices_dtype,
-        output_dtype=output_dtype,
-        B=B,
-        tables=tables,
-        L_list=L,
+        pooling_mode=double_table_case.pooling_mode,
+        weighted=double_table_case.weighted,
+        weights_ty=double_table_case.weights_ty,
+        indices_dtype=double_table_case.indices_dtype,
+        output_dtype=double_table_case.output_dtype,
+        B=double_table_case.B,
+        tables=double_table_case.tables,
+        L_list=double_table_case.L,
     )
     _run_multi_table_test(config)
-    
