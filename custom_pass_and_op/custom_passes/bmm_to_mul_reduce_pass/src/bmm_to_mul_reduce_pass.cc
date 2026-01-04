@@ -113,13 +113,15 @@ graphStatus ReplaceNode(GraphPtr& graph, const char* name_prefix, std::vector<GN
                       
     for (auto node : delete_nodes) {
         if (graph->RemoveNode(*node) != GRAPH_SUCCESS) {
-          std::cout << "delte node failed" << std::endl;
+          std::cout << "delete node failed" << std::endl;
           return GRAPH_FAILED;
         } 
     }
     for (auto output : outputs) {
-        if (graph->AddDataEdge(reduce_node, 0, *output.first, output.second) != GRAPH_SUCCESS) 
-                          "add edge reduce to output");
+        if (graph->AddDataEdge(reduce_node, 0, *output.first, output.second) != GRAPH_SUCCESS) {
+            std::cout << "add edge reduce to output failed" << std::endl;
+            return GRAPH_FAILED;
+        }
     }
 
     return GRAPH_SUCCESS;
@@ -129,6 +131,14 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
 {
     auto bmm_input0_node = node.GetInDataNodesAndPortIndexs(0);
     auto bmm_input1_node = node.GetInDataNodesAndPortIndexs(1);
+    if (bmm_input0_node.first == nullptr) {
+        std::cout << "bmm does not have input 0" << std::endl;
+        return GRAPH_FAILED;
+    }
+    if (bmm_input1_node.first == nullptr) {
+        std::cout << "bmm does not have input 1" << std::endl;
+        return GRAPH_FAILED;
+    }
 
     TensorDesc bmm_input0_desc;
     TensorDesc bmm_input1_desc;
@@ -149,11 +159,11 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
     bool transpose_a;
     bool transpose_b;
     uint32_t dims = bmm_input0_shape.GetDimNum();
-    if (node.GetAttr(AscendString("adj_x1"), transpose_a) != GRAPH_FAILED) {
+    if (node.GetAttr(AscendString("adj_x1"), transpose_a) != GRAPH_SUCCESS) {
         std::cout << "bmm node get adj_x1 attr failed" << std::endl;
         return GRAPH_FAILED;
     } 
-    if (node.GetAttr(AscendString("adj_x2"), transpose_b) != GRAPH_FAILED) {
+    if (node.GetAttr(AscendString("adj_x2"), transpose_b) != GRAPH_SUCCESS) {
         std::cout << "bmm node get adj_x2 attr failed" << std::endl;
         return GRAPH_FAILED;
     } 
@@ -180,7 +190,7 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
     }
 
     if (transpose_a) {
-        std::cout << "left metrix has been transposed" << std::endl;
+        std::cout << "left matrix has been transposed" << std::endl;
         return GRAPH_SUCCESS;
     }
 
@@ -249,7 +259,9 @@ graphStatus BatchMatmulToMulReducePass(GraphPtr& graph, CustomPassContext& conte
 
     int64_t replaced_count = 0;
     for (GNode& node : node_list) {
-        ReplaceOpWithFusionOp(graph, node, context, replaced_count);
+        if (ReplaceOpWithFusionOp(graph, node, context, replaced_count) != GRAPH_SUCCESS) {
+            return GRAPH_FAILED;
+        };
     }
     std::cout << "BatchMatmulToMulReducePass end, affect count: " << replaced_count << std::endl;
     return GRAPH_SUCCESS;
