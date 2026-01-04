@@ -49,7 +49,7 @@ include_directories(${PYTORCH_NPU_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/distributed)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/api/include)
-include_directories(${ASCEND_DRIVER_PATH}/kernel/libc_sec/include)
+
 
 if(NOT DEFINED ASCEND_TOOLKIT_HOME)
     set(ASCEND_TOOLKIT_HOME "/usr/local/Ascend/ascend-toolkit/latest")
@@ -70,3 +70,4 @@ else()
 endif()
 
 include_directories(${ASCEND_TOOLKIT_HOME}/${PLATFORM}/include)
+include_directories(${ASCEND_DRIVER_PATH}/kernel/libc_sec/include)
