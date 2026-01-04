@@ -26,16 +26,32 @@
 
 using namespace npu::hkv;
 
+// extern "C" __global__ __aicore__ void allocate_bucket_others_kernel(
+//     GM_ADDR buckets_gm, size_t total_size_per_bucket, size_t num_of_buckets,
+//     const int start_index, GM_ADDR address, const uint32_t reserve_size,
+//     const size_t bucket_max_size, uint32_t value_size) {
+//   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
+
+//   DISPATCH_VALUE_SIZE(
+//       value_size,
+//       (Simt::VF_CALL<allocate_bucket_others_vf<uint64_t, DTYPE, uint64_t>>(
+//           Simt::Dim3{static_cast<uint32_t>(1)}, buckets_gm,
+//           total_size_per_bucket, num_of_buckets, start_index, address,
+//           reserve_size, bucket_max_size)));
+// }
+
 extern "C" __global__ __aicore__ void allocate_bucket_others_kernel(
     GM_ADDR buckets_gm, size_t total_size_per_bucket, size_t num_of_buckets,
     const int start_index, GM_ADDR address, const uint32_t reserve_size,
     const size_t bucket_max_size, uint32_t value_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
+  const uint32_t thread_all = THREAD_NUM * GetBlockNum();
+
   DISPATCH_VALUE_SIZE(
       value_size,
-      (Simt::VF_CALL<allocate_bucket_others_vf<uint64_t, DTYPE, uint64_t>>(
-          Simt::Dim3{static_cast<uint32_t>(1)}, buckets_gm,
+      (Simt::VF_CALL<allocate_bucket_others_slice_vf<uint64_t, DTYPE, uint64_t>>(
+          Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, buckets_gm,
           total_size_per_bucket, num_of_buckets, start_index, address,
-          reserve_size, bucket_max_size)));
+          reserve_size, bucket_max_size, thread_all, GetBlockIdx())));
 }

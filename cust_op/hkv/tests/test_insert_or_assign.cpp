@@ -399,6 +399,9 @@ TEST(test_insert_or_assign, test_evict) {
   check_result(host_values, key_num, device_data, capacity);
 }
 
+// #undef SIM_MODE
+#define SIM_MODE
+
 TEST(test_insert_or_assign, test_little_demo_benchmark) {
   // 1. 初始化
   init_env();
@@ -483,3 +486,92 @@ TEST(test_insert_or_assign, test_little_demo_benchmark) {
                           device_data.stream);
   ASSERT_EQ(aclrtSynchronizeStream(device_data.stream), ACL_ERROR_NONE);
 }
+
+
+TEST(test_insert_or_assign, test_demo_benchmark) {
+  // 1. 初始化
+  init_env();
+  using K = int64_t;
+  using V = float;
+  using S = uint64_t;
+
+  // 2. 建表
+  constexpr size_t dim = 8;
+  constexpr size_t capacity = 128UL * 1024 * 1024;
+  auto table = get_table<K, V, S>(dim, capacity, 1024 * 1024);
+
+  constexpr size_t key_num = 128UL * 1024 * 1024;
+  vector<K> host_keys(key_num, 0);
+  vector<V> host_values(key_num * dim, 0);
+
+  // 3. 申请hbm内存
+  DeviceData<K, V, S> device_data;
+  device_data.malloc(key_num, dim);
+
+  // 4. 循环插值，直至满足load_factor要求
+  float target_load_factor = 1.0f;
+  K start = 0;
+#ifdef SIM_MODE
+  unordered_map<float, vector<int64_t>> add_num_map{
+      {0.5, {640}},
+      {0.75, {640, 320}},
+      {1.0, {key_num, key_num}},
+  };
+  auto it = add_num_map.find(target_load_factor);
+  EXPECT_NE(it, add_num_map.end());
+  auto& add_num = it->second;
+  for (auto key_num_append : add_num) {
+    create_continuous_keys<K, S, V, dim>(
+        host_keys.data(), nullptr, host_values.data(), key_num_append, start);
+    device_data.copy_keys(host_keys, key_num);
+    device_data.copy_values(host_values, key_num, dim);
+    table->find_or_insert(
+        key_num_append, device_data.device_keys, device_data.device_values_ptr,
+        device_data.device_found, nullptr, device_data.stream);
+    ASSERT_EQ(aclrtSynchronizeStream(device_data.stream), ACL_ERROR_NONE);
+    start += key_num_append;
+  }
+#else
+  float real_load_factor = table->load_factor(device_data.stream);
+  const float epsilon = 0.001f;
+  cout << "target_load_factor : " << target_load_factor << endl;
+  while (target_load_factor - real_load_factor > epsilon) {
+    auto key_num_append = static_cast<int64_t>(
+        (target_load_factor - real_load_factor) * capacity);
+    if (key_num_append <= 0) {
+      break;
+    }
+    // key_num_append = min(static_cast<int64_t>(key_num), key_num_append);
+    key_num_append = key_num;
+    cout << "key_num_append : " << key_num_append << endl;
+    create_continuous_keys<K, S, V, dim>(
+        host_keys.data(), nullptr, host_values.data(), key_num_append, start);
+    device_data.copy_keys(host_keys, key_num);
+    device_data.copy_values(host_values, key_num, dim);
+    table->insert_or_assign(key_num_append, device_data.device_keys,
+                            device_data.device_values, nullptr,
+                            device_data.stream);
+    ASSERT_EQ(aclrtSynchronizeStream(device_data.stream), ACL_ERROR_NONE);
+    start += key_num_append;
+    real_load_factor = table->load_factor(device_data.stream);
+    ASSERT_EQ(aclrtSynchronizeStream(device_data.stream), ACL_ERROR_NONE);
+  }
+#endif
+
+  const float hit_rate = 0.6f;
+  uint32_t test_num = capacity / 128;
+  uint32_t divide = static_cast<uint32_t>(test_num * hit_rate);
+  for (uint32_t i = divide; i < test_num; i++) {
+    host_keys[i] = numeric_limits<K>::max() - i;
+  }
+  device_data.copy_keys(host_keys, test_num);
+  aclrtMemset(device_data.device_values,
+              test_num * device_data.each_value_size * dim, 2,
+              test_num * device_data.each_value_size * dim);
+  table->insert_or_assign(test_num, device_data.device_keys,
+                          device_data.device_values, nullptr,
+                          device_data.stream);
+  ASSERT_EQ(aclrtSynchronizeStream(device_data.stream), ACL_ERROR_NONE);
+}
+
+

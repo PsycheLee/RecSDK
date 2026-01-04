@@ -30,6 +30,7 @@
 #include "aclrtlaunch_allocate_bucket_others_kernel.h"
 #include "aclrtlaunch_get_bucket_others_address_kernel.h"
 #include "aclrtlaunch_allocate_bucket_vectors_kernel.h"
+#include "aclrtlaunch_allocate_bucket_vectors_slice_kernel.h"
 #include "aclrtlaunch_create_atomic_keys_kernel.h"
 #include "aclrtlaunch_create_atomic_scores_kernel.h"
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"

@@ -35,11 +35,39 @@ using namespace AscendC;
 constexpr uint32_t THREAD_NUM = 512;
 
 template <class K, class V, class S>
+__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void allocate_bucket_vectors_slice_vf(
+    GM_ADDR buckets_gm, size_t index_offset, const size_t index_len, const size_t value_len, GM_ADDR address_gm, uint32_t thread_all, uint32_t block_index) {
+  auto buckets = reinterpret_cast<__gm__ Bucket<K, V, S>* __restrict>(buckets_gm);
+
+  for (size_t i = block_index * blockDim.x + threadIdx.x; i < index_len; i += thread_all) {
+    __gm__ V* address = (__gm__ V*)address_gm + i * value_len;
+    buckets[i + index_offset].vectors = address;
+  }
+}
+
+template <class K, class V, class S>
 __simt_vf__ __aicore__ LAUNCH_BOUND(1) inline void allocate_bucket_vectors_vf(
     GM_ADDR buckets_gm, const size_t index, GM_ADDR address_gm) {
   auto buckets = reinterpret_cast<__gm__ Bucket<K, V, S>* __restrict>(buckets_gm);
   __gm__ V* address = (__gm__ V*)address_gm;
   buckets[index].vectors = address;
+}
+
+template <class K, class V, class S>
+__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void allocate_bucket_others_slice_vf(
+    GM_ADDR buckets_gm, size_t total_size_per_bucket, size_t num_of_buckets,
+    const int start_index, GM_ADDR address_gm, const uint32_t reserve_size,
+    const size_t bucket_max_size, uint32_t thread_all, uint32_t block_index) {
+  __gm__ D* address = reinterpret_cast<__gm__ D*>(address_gm);
+  auto buckets = reinterpret_cast<__gm__ Bucket<K, V, S>* __restrict>(buckets_gm);
+  for (size_t step = block_index * blockDim.x + threadIdx.x; step < num_of_buckets; step += thread_all) {
+    size_t index = start_index + step;
+    buckets[index].digests_ = address + step * total_size_per_bucket;
+    buckets[index].keys_ =
+        reinterpret_cast<__gm__ K*>(buckets[index].digests_ + reserve_size);
+    buckets[index].scores_ =
+        reinterpret_cast<__gm__ S*>(buckets[index].keys_ + bucket_max_size);
+  }
 }
 
 template <class K, class V, class S>

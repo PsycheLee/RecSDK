@@ -24,6 +24,8 @@
 #include <acl/acl.h>
 #include "debug.h"
 #include "utils.h"
+#include "tiling/platform/platform_ascendc.h"
+
 
 namespace npu {
 namespace hkv {
@@ -105,6 +107,8 @@ void precomputation_for_kernel_div(Table<K, V, S>& table) {
 #endif
 }
 
+#define TEST_MODE
+
 /* Initialize the buckets with index from start to end. */
 template <class K, class V, class S>
 void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
@@ -157,6 +161,15 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
       allocator->alloc(MemoryType::Pinned, (void**)&((*table)->slices[i]),
                        slice_real_size);
     }
+    printf("num_of_memory_slices[%zu] num_of_buckets_in_one_slice[%zu]\r\n", num_of_memory_slices, num_of_buckets_in_one_slice);
+#ifdef TEST_MODE
+    size_t index_offset = start + num_of_allocated_buckets;
+    size_t index_len = num_of_buckets_in_one_slice;
+    size_t value_len = (*table)->bucket_max_size * (*table)->dim;
+    V* address = (*table)->slices[i];
+    (void)mixed_hbm;
+    ACLRT_LAUNCH_KERNEL(allocate_bucket_vectors_slice_kernel)(block_dim, 0, (*table)->buckets, index_offset, index_len, value_len, address, value_size);
+#else
     for (size_t j = 0; j < num_of_buckets_in_one_slice; j++) {
       if ((*table)->is_pure_hbm || mixed_hbm) {
         size_t index = start + num_of_allocated_buckets + j;
@@ -172,6 +185,7 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
         ACLRT_LAUNCH_KERNEL(allocate_bucket_vectors_kernel)(1, 0, (*table)->buckets, index, address, value_size);
       }
     }
+#endif
     NPU_CHECK(aclrtSynchronizeDevice());
     num_of_allocated_buckets += num_of_buckets_in_one_slice;
   }
@@ -198,7 +212,7 @@ void initialize_buckets(Table<K, V, S>** table, BaseAllocator* allocator,
         std::min(end - i, (*table)->num_of_buckets_per_alloc);
     allocator->alloc(MemoryType::Device, (void**)&(address),
                      bucket_memory_size * num_of_buckets);
-    ACLRT_LAUNCH_KERNEL(allocate_bucket_others_kernel)(1, 0, (*table)->buckets, bucket_memory_size, num_of_buckets, i,
+    ACLRT_LAUNCH_KERNEL(allocate_bucket_others_kernel)(block_dim, 0, (*table)->buckets, bucket_memory_size, num_of_buckets, i,
                         address, reserve_size, bucket_max_size, value_size);
   }
   NPU_CHECK(aclrtSynchronizeDevice());
@@ -231,7 +245,8 @@ size_t get_slice_size(Table<K, V, S>** table) {
   } else if (max_table_size >= GB(16)) {
     slice_size = GB(2);
   } else if (max_table_size >= GB(2)) {
-    slice_size = MB(128);
+    slice_size = GB(2);
+    // slice_size = MB(128);
   } else if (max_table_size >= MB(128)) {
     slice_size = MB(16);
   } else if (max_table_size >= MB(16)) {

@@ -17,6 +17,7 @@ endif()
 file(GLOB KERNEL_FILES
   ${CMAKE_CURRENT_SOURCE_DIR}/addn_custom.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/init_table_kernel.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/init_table_vector_slice_kernel.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/allocate_bucket_others_kernel.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/get_bucket_others_address_kernel.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/init_table_kernel/create_atomic_keys_kernel.cpp
@@ -53,7 +54,7 @@ target_include_directories(hkv_includes INTERFACE
   ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-add_compile_options(-std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0)
+add_compile_options(-std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0 -DSOC_VERSION="${SOC_VERSION}")
 
 target_include_directories(hkv_demo PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/include
