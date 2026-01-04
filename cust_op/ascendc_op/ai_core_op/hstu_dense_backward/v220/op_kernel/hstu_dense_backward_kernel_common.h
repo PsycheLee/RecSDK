@@ -23,23 +23,11 @@ See the License for the specific language governing permissions and
 
 #include "kernel_operator.h"
 #include "lib/matmul_intf.h"
+#include "hstu_common_const.h"
 
 using namespace AscendC;
 
 namespace HstuDenseBackward {
-constexpr int MAX_BATCH_SIZE = 2048;
-constexpr int COMPUTE_PIPE_NUM = 3;
-constexpr int ALIGN_16 = 16;
-
-constexpr int DATA_ALIGN_BYTES = 32;
-constexpr int VCORE_NUM_IN_ONE_AIC = 2;
-
-constexpr int MID_USE_TIMES = 2;
-constexpr int USE_BUFFER_NUM = 2;
-constexpr int TWO = 2;
-
-enum class MaskType { MASK_TRIL = 0, MASK_TRIU = 1, MASK_NONE = 2, MASK_CUSTOM = 3 };
-
 struct Args {
     GM_ADDR grad;
     GM_ADDR q;

@@ -17,15 +17,20 @@ See the License for the specific language governing permissions and
 #define MXREC_HSTU_COMMON_CONST_H
 
 #include <cstdint>
-namespace HstuDenseForward {
-
+namespace HstuDenseBackward {
+enum class MaskType { MASK_TRIL = 0, MASK_TRIU = 1, MASK_NONE = 2, MASK_CUSTOM = 3 };
 constexpr uint32_t MAX_BATCH_SIZE = 2048;
 constexpr int USE_QUEUE_NUM = 1;
 constexpr int DATA_ALIGN_BYTES = 32;
 constexpr int MAX_INDICS_ONE_BLOCK = 100;
-
+constexpr int VCORE_NUM_IN_ONE_AIC = 2;
 constexpr int INVALID_TASK_ID = -1;
+constexpr int COMPUTE_PIPE_NUM = 3;
+constexpr int ALIGN_16 = 16;
 
-}  // namespace HstuDenseForward
+constexpr int MID_USE_TIMES = 2;
+constexpr int USE_BUFFER_NUM = 2;
+constexpr int TWO = 2;
+}  // namespace HstuCommonConst
 
 #endif  // MXREC_HSTU_COMMON_CONST_H
