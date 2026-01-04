@@ -97,11 +97,12 @@ public:
             }
             
             LocalTensor<float> inputLt = queIn.AllocTensor<float>();
-            
+
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
-                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
+                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], 
+                         MOMENTUM_PAD_NUM);
             }
             queIn.EnQue(inputLt);
 

@@ -187,8 +187,9 @@ static ge::graphStatus ShapeTilingFunc(gert::TilingContext* context,
     auto uniqueId = context->GetOptionalInputTensor(UNIQUE_ID_INDEX);
 
     if (optimType == ROWWISE_ADAGRAD) {
-        OPS_LOG_E_IF_NULL("momentum1DevIndexShape", context->GetInputShape(MOMENTUM1_DEV_INDEX), return ge::GRAPH_FAILED);
-        int64_t momentumDim0 = context->GetInputShape(MOMENTUM1_DEV_INDEX)->GetStorageShape().GetDim(0);
+        auto momentum_shape = context->GetInputShape(MOMENTUM1_DEV_INDEX);
+        OPS_LOG_E_IF_NULL("momentum1DevIndexShape", momentum_shape, return ge::GRAPH_FAILED);
+        int64_t momentumDim0 = momentum_shape->GetStorageShape().GetDim(0);
         tilingData.set_momentumDim0(momentumDim0);
     } else {
         tilingData.set_momentumDim0(outDim0);

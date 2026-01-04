@@ -356,7 +356,6 @@ public:
         int64_t cachedHashStart = 0;
         int64_t cachedInputEmbedOffset = 0;
 
-
         LocalTensor<int8_t> flagOutLt = queFlagOut.AllocTensor<int8_t>();
         LocalTensor<int32_t> clearLt = flagOutLt.ReinterpretCast<int32_t>();
         Duplicate<int32_t>(clearLt, (int32_t)0, FLAG_LEN / sizeof(int32_t));
