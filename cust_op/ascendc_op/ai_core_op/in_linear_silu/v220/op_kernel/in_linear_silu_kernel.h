@@ -60,12 +60,12 @@ constexpr int32_t SPLIT_NUM = 4;
 // A5架构下MatMul Block及Kernel部分需要改成TLA
 #if USE_TLA
 #include "catlass/gemm/block/block_mmad_pingpong_tla.hpp"
-#include "matmul_bias_epilogue_tla.h"
+#include "matmul_bias_kernel_tla.h"
 #include "tla/layout.hpp"
 using namespace tla;
 #else
 #include "block_mmad_pingpong_bias.h"
-#include "matmul_bias_epilogue.h"
+#include "matmul_bias_kernel.h"
 #endif
 
 #include "block_epilogue_elemwise_split.h"
@@ -117,10 +117,10 @@ CATLASS_DEVICE void InLinearSiluImpl(GemmCoord problemShape, GM_ADDR x, GM_ADDR 
     using LayoutTagB = LayoutB;
     using LayoutTagC = LayoutC;
 
-    using TileCopy =
-        Gemm::Tile::PackedTileCopyTal<ArchTag, ElementA, LayoutTagA, ElementB, LayoutTagB, ElementC, LayoutTagC>;
-    using BlockMmad = Gemm::BlockBlockMmadTla<MmadDispatchPolicy, L1TileShape, L0TileShape, ElementA, ElementB,
-                                              ElementC, ElementBias, TileCopy>;
+    using TileCopy = Gemm::Tile::PackedTileCopyTla<ArchTag, ElementA, LayoutTagA, ElementB, LayoutTagB, ElementC,
+                                                   LayoutTagC, ElementBias>;
+    using BlockMmad = Gemm::Block::BlockMmadTla<MmadDispatchPolicy, L1TileShape, L0TileShape, ElementA, ElementB,
+                                                ElementC, ElementBias, TileCopy>;
 #else
     using BlockMmad = Gemm::Block::BlockMmad<DispatchPolicy, L1TileShape, L0TileShape, AType, BType, CType, BiasType>;
 #endif
@@ -130,7 +130,7 @@ CATLASS_DEVICE void InLinearSiluImpl(GemmCoord problemShape, GM_ADDR x, GM_ADDR 
     using ComputeType = Gemm::GemmType<float, LayoutD>;
     constexpr uint32_t computeLength = (m * n) / 2;
     using TileElemWiseEpilogue = TileElemWiseSilu<ArchTag, ComputeType, computeLength>;
-    using EpilogueTileCopy = Epilogue::Tile::TileCopy<Arch::ARCH_CODE, CType, DType>;
+    using EpilogueTileCopy = Epilogue::Tile::TileCopy<Arch::AtlasA2, CType, DType>;
     using BlockEpilogue =
         Epilogue::Block::BlockEpilogue<EpilogueDispatchPolicy, CType, DType, TileElemWiseEpilogue, EpilogueTileCopy>;
     using EpilogueParams = typename BlockEpilogue::Params;
@@ -140,9 +140,9 @@ CATLASS_DEVICE void InLinearSiluImpl(GemmCoord problemShape, GM_ADDR x, GM_ADDR 
 
     // kernel level
 #if USE_TLA
-    using MatmulKernel = MatmulBiasTlaEpilogue<BlockMmad, BlockEpilogue, BlockScheduler>;
+    using MatmulKernel = MatmulBiasTlaKernel<BlockMmad, BlockEpilogue, BlockScheduler>;
 #else
-    using MatmulKernel = MatmulBiasEpilogue<BlockMmad, BlockEpilogue, BlockScheduler>;
+    using MatmulKernel = MatmulBiasKernel<BlockMmad, BlockEpilogue, BlockScheduler>;
 #endif
 
     GM_ADDR outputAddr[] = {user, value, query, key};
