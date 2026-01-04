@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef REDUCE_GRAD_OP_KERNEL_H
-#define REDUCE_GRAD_OP_KERNEL_H
+#ifndef REDUCE_GRAD_ALL_OP_KERNEL_H
+#define REDUCE_GRAD_ALL_OP_KERNEL_H
 
 #include "kernel_operator.h"
 #include <cmath>
@@ -27,10 +27,10 @@ namespace DynamicEmbeddingReduceGradOPSimt {
 
 constexpr int MAX_THREADS_PER_BLOCK = 1024;
 
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void ReduceGradCompute(
+__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void ReduceGradAllCompute(
     __gm__ const float* grad, __gm__ const int64_t* inverse,
-    int len, int dim, int blkStart, int blkCnt,
-    __gm__ float* output)
+    __gm__ const int64_t* rawSeg, __gm__ const int64_t* uniqueSeg, int rawSegLen,
+    int len, int dim, int blkStart, int blkCnt, __gm__ float* output)
 {
     int threadIdx = AscendC::Simt::GetThreadIdx<0>();
 
@@ -43,8 +43,21 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void ReduceGra
         }
 
         int dimIdx = index % dim;
+
+        int left = 0;
+        int right = rawSegLen;
+        while (left < right) {
+            int mid = left + (right - left) / 2;
+            if (rawSeg[mid] <= keyIdx) {
+                left = mid + 1;
+            } else {
+                right = mid;
+            }
+        }
+
+        int segIdx = left - 1;
         float src = *(grad + dim * keyIdx + dimIdx);
-        __gm__ float* dst = output + inverse[keyIdx] * dim + dimIdx;
+        __gm__ float* dst = output + (uniqueSeg[segIdx] + inverse[keyIdx]) * dim + dimIdx;
         AscendC::Simt::AtomicAdd<float>(dst, src);
     }
 }
