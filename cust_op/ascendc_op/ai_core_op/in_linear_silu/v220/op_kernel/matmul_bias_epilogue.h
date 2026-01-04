@@ -23,8 +23,6 @@ See the License for the specific language governing permissions and
 #include "catlass/gemm_coord.hpp"
 #include "catlass/matrix_coord.hpp"
 
-#include <stdio.h>
-
 using namespace Catlass;
 namespace InLinearSilu_Kernel {
 template <class BlockMmad_, class BlockEpilogue_, class BlockScheduler_>

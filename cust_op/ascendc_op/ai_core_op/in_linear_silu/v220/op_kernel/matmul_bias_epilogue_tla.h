@@ -16,8 +16,6 @@ See the License for the specific language governing permissions and
 #ifndef MATMUL_BIAS_EPILOGUE_TLA_H
 #define MATMUL_BIAS_EPILOGUE_TLA_H
 
-#include <stdio.h>
-
 #include "catlass/catlass.hpp"
 #include "catlass/arch/resource.hpp"
 #include "catlass/arch/cross_core_sync.hpp"
@@ -74,7 +72,7 @@ public:
 
         CATLASS_HOST_DEVICE
         Params(GemmCoord const& problemShape_, GM_ADDR ptrA_, LayoutA const& layoutA_, GM_ADDR ptrB_,
-               LayoutA const& layoutB_, GM_ADDR ptrC_, LayoutA const& layoutC_, GM_ADDR ptrBias_, GM_ADDR ptrLinear_,
+               LayoutB const& layoutB_, GM_ADDR ptrC_, LayoutC const& layoutC_, GM_ADDR ptrBias_, GM_ADDR ptrLinear_,
                bool requiresGrad_, EpilogueParams const& epilogueParams_)
             : problemShape(problemShape_),
               ptrA(ptrA_),
@@ -101,7 +99,7 @@ public:
         GM_ADDR ptrLinear;
         int64_t splitList[SPLIT_NUM];
         bool requiresGrad = true;
-        Arguments(GemmCoord problemShape_, size_t elementSize_, GM_ADDR ptrA_, GM_ADDR ptrB, GM_ADDR ptrBias_,
+        Arguments(GemmCoord problemShape_, size_t elementSize_, GM_ADDR ptrA_, GM_ADDR ptrB_, GM_ADDR ptrBias_,
                   GM_ADDR* ptrUVQK_, GM_ADDR ptrLinear_, const int* splitList_, bool requiresGrad_)
             : problemShape(problemShape_),
               elementSize(elementSize_),
@@ -137,9 +135,8 @@ public:
         LayoutB layoutB{args.problemShape.k(), args.problemShape.n()};
         LayoutC layoutC{args.problemShape.m(), args.problemShape.n()};
         EpilogueParams epilogueParams((GM_ADDR*)(args.ptrUVQK), layoutC, args.splitList, args.requiresGrad);
-        Params params{args.problemShape, args.ptrA,     layoutA,
-                      args.ptrB,         layoutB,       ((workspace == nullptr) ? args.ptrLinear : workspace),
-                      layoutC,           args.ptrBias,  args.ptrLinear,
+        Params params{args.problemShape, args.ptrA, layoutA, args.ptrB, layoutB,
+                      ((workspace == nullptr) ? args.ptrLinear : workspace), layoutC, args.ptrBias, args.ptrLinear,
                       args.requiresGrad, epilogueParams};
         return params;
     }
@@ -243,9 +240,6 @@ private:
     static constexpr Arch::FlagID FLAG_AIC_FINISH_STORE = 0;
     static constexpr Arch::FlagID RV_FLAG_AIC_FINISH_STORE = 1;
     Arch::CrossCoreFlagWithReverse<> flagAicFinishStore{FLAG_AIC_FINISH_STORE, RV_FLAG_AIC_FINISH_STORE};
-    Arch::CrossCoreFlagWithReverse<> crossCorePingPong0{2, 3};
-    Arch::CrossCoreFlagWithReverse<> crossCorePingPong1{4, 5};
-    Arch::CrossCoreFlagWithReverse<> crossCorePingPong[2] = {crossCorePingPong0, crossCorePingPong1};
     Arch::Resource<ArchTag> resource;
 };
 }  // namespace InLinearSilu_Kernel
