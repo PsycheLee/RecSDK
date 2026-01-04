@@ -28,7 +28,7 @@ import torch
 torch.npu.config.allow_internal_format = False
 CURR_DIR = Path(__file__).resolve().parent
 torch.ops.load_library(str(CURR_DIR.parent.parent.parent / 
-    "cust_op/framework/torch_plugin/torch_library/in_linear_silu/build/libin_linear_silu.so"))
+    "cust_op/framework/torch_plugin/torch_library/in_linear_silu/build/libin_linear_silu_torch.so"))
 
 
 def large_differences(a, b, threshold=0.001):
