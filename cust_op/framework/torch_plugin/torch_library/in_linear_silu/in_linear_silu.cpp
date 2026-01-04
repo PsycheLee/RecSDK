@@ -8,19 +8,14 @@
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
- #include <torch/torch.h>
+#include <torch/torch.h>
 
 #include <torch_npu/csrc/core/npu/DeviceUtils.h>
 #include <torch_npu/csrc/core/npu/NPUFormat.h>
 #include <torch_npu/csrc/core/npu/NPUFunctions.h>
 #include <torch_npu/csrc/core/npu/NPUStream.h>
 
-#include <numeric>
-#include <sstream>
 #include <stdexcept>
-#include <unordered_map>
-#include <iostream>
-#include <string>
 #include <algorithm>
 #include <torch/csrc/autograd/custom_function.h>
 #include <torch/library.h>
@@ -77,7 +72,9 @@ torch::autograd::variable_list RunInLinearSiluBackward(const at::Tensor& grad_us
 
     // addmm
     // 初始化梯度张量
-    at::Tensor grad_x, grad_weight, grad_bias;
+    at::Tensor grad_x;
+    at::Tensor grad_weight;
+    at::Tensor grad_bias;
 
     // 计算x的梯度
     if (x.requires_grad()) {

@@ -23,11 +23,11 @@ namespace optiling {
 constexpr size_t MAX_SPLIT_NUM = 4;
 
 BEGIN_TILING_DATA_DEF(InLinearSiluTilingData)
-  TILING_DATA_FIELD_DEF(uint32_t, m);
-  TILING_DATA_FIELD_DEF(uint32_t, n);
-  TILING_DATA_FIELD_DEF(uint32_t, k);
-  TILING_DATA_FIELD_DEF(bool, transB);
-  TILING_DATA_FIELD_DEF(bool, requiresGrad);
+TILING_DATA_FIELD_DEF(uint32_t, m);
+TILING_DATA_FIELD_DEF(uint32_t, n);
+TILING_DATA_FIELD_DEF(uint32_t, k);
+TILING_DATA_FIELD_DEF(bool, transB);
+TILING_DATA_FIELD_DEF(bool, requiresGrad);
 TILING_DATA_FIELD_DEF_ARR(int64_t, MAX_SPLIT_NUM, splitList);
 END_TILING_DATA_DEF;
 
