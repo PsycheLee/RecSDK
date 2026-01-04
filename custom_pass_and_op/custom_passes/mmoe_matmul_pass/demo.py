@@ -72,6 +72,7 @@ with tf.compat.v1.Session() as sess:
     result_cpu = sess.run(ret, feed_dict={x: inputs_x})
 
 import npu_device
+from npu_device.compat.v1.npu_init import RewriterConfig
 
 session_config = tf.compat.v1.ConfigProto()
 custom_op = session_config.graph_options.rewrite_options.custom_optimizers.add()
