@@ -75,7 +75,7 @@ struct UpdateArgs {
     int64_t inputOffset;
     int64_t embedDim;
     int64_t thisOutOffset;
-    int64_t thisMomentumOffset; // 添加动量偏移量字段
+    int64_t thisMomentumOffset;
 };
 
 __aicore__ inline int64_t GetOffset(GM_ADDR offsetAddr, int64_t index)
@@ -143,7 +143,7 @@ public:
         outDim0 = tilingData.outDim0;
         maxD = tilingData.maxD;
         enableHash = tilingData.enableHash;
-        momentumDim0 = tilingData.momentumDim0; // 添加对momentumDim0的支持
+        momentumDim0 = tilingData.momentumDim0;
     }
 
     __aicore__ inline void InitDataType()
@@ -180,10 +180,10 @@ public:
         // tensor
         gradOutputGT.SetGlobalBuffer((__gm__ float*)gradOutput, gradOutputDim0 * gradOutputDim1);
         devWeightsGT.SetGlobalBuffer((__gm__ float*)devWeights, devWeightsDim0);
-        momentum1DevGT.SetGlobalBuffer((__gm__ float*)momentum1Dev, momentumDim0); // 使用momentumDim0而不是outDim0
+        momentum1DevGT.SetGlobalBuffer((__gm__ float*)momentum1Dev, momentumDim0);
 
         outGT.SetGlobalBuffer((__gm__ float*)out, outDim0);  // InitGlobalMemory
-        momentum1DevOutGT.SetGlobalBuffer((__gm__ float*)momentum1DevOut, momentumDim0); // 使用momentumDim0而不是outDim0
+        momentum1DevOutGT.SetGlobalBuffer((__gm__ float*)momentum1DevOut, momentumDim0);
         weightsDevOutGT.SetGlobalBuffer((__gm__ float*)weightsDevOut, outDim0);
         hashSizeCumsumGT.SetGlobalBuffer((__gm__ int64_t*)hashSizeCumsum, weightsOffsetsDim0 + 1);
 
@@ -224,22 +224,6 @@ public:
         InitOffset();
         InitTensor();
         InitPipe();
-    }
-
-    __aicore__ inline void SetTheFlag(const GlobalTensor<int8_t>& IndexGt, int8_t flagValue)
-    {
-        LocalTensor<int8_t> flagOutLt = queFlagOut.AllocTensor<int8_t>();
-        LocalTensor<int32_t> clearLt = flagOutLt.ReinterpretCast<int32_t>();
-        Duplicate<int32_t>(clearLt, (int32_t)0, FLAG_LEN / sizeof(int32_t));
-        flagOutLt.SetValue(0, flagValue);
-
-        queFlagOut.EnQue(flagOutLt);
-        LocalTensor<int8_t> newFlagOutLt = queFlagOut.DeQue<int8_t>();
-
-        SetAtomicMax<int8_t>();
-        DataCopy(IndexGt, newFlagOutLt, FLAG_LEN);
-        SetAtomicNone();
-        queFlagOut.FreeTensor(newFlagOutLt);
     }
 
     template <typename T>
@@ -408,7 +392,6 @@ public:
                     thisIndForThisTable = GetOffset(indices, indicesInd);
                 }
                 int64_t thisIndForTotalTable = cachedHashStart + thisIndForThisTable;
-                // SetTheFlag(workspaceGT[thisIndForTotalTable], NEED_UPDATE);
                 SetAtomicMax<int8_t>();
                 DataCopy(workspaceGT[thisIndForTotalTable], newFlagOutLt, FLAG_LEN);
                 SetAtomicNone();
@@ -495,7 +478,7 @@ public:
     int64_t offsetsDim0;
     int64_t outDim0;
     int64_t totalHashSize;
-    int64_t momentumDim0; // 添加momentumDim0字段
+    int64_t momentumDim0;
 
     // DataType
     int64_t bytesOfDataType;

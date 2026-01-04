@@ -11,98 +11,22 @@
 #define BACKWARD_CODEGEN_ROWWISE_ADAGRAD_UNWEIGHTED_EXACT_KERNEL_H
 
 #include "kernel_operator.h"
-#include <type_traits>
 #include "backward_codegen_unweighted_exact_kernel.h"
-
-constexpr int32_t MAX_THREADS_PER_BLOCK = 1024;
-constexpr int64_t IndexEmbedDim = 0;
-constexpr int64_t IndexThisOutOffset = 1;
-constexpr int64_t IndexThisMomentumOffset = 2;
 
 using namespace AscendC;
 using namespace BackwardCodegenUnweightedExact;
 
 namespace BackwardCodegenRowwiseAdagradUnweightedExact {
-template <typename T>
-__aicore__ __simd_vf__  inline void AdagradCompute(
-    __local_mem__ T* dstGrad,
-    __local_mem__ T* dstMoment,
-    __local_mem__ T* srcGrad,
-    __local_mem__ T* srcMoment,  // points to momentum block of CURRENT row (padded to 64)
-    uint32_t calCount,           // = 128
-    uint16_t repeatCount,        // = 2
-    uint32_t oneRepeat,          // = 64
-    float eps, 
-    float learning_rate,
-    float inv_embed_dim)
-{
-    AscendC::MicroAPI::RegTensor<float> vGrad, vGradSq, vSumSq;
-    auto maskVec = AscendC::MicroAPI::UpdateMask<uint32_t>(calCount);
-
-    uint32_t one = 1;
-    auto maskScalar = AscendC::MicroAPI::UpdateMask<uint32_t>(one);
-    
-    // --- Step 1: Compute total sum of squared gradients over full row ---
-    AscendC::MicroAPI::RegTensor<float> vSumTotal;
-    AscendC::MicroAPI::RegTensor<float> vMomentOld;
-    AscendC::MicroAPI::RegTensor<float> vNewMoment;
-    AscendC::MicroAPI::RegTensor<float> vDenom, vAdaptiveLr;
-    AscendC::MicroAPI::RegTensor<float> vOutGrad;
-    AscendC::MicroAPI::Duplicate(vSumTotal, 0.0f, maskScalar); // init to 0
-
-    for (uint16_t i = 0; i < repeatCount; ++i) {
-        AscendC::MicroAPI::DataCopy(vGrad, srcGrad + i * oneRepeat);
-        AscendC::MicroAPI::Mul(vGradSq, vGrad, vGrad, maskVec);
-        AscendC::MicroAPI::Reduce<AscendC::MicroAPI::ReduceType::SUM>(vSumSq, vGradSq, maskVec);
-        AscendC::MicroAPI::Add(vSumTotal, vSumTotal, vSumSq, maskScalar);
-    }
-
-    // mean_sq = total_sum / embed_dim
-    AscendC::MicroAPI::Muls(vSumTotal, vSumTotal, inv_embed_dim, maskScalar); // vSumTotal = mean_sq
-
-    // --- Step 2: Load old momentum (scalar, from current row's block) ---
-
-    AscendC::MicroAPI::DataCopy(vMomentOld, srcMoment); // NO i * oneRepeat!
-
-    // new_momentum = old + mean_sq
-    
-    AscendC::MicroAPI::Add(vNewMoment, vMomentOld, vSumTotal, maskScalar);
-
-    // adaptive_lr = lr / (sqrt(new_momentum) + eps)
-    
-    AscendC::MicroAPI::Sqrt(vDenom, vNewMoment, maskScalar);
-    AscendC::MicroAPI::Adds(vDenom, vDenom, eps, maskScalar);
-    AscendC::MicroAPI::Duplicate(vAdaptiveLr, learning_rate, maskScalar);
-    AscendC::MicroAPI::Div(vAdaptiveLr, vAdaptiveLr, vDenom, maskScalar);
-    AscendC::MicroAPI::Duplicate(vAdaptiveLr, vAdaptiveLr, maskVec);
-
-    // --- Step 3: Apply to each grad chunk ---
-    
-    for (uint16_t i = 0; i < repeatCount; ++i) {
-        AscendC::MicroAPI::DataCopy(vGrad, srcGrad + i * oneRepeat);
-        AscendC::MicroAPI::Mul(vOutGrad, vAdaptiveLr, vGrad, maskVec);
-        AscendC::MicroAPI::Muls(vOutGrad, vOutGrad, -1.0f, maskVec);
-        AscendC::MicroAPI::DataCopy(dstGrad + i * oneRepeat, vOutGrad, maskVec);
-    }
-
-    // --- Step 4: Store momentum delta (match golden: store mean_sq, NOT new_momentum) ---
-    AscendC::MicroAPI::DataCopy(dstMoment, vSumTotal, maskScalar); // write mean_sq to [0] of momentum block
-}
-
 
 class BackwardCodegenRowwiseAdagradUnweightedExactKernel : public BackwardCodegenUnweightedExactKernel {
 public:
     __aicore__ inline BackwardCodegenRowwiseAdagradUnweightedExactKernel() {}
     __aicore__ inline ~BackwardCodegenRowwiseAdagradUnweightedExactKernel() {}
 
-    __aicore__ inline int64_t min_int64(int64_t a, int64_t b) {
-        return (a < b) ? a : b;
-    }
-    
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
         int MOMENTUM_PAD_NUM = 16;
-        
+
         __gm__ int32_t* dOffsetsPtr = (__gm__ int32_t*)dOffsets;
         __gm__ int64_t* weightsOffsetsPtr = (__gm__ int64_t*)weightsOffsets;
         __gm__ int64_t* offsetsPtr = (__gm__ int64_t*)offsets;
@@ -148,15 +72,14 @@ public:
         int64_t weightOffsetBase = *(weightsOffsetsPtr + tableIndex);
 
         TQue<TPosition::VECIN, 1> queGradSq;
-        pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float)); // 只需 maxD 个 float
+        pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float));
         TQue<TPosition::VECIN, 1> queScalar;
-        pipe.InitBuffer(queScalar, 2, sizeof(float)); // 只需 maxD 个 float
-        auto adaptiveLr = queScalar.AllocTensor<float>(); // scalar, not vector!
+        pipe.InitBuffer(queScalar, 2, sizeof(float));
+        auto adaptiveLr = queScalar.AllocTensor<float>();
 
         TQue<TPosition::VECIN, 1> queArg;
-        pipe.InitBuffer(queArg, 1, 3 * sizeof(int64_t) * MAX_ARGS_PIPE_LEN); // 只需 maxD 个 float
+        pipe.InitBuffer(queArg, 1, 3 * sizeof(int64_t) * MAX_ARGS_PIPE_LEN);
 
-        LocalTensor<int64_t> argLt = queArg.AllocTensor<int64_t>();
 
         while (remain > 0) {
             int64_t thisLen = 0;
@@ -180,7 +103,7 @@ public:
 
                 updateArgs[thisLen].embedDim = embedDim;
                 updateArgs[thisLen].thisOutOffset = thisOutOffset;
-                updateArgs[thisLen].thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM; // 设置动量偏移量
+                updateArgs[thisLen].thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM;
                 thisLen += 1;
             }
 
@@ -195,8 +118,8 @@ public:
             
             LocalTensor<float> newInputLt = queIn.DeQue<float>();
             LocalTensor<float> outLt = queOut.AllocTensor<float>();
-            LocalTensor<float> gradSq = queGradSq.AllocTensor<float>(); // temp for grad^2
-            LocalTensor<float> accumScalar = queScalar.AllocTensor<float>();         // better name than adaptiveLr
+            LocalTensor<float> gradSq = queGradSq.AllocTensor<float>();
+            LocalTensor<float> accumScalar = queScalar.AllocTensor<float>();
 
 
             for (int64_t i = 0; i < thisLen; i++) {
@@ -254,11 +177,10 @@ public:
             queOut.FreeTensor(newOutLt);
             
         }
-        queArg.FreeTensor(argLt);
     }
 
     __aicore__ inline void Compute(Args args)
-    { 
+    {
         Init(args);
 
         ClearGT(workspaceGT, totalHashSize);

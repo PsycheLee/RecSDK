@@ -189,15 +189,10 @@ public:
             torch::Dispatcher::singleton()
                 .findSchemaOrThrow("fbgemm::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda", "")
                 .typed<decltype(split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda)>();
-
-        // print_tensor_summary(grad_output, "grad_output");
-        std::cout << "xxxxxxxxx" << std::endl;
-        // print_tensor_summary(momentum1_dev.reshape({10, 5}), "momentum1_dev");
+        
         constexpr int64_t PAD_SIZE = 16; 
         auto padded_momentum = at::empty({momentum1_dev.numel(), PAD_SIZE}, momentum1_dev.options());
-
         padded_momentum.slice(1, 0, 1).squeeze(1).copy_(momentum1_dev);
-        print_tensor_summary(padded_momentum, "padded_momentum");
 
         const auto grad_dev_weights = embedding_codegen_unweighted_backward_op.call(
             grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
@@ -207,9 +202,7 @@ public:
             momentum1_placements, momentum1_offsets, grad_accumulate, grad_accumulate_offsets, hash_indices, unique_ids,
             unique_offsets, unique_inverse, offset_per_key, table_grad_accumulate_offsets, eps, learning_rate,
             use_optimize);
-        print_tensor_summary(padded_momentum, "padded_momentum");
         momentum1_dev.copy_(padded_momentum.slice(1, 0, 1).squeeze(1)); 
-        // print_tensor_summary(momentum1_dev.reshape({10, 5}), "momentum1_dev");
             
         // Create a variable_list with correct size (42 elements)
         variable_list result(42);
@@ -281,10 +274,10 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     const bool gradient_clipping,
     const double max_gradient,
     const bool stochastic_rounding,
-    Tensor momentum1_dev, 
-    Tensor momentum1_uvm, 
-    Tensor momentum1_placements, 
-    Tensor momentum1_offsets, 
+    Tensor momentum1_dev,
+    Tensor momentum1_uvm,
+    Tensor momentum1_placements,
+    Tensor momentum1_offsets,
     double eps,
     double learning_rate,
     double weight_decay,
@@ -315,13 +308,11 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function(
     const std::optional<Tensor>& table_grad_accumulate_offsets,
     const std::optional<Tensor>& rows_per_table)
 {
-    // 将TensorList转换为vector<Tensor>以匹配SplitLookupRowwiseAdagrad::forward的参数类型
     std::optional<std::vector<at::Tensor>> grad_accumulate_vector = std::nullopt;
     if (grad_accumulate.has_value()) {
         grad_accumulate_vector = std::vector<at::Tensor>(grad_accumulate.value().begin(), grad_accumulate.value().end());
     }
     
-    // 使用SplitLookupRowwiseAdagrad::apply方式调用
     return SplitLookupRowwiseAdagrad::apply(
         placeholder_autograd_tensor,
         output_dtype,
@@ -388,7 +379,6 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
                                   offsets, momentum1_dev, _unused, hash_indices, unique_ids, unique_offsets,
                                   unique_inverse, offset_per_key, ROWWISE_ADAGRAD_OPTIM_NUM);
 
-    // unique查表，则需要将output的形状设置为(unique_ids.numel() * t_max_D)
     int64_t totalEmbed = unique_ids.numel() == 0 ? dev_weights.size(0) : unique_ids.numel() * t_max_D;
     auto output = at::empty({totalEmbed}, dev_weights.options().dtype(at::kFloat));
 
@@ -397,19 +387,8 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
     double beta = 0;
     int64_t iter = 0;
 
-    // 确保grad_output是连续的，以满足NPU算子的要求
     const auto grad_output_conti = grad_output.contiguous();
     
-    // 添加调用前的日志
-    std::cout << "[PTA_BACKWARD] Calling aclnnBackwardCodegenAdagradUnweightedExact with:" << std::endl
-              << "  optim_type: " << optim_type << std::endl
-              << "  eps: " << eps << std::endl
-              << "  learning_rate: " << learning_rate << std::endl
-              << "  beta1: " << beta << std::endl
-              << "  beta2: " << beta << std::endl
-              << "  iter: " << iter << std::endl
-              << "  use_optimize: " << use_optimize << std::endl;
-              
     EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact, grad_output_conti, dev_weights, uvm_weights, lxu_cache_weights,
                  weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
                  lxu_cache_locations, momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
@@ -418,11 +397,7 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
                  total_hash_size_bits, pooling_mode, BT_block_size, max_segment_length_per_warp, stochastic_rounding,
                  info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements, optim_type,
                  eps, learning_rate, beta, beta, iter, use_optimize, output, momentum1_dev, _unused, dev_weights);
-                 
-    // 添加调用后的日志
-    std::cout << "[PTA_BACKWARD] Finished aclnnBackwardCodegenAdagradUnweightedExact call" << std::endl;
 
-    // 拷贝输出至grad_accumulate
     if (!use_optimize) {
         Tensor unique_offsets_size = unique_offsets * t_max_D * output.element_size();
         Tensor grad_accumulate_offsets_size = grad_accumulate_offsets * output.element_size();
@@ -485,7 +460,6 @@ Tensor split_embedding_codegen_lookup_rowwise_adagrad_function_pt2(
     double learning_rate = learning_rate_tensor.item().toDouble();
     double eps = optim_float[EPS_INDEX];
 
-    // 使用SplitLookupRowwiseAdagrad::apply方式调用
     return SplitLookupRowwiseAdagrad::apply(
         placeholder_autograd_tensor,
         output_dtype,
