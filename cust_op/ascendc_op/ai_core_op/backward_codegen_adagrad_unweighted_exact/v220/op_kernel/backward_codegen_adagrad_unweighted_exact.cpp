@@ -18,6 +18,7 @@ See the License for the specific language governing permissions and
 #include "backward_codegen_sgd_unweighted_exact_kernel.h"
 #include "backward_codegen_adagrad_unweighted_exact_kernel_unique.h"
 #include "backward_codegen_adam_unweighted_exact_kernel_unique.h"
+#include "backward_codegen_sgd_unweighted_exact_kernel_unique.h"
 #include "backward_codegen_unweighted_exact_kernel.h"
 #include "backward_codegen_unweighted_exact_kernel_unique.h"
 #include "backward_codegen_rowwise_adagrad_unweighted_exact_kernel.h"
