@@ -85,7 +85,7 @@ with tf.compat.v1.Session(config=session_config) as sess:
 
     start_time = time.time()
     for i in range(1000):
-        sess.run(ret, feed_dict={x:inputs_x})
+        sess.run(ret, feed_dict={x: inputs_x})
     end_time = time.time()
   
 total_time_ms = (end_time - start_time) * 1000
