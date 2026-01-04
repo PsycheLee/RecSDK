@@ -540,7 +540,7 @@ index 52909970..fad9df2d 100644
      )
  
 diff --git a/torchrec/distributed/planner/types.py b/torchrec/distributed/planner/types.py
-index b2a72503..b5fffd5d 100644
+index b2a72503..33ea6d5d 100644
 --- a/torchrec/distributed/planner/types.py
 +++ b/torchrec/distributed/planner/types.py
 @@ -38,8 +38,9 @@ from torchrec.distributed.types import (
@@ -550,7 +550,7 @@ index b2a72503..b5fffd5d 100644
 -
 +from torchrec.tensor_types import check, validate_list_type, MAX_MODULE_LOOP_TIMES
  # ---- Perf ---- #
-+MAX_WORLD_SIZE = 83
++MAX_WORLD_SIZE = 8
  
  
  @dataclass(repr=True, eq=True)

@@ -149,10 +149,10 @@ def check_create_table_params(batch_size, embedding_optimizer_cls, multi_hot_siz
     for config in tables:
         check_embedding_config_valid(config)
     if not any(config.num_embeddings >= world_size for config in tables):
-            raise ValueError(
-                f"The max num_embeddings should be greater than world_size, "
-                f"but all configs have num_embeddings < {world_size}"
-            )
+        raise ValueError(
+            f"The max num_embeddings should be greater than world_size, "
+            f"but all configs have num_embeddings < {world_size}"
+        )
     check_embedding_optimizer(embedding_optimizer_cls)
     
     check_valid_value(
