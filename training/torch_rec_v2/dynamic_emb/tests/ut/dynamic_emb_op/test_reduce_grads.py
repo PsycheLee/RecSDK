@@ -174,6 +174,7 @@ def test_reduce_grads_case2(length, seg):
         assert torch.equal(ret_key, unique_key[beg:end])
         assert torch.allclose(exp, ret_grad)
 
+
 # 计算预期值
 def reduce_grads_with_sort(keys, grads):
     # 1.sort
@@ -189,6 +190,7 @@ def reduce_grads_with_sort(keys, grads):
     exp_grads = tmp.scatter_reduce(0, inv.unsqueeze(1).expand_as(grads_cpu), grads_cpu, reduce='sum')
 
     return exp_keys, exp_grads
+
 
 def test_reduce_grads_case3():
     torch.npu.set_device(0)
