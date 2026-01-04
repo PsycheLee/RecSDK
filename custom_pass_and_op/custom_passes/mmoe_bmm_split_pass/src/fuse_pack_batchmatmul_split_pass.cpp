@@ -44,12 +44,15 @@ bool RecursionSearchConcatNode(GNode& src_node, GNode& root_node, int32_t search
         GNode next_node;
         int32_t no_const_node_num = 0;
 
+        if (CheckNodeType(src_node, kOpNameData)) {
+            root_node = src_node;
+            return true;
+        }
         auto node_inputs_size = src_node.GetInputsSize();
         if (node_inputs_size == -1 || node_inputs_size == 0) {
             return false;
         }
-        if (CheckNodeType(src_node, kOpNameConst) || CheckNodeType(src_node, kOpNameConstant) ||
-            CheckNodeType(src_node, kOpNameData)) {
+        if (CheckNodeType(src_node, kOpNameConst) || CheckNodeType(src_node, kOpNameConstant)) {
             return false;
         }
         for (int32_t i = 0; i < node_inputs_size; i++) {
@@ -233,7 +236,7 @@ graphStatus ProcessPackNode(GraphPtr& graph, std::vector<GNode> matmul_node_list
         if (graph->AddDataEdge(*matmulInputMap.first, matmulInputMap.second, pack_1_node, matmul_index) !=
             GRAPH_SUCCESS) {
             std::cout << "AddDataEdge pack and matmul 1 input failed" << std::endl;
-            return GRAPH_FAILED:
+            return GRAPH_FAILED;
         }
     }
 
@@ -425,9 +428,9 @@ graphStatus ReplaceMatmul(GraphPtr& graph, CustomPassContext& custom_context,
                 }
 
                 index++;
+                affect_count++;
             }
         }
-        affect_count++;
     }
     return GRAPH_SUCCESS;
 }
