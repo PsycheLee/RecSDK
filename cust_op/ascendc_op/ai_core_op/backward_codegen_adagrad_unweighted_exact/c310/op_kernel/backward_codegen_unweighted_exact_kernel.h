@@ -39,7 +39,7 @@ constexpr uint32_t NEED_UPDATE = 1;  // 需要更新状态
 constexpr uint32_t COMPUTE_GRAD = 2; // 计算梯度状态
 constexpr int MAX_ARGS_PIPE_LEN = 300;
 constexpr int FLAG_LEN = DATA_ALIGN_BYTES / sizeof(uint32_t);
-constexpr uint32_t MAX_THREADS_PER_BLOCK = 1024;
+constexpr uint32_t MAX_THREADS_PER_BLOCK = 2;
 
 struct Args {
     GM_ADDR gradOutput;
@@ -120,18 +120,24 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
     __gm__ int64_t* hashSizeCumsumGT, // shape: [num_tables], 全表偏移前缀和
     __gm__ uint32_t* workspace,             // 去重标志位数组，初始化为 CLEAR
     __gm__ uint64_t* indicesUniq,           // 输出：全局去重后的 indices
-    __ubuf__ uint32_t* validListLenPtr,      // 核内计数器
+    __ubuf__ uint32_t* validListLenPtr,      // 全局计数器（需 host 初始化为 0）
     int64_t offsetOfThisCore,               // 当前 core 负责的 global indices 起始位置
     int64_t lenOfThisCore,                  // 当前 core 需处理的 indices 数量
     bool enableHash,
     int64_t offsetsDim0,                    // = B * T + 1
-    int64_t batchSize                       // = B (每个 table 的 batch 数)
+    int64_t batchSize ,                      // = B (每个 table 的 batch 数)
+    int64_t indicesDim0
 ) {
     int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
     int32_t numThreads = AscendC::Simt::GetThreadNum<0>();
 
+    AscendC::Simt::printf("start threadIdx %d, numThreads %d\n", threadIdx, numThreads);
+
     // === Step 1: 分配本线程负责的连续 local 范围 ===
-    if (lenOfThisCore == 0) return;
+    if (lenOfThisCore == 0) {
+        AscendC::Simt::printf("pre exit0 threadIdx %d, numThreads %d\n", threadIdx, numThreads);     
+        return;
+    }
 
     int64_t elements_per_thread = lenOfThisCore / numThreads;
     int64_t remainder = lenOfThisCore % numThreads;
@@ -145,7 +151,10 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
         end   = start + elements_per_thread;
     }
 
-    if (start >= lenOfThisCore) return;
+    if (start >= lenOfThisCore) {
+         AscendC::Simt::printf("pre exit1 threadIdx %d, numThreads %d\n", threadIdx, numThreads);
+         return;
+    }
 
     // === Step 2: 定位第一个 global_index_pos 所属的 offsets 段（仅一次二分）===
     int64_t global_first = offsetOfThisCore + start;
@@ -163,6 +172,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
         }
     }
 
+    AscendC::Simt::printf("start%d, end %d\n", start, end);
     // === Step 3: 遍历本线程负责的连续段 ===
     for (int64_t local_i = start; local_i < end; ++local_i) {
         int64_t global_index_pos = offsetOfThisCore + local_i;
@@ -194,9 +204,16 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
         if (old_flag == CLEAR) {
             // 首次命中：原子分配输出位置
             uint32_t uniqPos = AscendC::Simt::AtomicAdd(validListLenPtr, static_cast<uint32_t>(1));
-            indicesUniq[static_cast<uint64_t>(offsetOfThisCore) + uniqPos] = thisIndForTotalTable;
+            if (indicesDim0 <= static_cast<uint64_t>(offsetOfThisCore) + uniqPos || static_cast<uint64_t>(offsetOfThisCore) + uniqPos < 0) {
+                AscendC::Simt::printf("static_cast<uint64_t>(offsetOfThisCore) + uniqPos  %d, uniqPos %d\n", static_cast<uint64_t>(offsetOfThisCore) + uniqPos, uniqPos);
+            }    
+            *(indicesUniq + static_cast<uint64_t>(offsetOfThisCore) + static_cast<uint64_t>(uniqPos)) = thisIndForTotalTable;
         }
+
+        
     }
+
+    AscendC::Simt::printf("threadIdx %d, numThreads %d end\n", threadIdx, numThreads);
 }
 
 
@@ -315,8 +332,9 @@ public:
         InitUb(tilingData);
         InitFunc(tilingData);
         InitOffset();
-        InitTensor();
         InitPipe();
+        InitTensor();
+
     }
 
     template <typename T>
@@ -534,14 +552,21 @@ public:
     { 
             // ThisCoreLen
         validListLenPtrLt.SetValue(0, 0);
+        if (lenOfThisCore < 1) {
+            return ;
+        }
         uint32_t numThreadOfPerCore;
         if (lenOfThisCore < static_cast<int64_t>(MAX_THREADS_PER_BLOCK)) {
             numThreadOfPerCore = lenOfThisCore;
         } else {
             numThreadOfPerCore = MAX_THREADS_PER_BLOCK;
         } 
+
         
+        int64_t lenOfPerThreadPerCore = lenOfThisCore / numThreadOfPerCore;
+        int64_t leftCoreLen = lenOfThisCore % numThreadOfPerCore;
         int64_t batchSize = (offsetsDim0 - 1) / (dOffsetsDim0 - 1);
+        printf("start core %d, tphread num %d lenOfPerThreadPerCore %d\n", GetBlockIdx(), numThreadOfPerCore, lenOfPerThreadPerCore);
     // 调用 SIMT kernel
         AscendC::Simt::VF_CALL<simt_dedup_indices>(
             AscendC::Simt::Dim3{numThreadOfPerCore, 1, 1},
@@ -557,9 +582,11 @@ public:
             lenOfThisCore,
             enableHash,
             offsetsDim0,
-            batchSize
+            batchSize,
+            indicesDim0
         );
         validListLen = static_cast<int64_t>(validListLenPtrLt.GetValue(0));
+        printf("end core %d, tphread num %d lenOfPerThreadPerCore %d\n", GetBlockIdx(), numThreadOfPerCore, lenOfPerThreadPerCore);
     }
 
     // GM_ADDR
