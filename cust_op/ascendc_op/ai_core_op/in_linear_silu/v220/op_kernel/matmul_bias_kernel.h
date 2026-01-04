@@ -13,8 +13,8 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
-#ifndef MATMUL_BIAS_EPILOGUE_H
-#define MATMUL_BIAS_EPILOGUE_H
+#ifndef MATMUL_BIAS_KERNEL_H
+#define MATMUL_BIAS_KERNEL_H
 
 #include "catlass/catlass.hpp"
 #include "catlass/arch/resource.hpp"
@@ -23,12 +23,10 @@ See the License for the specific language governing permissions and
 #include "catlass/gemm_coord.hpp"
 #include "catlass/matrix_coord.hpp"
 
-#include <stdio.h>
-
 using namespace Catlass;
 namespace InLinearSilu_Kernel {
 template <class BlockMmad_, class BlockEpilogue_, class BlockScheduler_>
-class MatmulBiasEpilogue {
+class MatmulBiasKernel {
 public:
     using BlockMmad = BlockMmad_;
     using BlockEpilogue = BlockEpilogue_;
@@ -139,7 +137,7 @@ public:
 
     // Methods
     CATLASS_DEVICE
-    MatmulBiasEpilogue() {}
+    MatmulBiasKernel() {}
 
     template <int32_t CORE_TYPE = g_coreType>
     CATLASS_DEVICE void operator()(Params const& params);
