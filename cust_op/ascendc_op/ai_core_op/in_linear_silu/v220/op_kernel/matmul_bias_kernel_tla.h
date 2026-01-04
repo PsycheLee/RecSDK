@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -13,10 +13,8 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
-#ifndef MATMUL_BIAS_EPILOGUE_TLA_H
-#define MATMUL_BIAS_EPILOGUE_TLA_H
-
-#include <stdio.h>
+#ifndef MATMUL_BIAS_KERNEL_TLA_H
+#define MATMUL_BIAS_KERNEL_TLA_H
 
 #include "catlass/catlass.hpp"
 #include "catlass/arch/resource.hpp"
@@ -31,7 +29,7 @@ See the License for the specific language governing permissions and
 using namespace Catlass;
 namespace InLinearSilu_Kernel {
 template <class BlockMmad_, class BlockEpilogue_, class BlockScheduler_>
-class MatmulBiasTlaEpilogue {
+class MatmulBiasTlaKernel {
 public:
     using BlockMmad = BlockMmad_;
     using BlockEpilogue = BlockEpilogue_;
@@ -74,7 +72,7 @@ public:
 
         CATLASS_HOST_DEVICE
         Params(GemmCoord const& problemShape_, GM_ADDR ptrA_, LayoutA const& layoutA_, GM_ADDR ptrB_,
-               LayoutA const& layoutB_, GM_ADDR ptrC_, LayoutA const& layoutC_, GM_ADDR ptrBias_, GM_ADDR ptrLinear_,
+               LayoutB const& layoutB_, GM_ADDR ptrC_, LayoutC const& layoutC_, GM_ADDR ptrBias_, GM_ADDR ptrLinear_,
                bool requiresGrad_, EpilogueParams const& epilogueParams_)
             : problemShape(problemShape_),
               ptrA(ptrA_),
@@ -91,62 +89,9 @@ public:
         }
     };
 
-    struct Arguments {
-        GemmCoord problemShape;
-        size_t elementSize;
-        GM_ADDR ptrA;
-        GM_ADDR ptrB;
-        GM_ADDR ptrBias;
-        GM_ADDR ptrUVQK[SPLIT_NUM];
-        GM_ADDR ptrLinear;
-        int64_t splitList[SPLIT_NUM];
-        bool requiresGrad = true;
-        Arguments(GemmCoord problemShape_, size_t elementSize_, GM_ADDR ptrA_, GM_ADDR ptrB, GM_ADDR ptrBias_,
-                  GM_ADDR* ptrUVQK_, GM_ADDR ptrLinear_, const int* splitList_, bool requiresGrad_)
-            : problemShape(problemShape_),
-              elementSize(elementSize_),
-              ptrA(ptrA_),
-              ptrB(ptrB_),
-              ptrBias(ptrBias_),
-              ptrLinear(ptrLinear_),
-              requiresGrad(requiresGrad_)
-        {
-            for (int i = 0; i < SPLIT_NUM; i++) {
-                ptrUVQK[i] = ptrUVQK_[i];
-                splitList[i] = splitList_[i];
-            }
-        }
-    };
-
-    static bool CanImplement(const Arguments& args)
-    {
-        return true;
-    }
-
-    static size_t GetWorkspaceSize(const Arguments& args)
-    {
-        if (args.requiresGrad && std::is_same_v<ElementC, ElementA>) {
-            return 0;
-        }
-        return args.elementSize * args.problemShape.m() * args.problemShape.n();
-    }
-
-    static Params ToUnderlyingArguments(const Arguments& args, uint8_t* workspace)
-    {
-        LayoutA layoutA{args.problemShape.m(), args.problemShape.k()};
-        LayoutB layoutB{args.problemShape.k(), args.problemShape.n()};
-        LayoutC layoutC{args.problemShape.m(), args.problemShape.n()};
-        EpilogueParams epilogueParams((GM_ADDR*)(args.ptrUVQK), layoutC, args.splitList, args.requiresGrad);
-        Params params{args.problemShape, args.ptrA,     layoutA,
-                      args.ptrB,         layoutB,       ((workspace == nullptr) ? args.ptrLinear : workspace),
-                      layoutC,           args.ptrBias,  args.ptrLinear,
-                      args.requiresGrad, epilogueParams};
-        return params;
-    }
-
     // Methods
     CATLASS_DEVICE
-    MatmulBiasTlaEpilogue() {}
+    MatmulBiasTlaKernel() {}
 
     template <int32_t CORE_TYPE = g_coreType>
     CATLASS_DEVICE void operator()(Params const& params);
@@ -200,7 +145,6 @@ public:
 
         GemmCoord blockShape(L1_TILE_M, L1_TILE_N, L1_TILE_K);
         // 统一循环
-        int blockId = 0;
         for (uint32_t loopIdx = aicoreIndex; loopIdx < coreLoops; loopIdx += loopStep) {
             GemmCoord blockCoord = matmulBlockScheduler.GetBlockCoord(loopIdx);
             GemmCoord actualBlockShape = matmulBlockScheduler.GetActualBlockShape(blockCoord);
@@ -232,7 +176,6 @@ public:
                 blockEpilogue(blockShape, blockCoord, actualBlockShape, gmBlockC, layoutBlockC, params.requiresGrad);
                 AscendC::PipeBarrier<PIPE_ALL>();
             }
-            blockId++;
         }
 
         AscendC::PipeBarrier<PIPE_ALL>();
@@ -243,9 +186,6 @@ private:
     static constexpr Arch::FlagID FLAG_AIC_FINISH_STORE = 0;
     static constexpr Arch::FlagID RV_FLAG_AIC_FINISH_STORE = 1;
     Arch::CrossCoreFlagWithReverse<> flagAicFinishStore{FLAG_AIC_FINISH_STORE, RV_FLAG_AIC_FINISH_STORE};
-    Arch::CrossCoreFlagWithReverse<> crossCorePingPong0{2, 3};
-    Arch::CrossCoreFlagWithReverse<> crossCorePingPong1{4, 5};
-    Arch::CrossCoreFlagWithReverse<> crossCorePingPong[2] = {crossCorePingPong0, crossCorePingPong1};
     Arch::Resource<ArchTag> resource;
 };
 }  // namespace InLinearSilu_Kernel
