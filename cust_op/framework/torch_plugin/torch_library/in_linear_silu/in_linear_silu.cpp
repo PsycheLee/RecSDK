@@ -15,12 +15,7 @@
 #include <torch_npu/csrc/core/npu/NPUFunctions.h>
 #include <torch_npu/csrc/core/npu/NPUStream.h>
 
-#include <numeric>
-#include <sstream>
 #include <stdexcept>
-#include <unordered_map>
-#include <iostream>
-#include <string>
 #include <algorithm>
 #include <torch/csrc/autograd/custom_function.h>
 #include <torch/library.h>
