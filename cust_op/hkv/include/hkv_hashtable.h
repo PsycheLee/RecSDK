@@ -42,6 +42,7 @@
 #include "aclrtlaunch_host_nano_kernel.h"
 #include "aclrtlaunch_clear_kernel.h"
 #include "aclrtlaunch_dump_kernel.h"
+#include "aclrtlaunch_dump_kernel_ascendc.h"
 #include "aclrtlaunch_rehash_kernel.h"
 #include "aclnnop/aclnn_reduce_sum.h"
 #include "types.h"
@@ -757,6 +758,12 @@ class HashTableBase {
                                  score_type* scores = nullptr,  // (n)
                                  aclrtStream stream = 0) const = 0;
 
+  virtual void export_batch_new(size_type n, const size_type offset,
+                            size_type* d_counter,          // (1)
+                            key_type* keys,                // (n)
+                            value_type* values,            // (n, DIM)
+                            score_type* scores = nullptr,  // (n)
+                            aclrtStream stream = 0) const = 0;                               
   /**
    * @brief Indicates if the hash table has no elements.
    *
@@ -1849,6 +1856,24 @@ class HashTable : public HashTableBase<K, V, S> {
     ACLRT_LAUNCH_KERNEL(dump_kernel)(block_dim_, stream, d_table_,
                                      table_->buckets, keys, values, scores,
                                      offset, n, d_counter, value_size_);
+    NpuCheckError();
+  }
+
+  void export_batch_new(size_type n, const size_type offset,
+                    size_type* d_counter,          // (1)
+                    key_type* keys,                // (n)
+                    value_type* values,            // (n, DIM)
+                    score_type* scores = nullptr,  // (n)
+                    aclrtStream stream = 0) const {
+    NPU_CHECK(aclrtMemset(d_counter, sizeof(size_type), 0, sizeof(size_type)));
+    if (offset >= table_->capacity) {
+      return;
+    }
+    n = std::min(table_->capacity - offset, n);
+
+    ACLRT_LAUNCH_KERNEL(dump_kernel_ascendc)(block_dim_, stream, d_table_,
+                                     table_->buckets, keys, values, scores,
+                                     d_counter, 0, n, value_size_);
     NpuCheckError();
   }
 
