@@ -269,8 +269,8 @@ private:
         // 步骤3：手写FP8 → FP32转换
         LocalTensor<float> floatLt = queIn.AllocTensor<float>();
         int64_t totalElements = thisLen * alignedRowBytes;  // 包含padding
-        FP8U8ToFP32Bitpack(quantizedLt, floatLt, totalElements, fp8BodyShift, 
-                          fp8Multiplier, fp8MaskBuf, fp8TmpByteBuf, fp8SignUint32Buf);
+        FP8U8ToFP32Bitpack(quantizedLt, floatLt, totalElements, fp8BodyShift,
+                           fp8Multiplier, fp8MaskBuf, fp8TmpByteBuf, fp8SignUint32Buf);
 
         queIn.EnQue(floatLt);
         tmpQue.FreeTensor(quantizedLt);
@@ -392,7 +392,7 @@ private:
             thisLen = remain;
         }
     }
-    
+
     // ========== 成员变量 ==========
 
     // Shape参数
