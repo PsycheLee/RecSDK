@@ -17,31 +17,32 @@ See the License for the specific language governing permissions and
 #include "register/tilingdata_base.h"
 
 namespace optiling {
-BEGIN_TILING_DATA_DEF(IntNbitSplitEmbeddingCodegenLookupFunctionTilingData)
-TILING_DATA_FIELD_DEF(int64_t, devWeightsDim0);
-TILING_DATA_FIELD_DEF(int64_t, weightsOffsetsDim0);
-TILING_DATA_FIELD_DEF(int64_t, dOffsetsDim0);
-TILING_DATA_FIELD_DEF(int64_t, indicesDim0);
-TILING_DATA_FIELD_DEF(int64_t, offsetsDim0);
-TILING_DATA_FIELD_DEF(int64_t, outDim0);
-TILING_DATA_FIELD_DEF(int64_t, outDim1);
-TILING_DATA_FIELD_DEF(int64_t, bytesOfDataType);
-TILING_DATA_FIELD_DEF(int64_t, offsetDataType);
-TILING_DATA_FIELD_DEF(int64_t, splitBaseLen);
-TILING_DATA_FIELD_DEF(int64_t, tailSplitIndex);
-TILING_DATA_FIELD_DEF(int64_t, ubCanUsed);
-TILING_DATA_FIELD_DEF(int64_t, poolMode);
-TILING_DATA_FIELD_DEF(int64_t, maxD);
-TILING_DATA_FIELD_DEF(int64_t, totalD);
-TILING_DATA_FIELD_DEF(int64_t, rowAlignment);
-TILING_DATA_FIELD_DEF(int64_t, fp8ExponentBits);
-TILING_DATA_FIELD_DEF(int64_t, fp8ExponentBias);
-TILING_DATA_FIELD_DEF(int64_t, maxFloat8D);
-TILING_DATA_FIELD_DEF(bool, isWeighted);
-TILING_DATA_FIELD_DEF(int64_t, outputDtype);
-END_TILING_DATA_DEF;
+    BEGIN_TILING_DATA_DEF(IntNbitSplitEmbeddingCodegenLookupFunctionTilingData)
+    TILING_DATA_FIELD_DEF(int64_t, devWeightsDim0);
+    TILING_DATA_FIELD_DEF(int64_t, weightsOffsetsDim0);
+    TILING_DATA_FIELD_DEF(int64_t, dOffsetsDim0);
+    TILING_DATA_FIELD_DEF(int64_t, indicesDim0);
+    TILING_DATA_FIELD_DEF(int64_t, offsetsDim0);
+    TILING_DATA_FIELD_DEF(int64_t, outDim0);
+    TILING_DATA_FIELD_DEF(int64_t, outDim1);
+    TILING_DATA_FIELD_DEF(int64_t, bytesOfDataType);
+    TILING_DATA_FIELD_DEF(int64_t, offsetDataType);
+    TILING_DATA_FIELD_DEF(int64_t, splitBaseLen);
+    TILING_DATA_FIELD_DEF(int64_t, tailSplitIndex);
+    TILING_DATA_FIELD_DEF(int64_t, ubCanUsed);
+    TILING_DATA_FIELD_DEF(int64_t, poolMode);
+    TILING_DATA_FIELD_DEF(int64_t, maxD);
+    TILING_DATA_FIELD_DEF(int64_t, totalD);
+    TILING_DATA_FIELD_DEF(int64_t, rowAlignment);
+    TILING_DATA_FIELD_DEF(int64_t, fp8ExponentBits);
+    TILING_DATA_FIELD_DEF(int64_t, fp8ExponentBias);
+    TILING_DATA_FIELD_DEF(int64_t, maxFloat8D);
+    TILING_DATA_FIELD_DEF(int64_t, outputDtype);
+    TILING_DATA_FIELD_DEF(bool, isWeighted);
 
-REGISTER_TILING_DATA_CLASS(IntNbitSplitEmbeddingCodegenLookupFunction,
-                           IntNbitSplitEmbeddingCodegenLookupFunctionTilingData)
+    END_TILING_DATA_DEF;
+
+    REGISTER_TILING_DATA_CLASS(IntNbitSplitEmbeddingCodegenLookupFunction,
+                               IntNbitSplitEmbeddingCodegenLookupFunctionTilingData)
 }  // namespace optiling
 #endif
