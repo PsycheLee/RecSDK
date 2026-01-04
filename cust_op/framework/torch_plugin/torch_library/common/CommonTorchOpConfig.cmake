@@ -49,25 +49,5 @@ include_directories(${PYTORCH_NPU_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/distributed)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/api/include)
-
-
-if(NOT DEFINED ASCEND_TOOLKIT_HOME)
-    set(ASCEND_TOOLKIT_HOME "/usr/local/Ascend/ascend-toolkit/latest")
-endif()
-
-execute_process(
-    COMMAND uname -m
-    OUTPUT_VARIABLE ARCH
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-
-if(ARCH STREQUAL "x86_64")
-    set(PLATFORM "x86_64-linux")
-elseif(ARCH STREQUAL "aarch64")
-    set(PLATFORM "aarch64-linux")
-else()
-    set(PLATFORM "${ARCH}-linux")
-endif()
-
-include_directories(${ASCEND_TOOLKIT_HOME}/${PLATFORM}/include)
+include_directories(/usr/local/Ascend/ascend-toolkit/latest/x86_64-linux/include)
 include_directories(${ASCEND_DRIVER_PATH}/kernel/libc_sec/include)
