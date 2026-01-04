@@ -136,10 +136,8 @@ static ge::graphStatus NormalTilingKey(gert::TilingContext* context, const int &
         context->SetTilingKey(NORMAL_ADAGRAD);
     } else if (optimType == SGD) {
         context->SetTilingKey(NORMAL_SGD);
-    } else if (optimType == ROWWISE_ADAGRAD_OPT) {
-        context->SetTilingKey(ROWWISE_ADAGRAD);
-    } else {
-        return ge::GRAPH_FAILED;
+    } else if (optimType == ROWWISE_ADAGRAD) {
+        context->SetTilingKey(NORMAL_ROWWISE_ADAGRAD);
     }
     return ge::GRAPH_SUCCESS;
 }
