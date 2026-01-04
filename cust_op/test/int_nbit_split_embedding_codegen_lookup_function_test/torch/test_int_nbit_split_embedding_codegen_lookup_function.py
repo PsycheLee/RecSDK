@@ -497,5 +497,4 @@ def test_double_table_forward_nobag(
         L_list=L,
     )
     _run_multi_table_test(config)
-    _run_multi_table_test(config)
     
