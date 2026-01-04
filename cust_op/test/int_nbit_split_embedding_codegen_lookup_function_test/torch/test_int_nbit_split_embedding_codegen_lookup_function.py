@@ -3,7 +3,9 @@
 # Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 import sysconfig
 import random
-from typing import List, Tuple
+import logging
+from dataclasses import dataclass
+from typing import List, Tuple, Optional
 
 import pytest
 import torch
@@ -21,6 +23,8 @@ torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
 DEVICE = "npu:0"
 
+# 配置日志
+logging.getLogger().setLevel(logging.INFO)
 
 def set_seed(seed):
     random.seed(seed)
@@ -58,27 +62,27 @@ def _print_debug(golden: torch.Tensor, test: torch.Tensor, rtol: float = 1e-4, a
 
     if mismatch_indices.numel() > 0:
         num_mismatches = mismatch_indices.numel()
-        print(f"[DEBUG] Found {num_mismatches}"
-              f"mismatched elements (total: {golden_flat.numel()}, rtol={rtol}, atol={atol})")
+        logging.info(f"Found {num_mismatches} mismatched elements "
+                     f"(total: {golden_flat.numel()}, rtol={rtol}, atol={atol})")
 
         # 按顺序打印前20个错误
         max_print = min(20, num_mismatches)
         print_indices = mismatch_indices[:max_print]
 
-        print("[DEBUG] Mismatched elements (position, golden_value, test_value, abs_diff, rel_diff):")
+        logging.info("Mismatched elements (position, golden_value, test_value, abs_diff, rel_diff):")
         for idx in print_indices:
             idx_val = idx.item()
             golden_val = golden_flat[idx_val].item()
             test_val = test_flat[idx_val].item()
             abs_diff_val = abs_diff[idx_val].item()
             rel_diff_val = rel_diff[idx_val].item()
-            print(f"  [{idx_val}]: golden={golden_val:.6f}, test={test_val:.6f},"
-                  f"abs_diff={abs_diff_val:.6e}, rel_diff={rel_diff_val:.6e}")
+            logging.info(f"  [{idx_val}]: golden={golden_val:.6f}, test={test_val:.6f}, "
+                        f"abs_diff={abs_diff_val:.6e}, rel_diff={rel_diff_val:.6e}")
 
         if num_mismatches > max_print:
-            print(f"[DEBUG] ... and {num_mismatches - max_print} more mismatches (not shown)")
+            logging.info(f"... and {num_mismatches - max_print} more mismatches (not shown)")
     else:
-        print("[DEBUG] No mismatches found (within tolerance)")
+        logging.info("No mismatches found (within tolerance)")
 
 
 def call_operator(
@@ -273,72 +277,69 @@ def _generate_table_config(
     return tables, L_list
 
 
-def _run_multi_table_test(
-        pooling_mode: PoolingMode,
-        weighted: bool,
-        weights_ty: SparseType,
-        indices_dtype: torch.dtype,
-        output_dtype: SparseType,
-        B: int,
-        table_num: int = None,
-        L: int = None,
-        tables: List[Tuple[int, int]] = None,
-        L_list: List[int] = None,
-) -> None:
+@dataclass
+class TestConfig:
+    """测试配置参数"""
+    pooling_mode: PoolingMode
+    weighted: bool
+    weights_ty: SparseType
+    indices_dtype: torch.dtype
+    output_dtype: SparseType
+    B: int
+    table_num: Optional[int] = None
+    L: Optional[int] = None
+    tables: Optional[List[Tuple[int, int]]] = None
+    L_list: Optional[List[int]] = None
+
+
+def _run_multi_table_test(config: TestConfig) -> None:
     """
     执行多表测试的公共逻辑
     
     Args:
-        pooling_mode: 池化模式
-        weighted: 是否使用权重
-        weights_ty: 权重类型
-        indices_dtype: indices数据类型
-        output_dtype: 输出数据类型
-        B: batch size
-        table_num: 表的数量（如果tables未提供，则使用此参数随机生成）
-        L: bag长度的取值范围（如果L_list未提供，则使用此参数随机生成）
-        tables: 预定义的表配置列表，如果提供则使用此参数
-        L_list: 预定义的bag长度列表，如果提供则使用此参数
+        config: 测试配置参数
     """
     # 如果提供了预定义的表配置，使用它们；否则随机生成
-    if tables is not None and L_list is not None:
-        T = len(tables)
-        assert len(L_list) == T, f"L_list的长度({len(L_list)})必须等于表的数量({T})"
+    if config.tables is not None and config.L_list is not None:
+        T = len(config.tables)
+        assert len(config.L_list) == T, f"L_list的长度({len(config.L_list)})必须等于表的数量({T})"
+        tables = config.tables
+        L_list = config.L_list
     else:
-        assert table_num is not None and L is not None, \
+        assert config.table_num is not None and config.L is not None, \
             "必须提供table_num和L（随机生成）或tables和L_list（预定义）"
-        is_nobag = (pooling_mode == PoolingMode.NONE)
-        tables, L_list = _generate_table_config(table_num, L, is_nobag=is_nobag)
+        is_nobag = (config.pooling_mode == PoolingMode.NONE)
+        tables, L_list = _generate_table_config(config.table_num, config.L, is_nobag=is_nobag)
         T = len(tables)
     
     # 生成embedding_specs，对D进行对齐处理
     embedding_specs = []
     for E, D in tables:
-        D_aligned = round_up(D, max(weights_ty.align_size(), output_dtype.align_size()))
-        embedding_specs.append((E, D_aligned, weights_ty))
+        D_aligned = round_up(D, max(config.weights_ty.align_size(), config.output_dtype.align_size()))
+        embedding_specs.append((E, D_aligned, config.weights_ty))
     
     # 构建模块
     ref_module = _build_module(
         embedding_specs=embedding_specs,
-        pooling_mode=pooling_mode,
-        output_dtype=output_dtype,
-        indices_dtype=indices_dtype,
+        pooling_mode=config.pooling_mode,
+        output_dtype=config.output_dtype,
+        indices_dtype=config.indices_dtype,
         device="cpu",
     )
     test_module = _build_module(
         embedding_specs=embedding_specs,
-        pooling_mode=pooling_mode,
-        output_dtype=output_dtype,
-        indices_dtype=indices_dtype,
+        pooling_mode=config.pooling_mode,
+        output_dtype=config.output_dtype,
+        indices_dtype=config.indices_dtype,
         device=DEVICE,
     )
     
     # 同步权重
-    _sync_random_weights(ref_module, test_module, [weights_ty] * T)
+    _sync_random_weights(ref_module, test_module, [config.weights_ty] * T)
     
     # 执行测试
     for indices, offsets, per_sample_weights in _generate_workload(
-            B=B, T=T, L=L_list, tables=tables, weighted=weighted, indices_dtype=indices_dtype
+            B=config.B, T=T, L=L_list, tables=tables, weighted=config.weighted, indices_dtype=config.indices_dtype
     ):
         psw = per_sample_weights
         golden_out = ref_module(
@@ -402,7 +403,7 @@ def test_random_multi_table_forward(
         if indices_dtype != torch.int32:
             pytest.skip("nobag mode only supports int32 indices")
     
-    _run_multi_table_test(
+    config = TestConfig(
         pooling_mode=pooling_mode,
         weighted=weighted,
         weights_ty=weights_ty,
@@ -412,6 +413,7 @@ def test_random_multi_table_forward(
         table_num=table_num,
         L=L,
     )
+    _run_multi_table_test(config)
 
 
 # Bag模式的表配置（支持不同D维度）
@@ -452,7 +454,7 @@ def test_double_table_forward_bag(
         L: List[int],
 ) -> None:
     """双表测试用例（Bag模式），使用预定义的表配置"""
-    _run_multi_table_test(
+    config = TestConfig(
         pooling_mode=pooling_mode,
         weighted=weighted,
         weights_ty=weights_ty,
@@ -462,6 +464,7 @@ def test_double_table_forward_bag(
         tables=tables,
         L_list=L,
     )
+    _run_multi_table_test(config)
 
 
 @pytest.mark.parametrize("pooling_mode", [PoolingMode.NONE])
@@ -483,7 +486,7 @@ def test_double_table_forward_nobag(
         L: List[int],
 ) -> None:
     """双表测试用例（Nobag模式），使用预定义的表配置"""
-    _run_multi_table_test(
+    config = TestConfig(
         pooling_mode=pooling_mode,
         weighted=weighted,
         weights_ty=weights_ty,
@@ -493,15 +496,6 @@ def test_double_table_forward_nobag(
         tables=tables,
         L_list=L,
     )
-    
-    _run_multi_table_test(
-        pooling_mode=pooling_mode,
-        weighted=weighted,
-        weights_ty=weights_ty,
-        indices_dtype=indices_dtype,
-        output_dtype=output_dtype,
-        B=B,
-        tables=tables,
-        L_list=L,
-    )
+    _run_multi_table_test(config)
+    _run_multi_table_test(config)
     
