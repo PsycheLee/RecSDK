@@ -317,33 +317,57 @@ class DoubleTableForwardCase:
     L: List[int]
 
 
+@dataclass(frozen=True)
+class RandomMultiTableParams:
+    pooling_mode: PoolingMode
+    weighted: bool
+    weights_ty: SparseType
+    indices_dtype: torch.dtype
+    output_dtype: SparseType
+    B: int
+    table_num: int
+    L: int
+
+
+@dataclass(frozen=True)
+class DoubleTableParams:
+    pooling_mode: PoolingMode
+    weighted: bool
+    weights_ty: SparseType
+    indices_dtype: torch.dtype
+    output_dtype: SparseType
+    tables: List[Tuple[int, int]]
+    B: int
+    L: List[int]
+
+
 @pytest.fixture
 def random_multi_table_case(request) -> RandomMultiTableCase:
-    p = request.node.callspec.params
+    params = RandomMultiTableParams(**request.node.callspec.params)
     return RandomMultiTableCase(
-        pooling_mode=p["pooling_mode"],
-        weighted=p["weighted"],
-        weights_ty=p["weights_ty"],
-        indices_dtype=p["indices_dtype"],
-        output_dtype=p["output_dtype"],
-        B=p["B"],
-        table_num=p["table_num"],
-        L=p["L"],
+        params.pooling_mode,
+        params.weighted,
+        params.weights_ty,
+        params.indices_dtype,
+        params.output_dtype,
+        params.B,
+        params.table_num,
+        params.L,
     )
 
 
 @pytest.fixture
 def double_table_case(request) -> DoubleTableForwardCase:
-    p = request.node.callspec.params
+    params = DoubleTableParams(**request.node.callspec.params)
     return DoubleTableForwardCase(
-        pooling_mode=p["pooling_mode"],
-        weighted=p["weighted"],
-        weights_ty=p["weights_ty"],
-        indices_dtype=p["indices_dtype"],
-        output_dtype=p["output_dtype"],
-        tables=p["tables"],
-        B=p["B"],
-        L=p["L"],
+        params.pooling_mode,
+        params.weighted,
+        params.weights_ty,
+        params.indices_dtype,
+        params.output_dtype,
+        params.tables,
+        params.B,
+        params.L,
     )
 
 
@@ -432,7 +456,7 @@ def _run_multi_table_test(config: TestConfig) -> None:
 @pytest.mark.parametrize("B", [64])
 @pytest.mark.parametrize("table_num", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 @pytest.mark.parametrize("L", [100])
-def test_random_multi_table_forward(random_multi_table_case: RandomMultiTableCase, **_unused_params) -> None:
+def test_random_multi_table_forward(random_multi_table_case: RandomMultiTableCase) -> None:
     """
     统一的多表测试用例，支持bag和nobag模式
 
@@ -489,7 +513,7 @@ NOBAG_TABLES = [
 @pytest.mark.parametrize("tables", BAG_TABLES)
 @pytest.mark.parametrize("B", [64])
 @pytest.mark.parametrize("L", [[40, 50]])
-def test_double_table_forward_bag(double_table_case: DoubleTableForwardCase, **_unused_params) -> None:
+def test_double_table_forward_bag(double_table_case: DoubleTableForwardCase) -> None:
     """双表测试用例（Bag模式），使用预定义的表配置"""
     config = TestConfig(
         pooling_mode=double_table_case.pooling_mode,
@@ -512,7 +536,7 @@ def test_double_table_forward_bag(double_table_case: DoubleTableForwardCase, **_
 @pytest.mark.parametrize("tables", NOBAG_TABLES)
 @pytest.mark.parametrize("B", [64])
 @pytest.mark.parametrize("L", [[40, 50]])
-def test_double_table_forward_nobag(double_table_case: DoubleTableForwardCase, **_unused_params) -> None:
+def test_double_table_forward_nobag(double_table_case: DoubleTableForwardCase) -> None:
     """双表测试用例（Nobag模式），使用预定义的表配置"""
     config = TestConfig(
         pooling_mode=double_table_case.pooling_mode,
