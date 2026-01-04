@@ -18,40 +18,42 @@ See the License for the specific language governing permissions and
 #include "int_nbit_split_embedding_pooling_kernel.h"
 #include "int_nbit_split_embedding_nobag_kernel.h"
 
-#define DISPATCH_OUTPUT_DTYPE(outputDtype)                                           \
-    do {                                                                             \
-        if ((outputDtype) == static_cast<int64_t>(SparseType::FP32)) {               \
-            using OutT = float;                                                      \
-            RUN_BY_TILING_KEY(OutT);                                                 \
-        } else if ((outputDtype) == static_cast<int64_t>(SparseType::FP16)) {        \
-            using OutT = half;                                                       \
-            RUN_BY_TILING_KEY(OutT);                                                 \
-        } else if ((outputDtype) == static_cast<int64_t>(SparseType::BF16)) {        \
-            using OutT = bfloat16_t;                                                 \
-            RUN_BY_TILING_KEY(OutT);                                                 \
-        } else if ((outputDtype) == static_cast<int64_t>(SparseType::INT8)) {        \
-            using OutT = uint8_t;                                                    \
-            RUN_BY_TILING_KEY(OutT);                                                 \
-        } else {                                                                     \
-            ASCENDC_ASSERT(false, "Unsupported output dtype");                       \
-        }                                                                            \
-    } while (0)
+// 根据TILING_KEY分发到对应的kernel
+template <typename OutputType>
+__aicore__ inline void RunByTilingKey(Args& args)
+{
+    if (TILING_KEY_IS(2)) {
+        // Nobag模式
+        IntNBitSplitEmbeddingNobag::IntNBitSplitEmbeddingNobagKernel<OutputType> k(args);
+        k.Compute();
+    } else if (TILING_KEY_IS(0)) {
+        // Bag模式，int32_t indices
+        IntNBitSplitEmbeddingPooling::IntNBitSplitEmbeddingPoolingKernel<int32_t, OutputType> k(args);
+        k.Compute();
+    } else if (TILING_KEY_IS(1)) {
+        // Bag模式，int64_t indices
+        IntNBitSplitEmbeddingPooling::IntNBitSplitEmbeddingPoolingKernel<int64_t, OutputType> k(args);
+        k.Compute();
+    } else {
+        ASCENDC_ASSERT(false, "Unsupported TILING_KEY");
+    }
+}
 
-#define RUN_BY_TILING_KEY(OutT)                                                      \
-    do {                                                                             \
-        if (TILING_KEY_IS(2)) {                                                      \
-            IntNBitSplitEmbeddingNobag::IntNBitSplitEmbeddingNobagKernel<OutT> k(args); \
-            k.Compute();                                                             \
-        } else if (TILING_KEY_IS(0)) {                                               \
-            IntNBitSplitEmbeddingPooling::IntNBitSplitEmbeddingPoolingKernel<int32_t, OutT> k(args); \
-            k.Compute();                                                             \
-        } else if (TILING_KEY_IS(1)) {                                               \
-            IntNBitSplitEmbeddingPooling::IntNBitSplitEmbeddingPoolingKernel<int64_t, OutT> k(args); \
-            k.Compute();                                                             \
-        } else {                                                                     \
-            ASCENDC_ASSERT(false, "Unsupported TILING_KEY");                         \
-        }                                                                            \
-    } while (0)
+// 根据outputDtype分发到对应的输出类型
+__aicore__ inline void DispatchOutputDtype(int64_t outputDtype, Args& args)
+{
+    if (outputDtype == static_cast<int64_t>(SparseType::FP32)) {
+        RunByTilingKey<float>(args);
+    } else if (outputDtype == static_cast<int64_t>(SparseType::FP16)) {
+        RunByTilingKey<half>(args);
+    } else if (outputDtype == static_cast<int64_t>(SparseType::BF16)) {
+        RunByTilingKey<bfloat16_t>(args);
+    } else if (outputDtype == static_cast<int64_t>(SparseType::INT8)) {
+        RunByTilingKey<uint8_t>(args);
+    } else {
+        ASCENDC_ASSERT(false, "Unsupported output dtype");
+    }
+}
 
 extern "C" __global__ __aicore__ void int_nbit_split_embedding_codegen_lookup_function(
     GM_ADDR devWeights,           // uint8_t: quantized weights (FP8/INT8/INT4/INT2)
@@ -83,6 +85,5 @@ extern "C" __global__ __aicore__ void int_nbit_split_embedding_codegen_lookup_fu
     int64_t outputDtype = tilingData.outputDtype;
 
     // TILING_KEY: 0=BAG_INT32_KEY, 1=BAG_INT64_KEY, 2=NOBAG_KEY
-    DISPATCH_OUTPUT_DTYPE(outputDtype);
-    
+    DispatchOutputDtype(outputDtype, args);
 }
