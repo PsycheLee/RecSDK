@@ -37,8 +37,8 @@ struct MmadPingpongBias : public Catlass::Gemm::MmadAtlasA2 {
 namespace Catlass::Gemm::Block {
 template <bool ENABLE_UNIT_FLAG_, class L1TileShape_, class L0TileShape_, class AType_, class BType_, class CType_,
           class BiasType_, class TileCopy_, class TileMmad_>
-struct BlockMmad<InLinearSilu_Kernel::MmadPingpongBias<ENABLE_UNIT_FLAG_>, L1TileShape_, L0TileShape_, AType_,
-                 BType_, CType_, BiasType_, TileCopy_, TileMmad_> {
+struct BlockMmad<InLinearSilu_Kernel::MmadPingpongBias<ENABLE_UNIT_FLAG_>, L1TileShape_, L0TileShape_, AType_, BType_,
+                 CType_, BiasType_, TileCopy_, TileMmad_> {
 public:
     // Type Aliases
     using DispatchPolicy = InLinearSilu_Kernel::MmadPingpongBias<ENABLE_UNIT_FLAG_>;
