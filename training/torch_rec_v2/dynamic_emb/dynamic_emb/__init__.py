@@ -32,7 +32,6 @@ from dynamic_emb.distributed.dump_load import DynamicEmbDump, DynamicEmbLoad
 from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import EmbOptimType
 
 
-# Finally, uniformly check the external interfaces.
 __all__ = [
     DynamicEmbInitializerMode,
     DynamicEmbInitializerArgs,

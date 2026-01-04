@@ -17,7 +17,7 @@
 # limitations under the License.
 # ==============================================================================
 
-from typing import Any, Dict, Tuple, Optional
+from typing import Any, Dict, Optional
 
 import torch
 
@@ -26,10 +26,7 @@ from dynamic_emb.distributed.optimizers.base_dynamicemb_optimizer import (
     OptimizerArgs,
     get_required_arg,
 )
-from dynamic_emb_extensions import (
-    dynamic_emb_Adam_with_pointer,
-    DynamicEmbTable,
-)
+from dynamic_emb_extensions import dynamic_emb_Adam_with_pointer, DynamicEmbDataType
 
 
 class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
@@ -62,7 +59,7 @@ class AdamDynamicEmbeddingOptimizerV2(BaseDynamicEmbeddingOptimizerV2):
         self,
         grads: torch.Tensor,
         value_ptr: torch.Tensor,  # pointers to embeddng + optimizer states
-        value_type,
+        value_type: Optional[DynamicEmbDataType] = None,
     ) -> None:
         lr = self._opt_args.learning_rate
         beta1 = self._opt_args.beta1
