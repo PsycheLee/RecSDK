@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -37,8 +37,8 @@ struct MmadPingpongBias : public Catlass::Gemm::MmadAtlasA2 {
 namespace Catlass::Gemm::Block {
 template <bool ENABLE_UNIT_FLAG_, class L1TileShape_, class L0TileShape_, class AType_, class BType_, class CType_,
           class BiasType_, class TileCopy_, class TileMmad_>
-struct BlockMmad<InLinearSilu_Kernel::MmadPingpongBias<ENABLE_UNIT_FLAG_>, L1TileShape_, L0TileShape_, AType_,
-                 BType_, CType_, BiasType_, TileCopy_, TileMmad_> {
+struct BlockMmad<InLinearSilu_Kernel::MmadPingpongBias<ENABLE_UNIT_FLAG_>, L1TileShape_, L0TileShape_, AType_, BType_,
+                 CType_, BiasType_, TileCopy_, TileMmad_> {
 public:
     // Type Aliases
     using DispatchPolicy = InLinearSilu_Kernel::MmadPingpongBias<ENABLE_UNIT_FLAG_>;
@@ -134,7 +134,7 @@ public:
             l1BiasEventList[i] = i + 2 * STAGES;
             l0BiasEventList[i] = i + 2 * STAGES;
 
-            // The event id that needs to be set befor the loop
+            // The event id that needs to be set before the loop
             AscendC::SetFlag<AscendC::HardEvent::MTE1_MTE2>(l1AEventList[i]);
             AscendC::SetFlag<AscendC::HardEvent::MTE1_MTE2>(l1BEventList[i]);
             AscendC::SetFlag<AscendC::HardEvent::M_MTE1>(l0AEventList[i]);
@@ -249,7 +249,7 @@ public:
             // Get the loop nums on L0
             uint32_t kPartLoop = CeilDiv<L0TileShape::K>(kActual);
 
-            for (int mPartIdx = 0; mPartIdx < mPartLoop; mPartIdx++) {
+            for (uint32_t mPartIdx = 0; mPartIdx < mPartLoop; mPartIdx++) {
                 uint32_t mPartActual =
                     (mPartIdx < mPartLoop - 1) ? L0TileShape::M : (mRound - mPartIdx * L0TileShape::M);
 
@@ -312,7 +312,7 @@ public:
 
                         // If the current tile is the first tile on the k axis, the accumulator needs to be reset to 0
                         bool initC = ((kLoopIdx == 0) && (kPartIdx == 0));
-                        // If the unit flag is enabled, the unit flag is set according to the calculationprogress
+                        // If the unit flag is enabled, the unit flag is set according to the calculation progress
                         uint8_t unitFlag = 0b00;
                         if constexpr (ENABLE_UNIT_FLAG) {
                             if ((kLoopIdx == kTileCount - 1) && (mPartIdx == mPartLoop - 1) &&

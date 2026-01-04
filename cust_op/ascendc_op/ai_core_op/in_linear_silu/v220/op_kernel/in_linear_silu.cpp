@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -28,7 +28,7 @@ extern "C" __global__ __aicore__ void in_linear_silu(GM_ADDR x, GM_ADDR weight, 
     GET_TILING_DATA(tiling_data, tiling);
     Catlass::GemmCoord problemShape{tiling_data.m, tiling_data.n, tiling_data.k};
 
-    if (TILING_KEY_IS(27)) {
+    if (TILING_KEY_IS(DT_BF16)) {
         // bf16
         if (!tiling_data.transB) {
             InLinearSiluImpl<layout::RowMajor, bfloat16_t>(problemShape, x, weight, bias, user, value, query, key,
@@ -37,7 +37,7 @@ extern "C" __global__ __aicore__ void in_linear_silu(GM_ADDR x, GM_ADDR weight, 
             InLinearSiluImpl<layout::ColumnMajor, bfloat16_t>(problemShape, x, weight, bias, user, value, query, key,
                                                               linearOutput, tiling_data.splitList);
         }
-    } else if (TILING_KEY_IS(0)) {
+    } else if (TILING_KEY_IS(DT_FLOAT)) {
         // float32
         if (!tiling_data.transB) {
             InLinearSiluImpl<layout::RowMajor, float>(problemShape, x, weight, bias, user, value, query, key,
@@ -46,7 +46,7 @@ extern "C" __global__ __aicore__ void in_linear_silu(GM_ADDR x, GM_ADDR weight, 
             InLinearSiluImpl<layout::ColumnMajor, float>(problemShape, x, weight, bias, user, value, query, key,
                                                          linearOutput, tiling_data.splitList);
         }
-    } else if (TILING_KEY_IS(1)) {
+    } else if (TILING_KEY_IS(DT_FLOAT16)) {
         // float16
         if (!tiling_data.transB) {
             InLinearSiluImpl<layout::RowMajor, half>(problemShape, x, weight, bias, user, value, query, key,
