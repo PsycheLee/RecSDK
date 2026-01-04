@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+/* Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -13,8 +13,8 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
-#ifndef MATMUL_BIAS_EPILOGUE_H
-#define MATMUL_BIAS_EPILOGUE_H
+#ifndef MATMUL_BIAS_KERNEL_H
+#define MATMUL_BIAS_KERNEL_H
 
 #include "catlass/catlass.hpp"
 #include "catlass/arch/resource.hpp"
@@ -23,12 +23,10 @@ See the License for the specific language governing permissions and
 #include "catlass/gemm_coord.hpp"
 #include "catlass/matrix_coord.hpp"
 
-#include <stdio.h>
-
 using namespace Catlass;
 namespace InLinearSilu_Kernel {
 template <class BlockMmad_, class BlockEpilogue_, class BlockScheduler_>
-class MatmulBiasEpilogue {
+class MatmulBiasKernel {
 public:
     using BlockMmad = BlockMmad_;
     using BlockEpilogue = BlockEpilogue_;
@@ -40,7 +38,6 @@ public:
     using LayoutB = typename BlockMmad::LayoutB;
     using ElementC = typename BlockMmad::ElementC;
     using LayoutC = typename BlockMmad::LayoutC;
-    using ElementL = typename BlockMmad::ElementA;
     using ElementBias = typename BlockMmad::ElementBias;
     using EpilogueParams = typename BlockEpilogue::Params;
 
@@ -139,7 +136,7 @@ public:
 
     // Methods
     CATLASS_DEVICE
-    MatmulBiasEpilogue() {}
+    MatmulBiasKernel() {}
 
     template <int32_t CORE_TYPE = g_coreType>
     CATLASS_DEVICE void operator()(Params const& params);
