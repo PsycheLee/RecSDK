@@ -129,12 +129,10 @@ public:
                 useRegBase = false;
                 const float inv_embed_dim = 1.0f / static_cast<float>(embedDim);
                 
-                    // 1. grad^2
-                AscendC::SetVectorMask<float, AscendC::MaskMode::COUNTER>(embedDim);
+                // 1. grad^2
                 Mul<float>(gradSq, newInputLt[thisGradIndex], newInputLt[thisGradIndex], embedDim);
 
                 // 2. Compute mean_sq
-                AscendC::SetVectorMask<float, AscendC::MaskMode::COUNTER>(1);
                 uint32_t srcShape[2] = {1, static_cast<uint32_t>(embedDim)};
                 ReduceSum<float, Pattern::Reduce::AR, false>(adaptiveLr, gradSq, srcShape, false);
                 Muls<float>(outLt[thisMomentIndex], adaptiveLr, inv_embed_dim, 1); // adaptiveLr = mean_sq
@@ -149,7 +147,6 @@ public:
                 Muls<float>(adaptiveLr, adaptiveLr, learning_rate, 1);
 
                 // 5. Apply to gradient
-                AscendC::SetVectorMask<float, AscendC::MaskMode::COUNTER>(embedDim);
                 Duplicate<float>(gradSq, adaptiveLr, embedDim);
                 Mul<float>(outLt[thisGradIndex], gradSq, newInputLt[thisGradIndex], embedDim);
                 Muls<float>(outLt[thisGradIndex], outLt[thisGradIndex], -1.0f, embedDim);
