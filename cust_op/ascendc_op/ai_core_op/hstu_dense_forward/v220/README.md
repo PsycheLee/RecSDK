@@ -13,7 +13,8 @@
 
 ```shell
 -- hstu_dense_forward
-   |-- c310   
+   |-- c310
+      |-- op_kernel  # hstu_dense_forward算子A5的Kernel侧实现   
       |-- run.sh    # hstu_dense_forward算子A5安装脚本
    |-- onnx_plugin   # hstu_dense_forward支持onnx模型转换
    |-- v220
@@ -30,6 +31,10 @@
 推荐场景下，使用Hstu融合算子实现推荐场景中注意力机制。
 
 **GQA支持**：本算子支持Grouped Query Attention (GQA)，允许K/V的头数小于Q的头数，多个Q头可以共享同一个K/V头，从而减少KV缓存内存占用并提升推理性能。
+
+**dim不等支持**：本算子支持qk的head_dim与v_dim不相等的场景。
+
+**FP8支持**：本算子仅在A5上支持data_type为fp8_e4m3fn的qkv输入,算子输出为float16。
 
 # 算子实现原理
 
@@ -90,31 +95,59 @@ def hstu_dense_forward(q_np, k_np, v_np, rel_attn_bias_np, invalid_attn_mask_np)
 
 ## Atlas A2/A3训练产品
 
-| 名称                | 输入/输出 | 数据类型                             | 数据格式                            | 范围                                                                                                     | 说明                                                                                                              |
-|-------------------|-------|----------------------------------|---------------------------------|--------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| q                 | 输入    | Tensor[float32/float16/bfloat16] | [B, S, N_q, D]/<br>[s_b, N, D]  | B∈[1, 2048]<br>S∈[1, 20480]<br>N_q∈[1, 16]<br>D∈[16, 512]且是16的倍数                                       | B:batch_size,表征批处理大小<br>S:seq_len,表征序列长度<br>N:head_num,表征头个数<br>D:head_dim,表征维度<br>s_b为jagged格式下各batch的实际序列长度之和 |
-| k                 | 输入    | Tensor[float32/float16/bfloat16] | [B, S, N_k, D]/<br>[s_b, N, D]  | 同q                                                                                                     | **GQA支持**：K的头数可以小于Q的头数，但必须满足N_q能被N_k整除                                                                          |
-| v                 | 输入    | Tensor[float32/float16/bfloat16] | [B, S, N_k, D]/<br>[s_b, N, D]  | 同q                                                                                                     | 同k                                                                                                              |
-| mask              | 输入    | Tensor[float32/float16/bfloat16] | [B, N, S, S]                    | NA                                                                                                     | S为模型最大序列长度max_seq_len<br>不使用mask时传入None，类型需与q一致<br>N与q保持一致                                                      |
-| attn_bias         | 输入    | Tensor[float32/float16/bfloat16] | [B, N, S, S]                    | NA                                                                                                     | S为模型最大序列长度max_seq_len<br>不使用attn_bias时传入None，类型需与q一致 <br>N与q保持一致                                                |
-| seq_offsets_q     | 输入    | Tensor[int32_t/int64_t]                  | [B + 1]                         | NA                                                                                                     | 表示每个batch的实际Q序列长度偏移，从0开始递增，需用户自行保证合法性，仅在jagged格式下生效                                                             |
-| seq_offsets_k     | 输入    | Tensor[int32_t/int64_t]                  | [B + 1]                         | NA                                                                                                     | 表示每个batch的实际K序列长度偏移，从0开始递增，需用户自行保证合法性，仅在jagged格式下生效                                                             |
-| seq_offsets_t     | 输入    | Tensor[int32_t/int64_t]                  | [B + 1]                         | NA                                                                                                     | 目标序列偏移量张量                                                                                                       |
-| kv_cache          | 输入    | Tensor[float32/float16/bfloat16] | [num_pages, 2, page_size, N, D] | NA                                                                                                     | KV缓存张量，用于存储历史Key-Value对                                                                                         |
-| page_offsets      | 输入    | Tensor[int32_t/int64_t]                  | [B + 1]                         | NA                                                                                                     | 页面偏移量张量                                                                                                         |
-| page_ids          | 输入    | Tensor[int32_t/int64_t]                  | [page_offsets[-1]]              | NA                                                                                                     | 页面ID张量                                                                                                          |
-| last_page_len     | 输入    | Tensor[int32_t/int64_t]                  | [B]                             | NA                                                                                                     | 最后一页长度张量                                                                                                        |
-| num_context       | 输入    | Tensor[int32_t/int64_t]                  | [B]                             | 取值范围[0, 256]，其余数值未约束、未看护                                                                               | 上下文数量张量                                                                                                         |
-| num_target        | 输入    | Tensor[int32_t/int64_t]                  | [B]                             | 取值范围[0, 512]，其余数值未约束、未看护                                                                               | 目标数量张量                                                                                                          |
-| mask_type         | 输入    | int                              | NA                              | 0：使用内置下三角mask，不需要传入mask<br>1：使用内置上三角mask，不需要传入mask(当前暂不支持)<br>2：不使用mask<br>3：使用自定义mask，此时mask需要用户定义并传入 | NA                                                                                                              |
-| max_seq_len_q     | 输入    | int                              | NA                              | [1, 20480]                                                                                             | 表示模型Q序列最大长度                                                                                                     |
-| max_seq_len_k     | 输入    | int                              | NA                              | [1, 20480]                                                                                             | 表示模型K序列最大长度                                                                                                     |
-| silu_scale        | 输入    | float                            | NA                              | NA                                                                                                     | 支持用户传入自定义，不传入时默认为1/max_seq_len                                                                                  |
-| layout            | 输入    | string                           | NA                              | "normal":代表q,k,v数据格式为[B, S, N, D]<br>"jagged":代表q,k,v数据格式为[s_b, N, D]                                  | NA                                                                                                              |
-| target_group_size | 输入    | int                              | NA                              | 目前仅看护{0, 1, 3}，其余数值未约束、未看护                                                                             | 创建内置target mask时使用，target_group_size为0时不创建target mask                                                           |
-| is_delta_qk       | 输入    | int                              | NA                              | NA                                                                                                     | QK序列是否等长：0=等长，1=不等长                                                                                             |
-| alpha             | 输入    | float                            | NA                              | NA                                                                                                     | Alpha缩放参数                                                                                                       |
-| attn_output       | 输出    | Tensor[float32/float16/bfloat16] | [B, S, N, D]/<br>[s_b, N, D]    | 同q                                                                                                     | 同q                                                                                                              |
+| 名称                | 输入/输出 | 数据类型                             | 数据格式                                 | 范围                                                                                                     | 说明                                                                                                              |
+|-------------------|-------|----------------------------------|--------------------------------------|--------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| q                 | 输入    | Tensor[float32/float16/bfloat16] | [B, S, N_q, D_q]/<br>[s_b, N_q, D_q] | B∈[1, 2048]<br>S∈[1, 20480]<br>N_q∈[1, 16]<br>D∈[16, 512]且是16的倍数                                       | B:batch_size,表征批处理大小<br>S:seq_len,表征序列长度<br>N:head_num,表征头个数<br>D:head_dim,表征维度<br>s_b为jagged格式下各batch的实际序列长度之和 |
+| k                 | 输入    | Tensor[float32/float16/bfloat16] | [B, S, N_k, D_q]/<br>[s_b, N_k, D_q] | 同q                                                                                                     | **GQA支持**：K的头数可以小于Q的头数，但必须满足N_q能被N_k整除                                                                          |
+| v                 | 输入    | Tensor[float32/float16/bfloat16] | [B, S, N_k, D_v]/<br>[s_b, N_k, D_v] | 同q                                                                                                     | **dim不等支持**：本算子支持qk的head_dim与v_dim不相等的场景                                                                                                              |
+| mask              | 输入    | Tensor[float32/float16/bfloat16] | [B, N, S, S]                         | NA                                                                                                     | S为模型最大序列长度max_seq_len<br>不使用mask时传入None，类型需与q一致<br>N与q保持一致                                                      |
+| attn_bias         | 输入    | Tensor[float32/float16/bfloat16] | [B, N, S, S]                         | NA                                                                                                     | S为模型最大序列长度max_seq_len<br>不使用attn_bias时传入None，类型需与q一致 <br>N与q保持一致                                                |
+| seq_offsets_q     | 输入    | Tensor[int32_t/int64_t]                  | [B + 1]                              | NA                                                                                                     | 表示每个batch的实际Q序列长度偏移，从0开始递增，需用户自行保证合法性，仅在jagged格式下生效                                                             |
+| seq_offsets_k     | 输入    | Tensor[int32_t/int64_t]                  | [B + 1]                              | NA                                                                                                     | 表示每个batch的实际K序列长度偏移，从0开始递增，需用户自行保证合法性，仅在jagged格式下生效                                                             |
+| seq_offsets_t     | 输入    | Tensor[int32_t/int64_t]                  | [B + 1]                              | NA                                                                                                     | 目标序列偏移量张量                                                                                                       |
+| kv_cache          | 输入    | Tensor[float32/float16/bfloat16] | [num_pages, 2, page_size, N, D]      | NA                                                                                                     | KV缓存张量，用于存储历史Key-Value对                                                                                         |
+| page_offsets      | 输入    | Tensor[int32_t/int64_t]                  | [B + 1]                              | NA                                                                                                     | 页面偏移量张量                                                                                                         |
+| page_ids          | 输入    | Tensor[int32_t/int64_t]                  | [page_offsets[-1]]                   | NA                                                                                                     | 页面ID张量                                                                                                          |
+| last_page_len     | 输入    | Tensor[int32_t/int64_t]                  | [B]                                  | NA                                                                                                     | 最后一页长度张量                                                                                                        |
+| num_context       | 输入    | Tensor[int32_t/int64_t]                  | [B]                                  | 取值范围[0, 256]，其余数值未约束、未看护                                                                               | 上下文数量张量                                                                                                         |
+| num_target        | 输入    | Tensor[int32_t/int64_t]                  | [B]                                  | 取值范围[0, 512]，其余数值未约束、未看护                                                                               | 目标数量张量                                                                                                          |
+| mask_type         | 输入    | int                              | NA                                   | 0：使用内置下三角mask，不需要传入mask<br>1：使用内置上三角mask，不需要传入mask(当前暂不支持)<br>2：不使用mask<br>3：使用自定义mask，此时mask需要用户定义并传入 | NA                                                                                                              |
+| max_seq_len_q     | 输入    | int                              | NA                                   | [1, 20480]                                                                                             | 表示模型Q序列最大长度                                                                                                     |
+| max_seq_len_k     | 输入    | int                              | NA                                   | [1, 20480]                                                                                             | 表示模型K序列最大长度                                                                                                     |
+| silu_scale        | 输入    | float                            | NA                                   | NA                                                                                                     | 支持用户传入自定义，不传入时默认为1/max_seq_len                                                                                  |
+| layout            | 输入    | string                           | NA                                   | "normal":代表q,k,v数据格式为[B, S, N, D]<br>"jagged":代表q,k,v数据格式为[s_b, N, D]                                  | NA                                                                                                              |
+| target_group_size | 输入    | int                              | NA                                   | 目前仅看护{0, 1, 3}，其余数值未约束、未看护                                                                             | 创建内置target mask时使用，target_group_size为0时不创建target mask                                                           |
+| is_delta_qk       | 输入    | int                              | NA                                   | NA                                                                                                     | QK序列是否等长：0=等长，1=不等长                                                                                             |
+| alpha             | 输入    | float                            | NA                                   | NA                                                                                                     | Alpha缩放参数                                                                                                       |
+| attn_output       | 输出    | Tensor[float32/float16/bfloat16] | [B, S, N_q, D_v]/<br>[s_b, N_q, D_v] | 同q                                                                                                     | 同q                                                                                                              |
+
+## Atlas A5训练产品
+
+| 名称                | 输入/输出 | 数据类型                                        | 数据格式                                 | 范围                                                                                                     | 说明                                                                                                              |
+|-------------------|-------|---------------------------------------------|--------------------------------------|--------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| q                 | 输入    | Tensor[float32/float16/bfloat16/fp8_e4m3fn] | [B, S, N_q, D_q]/<br>[s_b, N_q, D_q] | B∈[1, 2048]<br>S∈[1, 20480]<br>N_q∈[1, 16]<br>D∈[16, 512]且是16的倍数                                       | B:batch_size,表征批处理大小<br>S:seq_len,表征序列长度<br>N:head_num,表征头个数<br>D:head_dim,表征维度<br>s_b为jagged格式下各batch的实际序列长度之和 |
+| k                 | 输入    | Tensor[float32/float16/bfloat16/fp8_e4m3fn]            | [B, S, N_k, D_q]/<br>[s_b, N_k, D_q] | 同q                                                                                                     | **GQA支持**：K的头数可以小于Q的头数，但必须满足N_q能被N_k整除                                                                          |
+| v                 | 输入    | Tensor[float32/float16/bfloat16/fp8_e4m3fn]            | [B, S, N_k, D_v]/<br>[s_b, N_k, D_v] | 同q                                                                                                     | **dim不等支持**：本算子支持qk的head_dim与v_dim不相等的场景                                                                                                              |
+| mask              | 输入    | Tensor[float32/float16/bfloat16]            | [B, N, S, S]                         | NA                                                                                                     | S为模型最大序列长度max_seq_len<br>不使用mask时传入None，类型需与q一致<br>N与q保持一致                                                      |
+| attn_bias         | 输入    | Tensor[float32/float16/bfloat16]            | [B, N, S, S]                         | NA                                                                                                     | S为模型最大序列长度max_seq_len<br>不使用attn_bias时传入None，类型需与q一致 <br>N与q保持一致                                                |
+| seq_offsets_q     | 输入    | Tensor[int32_t/int64_t]                     | [B + 1]                              | NA                                                                                                     | 表示每个batch的实际Q序列长度偏移，从0开始递增，需用户自行保证合法性，仅在jagged格式下生效                                                             |
+| seq_offsets_k     | 输入    | Tensor[int32_t/int64_t]                     | [B + 1]                              | NA                                                                                                     | 表示每个batch的实际K序列长度偏移，从0开始递增，需用户自行保证合法性，仅在jagged格式下生效                                                             |
+| seq_offsets_t     | 输入    | Tensor[int32_t/int64_t]                     | [B + 1]                              | NA                                                                                                     | 目标序列偏移量张量                                                                                                       |
+| kv_cache          | 输入    | Tensor[float32/float16/bfloat16]            | [num_pages, 2, page_size, N, D]      | NA                                                                                                     | KV缓存张量，用于存储历史Key-Value对                                                                                         |
+| page_offsets      | 输入    | Tensor[int32_t/int64_t]                     | [B + 1]                              | NA                                                                                                     | 页面偏移量张量                                                                                                         |
+| page_ids          | 输入    | Tensor[int32_t/int64_t]                     | [page_offsets[-1]]                   | NA                                                                                                     | 页面ID张量                                                                                                          |
+| last_page_len     | 输入    | Tensor[int32_t/int64_t]                     | [B]                                  | NA                                                                                                     | 最后一页长度张量                                                                                                        |
+| num_context       | 输入    | Tensor[int32_t/int64_t]                     | [B]                                  | 取值范围[0, 256]，其余数值未约束、未看护                                                                               | 上下文数量张量                                                                                                         |
+| num_target        | 输入    | Tensor[int32_t/int64_t]                     | [B]                                  | 取值范围[0, 512]，其余数值未约束、未看护                                                                               | 目标数量张量                                                                                                          |
+| mask_type         | 输入    | int                                         | NA                                   | 0：使用内置下三角mask，不需要传入mask<br>1：使用内置上三角mask，不需要传入mask(当前暂不支持)<br>2：不使用mask<br>3：使用自定义mask，此时mask需要用户定义并传入 | NA                                                                                                              |
+| max_seq_len_q     | 输入    | int                                         | NA                                   | [1, 20480]                                                                                             | 表示模型Q序列最大长度                                                                                                     |
+| max_seq_len_k     | 输入    | int                                         | NA                                   | [1, 20480]                                                                                             | 表示模型K序列最大长度                                                                                                     |
+| silu_scale        | 输入    | float                                       | NA                                   | NA                                                                                                     | 支持用户传入自定义，不传入时默认为1/max_seq_len                                                                                  |
+| layout            | 输入    | string                                      | NA                                   | "normal":代表q,k,v数据格式为[B, S, N, D]<br>"jagged":代表q,k,v数据格式为[s_b, N, D]                                  | NA                                                                                                              |
+| target_group_size | 输入    | int                                         | NA                                   | 目前仅看护{0, 1, 3}，其余数值未约束、未看护                                                                             | 创建内置target mask时使用，target_group_size为0时不创建target mask                                                           |
+| is_delta_qk       | 输入    | int                                         | NA                                   | NA                                                                                                     | QK序列是否等长：0=等长，1=不等长                                                                                             |
+| alpha             | 输入    | float                                       | NA                                   | NA                                                                                                     | Alpha缩放参数                                                                                                       |
+| attn_output       | 输出    | Tensor[float32/float16/bfloat16]            | [B, S, N_q, D_v]/<br>[s_b, N_q, D_v] | 同q                                                                                                     | 同q                                                                                                              |
 
 ## Atlas 推理系列产品
 
@@ -214,3 +247,39 @@ print(output.shape)  # torch.Size([512, 8, 64])
 1. **整除约束**：`N_q % N_k == 0`（Q头数必须能被K/V头数整除）
 2. **头数约束**：`N_k = N_v`（K和V的头数必须相同）
 3. **头数范围**：`N_k >= 1, N_q >= N_k`（K/V头数至少为1，Q头数不小于K/V头数）
+
+# qk与vdim不等支持说明
+
+## qk与vdim不等概述
+
+算子支持qk与v的dim不等的输入，算子输出dim与v_dim保持一致
+
+## dim不等使用示例
+
+```python
+#约束
+head_dim_q== head_dim_k  #要求Q的dim维度与K的dim维度必须相等
+
+# q = [b,s_q, n_q, d_q]
+q = torch.rand(batch,total_seqs_q, head_num_q, head_dim_qk).to(float_type)
+# k = [b,s_k, n_k, d_k]
+k = torch.rand(batch,total_seqs_k, head_num_k, head_dim_qk).to(float_type)
+# v= [b,s_k, n_k, d_v]
+v = torch.rand(batch,total_seqs_k, head_num_k, head_dim_v).to(float_type)
+qk_attn = torch.einsum(
+    "bnhd,bmhd->bhnm",
+    q,
+    k,
+)
+qk_attn = qk_attn + rel_attn_bias
+
+qk_attn = F.silu(qk_attn) / n
+qk_attn = qk_attn * invalid_attn_mask.unsqueeze(0).unsqueeze(0)
+
+# attn_output = [b,s_q, n_q, d_v]
+attn_output = torch.einsum(
+    "bhnm,bmhd->bnhd",
+    qk_attn,
+    v
+).reshape(B, s_q, num_heads_q * linear_dim_v)
+```
