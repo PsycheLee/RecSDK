@@ -1,7 +1,8 @@
-#include "register/register_custom_pass.h"
-#include "all_ops.h"
 #include <iostream>
 #include <set>
+
+#include "register/register_custom_pass.h"
+#include "all_ops.h"
 
 using namespace ge;
 
@@ -72,50 +73,50 @@ graphStatus ReplaceNode(GraphPtr& graph, const char* name_prefix, std::vector<GN
         return GRAPH_FAILED;
     }
     if (axis.InferShapeAndType() != GRAPH_SUCCESS) {
-      std::cout << "infershape to reduce axis node failed" << std::endl;
-      return GRAPH_FAILED;
-    } 
+        std::cout << "infershape to reduce axis node failed" << std::endl;
+        return GRAPH_FAILED;
+    }
     reduce.SetInput("axes", axis);
 
     TensorDesc reduce_axis_desc(reduce_axis_tensordesc);
     TensorDesc reduce_data_desc(mul_output_desc);
     if (reduce.UpdateInputDesc(static_cast<uint32_t>(0), reduce_data_desc) != GRAPH_SUCCESS) {
-      std::cout << "update reduce data op desc failed" << std::endl;
-      return GRAPH_FAILED;
-    } 
+        std::cout << "update reduce data op desc failed" << std::endl;
+        return GRAPH_FAILED;
+    }
     if (reduce.UpdateInputDesc(static_cast<uint32_t>(1), reduce_axis_desc) != GRAPH_SUCCESS) {
-      std::cout << "update reduce axis op desc failed" << std::endl;
-      return GRAPH_FAILED;
-    } 
+        std::cout << "update reduce axis op desc failed" << std::endl;
+        return GRAPH_FAILED;
+    }
     if (reduce.InferShapeAndType() != GRAPH_SUCCESS) {
-      std::cout << "infer shape for reduce node failed" << std::endl;
-      return GRAPH_FAILED;
-    } 
+        std::cout << "infer shape for reduce node failed" << std::endl;
+        return GRAPH_FAILED;
+    }
     reduce.BreakConnect();
 
     if (graph->AddDataEdge(mul_node, 0, reduce_node, 0) != GRAPH_SUCCESS) {
-      std::cout << "add edge mul to reduce node failed" << std::endl;
-      return GRAPH_FAILED;
-    } 
+        std::cout << "add edge mul to reduce node failed" << std::endl;
+        return GRAPH_FAILED;
+    }
     if (graph->AddDataEdge(axis_node, 0, reduce_node, 1) != GRAPH_SUCCESS) {
-      std::cout << "add edge axis to reduce node failed" << std::endl;
-      return GRAPH_FAILED;
-    } 
+        std::cout << "add edge axis to reduce node failed" << std::endl;
+        return GRAPH_FAILED;
+    }
     if (graph->AddDataEdge(*left_input.first, left_input.second, mul_node, 0) != GRAPH_SUCCESS) {
-      std::cout << "add edge left input to mul failed" << std::endl;
-      return GRAPH_FAILED;
+        std::cout << "add edge left input to mul failed" << std::endl;
+        return GRAPH_FAILED;
     }
-                      
+
     if (graph->AddDataEdge(*right_input.first, right_input.second, mul_node, 1) != GRAPH_SUCCESS) {
-      std::cout << "add edge right input to mul failed" << std::endl;
-      return GRAPH_FAILED;
+        std::cout << "add edge right input to mul failed" << std::endl;
+        return GRAPH_FAILED;
     }
-                      
+
     for (auto node : delete_nodes) {
         if (graph->RemoveNode(*node) != GRAPH_SUCCESS) {
-          std::cout << "delete node failed" << std::endl;
-          return GRAPH_FAILED;
-        } 
+            std::cout << "delete node failed" << std::endl;
+            return GRAPH_FAILED;
+        }
     }
     for (auto output : outputs) {
         if (graph->AddDataEdge(reduce_node, 0, *output.first, output.second) != GRAPH_SUCCESS) {
@@ -145,11 +146,11 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
     if (node.GetInputDesc(0, bmm_input0_desc) != GRAPH_SUCCESS) {
         std::cout << "get bmm input0 desc failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
     if (node.GetInputDesc(1, bmm_input1_desc) != GRAPH_SUCCESS) {
         std::cout << "get bmm input1 desc failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
 
     Shape bmm_input0_shape = bmm_input0_desc.GetShape();
     Shape bmm_input1_shape = bmm_input1_desc.GetShape();
@@ -162,11 +163,11 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
     if (node.GetAttr(AscendString("adj_x1"), transpose_a) != GRAPH_SUCCESS) {
         std::cout << "bmm node get adj_x1 attr failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
     if (node.GetAttr(AscendString("adj_x2"), transpose_b) != GRAPH_SUCCESS) {
         std::cout << "bmm node get adj_x2 attr failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
 
     if (transpose_b) {
         n_index = dims - 2;
@@ -215,7 +216,7 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
     if (transpose_input0_node.first->GetInputDesc(0, transpose_input0_desc) != GRAPH_SUCCESS) {
         std::cout << "get transpose input desc failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
     Shape transpose_input0_shape = transpose_input0_desc.GetShape();
 
     for (uint32_t i = 0; i < dims - 2; i++) {
