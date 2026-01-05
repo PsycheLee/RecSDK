@@ -926,7 +926,7 @@ TEST_F(AssignScoresTest, verify_with_export_batch) {
   V* export_values = alloc_device_mem<V>(key_num * dim);
   S* export_scores = alloc_device_mem<S>(key_num);
 
-  size_type exported = table.export_batch(
+  size_t exported = table.export_batch(
       init_capacity, 0, export_keys, export_values, export_scores, stream_);
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
   EXPECT_EQ(exported, key_num);
@@ -1022,4 +1022,85 @@ TEST_F(AssignScoresTest, assign_alias) {
   free_device_mem(device_scores);
   free_device_mem(device_values_ptr);
   free_device_mem(device_found);
+}
+
+// 测试15：kLru 策略测试 - 使用 LRU 淘汰策略的 assign_scores
+// LRU 策略下，scores 由系统自动管理（使用时间戳），用户不需要指定 scores
+// assign_scores 接口用于更新 key 的时间戳（相当于"访问"该 key）
+TEST_F(AssignScoresTest, lru_strategy) {
+  constexpr size_t dim = 8;
+  constexpr size_t key_num = 1UL * 1024;
+
+  HashTableOptions options{
+      .init_capacity = init_capacity,
+      .max_capacity = init_capacity,
+      .max_hbm_for_vectors = hbm_for_values,
+      .dim = dim,
+      .io_by_cpu = false,
+  };
+  HashTable<K, V, S, EvictStrategy::kLru> table;
+  table.init(options);
+  EXPECT_EQ(table.size(), 0);
+
+  vector<K> host_keys(key_num, 0);
+  vector<V> host_values(key_num * dim, 0);
+  vector<S> host_scores(key_num, 0);
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(),
+                                       host_values.data(), key_num);
+
+  K* device_keys = alloc_device_mem<K>(key_num);
+  V* device_values = alloc_device_mem<V>(key_num * dim);
+
+  copy_to_device(device_keys, host_keys.data(), key_num);
+  copy_to_device(device_values, host_values.data(), key_num * dim);
+
+  // LRU 模式下插入数据时 scores 必须为 nullptr（系统自动使用时间戳）
+  table.insert_or_assign(key_num, device_keys, device_values, nullptr, stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(), key_num);
+
+  // 获取插入后的初始 scores（时间戳）
+  V** device_values_ptr = alloc_device_mem<V*>(key_num);
+  bool* device_found = alloc_device_mem<bool>(key_num);
+  S* device_out_scores = alloc_device_mem<S>(key_num);
+
+  table.find(key_num, device_keys, device_values_ptr, device_found,
+             device_out_scores, stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+
+  vector<S> initial_scores(key_num, 0);
+  copy_to_host(initial_scores.data(), device_out_scores, key_num);
+
+  // LRU 模式下 assign_scores 时 scores 也必须为 nullptr
+  // 调用 assign_scores 会将 key 的时间戳更新为当前时间
+  table.assign_scores(key_num, device_keys, nullptr, stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+
+  // 再次查询验证 scores（时间戳）已更新
+  table.find(key_num, device_keys, device_values_ptr, device_found,
+             device_out_scores, stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+
+  auto host_found = std::unique_ptr<bool[]>(new bool[key_num]());
+  copy_to_host(host_found.get(), device_found, key_num);
+  vector<S> updated_scores(key_num, 0);
+  copy_to_host(updated_scores.data(), device_out_scores, key_num);
+
+  size_t found_num = 0;
+  for (size_t i = 0; i < key_num; i++) {
+    if (host_found[i]) {
+      found_num++;
+      // LRU 策略下，assign_scores 会更新时间戳，新时间戳应 >= 初始时间戳
+      EXPECT_GE(updated_scores[i], initial_scores[i])
+          << "Score at index " << i
+          << " should be updated to a newer timestamp";
+    }
+  }
+  EXPECT_EQ(found_num, key_num);
+
+  free_device_mem(device_keys);
+  free_device_mem(device_values);
+  free_device_mem(device_values_ptr);
+  free_device_mem(device_found);
+  free_device_mem(device_out_scores);
 }
