@@ -122,7 +122,6 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
     __gm__ int64_t* hashSizeCumsumGT, // shape: [num_tables], 全表偏移前缀和
     __gm__ uint32_t* workspace,             // 去重标志位数组，初始化为 CLEAR
     __gm__ int64_t* indicesUniq,           // 输出：全局去重后的 indices
-    __ubuf__ uint32_t* validListLenPtr,      // 全局计数器（需 host 初始化为 0）
     int64_t offsetOfThisCore,               // 当前 core 负责的 global indices 起始位置
     int64_t lenOfThisCore,                  // 当前 core 需处理的 indices 数量
     bool enableHash,
@@ -555,9 +554,6 @@ public:
 
     __aicore__ inline void UniqIndices() 
     { 
-            // ThisCoreLen
-        LocalTensor<uint32_t> validListLenPtrLtLL = queCount.AllocTensor<uint32_t>();
-        validListLenPtrLtLL.SetValue(0, 0);
         if (lenOfThisCore < 1) {
             return ;
         }
@@ -583,7 +579,6 @@ public:
             (__gm__ int64_t*)hashSizeCumsum,
             (__gm__ uint32_t*)workspace,
             (__gm__ int64_t*)indicesUniqGT.GetPhyAddr(),
-            (__ubuf__ uint32_t*)validListLenPtrLtLL.GetPhyAddr(),
             offsetOfThisCore,
             lenOfThisCore,
             enableHash,
@@ -591,9 +586,6 @@ public:
             batchSize,
             indicesDim0
         );
-        validListLen = static_cast<int64_t>(validListLenPtrLtLL.GetValue(0));
-        // printf("end core %d, tphread num %d lenOfPerThreadPerCore %d\n", GetBlockIdx(), numThreadOfPerCore, lenOfPerThreadPerCore);
-        queCount.FreeTensor(validListLenPtrLtLL);
     }
 
     // GM_ADDR
