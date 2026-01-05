@@ -71,6 +71,11 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SmallData
 
         int32_t indices_index = globalIdx / dataDim;
         int32_t indices_dim = globalIdx % dataDim;
+        
+        if (input[indexes_index] == 0) {
+            continue;
+        }
+
         __gm__ float* first_pointer = reinterpret_cast<__gm__ float*>(input[indices_index]);
         output[globalIdx] = first_pointer[indices_dim];
     }
@@ -127,6 +132,11 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void LargeData
 
             int32_t indices_index = globalIdx / dataDim;
             int32_t indices_dim = globalIdx % dataDim;
+           
+            if (input[indexes_index] == 0) {
+                continue;
+            }
+           
             __gm__ float* first_pointer = reinterpret_cast<__gm__ float*>(input[indices_index]);
             output[globalIdx] = first_pointer[indices_dim];
         }
