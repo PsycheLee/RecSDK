@@ -581,7 +581,7 @@ public:
             (__gm__ uint32_t*)workspace,
             (__gm__ uint64_t*)indicesUniqGT.GetPhyAddr(),
             // 传入当前核的计数器地址
-            &validListLenPtrGt.GetPhyAddr()[validListOffset],
+            (__gm__ uint32_t*)validListLenPtrGt.GetPhyAddr() + validListOffset,
             offsetOfThisCore,
             lenOfThisCore,
             enableHash,
