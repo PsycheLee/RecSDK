@@ -300,7 +300,7 @@ public:
         workspaceGT.SetGlobalBuffer((__gm__ uint32_t*)workspace, totalHashSize);
         indicesUniqGT.SetGlobalBuffer((__gm__ uint64_t*)((__gm__ uint32_t*)workspace + totalHashSize), indicesDim0);
         // 修改：将计数器存储在workspace的末尾，每个核一个计数器
-        validListLenPtrGt.SetGlobalBuffer((__gm__ uint32_t*)((__gm__ uint64_t*)workspace + totalHashSize + indicesDim0), GetBlockNum());
+        validListLenPtrGt.SetGlobalBuffer((__gm__ uint32_t*)workspace + totalHashSize + 2 * indicesDim0), GetBlockNum());
     }
 
     __aicore__ inline void InitOffset()
