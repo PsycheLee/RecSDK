@@ -27,6 +27,7 @@ constexpr int VCORE_NUM_IN_ONE_AIC = 2;
 constexpr int INVALID_TASK_ID = -1;
 constexpr int COMPUTE_PIPE_NUM = 3;
 constexpr int ALIGN_16 = 16;
+constexpr int UB_SIZE = 170 * 1024;
 
 constexpr int MID_USE_TIMES = 2;
 constexpr int USE_BUFFER_NUM = 2;
