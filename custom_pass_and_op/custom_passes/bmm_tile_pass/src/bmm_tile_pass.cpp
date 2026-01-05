@@ -51,8 +51,8 @@ graphStatus DeleteTileOp(GraphPtr& graph, GNode& bmm_node, GNode& tile_node, int
     bmm_node.GetName(tile_input_name);
     bmm_node.UpdateInputDesc(tile_node_index, tile_input_desc);
     if (graph->AddDataEdge(*tile_input.first, tile_input.second, bmm_node, tile_node_index) != GRAPH_SUCCESS) {
-      std::cout << "add edge tile input to bmm failed" << std::endl;
-      return GRAPH_FAILED
+        std::cout << "add edge tile input to bmm failed" << std::endl;
+        return GRAPH_FAILED
     };
     return GRAPH_SUCCESS;
 }
@@ -64,16 +64,16 @@ graphStatus CheckBmmTileShape(GNode& bmm_node, GNode& tile_node, int32_t index)
     TensorDesc tile_output_desc;
 
     if (bmm_node.GetInputDesc(index, bmm_desc) != GRAPH_SUCCESS) {
-      std::cout << "get bmm input desc failed" << std::endl;
-      return GRAPH_FAILED;
+        std::cout << "get bmm input desc failed" << std::endl;
+        return GRAPH_FAILED;
     };
     if (tile_node.GetInputDesc(0, tile_input_desc) != GRAPH_SUCCESS) {
-      std::cout << "get tile input desc 0 failed" << std::endl;
-      return GRAPH_FAILED;
+        std::cout << "get tile input desc 0 failed" << std::endl;
+        return GRAPH_FAILED;
     };
     if (tile_node.GetOutputDesc(0, tile_output_desc) != GRAPH_SUCCESS) {
-      std::cout << "get tile output desc 0 failed" << std::endl;
-      return GRAPH_FAILED;
+        std::cout << "get tile output desc 0 failed" << std::endl;
+        return GRAPH_FAILED;
     };
 
     Shape bmm_shape;
@@ -128,8 +128,8 @@ graphStatus ReplaceSingleTile(GraphPtr& graph, GNode& node, CustomPassContext& c
     if (bmm_input_type0 == kTypeTile && CheckNodeOutputsNum(bmm_input_node0) &&
         CheckBmmTileShape(node, *bmm_input_node0, 1) == GRAPH_SUCCESS) {
         if (DeleteTileOp(graph, node, *bmm_input_node0, 0, context) != GRAPH_SUCCESS) {
-          std::cout << "delte tile op failed" << std::endl;
-          return GRAPH_FAILED;
+            std::cout << "delte tile op failed" << std::endl;
+            return GRAPH_FAILED;
         };
         replaced_count += 1;
     }
@@ -137,8 +137,8 @@ graphStatus ReplaceSingleTile(GraphPtr& graph, GNode& node, CustomPassContext& c
     if (bmm_input_type1 == kTypeTile && CheckNodeOutputsNum(bmm_input_node1) &&
         CheckBmmTileShape(node, *bmm_input_node1, 0) == GRAPH_SUCCESS) {
         if (DeleteTileOp(graph, node, *bmm_input_node1, 1, context) != GRAPH_SUCCESS) {
-          std::cout << "delete tile op failed" << std::endl;
-          return GRAPH_FAILED;
+            std::cout << "delete tile op failed" << std::endl;
+            return GRAPH_FAILED;
         };
         replaced_count += 1;
     }
@@ -341,7 +341,8 @@ graphStatus ReplaceTileTranspose(GraphPtr& graph, GNode& node, CustomPassContext
     };
 
     TensorDesc reshape_input_desc(tile_input_desc);
-    if (reshape_node->UpdateInputDesc(0, reshape_input_desc));
+    if (reshape_node->UpdateInputDesc(0, reshape_input_desc))
+        ;
 
     TensorDesc reshape_output_desc;
     if (reshape_node->GetOutputDesc(0, reshape_output_desc) != GRAPH_SUCCESS) {
@@ -398,7 +399,7 @@ graphStatus ReplaceTileTranspose(GraphPtr& graph, GNode& node, CustomPassContext
 
 graphStatus BatchMatmulTileCustomPass(GraphPtr& graph, CustomPassContext& context)
 {
-    std::cout << "msy_debug-----------------------BatchMatmul_Tile_CustomPass begin" << std::endl;
+    std::cout << "-----------------------BatchMatmul_Tile_Pass begin" << std::endl;
     std::vector<GNode> node_list;
     FindNodesCanFusion(graph, node_list);
 
@@ -416,11 +417,10 @@ graphStatus BatchMatmulTileCustomPass(GraphPtr& graph, CustomPassContext& contex
             return GRAPH_FAILED;
         };
     }
-    std::cout << "BatchMatmulCustom end, affect count: " << replaced_count << std::endl;
+    std::cout << "BatchMatmulTilePass end, affect count: " << replaced_count << std::endl;
     return GRAPH_SUCCESS;
 }
 
-// REGISTER_CUSTOM_PASS("BatchMatmulTileCustomPass").CustomPassFn(BatchMatmulTileCustomPass);
-REGISTER_CUSTOM_PASS("BatchMatmulTileCustomPass")
+REGISTER_CUSTOM_PASS("BatchMatmulTilePass")
     .CustomPassFn(BatchMatmulTileCustomPass)
     .Stage(CustomPassStage::kAfterInferShape);
