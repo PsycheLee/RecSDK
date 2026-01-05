@@ -13,12 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "kernel_operator.h"
-#include "reduce_grad_op_kernel.h"
 #include <type_traits>
 
-extern "C" __global__ __aicore__ void reduce_grad_op(
+#include "reduce_grad_seg_op_kernel.h"
+
+extern "C" __global__ __aicore__ void reduce_grad_seg_op(
     GM_ADDR grad, GM_ADDR inverse, int len, int dim, int baseBlk, int remainBlk, GM_ADDR output)
 {
     int coreId = AscendC::GetBlockIdx();
@@ -29,9 +28,7 @@ extern "C" __global__ __aicore__ void reduce_grad_op(
     __gm__ const int64_t* pInverse = reinterpret_cast<__gm__ const int64_t*>(inverse);
     __gm__ float* pOutput = reinterpret_cast<__gm__ float*>(output);
 
-    AscendC::Simt::VF_CALL<DynamicEmbeddingReduceGradOPSimt::ReduceGradCompute>(
+    AscendC::Simt::VF_CALL<DynamicEmbeddingReduceGradOPSimt::ReduceGradSegCompute>(
         AscendC::Simt::Dim3{DynamicEmbeddingReduceGradOPSimt::MAX_THREADS_PER_BLOCK, 1, 1},
         pGrad, pInverse, len, dim, blkStart, blkCnt, pOutput);
-
-    AscendC::SyncAll();
 }
