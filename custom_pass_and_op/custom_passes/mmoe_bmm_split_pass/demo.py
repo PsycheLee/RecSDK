@@ -51,7 +51,11 @@ expert_hidden2_output_2 = tf.nn.relu(tf.matmul(expert_hidden1_output_2, expert_h
 expert_hidden2_output_3 = tf.nn.relu(tf.matmul(expert_hidden1_output_3, expert_hidden2_weight_tf_3))
 expert_hidden2_output_4 = tf.nn.relu(tf.matmul(expert_hidden1_output_4, expert_hidden2_weight_tf_4))
 
-ret = tf.concat([expert_hidden2_output_1, expert_hidden2_output_2, expert_hidden2_output_3, expert_hidden2_output_4], axis=0)
+ret = tf.concat([
+    expert_hidden2_output_1, 
+    expert_hidden2_output_2, 
+    expert_hidden2_output_3, 
+    expert_hidden2_output_4], axis=0)
 inputs_x = np.random.rand(*data_shape)
 inputs_x = inputs_x.astype(np_dtype)
 
