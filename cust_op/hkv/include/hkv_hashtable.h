@@ -853,9 +853,9 @@ class HashTableBase {
    *
    * @return Number of KV pairs saved to file.
    */
-  // virtual size_type save(BaseKVFile<K, V, S>* file,
-  //                        const size_t max_workspace_size = 1L * 1024 * 1024,
-  //                        aclrtStream stream = 0) const = 0;
+  virtual size_type save(BaseKVFile<K, V, S>* file,
+                         const size_t max_workspace_size = 1L * 1024 * 1024,
+                         aclrtStream stream = 0) const = 0;
 
   /**
    * @brief Load keys, vectors, scores from file to table.
@@ -2177,13 +2177,86 @@ class HashTable : public HashTableBase<K, V, S> {
    *
    * @return Number of KV pairs saved to file.
    */
-  // size_type save(BaseKVFile<K, V, S>* file,
-  //                const size_t max_workspace_size = 1L * 1024 * 1024,
-  //                aclrtStream stream = 0) const {
+  size_type save(BaseKVFile<K, V, S>* file,
+                 const size_t max_workspace_size = 1L * 1024 * 1024,
+                 aclrtStream stream = 0) const {
+    // Calculate the size of each tuple (key + score + values)
+    const size_type tuple_size{sizeof(key_type) + sizeof(score_type) +
+                               sizeof(value_type) * dim()};
+    HKV_CHECK(max_workspace_size >= tuple_size,
+              "[HierarchicalKV] max_workspace_size is smaller than a single "
+              "`key + score + value` tuple! Please set a larger value!");
 
-  //   std::cout << "[Unsupport save yet]\n";
-  //   return 0;
-  // }
+    const size_type total_size{capacity()};
+    // Calculate how many tuples can fit in the workspace
+    const size_type n{std::min(max_workspace_size / tuple_size, total_size)};
+
+    // Calculate host workspace size for keys, scores, and values
+    const size_type host_ws_size{n * tuple_size};
+    auto host_ws{host_mem_pool_->get_workspace<1>(host_ws_size, stream)};
+    auto h_keys{host_ws.get<key_type*>(0)};
+    auto h_scores{reinterpret_cast<score_type*>(h_keys + n)};
+    auto h_values{reinterpret_cast<value_type*>(h_scores + n)};
+
+    // Calculate device workspace size: counter + keys + scores + values
+    const size_type dev_ws_size{sizeof(size_type) + host_ws_size};
+    auto dev_ws{dev_mem_pool_->get_workspace<1>(dev_ws_size, stream)};
+    auto d_count{dev_ws.get<size_type*>(0)};
+    auto d_keys{reinterpret_cast<key_type*>(d_count + 1)};
+    auto d_scores{reinterpret_cast<score_type*>(d_keys + n)};
+    auto d_values{reinterpret_cast<value_type*>(d_scores + n)};
+
+    // Step through table, dumping contents in batches
+    size_type total_count{0};
+    for (size_type i{0}; i < total_size; i += n) {
+      // Reset the counter
+      NPU_CHECK(aclrtMemset(d_count, sizeof(size_type), 0, sizeof(size_type)));
+
+      // Calculate the batch size for this iteration
+      const size_type batch_size = std::min(total_size - i, n);
+
+      // Launch dump_kernel to export data to device memory
+      ACLRT_LAUNCH_KERNEL(dump_kernel)(block_dim_, stream, d_table_,
+                                       table_->buckets, d_keys, d_values,
+                                       d_scores, i, batch_size, d_count,
+                                       value_size_);
+      NpuCheckError();
+
+      // Copy counter from device to host
+      size_type count;
+      NPU_CHECK(aclrtMemcpyAsync(&count, sizeof(size_type), d_count,
+                                 sizeof(size_type), ACL_MEMCPY_DEVICE_TO_HOST,
+                                 stream));
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+
+      if (count > 0) {
+        // Copy data from device to host
+        if (count == n) {
+          // Full batch: can copy all at once since memory layout matches
+          NPU_CHECK(aclrtMemcpyAsync(h_keys, host_ws_size, d_keys, host_ws_size,
+                                     ACL_MEMCPY_DEVICE_TO_HOST, stream));
+        } else {
+          // Partial batch: copy each array separately
+          NPU_CHECK(aclrtMemcpyAsync(h_keys, sizeof(key_type) * count, d_keys,
+                                     sizeof(key_type) * count,
+                                     ACL_MEMCPY_DEVICE_TO_HOST, stream));
+          NPU_CHECK(aclrtMemcpyAsync(h_scores, sizeof(score_type) * count,
+                                     d_scores, sizeof(score_type) * count,
+                                     ACL_MEMCPY_DEVICE_TO_HOST, stream));
+          NPU_CHECK(aclrtMemcpyAsync(h_values, sizeof(value_type) * dim() * count,
+                                     d_values, sizeof(value_type) * dim() * count,
+                                     ACL_MEMCPY_DEVICE_TO_HOST, stream));
+        }
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+
+        // Write to file
+        file->write(count, dim(), h_keys, h_values, h_scores);
+        total_count += count;
+      }
+    }
+
+    return total_count;
+  }
 
   /**
    * @brief Load keys, vectors, scores from file to table.
