@@ -91,7 +91,7 @@ est.train(input_fn=lambda: input_fn(), hooks=hooks_list)    #est为创建的NPUE
 
 |接口|作用|原型|
 |--|--|--|
-|get_instance()|获取ConfigInitializer的全局唯一实例。|from mx_rec.util.initialize import ConfigInitializerConfigInitializer.get_instance()|
+|get_instance()|获取ConfigInitializer的全局唯一实例。|from mx_rec.util.initialize import ConfigInitializer</br>ConfigInitializer.get_instance()|
 |use_dynamic_expansion()|请参见[use_dynamic_expansion](other_apis.md#use_dynamic_expansion)。|
 |get_target_batch()|请参见[get_target_batch](other_apis.md#get_target_batch)。|
 |if_load()|请参见[if_load](model_apis.md#if_load)。|
