@@ -231,6 +231,9 @@ public:
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
         this->UniqIndices();
+        pipe_barrier(PIPE_ALL);
+        SyncAll();
+        
         if (lenOfThisCore < 1) {
             return; 
         }
