@@ -70,7 +70,7 @@ __aicore__ inline T AbsScalar(T a, T b)
     }
 }
 
-__aicore__ inline void VectorScoreTest(GM_ADDR baseAddr)
+__aicore__ inline void TransTest(GM_ADDR baseAddr)
 {
     if (g_coreType == AIC) {
         return;
@@ -79,14 +79,13 @@ __aicore__ inline void VectorScoreTest(GM_ADDR baseAddr)
         return;
     }
     GM_ADDR qGradTempAddr = baseAddr;
-    GM_ADDR qGrad = qGradTempAddr + headNum * headDim * blockHeightQ * sizeof(half);
+    GM_ADDR qGradAddr = qGradTempAddr + headNum * headDim * blockHeightQ * sizeof(half);
     int64_t initSize = headNum * headDim * blockHeightQ;
 
     GlobalTensor<half> qGradTempGt;
     GlobalTensor<half> qGradGt;
     qGradTempGt.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(qGradTempAddr));
-    qGradGt.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(qGrad));
-    AscendC::InitGlobalMemory(qGradGt, initSize, (half) 0.0f);
+    qGradGt.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(qGradAddr));
 
     TPipe pipe;
     TransStrideHdDKernel<half, half> transStrideHdDKernel;
@@ -94,7 +93,8 @@ __aicore__ inline void VectorScoreTest(GM_ADDR baseAddr)
 
     LocalTensor<half> tempLt = {TPosition::VECIN, 0, blockHeightQ};
     InitWorkSpace<half>(tempLt, qGradTempGt, blockHeightQ, headNum, headDim, valueScale);
-
+    AscendC::InitGlobalMemory(qGradGt, initSize, (half) 0.0f);
+    
     transStrideHdDKernel.DoTransOfStrideHeadDim(qGradTempGt, qGradGt, blockHeightQ * headDim, headDim, blockHeightQ * headDim);
     float result00 = GetValueFromQueue<half>(tempLt, qGradGt, 0);
     float result0headDim = GetValueFromQueue<half>(tempLt, qGradGt, headDim);

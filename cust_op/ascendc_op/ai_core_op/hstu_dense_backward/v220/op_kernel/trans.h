@@ -48,11 +48,11 @@ public:
         const uint32_t outputUbLen = vecOnceDataNum_ * sizeof(toType);
 
         inputLt_ = {TPosition::VECIN, 0, vecOnceDataNum_};
-        outputLt_ = {TPosition::VECIN, vecOnceDataNum_ * sizeof(fromType), vecOnceDataNum_};
+        outputLt_ = {TPosition::VECIN, inputUbLen, vecOnceDataNum_};
     }
 
-    __aicore__ inline void DoTransOfStrideHeadDim(GlobalTensor<fromType>& from, GlobalTensor<toType>& to, int64_t fromOffset,
-                                                  int64_t toOffset, int64_t total = 0)
+    __aicore__ inline void DoTransOfStrideHeadDim(GlobalTensor<fromType>& from, GlobalTensor<toType>& to,
+                                                  int64_t fromOffset, int64_t toOffset, int64_t total = 0)
     {
         int64_t remain = total;
         int64_t copyLenEachLoopAlignHeadDim = vecOnceDataNum_ / headDim_ * headDim_;
@@ -65,13 +65,16 @@ public:
             int64_t curFromOffset = total - remain;
             int64_t curToOffset = curFromOffset * headNum_;
 
-
-
             DataCopy(inputLt_, from[fromOffset + curFromOffset], thisLen);
-
+            // 做UB Copy需要等待次轮的MTE2完成
             int32_t eventMTE2ToV = static_cast<int32_t>(pipe_->FetchEventID(HardEvent::MTE2_V));
             SetFlag<HardEvent::MTE2_V>(eventMTE2ToV);
             WaitFlag<HardEvent::MTE2_V>(eventMTE2ToV);
+
+            // 做UB Copy需要等待上一轮的MTE3完成
+            int32_t eventMTE3ToV = static_cast<int32_t>(pipe_->FetchEventID(HardEvent::MTE3_V));
+            SetFlag<HardEvent::MTE3_V>(eventMTE3ToV);
+            WaitFlag<HardEvent::MTE3_V>(eventMTE3ToV);
 
             if (std::is_same<toType, fromType>::value) {
                 DataCopy(outputLt_, inputLt_, thisLen);
@@ -79,6 +82,7 @@ public:
                 Cast(outputLt_, inputLt_, RoundMode::CAST_RINT, thisLen);
             }
 
+            // 下一轮的MTE2需要等待当前UB Copy完成
             int32_t eventVToMTE2 = static_cast<int32_t>(pipe_->FetchEventID(HardEvent::V_MTE2));
             SetFlag<HardEvent::V_MTE2>(eventVToMTE2);
             WaitFlag<HardEvent::V_MTE2>(eventVToMTE2);
@@ -88,14 +92,19 @@ public:
             uint16_t dstStride = (headNum_ * headDim_ - headDim_) * sizeof(toType) / DATA_ALIGN_BYTES;
             DataCopyParams copyParams{blockCount, blockLen, 0, dstStride};
 
+            // 下一轮的MTE2需要等待当前UB Copy完成
             int32_t eventV2MTE3 = static_cast<int32_t>(pipe_->FetchEventID(HardEvent::V_MTE3));
             SetFlag<HardEvent::V_MTE3>(eventV2MTE3);
             WaitFlag<HardEvent::V_MTE3>(eventV2MTE3);
-            
+
             DataCopy(to[toOffset + curToOffset], outputLt_, copyParams);
 
             remain = remain - thisLen;
         }
+        // Trans需要等待MTE3完成
+        int32_t eventIDSToMTE3 = static_cast<int32_t>(pipe_->FetchEventID(HardEvent::MTE3_S));
+        SetFlag<HardEvent::MTE3_S>(eventIDSToMTE3);
+        WaitFlag<HardEvent::MTE3_S>(eventIDSToMTE3);
     }
 
     uint32_t headNum_ = 0;
@@ -103,10 +112,7 @@ public:
     uint32_t vecOnceDataNum_ = 0;
     LocalTensor<fromType> inputLt_;
     LocalTensor<toType> outputLt_;
-    TQueSync<PIPE_S, PIPE_MTE3> sync;
     TPipe* pipe_ = nullptr;
-    // sync.SetFlag(0);
-    // sync.WaitFlag(0);
 };
 }  // namespace HstuDenseBackward
 #endif
