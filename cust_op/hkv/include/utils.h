@@ -66,6 +66,33 @@ __inline__ __device__ uint64_t Murmur3HashDevice(uint64_t const& key) {
 }
 #endif
 
+#if defined(__CCE__)
+/* 本函数原公式为：global_idx = hashed_key % capacity
+ * 现由快除法计算出div_res = hashed_key / capacity，再由global_idx = hashed_key - div_res * capacity
+ * uint64_t快除法：
+ * r = x / y，如果y的值固定，则除法可以等效替换为如下公式
+ * 预计算部分（host）：
+ * 1. shift = ceil(log2(y))
+ * 2. magic = ceil(2 ^ (64 + shift) / y)
+ * 运行时计算部分（本函数内）：
+ * 3. q = (x * magic) >> 64 由__umul64hi完成
+ * 4. t = ((x - q) >> 1) + q
+ * 5. r = t >> (shift - 1)
+ */
+__inline__ __device__ uint64_t get_global_idx(
+    const uint64_t& hashed_key, const uint64_t& capacity_divisor_magic,
+    const uint64_t& capacity_divisor_shift, const uint64_t& capacity) {
+#ifdef FORBID_QUICK_DIV
+  return hashed_key % capacity;
+#else
+  uint64_t div_tmp = __umul64hi(hashed_key, capacity_divisor_magic);
+  div_tmp = ((hashed_key - div_tmp) >> 1) + div_tmp;
+  uint64_t div_result = div_tmp >> capacity_divisor_shift;
+  return hashed_key - div_result * capacity;
+#endif  // FORBID_QUICK_DIV
+}
+#endif  // __CCE__
+
 static inline size_t GB(size_t n) { return n << 30; }
 
 static inline size_t MB(size_t n) { return n << 20; }
@@ -101,6 +128,13 @@ static inline bool is_on_device(const void* ptr) {
   NPU_CHECK(aclrtPointerGetAttributes(ptr, &attr));
 
   return (attr.location.type == ACL_MEM_LOCATION_TYPE_DEVICE);
+}
+#endif
+
+#if defined(__CCE__)
+template <typename T>
+__forceinline__ __device__ T ldg_l2nc_l1c(__gm__ T* ptr) {
+  return __ldg<LD_L2CacheType::L2_CACHE_HINT_NOTALLOC_CLEAN, L1CacheType::CACHEABLE>(ptr);
 }
 #endif
 

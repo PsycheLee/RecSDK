@@ -513,6 +513,11 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
         NPU_CHECK(aclrtFree(d_found));
         break;
       }
+      case API_Select::assign_scores: {
+        table->assign_scores(key_num_per_op_warmup, d_keys, d_scores, stream);
+        NPU_CHECK(aclrtSynchronizeStream(stream));
+        break;
+      }
       default: {
         std::cout << "[Unsupport API]\n";
       }
@@ -673,6 +678,13 @@ float test_one_api(std::shared_ptr<Table>& table, const API_Select api,
       NPU_CHECK(aclrtFree(d_found));
       break;
     }
+    case API_Select::assign_scores: {
+      timer.start();
+      table->assign_scores(key_num_per_op, d_keys, d_scores, stream);
+      NPU_CHECK(aclrtSynchronizeStream(stream));
+      timer.end();
+      break;
+    }
     default: {
       std::cout << "[Unsupport API]\n";
     }
@@ -714,7 +726,8 @@ void print_title_a() {
        << "| find_or_insert* "
        << "| find_and_update "
        << "|   find* "
-       << "| export_batch ";
+       << "| export_batch "
+       << "| assign_scores ";
   cout << "|\n";
 
   //<< "| load_factor "
@@ -728,7 +741,9 @@ void print_title_a() {
        //<< "|   find* "
        << "|--------:"
        //<< "| export_batch "
-       << "|-------------:";
+       << "|-------------:"
+       //<< "| assign_scores "
+       << "|--------------:";
   cout << "|\n";
 }
 
@@ -950,6 +965,10 @@ void test_main(std::vector<API_Select>& apis, const size_t dim,
           std::cout << rep(7);
           break;
         }
+        case API_Select::assign_scores: {
+          std::cout << rep(8);
+          break;
+        }
         default: {
           std::cout << "[Unsupport API]";
         }
@@ -1001,11 +1020,21 @@ void benchmark_hkv_hashtable(uint32_t block_dim) {
         API_Select::find_and_update,
         API_Select::find_ptr,
         API_Select::export_batch,
+        API_Select::assign_scores,
       };
       cout << "### On pure HBM mode: " << endl;
       print_configuration(8, 128 * 1024 * 1024UL, 4);
       print_title_a();
       test_main(apis_a, 8, 128 * 1024 * 1024UL, key_num_per_op, 4);
+
+      print_configuration(32, 128 * 1024 * 1024UL, 16);
+      print_title_a();
+      test_main(apis_a, 32, 128 * 1024 * 1024UL, key_num_per_op, 16);
+
+      print_configuration(64, 64 * 1024 * 1024UL, 16);
+      print_title_a();
+      test_main(apis_a, 64, 64 * 1024 * 1024UL, key_num_per_op, 16);
+
       cout << endl;
     }
 

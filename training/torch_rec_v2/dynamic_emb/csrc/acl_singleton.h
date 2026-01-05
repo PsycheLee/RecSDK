@@ -18,9 +18,14 @@
 #pragma once
 
 #include "tiling/platform/platform_ascendc.h"
+#include "aclnn/aclnn_base.h"
 #include "acl/acl.h"
 
 #include "utils.h"
+
+#include <vector>
+#include <cmath>
+#include <cstdio>
 
 namespace dyn_emb {
 inline void CheckAclRet(bool cond, const std::string& msg)
@@ -29,6 +34,25 @@ inline void CheckAclRet(bool cond, const std::string& msg)
         throw std::runtime_error(msg);
     }
 }
+
+aclTensor* CreateAclTensorFromAtTensor(const at::Tensor& tensor, aclDataType type)
+{
+    TORCH_CHECK(tensor.is_contiguous(), "Tensor must be contiguous for ACL");
+    const auto& shape = tensor.sizes();
+    const auto& strides = tensor.strides();
+    aclDataType dataType = type;
+    aclFormat format = ACL_FORMAT_ND;
+    void* devicePtr = tensor.data_ptr();
+
+    std::vector<int64_t> aclShape(shape.begin(), shape.end());
+    std::vector<int64_t> aclStrides(strides.begin(), strides.end());
+
+    aclTensor* aclTensorPtr = aclCreateTensor(aclShape.data(), aclShape.size(), dataType, aclStrides.data(), 0, format,
+                                              aclShape.data(), aclShape.size(), devicePtr);
+    TORCH_CHECK(aclTensorPtr != nullptr, "Failed to create aclTensor from at::Tensor");
+    return aclTensorPtr;
+}
+
 class AclSingleton {
 public:
     AclSingleton(const AclSingleton&) = delete;

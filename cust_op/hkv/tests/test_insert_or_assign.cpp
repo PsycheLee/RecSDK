@@ -106,11 +106,10 @@ class DeviceData {
 
   void copy_values(vector<V>& host_values, size_t key_num,
                    size_t dim = DEFAULT_DIM) {
-    ASSERT_EQ(
-        aclrtMemcpy(device_values, key_num * each_value_size * DEFAULT_DIM,
-                    host_values.data(), key_num * each_value_size * DEFAULT_DIM,
-                    ACL_MEMCPY_HOST_TO_DEVICE),
-        ACL_ERROR_NONE);
+    ASSERT_EQ(aclrtMemcpy(device_values, key_num * each_value_size * dim,
+                          host_values.data(), key_num * each_value_size * dim,
+                          ACL_MEMCPY_HOST_TO_DEVICE),
+              ACL_ERROR_NONE);
   }
 
   aclrtStream stream = nullptr;
@@ -362,6 +361,44 @@ TEST(test_insert_or_assign, test_loader_factor_to_1) {
   EXPECT_EQ(insert_time, expect_insert_time);
 }
 
+TEST(test_insert_or_assign, test_evict) {
+  // 1. 初始化
+  init_env();
+  using K = int64_t;
+  using V = float;
+  using S = uint64_t;
+
+  // 2. 建表
+  constexpr size_t capacity = 128UL;
+  auto table = get_table<K, V, S>(DEFAULT_DIM, capacity, 1);
+  EXPECT_EQ(table->size(), 0);
+
+  // 3. 申请hbm内存
+  constexpr size_t key_num = 1024;
+  DeviceData<K, V, S> device_data;
+  device_data.malloc(key_num);
+
+  // 4. 空桶插值
+  vector<K> host_keys(key_num, 0);
+  vector<V> host_values(key_num * DEFAULT_DIM, 0);
+  create_continuous_keys<K, S, V, DEFAULT_DIM>(host_keys.data(), nullptr,
+                                               host_values.data(), key_num, 0);
+  device_data.copy_keys(host_keys, key_num);
+  device_data.copy_values(host_values, key_num);
+  table->insert_or_assign(key_num, device_data.device_keys,
+                          device_data.device_values, nullptr,
+                          device_data.stream);
+  ASSERT_EQ(aclrtSynchronizeStream(device_data.stream), ACL_ERROR_NONE);
+  EXPECT_EQ(table->size(device_data.stream), capacity);
+
+  // 5. 校验插入结果
+  table->find(key_num, device_data.device_keys, device_data.device_values_ptr,
+              device_data.device_found, nullptr, device_data.stream);
+  ASSERT_EQ(aclrtSynchronizeStream(device_data.stream), ACL_ERROR_NONE);
+
+  check_result(host_values, key_num, device_data, capacity);
+}
+
 TEST(test_insert_or_assign, test_little_demo_benchmark) {
   // 1. 初始化
   init_env();
@@ -376,7 +413,7 @@ TEST(test_insert_or_assign, test_little_demo_benchmark) {
 
   constexpr size_t key_num = 128 * 5;
   vector<K> host_keys(key_num, 0);
-  vector<V> host_values(key_num * DEFAULT_DIM, 0);
+  vector<V> host_values(key_num * dim, 0);
 
   // 3. 申请hbm内存
   DeviceData<K, V, S> device_data;
@@ -398,7 +435,7 @@ TEST(test_insert_or_assign, test_little_demo_benchmark) {
     create_continuous_keys<K, S, V, dim>(
         host_keys.data(), nullptr, host_values.data(), key_num_append, start);
     device_data.copy_keys(host_keys, key_num);
-    device_data.copy_values(host_values, key_num);
+    device_data.copy_values(host_values, key_num, dim);
     table->find_or_insert(
         key_num_append, device_data.device_keys, device_data.device_values_ptr,
         device_data.device_found, nullptr, device_data.stream);
@@ -420,7 +457,7 @@ TEST(test_insert_or_assign, test_little_demo_benchmark) {
     create_continuous_keys<K, S, V, dim>(
         host_keys.data(), nullptr, host_values.data(), key_num_append, start);
     device_data.copy_keys(host_keys, key_num);
-    device_data.copy_values(host_values, key_num);
+    device_data.copy_values(host_values, key_num, dim);
     table->insert_or_assign(key_num_append, device_data.device_keys,
                             device_data.device_values, nullptr,
                             device_data.stream);

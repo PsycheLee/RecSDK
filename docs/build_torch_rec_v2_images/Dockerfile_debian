@@ -47,8 +47,10 @@ RUN wget https://mirrors.huaweicloud.com/gnu/gcc/gcc-11.2.0/gcc-11.2.0.tar.gz &&
     rm -rf /tmp/gcc-11.2.0* && \
     update-alternatives --install /usr/bin/gcc gcc /usr/local/gcc11.2.0/bin/gcc 100 && \
     update-alternatives --install /usr/bin/g++ g++ /usr/local/gcc11.2.0/bin/g++ 100 && \
+    update-alternatives --install /usr/bin/gcov gcov /usr/local/gcc11.2.0/bin/gcov 100 && \
     update-alternatives --set gcc /usr/local/gcc11.2.0/bin/gcc && \
-    update-alternatives --set g++ /usr/local/gcc11.2.0/bin/g++
+    update-alternatives --set g++ /usr/local/gcc11.2.0/bin/g++ && \
+    update-alternatives --set gcov /usr/local/gcc11.2.0/bin/gcov
 
 
 # 4.安装cmake-3.22.6
