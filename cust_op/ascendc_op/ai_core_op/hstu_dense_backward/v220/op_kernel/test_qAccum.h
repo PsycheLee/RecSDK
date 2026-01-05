@@ -23,8 +23,6 @@ See the License for the specific language governing permissions and
 constexpr int seqLen = 64;
 constexpr int64_t headNum = 16;
 constexpr int64_t headDim = 16;
-constexpr int64_t blockHeightQ = 256;
-constexpr int64_t blockHeightK = 256;
 constexpr int64_t ubSize = 160 * 1024;
 constexpr float valueScale = 1.0f;
 constexpr float loss = 0.0001f;
@@ -92,11 +90,11 @@ __aicore__ inline void QAccumTest(GM_ADDR baseAddr)
 
     TPipe pipe;
     qBlockAcuumKernel<half, half, int32_t> qBlockAcuumKernel;
-    BaseShapeArgs baseShapeArgs = {1, seqLen, headNum, headDim};
+    BaseShapeArgs baseShapeArgs = {1, headNum, headDim, seqLen};
     qBlockAcuumKernel.Init(&pipe, &baseShapeArgs, qGradTempGt, qGradGt, seqOffsetsGt, 1);
 
-    LocalTensor<half> tempLt = {TPosition::VECIN, 0, blockHeightQ};
-    InitWorkSpace<half>(tempLt, qGradTempGt, blockHeightQ, headNum, headDim, valueScale);
+    LocalTensor<half> tempLt = {TPosition::VECIN, 0, ubSize};
+    InitWorkSpace<half>(tempLt, qGradTempGt, seqLen, headNum, headDim, valueScale);
     AscendC::InitGlobalMemory(qGradGt, initSize, (half)0.0f);
     seqOffsetsGt.SetValue(0, 0);
     seqOffsetsGt.SetValue(1, seqLen);
@@ -106,14 +104,14 @@ __aicore__ inline void QAccumTest(GM_ADDR baseAddr)
     float result00 = GetValueFromQueue<half>(tempLt, qGradGt, headDim - 1);
     float result0headDim = GetValueFromQueue<half>(tempLt, qGradGt, headDim);
 
-    int64_t endOffset = (blockHeightQ - 1) * headDim * headNum + headDim;
+    int64_t endOffset = (seqLen - 1) * headDim * headNum + headDim;
     float resultE0 = GetValueFromQueue<half>(tempLt, qGradGt, endOffset - 1);
     float resultEheadDim = GetValueFromQueue<half>(tempLt, qGradGt, endOffset);
     printf("result00: %f, result0headDim: %f, resultE0: %f, resultEheadDim: %f\n", result00, result0headDim, resultE0,
            resultEheadDim);
-    assert(AbsScalar(result00, 0.0f) < loss, "Result00 ERROR \n");
+    assert(AbsScalar(result00, 1.0f) < loss, "Result00 ERROR \n");
     assert(AbsScalar(result0headDim, 2.0f) < loss, "Result0headDim ERROR \n");
-    assert(AbsScalar(resultE0, 0.0f) < loss, "ResultE0 ERROR \n");
+    assert(AbsScalar(resultE0, 1.0f) < loss, "ResultE0 ERROR \n");
     assert(AbsScalar(resultEheadDim, 2.0f) < loss, "ResultEheadDim ERROR \n");
 }
 #endif

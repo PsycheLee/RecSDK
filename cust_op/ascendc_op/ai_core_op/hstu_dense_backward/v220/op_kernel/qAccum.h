@@ -89,8 +89,9 @@ public:
         int64_t totalLen = curSeqLen * headDim_;
         int64_t remain = totalLen;
         int64_t thisLen = vecOnceDataNum_;
-        int64_t BasicInOffset = (headDim_ * seqOffsetsGt_.GetValue(thisBatchIdx) * headDim_) + (headIdx * totalLen);
-        int64_t BasicOutOffset = seqOffsetsGt_.GetValue(thisBatchIdx) * headNum_ * headDim_ + headIdx * headDim_;
+        int64_t thisBatchOffset = seqOffsetsGt_.GetValue(thisBatchIdx) * headDim_ * headNum_;
+        int64_t BasicInOffset = thisBatchOffset + (headIdx * totalLen);
+        int64_t BasicOutOffset = thisBatchOffset + headIdx * headDim_;
         while (remain > 0) {
             if (thisLen > remain) {
                 thisLen = remain;
