@@ -276,6 +276,9 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
 
     size_t systemWorkspacesSize = ascendPlatform.GetLibApiWorkSpaceSize();
+  // Tiling
+    size_t coreNum = ascendPlatform.GetCoreNumAiv();
+    OPS_CHECK(coreNum == 0, OPS_LOG_E("Tiling Debug", "Core num is 0."), return ge::GRAPH_FAILED);
 
     int bitNum = 2;
     // 修改workspace计算逻辑以适配atomiccas优化方案
@@ -288,14 +291,11 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     size_t indicesUniqSize = tiling.get_indicesDim0() * sizeof(uint64_t);  // 去重索引列表大小 = 输入indices数量 * 每个索引的字节数
     
     // 计算每个核的计数器所需空间
-    size_t coreNum = ascendPlatform.GetCoreNumAiv();
     size_t counterSize = coreNum * sizeof(uint32_t);  // 每个核一个计数器，每个计数器4字节(uint32_t)
     
     currentWorkspace[0] = markerSize + indicesUniqSize + counterSize + systemWorkspacesSize;
 
-    // Tiling
-    size_t coreNum = ascendPlatform.GetCoreNumAiv();
-    OPS_CHECK(coreNum == 0, OPS_LOG_E("Tiling Debug", "Core num is 0."), return ge::GRAPH_FAILED);
+  
     // coreNum = 1;
     int64_t splitBaseLen = tiling.get_indicesDim0() / coreNum;
     int64_t tailSplitIndex = tiling.get_indicesDim0() % coreNum;
