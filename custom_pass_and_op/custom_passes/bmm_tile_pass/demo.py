@@ -1,0 +1,56 @@
+import logging
+import time
+
+import numpy as np
+import tensorflow as tf
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S'
+)
+
+tf.compat.v1.disable_eager_execution()
+
+tf_dtype = tf.float32
+np_dtype = np.float32
+
+tile_input_shape = [1, 8, 256, 128]
+bmm_input_shape = [100, 8, 128, 64]
+
+x = tf.compat.v1.placeholder(tf_dtype, shape=tile_input_shape)
+tile_perm = tf.constant([100, 1, 1, 1])
+y = tf.compat.v1.placeholder(tf_dtype, shape=bmm_input_shape)
+
+ret = tf.matmul(tf.tile(x, tile_perm), y)
+
+inputs_x = np.random.rand(*tile_input_shape).astype(np_dtype)
+
+inputs_y = np.random.rand(*bmm_input_shape).astype(np_dtype)
+
+with tf.compat.v1.Session() as sess:
+    result_cpu = sess.run(ret, feed_dict={x: inputs_x, y: inputs_y})
+
+import npu_device
+from npu_device.compat.v1.npu_init import RewriterConfig
+
+session_config = tf.compat.v1.ConfigProto()
+custom_op = session_config.graph_options.rewrite_options.custom_optimizers.add()
+custom_op.name = "NpuOptimizer"
+custom_op.parameter_map["graph_max_parallel_model_num"].i = 1
+session_config.graph_options.rewrite_options.remapping = RewriterConfig.OFF
+
+with tf.compat.v1.Session(config=session_config) as sess:
+    # warmup
+    result_npu = sess.run(ret, feed_dict={x: inputs_x, y: inputs_y})
+
+    start_time = time.time()
+    for i in range(1000):
+        sess.run(ret, feed_dict={x: inputs_x, y: inputs_y})
+    end_time = time.time()
+
+total_time_ms = (end_time - start_time) * 1000
+logging.info(f"Total time of 1000 inference runs: {total_time_ms:.3f}")
+
+max_rel_precision_error = np.max(np.abs(result_npu - result_cpu) / result_cpu)
+logging.info(f"maximum relative precision error vs. the CPU is: {max_rel_precision_error:.6f}")
