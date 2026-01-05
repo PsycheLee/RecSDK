@@ -231,7 +231,7 @@ public:
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
         this->UniqIndices();
-        if (validListLen < 1) {
+        if (lenOfThisCore < 1) {
             return; 
         }
         int MOMENTUM_PAD_NUM = 16;
@@ -243,7 +243,7 @@ public:
         __gm__ int64_t* offsetsPtr = (__gm__ int64_t*)offsets;
 
         // 参考ClearGrad函数的计算方式，初始化当前核的处理范围
-        int64_t total = validListLen;  // 使用有效索引数量
+        int64_t total = lenOfThisCore;  // 使用有效索引数量
         uint64_t thisIndForTotalTable = indicesUniqGT.GetValue(offsetOfThisCore);
         int64_t tableIndex = 0;
         for (int64_t i = weightsOffsetsDim0; i >= 0; i--) {
@@ -284,6 +284,11 @@ public:
                 // 从去重索引列表中获取索引
                 thisIndForTotalTable = indicesUniqGT.GetValue(offsetOfThisCore + total - remain);
                 remain = remain - 1;
+
+                // 如果索引是INDEX_NOT_USE（-1），则跳过这个索引
+                if (static_cast<int64_t>(thisIndForTotalTable) == INDEX_NOT_USE) {
+                    continue;
+                }
 
                 while (thisIndForTotalTable >= tableHashEnd) {
                     tableIndex = tableIndex + 1;
