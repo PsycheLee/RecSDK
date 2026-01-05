@@ -38,8 +38,8 @@ using namespace HstuDenseBackward;
  * 生成【seqLen, headNum, headDim】的矩阵，并复制到workspaceGt中。矩阵的值为HeadId
  */
 template <typename T>
-__aicore__ inline void InitWorkSpace(LocalTensor<T>& copyInLt, GlobalTensor<T>& workspaceGt, int blockQ, int headNum, int headDim,
-                                     float scale = 1.0f)
+__aicore__ inline void InitWorkSpace(LocalTensor<T>& copyInLt, GlobalTensor<T>& workspaceGt, int blockQ, int headNum,
+                                     int headDim, float scale = 1.0f)
 {
     int oneHeadNumel = blockQ * headDim;
     for (int i = 0; i < headNum; i++) {
@@ -84,8 +84,8 @@ __aicore__ inline void TransTest(GM_ADDR baseAddr)
 
     GlobalTensor<half> qGradTempGt;
     GlobalTensor<half> qGradGt;
-    qGradTempGt.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(qGradTempAddr));
-    qGradGt.SetGlobalBuffer(reinterpret_cast<__gm__ half *>(qGradAddr));
+    qGradTempGt.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(qGradTempAddr));
+    qGradGt.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(qGradAddr));
 
     TPipe pipe;
     TransStrideHdDKernel<half, half> transStrideHdDKernel;
@@ -93,20 +93,22 @@ __aicore__ inline void TransTest(GM_ADDR baseAddr)
 
     LocalTensor<half> tempLt = {TPosition::VECIN, 0, blockHeightQ};
     InitWorkSpace<half>(tempLt, qGradTempGt, blockHeightQ, headNum, headDim, valueScale);
-    AscendC::InitGlobalMemory(qGradGt, initSize, (half) 0.0f);
+    AscendC::InitGlobalMemory(qGradGt, initSize, (half)0.0f);
     PipeBarrier<PIPE_ALL>();
 
-    transStrideHdDKernel.DoTransOfStrideHeadDim(qGradTempGt, qGradGt, blockHeightQ * headDim, headDim, blockHeightQ * headDim);
-    float result00 = GetValueFromQueue<half>(tempLt, qGradGt, headDim-1);
+    transStrideHdDKernel.DoTransOfStrideHeadDim(qGradTempGt, qGradGt, blockHeightQ * headDim, headDim,
+                                                blockHeightQ * headDim);
+    float result00 = GetValueFromQueue<half>(tempLt, qGradGt, headDim - 1);
     float result0headDim = GetValueFromQueue<half>(tempLt, qGradGt, headDim);
 
-    int64_t endOffset = (blockHeightQ-1) * headDim * headNum + headDim;
-    float resultE0 = GetValueFromQueue<half>(tempLt, qGradGt, endOffset-1);
+    int64_t endOffset = (blockHeightQ - 1) * headDim * headNum + headDim;
+    float resultE0 = GetValueFromQueue<half>(tempLt, qGradGt, endOffset - 1);
     float resultEheadDim = GetValueFromQueue<half>(tempLt, qGradGt, endOffset);
-    printf("result00: %f, result0headDim: %f, resultE0: %f, resultEheadDim: %f\n", result00, result0headDim, resultE0, resultEheadDim);
-    assert(AbsScalar(result00, 0.0) < loss, "Result00 ERROR \n");
+    printf("result00: %f, result0headDim: %f, resultE0: %f, resultEheadDim: %f\n", result00, result0headDim, resultE0,
+           resultEheadDim);
+    assert(AbsScalar(result00, 0.0f) < loss, "Result00 ERROR \n");
     assert(AbsScalar(result0headDim, 2.0f) < loss, "Result0headDim ERROR \n");
-    assert(AbsScalar(resultE0, 0.0) < loss, "ResultE0 ERROR \n");
+    assert(AbsScalar(resultE0, 0.0f) < loss, "ResultE0 ERROR \n");
     assert(AbsScalar(resultEheadDim, 2.0f) < loss, "ResultEheadDim ERROR \n");
 }
 #endif

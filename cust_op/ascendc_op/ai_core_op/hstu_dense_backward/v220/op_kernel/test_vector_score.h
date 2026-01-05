@@ -69,7 +69,7 @@ __aicore__ inline T AbsScalar(T a, T b)
     }
 }
 
-__aicore__ inline void TransTest(GM_ADDR baseAddr)
+__aicore__ inline void VectorScoreTest(GM_ADDR baseAddr)
 {
     if (g_coreType == AIC) {
         return;
