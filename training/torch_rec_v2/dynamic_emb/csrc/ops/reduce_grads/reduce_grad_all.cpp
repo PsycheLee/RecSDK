@@ -34,6 +34,4 @@ extern "C" __global__ __aicore__ void reduce_grad_all_op(
     AscendC::Simt::VF_CALL<DynamicEmbeddingReduceGradOPSimt::ReduceGradAllCompute>(
         AscendC::Simt::Dim3{DynamicEmbeddingReduceGradOPSimt::MAX_THREADS_PER_BLOCK, 1, 1},
         pGrad, pInverse, pRawSeg, pUniqueSeg, rawSegLen, len, dim, blkStart, blkCnt, pOutput);
-
-    AscendC::SyncAll();
 }

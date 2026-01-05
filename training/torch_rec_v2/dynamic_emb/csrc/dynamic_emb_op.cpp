@@ -596,6 +596,7 @@ at::Tensor reduce_grads_seg(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& un
 
         ACLRT_LAUNCH_KERNEL(reduce_grad_seg_op)(coreNum, stream, segGrad.data_ptr(), segInverse.data_ptr(),
             segGrad.size(0), segGrad.size(1), baseBlk, remainBlk, segUniqueGrad.data_ptr());
+        CheckAclRet(aclrtSynchronizeStream(stream) == ACL_SUCCESS, "reduce grads stream has synchronized");
 
         if (!uniqueGrad.is_contiguous()) {
             // 如何内存不连续，contiguous会分配新内存
@@ -634,6 +635,7 @@ at::Tensor reduce_grads_all(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& un
     ACLRT_LAUNCH_KERNEL(reduce_grad_all_op)(coreNum, stream, cGrad.data_ptr(), cInverse.data_ptr(),
         cRawSeg.data_ptr(), cUniqueSeg.data_ptr(), rawSeg.size(0),
         cGrad.size(0), cGrad.size(1), baseBlk, remainBlk, cUniqueGrad.data_ptr());
+    CheckAclRet(aclrtSynchronizeStream(stream) == ACL_SUCCESS, "reduce grads stream has synchronized");
 
     if (!uniqueGrad.is_contiguous()) {
         // 如何内存不连续，contiguous会分配新内存
