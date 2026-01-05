@@ -13,8 +13,8 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
-#ifndef HSTU_VECTOR_SCORE_H
-#define HSTU_VECTOR_SCORE_H
+#ifndef HSTU_TRANS_H
+#define HSTU_TRANS_H
 
 #include <cstdint>
 #include "hstu_mask.h"
