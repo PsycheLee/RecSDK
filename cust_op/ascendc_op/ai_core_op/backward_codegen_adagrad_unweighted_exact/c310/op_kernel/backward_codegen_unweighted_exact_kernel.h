@@ -299,7 +299,8 @@ public:
         // 修改：workspace现在包含两个部分：标记区域(uint32_t)和去重索引列表(uint64_t)
         workspaceGT.SetGlobalBuffer((__gm__ uint32_t*)workspace, totalHashSize);
         indicesUniqGT.SetGlobalBuffer((__gm__ uint64_t*)((__gm__ uint32_t*)workspace + totalHashSize), indicesDim0);
-        validListLenPtrLt = tbuf.Get<uint32_t>();
+        // 修改：将计数器存储在workspace的末尾，每个核一个计数器
+        validListLenPtrGt.SetGlobalBuffer((__gm__ uint32_t*)((__gm__ uint64_t*)workspace + totalHashSize + indicesDim0), GetBlockNum());
     }
 
     __aicore__ inline void InitOffset()
@@ -313,6 +314,8 @@ public:
             lenOfThisCore = offsetsSplitLen + 1;
             offsetOfThisCore = GetBlockIdx() * (offsetsSplitLen + 1);
         }
+        // 每个核的计数器在全局内存中的偏移
+        validListOffset = GetBlockIdx();
     }
 
     __aicore__ inline void InitPipe()
@@ -320,7 +323,7 @@ public:
         // Init pipe
         pipe.InitBuffer(queIn, 2, blockLen * sizeof(float));
         pipe.InitBuffer(queOut, 2, blockLen * sizeof(float));
-        pipe.InitBuffer(tbuf, sizeof(uint32_t));
+        // 不再需要tbuf来存储计数器
     }
 
     __aicore__ inline void Init(Args args)
@@ -550,8 +553,8 @@ public:
 
     __aicore__ inline void UniqIndices() 
     { 
-            // ThisCoreLen
-        validListLenPtrLt.SetValue(0, 0);
+        // 初始化当前核的计数器为0
+        validListLenPtrGt.SetValue(validListOffset, 0);
         if (lenOfThisCore < 1) {
             return ;
         }
@@ -577,7 +580,8 @@ public:
             (__gm__ int64_t*)hashSizeCumsum,
             (__gm__ uint32_t*)workspace,
             (__gm__ uint64_t*)indicesUniqGT.GetPhyAddr(),
-            (__ubuf__ uint32_t*)validListLenPtrLt.GetPhyAddr(),
+            // 传入当前核的计数器地址
+            &validListLenPtrGt.GetPhyAddr()[validListOffset],
             offsetOfThisCore,
             lenOfThisCore,
             enableHash,
@@ -585,7 +589,8 @@ public:
             batchSize,
             indicesDim0
         );
-        validListLen = static_cast<int64_t>(validListLenPtrLt.GetValue(0));
+        // 从GM内存获取当前核的计数结果
+        validListLen = static_cast<int64_t>(validListLenPtrGt.GetValue(validListOffset));
         printf("end core %d, tphread num %d lenOfPerThreadPerCore %d\n", GetBlockIdx(), numThreadOfPerCore, lenOfPerThreadPerCore);
     }
 
@@ -658,7 +663,8 @@ public:
     GlobalTensor<float> weightsDevOutGT;
     GlobalTensor<int64_t> hashSizeCumsumGT;
 
-    LocalTensor<uint32_t> validListLenPtrLt;
+    GlobalTensor<uint32_t> validListLenPtrGt;  // 改为GM内存的GlobalTensor
+    int64_t validListOffset;  // 每个核在全局计数器数组中的偏移
     // 有效索引数量
     int64_t validListLen;
 };

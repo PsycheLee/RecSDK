@@ -279,13 +279,19 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     int bitNum = 2;
     // 修改workspace计算逻辑以适配atomiccas优化方案
-    // workspace现在包含两部分：
+    // workspace现在包含三部分：
     // 1. 标记区域：用于存储每个hash位置的状态标记(uint32_t类型)
     // 2. 去重索引列表：用于存储去重后的索引(uint64_t类型)
+    // 3. 每个核的计数器：用于记录每个核处理后得到的唯一索引数量(uint32_t类型)
     int64_t totalHashSize = static_cast<int64_t>(std::pow(bitNum, total_hash_size_bits));  // 计算最大可能的哈希表大小：2^total_hash_size_bits
     size_t markerSize = totalHashSize * sizeof(uint32_t);  // 标记区域大小 = 最大哈希表大小 * 每个标记的字节数
     size_t indicesUniqSize = tiling.get_indicesDim0() * sizeof(uint64_t);  // 去重索引列表大小 = 输入indices数量 * 每个索引的字节数
-    currentWorkspace[0] = markerSize + indicesUniqSize + systemWorkspacesSize;
+    
+    // 计算每个核的计数器所需空间
+    size_t coreNum = ascendPlatform.GetCoreNumAiv();
+    size_t counterSize = coreNum * sizeof(uint32_t);  // 每个核一个计数器，每个计数器4字节(uint32_t)
+    
+    currentWorkspace[0] = markerSize + indicesUniqSize + counterSize + systemWorkspacesSize;
 
     // Tiling
     size_t coreNum = ascendPlatform.GetCoreNumAiv();
