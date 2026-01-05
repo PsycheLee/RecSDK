@@ -94,7 +94,7 @@ LAUNCH_BOUND(THREAD_NUM) inline void find_and_update_kernel_vf(
       target_pos = key_pos;
       uint32_t offset = 0;
       for (; offset < bucket_capacity; offset++) {
-        uint32_t current_pos = (key_pos + offset) % bucket_capacity;
+        uint32_t current_pos = (key_pos + offset) & (bucket_capacity - 1);
         auto current_key_ptr = bucket_keys_ptr + current_pos;
         auto current_key = *current_key_ptr;
         if (current_key == static_cast<K>(EMPTY_KEY)) {
