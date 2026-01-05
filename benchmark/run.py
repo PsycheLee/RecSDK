@@ -9,13 +9,13 @@ from pathlib import Path
 # ================== Log Configuration ==================
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
+    format="%(asctime)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger(__name__)
 
 # ================== Path Configuration ==================
 MODELS_DIR = Path("models")
-MODELS_CONFIGS_DIR= MODELS_DIR / "configs"
+MODELS_CONFIGS_DIR = MODELS_DIR / "configs"
 
 MODELS_DIR.mkdir(exist_ok=True)
 
@@ -101,20 +101,22 @@ def apply_patch(patch_path: Path, target_dir: Path) -> bool:
 
 
 def get_args():
-    parser = argparse.ArgumentParser(description="Script for cloning repositories and applying patches")
+    parser = argparse.ArgumentParser(
+        description="Script for cloning repositories and applying patches"
+    )
     parser.add_argument("config", type=str, help="Configuration file")
     parser.add_argument(
         "--cpu",
         action="store_true",
         default=None,
-        help="Force use CPU only (overrides config file setting)"
+        help="Force use CPU only (overrides config file setting)",
     )
     args = parser.parse_args()
     return args
 
 
 def install_depend(config: dict, target_dir: Path) -> bool:
-    try:        
+    try:
         if config.get("pre_cmd"):
             cmds = config.get("pre_cmd")
             for cmd in cmds:
@@ -135,12 +137,23 @@ def install_depend(config: dict, target_dir: Path) -> bool:
         if config.get("extra_cmd"):
             if "TorchEasyRec" in str(target_dir):
                 import glob
+
                 proto_files = glob.glob("models/TorchEasyRec/tzrec/protos/*.proto")
-                cmd = ["protoc", "--proto_path=models/TorchEasyRec/", "--python_out=models/TorchEasyRec/"] + proto_files
+                cmd = [
+                    "protoc",
+                    "--proto_path=models/TorchEasyRec/",
+                    "--python_out=models/TorchEasyRec/",
+                ] + proto_files
                 print("Running:", " ".join(cmd))
                 subprocess.run(cmd, check=True)
-                proto_files = glob.glob("models/TorchEasyRec/tzrec/protos/models/*.proto")
-                cmd = ["protoc", "--proto_path=models/TorchEasyRec/", "--python_out=models/TorchEasyRec/"] + proto_files
+                proto_files = glob.glob(
+                    "models/TorchEasyRec/tzrec/protos/models/*.proto"
+                )
+                cmd = [
+                    "protoc",
+                    "--proto_path=models/TorchEasyRec/",
+                    "--python_out=models/TorchEasyRec/",
+                ] + proto_files
                 print("Running:", " ".join(cmd))
                 subprocess.run(cmd, check=True)
             else:
@@ -172,10 +185,13 @@ def set_env(config: dict, cpu_only: bool):
     lib_fbgemm_npu_api_so_path = config.get("lib_fbgemm_npu_api_so_path")
     if lib_fbgemm_npu_api_so_path:
         logger.info(f"LIB_FBGEMM_NPU_API_SO_PATH: {lib_fbgemm_npu_api_so_path}")
-        os.environ["LIB_FBGEMM_NPU_API_SO_PATH"] = config.get("lib_fbgemm_npu_api_so_path")
+        os.environ["LIB_FBGEMM_NPU_API_SO_PATH"] = config.get(
+            "lib_fbgemm_npu_api_so_path"
+        )
 
     os.environ["COMPARE_ACCURACY_FLAG"] = str(config.get("compare_accuracy_flag"))
     os.environ["SAVE_TENSOR_FLAG"] = str(config.get("save_tensor_flag"))
+
 
 def run_model(config: dict, target_dir: Path, cpu_only: bool) -> bool:
     set_env(config, cpu_only)
@@ -191,15 +207,10 @@ def run_model(config: dict, target_dir: Path, cpu_only: bool) -> bool:
         return False
     return True
 
+
 def download_file(url: str, destination: str, target_dir: Path) -> bool:
     try:
-        cmd = [
-            'wget',
-            '--no-check-certificate',
-            '-O',
-            destination,
-            url
-        ]
+        cmd = ["wget", "--no-check-certificate", "-O", destination, url]
         print(" ".join(cmd))
         subprocess.run(cmd, cwd=str(target_dir), check=True)
     except subprocess.CalledProcessError as e:
@@ -210,18 +221,21 @@ def download_file(url: str, destination: str, target_dir: Path) -> bool:
         return False
     return True
 
-def extract_tar(tar_file: Path, extract_dir: Path) -> bool: 
+
+def extract_tar(tar_file: Path, extract_dir: Path) -> bool:
     import tarfile
+
     """解压tar.gz文件"""
     logger.info(f"解压文件: {tar_file} -> {extract_dir}")
     try:
-        with tarfile.open(tar_file, 'r:gz') as tar:
+        with tarfile.open(tar_file, "r:gz") as tar:
             tar.extractall(path=extract_dir)
         logger.info(f"解压完成: {extract_dir}")
         return True
     except Exception as e:
         logger.error(f"解压失败: {e}")
         return False
+
 
 def download_data_file(target_dir: Path) -> bool:
     data_config = read_config(Path.absolute(Path("data") / "TorchEasyRecData.json"))
@@ -231,7 +245,7 @@ def download_data_file(target_dir: Path) -> bool:
     data_path = Path(target_dir) / "data"
     data_path.mkdir(parents=True, exist_ok=True)
 
-    for key, url in data_config['data_files'].items():
+    for key, url in data_config["data_files"].items():
         tar_file = Path(target_dir) / f"{key}.tar.gz"
         if not tar_file.exists():
             logger.info(f"开始下载文件: {url} -> {tar_file}")
@@ -276,7 +290,7 @@ def build_initial_tree(target_dir: Path) -> bool:
 
 def load_config(config: dict, target_dir: Path) -> bool:
     config_path = target_dir / "model_configs"
-    os.makedirs(str(config_path),  exist_ok=True)
+    os.makedirs(str(config_path), exist_ok=True)
     config_file_name = config.get("name").lower() + "_taobao.config"
     config_path = config_path / config_file_name
     if config_path.exists():
@@ -294,6 +308,7 @@ def load_config(config: dict, target_dir: Path) -> bool:
         logger.error(f"Unknown error: {e}")
         return False
     return True
+
 
 def main():
     args = get_args()
