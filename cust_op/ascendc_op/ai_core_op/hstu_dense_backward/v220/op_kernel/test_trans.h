@@ -94,7 +94,8 @@ __aicore__ inline void TransTest(GM_ADDR baseAddr)
     LocalTensor<half> tempLt = {TPosition::VECIN, 0, blockHeightQ};
     InitWorkSpace<half>(tempLt, qGradTempGt, blockHeightQ, headNum, headDim, valueScale);
     AscendC::InitGlobalMemory(qGradGt, initSize, (half) 0.0f);
-    
+    PipeBarrier<PIPE_ALL>();
+
     transStrideHdDKernel.DoTransOfStrideHeadDim(qGradTempGt, qGradGt, blockHeightQ * headDim, headDim, blockHeightQ * headDim);
     float result00 = GetValueFromQueue<half>(tempLt, qGradGt, 0);
     float result0headDim = GetValueFromQueue<half>(tempLt, qGradGt, headDim);

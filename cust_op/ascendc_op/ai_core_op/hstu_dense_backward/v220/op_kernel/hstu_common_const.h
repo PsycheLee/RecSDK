@@ -17,8 +17,16 @@ See the License for the specific language governing permissions and
 #define MXREC_HSTU_COMMON_CONST_H
 
 #include <cstdint>
+#include "kernel_operator.h"
+using namespace AscendC;
+
 namespace HstuDenseBackward {
-enum class MaskType { MASK_TRIL = 0, MASK_TRIU = 1, MASK_NONE = 2, MASK_CUSTOM = 3 };
+enum class MaskType {
+    MASK_TRIL = 0,
+    MASK_TRIU = 1,
+    MASK_NONE = 2,
+    MASK_CUSTOM = 3
+};
 constexpr uint32_t MAX_BATCH_SIZE = 2048;
 constexpr int USE_QUEUE_NUM = 1;
 constexpr int DATA_ALIGN_BYTES = 32;
@@ -32,6 +40,41 @@ constexpr int UB_SIZE = 170 * 1024;
 constexpr int MID_USE_TIMES = 2;
 constexpr int USE_BUFFER_NUM = 2;
 constexpr int TWO = 2;
-}  // namespace HstuCommonConst
+
+__aicore__ inline void DoVWhenMte2Finish(TPipe* pipePtr)
+{
+    int32_t eventMTE2ToV = static_cast<int32_t>(pipePtr->FetchEventID(HardEvent::MTE2_V));
+    SetFlag<HardEvent::MTE2_V>(eventMTE2ToV);
+    WaitFlag<HardEvent::MTE2_V>(eventMTE2ToV);
+}
+
+__aicore__ inline void DoVWhenMte3Finish(TPipe* pipePtr)
+{
+    int32_t eventMTE3ToV = static_cast<int32_t>(pipePtr->FetchEventID(HardEvent::MTE3_V));
+    SetFlag<HardEvent::MTE3_V>(eventMTE3ToV);
+    WaitFlag<HardEvent::MTE3_V>(eventMTE3ToV);
+}
+
+__aicore__ inline void DoSWhenMte3Finish(TPipe* pipePtr)
+{
+    int32_t eventMTE3ToS = static_cast<int32_t>(pipePtr->FetchEventID(HardEvent::MTE3_S));
+    SetFlag<HardEvent::MTE3_S>(eventMTE3ToS);
+    WaitFlag<HardEvent::MTE3_S>(eventMTE3ToS);
+}
+
+__aicore__ inline void DoMte2WhenVFinish(TPipe* pipePtr)
+{
+    int32_t eventVToMTE2 = static_cast<int32_t>(pipePtr->FetchEventID(HardEvent::V_MTE2));
+    SetFlag<HardEvent::V_MTE2>(eventVToMTE2);
+    WaitFlag<HardEvent::V_MTE2>(eventVToMTE2);
+}
+
+__aicore__ inline void DoMte3WhenVFinish(TPipe* pipePtr)
+{
+    int32_t eventVToMTE3 = static_cast<int32_t>(pipePtr->FetchEventID(HardEvent::V_MTE3));
+    SetFlag<HardEvent::V_MTE3>(eventVToMTE3);
+    WaitFlag<HardEvent::V_MTE3>(eventVToMTE3);
+}
+}  // namespace HstuDenseBackward
 
 #endif  // MXREC_HSTU_COMMON_CONST_H
