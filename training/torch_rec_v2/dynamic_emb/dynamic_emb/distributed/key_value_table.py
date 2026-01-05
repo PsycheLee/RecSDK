@@ -267,16 +267,7 @@ class KeyValueTable(
             unique_embs[founds, :] = tmp_embs[:, :]
 
         missing = torch.logical_not(founds)
-        # We are verifying the logic of this section and will replace with select_masked
-        missing_keys_list = []
-        for i in range(len(missing)):
-            mask_value = missing[i]
-            if mask_value:
-                key = torch.select(unique_keys, dim=0, index=i)
-                missing_keys_list.append(key)
-        missing_keys = torch.tensor([], dtype=unique_keys.dtype, device=unique_keys.device)
-        if len(missing_keys_list) > 0:
-            missing_keys = torch.stack(missing_keys_list)
+        missing_keys = torch.masked_select(unique_keys, missing)
         num_missing_0 = torch.tensor([missing_keys.numel()], dtype=torch.long, device=device)
         missing_indices = torch.nonzero(missing, as_tuple=True)[0]
 
