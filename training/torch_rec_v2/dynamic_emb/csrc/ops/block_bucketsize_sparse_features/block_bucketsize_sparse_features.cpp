@@ -65,9 +65,9 @@ extern "C" __global__ __aicore__ void block_bucketsize_sparse_features(
         __gm__ float* weightsGm = hasWeight ? reinterpret_cast<__gm__ float*>(weights) : nullptr;
         __gm__ float* newWeightsGm = hasWeight ? reinterpret_cast<__gm__ float*>(newWeights) : nullptr;
 
-        Simt::VF_CALL<SimtComputeNewLengths<DTYPE_X>>(Simt::Dim3{WARP_SIZE, MAX_THREADS_PER_BLOCK / WARP_SIZE, 1},
-                                                      offsetsGm, indicesGm, blockSizesGm, distTypeGm, newLengthsGm,
-                                                      lenSize, batchSizeB, mySize);
+        Simt::VF_CALL<SimtComputeNewLengths<DTYPE_X>>(Simt::Dim3{MAX_THREADS_PER_BLOCK, 1, 1}, offsetsGm, indicesGm,
+                                                      blockSizesGm, distTypeGm, newLengthsGm, lenSize, batchSizeB,
+                                                      mySize);
         SyncAll();
 
         // 排他累加和

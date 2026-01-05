@@ -295,17 +295,13 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCompu
     __gm__ T* newLengths, int32_t lengthSize, int32_t B, int32_t mySize)
 {
     using uindex_t = typename std::make_unsigned<T>::type;
+    int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
+    int32_t threadNumPerCore = AscendC::Simt::GetThreadNum<0>();
+    int32_t coreId = AscendC::Simt::GetBlockIdx();
+    int32_t coreNum = AscendC::Simt::GetBlockNum();
 
-    int32_t threadIdxX = AscendC::Simt::GetThreadIdx<0>();
-    int32_t threadIdxY = AscendC::Simt::GetThreadIdx<1>();
-    int32_t blockDimY = AscendC::Simt::GetThreadNum<1>();
-    int32_t gridDimX = AscendC::Simt::GetBlockNum();
-    int32_t blockIdx = AscendC::Simt::GetBlockIdx();
-
-    const auto blockPoolThreadStart = blockIdx * blockDimY + threadIdxY;
-    const auto stride = gridDimX * blockDimY;
-
-    for (auto feature = blockPoolThreadStart; feature < lengthSize; feature += stride) {
+    for (int32_t feature = coreId * threadNumPerCore + threadIdx; feature < lengthSize;
+         feature += coreNum * threadNumPerCore) {
         const auto t = feature / B;
 
         bool useRoundRobin = distTypePerFeature ? (distTypePerFeature[t] != 0) : false;
@@ -314,7 +310,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCompu
         T rowstart = (feature == 0) ? 0 : offsets[feature - 1];
         T rowend = offsets[feature];
 
-        for (auto i = rowstart + threadIdxX; i < rowend; i += WARP_SIZE) {
+        for (auto i = rowstart; i < rowend; i++) {
             uindex_t idx = static_cast<uindex_t>(indices[i]);
             uindex_t p = 0;
 

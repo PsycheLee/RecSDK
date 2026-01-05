@@ -205,7 +205,8 @@ def dedup_input_indices_cpu(indices: torch.Tensor, offsets: torch.Tensor, \
                                 reverse_idx: torch.Tensor, d_unique_nums: torch.Tensor, d_unique_offsets: torch.Tensor, \
                                     unique_idx: list[torch.Tensor], new_offsets: torch.Tensor, new_lengths: torch.Tensor):
     # 计算segment_range
-    segment_range = get_table_range_cpu(offsets, d_table_offsets_in_feature)
+    real_table_offsets_in_feature = d_table_offsets_in_feature * local_batch_size
+    segment_range = get_table_range_cpu(offsets, real_table_offsets_in_feature)
     
     # 分段去重
     seg_unique_result = segmented_unique_op_cpu(indices, segment_range)
