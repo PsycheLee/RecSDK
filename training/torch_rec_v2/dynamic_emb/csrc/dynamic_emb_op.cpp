@@ -22,6 +22,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <torch/extension.h>
+#include <torch/torch.h>
 
 #include "hkv_hashtable.h"
 #include "torch_npu/csrc/core/npu/NPUStream.h"
@@ -303,55 +304,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> hash_unique(const at::Tensor& key
 
 std::tuple<at::Tensor, at::Tensor, at::Tensor> sort_unique_op(const at::Tensor& key)
 {
-    aclrtStream stream = c10_npu::getCurrentNPUStream().stream(true);
-    auto inputKey = key.contiguous();
-    int64_t key_numel = inputKey.numel();
-    auto uniquekey = at::empty_like(inputKey);
-    auto restoreIndex = at::empty_like(inputKey);
-    auto count = at::zeros_like(inputKey);
-
-    aclTensor* aclInputKey = CreateAclTensorFromAtTensor(inputKey, ACL_INT64);
-    aclTensor* aclValueOut = CreateAclTensorFromAtTensor(uniquekey, ACL_INT64);
-    aclTensor* aclInverseOut = CreateAclTensorFromAtTensor(restoreIndex, ACL_INT64);
-    aclTensor* aclCountsOut = CreateAclTensorFromAtTensor(count, ACL_INT64);
-
-    uint64_t workspaceSize = 0;
-    aclOpExecutor* executor = nullptr;
-    bool sorted = false;
-    bool returnInverse = true;
-    bool returnCounts = true;
-
-    aclnnStatus ret = aclnnUnique2GetWorkspaceSize(aclInputKey, sorted, returnInverse, returnCounts, aclValueOut,
-                                                   aclInverseOut, aclCountsOut, &workspaceSize, &executor);
-    TORCH_CHECK(ret == ACL_SUCCESS, "aclnnUnique2GetWorkspaceSize failed. ERROR: ", ret);
-
-    at::Tensor workspace;
-    void* workspaceAddr = nullptr;
-    if (workspaceSize > 0) {
-        workspaceSize = ((workspaceSize + CACHE_ALIGN - 1) / CACHE_ALIGN) * CACHE_ALIGN;
-        workspace = at::empty({static_cast<int64_t>(workspaceSize)}, inputKey.options().dtype(torch::kUInt8));
-        workspaceAddr = workspace.data_ptr<uint8_t>();
-    }
-
-    ret = aclnnUnique2(workspaceAddr, workspaceSize, executor, stream);
-    TORCH_CHECK(ret == ACL_SUCCESS, "aclnnUnique2 failed. ERROR: ", ret);
-
-    ret = aclrtSynchronizeStream(stream);
-    TORCH_CHECK(ret == ACL_SUCCESS, "aclrtSynchronizeStream failed for aclnnUnique2. ERROR: ", ret);
-
-    aclDestroyTensor(aclInputKey);
-    aclDestroyTensor(aclValueOut);
-    aclDestroyTensor(aclInverseOut);
-    aclDestroyTensor(aclCountsOut);
-
-    // 截断
-    auto valid_count = at::nonzero(count > 0).numel();
-    uniquekey = uniquekey.narrow(0, 0, valid_count);
-    count = count.narrow(0, 0, valid_count);
-
-    ret = aclrtSynchronizeStream(stream);
-    TORCH_CHECK(ret == ACL_SUCCESS, "aclrtSynchronizeStream failed. ERROR: ", ret);
-
+    auto [uniquekey, restoreIndex, count] = torch::_unique2(key, false, true, true);
     return std::make_tuple(uniquekey, restoreIndex, count);
 }
 
@@ -359,6 +312,8 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> unique_op_npu(const at::Tensor& k
 {
     const at::OptionalDeviceGuard guard(at::device_of(keys));
     TORCH_CHECK(keys.dtype() == torch::kInt64, "unique_op only supports int64 dtype for key");
+    TORCH_CHECK(keys.dim() == 1, "unique_op only supports 1-dimensional tensor for key, but got ", keys.dim(),
+                "-dimensional tensor");
 
     int keySize = keys.size(0);
     if (keySize >= CPU_KEY_THRESHOLD) {
@@ -566,7 +521,7 @@ void dedup_input_indices_npu(const at::Tensor indices, const at::Tensor offsets,
  * unique unique数组（dev）
  */
 at::Tensor reduce_grads_seg(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& unique, at::Tensor& inverse,
-    at::Tensor& uniqueSeg)
+                            at::Tensor& uniqueSeg)
 {
     int dim = grad.size(1);
     at::Tensor uniqueGrad = at::zeros({unique.size(0), dim}, grad.options());
@@ -595,7 +550,8 @@ at::Tensor reduce_grads_seg(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& un
         int remainBlk = blkNum % coreNum;
 
         ACLRT_LAUNCH_KERNEL(reduce_grad_seg_op)(coreNum, stream, segGrad.data_ptr(), segInverse.data_ptr(),
-            segGrad.size(0), segGrad.size(1), baseBlk, remainBlk, segUniqueGrad.data_ptr());
+                                                segGrad.size(0), segGrad.size(1), baseBlk, remainBlk,
+                                                segUniqueGrad.data_ptr());
         CheckAclRet(aclrtSynchronizeStream(stream) == ACL_SUCCESS, "reduce grads stream has synchronized");
 
         if (!uniqueGrad.is_contiguous()) {
@@ -608,7 +564,7 @@ at::Tensor reduce_grads_seg(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& un
 }
 
 at::Tensor reduce_grads_all(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& unique, at::Tensor& inverse,
-    at::Tensor& uniqueSeg)
+                            at::Tensor& uniqueSeg)
 {
     int dim = grad.size(1);
     at::Tensor uniqueGrad = at::zeros({unique.size(0), dim}, grad.options());
@@ -631,9 +587,9 @@ at::Tensor reduce_grads_all(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& un
     int baseBlk = blkNum / coreNum;
     int remainBlk = blkNum % coreNum;
 
-    ACLRT_LAUNCH_KERNEL(reduce_grad_all_op)(coreNum, stream, cGrad.data_ptr(), cInverse.data_ptr(),
-        cRawSeg.data_ptr(), cUniqueSeg.data_ptr(), rawSeg.size(0),
-        cGrad.size(0), cGrad.size(1), baseBlk, remainBlk, cUniqueGrad.data_ptr());
+    ACLRT_LAUNCH_KERNEL(reduce_grad_all_op)(coreNum, stream, cGrad.data_ptr(), cInverse.data_ptr(), cRawSeg.data_ptr(),
+                                            cUniqueSeg.data_ptr(), rawSeg.size(0), cGrad.size(0), cGrad.size(1),
+                                            baseBlk, remainBlk, cUniqueGrad.data_ptr());
     CheckAclRet(aclrtSynchronizeStream(stream) == ACL_SUCCESS, "reduce grads stream has synchronized");
 
     if (!uniqueGrad.is_contiguous()) {
