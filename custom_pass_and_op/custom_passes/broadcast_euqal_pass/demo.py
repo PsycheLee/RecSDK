@@ -10,32 +10,22 @@ logging.basicConfig(
     datefmt='%Y-%m-%d %H:%M:%S'
 )
 
-def run_100_matmul(x, y, perm):
-    npu_matmul_ret = []
-    for _ in range(50):
-        noise = tf.random.normal(shape=[1], mean=0.0, stddev=epsilon, dtype=x.dtype)
-        x_noisy = x + noise
-        matmul_res = tf.matmul(tf.tile(x_noisy, perm), y)
-        npu_matmul_ret.append(tf.expand_dims(matmul_res, 0))
-    return tf.reduce_mean(tf.concat(npu_matmul_ret, axis=0), axis=0)
-
 tf.compat.v1.disable_eager_execution()
 
-tf_dtype = tf.float32
-np_dtype = np.float32
+tf_dtype = tf.int64
+np_dtype = np.int64
 
-tile_input_shape = [1, 8, 256, 128]
-bmm_input_shape = [100, 8, 128, 64]
+input0_shape = [100, 1, 1, 20]
+input1_shape = [1, 1000, 20, 1]
 
-x = tf.compat.v1.placeholder(tf_dtype, shape=tile_input_shape)
-tile_perm = tf.constant([100, 1, 1, 1])
-y = tf.compat.v1.placeholder(tf_dtype, shape=bmm_input_shape)
+x = tf.compat.v1.placeholder(tf_dtype, shape=input0_shape)
+y = tf.compat.v1.placeholder(tf_dtype, shape=input1_shape)
 
-ret = tf.matmul(tf.tile(x, tile_perm), y)
+equal_ret = tf.equal(x, y)
+ret = tf.reduce_any(equal_ret, axis=-1, keepdims=False)
 
-inputs_x = np.random.rand(*tile_input_shape).astype(np_dtype)
-
-inputs_y = np.random.rand(*bmm_input_shape).astype(np_dtype)
+inputs_x = np.random.rand(*input0_shape).astype(np_dtype)
+inputs_y = np.random.rand(*input1_shape).astype(np_dtype)
 
 with tf.compat.v1.Session() as sess:
     result_cpu = sess.run(ret, feed_dict={x: inputs_x, y: inputs_y})
@@ -50,16 +40,12 @@ custom_op.name = "NpuOptimizer"
 custom_op.parameter_map["graph_max_parallel_model_num"].i = 1
 session_config.graph_options.rewrite_options.remapping = RewriterConfig.OFF
 
-epsilon = tf.constant(1e-10, dtype=x.dtype)
-
-npu_ret = run_100_matmul(x, y, tile_perm)
-
 with tf.compat.v1.Session(config=session_config) as sess:
     #warmup
-    sess.run(npu_ret, feed_dict={x: inputs_x, y: inputs_y})
+    sess.run(ret, feed_dict={x: inputs_x, y: inputs_y})
 
     start_time = time.time()
-    result_npu = sess.run(npu_ret, feed_dict={x: inputs_x, y: inputs_y})
+    result_npu = sess.run(ret, feed_dict={x: inputs_x, y: inputs_y})
     end_time = time.time()
 
 total_time_ms = (end_time - start_time) * 1000
