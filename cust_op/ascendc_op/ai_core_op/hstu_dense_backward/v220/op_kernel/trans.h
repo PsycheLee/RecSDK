@@ -25,11 +25,6 @@ using HstuDenseBackward::BlockMaskParams;
 
 namespace HstuDenseBackward {
 
-struct VectorScoreAttrs {
-    float siluScale;
-    float alpha;
-};
-
 template <typename fromType, typename toType>
 class TransStrideHdDKernel {
 public:
