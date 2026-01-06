@@ -23,6 +23,7 @@ See the License for the specific language governing permissions and
 #include "hstu_split_core_policy.h"
 #include "matmul_mgmt_j_f16_r0.h"
 #include "q_accum.h"
+#include "trans.h"
 
 using HstuDenseBackward::BlockMaskGenerator;
 using HstuDenseBackward::BlockMaskParams;
@@ -195,6 +196,7 @@ public:
 
 
         qAccumKernel_.Init(&pipe, &baseShape, mm_mgmt_.qGradAccumTemp_, mm_mgmt_.qGrad_, seqOffsetsGt_, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
+        transKernel_.Init(&pipe, headNum_, headDim_);
     }
 
     __aicore__ inline void PreInit(Args& args)
@@ -560,7 +562,7 @@ public:
             total = computeTaskInfo_[curTaskId].rowLine * headDim_;
         }
 
-        this->DoTransImpl(from, to, fromOffset, toOffset, total);
+        transKernel_.DoTransOfStrideHeadDim(from, to, fromOffset, toOffset, total);
     }
 
     __aicore__ inline void DoTransImpl(GlobalTensor<float> from, GlobalTensor<qType> to, int64_t fromOffset,
@@ -736,82 +738,6 @@ public:
         FirstJaggedStageEnding(taskId);
     }
 
-    // __aicore__ inline void DoCopyQGrad(GlobalTensor<seqOffsetType>& seqOffsets)
-    // {
-    //     int64_t batchIdx = GetBlockIdx();
-    //     int64_t taskNum = batchSize_ * headNum_;
-    //     int64_t coreTask = taskNum / aivNum_;
-    //     int64_t coreSplitId = taskNum % aivNum_;
-
-    //     int64_t taskNumOfThisCore = 0;
-    //     int64_t offsetOfThisCore = 0;
-    //     if (batchIdx >= coreSplitId) {
-    //         taskNumOfThisCore = coreTask;
-    //         offsetOfThisCore = coreSplitId * (coreTask + 1) + (batchIdx - coreSplitId) * coreTask;
-    //     } else {
-    //         taskNumOfThisCore = coreTask + 1;
-    //         offsetOfThisCore = batchIdx * (coreTask + 1);
-    //     }
-
-    //     for (int64_t taskId = 0; taskId < taskNumOfThisCore; taskId++) {
-    //         int64_t thisBatchIdx = (offsetOfThisCore + taskId) / headNum_;
-    //         int64_t headIdx = (offsetOfThisCore + taskId) % headNum_;
-
-    //         int64_t curSeqLen =
-    //             static_cast<int64_t>(seqOffsets.GetValue(thisBatchIdx + 1) - seqOffsets.GetValue(thisBatchIdx));
-    //         DoCopyBlockQGrad(thisBatchIdx, headIdx, curSeqLen, seqOffsets);
-    //     }
-    // }
-
-    // __aicore__ inline void DoCopyBlockQGrad(int64_t thisBatchIdx, int64_t headIdx, int64_t curSeqLen,
-    //                                         GlobalTensor<seqOffsetType>& seqOffsets)
-    // {
-    //     int64_t totalLen = curSeqLen * headDim_;
-    //     int64_t remain = totalLen;
-    //     int64_t copyLenEachLoopAlignHeadDim = vecOnceDataNum_ / headDim_ * headDim_;
-    //     int64_t thisLen = copyLenEachLoopAlignHeadDim;
-    //     while (remain > 0) {
-    //         if (thisLen > remain) {
-    //             thisLen = remain;
-    //         }
-
-    //         int64_t curOffset =
-    //             (headNum_ * seqOffsets.GetValue(thisBatchIdx) * headDim_) + (headIdx * totalLen) + (totalLen - remain);
-    //         LocalTensor<float> input = queueVecScoreQK_.AllocTensor<float>();
-    //         DataCopy<float>(input, mm_mgmt_.qGradAccumTemp_[curOffset], thisLen);
-    //         queueVecScoreQK_.EnQue(input);
-
-    //         LocalTensor<float> newInput = queueVecScoreQK_.DeQue<float>();
-    //         LocalTensor<qType> output = queueOutputScore_.AllocTensor<qType>();
-    //         if (std::is_same<qType, float>::value) {
-    //             DataCopy(output.template ReinterpretCast<float>(), newInput, thisLen);
-    //         } else {
-    //             Cast(output, newInput, RoundMode::CAST_RINT, thisLen);
-    //         }
-    //         queueOutputScore_.EnQue(output);
-    //         queueVecScoreQK_.FreeTensor(newInput);
-
-    //         LocalTensor<qType> newOutput = queueOutputScore_.DeQue<qType>();
-
-    //         uint16_t blockCount = thisLen / headDim_;
-    //         uint16_t blockLen = headDim_ * sizeof(qType) / DATA_ALIGN_BYTES;
-    //         uint16_t dstStride = (headNum_ - 1) * headDim_ * sizeof(qType) / DATA_ALIGN_BYTES;
-    //         DataCopyParams copyParams{blockCount, blockLen, 0, dstStride};
-
-    //         int64_t curOutOffset = seqOffsetsGt_.GetValue(thisBatchIdx) * headNum_ * headDim_ + headIdx * headDim_ +
-    //                                (totalLen - remain) * headNum_;
-    //         DataCopy<qType>(mm_mgmt_.qGrad_[curOutOffset], newOutput, copyParams);
-    //         queueOutputScore_.FreeTensor(newOutput);
-
-    //         remain = remain - thisLen;
-    //     }
-    // }
-
-    __aicore__ inline void CopyQGradToOutput()
-    {
-        SyncAll();
-        this->DoCopyQGrad(seqOffsetsGt_);
-    }
     // targetMask
     bool enableTargetMask_ = false;   // 初始化在Init中: enableTargetMask_ = backwardTilingData_->enableTargetMask;
     bool enableContextMask_ = false;  // 初始化在Init中: enableContextMask_ = backwardTilingData_->enableContextMask;
@@ -859,6 +785,8 @@ public:
     MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headDimPadding, HstuDenseBackwardTilingData> mm_mgmt_;  // Init中Init方法传入指针和shape
     // QAccum
     qBlockAccumKernel<float, qType, seqOffsetType> qAccumKernel_;
+    // Trans
+    TransStrideHdDKernel<float, qType> transKernel_;
 
 protected:
     uint32_t startColBlock_ = 0;                                  // PreInit中startColBlock_ = colBlock[0];
