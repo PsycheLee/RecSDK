@@ -119,6 +119,25 @@ struct TableRankParam {
     int64_t loadEmbeddingOffset = 0;
 };
 
+struct TableFileHandles {
+    int embFd = -1;
+    int keyFd = -1;
+    int m1Fd = -1;
+    int m2Fd = -1;
+    int admitFd = -1;
+    int evictKeyFd = -1;
+    int evictTSFd = -1;
+
+    std::string embDataFile;
+    std::string keyDataFile;
+    std::string momentum1DataFile;
+    std::string momentum2DataFile;
+
+    std::string admitDataFile;
+    std::string evictKeyDataFile;
+    std::string evictTSDataFile;
+};
+
 class EmbcacheManager {
 public:
     explicit EmbcacheManager(const std::vector<EmbConfig>& embConfigs, bool needAccumulateOffset = true);
@@ -233,32 +252,19 @@ private:
         std::string embDataFile;
         std::string momentum1DataFile;
         std::string momentum2DataFile;
+        std::string admitDataFile;
+        std::string evictKeyDataFile;
+        std::string evictTSDataFile;
 
         int keyFd = -1;
         int embFd = -1;
-        int m1Fd = -1;
-        int m2Fd = -1;
-
-        std::vector<int64_t>* saveKeys = nullptr;
-    };
-
-    struct TableFileHandles {
-        int embFd = -1;
-        int keyFd = -1;
         int m1Fd = -1;
         int m2Fd = -1;
         int admitFd = -1;
-        int timestampFd = -1;
+        int evictKeyFd = -1;
+        int evictTSFd = -1;
 
-        std::string embDataFile;
-        std::string keyDataFile;
-        std::string momentum1DataFile;
-        std::string momentum2DataFile;
-
-        std::string admitAttrFile;
-        std::string admitDataFile;
-        std::string timestampAttrFile;
-        std::string timestampDataFile;
+        std::vector<int64_t>* saveKeys = nullptr;
     };
 
     struct KeyWithOffset {

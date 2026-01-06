@@ -448,12 +448,11 @@ TableFileHandles EmbcacheManager::OpenTableFiles(const std::string& prefix, int3
     handles.momentum2DataFile = prefix + MOMENTUM2_STR_PATH + SLICE_DATA_PATH;
 
     // === Admit (FeatureCount) 路径 ===
-    handles.admitAttrFile = prefix + ADMIT_STR_PATH + SLICE_ATTR_PATH;
     handles.admitDataFile = prefix + ADMIT_STR_PATH + SLICE_DATA_PATH;
 
-    // === Timestamp 路径 ===
-    handles.timestampAttrFile = prefix + EVICT_STR_PATH + SLICE_ATTR_PATH;
-    handles.timestampDataFile = prefix + EVICT_STR_PATH + SLICE_DATA_PATH;
+    // === evict 路径 ===
+    handles.evictKeyDataFile = prefix + EVICT_STR_PATH + SLICE_EVICT_KEY_DATA_PATH
+    handles.evictTSDataFile = prefix + EVICT_STR_PATH + SLICE_EVICT_TS_DATA_PATH
 
     // === 创建目录 ===
     fileSystemPtr->CreateFileDir(handles.embDataFile);
@@ -465,9 +464,10 @@ TableFileHandles EmbcacheManager::OpenTableFiles(const std::string& prefix, int3
         fileSystemPtr->CreateFileDir(handles.admitDataFile);
     }
 
-    // 创建 timestamp 目录
+    // 创建 evict 目录
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsTimestampEnabled()) {
-        fileSystemPtr->CreateFileDir(handles.timestampDataFile);
+        fileSystemPtr->CreateFileDir(handles.evictKeyDataFile);
+        fileSystemPtr->CreateFileDir(handles.evictTSDataFile);
     }
 
     // === 打开文件描述符（O_APPEND 模式用于 merge 写入）===
@@ -504,12 +504,16 @@ TableFileHandles EmbcacheManager::OpenTableFiles(const std::string& prefix, int3
         }
     }
 
-    // === 打开 timestamp data 文件 ===
-    handles.timestampFd = -1; // 初始化
+    // === 打开 evict data 文件 ===
+    handles.evictFd = -1; // 初始化
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsTimestampEnabled()) {
-        handles.timestampFd = open(timestampDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
-        if (handles.timestampFd == -1) {
-            throw std::runtime_error("Failed to open timestamp data file: " + timestampDataFile);
+        handles.evictKeyFd = open(handles.evictKeyDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+        if (handles.evictKeyFd == -1) {
+            throw std::runtime_error("Failed to open evict key data file: " + handles.evictKeyDataFile);
+        }
+        handles.evictTSFd = open(handles.evictTSDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+        if (handles.evictTSFd == -1) {
+            throw std::runtime_error("Failed to open evict timestamp data file: " + handles.evictTSDataFile);
         }
     }
 
@@ -537,9 +541,13 @@ void EmbcacheManager::CloseTableFiles(TableFileHandles& handles) {
         close(handles.admitFd);
         handles.admitFd = -1;
     }
-    if (handles.timestampFd != -1) {
-        close(handles.timestampFd);
-        handles.timestampFd = -1;
+    if (handles.evictKeyFd != -1) {
+        close(handles.evictKeyFd);
+        handles.evictKeyFd = -1;
+    }
+    if (handles.evictTSFd != -1) {
+        close(handles.evictTSFd);
+        handles.evictTSFd = -1;
     }
 }
 
@@ -554,7 +562,7 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
 
         std::string pathPrefix = path + "/" + tableName + RANK_STR_PATH + std::to_string(rank);
 
-        auto handles = OpenTableFiles(pathPrefix);
+        auto handles = OpenTableFiles(pathPrefix, i);
 
         size_t count = 0;
         std::vector<int64_t> saveKeys;
@@ -576,11 +584,17 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         ctx.embDataFile = handles.embDataFile;
         ctx.momentum1DataFile = handles.momentum1DataFile;
         ctx.momentum2DataFile = handles.momentum2DataFile;
+        ctx.adimitDataFile = handles.admitDataFile;
+        ctx.evictKeyDataFile = handles.evictKeyDataFile;
+        ctx.evictTSDataFile = handles.evictTSDataFile;
 
         ctx.keyFd = handles.keyFd;
         ctx.embFd = handles.embFd;
         ctx.m1Fd = handles.m1Fd;
         ctx.m2Fd = handles.m2Fd;
+        ctx.admitFd = handles.admitFd;
+        ctx.evictKeyFd = handles.evictKeyFd;
+        ctx.evictTSFd = handles.evictTSFd;
 
         ctx.saveKeys = embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled() ? &saveKeys : nullptr;
 
@@ -602,7 +616,7 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         WriteAttributeFile(i, pathPrefix, count, fileSystemPtr);
 
         // save feature filter related data
-        SaveFeatureAdmitAndEvictInfo(fileSystemPtr, i, pathPrefix, saveKeys);
+        SaveFeatureAdmitAndEvictInfo(i, pathPrefix, saveKeys, ctx);
         CloseTableFiles(handles);
         LOG_INFO("In save, table:{}, save data shape: [{}, {}].", tableName, count, embDim);
         }
@@ -625,7 +639,7 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
 
         size_t totalAdmitCount = 0; // 用于累加所有 rank 的 admit key 数量
 
-        size_t totalTimestampCount = 0; // 用于累加所有 rank 的 timestamp key 数量
+        size_t totalEvictCount = 0; // 用于累加所有 rank 的 evict key 数量
 
         // 遍历每个 rank
         for (int rankId = 0; rankId < worldSize; rankId++) {
@@ -647,18 +661,18 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
                 if (readAdmitBytes != static_cast<ssize_t>(sizeof(int64_t) * 2)) {
                     throw std::runtime_error("Failed to read admit attribute file: " + srcAdmitAttrFile);
                 }
-                totalAdmitCount += static_cast<size_t>(admitAttr[1]); // admitAttr[1] 是 admit count
+                totalAdmitCount += static_cast<size_t>(admitAttr[1]);
             }
             
-            std::vector<int64_t> timestampAttr(2);
+            std::vector<int64_t> evictAttr(2);
             if (embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
-                std::string srcTimestampAttrFile = srcPathPrefix + TIMESTAMP_STR_PATH + SLICE_ATTR_PATH;
+                std::string srcEvictAttrFile = srcPathPrefix + EVICT_STR_PATH + SLICE_ATTR_PATH;
 
                 auto readTimestampBytes = fileSystemPtr->Read(srcTimestampAttrFile, reinterpret_cast<char*>(timestampAttr.data()), sizeof(int64_t) * 2);
                 if (readTimestampBytes != static_cast<ssize_t>(sizeof(int64_t) * 2)) {
                     throw std::runtime_error("Failed to read timestamp attribute file: " + srcTimestampAttrFile);
                 }
-                totalTimestampCount += static_cast<size_t>(timestampAttr[1]); // timestampAttr[1] 是 timestamp count
+                totalEvictCount += static_cast<size_t>(evictAttr[1]);
             }
 
             // 2. 打开源文件并合并
@@ -684,8 +698,10 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
                                 dstHandles.admitFd, dstHandles.admitDataFile);
                 }
                 if (embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
-                    MergeSingleFile(fileSystemPtr, srcHandles.timestampDataFile, srcHandles.timestampFd,
-                                dstHandles.timestampFd, dstHandles.timestampDataFile);
+                    MergeSingleFile(fileSystemPtr, srcHandles.evictKeyDataFile, srcHandles.evictKeyFd,
+                                dstHandles.evictKeyFd, dstHandles.evictKeyDataFile);
+                    MergeSingleFile(fileSystemPtr, srcHandles.evictTSDataFile, srcHandles.evictTSFd,
+                                dstHandles.evictTSFd, dstHandles.evictTSDataFile);
                 }
 
                 CloseTableFiles(srcHandles); 
@@ -707,13 +723,13 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
             WriteData(fileSystemPtr, admitAttributeFile, reinterpret_cast<const char*>(admitAttrVec.data()),
                       admitAttrVec.size() * sizeof(int64_t));
         }
-        // write attribute file for timestamp count
+        // write attribute file for evict count
         if (embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
-            std::string timestampAttributeFile = dstPathPrefix + TIMESTAMP_STR_PATH + SLICE_ATTR_PATH;
-            fileSystemPtr->CreateFileDir(timestampAttributeFile);
-            std::vector<int64_t> timestampAttrVec = {sizeof(int64_t), static_cast<long>(totalTimestampCount)};
-            WriteData(fileSystemPtr, timestampAttributeFile, reinterpret_cast<const char*>(timestampAttrVec.data()),
-                      timestampAttrVec.size() * sizeof(int64_t));
+            std::string evictAttributeFile = dstPathPrefix + EVICT_STR_PATH + SLICE_ATTR_PATH;
+            fileSystemPtr->CreateFileDir(evictAttributeFile);
+            std::vector<int64_t> evictAttrVec = {sizeof(int64_t), static_cast<long>(totalEvictCount)};
+            WriteData(fileSystemPtr, evictAttributeFile, reinterpret_cast<const char*>(evictAttrVec.data()),
+                      evictAttrVec.size() * sizeof(int64_t));
         }
 
         CloseTableFiles(dstHandles);
@@ -1341,22 +1357,22 @@ void EmbcacheManager::StatisticsKeyCount(const at::Tensor& batchKeys, const torc
     featureFilters_[tableIndex]->StatisticsKeyCount(featureDataPtr, countDataPtr, start, end, isCountDataEmpty);
 }
 
-void EmbcacheManager::SaveFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSystem>& fileSystemPtr,
-                                                   int32_t tableIndex, const std::string& filePrefix,
-                                                   const std::vector<int64_t>& saveKeys)
+void EmbcacheManager::SaveFeatureAdmitAndEvictInfo(int32_t tableIndex, const std::string& pathPrefix,
+                                                   const std::vector<int64_t>& saveKeys,
+                                                   const EmbeddingTableWriteContext& ctx)
 {
     TimeCost saveFeatureFilterDataTC;
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsAdmitEnabled()) {
-        SaveFeatureCount(fileSystemPtr, tableIndex, filePrefix, saveKeys);
+        SaveFeatureCount(tableIndex, pathPrefix, saveKeys, ctx);
     }
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsEvictEnabled()) {
-        SaveFeatureTimestamp(fileSystemPtr, tableIndex, filePrefix);
+        SaveFeatureTimestamp(tableIndex, pathPrefix, ctx);
     }
     LOG_INFO("saveFeatureFilterDataTC(ms):", saveFeatureFilterDataTC.ElapsedMS());
 }
 
-void EmbcacheManager::SaveFeatureTimestamp(const std::shared_ptr<FileSystem>& fileSystemPtr,
-                                           int32_t tableIndex, const std::string& filePrefix)
+void EmbcacheManager::SaveFeatureTimestamp(int32_t tableIndex, const std::string& filePrefix,
+                                           const EmbeddingTableWriteContext& ctx)
 {
     // 时间戳数据 key数量和当前卡的key不一样；需要单独保存key数据
     auto& featureTimestampMap = featureFilters_[tableIndex]->GetFeatureTimestampMap();
@@ -1369,13 +1385,9 @@ void EmbcacheManager::SaveFeatureTimestamp(const std::shared_ptr<FileSystem>& fi
               attrVec.size() * sizeof(int64_t));
 
     // write evict record key
-    std::string evictKeyFile = filePrefix + EVICT_STR_PATH + SLICE_EVICT_KEY_DATA_PATH;
-    fileSystemPtr->CreateFileDir(evictKeyFile);
     std::vector<int64_t> evictRecordKeys;
     evictRecordKeys.reserve(ONE_TIME_IO_WRITE);
     // write evict record timestamp
-    std::string evictTsFile = filePrefix + EVICT_STR_PATH + SLICE_EVICT_TS_DATA_PATH;
-    fileSystemPtr->CreateFileDir(evictTsFile);
     std::vector<int64_t> evictRecordTs;
     evictRecordTs.reserve(ONE_TIME_IO_WRITE);
 
@@ -1384,20 +1396,20 @@ void EmbcacheManager::SaveFeatureTimestamp(const std::shared_ptr<FileSystem>& fi
         evictRecordKeys.emplace_back(iter.first);
         evictRecordTs.emplace_back(static_cast<int64_t>(iter.second));
         if (loopCount > 0 && (loopCount % ONE_TIME_IO_WRITE == 0 || loopCount == (featureTimestampMap.size() - 1))) {
-            WriteData(fileSystemPtr, evictKeyFile, reinterpret_cast<const char*>(evictRecordKeys.data()),
-                      evictRecordKeys.size() * sizeof(int64_t));
+            WriteData(fileSystemPtr, ctx.evictKeyDataFile, reinterpret_cast<const char*>(evictRecordKeys.data()),
+                      evictRecordKeys.size() * sizeof(int64_t), ctx.evictKeyFd);
             evictRecordKeys.clear();
-            WriteData(fileSystemPtr, evictTsFile, reinterpret_cast<const char*>(evictRecordTs.data()),
-                      evictRecordTs.size() * sizeof(int64_t));
+            WriteData(fileSystemPtr, ctx.evictTsDataFile, reinterpret_cast<const char*>(evictRecordTs.data()),
+                      evictRecordTs.size() * sizeof(int64_t), ctx.evictTsFd);
             evictRecordTs.clear();
         }
         loopCount++;
     }
 }
 
-void EmbcacheManager::SaveFeatureCount(const std::shared_ptr<FileSystem>& fileSystemPtr,
-                                       int32_t tableIndex, const std::string& filePrefix,
-                                       const std::vector<int64_t>& saveKeys)
+void EmbcacheManager::SaveFeatureCount(int32_t tableIndex, const std::string& filePrefix,
+                                       const std::vector<int64_t>& saveKeys,
+                                       const EmbeddingTableWriteContext& ctx)
 {
     // write attribute
     std::string attributeFile = filePrefix + ADMIT_STR_PATH + SLICE_ATTR_PATH;
@@ -1407,8 +1419,6 @@ void EmbcacheManager::SaveFeatureCount(const std::shared_ptr<FileSystem>& fileSy
               attrVec.size() * sizeof(int64_t));
 
     // write key count data.
-    std::string dataFile = filePrefix + ADMIT_STR_PATH + SLICE_DATA_PATH;
-    fileSystemPtr->CreateFileDir(dataFile);
     const auto& featureCountMap = featureFilters_[tableIndex]->GetFeatureCountMap();
     std::vector<int64_t> keyCountVec;
     keyCountVec.reserve(ONE_TIME_IO_WRITE);
@@ -1424,8 +1434,8 @@ void EmbcacheManager::SaveFeatureCount(const std::shared_ptr<FileSystem>& fileSy
         LOG_TRACE("In save key count, tableIndex:{}, key:{}, count:{}.", tableIndex, key, keyCountVec[i]);
 
         if (i > 0 && (i % ONE_TIME_IO_WRITE == 0 || i == (saveKeys.size() - 1))) {
-            WriteData(fileSystemPtr, dataFile, reinterpret_cast<const char*>(keyCountVec.data()),
-                      keyCountVec.size() * sizeof(int64_t));
+            WriteData(fileSystemPtr, ctx.adimitDataFile, reinterpret_cast<const char*>(keyCountVec.data()),
+                      keyCountVec.size() * sizeof(int64_t), ctx.adimitDataFd);
             count += keyCountVec.size();
             keyCountVec.clear();
         }
