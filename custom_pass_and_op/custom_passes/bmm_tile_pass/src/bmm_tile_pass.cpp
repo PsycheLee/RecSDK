@@ -52,7 +52,7 @@ graphStatus DeleteTileOp(GraphPtr& graph, GNode& bmm_node, GNode& tile_node, int
     bmm_node.UpdateInputDesc(tile_node_index, tile_input_desc);
     if (graph->AddDataEdge(*tile_input.first, tile_input.second, bmm_node, tile_node_index) != GRAPH_SUCCESS) {
         std::cout << "add edge tile input to bmm failed" << std::endl;
-        return GRAPH_FAILED
+        return GRAPH_FAILED;
     };
     return GRAPH_SUCCESS;
 }
@@ -316,7 +316,7 @@ graphStatus ReplaceTileTranspose(GraphPtr& graph, GNode& node, CustomPassContext
         return GRAPH_SUCCESS;
     }
 
-    if (!CheckBmmTileShape(*node, tile_node, 1 - transpose_idx)) {
+    if (!CheckBmmTileShape(node, *tile_node, 1 - transpose_idx)) {
         return GRAPH_SUCCESS;
     }
 
@@ -333,7 +333,7 @@ graphStatus ReplaceTileTranspose(GraphPtr& graph, GNode& node, CustomPassContext
     };
     if (graph->AddDataEdge(*tile_input.first, tile_input.second, *reshape_node, 0) != GRAPH_SUCCESS) {
         std::cout << "add edge tile input to reshape failed" << std::endl;
-        return GRAPH_FAILED:
+        return GRAPH_FAILED;
     };
     if (UpdateReshapeAxis(reshape_node) != GRAPH_SUCCESS) {
         std::cout << "update reshape axis failed" << std::endl;

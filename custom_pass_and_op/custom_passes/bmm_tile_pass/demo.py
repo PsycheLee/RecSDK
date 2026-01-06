@@ -34,23 +34,35 @@ with tf.compat.v1.Session() as sess:
 import npu_device
 from npu_device.compat.v1.npu_init import RewriterConfig
 
+tf.config.optimizer.set_jit(False)
 session_config = tf.compat.v1.ConfigProto()
 custom_op = session_config.graph_options.rewrite_options.custom_optimizers.add()
 custom_op.name = "NpuOptimizer"
 custom_op.parameter_map["graph_max_parallel_model_num"].i = 1
 session_config.graph_options.rewrite_options.remapping = RewriterConfig.OFF
 
+epsilon = tf.constant(1e-10, dtype=x.dtype)
+def run_100_matmul(x, y, tile_perm):
+    npu_matmul_ret = []
+    for _ in range(50):
+        noise = tf.random.normal(shape=[1], mean=0.0, stddev=epsilon, dtype=x.dtype)
+        x_noisy = x + noise
+        matmul_res = tf.matmul(tf.tile(x_noisy, tile_perm), y)
+        npu_matmul_ret.append(tf.expand_dims(matmul_res, 0))
+    return tf.reduce_mean(tf.concat(npu_matmul_ret, axis=0), axis=0)
+
+npu_ret = run_100_matmul(x, y, tile_perm)
+
 with tf.compat.v1.Session(config=session_config) as sess:
-    # warmup
-    result_npu = sess.run(ret, feed_dict={x: inputs_x, y: inputs_y})
+    #warmup
+    sess.run(npu_ret, feed_dict={x: inputs_x, y: inputs_y})
 
     start_time = time.time()
-    for i in range(1000):
-        sess.run(ret, feed_dict={x: inputs_x, y: inputs_y})
+    result_npu = sess.run(npu_ret, feed_dict={x: inputs_x, y: inputs_y})
     end_time = time.time()
 
 total_time_ms = (end_time - start_time) * 1000
-logging.info(f"Total time of 1000 inference runs: {total_time_ms:.3f}")
+logging.info(f"Total time of 50 inference runs: {total_time_ms:.3f}ms")
 
 max_rel_precision_error = np.max(np.abs(result_npu - result_cpu) / result_cpu)
 logging.info(f"maximum relative precision error vs. the CPU is: {max_rel_precision_error:.6f}")
