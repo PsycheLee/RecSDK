@@ -16,19 +16,9 @@ See the License for the specific language governing permissions and
 #ifndef HSTU_Q_ACCUM_H
 #define HSTU_Q_ACCUM_H
 
-#include <cstdint>
-#include "hstu_mask.h"
 #include "hstu_common_const.h"
 
-using HstuDenseBackward::BlockMaskGenerator;
-using HstuDenseBackward::BlockMaskParams;
-
 namespace HstuDenseBackward {
-
-struct VectorScoreAttrs {
-    float siluScale;
-    float alpha;
-};
 
 template <typename fromType, typename toType, typename seqType>
 class qBlockAcuumKernel {

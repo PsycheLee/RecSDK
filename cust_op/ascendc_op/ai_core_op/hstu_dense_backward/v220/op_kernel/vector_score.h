@@ -118,7 +118,7 @@ public:
     __aicore__ inline void VecScoreWithValidRowNum(int64_t thisLen, int64_t validRowNum, int64_t totalColNum,
                                                    int64_t rowInBlock, int64_t qkOffset, BlockMaskGenerator& generator)
     {
-        const bool thisBlockNeedPocessMask = generator.NeedMask();
+        const bool thisBlockNeedProcessMask = generator.NeedMask();
         int64_t gvOffset = qkOffset;
         int64_t scoreTempOffset = qkOffset;
         LocalTensor<float> inputQK = queueVecScoreQK_.AllocTensor<float>();
@@ -129,12 +129,12 @@ public:
         DataCopy<qType>(inputGV.template ReinterpretCast<qType>(), gvTemp_[gvOffset], thisLen);
         queueVecScoreGV_.EnQue(inputGV);
         LocalTensor<float> inputMask = queueVecScoreMask_.AllocTensor<float>();
-        if (thisBlockNeedPocessMask) {
+        if (thisBlockNeedProcessMask) {
             generator.GenMask(inputMask, rowInBlock, thisLen / blockHeightQ, blockHeightQ);
         }
         queueVecScoreMask_.EnQue(inputMask);
 
-        CalcuScoreWithFloat32(thisLen, thisBlockNeedPocessMask);
+        CalcuScoreWithFloat32(thisLen, thisBlockNeedProcessMask);
 
         LocalTensor<qType> outputScore = queueOutputScore_.DeQue<qType>();
         LocalTensor<qType> outputBias = queueOutputBias_.DeQue<qType>();
@@ -145,7 +145,7 @@ public:
         queueOutputBias_.FreeTensor(outputBias);
     }
 
-    __aicore__ inline void CalcuScoreWithFloat32(int64_t thisLen, bool thisBlockNeedPocessMask)
+    __aicore__ inline void CalcuScoreWithFloat32(int64_t thisLen, bool thisBlockNeedProcessMask)
     {
         LocalTensor<float> inputQK = queueVecScoreQK_.template DeQue<float>();
         LocalTensor<float> inputGV = queueVecScoreGV_.template DeQue<float>();
@@ -166,7 +166,7 @@ public:
         // inputBias = sigmoid_fast(v);   sigmoid_v = sigmoid_fast(v);
         Sigmoid<float>(inputBias, midQK, thisLen);
         // inputBias = inputBias * inputMask; sigmoid_v = sigmoid_v * mask
-        if (thisBlockNeedPocessMask) {
+        if (thisBlockNeedProcessMask) {
             Mul<float>(inputBias, inputBias, inputMask, thisLen);
         }
         // silu_out =  inputBias * inputQK  silu_out = v * sigmoid_v
