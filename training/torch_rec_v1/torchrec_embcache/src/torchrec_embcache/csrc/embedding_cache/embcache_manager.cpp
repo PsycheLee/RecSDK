@@ -465,7 +465,7 @@ TableFileHandles EmbcacheManager::OpenTableFiles(const std::string& prefix, int3
     }
 
     // 创建 evict 目录
-    if (embConfigs_[tableIndex].admitAndEvictConfig.IsTimestampEnabled()) {
+    if (embConfigs_[tableIndex].admitAndEvictConfig.IsEvictEnabled()) {
         fileSystemPtr->CreateFileDir(handles.evictKeyDataFile);
         fileSystemPtr->CreateFileDir(handles.evictTSDataFile);
     }
@@ -505,8 +505,9 @@ TableFileHandles EmbcacheManager::OpenTableFiles(const std::string& prefix, int3
     }
 
     // === 打开 evict data 文件 ===
-    handles.evictFd = -1; // 初始化
-    if (embConfigs_[tableIndex].admitAndEvictConfig.IsTimestampEnabled()) {
+    handles.evictKeyFd = -1;
+    handles.evictTSFd = -1;
+    if (embConfigs_[tableIndex].admitAndEvictConfig.IsEvictEnabled()) {
         handles.evictKeyFd = open(handles.evictKeyDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
         if (handles.evictKeyFd == -1) {
             throw std::runtime_error("Failed to open evict key data file: " + handles.evictKeyDataFile);

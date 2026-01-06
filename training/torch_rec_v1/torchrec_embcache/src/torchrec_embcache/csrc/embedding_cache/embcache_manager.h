@@ -190,6 +190,32 @@ public:
         int64_t offset; // global file row index
     };
 
+    struct EmbeddingTableWriteContext {
+        std::shared_ptr<FileSystem> fileSystem;
+        std::string tableName;
+        int embDim = 0;
+        int optimNum = 0;
+        bool admitEnabled = false;
+
+        std::string keyDataFile;
+        std::string embDataFile;
+        std::string momentum1DataFile;
+        std::string momentum2DataFile;
+        std::string admitDataFile;
+        std::string evictKeyDataFile;
+        std::string evictTSDataFile;
+
+        int keyFd = -1;
+        int embFd = -1;
+        int m1Fd = -1;
+        int m2Fd = -1;
+        int admitFd = -1;
+        int evictKeyFd = -1;
+        int evictTSFd = -1;
+
+        std::vector<int64_t>* saveKeys = nullptr;
+    };
+
 private:
     SwapInfo ComputeSwapInfo(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
                              const std::vector<int32_t>& tableIndices);
@@ -222,8 +248,8 @@ private:
                            std::vector<int64_t>& dataVec, int dataCount);
     void CheckEmbeddingDim(const std::shared_ptr<FileSystem>& fileSystemPtr, const string& dataFilePath,
                            const TableRankParam& tableParams);
-    void ReadEmbeddings(const std::shared_ptr<FileSystem>& fileSystemPtr, std::vector<std::vector<float>>& embeddings,
-                        const string& filePath, size_t vectorSize, const TableRankParam& tableParams);
+    void ReadEmbeddings(const std::shared_ptr<FileSystem>& fileSystemPtr, std::vector<std::vector<float>>& embeddings, 
+                        const string& filePath, const std::vector<int64_t>& offsets, const TableRankParam& tableParams)
     static void RecordLoadDebugInfo(const vector<int64_t>& keys, const vector<std::vector<float>>& embeddings,
                                     const vector<std::vector<float>>& momentum1,
                                     const vector<std::vector<float>>& momentum2, const TableRankParam& tableParams);
@@ -239,39 +265,13 @@ private:
                               const EmbeddingTableWriteContext& ctx)
     void LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSystem>& fileSystemPtr,
                                       int32_t tableIndex, const std::string& filePrefix,
-                                      const std::vector<int64_t>& saveKeys,
+                                      const std::vector<keyWithOffset>& keysWithOffsets,
                                       bool incremental);
     void RecordBatchKeys(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
                          const std::vector<int32_t>& tableIndices);
     std::vector<int64_t> GetNewOffsetPerKey(const std::vector<int64_t>& offsetPerKey,
                                             const std::vector<int32_t> curTableIndices) const;
     static int32_t GetOneTimeLoadCount(int32_t embDim);
-
-    struct EmbeddingTableWriteContext {
-        std::shared_ptr<FileSystem> fileSystem;
-        std::string tableName;
-        int embDim = 0;
-        int optimNum = 0;
-        bool admitEnabled = false;
-
-        std::string keyDataFile;
-        std::string embDataFile;
-        std::string momentum1DataFile;
-        std::string momentum2DataFile;
-        std::string admitDataFile;
-        std::string evictKeyDataFile;
-        std::string evictTSDataFile;
-
-        int keyFd = -1;
-        int embFd = -1;
-        int m1Fd = -1;
-        int m2Fd = -1;
-        int admitFd = -1;
-        int evictKeyFd = -1;
-        int evictTSFd = -1;
-
-        std::vector<int64_t>* saveKeys = nullptr;
-    };
 
     void WriteEmbeddingEntry(int64_t key, const float* value, const EmbeddingTableWriteContext& ctx);
     TableFileHandles OpenTableFiles(const std::string& prefixPath, int32_t tableIndex);
