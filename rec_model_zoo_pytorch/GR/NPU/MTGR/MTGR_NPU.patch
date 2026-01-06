@@ -9,7 +9,7 @@ index 8a74a62..4edb582 100644
 -lib_fbgemm_npu_api_so_path = os.getenv('LIB_FBGEMM_NPU_API_SO_PATH')
 -torch.ops.load_library(lib_fbgemm_npu_api_so_path)
 +import sysconfig
-+torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu.so")
++torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
  
  from pt_jagged_dense_convert import jagged_to_padded_dense_wrapper
  from pt_jagged_dense_convert import dense_to_jagged_wrapper
@@ -87,7 +87,7 @@ index b292388..df46e34 100755
                  jagged_data.values = hstu_output
  
 diff --git a/examples/hstu/modules/hstu_block_inference.py b/examples/hstu/modules/hstu_block_inference.py
-index 1fccce8..518535b 100644
+index 1fccce8..2f4a64b 100644
 --- a/examples/hstu/modules/hstu_block_inference.py
 +++ b/examples/hstu/modules/hstu_block_inference.py
 @@ -45,6 +45,7 @@ class HSTUBlockInference(torch.nn.Module):
@@ -145,7 +145,7 @@ index 1fccce8..518535b 100644
              for hstu_layer in self._attention_layers:
                  hstu_layer.forward_input(
                      batch_size,
-@@ -214,7 +228,7 @@ class HSTUBlockInference(torch.nn.Module):
+@@ -214,41 +228,40 @@ class HSTUBlockInference(torch.nn.Module):
  
              torch_npu.npu.mem_get_info()[0]
  
@@ -154,7 +154,9 @@ index 1fccce8..518535b 100644
          """编译 forward_input 和 forward_output 方法"""
          # 针对 NPU 设备的优化配置 [2,5](@ref)
          backend = 'inductor'  # 或者使用 NPU 专用后端
-@@ -224,31 +238,31 @@ class HSTUBlockInference(torch.nn.Module):
+ 
+-
+         # 编译每个 attention layer 的方法
          for layer_idx in range(self.config.num_layers):
              layer = self._attention_layers[layer_idx]
  
@@ -192,7 +194,7 @@ index 1fccce8..518535b 100644
  
  
      def capture_graph(
-@@ -261,10 +275,6 @@ class HSTUBlockInference(torch.nn.Module):
+@@ -261,10 +274,6 @@ class HSTUBlockInference(torch.nn.Module):
      ):
          torch_npu.npu.mem_get_info()[0]
  
@@ -203,7 +205,7 @@ index 1fccce8..518535b 100644
          seqlen = num_tokens // batch_size
          static_jagged_metadata.seqlen_offsets[: batch_size + 1].copy_(
              torch.arange(
-@@ -291,15 +301,14 @@ class HSTUBlockInference(torch.nn.Module):
+@@ -291,15 +300,14 @@ class HSTUBlockInference(torch.nn.Module):
          )
  
          # Warmup
@@ -227,7 +229,7 @@ index 1fccce8..518535b 100644
          print(f'[DEBUG] start graph capture batchsize:{batch_size} num_tokens:{num_tokens}')
  
          # Create and capture the graph
-@@ -311,7 +320,7 @@ class HSTUBlockInference(torch.nn.Module):
+@@ -311,7 +319,7 @@ class HSTUBlockInference(torch.nn.Module):
          ]
          seq_len = static_jagged_metadata.seqlen_offsets.tolist()
          if os.getenv("USE_COMPILE", "0") == "1":
@@ -236,7 +238,7 @@ index 1fccce8..518535b 100644
              for layer_idx in range(0, num_layers):
                  static_uvqk = self._attention_layers[layer_idx].forward_input(
                      batch_size,
-@@ -326,7 +335,7 @@ class HSTUBlockInference(torch.nn.Module):
+@@ -326,7 +334,7 @@ class HSTUBlockInference(torch.nn.Module):
                      static_jagged_metadata,
                      seq_len,
                  )
@@ -413,10 +415,10 @@ index 20e386c..f93b525 100644
          qk_attn = qk_attn * process_jagged_mask(init_mask,batchsize, jaggedData.seqlen_offsets, total_max_seq_len, actual_len, self.user_candidate_len)
  
 diff --git a/examples/hstu/run_random_2k.sh b/examples/hstu/run_random_2k_05B.sh
-similarity index 88%
+similarity index 87%
 rename from examples/hstu/run_random_2k.sh
 rename to examples/hstu/run_random_2k_05B.sh
-index e71c2fe..7b15208 100644
+index e71c2fe..835e78d 100644
 --- a/examples/hstu/run_random_2k.sh
 +++ b/examples/hstu/run_random_2k_05B.sh
 @@ -4,7 +4,7 @@ rm -rf /tmp/torchinductor_*
@@ -471,7 +473,14 @@ index e71c2fe..7b15208 100644
  
  #batchsize 可选值 1 2 4
  export BATCH_SIZE=1
-@@ -69,6 +66,10 @@ export INDUCTOR_TINY_KERNEL=1
+@@ -63,12 +60,16 @@ export PERCISE_VALIDATE=0
+ export DYNAMIC_SHAPE_TEST=0
+ 
+ # Inductor性能
+-export INDUCTOR_ASCEND_AGGRESSIVE_AUTOTUNE=1
++export INDUCTOR_ASCEND_AGGRESSIVE_AUTOTUNE="1"
+ export TORCHINDUCTOR_PROFILE_WITH_DO_BENCH_USING_PROFILING=1
+ export INDUCTOR_TINY_KERNEL=1
  export TORCHNPU_PRECOMPILE_THREADS=20
  export USE_MOE_OP=1
  
@@ -484,17 +493,17 @@ index e71c2fe..7b15208 100644
  
 diff --git a/examples/hstu/run_random_2k_1B.sh b/examples/hstu/run_random_2k_1B.sh
 new file mode 100644
-index 0000000..2a876fb
+index 0000000..5def609
 --- /dev/null
 +++ b/examples/hstu/run_random_2k_1B.sh
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,113 @@
 +rm -rf /tmp/torchinductor_*
 +
 +#开启编译
 +export USE_COMPILE=0
 +
 +#开启ACLgraph
-+export USE_GRAPH=0
++export USE_GRAPH=1
 +
 +# 运行轮数(运行多少轮采集性能数据)
 +export RUN_NUM=10
@@ -561,6 +570,13 @@ index 0000000..2a876fb
 +export PRE_GRAPH_OPTIMIZER=1
 +export POST_GRAD_GRAPH_OPTIMIZER=1
 +
++export TORCHINDUCTOR_MAX_AUTOTUNE="1"
++export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_BACKENDS="CATLASS, ATen"
++export TORCHINDUCTOR_NPU_CATLASS_DIR="/home/tqy/1206/catlass"
++export INDUCTOR_NPU_CATLASS_BENCH_USE_PROFILING="1"
++export CATLASS_EPILOGUE_FUSION="1"
++export CATLASS_EVG_FUSION="1"
++
 +#执行
 +LOG_SUFFIX="$(date '+%Y%m%d_%H%M%S')_2k_compile${USE_COMPILE}_aclgraph${ENABLE_ACLGRAPH}_precise${GR_VLLM_PRECISE}_e2e${GR_VLLM_E2E}"
 +
@@ -596,10 +612,10 @@ index 0000000..2a876fb
 +fi
 diff --git a/examples/hstu/run_random_2k_2B.sh b/examples/hstu/run_random_2k_2B.sh
 new file mode 100644
-index 0000000..90f8d96
+index 0000000..8d16e9e
 --- /dev/null
 +++ b/examples/hstu/run_random_2k_2B.sh
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,113 @@
 +rm -rf /tmp/torchinductor_*
 +
 +#开启编译
@@ -672,6 +688,13 @@ index 0000000..90f8d96
 +#Graph pass
 +export PRE_GRAPH_OPTIMIZER=1
 +export POST_GRAD_GRAPH_OPTIMIZER=1
++
++export TORCHINDUCTOR_MAX_AUTOTUNE="1"
++export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_BACKENDS="CATLASS, ATen"
++export TORCHINDUCTOR_NPU_CATLASS_DIR="/home/tqy/1206/catlass"
++export INDUCTOR_NPU_CATLASS_BENCH_USE_PROFILING="1"
++export CATLASS_EPILOGUE_FUSION="1"
++export CATLASS_EVG_FUSION="1"
 +
 +#执行
 +LOG_SUFFIX="$(date '+%Y%m%d_%H%M%S')_2k_compile${USE_COMPILE}_aclgraph${ENABLE_ACLGRAPH}_precise${GR_VLLM_PRECISE}_e2e${GR_VLLM_E2E}"
