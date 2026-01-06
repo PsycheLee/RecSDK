@@ -21,9 +21,9 @@ See the License for the specific language governing permissions and
 namespace HstuDenseBackward {
 
 template <typename fromType, typename toType, typename seqType>
-class qBlockAcuumKernel {
+class qBlockAccumKernel {
 public:
-    __aicore__ inline qBlockAcuumKernel() {}
+    __aicore__ inline qBlockAccumKernel() {}
 
     __aicore__ inline void Init(TPipe* pipePtr, BaseShapeArgs* baseShapeArgs, GlobalTensor<fromType>& qGradAccumTempGt,
                                 GlobalTensor<toType>& qGradGt, GlobalTensor<seqType>& seqOffsetsGt, uint32_t aivNum)
