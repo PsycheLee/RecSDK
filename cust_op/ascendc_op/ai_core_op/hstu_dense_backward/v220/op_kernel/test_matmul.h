@@ -29,7 +29,6 @@ constexpr int64_t blockHeightK = 256;
 constexpr int64_t ubSize = 160 * 1024;
 constexpr float valueScale = 100.0f;
 constexpr float loss = 0.00001f;
-using MMT = MatmulJF16R0Const<half, blockHeightQ, blockHeightK, headNum, headDim>;
 using namespace AscendC;
 using namespace HstuDenseBackward;
 
@@ -100,7 +99,7 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
 {
     GM_ADDR tilingAddr = baseAddr;
     GM_ADDR gradAddr = baseAddr + sizeof(TestTilingData)*headNum*headDim;
-    GM_ADDR qAddr = baseAddr + seqLen * headNum * headDim * sizeof(half);
+    GM_ADDR qAddr = gradAddr + seqLen * headNum * headDim * sizeof(half);
     GM_ADDR kAddr = qAddr + seqLen * headNum * headDim * sizeof(half);
     GM_ADDR vAddr = kAddr + seqLen * headNum * headDim * sizeof(half);
     GM_ADDR qGradAddr = vAddr + seqLen * headNum * headDim * sizeof(half);
@@ -135,10 +134,11 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
     REGIST_MATMUL_OBJ(&tPipe, GetSysWorkSpacePtr(), mgmt.qkOrGvMatmul_, (TCubeTiling*)nullptr, mgmt.vGradMatmul_,
                       (TCubeTiling*)nullptr, mgmt.qGradMatmul_, (TCubeTiling*)nullptr, mgmt.kGradMatmul_,
                       (TCubeTiling*)nullptr);
-    mgmt.qkOrGvMatmul_.SetUserDefInfo(tilingAddr);
-    mgmt.vGradMatmul_.SetUserDefInfo(tilingAddr);
-    mgmt.qGradMatmul_.SetUserDefInfo(tilingAddr);
-    mgmt.kGradMatmul_.SetUserDefInfo(tilingAddr);
+    uint64_t tilingPtr = reinterpret_cast<uint64_t>(tilingAddr);
+    mgmt.qkOrGvMatmul_.SetUserDefInfo(tilingPtr);
+    mgmt.vGradMatmul_.SetUserDefInfo(tilingPtr);
+    mgmt.qGradMatmul_.SetUserDefInfo(tilingPtr);
+    mgmt.kGradMatmul_.SetUserDefInfo(tilingPtr);
 
     if (GetBlockIdx() != 0) {
         return;

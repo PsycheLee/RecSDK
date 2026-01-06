@@ -140,7 +140,11 @@ public:
         REGIST_MATMUL_OBJ(&pipe, GetSysWorkSpacePtr(), mm_mgmt_.qkOrGvMatmul_, (TCubeTiling*)nullptr,
                           mm_mgmt_.vGradMatmul_, (TCubeTiling*)nullptr, mm_mgmt_.qGradMatmul_, (TCubeTiling*)nullptr,
                           mm_mgmt_.kGradMatmul_, (TCubeTiling*)nullptr);
-
+        uint64_t tilingPtr = reinterpret_cast<uint64_t>(args.tiling);
+        mm_mgmt_.qkOrGvMatmul_.SetUserDefInfo(tilingPtr);
+        mm_mgmt_.vGradMatmul_.SetUserDefInfo(tilingPtr);
+        mm_mgmt_.qGradMatmul_.SetUserDefInfo(tilingPtr);
+        mm_mgmt_.kGradMatmul_.SetUserDefInfo(tilingPtr);
         backwardTilingData_ = args.tilingDataPtr;
 
         this->Init(args);
