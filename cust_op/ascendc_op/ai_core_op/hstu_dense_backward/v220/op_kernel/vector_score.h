@@ -55,9 +55,9 @@ public:
     }
 };
 
-template <typename qType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headDim>
+template <typename qType, uint32_t blockHeightQ, uint32_t blockHeightK>
 class HstuF16R0VectorScore
-    : public VectorScoreInterface<HstuF16R0VectorScore<qType, blockHeightQ, blockHeightK, headDim>> {
+    : public VectorScoreInterface<HstuF16R0VectorScore<qType, blockHeightQ, blockHeightK>> {
 public:
     __aicore__ inline HstuF16R0VectorScore() {}
 

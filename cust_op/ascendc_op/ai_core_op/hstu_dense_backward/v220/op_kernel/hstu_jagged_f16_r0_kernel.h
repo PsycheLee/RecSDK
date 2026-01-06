@@ -24,6 +24,7 @@ See the License for the specific language governing permissions and
 #include "matmul_mgmt_j_f16_r0.h"
 #include "q_accum.h"
 #include "trans.h"
+#include "vector_score.h"
 
 using HstuDenseBackward::BlockMaskGenerator;
 using HstuDenseBackward::BlockMaskParams;
@@ -183,20 +184,28 @@ public:
         // 20通过ub的大小计算得到
         vecOnceDataNum_ = blockHeightQ * 20;
 
-        pipe.InitBuffer(queueVecScoreQK_, 1, vecOnceDataNum_ * sizeof(float));
-        pipe.InitBuffer(queueVecScoreGV_, 1, vecOnceDataNum_ * sizeof(float));
-        pipe.InitBuffer(queueVecScoreMask_, 1, vecOnceDataNum_ * sizeof(float));
-        pipe.InitBuffer(queueVecScoreBias_, 1, vecOnceDataNum_ * sizeof(float));
-        pipe.InitBuffer(tbufMid_, vecOnceDataNum_ * sizeof(float));
-        pipe.InitBuffer(tbufMidQk_, vecOnceDataNum_ * sizeof(float));
-        pipe.InitBuffer(tbufMidGV_, vecOnceDataNum_ * sizeof(float));
+        // pipe.InitBuffer(queueVecScoreQK_, 1, vecOnceDataNum_ * sizeof(float));
+        // pipe.InitBuffer(queueVecScoreGV_, 1, vecOnceDataNum_ * sizeof(float));
+        // pipe.InitBuffer(queueVecScoreMask_, 1, vecOnceDataNum_ * sizeof(float));
+        // pipe.InitBuffer(queueVecScoreBias_, 1, vecOnceDataNum_ * sizeof(float));
+        // pipe.InitBuffer(tbufMid_, vecOnceDataNum_ * sizeof(float));
+        // pipe.InitBuffer(tbufMidQk_, vecOnceDataNum_ * sizeof(float));
+        // pipe.InitBuffer(tbufMidGV_, vecOnceDataNum_ * sizeof(float));
 
-        pipe.InitBuffer(queueOutputScore_, 1, vecOnceDataNum_ * sizeof(qType));
-        pipe.InitBuffer(queueOutputBias_, 1, vecOnceDataNum_ * sizeof(qType));
+        // pipe.InitBuffer(queueOutputScore_, 1, vecOnceDataNum_ * sizeof(qType));
+        // pipe.InitBuffer(queueOutputBias_, 1, vecOnceDataNum_ * sizeof(qType));
 
 
         qAccumKernel_.Init(&pipe, &baseShape, mm_mgmt_.qGradAccumTemp_, mm_mgmt_.qGrad_, seqOffsetsGt_, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
         transKernel_.Init(&pipe, headNum_, headDim_);
+
+        VectorScoreAttrs vectorScoreAttrs = {siluScale_, alpha_};
+
+        VectorScoreGtInfo vectorScoreGtInfo = {reinterpret_cast<GM_ADDR>(mm_mgmt_.qkTemp_.GetPhysicalAddr()), 
+            reinterpret_cast<GM_ADDR>(mm_mgmt_.gvTemp_.GetPhysicalAddr()), 
+            nullptr, 
+            nullptr};
+        vectorScoreKernel_.Init(&pipe, &vectorScoreAttrs, &vectorScoreGtInfo);
     }
 
     __aicore__ inline void PreInit(Args& args)
@@ -377,9 +386,16 @@ public:
 
         bool useMask = false;
         useMask = blockMaskParams_[curTaskId].NeedMask();
+        int64_t batchId = computeTaskInfo_[curTaskId].GetBatchId();
+        int64_t headId = computeTaskInfo_[curTaskId].GetHeadId();
+        int64_t rowId = computeTaskInfo_[curTaskId].rowId;
+        int64_t colId = computeTaskInfo_[curTaskId].GetColId();
+        vectorScoreKernel_.VecScoreJagged(curTaskId * blockHeightQ * blockHeightK, batchId, headId, rowId, colId,
+                                          computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(),
+                                          blockMaskParams_[curTaskId]);
 
-        this->VecScoreImpl(taskId, attnBiasOffset, attnBiasDiagonalOffset, maskOffset,
-                           computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(), useMask);
+        // this->VecScoreImpl(taskId, attnBiasOffset, attnBiasDiagonalOffset, maskOffset,
+        //                    computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(), useMask);
     }
 
     __aicore__ inline void CopyInPadding(LocalTensor<qType> dstTensor, GlobalTensor<qType> srcTensor, int64_t rowNum,
@@ -787,6 +803,8 @@ public:
     qBlockAccumKernel<float, qType, seqOffsetType> qAccumKernel_;
     // Trans
     TransStrideHdDKernel<float, qType> transKernel_;
+    // VectorScore
+    HstuF16R0VectorScore<qType, blockHeightQ, blockHeightK> vectorScoreKernel_;
 
 protected:
     uint32_t startColBlock_ = 0;                                  // PreInit中startColBlock_ = colBlock[0];
