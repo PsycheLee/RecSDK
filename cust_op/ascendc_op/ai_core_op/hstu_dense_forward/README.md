@@ -22,8 +22,8 @@
       |-- op_kernel  # hstu_dense_forward算子Kernel侧实现
       |-- pic        # 算子实现原理图
       |-- hstu_dense_forward.json    # 算子原型配置
-      |-- README.md  # hstu_dense_forward算子说明文档
       |-- run.sh     # hstu_dense_forward算子A2安装脚本
+   |-- README.md  # hstu_dense_forward算子说明文档
 ```
 
 # 功能
@@ -49,15 +49,15 @@ $$
 输入参数q, k, v数据格式为normal或者jagged。
 * normal格式：shape为[B, S, N, D]的4维数据格式，排布如下图所示：
 
-![alt text](pic/hstu_normal.png)
+![alt text](v220/pic/hstu_normal.png)
 
 * jagged格式：shape为[s_b, N, D]的3维数据格式，排布如下图所示：
 
-![alt text](pic/hstu_jagged.png)
+![alt text](v220/pic/hstu_jagged.png)
 
 3. 计算原理
 
-![alt text](pic/hstu_image.png)
+![alt text](v220/pic/hstu_image.png)
 
 4. 计算逻辑
 
@@ -183,9 +183,9 @@ def hstu_dense_forward(q_np, k_np, v_np, rel_attn_bias_np, invalid_attn_mask_np)
 
 # 算子编译部署
 
-算子编译请参考[RecSDK\cust_op\README.md](../../../../README.md)中"单算子使用说明"-"1.算子编译"章节。
+算子编译请参考[RecSDK\cust_op\README.md](../../../README.md)中"单算子使用说明"-"1.算子编译"章节。
 
-注：详细算子调用示例参考Pytorch框架下[README.md](../../../../framework/torch_plugin/torch_library/hstu/README.md)
+注：详细算子调用示例参考Pytorch框架下[README.md](../../../framework/torch_plugin/torch_library/hstu/README.md)
 
 # GQA (Grouped Query Attention) 支持说明
 
