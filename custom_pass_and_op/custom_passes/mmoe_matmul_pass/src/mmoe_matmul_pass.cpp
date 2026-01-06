@@ -779,9 +779,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
 
 graphStatus MmoeMatmulPass(GraphPtr& graph, CustomPassContext& context)
 {
-    std::cout << "msy_debug-----------------------MmoeMatmulPass "
-                 "begin-----------------------------"
-              << std::endl;
+    std::cout << "----------MmoeMatmulPass begin----------" << std::endl;
     std::vector<GNode> mm_nodes;
     FindNodesCanFusion(graph, mm_nodes);
 
