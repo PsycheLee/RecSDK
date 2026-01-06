@@ -247,9 +247,7 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
 
 graphStatus BatchMatmulToMulReducePass(GraphPtr& graph, CustomPassContext& context)
 {
-    std::cout << "-----------------------BatchMatmulToMulReducePass "
-                 "begin-------------------------------------------------------"
-              << std::endl;
+    std::cout << "----------BatchMatmulToMulReducePass begin----------" << std::endl;
     std::vector<GNode> node_list;
     FindNodesCanFusion(graph, node_list);
 
