@@ -437,12 +437,12 @@ graphStatus ReplaceMatmul(GraphPtr& graph, CustomPassContext& custom_context,
 
 graphStatus FusePackBatchMatmulSplitPass(GraphPtr& graph, CustomPassContext& custom_context)
 {
-    std::cout << "start on fuse pack batch matmul split pass" << std::endl;
+    std::cout << "----------FusePackBatchMatmulSplitPass begin----------" << std::endl;
     std::map<std::string, std::map<int32_t, std::vector<GNode>>> matmul_node_map;
     FindSameLevelMatmulNode(graph, custom_context, matmul_node_map);
     int32_t affect_count = 0;
     auto ret = ReplaceMatmul(graph, custom_context, matmul_node_map, affect_count);
-    std::cout << "fuse pack batch matmul split pass affect count is: " << affect_count << std::endl;
+    std::cout << "FusePackBatchMatmulSplitPass end, affect count is: " << affect_count << std::endl;
     return ret;
 }
 
