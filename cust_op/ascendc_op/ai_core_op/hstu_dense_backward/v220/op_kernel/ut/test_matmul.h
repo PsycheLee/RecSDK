@@ -116,7 +116,7 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
 
     const AddrArgs addrArgs = {gradAddr, qAddr, kAddr, vAddr, qGradAddr, kGradAddr, vGradAddr, workspaceAddr};
     const BaseShapeArgs baseShape = {1, headNum, headDim, seqLen};
-    MmMgmtFp16R0Jagged<half, blockHeightQ, blockHeightK, headNum, headDim, TestTilingData> mgmt;
+    MmMgmtFp16R0Jagged<half, blockHeightQ, blockHeightK, headDim, TestTilingData> mgmt;
     mgmt.Init(&addrArgs, &baseShape);
 
     InitWorkSpace(queueTemp, mgmt.q_, seqLen, headNum, headDim, valueScale);

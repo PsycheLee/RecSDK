@@ -22,14 +22,16 @@ See the License for the specific language governing permissions and
 #include "hstu_mask.h"
 #include "hstu_split_core_policy.h"
 #include "matmul_mgmt_j_f16_r0.h"
+#include "qAccum.h"
+#include "q_accum.h"
 
 using HstuDenseBackward::BlockMaskGenerator;
 using HstuDenseBackward::BlockMaskParams;
 
 namespace HstuDenseBackward {
 
-template <typename oType>
-__aicore__ inline int64_t GetBatchSizeFromJaggedOffsetThis(GlobalTensor<oType>& seqOffsetData, int32_t seqOffsetLens)
+template <typename seqOffsetType>
+__aicore__ inline int64_t GetBatchSizeFromJaggedOffsetThis(GlobalTensor<seqOffsetType>& seqOffsetData, int32_t seqOffsetLens)
 {
     if (seqOffsetLens <= 0) {
         return 0;
@@ -129,7 +131,7 @@ struct JaggedFp8R0TaskInfo {
     }
 };
 
-template <typename qType, typename oType, uint32_t blockHeightQ, uint32_t blockHeightK, 
+template <typename qType, typename seqOffsetType, uint32_t blockHeightQ, uint32_t blockHeightK, 
           uint32_t headDimPadding>
 class HstuJaggedF16R0Kernel {
 public:
@@ -151,7 +153,7 @@ public:
         this->PreInit(args);
 
         this->ComputeJaggedFirst();
-        this->CopyQGradToOutput();
+        qAccumKernel_.DoCopyQGrad();
     }
 
     __aicore__ inline void Init(Args& args)
@@ -189,12 +191,15 @@ public:
 
         pipe.InitBuffer(queueOutputScore_, 1, vecOnceDataNum_ * sizeof(qType));
         pipe.InitBuffer(queueOutputBias_, 1, vecOnceDataNum_ * sizeof(qType));
+
+
+        qAccumKernel_.Init(&pipe, &baseShape, mm_mgmt_.qGradAccumTempGt_, mm_mgmt_.qGradGt_, seqOffsetsGt_, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
     }
 
     __aicore__ inline void PreInit(Args& args)
     {
         const int blockId = GetBlockIdx();
-        seqOffsetsGt_.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(args.seqOffset), this->batchSize_ + 1);
+        seqOffsetsGt_.SetGlobalBuffer(reinterpret_cast<__gm__ seqOffsetType*>(args.seqOffset), this->batchSize_ + 1);
         this->batchSize_ = GetBatchSizeFromJaggedOffsetThis(seqOffsetsGt_, this->batchSize_ + 1);
 
         int64_t bxn = this->batchSize_ * headNum_;
@@ -731,76 +736,76 @@ public:
         FirstJaggedStageEnding(taskId);
     }
 
-    __aicore__ inline void DoCopyQGrad(GlobalTensor<oType>& seqOffsets)
-    {
-        int64_t batchIdx = GetBlockIdx();
-        int64_t taskNum = batchSize_ * headNum_;
-        int64_t coreTask = taskNum / aivNum_;
-        int64_t coreSplitId = taskNum % aivNum_;
+    // __aicore__ inline void DoCopyQGrad(GlobalTensor<seqOffsetType>& seqOffsets)
+    // {
+    //     int64_t batchIdx = GetBlockIdx();
+    //     int64_t taskNum = batchSize_ * headNum_;
+    //     int64_t coreTask = taskNum / aivNum_;
+    //     int64_t coreSplitId = taskNum % aivNum_;
 
-        int64_t taskNumOfThisCore = 0;
-        int64_t offsetOfThisCore = 0;
-        if (batchIdx >= coreSplitId) {
-            taskNumOfThisCore = coreTask;
-            offsetOfThisCore = coreSplitId * (coreTask + 1) + (batchIdx - coreSplitId) * coreTask;
-        } else {
-            taskNumOfThisCore = coreTask + 1;
-            offsetOfThisCore = batchIdx * (coreTask + 1);
-        }
+    //     int64_t taskNumOfThisCore = 0;
+    //     int64_t offsetOfThisCore = 0;
+    //     if (batchIdx >= coreSplitId) {
+    //         taskNumOfThisCore = coreTask;
+    //         offsetOfThisCore = coreSplitId * (coreTask + 1) + (batchIdx - coreSplitId) * coreTask;
+    //     } else {
+    //         taskNumOfThisCore = coreTask + 1;
+    //         offsetOfThisCore = batchIdx * (coreTask + 1);
+    //     }
 
-        for (int64_t taskId = 0; taskId < taskNumOfThisCore; taskId++) {
-            int64_t thisBatchIdx = (offsetOfThisCore + taskId) / headNum_;
-            int64_t headIdx = (offsetOfThisCore + taskId) % headNum_;
+    //     for (int64_t taskId = 0; taskId < taskNumOfThisCore; taskId++) {
+    //         int64_t thisBatchIdx = (offsetOfThisCore + taskId) / headNum_;
+    //         int64_t headIdx = (offsetOfThisCore + taskId) % headNum_;
 
-            int64_t curSeqLen =
-                static_cast<int64_t>(seqOffsets.GetValue(thisBatchIdx + 1) - seqOffsets.GetValue(thisBatchIdx));
-            DoCopyBlockQGrad(thisBatchIdx, headIdx, curSeqLen, seqOffsets);
-        }
-    }
+    //         int64_t curSeqLen =
+    //             static_cast<int64_t>(seqOffsets.GetValue(thisBatchIdx + 1) - seqOffsets.GetValue(thisBatchIdx));
+    //         DoCopyBlockQGrad(thisBatchIdx, headIdx, curSeqLen, seqOffsets);
+    //     }
+    // }
 
-    __aicore__ inline void DoCopyBlockQGrad(int64_t thisBatchIdx, int64_t headIdx, int64_t curSeqLen,
-                                            GlobalTensor<oType>& seqOffsets)
-    {
-        int64_t totalLen = curSeqLen * headDim_;
-        int64_t remain = totalLen;
-        int64_t copyLenEachLoopAlignHeadDim = vecOnceDataNum_ / headDim_ * headDim_;
-        int64_t thisLen = copyLenEachLoopAlignHeadDim;
-        while (remain > 0) {
-            if (thisLen > remain) {
-                thisLen = remain;
-            }
+    // __aicore__ inline void DoCopyBlockQGrad(int64_t thisBatchIdx, int64_t headIdx, int64_t curSeqLen,
+    //                                         GlobalTensor<seqOffsetType>& seqOffsets)
+    // {
+    //     int64_t totalLen = curSeqLen * headDim_;
+    //     int64_t remain = totalLen;
+    //     int64_t copyLenEachLoopAlignHeadDim = vecOnceDataNum_ / headDim_ * headDim_;
+    //     int64_t thisLen = copyLenEachLoopAlignHeadDim;
+    //     while (remain > 0) {
+    //         if (thisLen > remain) {
+    //             thisLen = remain;
+    //         }
 
-            int64_t curOffset =
-                (headNum_ * seqOffsets.GetValue(thisBatchIdx) * headDim_) + (headIdx * totalLen) + (totalLen - remain);
-            LocalTensor<float> input = queueVecScoreQK_.AllocTensor<float>();
-            DataCopy<float>(input, mm_mgmt_.qGradAccumTemp_[curOffset], thisLen);
-            queueVecScoreQK_.EnQue(input);
+    //         int64_t curOffset =
+    //             (headNum_ * seqOffsets.GetValue(thisBatchIdx) * headDim_) + (headIdx * totalLen) + (totalLen - remain);
+    //         LocalTensor<float> input = queueVecScoreQK_.AllocTensor<float>();
+    //         DataCopy<float>(input, mm_mgmt_.qGradAccumTemp_[curOffset], thisLen);
+    //         queueVecScoreQK_.EnQue(input);
 
-            LocalTensor<float> newInput = queueVecScoreQK_.DeQue<float>();
-            LocalTensor<qType> output = queueOutputScore_.AllocTensor<qType>();
-            if (std::is_same<qType, float>::value) {
-                DataCopy(output.template ReinterpretCast<float>(), newInput, thisLen);
-            } else {
-                Cast(output, newInput, RoundMode::CAST_RINT, thisLen);
-            }
-            queueOutputScore_.EnQue(output);
-            queueVecScoreQK_.FreeTensor(newInput);
+    //         LocalTensor<float> newInput = queueVecScoreQK_.DeQue<float>();
+    //         LocalTensor<qType> output = queueOutputScore_.AllocTensor<qType>();
+    //         if (std::is_same<qType, float>::value) {
+    //             DataCopy(output.template ReinterpretCast<float>(), newInput, thisLen);
+    //         } else {
+    //             Cast(output, newInput, RoundMode::CAST_RINT, thisLen);
+    //         }
+    //         queueOutputScore_.EnQue(output);
+    //         queueVecScoreQK_.FreeTensor(newInput);
 
-            LocalTensor<qType> newOutput = queueOutputScore_.DeQue<qType>();
+    //         LocalTensor<qType> newOutput = queueOutputScore_.DeQue<qType>();
 
-            uint16_t blockCount = thisLen / headDim_;
-            uint16_t blockLen = headDim_ * sizeof(qType) / DATA_ALIGN_BYTES;
-            uint16_t dstStride = (headNum_ - 1) * headDim_ * sizeof(qType) / DATA_ALIGN_BYTES;
-            DataCopyParams copyParams{blockCount, blockLen, 0, dstStride};
+    //         uint16_t blockCount = thisLen / headDim_;
+    //         uint16_t blockLen = headDim_ * sizeof(qType) / DATA_ALIGN_BYTES;
+    //         uint16_t dstStride = (headNum_ - 1) * headDim_ * sizeof(qType) / DATA_ALIGN_BYTES;
+    //         DataCopyParams copyParams{blockCount, blockLen, 0, dstStride};
 
-            int64_t curOutOffset = seqOffsetsGt_.GetValue(thisBatchIdx) * headNum_ * headDim_ + headIdx * headDim_ +
-                                   (totalLen - remain) * headNum_;
-            DataCopy<qType>(mm_mgmt_.qGrad_[curOutOffset], newOutput, copyParams);
-            queueOutputScore_.FreeTensor(newOutput);
+    //         int64_t curOutOffset = seqOffsetsGt_.GetValue(thisBatchIdx) * headNum_ * headDim_ + headIdx * headDim_ +
+    //                                (totalLen - remain) * headNum_;
+    //         DataCopy<qType>(mm_mgmt_.qGrad_[curOutOffset], newOutput, copyParams);
+    //         queueOutputScore_.FreeTensor(newOutput);
 
-            remain = remain - thisLen;
-        }
-    }
+    //         remain = remain - thisLen;
+    //     }
+    // }
 
     __aicore__ inline void CopyQGradToOutput()
     {
@@ -852,6 +857,8 @@ public:
 
     // Matmul
     MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headDimPadding, HstuDenseBackwardTilingData> mm_mgmt_;  // Init中Init方法传入指针和shape
+    // QAccum
+    qBlockAccumKernel<float, qType, seqOffsetType> qAccumKernel_;
 
 protected:
     uint32_t startColBlock_ = 0;                                  // PreInit中startColBlock_ = colBlock[0];
@@ -861,7 +868,7 @@ protected:
     JaggedFp8R0TaskInfo computeTaskInfo_[COMPUTE_PIPE_NUM] = {};  // 局部循环/函数内赋值, 默认初始化
     const HstuDenseBackwardTilingData* __restrict backwardTilingData_{
         nullptr};                       // Compute()赋值: backwardTilingData_ = args.tilingDataPtr
-    GlobalTensor<oType> seqOffsetsGt_;  // PreInit中SetGlobalBuffer
+    GlobalTensor<seqOffsetType> seqOffsetsGt_;  // PreInit中SetGlobalBuffer
 };
 }  // namespace HstuDenseBackward
 #endif

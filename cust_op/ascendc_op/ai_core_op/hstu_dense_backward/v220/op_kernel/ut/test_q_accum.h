@@ -17,7 +17,7 @@ See the License for the specific language governing permissions and
 #define TRANS_TEST_H
 
 #include <cstdint>
-#include "qAccum.h"
+#include "q_accum.h"
 #include "kernel_operator.h"
 
 constexpr int seqLen = 64;
