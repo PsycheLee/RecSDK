@@ -10,12 +10,13 @@ logging.basicConfig(
     datefmt='%Y-%m-%d %H:%M:%S'
 )
 
-def run_100_matmul(x, y, perm):
+
+def run_100_matmul(input0, input1, perm):
     npu_matmul_ret = []
     for _ in range(50):
-        noise = tf.random.normal(shape=[1], mean=0.0, stddev=epsilon, dtype=x.dtype)
-        x_noisy = x + noise
-        matmul_res = tf.matmul(tf.tile(x_noisy, perm), y)
+        noise = tf.random.normal(shape=[1], mean=0.0, stddev=epsilon, dtype=input0.dtype)
+        input0_noisy = input0 + noise
+        matmul_res = tf.matmul(tf.tile(input0_noisy, perm), input1)
         npu_matmul_ret.append(tf.expand_dims(matmul_res, 0))
     return tf.reduce_mean(tf.concat(npu_matmul_ret, axis=0), axis=0)
 
