@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5.1)
-project(bmm_tile_pass)
+project(broadcast_equal_pass)
 
 set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY TRUE)
 

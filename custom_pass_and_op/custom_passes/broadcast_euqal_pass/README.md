@@ -28,7 +28,7 @@ broadcat_equal_pass README
 2). cd build
 3). cmake ..
 4). make
-编译完成后生成动态库文件：libbmm_tile_pass.so
+编译完成后生成动态库文件：libbroadcast_equal_pass.so
 
 2. 使能PASS
 参考https://www.hiascend.com/官网中 “使用自定义Pass修改Graph” 部分内容将编译后的so放到CANN目录下的opp/vendors/xxx/custom_fusion_passes/后在GE启动时就会自动load相关so并完成pass注册。
