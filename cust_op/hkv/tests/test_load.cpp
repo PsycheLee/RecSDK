@@ -218,13 +218,15 @@ TEST_F(LoadTest, basic_function) {
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
 
   vector<V> result_values(key_num * dim);
-  vector<bool> result_founds(key_num);
+  vector<uint8_t> result_founds(key_num);
   copy_to_host(result_values.data(), device_values, key_num * dim);
-  copy_to_host(result_founds.data(), device_founds, key_num);
+  copy_to_host(result_founds.data(), reinterpret_cast<uint8_t*>(device_founds),
+               key_num);
 
   // 验证所有 key 都能找到
   for (size_t i = 0; i < key_num; i++) {
-    EXPECT_TRUE(result_founds[i]) << "Key " << host_keys[i] << " not found";
+    EXPECT_TRUE(result_founds[i] != 0)
+        << "Key " << host_keys[i] << " not found";
   }
 
   // 验证 values 正确
@@ -428,11 +430,13 @@ TEST_F(LoadTest, random_keys) {
              stream_);
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
 
-  vector<bool> result_founds(key_num);
-  copy_to_host(result_founds.data(), device_founds, key_num);
+  vector<uint8_t> result_founds(key_num);
+  copy_to_host(result_founds.data(), reinterpret_cast<uint8_t*>(device_founds),
+               key_num);
 
   for (size_t i = 0; i < key_num; i++) {
-    EXPECT_TRUE(result_founds[i]) << "Key " << host_keys[i] << " not found";
+    EXPECT_TRUE(result_founds[i] != 0)
+        << "Key " << host_keys[i] << " not found";
   }
 
   free_device_mem(device_keys);
@@ -453,11 +457,11 @@ TEST_F(LoadTest, different_workspace_sizes) {
 
   // 测试不同的工作空间大小
   vector<size_t> workspace_sizes = {
-      1L * 1024,           // 1KB - 小工作空间，需要多次迭代
-      64L * 1024,          // 64KB
-      256L * 1024,         // 256KB
-      1L * 1024 * 1024,    // 1MB
-      4L * 1024 * 1024,    // 4MB - 大工作空间
+    1L * 1024,         // 1KB - 小工作空间，需要多次迭代
+    64L * 1024,        // 64KB
+    256L * 1024,       // 256KB
+    1L * 1024 * 1024,  // 1MB
+    4L * 1024 * 1024,  // 4MB - 大工作空间
   };
 
   for (size_t ws_size : workspace_sizes) {
@@ -484,10 +488,8 @@ TEST_F(LoadTest, different_workspace_sizes) {
     // 加载数据
     size_t loaded_count = table.load(&file, ws_size, stream_);
 
-    EXPECT_EQ(loaded_count, key_num)
-        << "Failed for workspace_size=" << ws_size;
-    EXPECT_EQ(table.size(), key_num)
-        << "Failed for workspace_size=" << ws_size;
+    EXPECT_EQ(loaded_count, key_num) << "Failed for workspace_size=" << ws_size;
+    EXPECT_EQ(table.size(), key_num) << "Failed for workspace_size=" << ws_size;
   }
 }
 
@@ -683,13 +685,15 @@ TEST_F(LoadTest, save_then_load) {
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
 
   vector<V> result_values(key_num * dim);
-  vector<bool> result_founds(key_num);
+  vector<uint8_t> result_founds(key_num);
   copy_to_host(result_values.data(), result_device_values, key_num * dim);
-  copy_to_host(result_founds.data(), device_founds, key_num);
+  copy_to_host(result_founds.data(), reinterpret_cast<uint8_t*>(device_founds),
+               key_num);
 
   // 验证所有 key 都能找到且 values 正确
   for (size_t i = 0; i < key_num; i++) {
-    EXPECT_TRUE(result_founds[i]) << "Key " << host_keys[i] << " not found";
+    EXPECT_TRUE(result_founds[i] != 0)
+        << "Key " << host_keys[i] << " not found";
     for (size_t j = 0; j < dim; j++) {
       EXPECT_FLOAT_EQ(result_values[i * dim + j], host_values[i * dim + j])
           << "Value mismatch at key " << host_keys[i] << " dim " << j;
