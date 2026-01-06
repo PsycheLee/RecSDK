@@ -17,10 +17,10 @@
 
 import sys
 from typing import List, Optional
-import torch
 import unittest
 from unittest.mock import patch, MagicMock
 
+import torch
 from torch import distributed as dist
 from torch.futures import Future
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
@@ -43,11 +43,13 @@ def teardown_module():
 
 
 def create_test_kjt(
-    keys: List[str] = ["feature_0", "feature_1"],
+    keys: Optional[List[str]] = None,
     lengths: Optional[torch.Tensor] = None,
     values: Optional[torch.Tensor] = None,
     device: str = "cpu",
 ) -> KeyedJaggedTensor:
+    if keys is None:
+        keys = ["feature_0", "feature_1"]
     if lengths is None:
         lengths = torch.tensor([10, 10], device=device)
     if values is None:
@@ -143,7 +145,6 @@ def setup_distributed():
         dist.init_process_group(backend="gloo", init_method="tcp://127.0.0.1:23457", world_size=1, rank=0)
         return True
     except Exception as e:
-        print(f"Failed to initialize process group: {e}")
         return False
 
 
