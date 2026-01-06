@@ -42,9 +42,9 @@ extern "C" __global__ __aicore__ void dump_kernel_ascendc(
     DumpKernelAscendcTilingData tiling{};
     tiling.offset        = static_cast<uint32_t>(offset);
     tiling.search_length = static_cast<uint32_t>(n);
-    tiling.dim     = 8;       
+    tiling.dim     = 8;   //暂时不使用
     tiling.value_size = static_cast<uint32_t>(value_size_);
-    tiling.buckets_num = threads_per_block;
+    tiling.thread_num = threads_per_block;
 
     /* 2. 实例化模板类并运行 ----------------------------------------------- */
     DumpKernelAscendc<uint64_t, float, uint64_t> op;

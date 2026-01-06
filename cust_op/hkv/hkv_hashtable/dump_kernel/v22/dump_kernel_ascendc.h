@@ -55,13 +55,16 @@ class DumpKernelAscendc {
                               GM_ADDR key_gm, GM_ADDR val_gm, GM_ADDR score_gm,
                               DumpKernelAscendcTilingData* tiling_gm, GM_ADDR dump_counter_gm) {
     this->tilingData = tiling_gm;
+    __gm__ Table<K, V, S>* __restrict__ table =
+      reinterpret_cast<__gm__ Table<K, V, S>*>(table_gm);
 
     // 保存参数
     offset = tilingData->offset;
     search_length = tilingData->search_length;
     bucket_max_size = tilingData->bucket_max_size;
-    dim = tilingData->dim;
+    dim = table->dim;
     buckets_num = tilingData->buckets_num;
+    thread_num = tilingData->thread_num; 
 
     buckets_gm_ = buckets_gm;
     table_gm_ = table_gm;
@@ -90,8 +93,8 @@ class DumpKernelAscendc {
 
     start_idx = GetBlockIdx() * buckets_num;
     end_idx = start_idx + buckets_num;
-    if (end_idx > search_length) {
-      end_idx = search_length;
+    if (end_idx > thread_num) {
+      end_idx = thread_num;
     }
 
   }
@@ -189,7 +192,15 @@ class DumpKernelAscendc {
     }
 
     // 计数有效数据
-    uint32_t valid_count = 0;
+    size_t valid_count = 0;
+
+    //1、使用broadcast加载mask数据到本地内存
+
+    //2、使用and运算计算有效键的掩码
+
+    //3、使用compare计算有效键的掩码
+
+    //4、使用gathermask从有效键中收集有效数据
 
     // 遍历所有键值对，检查有效性
     for (uint32_t i = 0; i < block_size; ++i) {
@@ -313,6 +324,7 @@ class DumpKernelAscendc {
   uint32_t bucket_max_size;
   uint32_t dim;
   uint32_t buckets_num;
+  uint32_t thread_num;
   uint32_t start_idx;
   uint32_t end_idx;
 

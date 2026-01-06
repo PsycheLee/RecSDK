@@ -1869,7 +1869,7 @@ class HashTable : public HashTableBase<K, V, S> {
     }
     n = std::min(table_->capacity - offset, n);
 
-    ACLRT_LAUNCH_KERNEL(dump_kernel_ascendc)(block_dim_, stream, d_table_,
+    ACLRT_LAUNCH_KERNEL(dump_kernel_ascendc)(64, stream, d_table_,
                                      table_->buckets, keys, values, scores,
                                      d_counter, 0, n, value_size_);
     NpuCheckError();
