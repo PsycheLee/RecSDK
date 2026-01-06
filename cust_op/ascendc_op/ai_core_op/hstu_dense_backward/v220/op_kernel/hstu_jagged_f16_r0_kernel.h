@@ -224,7 +224,7 @@ public:
 
         while (batchId < MAX_BATCH_SIZE) {
             curSeqLen = seqOffsetsGt_.GetValue(batchId + 1) - seqOffsetsGt_.GetValue(batchId);
-            auto curBatchBlock = headNum * ((curSeqLen + blockHeightQ - 1) / blockHeightQ);
+            auto curBatchBlock = headNum_ * ((curSeqLen + blockHeightQ - 1) / blockHeightQ);
             if (curBatchStartBlock + curBatchBlock > startBlock) {
                 break;
             }
@@ -345,7 +345,7 @@ public:
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         int64_t midScoreOffset = (computeTaskInfo_[curTaskId].taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
-        int64_t vAccumOffset = (computeTaskInfo_[curTaskId].GetAccumId() % MID_USE_TIMES) * blockHeightK * headDim;
+        int64_t vAccumOffset = (computeTaskInfo_[curTaskId].GetAccumId() % MID_USE_TIMES) * blockHeightK * headDim_;
         bool isFirstBlock = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
         mm_mgmt_.DoVGradMatmul(vAccumOffset, midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
                                computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(),
@@ -544,15 +544,15 @@ public:
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         int64_t midResultIdx = computeTaskInfo_[curTaskId].GetAccumId() % MID_USE_TIMES;
-        int64_t fromOffset = midResultIdx * blockHeightQ * headDim;
+        int64_t fromOffset = midResultIdx * blockHeightQ * headDim_;
         int64_t toOffset = 0;
         int64_t total = 0;
         if (isCol) {
             toOffset = computeTaskInfo_[curTaskId].kOrVOffset;
-            total = computeTaskInfo_[curTaskId].GetColLine() * headDim;
+            total = computeTaskInfo_[curTaskId].GetColLine() * headDim_;
         } else {
             toOffset = computeTaskInfo_[curTaskId].qOrGoffset;
-            total = computeTaskInfo_[curTaskId].rowLine * headDim;
+            total = computeTaskInfo_[curTaskId].rowLine * headDim_;
         }
 
         this->DoTransImpl(from, to, fromOffset, toOffset, total);

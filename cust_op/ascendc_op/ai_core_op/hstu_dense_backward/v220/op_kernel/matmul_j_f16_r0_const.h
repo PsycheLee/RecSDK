@@ -25,6 +25,7 @@ See the License for the specific language governing permissions and
 using namespace AscendC;
 using namespace matmul;
 
+// HeadPadding是为了兼容不同headDim的场景，比如headDim为32、 80、156，需要将headDim填充为64或128 256
 template <typename qType, int64_t blockQ, int64_t blockK, int64_t headDimPadding, class TilingDataType>
 class MatmulJF16R0Const {
 public:
