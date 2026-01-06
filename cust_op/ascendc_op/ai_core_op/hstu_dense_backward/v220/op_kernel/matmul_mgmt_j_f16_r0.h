@@ -29,7 +29,7 @@ struct MatmulArgs {
 };
 namespace HstuDenseBackward {
 
-template <typename qType, int64_t blockHeightQ, int64_t blockHeightK, int64_t headNum, int64_t headDim>
+template <typename qType, int64_t blockHeightQ, int64_t blockHeightK, int64_t headNum, int64_t headDim, class TilingDataType>
 class MmMgmtFp16R0Jagged {
 public:
     __aicore__ inline MmMgmtFp16R0Jagged() {}
@@ -202,10 +202,10 @@ public:
     GlobalTensor<float> vGradAccumTemp_;
     GlobalTensor<float> qGradAccumTemp_;
 
-    typename MatmulJF16R0Const<qType, blockHeightQ, blockHeightK, headNum, headDim>::QK_OR_GV_MATMUL qkOrGvMatmul_;
-    typename MatmulJF16R0Const<qType, blockHeightQ, blockHeightK, headNum, headDim>::K_GRAD_MATMUL kGradMatmul_;
-    typename MatmulJF16R0Const<qType, blockHeightQ, blockHeightK, headNum, headDim>::V_GRAD_MATMUL vGradMatmul_;
-    typename MatmulJF16R0Const<qType, blockHeightQ, blockHeightK, headNum, headDim>::Q_GRAD_MATMUL qGradMatmul_;
+    typename MatmulJF16R0Const<qType, blockHeightQ, blockHeightK, headNum, headDim, TilingDataType>::QK_OR_GV_MATMUL qkOrGvMatmul_;
+    typename MatmulJF16R0Const<qType, blockHeightQ, blockHeightK, headNum, headDim, TilingDataType>::K_GRAD_MATMUL kGradMatmul_;
+    typename MatmulJF16R0Const<qType, blockHeightQ, blockHeightK, headNum, headDim, TilingDataType>::V_GRAD_MATMUL vGradMatmul_;
+    typename MatmulJF16R0Const<qType, blockHeightQ, blockHeightK, headNum, headDim, TilingDataType>::Q_GRAD_MATMUL qGradMatmul_;
 };
 }  // namespace HstuDenseBackward
 

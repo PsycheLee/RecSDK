@@ -25,7 +25,7 @@ See the License for the specific language governing permissions and
 using namespace AscendC;
 using namespace matmul;
 
-template <typename qType, int64_t blockQ, int64_t blockK, int64_t headNum, int64_t headDim>
+template <typename qType, int64_t blockQ, int64_t blockK, int64_t headNum, int64_t headDim, class TilingDataType>
 class MatmulJF16R0Const {
 public:
     static constexpr int BLOCK_HEIGHT_256 = 256;
@@ -74,8 +74,10 @@ public:
         globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)));
 
         uint16_t alignedUseM = AlignUp(useM, ALIGN_16);
+        const TilingDataType* tilingP = reinterpret_cast<const TilingDataType*>(tilingPtr);
+        const uint16_t headStride = tilingP->headNum * tilingP->headDim;
 
-        Nd2NzParams param{1, (uint16_t)useM, (uint16_t)useK, 0, (uint16_t)(headNum * headDim), alignedUseM, 1, 0};
+        Nd2NzParams param{1, (uint16_t)useM, (uint16_t)useK, 0, headStride, alignedUseM, 1, 0};
 
         int64_t startIdx = row * qkOrGvShapeFp16Params.basicM * headNum * headDim + col * qkOrGvShapeFp16Params.basicK;
         DataCopy(aMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
@@ -88,10 +90,11 @@ public:
         GlobalTensor<qType> globalGt;
         globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)));
         uint16_t alignedUseN = AlignUp(useN, ALIGN_16);
+        const TilingDataType* tilingP = reinterpret_cast<const TilingDataType*>(tilingPtr);
+        const uint16_t headStride = tilingP->headNum * tilingP->headDim;
+        Nd2NzParams param{1, (uint16_t)useN, (uint16_t)useK, 0, headStride, alignedUseN, 1, 0};
 
-        Nd2NzParams param{1, (uint16_t)useN, (uint16_t)useK, 0, (uint16_t)(headNum * headDim), alignedUseN, 1, 0};
-
-        int64_t startIdx = col * qkOrGvShapeFp16Params.basicN * headNum * headDim + row * qkOrGvShapeFp16Params.basicK;
+        int64_t startIdx = col * qkOrGvShapeFp16Params.basicN * headStride + row * qkOrGvShapeFp16Params.basicK;
         DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
     };
 
@@ -101,12 +104,13 @@ public:
     {
         GlobalTensor<qType> globalGt;
         globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)));
-
+        const TilingDataType* tilingP = reinterpret_cast<const TilingDataType*>(tilingPtr);
+        const uint16_t headStride = tilingP->headNum * tilingP->headDim;
         uint16_t alignedUseK = AlignUp(useK, ALIGN_16);
 
-        Nd2NzParams param{1, (uint16_t)useK, (uint16_t)useN, 0, (uint16_t)(headNum * headDim), alignedUseK, 1, 0};
+        Nd2NzParams param{1, (uint16_t)useK, (uint16_t)useN, 0, headStride, alignedUseK, 1, 0};
 
-        int64_t startIdx = row * vGradShapeFp16Params.basicK * headNum * headDim + col * vGradShapeFp16Params.basicN;
+        int64_t startIdx = row * vGradShapeFp16Params.basicK * headStride + col * vGradShapeFp16Params.basicN;
         DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
     }
 

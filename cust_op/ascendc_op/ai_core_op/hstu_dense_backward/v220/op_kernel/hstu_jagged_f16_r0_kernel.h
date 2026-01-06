@@ -843,7 +843,7 @@ public:
     GlobalTensor<int64_t> numTargetGt_;   // PreInit中SetGlobalBuffer赋指针和长度
 
     // Matmul
-    MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headNum, headDim> mm_mgmt_;  // Init中Init方法传入指针和shape
+    MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headNum, headDim, HstuDenseBackwardTilingData> mm_mgmt_;  // Init中Init方法传入指针和shape
 
 protected:
     uint32_t startColBlock_ = 0;                                  // PreInit中startColBlock_ = colBlock[0];
