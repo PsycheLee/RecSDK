@@ -45,11 +45,12 @@ def test_segmented_unique_op_consistency(dtype, device, length, range_max, segme
     segment_range = torch.tensor(segment_offsets, dtype=torch.int64, device=device)
     
     # 2. 使用自定义算子计算结果
-    unique_keys, inverse_idx, d_unique_indices_table_range, h_unique_indices_table_range = dynamic_emb_extensions.segmented_unique_op(keys, segment_range)
+    unique_keys, inverse_idx, d_unique_indices_table_range, _ = \
+          dynamic_emb_extensions.segmented_unique_op(keys, segment_range)
     keys_cpu = keys.cpu()
     unique_keys_cpu = unique_keys.cpu()
     inverse_idx_cpu = inverse_idx.cpu()
-    h_unique_indices_table_range_cpu = h_unique_indices_table_range.cpu()
+    h_unique_indices_table_range_cpu = d_unique_indices_table_range.cpu()
     segment_range_cpu = segment_range.cpu()
     
     # 校验 1: 验证 inverse_idx 的正确性
