@@ -316,27 +316,23 @@ graphStatus ReplaceTileTranspose(GraphPtr& graph, GNode& node, CustomPassContext
         return GRAPH_SUCCESS;
     }
 
-    if (!CheckBmmTileShape(node, *tile_node, 1 - transpose_idx)) {
+    if (CheckBmmTileShape(node, *tile_node, 1 - transpose_idx) != GRAPH_SUCCESS) {
         return GRAPH_SUCCESS;
     }
 
     auto tile_input = tile_node->GetInDataNodesAndPortIndexs(0);
     TensorDesc tile_input_desc;
     if (tile_input.first->GetOutputDesc(0, tile_input_desc) != GRAPH_SUCCESS) {
-        std::cout << "get tile input's output node failed" << std::endl;
         return GRAPH_FAILED;
     };
 
     if (graph->RemoveNode(*tile_node) != GRAPH_SUCCESS) {
-        std::cout << "remove tile node failed" << std::endl;
         return GRAPH_FAILED;
     };
     if (graph->AddDataEdge(*tile_input.first, tile_input.second, *reshape_node, 0) != GRAPH_SUCCESS) {
-        std::cout << "add edge tile input to reshape failed" << std::endl;
         return GRAPH_FAILED;
     };
     if (UpdateReshapeAxis(reshape_node) != GRAPH_SUCCESS) {
-        std::cout << "update reshape axis failed" << std::endl;
         return GRAPH_FAILED;
     };
 
@@ -399,7 +395,7 @@ graphStatus ReplaceTileTranspose(GraphPtr& graph, GNode& node, CustomPassContext
 
 graphStatus BatchMatmulTileCustomPass(GraphPtr& graph, CustomPassContext& context)
 {
-    std::cout << "-----------------------BatchMatmul_Tile_Pass begin" << std::endl;
+    std::cout << "----------BatchMatmul_Tile_Pass begin----------" << std::endl;
     std::vector<GNode> node_list;
     FindNodesCanFusion(graph, node_list);
 
