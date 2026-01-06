@@ -185,6 +185,11 @@ public:
 
     void Load(const std::string& path, int rank, int worldSize, bool incremental, bool globalLoad);
 
+    struct KeyWithOffset {
+        int64_t key;
+        int64_t offset; // global file row index
+    };
+
 private:
     SwapInfo ComputeSwapInfo(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
                              const std::vector<int32_t>& tableIndices);
@@ -224,13 +229,14 @@ private:
                                     const vector<std::vector<float>>& momentum2, const TableRankParam& tableParams);
     static std::string GetDevWeightsShape(const at::Tensor& weightsDev);
 
-    void SaveFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSystem>& fileSystemPtr,
-                                      int32_t tableIndex, const std::string& filePrefix,
-                                      const std::vector<int64_t>& saveKeys);
-    void SaveFeatureCount(const std::shared_ptr<FileSystem>& fileSystemPtr,
-                          int32_t tableIndex, const std::string& filePrefix, const std::vector<int64_t>& saveKeys);
-    void SaveFeatureTimestamp(const std::shared_ptr<FileSystem>& fileSystemPtr,
-                              int32_t tableIndex, const std::string& filePrefix);
+    void SaveFeatureAdmitAndEvictInfo(int32_t tableIndex, const std::string& pathPrefix,
+                                      const std::vector<int64_t>& saveKeys,
+                                      const EmbeddingTableWriteContext& ctx);
+    void SaveFeatureCount(int32_t tableIndex, const std::string& filePrefix,
+                          const std::vector<int64_t>& saveKeys,
+                          const EmbeddingTableWriteContext& ctx);
+    void SaveFeatureTimestamp(int32_t tableIndex, const std::string& filePrefix,
+                              const EmbeddingTableWriteContext& ctx)
     void LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSystem>& fileSystemPtr,
                                       int32_t tableIndex, const std::string& filePrefix,
                                       const std::vector<int64_t>& saveKeys,
@@ -267,13 +273,8 @@ private:
         std::vector<int64_t>* saveKeys = nullptr;
     };
 
-    struct KeyWithOffset {
-        int64_t key;
-        int64_t offset; // global file row index
-    };
-
     void WriteEmbeddingEntry(int64_t key, const float* value, const EmbeddingTableWriteContext& ctx);
-    TableFileHandles OpenTableFiles(const std::string& prefixPath);
+    TableFileHandles OpenTableFiles(const std::string& prefixPath, int32_t tableIndex);
     void CloseTableFiles(TableFileHandles& handles);
 
 private:
@@ -294,7 +295,7 @@ private:
     // 计算换入换出offset时是否要累加表外偏移. 逻辑上作为一个大表处理时设置为true，否则false
     bool needAccumulateOffset_ = true;
     void LoadEmbeddingAndOptimizer(const shared_ptr<FileSystem>& fileSystemPtr, int32_t tableIndex,
-                                   const string& filePrefix, const vector<int64_t>& keys,
+                                   const string& filePrefix, const vector<KeyWithOffset>& keysWithOffsets,
                                    const TableRankParam& tableParams);
 };
 }  // namespace Embcache

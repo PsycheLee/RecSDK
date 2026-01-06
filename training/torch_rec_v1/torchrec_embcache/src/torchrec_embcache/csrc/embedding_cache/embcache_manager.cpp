@@ -584,7 +584,7 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         ctx.embDataFile = handles.embDataFile;
         ctx.momentum1DataFile = handles.momentum1DataFile;
         ctx.momentum2DataFile = handles.momentum2DataFile;
-        ctx.adimitDataFile = handles.admitDataFile;
+        ctx.admitDataFile = handles.admitDataFile;
         ctx.evictKeyDataFile = handles.evictKeyDataFile;
         ctx.evictTSDataFile = handles.evictTSDataFile;
 
@@ -668,9 +668,9 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
             if (embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
                 std::string srcEvictAttrFile = srcPathPrefix + EVICT_STR_PATH + SLICE_ATTR_PATH;
 
-                auto readTimestampBytes = fileSystemPtr->Read(srcTimestampAttrFile, reinterpret_cast<char*>(timestampAttr.data()), sizeof(int64_t) * 2);
+                auto readTimestampBytes = fileSystemPtr->Read(srcEvictAttrFile, reinterpret_cast<char*>(evictAttr.data()), sizeof(int64_t) * 2);
                 if (readTimestampBytes != static_cast<ssize_t>(sizeof(int64_t) * 2)) {
-                    throw std::runtime_error("Failed to read timestamp attribute file: " + srcTimestampAttrFile);
+                    throw std::runtime_error("Failed to read timestamp attribute file: " + srcEvictAttrFile);
                 }
                 totalEvictCount += static_cast<size_t>(evictAttr[1]);
             }
@@ -983,7 +983,7 @@ void EmbcacheManager::Load(const std::string& path, int rank, int world_size, bo
         }
 
         // load feature filter related data
-        LoadFeatureAdmitAndEvictInfo(fileSystemPtr, i, filePrefix, keyswithOffsets, tableParams);
+        LoadFeatureAdmitAndEvictInfo(fileSystemPtr, i, filePrefix, keysWithOffsets, tableParams);
     }
 }
 
@@ -1434,7 +1434,7 @@ void EmbcacheManager::SaveFeatureCount(int32_t tableIndex, const std::string& fi
         LOG_TRACE("In save key count, tableIndex:{}, key:{}, count:{}.", tableIndex, key, keyCountVec[i]);
 
         if (i > 0 && (i % ONE_TIME_IO_WRITE == 0 || i == (saveKeys.size() - 1))) {
-            WriteData(fileSystemPtr, ctx.adimitDataFile, reinterpret_cast<const char*>(keyCountVec.data()),
+            WriteData(fileSystemPtr, ctx.admitDataFile, reinterpret_cast<const char*>(keyCountVec.data()),
                       keyCountVec.size() * sizeof(int64_t), ctx.adimitDataFd);
             count += keyCountVec.size();
             keyCountVec.clear();
