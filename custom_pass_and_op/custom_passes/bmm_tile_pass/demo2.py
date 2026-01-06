@@ -10,6 +10,19 @@ logging.basicConfig(
     datefmt='%Y-%m-%d %H:%M:%S'
 )
 
+
+def run_100_matmul(input0, input1, perm):
+    npu_matmul_ret = []
+    for _ in range(20):
+        noise = tf.random.normal(shape=[1], mean=0.0, stddev=epsilon, dtype=input0.dtype)
+        input1_noisy = input1 + noise
+        input1_tile_ret = tf.tile(input1_noisy, perm)
+        npu_matmul_input0 = tf.transpose(tf.reshape(input0, [100, 256, 8, 128]), perm=[0, 2, 1, 3])
+        npu_matmul_input1 = tf.transpose(tf.reshape(input1_tile_ret, [100, 64, 8, 128]), perm=[0, 2, 1, 3])
+        matmul_res = tf.matmul(npu_matmul_input0, npu_matmul_input1, transpose_b=True)
+        npu_matmul_ret.append(tf.expand_dims(matmul_res, 0))
+    return tf.reduce_mean(tf.concat(npu_matmul_ret, axis=0), axis=0)
+
 tf.compat.v1.disable_eager_execution()
 
 tf_dtype = tf.float32
@@ -45,18 +58,6 @@ custom_op.parameter_map["graph_max_parallel_model_num"].i = 1
 session_config.graph_options.rewrite_options.remapping = RewriterConfig.OFF
 
 epsilon = tf.constant(1e-10, dtype=x.dtype)
-def run_100_matmul(input0, input1, perm):
-    npu_matmul_ret = []
-    for _ in range(20):
-        noise = tf.random.normal(shape=[1], mean=0.0, stddev=epsilon, dtype=input0.dtype)
-        input1_noisy = input1 + noise
-        input1_tile_ret = tf.tile(input1_noisy, perm)
-        matmul_input0 = tf.transpose(tf.reshape(input0, [100, 256, 8, 128]), perm=[0, 2, 1, 3])
-        matmul_input1 = tf.transpose(tf.reshape(input1_tile_ret, [100, 64, 8, 128]), perm=[0, 2, 1, 3])
-        matmul_res = tf.matmul(matmul_input0, matmul_input1, transpose_b=True)
-        npu_matmul_ret.append(tf.expand_dims(matmul_res, 0))
-    return tf.reduce_mean(tf.concat(npu_matmul_ret, axis=0), axis=0)
-
 npu_ret = run_100_matmul(x, y, tile_perm)
 
 with tf.compat.v1.Session(config=session_config) as sess:
