@@ -21,14 +21,9 @@ from typing import Dict, List, Optional, Tuple, Union, Any
 import torch
 from torch import distributed as dist
 from torchrec.distributed.embedding_kernel import BaseEmbedding
-from torchrec.distributed.embedding_sharding import (
-    BaseSparseFeaturesDist,
-    EmbeddingShardingInfo,
-)
+from torchrec.distributed.embedding_sharding import BaseSparseFeaturesDist, EmbeddingShardingInfo
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
-from torchrec.distributed.sharding.rw_sequence_sharding import (
-    RwSequenceEmbeddingSharding,
-)
+from torchrec.distributed.sharding.rw_sequence_sharding import RwSequenceEmbeddingSharding
 from torchrec.distributed.embedding_types import (
     BaseEmbeddingLookup,
     BaseGroupedFeatureProcessor,
@@ -36,21 +31,18 @@ from torchrec.distributed.embedding_types import (
     EmbeddingComputeKernel,
 )
 from torchrec.distributed.types import QuantizedCommCodecs, ShardingEnv
-from torchrec.distributed.embedding_lookup import (
-    GroupedEmbeddingsLookup as _GroupedEmbeddingsLookup,
-)
-from dynamic_emb.distributed.batched_dynamicemb_compute_kernel import (
-    BatchedDynamicEmbedding,
-)
+from torchrec.distributed.embedding_lookup import GroupedEmbeddingsLookup as _GroupedEmbeddingsLookup
+
+from dynamic_emb.distributed.batched_dynamicemb_compute_kernel import BatchedDynamicEmbedding
 from dynamic_emb.distributed.sharding.rw_sharding import DynamicEmbRwSparseFeaturesDist
 
 
 class GroupedEmbeddingsLookup(_GroupedEmbeddingsLookup):
     def _create_embedding_kernel(
-            self,
-            config: GroupedEmbeddingConfig,
-            pg: Optional[dist.ProcessGroup],
-            device: Optional[torch.device],
+        self,
+        config: GroupedEmbeddingConfig,
+        pg: Optional[dist.ProcessGroup],
+        device: Optional[torch.device],
     ) -> BaseEmbedding:
         if config.compute_kernel is not EmbeddingComputeKernel.CUSTOMIZED_KERNEL:
             """
@@ -64,6 +56,7 @@ class GroupedEmbeddingsLookup(_GroupedEmbeddingsLookup):
                 pg=pg,
                 device=device,
             )
+
 
 class RwSequenceDynamicEmbeddingSharding(RwSequenceEmbeddingSharding):
     """

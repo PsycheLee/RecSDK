@@ -16,45 +16,27 @@
 # limitations under the License.
 # ==============================================================================
 
-from typing import Dict, List, Optional, Tuple, Union, Any
+from typing import Dict, List, Optional, Tuple
 
 import torch
 from torch import distributed as dist
-
-from torchrec.distributed.embedding_kernel import BaseEmbedding
 from torchrec.distributed.dist_data import KJTAllToAll
-from torchrec.distributed.embedding_sharding import (
-    BaseSparseFeaturesDist,
-    EmbeddingShardingInfo,
-)
+from torchrec.distributed.embedding_sharding import BaseSparseFeaturesDist
 from torchrec.distributed.types import Awaitable
 from torchrec.fx.utils import assert_fx_safe
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
-from torchrec.distributed.sharding.rw_sequence_sharding import (
-    RwSequenceEmbeddingSharding,
-)
-from torchrec.distributed.embedding_types import (
-    BaseEmbeddingLookup,
-    BaseGroupedFeatureProcessor,
-    EmbeddingComputeKernel,
-    GroupedEmbeddingConfig,
-)
-from torchrec.distributed.types import QuantizedCommCodecs, ShardingEnv
 
 from dynamic_emb_extensions import block_bucketize_sparse_features
-from dynamic_emb.distributed.batched_dynamicemb_compute_kernel import (
-    BatchedDynamicEmbedding,
-)
 
 
 torch.fx.wrap("len")
 
+
 # torch.Tensor.to can not be fx symbolic traced as it does not go through __torch_dispatch__ => fx.wrap it
 @torch.fx.wrap
-def _fx_wrap_tensor_to_device_dtype(
-    t: torch.Tensor, tensor_device_dtype: torch.Tensor
-) -> torch.Tensor:
+def _fx_wrap_tensor_to_device_dtype(t: torch.Tensor, tensor_device_dtype: torch.Tensor) -> torch.Tensor:
     return t.to(device=tensor_device_dtype.device, dtype=tensor_device_dtype.dtype)
+
 
 @torch.fx.wrap
 def _fx_wrap_stride(kjt: KeyedJaggedTensor) -> Optional[int]:
@@ -62,14 +44,8 @@ def _fx_wrap_stride(kjt: KeyedJaggedTensor) -> Optional[int]:
 
 
 @torch.fx.wrap
-def _fx_wrap_stride_per_key_per_rank(
-    kjt: KeyedJaggedTensor, num_buckets: int
-) -> Optional[List[List[int]]]:
-    return (
-        kjt.stride_per_key_per_rank() * num_buckets
-        if kjt.variable_stride_per_key()
-        else None
-    )
+def _fx_wrap_stride_per_key_per_rank(kjt: KeyedJaggedTensor, num_buckets: int) -> Optional[List[List[int]]]:
+    return kjt.stride_per_key_per_rank() * num_buckets if kjt.variable_stride_per_key() else None
 
 
 @torch.fx.wrap
@@ -131,9 +107,7 @@ def bucketize_kjt_before_all2all(
             raise ValueError("Not support dist type of ", dist_type_str)
         dist_type_list.append(dist_type)
 
-    dist_type_t = torch.tensor(
-        dist_type_list, dtype=torch.int32, device=kjt.values().device
-    )
+    dist_type_t = torch.tensor(dist_type_list, dtype=torch.int32, device=kjt.values().device)
 
     (
         bucketized_lengths,
@@ -223,9 +197,7 @@ class DynamicEmbRwSparseFeaturesDist(BaseSparseFeaturesDist[KeyedJaggedTensor]):
             ),
             persistent=False,
         )
-        self._has_multiple_blocks_per_shard: bool = (
-            feature_total_num_buckets is not None
-        )
+        self._has_multiple_blocks_per_shard: bool = feature_total_num_buckets is not None
         if self._has_multiple_blocks_per_shard:
             self.register_buffer(
                 "_feature_total_num_blocks_tensor",
@@ -272,9 +244,7 @@ class DynamicEmbRwSparseFeaturesDist(BaseSparseFeaturesDist[KeyedJaggedTensor]):
             block_sizes=self._feature_block_sizes_tensor,
             output_permute=self._is_sequence,
             bucketize_pos=(
-                self._has_feature_processor
-                if sparse_features.weights_or_none() is None
-                else self._need_pos
+                self._has_feature_processor if sparse_features.weights_or_none() is None else self._need_pos
             ),
             dist_type_per_feature=self._dist_type_per_feature,
         )
