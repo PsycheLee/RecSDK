@@ -436,41 +436,118 @@ void EmbcacheManager::CreateMomentumDir(const std::string& pathPrefix,
     }
 }
 
+TableFileHandles EmbcacheManager::OpenTableFiles(const std::string& prefix, int32_t tableIndex)
+{
+    TableFileHandles handles;
+    auto fileSystemPtr = GetFileSystem(prefix); // 使用 prefix 推导 filesystem
+
+    // === 原有路径 ===
+    handles.embDataFile = prefix + EMBEDDING_STR_PATH + SLICE_DATA_PATH;
+    handles.keyDataFile = prefix + KEY_STR_PATH + SLICE_DATA_PATH;
+    handles.momentum1DataFile = prefix + MOMENTUM1_STR_PATH + SLICE_DATA_PATH;
+    handles.momentum2DataFile = prefix + MOMENTUM2_STR_PATH + SLICE_DATA_PATH;
+
+    // === 新增：Admit (FeatureCount) 路径 ===
+    handles.admitAttrFile = prefix + ADMIT_STR_PATH + SLICE_ATTR_PATH;
+    handles.admitDataFile = prefix + ADMIT_STR_PATH + SLICE_DATA_PATH;
+
+    // === 创建目录 ===
+    fileSystemPtr->CreateFileDir(handles.embDataFile);
+    fileSystemPtr->CreateFileDir(handles.keyDataFile);
+    CreateMomentumDir(prefix, fileSystemPtr);
+
+    // 创建 admit 目录（即使不启用，提前创建也无害；或按需创建）
+    if (embConfigs_[tableIndex].admitAndEvictConfig.IsAdmitEnabled()) {
+        fileSystemPtr->CreateFileDir(handles.admitDataFile);
+    }
+
+    // === 打开文件描述符（O_APPEND 模式用于 merge 写入）===
+    handles.keyFd = open(handles.keyDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+    handles.embFd = open(handles.embDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+
+    if (handles.embFd == -1) {
+        throw std::runtime_error("Failed to open embedding file: " + handles.embDataFile);
+    }
+    if (handles.keyFd == -1) {
+        throw std::runtime_error("Failed to open key file: " + handles.keyDataFile);
+    }
+
+    // Momentum files
+    if (optimNum_ > 0) {
+        handles.m1Fd = open(handles.momentum1DataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+        if (handles.m1Fd == -1) {
+            throw std::runtime_error("Failed to open momentum1 file: " + handles.momentum1DataFile);
+        }
+    }
+    if (optimNum_ > 1) {
+        handles.m2Fd = open(handles.momentum2DataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+        if (handles.m2Fd == -1) {
+            throw std::runtime_error("Failed to open momentum2 file: " + handles.momentum2DataFile);
+        }
+    }
+
+    // === 打开 admit data 文件 ===
+    handles.admitFd = -1; // 初始化
+    if (embConfigs_[tableIndex].admitAndEvictConfig.IsAdmitEnabled()) {
+        handles.admitFd = open(handles.admitDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+        if (handles.admitFd == -1) {
+            throw std::runtime_error("Failed to open admit data file: " + handles.admitDataFile);
+        }
+    }
+
+    // === 打开 timestamp data 文件 ===
+    handles.timestampFd = -1; // 初始化
+    if (embConfigs_[tableIndex].admitAndEvictConfig.IsTimestampEnabled()) {
+        std::string timestampDataFile = prefix + TIMESTAMP_STR_PATH + SLICE_DATA_PATH;
+        fileSystemPtr->CreateFileDir(timestampDataFile);
+        handles.timestampFd = open(timestampDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+        if (handles.timestampFd == -1) {
+            throw std::runtime_error("Failed to open timestamp data file: " + timestampDataFile);
+        }
+    }
+
+    return handles;
+}
+
+void EmbcacheManager::CloseTableFiles(TableFileHandles& handles) {
+    if (handles.keyFd != -1) {
+        close(handles.keyFd);
+        handles.keyFd = -1;
+    }
+    if (handles.embFd != -1) {
+        close(handles.embFd);
+        handles.embFd = -1;
+    }
+    if (handles.m1Fd != -1) {
+        close(handles.m1Fd);
+        handles.m1Fd = -1;
+    }
+    if (handles.m2Fd != -1) {
+        close(handles.m2Fd);
+        handles.m2Fd = -1;
+    }
+    if (handles.admitFd != -1) {
+        close(handles.admitFd);
+        handles.admitFd = -1;
+    }
+    if (handles.timestampFd != -1) {
+        close(handles.timestampFd);
+        handles.timestampFd = -1;
+    }
+}
+
 void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
 {
-    LOG_INFO("open file once for a table");
+    LOG_INFO("Start saving...");
     auto fileSystemPtr = GetFileSystem(path);
     Check4Write(fileSystemPtr, path, rank);
+
     for (int32_t i = 0; i < embNum_; i++) {
         std::string tableName = embConfigs_[i].tableName;
-        std::string pathPrefix = path + "/" + tableName + RANK_STR_PATH + std::to_string(rank);
-        std::string embDataFile = pathPrefix + EMBEDDING_STR_PATH + SLICE_DATA_PATH;
-        fileSystemPtr->CreateFileDir(embDataFile);
-        std::string keyDataFile = pathPrefix + KEY_STR_PATH + SLICE_DATA_PATH;
-        fileSystemPtr->CreateFileDir(keyDataFile);
-        CreateMomentumDir(pathPrefix, fileSystemPtr);
 
-        auto keyFd = open(keyDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
-        auto embFd = open(embDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
-        if (embFd == -1) {
-            throw std::runtime_error("Failed to open embedding file.");
-        }
-        std::string momentum1DataFile = pathPrefix + MOMENTUM1_STR_PATH + SLICE_DATA_PATH;
-        int m1Fd = 0;
-        if (optimNum_ > 0) {
-            m1Fd = open(momentum1DataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
-            if (m1Fd == -1) {
-                throw std::runtime_error("Failed to open momentum1 file.");
-            }
-        }
-        std::string momentum2DataFile = pathPrefix + MOMENTUM2_STR_PATH + SLICE_DATA_PATH;
-        int m2Fd = 0;
-        if (optimNum_ > 1) {
-            m2Fd = open(momentum2DataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
-            if (m2Fd == -1) {
-                throw std::runtime_error("Failed to open momentum2 file.");
-            }
-        }
+        std::string pathPrefix = path + "/" + tableName + RANK_STR_PATH + std::to_string(rank);
+
+        auto handles = OpenTableFiles(pathPrefix);
 
         size_t count = 0;
         std::vector<int64_t> saveKeys;
@@ -488,15 +565,15 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         ctx.optimNum = embConfigs_[i].optimNum;
         ctx.admitEnabled = embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled();
 
-        ctx.keyDataFile = keyDataFile;
-        ctx.embDataFile = embDataFile;
-        ctx.momentum1DataFile = momentum1DataFile;
-        ctx.momentum2DataFile = momentum2DataFile;
+        ctx.keyDataFile = handles.keyDataFile;
+        ctx.embDataFile = handles.embDataFile;
+        ctx.momentum1DataFile = handles.momentum1DataFile;
+        ctx.momentum2DataFile = handles.momentum2DataFile;
 
-        ctx.keyFd = keyFd;
-        ctx.embFd = embFd;
-        ctx.m1Fd = m1Fd;
-        ctx.m2Fd = m2Fd;
+        ctx.keyFd = handles.keyFd;
+        ctx.embFd = handles.embFd;
+        ctx.m1Fd = handles.m1Fd;
+        ctx.m2Fd = handles.m2Fd;
 
         ctx.saveKeys = embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled() ? &saveKeys : nullptr;
 
@@ -519,14 +596,183 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
 
         // save feature filter related data
         SaveFeatureAdmitAndEvictInfo(fileSystemPtr, i, pathPrefix, saveKeys);
+        CloseTableFiles(handles);
         LOG_INFO("In save, table:{}, save data shape: [{}, {}].", tableName, count, embDim);
         }
 }
 
-void EmbcacheManager::WriteEmbeddingEntry(
-    int64_t key,
-    const float* value,
-    const EmbeddingTableWriteContext& ctx)
+void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
+{
+    LOG_INFO("Start merging files for the whole world size: %d", worldSize);
+    
+    auto fileSystemPtr = GetFileSystem(path);
+    Check4Write(fileSystemPtr, path, 0); 
+
+    for (int32_t i = 0; i < embNum_; i++) {
+        std::string tableName = embConfigs_[i].tableName;
+        std::string dstPathPrefix = path + "/" + tableName;
+        
+        auto dstHandles = OpenTableFiles(dstPathPrefix, i);
+
+        size_t totalCount = 0; // 用于累加所有 rank 的 key 数量
+
+        size_t totalAdmitCount = 0; // 用于累加所有 rank 的 admit key 数量
+
+        size_t totalTimestampCount = 0; // 用于累加所有 rank 的 timestamp key 数量
+
+        // 遍历每个 rank
+        for (int rankId = 0; rankId < worldSize; rankId++) {
+            std::string srcKeyAttrFile = srcPathPrefix + KEY_STR_PATH + SLICE_ATTR_PATH;
+            if (!fileSystemPtr->FileExists(srcKeyAttrFile)) {
+                throw std::runtime_error("Attribute file not found: " + srcKeyAttrFile);
+            }
+
+            std::vector<int64_t> attr(2);
+            auto readBytes = fileSystemPtr->Read(srcKeyAttrFile, reinterpret_cast<char*>(attr.data()), sizeof(int64_t) * 2);
+            if (readBytes != static_cast<ssize_t>(sizeof(int64_t) * 2)) {
+                throw std::runtime_error("Failed to read attribute file: " + srcKeyAttrFile);
+            }
+            totalCount += static_cast<size_t>(attr[1]); // attr[1] 是 count
+
+            std::vector<int64_t> admitAttr(2);
+            if (embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled()) {
+                std::string srcAdmitAttrFile = srcPathPrefix + ADMIT_STR_PATH + SLICE_ATTR_PATH;
+                if (!fileSystemPtr->FileExists(srcAdmitAttrFile)) {
+                    throw std::runtime_error("Admit attribute file not found: " + srcAdmitAttrFile);
+                }
+
+                auto readAdmitBytes = fileSystemPtr->Read(srcAdmitAttrFile, reinterpret_cast<char*>(admitAttr.data()), sizeof(int64_t) * 2);
+                if (readAdmitBytes != static_cast<ssize_t>(sizeof(int64_t) * 2)) {
+                    throw std::runtime_error("Failed to read admit attribute file: " + srcAdmitAttrFile);
+                }
+                totalAdmitCount += static_cast<size_t>(admitAttr[1]); // admitAttr[1] 是 admit count
+            }
+            
+            std::vector<int64_t> timestampAttr(2);
+            if (embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
+                std::string srcTimestampAttrFile = srcPathPrefix + TIMESTAMP_STR_PATH + SLICE_ATTR_PATH;
+                if (!fileSystemPtr->FileExists(srcTimestampAttrFile)) {
+                    throw std::runtime_error("Timestamp attribute file not found: " + srcTimestampAttrFile);
+                }
+
+                auto readTimestampBytes = fileSystemPtr->Read(srcTimestampAttrFile, reinterpret_cast<char*>(timestampAttr.data()), sizeof(int64_t) * 2);
+                if (readTimestampBytes != static_cast<ssize_t>(sizeof(int64_t) * 2)) {
+                    throw std::runtime_error("Failed to read timestamp attribute file: " + srcTimestampAttrFile);
+                }
+                totalTimestampCount += static_cast<size_t>(timestampAttr[1]); // timestampAttr[1] 是 timestamp count
+            }
+
+            // 2. 打开源文件并合并
+            auto srcHandles = OpenTableFiles(srcPathPrefix, i);
+
+            try {
+                MergeSingleFile(fileSystemPtr, srcHandles.keyDataFile, srcHandles.keyFd, 
+                               dstHandles.keyFd, dstHandles.keyDataFile);
+
+                MergeSingleFile(fileSystemPtr, srcHandles.embDataFile, srcHandles.embFd, 
+                               dstHandles.embFd, dstHandles.embDataFile);
+
+                if (optimNum_ > 0) {
+                    MergeSingleFile(fileSystemPtr, srcHandles.momentum1DataFile, srcHandles.m1Fd, 
+                                   dstHandles.m1Fd, dstHandles.momentum1DataFile);
+                }
+                if (optimNum_ > 1) {
+                    MergeSingleFile(fileSystemPtr, srcHandles.momentum2DataFile, srcHandles.m2Fd, 
+                                   dstHandles.m2Fd, dstHandles.momentum2DataFile);
+                }
+                if (embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled()) {
+                    MergeSingleFile(fileSystemPtr, srcHandles.admitDataFile, srcHandles.admitFd,
+                                dstHandles.admitFd, dstHandles.admitDataFile);
+                }
+                if (embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
+                    MergeSingleFile(fileSystemPtr, srcHandles.timestampDataFile, srcHandles.timestampFd,
+                                dstHandles.timestampFd, dstHandles.timestampDataFile);
+                }
+
+                CloseTableFiles(srcHandles); 
+            } catch (const std::exception& e) {
+                LOG_ERROR("Error merging rank %d for table %s: %s", rankId, tableName.c_str(), e.what());
+                CloseTableFiles(srcHandles);
+                throw std::runtime_error("Failed merging files");
+            }
+        }
+
+        // 3. 合并完成后，写入新的 attribute 文件（使用 totalCount）
+        WriteAttributeFile(i, dstPathPrefix, totalCount, fileSystemPtr);
+
+        // write attribute file for admit count
+        if (embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled()) {
+            std::string admitAttributeFile = dstPathPrefix + ADMIT_STR_PATH + SLICE_ATTR_PATH;
+            fileSystemPtr->CreateFileDir(admitAttributeFile);
+            std::vector<int64_t> admitAttrVec = {sizeof(int64_t), static_cast<long>(totalAdmitCount)};
+            WriteData(fileSystemPtr, admitAttributeFile, reinterpret_cast<const char*>(admitAttrVec.data()),
+                      admitAttrVec.size() * sizeof(int64_t));
+        }
+        // write attribute file for timestamp count
+        if (embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
+            std::string timestampAttributeFile = dstPathPrefix + TIMESTAMP_STR_PATH + SLICE_ATTR_PATH;
+            fileSystemPtr->CreateFileDir(timestampAttributeFile);
+            std::vector<int64_t> timestampAttrVec = {sizeof(int64_t), static_cast<long>(totalTimestampCount)};
+            WriteData(fileSystemPtr, timestampAttributeFile, reinterpret_cast<const char*>(timestampAttrVec.data()),
+                      timestampAttrVec.size() * sizeof(int64_t));
+        }
+
+        CloseTableFiles(dstHandles);
+        LOG_INFO("Finished merging table: %s, total keys: %zu", tableName.c_str(), totalCount);
+    }
+}
+
+void EmbcacheManager::MergeSingleFile(const std::shared_ptr<FileSystem>& fsPtr, const std::string& srcFilePath,
+                                      int srcFd, int dstFd, const std::string& dstFilePath)
+{
+    if (srcFd == -1) {
+        throw std::runtime_error("Failed to open source file: " + srcFilePath);
+    }
+    if (dstFd == -1) {
+        throw std::runtime_error("Invalid destination file descriptor for: " + dstFilePath);
+    }
+
+    struct stat st;
+    if (fstat(srcFd, &st) != 0) {
+        throw std::runtime_error("fstat failed on source file: " + srcFilePath + ", errno=" + std::to_string(errno));
+    }
+    int64_t fileSize = static_cast<int64_t>(st.st_size);
+
+    if (fileSize <= 0) {
+        LOG_WARN("Source file is empty: %s", srcFilePath.c_str());
+        return;
+    }
+
+    std::vector<char> buffer(BUFFER_SIZE);
+
+    int64_t totalBytesRead = 0;
+    while (totalBytesRead < fileSize) {
+        size_t toRead = static_cast<size_t>(
+            std::min(static_cast<int64_t>(BUFFER_SIZE), fileSize - totalBytesRead)
+        );
+
+        ssize_t bytesRead = read(srcFd, buffer.data(), toRead);
+        if (bytesRead <= 0) {
+            if (bytesRead == 0) {
+                throw std::runtime_error("Unexpected EOF while reading: " + srcFilePath);
+            } else {
+                throw std::runtime_error("Read error on source file: " + srcFilePath + ", errno=" + std::to_string(errno));
+            }
+        }
+
+        // 使用你现有的 WriteData 函数写入目标文件
+        WriteData(fsPtr, dstFilePath, buffer.data(), static_cast<size_t>(bytesRead), dstFd);
+
+        totalBytesRead += bytesRead;
+    }
+
+    LOG_INFO("Merged %lld bytes from %s to %s",
+             static_cast<long long>(totalBytesRead),
+             srcFilePath.c_str(),
+             dstFilePath.c_str());
+}
+
+void EmbcacheManager::WriteEmbeddingEntry(int64_t key, const float* value, const EmbeddingTableWriteContext& ctx)
 {
     WriteData(ctx.fileSystem, ctx.keyDataFile,
         reinterpret_cast<const char*>(&key), sizeof(int64_t), ctx.keyFd);
@@ -635,18 +881,23 @@ void EmbcacheManager::WriteAttributeFile(int32_t tableIndex, const std::string& 
     }
 }
 
-void EmbcacheManager::Load(const std::string& path, int rank, bool incremental)
+void EmbcacheManager::Load(const std::string& path, int rank, int world_size, bool incremental, bool global_load)
 {
     auto fileSystemPtr = GetFileSystem(path);
     TORCH_CHECK(fileSystemPtr != nullptr, "fileSystemPtr should not be nullptr");
+    TORCH_CHECK(world_size > 0, "world_size must be positive");
+    TORCH_CHECK(rank >= 0 && rank < world_size, "rank must be in [0, world_size)");
 
     for (int32_t i = 0; i < embNum_; i++) {
         std::string tableName = embConfigs_[i].tableName;
-        LOG_INFO("Start load, rank:{}, table:{}.", rank, tableName);
+        LOG_INFO("Start load, rank:{}, table:{}, global_load:{}.", rank, tableName, global_load);
         TableRankParam tableParams(embConfigs_[i].tableName, i, embConfigs_[i].embDim, rank);
-        std::string filePrefix = path + "/" + tableName + "/rank" + std::to_string(rank);
 
-        // if not incremental load, reset tables firset
+        std::string filePrefix = global_load 
+            ? (path + "/" + tableName)
+            : (path + "/" + tableName + "/rank" + std::to_string(rank));
+
+        // Reset table if not incremental
         if (!incremental) {
             embeddingTables_[i].reset();
             if (enableFastHashMap_) {
@@ -655,31 +906,69 @@ void EmbcacheManager::Load(const std::string& path, int rank, bool incremental)
                 embeddingTables_[i] = std::make_unique<EmbTableUnorderedMap>(embConfigs_[i]);
             }
         }
-        // load key
-        std::vector<int64_t> keys;
+
+        // Load all keys from key/slice.data
+        std::vector<int64_t> allKeys;
         std::string keyAttrFile = filePrefix + "/key/slice.attribute";
         std::string keysDataFile = filePrefix + "/key/slice.data";
-        ReadKeysData(fileSystemPtr, keys, keyAttrFile, keysDataFile);
+        ReadKeysData(fileSystemPtr, allKeys, keyAttrFile, keysDataFile);
 
-        // if incremental load, remove swapmanager keys first, else clear incremental key set
+        std::vector<int64_t> localKeys;
+        std::vector<int64_t> localOffsets;
+
+        if (global_load) {
+            // Global mode: filter keys by rank and record their global offsets
+            for (size_t idx = 0; idx < allKeys.size(); ++idx) {
+                if (allKeys[idx] % world_size == rank) {
+                    localKeys.push_back(allKeys[idx]);
+                    localOffsets.push_back(static_cast<int64_t>(idx));
+                }
+            }
+            LOG_INFO("Global load: total keys={}, local keys={}.", allKeys.size(), localKeys.size());
+        } else {
+            // Non-global mode: all keys belong to this rank
+            localKeys = std::move(allKeys);
+            // In non-global mode, the file is already rank-local,
+            // so offset = position in localKeys (0, 1, 2, ...)
+            localOffsets.resize(localKeys.size());
+            std::iota(localOffsets.begin(), localOffsets.end(), 0LL);
+        }
+
+        // Handle incremental logic
         if (incremental) {
-            swapManagers_[i].RemoveKeys(keys);
+            swapManagers_[i].RemoveKeys(localKeys);
         } else {
             incrementalKeySets_[i].clear();
         }
 
-        // load embedding and optimizer
-        auto loadCountOneTime = GetOneTimeLoadCount(embConfigs_[i].embDim);
-        for (size_t j = 0; j < keys.size(); j += loadCountOneTime) {
-            auto start = keys.begin() + static_cast<int64_t>(j);
-            auto end = keys.begin() + std::min(j + loadCountOneTime, keys.size());
-            std::vector<int64_t> sliceKeys(start, end);
-            tableParams.loadEmbeddingOffset = static_cast<int64_t>(j);
-            LoadEmbeddingAndOptimizer(fileSystemPtr, i, filePrefix, sliceKeys, tableParams);
+        if (localKeys.empty()) {
+            LOG_INFO("No keys for rank {} in table {}, skip.", rank, tableName);
+            continue;
+        }
+
+        // keys with offsets
+        std::vector<KeyWithOffset> keysWithOffsets;
+        keysWithOffsets.reserve(localKeys.size());
+
+        // Batch load
+        auto loadCount = GetOneTimeLoadCount(embConfigs_[i].embDim);
+        for (size_t j = 0; j < localKeys.size(); j += loadCount) {
+            size_t end = std::min(j + loadCount, localKeys.size());
+            
+            // Build batch of KeyWithOffset
+            std::vector<KeyWithOffset> batch;
+            batch.reserve(end - j);
+            for (size_t idx = j; idx < end; ++idx) {
+                batch.push_back({localKeys[idx], localOffsets[idx]});
+                keysWithOffsets.push_back({localKeys[idx], localOffsets[idx]});
+            }
+
+            // Unified call!
+            LoadEmbeddingAndOptimizer(fileSystemPtr, i, filePrefix, batch, tableParams);
         }
 
         // load feature filter related data
-        LoadFeatureAdmitAndEvictInfo(fileSystemPtr, i, filePrefix, keys, incremental);
+        LoadFeatureAdmitAndEvictInfo(fileSystemPtr, i, filePrefix, keyswithOffsets, tableParams);
     }
 }
 
@@ -692,35 +981,47 @@ int32_t EmbcacheManager::GetOneTimeLoadCount(int32_t embDim)
 }
 
 void EmbcacheManager::LoadEmbeddingAndOptimizer(const shared_ptr<FileSystem>& fileSystemPtr, int32_t tableIndex,
-                                                const string& filePrefix, const vector<int64_t>& keys,
+                                                const string& filePrefix, const vector<KeyWithOffset>& keysWithOffsets,
                                                 const TableRankParam& tableParams)
 {
-    vector<vector<float>> embeddings;
-    string embFilePath = filePrefix + "/embedding/slice.data";
-    ReadEmbeddings(fileSystemPtr, embeddings, embFilePath, keys.size(), tableParams);
+    if (keysWithOffsets.empty()) {
+        return;
+    }
 
-    // load optimizer parameter
-    vector<vector<float>> momentum1;
+    // 分离 keys 和 offsets
+    std::vector<int64_t> keys;
+    std::vector<int64_t> offsets;
+    keys.reserve(keysWithOffsets.size());
+    offsets.reserve(keysWithOffsets.size());
+    for (const auto& ko : keysWithOffsets) {
+        keys.push_back(ko.key);
+        offsets.push_back(ko.offset);
+    }
+
+    // Load embedding
+    std::vector<std::vector<float>> embeddings;
+    ReadEmbeddings(fileSystemPtr, embeddings, filePrefix + "/embedding/slice.data", offsets, tableParams);
+
+    // Load momentum1 if needed
+    std::vector<std::vector<float>> momentum1;
     if (optimNum_ > 0) {
-        string momentum1FilePath = filePrefix + "/momentum1/slice.data";
-        ReadEmbeddings(fileSystemPtr, momentum1, momentum1FilePath, keys.size(), tableParams);
+        ReadEmbeddings(fileSystemPtr, momentum1, filePrefix + "/momentum1/slice.data", offsets, tableParams);
     }
-    vector<vector<float>> momentum2;
+
+    // Load momentum2 if needed
+    std::vector<std::vector<float>> momentum2;
     if (optimNum_ > 1) {
-            string momentum2FilePath = filePrefix + "/momentum2/slice.data";
-            ReadEmbeddings(fileSystemPtr, momentum2, momentum2FilePath, keys.size(), tableParams);
+        ReadEmbeddings(fileSystemPtr, momentum2, filePrefix + "/momentum2/slice.data", offsets, tableParams);
     }
+
     RecordLoadDebugInfo(keys, embeddings, momentum1, momentum2, tableParams);
 
-    for (size_t k = 0; k < keys.size(); k++) {
-        vector<int64_t> insertKey = {keys[k]};
-        vector<float*> momentum = {};
-        if (optimNum_ > 0) {
-            momentum.emplace_back(momentum1[k].data());
-        }
-        if (optimNum_ > 1) {
-            momentum.emplace_back(momentum2[k].data());
-        }
+    // Insert into table
+    for (size_t k = 0; k < keys.size(); ++k) {
+        std::vector<int64_t> insertKey = {keys[k]};
+        std::vector<float*> momentum;
+        if (optimNum_ > 0) momentum.push_back(momentum1[k].data());
+        if (optimNum_ > 1) momentum.push_back(momentum2[k].data());
         embeddingTables_[tableIndex]->InsertOrAssign(insertKey, embeddings[k].data(), momentum);
     }
 }
@@ -813,27 +1114,36 @@ void EmbcacheManager::CheckEmbeddingDim(const std::shared_ptr<FileSystem>& fileS
 
 void EmbcacheManager::ReadEmbeddings(const std::shared_ptr<FileSystem>& fileSystemPtr,
                                      std::vector<std::vector<float>>& embeddings, const string& filePath,
-                                     size_t vectorSize, const TableRankParam& tableParams)
+                                     const std::vector<int64_t>& offsets, const TableRankParam& tableParams)
 {
-    LOG_INFO("In load, rank:{}, table:{}, start load file data:{}.", tableParams.rank, tableParams.tableName, filePath);
+    if (offsets.empty()) {
+        embeddings.clear();
+        return;
+    }
+
+    LOG_INFO("In load, rank:{}, table:{}, start load file data:{} for {} rows.",
+             tableParams.rank, tableParams.tableName, filePath, offsets.size());
+
     int32_t embDim = tableParams.embDim;
     CheckEmbeddingDim(fileSystemPtr, filePath, tableParams);
-    for (size_t i = 0; i < vectorSize; ++i) {
-        std::vector<float> tmp(embDim);
-        embeddings.emplace_back(tmp);
+
+    // Pre-allocate embeddings
+    embeddings.clear();
+    embeddings.reserve(offsets.size());
+    for (size_t i = 0; i < offsets.size(); ++i) {
+        embeddings.emplace_back(embDim);
     }
-    std::vector<int64_t> offsetVec(vectorSize);
-    std::iota(offsetVec.begin(), offsetVec.end(), tableParams.loadEmbeddingOffset);
+
     ssize_t readBytes;
     try {
-        readBytes = fileSystemPtr->Read(filePath, embeddings, 0, offsetVec, embDim);
+        readBytes = fileSystemPtr->Read(filePath, embeddings, 0, offsets, embDim);
     } catch (std::runtime_error& e) {
         auto errMsg = Logger::Format("In load, rank:{}, table:{}, load file error: {}.", tableParams.rank,
             tableParams.tableName, filePath);
         LOG_ERROR(errMsg);
         throw std::runtime_error(errMsg);
     }
-    auto expectReadBytes = static_cast<ssize_t>(embeddings.size() * embDim * sizeof(float));
+    auto expectReadBytes = static_cast<ssize_t>(offsets.size() * embDim * sizeof(float));
     if (readBytes != expectReadBytes) {
         auto errMsg = Logger::Format("Read data to file error, expect read bytes:{}, actual read bytes:{}, file:{}",
             filePath, expectReadBytes, readBytes);
@@ -1127,20 +1437,40 @@ void EmbcacheManager::SaveFeatureCount(const std::shared_ptr<FileSystem>& fileSy
 
 void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSystem>& fileSystemPtr,
                                                    int32_t tableIndex, const std::string& filePrefix,
-                                                   const std::vector<int64_t>& saveKeys, bool incremental)
+                                                   const std::vector<KeyWithOffset>& keysWithOffsets,
+                                                   bool incremental)
 {
-    if (embConfigs_[tableIndex].admitAndEvictConfig.IsAdmitEnabled() && !saveKeys.empty()) {
+    std::vector<int64_t> keys;
+    std::vector<int64_t> offsets;
+    keys.reserve(keysWithOffsets.size());
+    offsets.reserve(keysWithOffsets.size());
+    for (const auto& ko : keysWithOffsets) {
+        keys.push_back(ko.key);
+        offsets.push_back(ko.offset);
+    }
+    if (embConfigs_[tableIndex].admitAndEvictConfig.IsAdmitEnabled()) && !keysWithOffsets.empty() {
         TimeCost loadCountDataTC;
         // read key count data
         std::vector<uint64_t> keyCountVec;
         std::string keyAttrFile = filePrefix + ADMIT_STR_PATH + SLICE_ATTR_PATH;
         std::string keysDataFile = filePrefix + ADMIT_STR_PATH + SLICE_DATA_PATH;
         ReadKeysData(fileSystemPtr, keyCountVec, keyAttrFile, keysDataFile);
+        // 需要根据offsets筛选出当前卡的key count数据
+        std::vector<uint64_t> filteredKeyCountVec;
+        filteredKeyCountVec.reserve(keys.size());
+        for (size_t i = 0; i < offsets.size(); ++i) {
+            auto offset = offsets[i];
+            TORCH_CHECK(offset >= 0 && offset < static_cast<int64_t>(keyCountVec.size()),
+                        "Offset value {} is out of range [0, {}).", offset, keyCountVec.size());
+            filteredKeyCountVec.push_back(keyCountVec[offset]);
+            LOG_TRACE("In load key count, tableIndex:{}, key:{}, count:{}.", tableIndex, keys[i],
+                      filteredKeyCountVec[i]);
+        }
         // if not incremental load, need clear feature count map first
         if (!incremental) {
             featureFilters_[tableIndex]->ClearFeatureCountMap();
         }
-        featureFilters_[tableIndex]->LoadFeatureRecords(saveKeys, keyCountVec);
+        featureFilters_[tableIndex]->LoadFeatureRecords(keys, filteredKeyCountVec);
         LOG_INFO("The loadCountDataTC(ms):{}.", loadCountDataTC.ElapsedMS());
     }
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsEvictEnabled()) {
@@ -1157,6 +1487,15 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
             return;
         }
 
+        // 根据keys筛选出当前卡的key对应的offset
+        std::unordered_set<int64_t> keySet(keys.begin(), keys.end());
+        std::vector<int64_t> eventOffsets;
+        for (size_t i = 0; i < keysVec.size(); ++i) {
+            if (keySet.find(keysVec[i]) != keySet.end()) {
+                eventOffsets.push_back(static_cast<int64_t>(i));
+            }
+        }
+
         // read timestamp
         std::vector<int64_t> keyTimestampVec;
         std::string evictTsDataFile = filePrefix + EVICT_STR_PATH + SLICE_EVICT_TS_DATA_PATH;
@@ -1168,7 +1507,7 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
         }
 
         // data load
-        featureFilters_[tableIndex]->LoadTimestampRecords(keysVec, keyTimestampVec);
+        featureFilters_[tableIndex]->LoadTimestampRecords(keysVec, keyTimestampVec, eventOffsets);
         LOG_INFO("The loadTsDataTC(ms):{}.", loadTsDataTC.ElapsedMS());
     }
 }

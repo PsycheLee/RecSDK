@@ -58,6 +58,7 @@ constexpr int EMB_ATTRIBUTE_DATA_LEN = 3;
 constexpr int64_t ATTR_VEC_INIT_VALUE = -1;
 constexpr long long KEY_SIZE_MAX = 1e9L;
 constexpr int32_t MAX_EMB_DIM = 4096;
+const size_t BUFFER_SIZE = 64 * 1024; // 64KB buffer size for merge file
 // load embedding count for one loop; about 5GB in size when use Adam: 100000*4096*4*3/(1024**3) = 4.58GB
 constexpr int32_t ONE_TIME_LOAD_DIM_4096 = 100000;
 const std::string ATTR_SUFFIX = "attribute";
@@ -156,9 +157,11 @@ public:
 
     void Save(const std::string& path, int rank, bool incremental);
 
+    void MergeFiles(const std::string& path, int worldSize);
+
     void Embedding2Host(const at::Tensor& weightsDev, const std::vector<at::Tensor>& momentumDev);
 
-    void Load(const std::string& path, int rank, bool incremental);
+    void Load(const std::string& path, int rank, int worldSize, bool incremental, bool globalLoad);
 
 private:
     SwapInfo ComputeSwapInfo(const at::Tensor& batchKeys, const std::vector<int64_t>& offsetPerKey,
@@ -236,7 +239,33 @@ private:
         std::vector<int64_t>* saveKeys = nullptr;
     };
 
+    struct TableFileHandles {
+        int embFd = -1;
+        int keyFd = -1;
+        int m1Fd = -1;
+        int m2Fd = -1;
+        int admitFd = -1;
+        int timestampFd = -1;
+
+        std::string embDataFile;
+        std::string keyDataFile;
+        std::string momentum1DataFile;
+        std::string momentum2DataFile;
+
+        std::string admitAttrFile;
+        std::string admitDataFile;
+        std::string timestampAttrFile;
+        std::string timestampDataFile;
+    };
+
+    struct KeyWithOffset {
+        int64_t key;
+        int64_t offset; // global file row index
+    };
+
     void WriteEmbeddingEntry(int64_t key, const float* value, const EmbeddingTableWriteContext& ctx);
+    TableFileHandles OpenTableFile(const std::string& prefixPath)
+    void CloseTableFiles(TableFileHandles& handles)
 
 private:
     int32_t embNum_;
