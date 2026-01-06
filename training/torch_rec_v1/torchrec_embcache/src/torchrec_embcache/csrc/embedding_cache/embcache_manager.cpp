@@ -447,18 +447,27 @@ TableFileHandles EmbcacheManager::OpenTableFiles(const std::string& prefix, int3
     handles.momentum1DataFile = prefix + MOMENTUM1_STR_PATH + SLICE_DATA_PATH;
     handles.momentum2DataFile = prefix + MOMENTUM2_STR_PATH + SLICE_DATA_PATH;
 
-    // === 新增：Admit (FeatureCount) 路径 ===
+    // === Admit (FeatureCount) 路径 ===
     handles.admitAttrFile = prefix + ADMIT_STR_PATH + SLICE_ATTR_PATH;
     handles.admitDataFile = prefix + ADMIT_STR_PATH + SLICE_DATA_PATH;
+
+    // === Timestamp 路径 ===
+    handles.timestampAttrFile = prefix + EVICT_STR_PATH + SLICE_ATTR_PATH;
+    handles.timestampDataFile = prefix + EVICT_STR_PATH + SLICE_DATA_PATH;
 
     // === 创建目录 ===
     fileSystemPtr->CreateFileDir(handles.embDataFile);
     fileSystemPtr->CreateFileDir(handles.keyDataFile);
     CreateMomentumDir(prefix, fileSystemPtr);
 
-    // 创建 admit 目录（即使不启用，提前创建也无害；或按需创建）
+    // 创建 admit 目录
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsAdmitEnabled()) {
         fileSystemPtr->CreateFileDir(handles.admitDataFile);
+    }
+
+    // 创建 timestamp 目录
+    if (embConfigs_[tableIndex].admitAndEvictConfig.IsTimestampEnabled()) {
+        fileSystemPtr->CreateFileDir(handles.timestampDataFile);
     }
 
     // === 打开文件描述符（O_APPEND 模式用于 merge 写入）===
@@ -498,8 +507,6 @@ TableFileHandles EmbcacheManager::OpenTableFiles(const std::string& prefix, int3
     // === 打开 timestamp data 文件 ===
     handles.timestampFd = -1; // 初始化
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsTimestampEnabled()) {
-        std::string timestampDataFile = prefix + TIMESTAMP_STR_PATH + SLICE_DATA_PATH;
-        fileSystemPtr->CreateFileDir(timestampDataFile);
         handles.timestampFd = open(timestampDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
         if (handles.timestampFd == -1) {
             throw std::runtime_error("Failed to open timestamp data file: " + timestampDataFile);
@@ -622,10 +629,8 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
 
         // 遍历每个 rank
         for (int rankId = 0; rankId < worldSize; rankId++) {
+            std::string srcPathPrefix = path + "/" + tableName + RANK_STR_PATH + std::to_string(rankId);
             std::string srcKeyAttrFile = srcPathPrefix + KEY_STR_PATH + SLICE_ATTR_PATH;
-            if (!fileSystemPtr->FileExists(srcKeyAttrFile)) {
-                throw std::runtime_error("Attribute file not found: " + srcKeyAttrFile);
-            }
 
             std::vector<int64_t> attr(2);
             auto readBytes = fileSystemPtr->Read(srcKeyAttrFile, reinterpret_cast<char*>(attr.data()), sizeof(int64_t) * 2);
@@ -637,9 +642,6 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
             std::vector<int64_t> admitAttr(2);
             if (embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled()) {
                 std::string srcAdmitAttrFile = srcPathPrefix + ADMIT_STR_PATH + SLICE_ATTR_PATH;
-                if (!fileSystemPtr->FileExists(srcAdmitAttrFile)) {
-                    throw std::runtime_error("Admit attribute file not found: " + srcAdmitAttrFile);
-                }
 
                 auto readAdmitBytes = fileSystemPtr->Read(srcAdmitAttrFile, reinterpret_cast<char*>(admitAttr.data()), sizeof(int64_t) * 2);
                 if (readAdmitBytes != static_cast<ssize_t>(sizeof(int64_t) * 2)) {
@@ -651,9 +653,6 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
             std::vector<int64_t> timestampAttr(2);
             if (embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
                 std::string srcTimestampAttrFile = srcPathPrefix + TIMESTAMP_STR_PATH + SLICE_ATTR_PATH;
-                if (!fileSystemPtr->FileExists(srcTimestampAttrFile)) {
-                    throw std::runtime_error("Timestamp attribute file not found: " + srcTimestampAttrFile);
-                }
 
                 auto readTimestampBytes = fileSystemPtr->Read(srcTimestampAttrFile, reinterpret_cast<char*>(timestampAttr.data()), sizeof(int64_t) * 2);
                 if (readTimestampBytes != static_cast<ssize_t>(sizeof(int64_t) * 2)) {

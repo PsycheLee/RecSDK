@@ -159,6 +159,9 @@ public:
 
     void MergeFiles(const std::string& path, int worldSize);
 
+    void MergeSingleFile(const std::shared_ptr<FileSystem>& fileSystemPtr, const std::string& srcFilePath,
+                         int srcFd, int dstFd, const std::string& dstFilePath);
+
     void Embedding2Host(const at::Tensor& weightsDev, const std::vector<at::Tensor>& momentumDev);
 
     void Load(const std::string& path, int rank, int worldSize, bool incremental, bool globalLoad);
@@ -264,8 +267,8 @@ private:
     };
 
     void WriteEmbeddingEntry(int64_t key, const float* value, const EmbeddingTableWriteContext& ctx);
-    TableFileHandles OpenTableFile(const std::string& prefixPath)
-    void CloseTableFiles(TableFileHandles& handles)
+    TableFileHandles OpenTableFiles(const std::string& prefixPath);
+    void CloseTableFiles(TableFileHandles& handles);
 
 private:
     int32_t embNum_;
