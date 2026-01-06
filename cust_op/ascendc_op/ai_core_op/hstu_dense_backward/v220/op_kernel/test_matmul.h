@@ -116,7 +116,7 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
 
     const AddrArgs addrArgs = {gradAddr, qAddr, kAddr, vAddr, qGradAddr, kGradAddr, vGradAddr, workspaceAddr};
     const BaseShapeArgs baseShape = {1, headNum, headDim, seqLen};
-    MmMgmtFp16R0Jagged<half, blockHeightQ, blockHeightK, headNum, headDim, TestTilingData> mgmt;
+    MmMgmtFp16R0Jagged<half, blockHeightQ, blockHeightK, headDim, TestTilingData> mgmt;
     mgmt.Init(&addrArgs, &baseShape);
 
     InitWorkSpace(queueTemp, mgmt.q_, seqLen, headNum, headDim, valueScale);
@@ -155,12 +155,12 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
 
     float result = GetValueFromQueue<half>(queueTemp, mgmt.qkTemp_, 0);
     float golden = 0.0016f;
-    printf("QkMatmulTest result 0: %f, golden: %f\n", result, golden);
+    PRINTF("QkMatmulTest result 0: %f, golden: %f\n", result, golden);
     assert(AbsScalar(result, golden) < loss, "QkMatmulTest result 0 ERROR \n");
 
     result = GetValueFromQueue<half>(queueTemp, mgmt.gvTemp_, 0);
     golden = 0.0016f;
-    printf("GvMatmulTest result 0: %f, golden: %f\n", result, golden);
+    PRINTF("GvMatmulTest result 0: %f, golden: %f\n", result, golden);
     assert(AbsScalar(result, golden) < loss, "GvMatmulTest result 0 ERROR \n");
 
     mgmt.DoKGradMatmul(0, 0, 0, seqLen, seqLen, true);
@@ -178,17 +178,17 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
 
     result = GetValueFromQueue<float>(queueTemp, mgmt.kGradAccumTemp_, 0);
     golden = 0.001024f;
-    printf("KGradMatmulTest result 0: %f, golden: %f\n", result, golden);
+    PRINTF("KGradMatmulTest result 0: %f, golden: %f\n", result, golden);
     assert(AbsScalar(result, golden) < loss, "KGradMatmulTest result ERROR \n");
 
     result = GetValueFromQueue<float>(queueTemp, mgmt.qGradAccumTemp_, 0);
     golden = 0.001024f;
-    printf("QGradMatmulTest result 0: %f, golden: %f\n", result, golden);
+    PRINTF("QGradMatmulTest result 0: %f, golden: %f\n", result, golden);
     assert(AbsScalar(result, golden) < loss, "QGradMatmulTest result ERROR \n");
 
     result = GetValueFromQueue<float>(queueTemp, mgmt.vGradAccumTemp_, 0);
     golden = 0.001024f;
-    printf("VGradMatmulTest result 0: %f, golden: %f\n", result, golden);
+    PRINTF("VGradMatmulTest result 0: %f, golden: %f\n", result, golden);
     assert(AbsScalar(result, golden) < loss, "VGradMatmulTest result ERROR \n");
 
     mgmt.QkOrGvMatmulWait();
@@ -196,12 +196,12 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
 
     result = GetValueFromQueue<half>(queueTemp, mgmt.qkTemp_[scoreTempOffset], 0);
     golden = 0.0064f;
-    printf("QkMatmulTest result 1: %f, golden: %f\n", result, golden);
+    PRINTF("QkMatmulTest result 1: %f, golden: %f\n", result, golden);
     assert(AbsScalar(result, golden) < loss, "QkMatmulTest result 0 ERROR \n");
 
     result = GetValueFromQueue<half>(queueTemp, mgmt.gvTemp_[scoreTempOffset], 0);
     golden = 0.0064f;
-    printf("GvMatmulTest result 1: %f, golden: %f\n", result, golden);
+    PRINTF("GvMatmulTest result 1: %f, golden: %f\n", result, golden);
     assert(AbsScalar(result, golden) < loss, "GvMatmulTest result 0 ERROR \n");
 
     mgmt.DoKGradMatmul(kGradTempOffset, blockSize, headDim, seqLen, seqLen, false);
@@ -214,17 +214,17 @@ __aicore__ inline void MmMgmtTest(GM_ADDR baseAddr)
 
     result = GetValueFromQueue<float>(queueTemp, mgmt.kGradAccumTemp_[kGradTempOffset], 0);
     golden = 0.0081920f;
-    printf("KGradMatmulTest result 1: %f, golden: %f\n", result, golden);
+    PRINTF("KGradMatmulTest result 1: %f, golden: %f\n", result, golden);
     assert(AbsScalar(result, golden) < loss, "KGradMatmulTest result ERROR \n");
 
     result = GetValueFromQueue<float>(queueTemp, mgmt.qGradAccumTemp_[qGradTempOffset], 0);
     golden = 0.0081920f;
-    printf("QGradMatmulTest result 1: %f, golden: %f\n", result, golden);
+    PRINTF("QGradMatmulTest result 1: %f, golden: %f\n", result, golden);
     assert(AbsScalar(result, golden) < loss, "QGradMatmulTest result ERROR \n");
 
     result = GetValueFromQueue<float>(queueTemp, mgmt.vGradAccumTemp_[vGradTempOffset], 0);
     golden = 0.0081920f;
-    printf("VGradMatmulTest result 1: %f, golden: %f\n", result, golden);
+    PRINTF("VGradMatmulTest result 1: %f, golden: %f\n", result, golden);
     assert(AbsScalar(result, golden) < loss, "VGradMatmulTest result ERROR \n");
 }
 #endif

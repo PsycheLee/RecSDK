@@ -104,9 +104,9 @@ __aicore__ inline void VectorScoreTest(GM_ADDR baseAddr)
     float qkGolden01 = 0.0f;
     float gvGolden01 = 0.0f;
 
-    printf("qkResult00: %f, gvResult00: %f, qkGolden00: %f, gvGolden00: %f\n", qkResult00, gvResult00, qkGolden00,
+    PRINTF("qkResult00: %f, gvResult00: %f, qkGolden00: %f, gvGolden00: %f\n", qkResult00, gvResult00, qkGolden00,
            gvGolden00);
-    printf("qkResult01: %f, gvResult01: %f, qkGolden01: %f, gvGolden01: %f\n", qkResult01, gvResult01, qkGolden01,
+    PRINTF("qkResult01: %f, gvResult01: %f, qkGolden01: %f, gvGolden01: %f\n", qkResult01, gvResult01, qkGolden01,
            gvGolden01);
     assert(AbsScalar(qkResult00, qkGolden00) < loss, "QkResult00 ERROR \n");
     assert(AbsScalar(gvResult00, gvGolden00) < loss, "GvResult00 ERROR \n");

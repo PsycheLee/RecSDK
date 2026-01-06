@@ -129,8 +129,8 @@ struct JaggedFp8R0TaskInfo {
     }
 };
 
-template <typename qType, typename oType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headNum,
-          uint32_t headDim>
+template <typename qType, typename oType, uint32_t blockHeightQ, uint32_t blockHeightK, 
+          uint32_t headDimPadding>
 class HstuJaggedF16R0Kernel {
 public:
     __aicore__ inline HstuJaggedF16R0Kernel() {}
@@ -158,6 +158,8 @@ public:
     {
         batchSize_ = backwardTilingData_->batchSize;
         maxSeqLen_ = backwardTilingData_->maxSeqLen;
+        headDim_ = backwardTilingData_->headDim;
+        headNum_ = backwardTilingData_->headNum;
 
         biasGradSeqLen_ = backwardTilingData_->biasGradSeqLen;
         siluScale_ = backwardTilingData_->siluScale;
@@ -166,7 +168,7 @@ public:
         aivNum_ = GetBlockNum() * VCORE_NUM_IN_ONE_AIC;
 
         AddrArgs addrArgs = {args.grad, args.q, args.k, args.v, args.qGrad, args.kGrad, args.vGrad, args.workspace};
-        BaseShapeArgs baseShape = {batchSize_, headNum, headDim, maxSeqLen_};
+        BaseShapeArgs baseShape = {batchSize_, headNum_, headDim_, maxSeqLen_};
         mm_mgmt_.Init(&addrArgs, &baseShape);
 
         enableTargetMask_ = backwardTilingData_->enableTargetMask == 1;
@@ -195,10 +197,10 @@ public:
         seqOffsetsGt_.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(args.seqOffset), this->batchSize_ + 1);
         this->batchSize_ = GetBatchSizeFromJaggedOffsetThis(seqOffsetsGt_, this->batchSize_ + 1);
 
-        int64_t bxn = this->batchSize_ * headNum;
+        int64_t bxn = this->batchSize_ * headNum_;
         auto coreNum = backwardTilingData_->aivNum;
 
-        auto taskAssigner = BlockTaskAssign(seqOffsetsGt_, coreNum, blockHeightQ, batchSize_, headNum);
+        auto taskAssigner = BlockTaskAssign(seqOffsetsGt_, coreNum, blockHeightQ, batchSize_, headNum_);
         int colBlock[2] = {0};
         int rowBlock[2] = {0};
 
@@ -258,7 +260,7 @@ public:
             headId += 1;
         }
 
-        if (headId == headNum) {
+        if (headId == headNum_) {
             headId = 0;
             batchId += 1;
 
@@ -284,12 +286,12 @@ public:
         computeTaskInfo_[curTaskId].rowId = rowId;
         computeTaskInfo_[curTaskId].colBlockPtr = &colInfo;
 
-        computeTaskInfo_[curTaskId].qOrGoffset = seqOffsetsGt_.GetValue(colInfo.batchId) * headNum * headDim +
-                                                 rowId * blockHeightQ * headNum * headDim + colInfo.headId * headDim;
+        computeTaskInfo_[curTaskId].qOrGoffset = seqOffsetsGt_.GetValue(colInfo.batchId) * headNum_ * headDim_ +
+                                                 rowId * blockHeightQ * headNum_ * headDim_ + colInfo.headId * headDim_;
 
-        computeTaskInfo_[curTaskId].kOrVOffset = seqOffsetsGt_.GetValue(colInfo.batchId) * headNum * headDim +
-                                                 colInfo.colId * blockHeightQ * headNum * headDim +
-                                                 colInfo.headId * headDim;
+        computeTaskInfo_[curTaskId].kOrVOffset = seqOffsetsGt_.GetValue(colInfo.batchId) * headNum_ * headDim_ +
+                                                 colInfo.colId * blockHeightQ * headNum_ * headDim_ +
+                                                 colInfo.headId * headDim_;
 
         computeTaskInfo_[curTaskId].rowLine = colInfo.curSeqLen - computeTaskInfo_[curTaskId].rowId * blockHeightQ;
         computeTaskInfo_[curTaskId].rowLine =
@@ -320,9 +322,9 @@ public:
         int64_t midScoreOffset = (taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
 
         int64_t qGradOutOffset =
-            seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].GetBatchId()) * headNum * headDim +
-            computeTaskInfo_[curTaskId].GetHeadId() * computeTaskInfo_[curTaskId].GetCurSeqLen() * headDim +
-            computeTaskInfo_[curTaskId].rowId * blockHeightQ * headDim;
+            seqOffsetsGt_.GetValue(computeTaskInfo_[curTaskId].GetBatchId()) * headNum_ * headDim_ +
+            computeTaskInfo_[curTaskId].GetHeadId() * computeTaskInfo_[curTaskId].GetCurSeqLen() * headDim_ +
+            computeTaskInfo_[curTaskId].rowId * blockHeightQ * headDim_;
 
         mm_mgmt_.DoQGradMatmul(qGradOutOffset, midScoreOffset, computeTaskInfo_[curTaskId].kOrVOffset,
                                computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine());
@@ -332,7 +334,7 @@ public:
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         int64_t midScoreOffset = (computeTaskInfo_[curTaskId].taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
-        int64_t kAccumOffset = (computeTaskInfo_[curTaskId].GetAccumId() % MID_USE_TIMES) * blockHeightK * headDim;
+        int64_t kAccumOffset = (computeTaskInfo_[curTaskId].GetAccumId() % MID_USE_TIMES) * blockHeightK * headDim_;
         bool isFirstBlock = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
         mm_mgmt_.DoKGradMatmul(kAccumOffset, midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
                                computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(),
@@ -354,12 +356,12 @@ public:
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         int64_t attnBiasOffset =
-            computeTaskInfo_[curTaskId].GetBatchId() * headNum * biasGradSeqLen_ * biasGradSeqLen_ +
+            computeTaskInfo_[curTaskId].GetBatchId() * headNum_ * biasGradSeqLen_ * biasGradSeqLen_ +
             computeTaskInfo_[curTaskId].GetHeadId() * biasGradSeqLen_ * biasGradSeqLen_ +
             computeTaskInfo_[curTaskId].rowId * blockHeightQ * biasGradSeqLen_ +
             computeTaskInfo_[curTaskId].GetColId() * blockHeightQ;
         int64_t attnBiasDiagonalOffset =
-            computeTaskInfo_[curTaskId].GetBatchId() * headNum * biasGradSeqLen_ * biasGradSeqLen_ +
+            computeTaskInfo_[curTaskId].GetBatchId() * headNum_ * biasGradSeqLen_ * biasGradSeqLen_ +
             computeTaskInfo_[curTaskId].GetHeadId() * biasGradSeqLen_ * biasGradSeqLen_ +
             computeTaskInfo_[curTaskId].GetColId() * blockHeightQ * biasGradSeqLen_ +
             computeTaskInfo_[curTaskId].rowId * blockHeightQ;
@@ -560,7 +562,7 @@ public:
                                        int64_t toOffset, int64_t total = 0)
     {
         int64_t remain = total;
-        int64_t copyLenEachLoopAlignHeadDim = vecOnceDataNum_ / headDim * headDim;
+        int64_t copyLenEachLoopAlignHeadDim = vecOnceDataNum_ / headDim_ * headDim_;
         int64_t thisLen = copyLenEachLoopAlignHeadDim;
         while (remain > 0) {
             if (thisLen > remain) {
@@ -568,7 +570,7 @@ public:
             }
 
             int64_t curFromOffset = total - remain;
-            int64_t curToOffset = curFromOffset * headNum;
+            int64_t curToOffset = curFromOffset * headNum_;
 
             LocalTensor<float> input = queueVecScoreQK_.AllocTensor<float>();
             DataCopy(input, from[fromOffset + curFromOffset], thisLen);
@@ -585,9 +587,9 @@ public:
             queueVecScoreQK_.FreeTensor(newInput);
 
             LocalTensor<qType> newOutput = queueOutputScore_.DeQue<qType>();
-            uint16_t blockCount = thisLen / headDim;
-            uint16_t blockLen = headDim * sizeof(qType) / DATA_ALIGN_BYTES;
-            uint16_t dstStride = (headNum * headDim - headDim) * sizeof(qType) / DATA_ALIGN_BYTES;
+            uint16_t blockCount = thisLen / headDim_;
+            uint16_t blockLen = headDim_ * sizeof(qType) / DATA_ALIGN_BYTES;
+            uint16_t dstStride = (headNum_ * headDim_ - headDim_) * sizeof(qType) / DATA_ALIGN_BYTES;
             DataCopyParams copyParams{blockCount, blockLen, 0, dstStride};
             DataCopy(to[toOffset + curToOffset], newOutput, copyParams);
             queueOutputScore_.FreeTensor(newOutput);
@@ -732,7 +734,7 @@ public:
     __aicore__ inline void DoCopyQGrad(GlobalTensor<oType>& seqOffsets)
     {
         int64_t batchIdx = GetBlockIdx();
-        int64_t taskNum = batchSize_ * headNum;
+        int64_t taskNum = batchSize_ * headNum_;
         int64_t coreTask = taskNum / aivNum_;
         int64_t coreSplitId = taskNum % aivNum_;
 
@@ -747,8 +749,8 @@ public:
         }
 
         for (int64_t taskId = 0; taskId < taskNumOfThisCore; taskId++) {
-            int64_t thisBatchIdx = (offsetOfThisCore + taskId) / headNum;
-            int64_t headIdx = (offsetOfThisCore + taskId) % headNum;
+            int64_t thisBatchIdx = (offsetOfThisCore + taskId) / headNum_;
+            int64_t headIdx = (offsetOfThisCore + taskId) % headNum_;
 
             int64_t curSeqLen =
                 static_cast<int64_t>(seqOffsets.GetValue(thisBatchIdx + 1) - seqOffsets.GetValue(thisBatchIdx));
@@ -759,9 +761,9 @@ public:
     __aicore__ inline void DoCopyBlockQGrad(int64_t thisBatchIdx, int64_t headIdx, int64_t curSeqLen,
                                             GlobalTensor<oType>& seqOffsets)
     {
-        int64_t totalLen = curSeqLen * headDim;
+        int64_t totalLen = curSeqLen * headDim_;
         int64_t remain = totalLen;
-        int64_t copyLenEachLoopAlignHeadDim = vecOnceDataNum_ / headDim * headDim;
+        int64_t copyLenEachLoopAlignHeadDim = vecOnceDataNum_ / headDim_ * headDim_;
         int64_t thisLen = copyLenEachLoopAlignHeadDim;
         while (remain > 0) {
             if (thisLen > remain) {
@@ -769,7 +771,7 @@ public:
             }
 
             int64_t curOffset =
-                (headNum * seqOffsets.GetValue(thisBatchIdx) * headDim) + (headIdx * totalLen) + (totalLen - remain);
+                (headNum_ * seqOffsets.GetValue(thisBatchIdx) * headDim_) + (headIdx * totalLen) + (totalLen - remain);
             LocalTensor<float> input = queueVecScoreQK_.AllocTensor<float>();
             DataCopy<float>(input, mm_mgmt_.qGradAccumTemp_[curOffset], thisLen);
             queueVecScoreQK_.EnQue(input);
@@ -786,13 +788,13 @@ public:
 
             LocalTensor<qType> newOutput = queueOutputScore_.DeQue<qType>();
 
-            uint16_t blockCount = thisLen / headDim;
-            uint16_t blockLen = headDim * sizeof(qType) / DATA_ALIGN_BYTES;
-            uint16_t dstStride = (headNum - 1) * headDim * sizeof(qType) / DATA_ALIGN_BYTES;
+            uint16_t blockCount = thisLen / headDim_;
+            uint16_t blockLen = headDim_ * sizeof(qType) / DATA_ALIGN_BYTES;
+            uint16_t dstStride = (headNum_ - 1) * headDim_ * sizeof(qType) / DATA_ALIGN_BYTES;
             DataCopyParams copyParams{blockCount, blockLen, 0, dstStride};
 
-            int64_t curOutOffset = seqOffsetsGt_.GetValue(thisBatchIdx) * headNum * headDim + headIdx * headDim +
-                                   (totalLen - remain) * headNum;
+            int64_t curOutOffset = seqOffsetsGt_.GetValue(thisBatchIdx) * headNum_ * headDim_ + headIdx * headDim_ +
+                                   (totalLen - remain) * headNum_;
             DataCopy<qType>(mm_mgmt_.qGrad_[curOutOffset], newOutput, copyParams);
             queueOutputScore_.FreeTensor(newOutput);
 
@@ -813,6 +815,8 @@ public:
     int64_t batchSize_ = 0;       // 初始化在Init中: batchSize_ = backwardTilingData_->batchSize;
     int64_t maxSeqLen_ = 0;       // 初始化在Init中: maxSeqLen_ = backwardTilingData_->maxSeqLen;
     int64_t biasGradSeqLen_ = 0;  // 初始化在Init中: biasGradSeqLen_ = backwardTilingData_->biasGradSeqLen;
+    int64_t headDim_ = 0;         // 初始化在Init中: headDim_ = backwardTilingData_->headDim;
+    int64_t headNum_ = 0;         // 初始化在Init中: headNum_ = backwardTilingData_->headNum;
 
     // Attr
     float siluScale_ = 1.0f;  // 初始化在Init中: siluScale_ = backwardTilingData_->siluScale;
@@ -847,7 +851,7 @@ public:
     GlobalTensor<int64_t> numTargetGt_;   // PreInit中SetGlobalBuffer赋指针和长度
 
     // Matmul
-    MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headNum, headDim, HstuDenseBackwardTilingData> mm_mgmt_;  // Init中Init方法传入指针和shape
+    MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headDimPadding, HstuDenseBackwardTilingData> mm_mgmt_;  // Init中Init方法传入指针和shape
 
 protected:
     uint32_t startColBlock_ = 0;                                  // PreInit中startColBlock_ = colBlock[0];

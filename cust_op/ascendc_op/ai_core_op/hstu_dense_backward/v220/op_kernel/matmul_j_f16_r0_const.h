@@ -25,7 +25,7 @@ See the License for the specific language governing permissions and
 using namespace AscendC;
 using namespace matmul;
 
-template <typename qType, int64_t blockQ, int64_t blockK, int64_t headNum, int64_t headDim, class TilingDataType>
+template <typename qType, int64_t blockQ, int64_t blockK, int64_t headDimPadding, class TilingDataType>
 class MatmulJF16R0Const {
 public:
     static constexpr int BLOCK_HEIGHT_256 = 256;
@@ -39,16 +39,16 @@ public:
     static constexpr MatmulConfigMode configMode = MatmulConfigMode::CONFIG_NORM;
 
     // FTile Layout
-    static constexpr MatmulShapeParams qkOrGvShapeFp16Params = {blockQ,           blockK,           headDim,
+    static constexpr MatmulShapeParams qkOrGvShapeFp16Params = {blockQ,           blockK,           headDimPadding,
                                                                 BLOCK_HEIGHT_128, BLOCK_HEIGHT_256, BASIC_K_64};
 
-    static constexpr MatmulShapeParams qGradShapeFp16Params = {blockQ,           headDim,          blockK,
+    static constexpr MatmulShapeParams qGradShapeFp16Params = {blockQ,           headDimPadding,          blockK,
                                                                BLOCK_HEIGHT_256, BLOCK_HEIGHT_128, BASIC_K_64};
 
-    static constexpr MatmulShapeParams kGradShapeFp16Params = {blockK,           headDim,          blockQ,
+    static constexpr MatmulShapeParams kGradShapeFp16Params = {blockK,           headDimPadding,          blockQ,
                                                                BLOCK_HEIGHT_256, BLOCK_HEIGHT_128, BASIC_K_64};
 
-    static constexpr MatmulShapeParams vGradShapeFp16Params = {blockK,           headDim,          blockQ,
+    static constexpr MatmulShapeParams vGradShapeFp16Params = {blockK,           headDimPadding,          blockQ,
                                                                BLOCK_HEIGHT_256, BLOCK_HEIGHT_128, BASIC_K_64};
 
     // MM Config
@@ -79,7 +79,7 @@ public:
 
         Nd2NzParams param{1, (uint16_t)useM, (uint16_t)useK, 0, headStride, alignedUseM, 1, 0};
 
-        int64_t startIdx = row * qkOrGvShapeFp16Params.basicM * headNum * headDim + col * qkOrGvShapeFp16Params.basicK;
+        int64_t startIdx = row * qkOrGvShapeFp16Params.basicM * headStride + col * qkOrGvShapeFp16Params.basicK;
         DataCopy(aMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
     }
 
