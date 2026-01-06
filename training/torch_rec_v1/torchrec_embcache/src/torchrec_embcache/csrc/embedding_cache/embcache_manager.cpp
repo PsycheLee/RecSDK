@@ -984,7 +984,7 @@ void EmbcacheManager::Load(const std::string& path, int rank, int world_size, bo
         }
 
         // load feature filter related data
-        LoadFeatureAdmitAndEvictInfo(fileSystemPtr, i, filePrefix, keysWithOffsets, tableParams);
+        LoadFeatureAdmitAndEvictInfo(fileSystemPtr, i, filePrefix, keysWithOffsets, incremental);
     }
 }
 
@@ -1436,7 +1436,7 @@ void EmbcacheManager::SaveFeatureCount(int32_t tableIndex, const std::string& fi
 
         if (i > 0 && (i % ONE_TIME_IO_WRITE == 0 || i == (saveKeys.size() - 1))) {
             WriteData(ctx.fileSystem, ctx.admitDataFile, reinterpret_cast<const char*>(keyCountVec.data()),
-                      keyCountVec.size() * sizeof(int64_t), ctx.admitDataFd);
+                      keyCountVec.size() * sizeof(int64_t), ctx.admitFd);
             count += keyCountVec.size();
             keyCountVec.clear();
         }
@@ -1458,7 +1458,7 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
         keys.push_back(ko.key);
         offsets.push_back(ko.offset);
     }
-    if (embConfigs_[tableIndex].admitAndEvictConfig.IsAdmitEnabled()) && !keysWithOffsets.empty() {
+    if (embConfigs_[tableIndex].admitAndEvictConfig.IsAdmitEnabled() && !keysWithOffsets.empty()) {
         TimeCost loadCountDataTC;
         // read key count data
         std::vector<uint64_t> keyCountVec;
