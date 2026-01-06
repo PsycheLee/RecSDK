@@ -209,12 +209,18 @@ TEST_F(LoadTest, basic_function) {
   // 验证加载的数据 - 通过 find 接口查询
   K* device_keys = alloc_device_mem<K>(key_num);
   V* device_values = alloc_device_mem<V>(key_num * dim);
+  V** device_value_ptrs = alloc_device_mem<V*>(key_num);
   bool* device_founds = alloc_device_mem<bool>(key_num);
 
   copy_to_device(device_keys, host_keys.data(), key_num);
 
-  table.find(key_num, device_keys, device_values, device_founds, nullptr,
+  // 使用 V** 版本的 find 接口
+  table.find(key_num, device_keys, device_value_ptrs, device_founds, nullptr,
              stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+
+  // 使用 read_from_ptr 将指针指向的值拷贝到连续数组
+  read_from_ptr(device_value_ptrs, device_values, dim, key_num, stream_);
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
 
   vector<V> result_values(key_num * dim);
@@ -239,6 +245,7 @@ TEST_F(LoadTest, basic_function) {
 
   free_device_mem(device_keys);
   free_device_mem(device_values);
+  free_device_mem(device_value_ptrs);
   free_device_mem(device_founds);
 }
 
@@ -297,12 +304,18 @@ TEST_F(LoadTest, single_key) {
   // 验证加载的数据
   K* device_keys = alloc_device_mem<K>(key_num);
   V* device_values = alloc_device_mem<V>(dim);
+  V** device_value_ptrs = alloc_device_mem<V*>(key_num);
   bool* device_founds = alloc_device_mem<bool>(key_num);
 
   copy_to_device(device_keys, &host_key, key_num);
 
-  table.find(key_num, device_keys, device_values, device_founds, nullptr,
+  // 使用 V** 版本的 find 接口
+  table.find(key_num, device_keys, device_value_ptrs, device_founds, nullptr,
              stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+
+  // 使用 read_from_ptr 将指针指向的值拷贝到连续数组
+  read_from_ptr(device_value_ptrs, device_values, dim, key_num, stream_);
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
 
   vector<V> result_values(dim);
@@ -317,6 +330,7 @@ TEST_F(LoadTest, single_key) {
 
   free_device_mem(device_keys);
   free_device_mem(device_values);
+  free_device_mem(device_value_ptrs);
   free_device_mem(device_founds);
 }
 
@@ -423,11 +437,17 @@ TEST_F(LoadTest, random_keys) {
   K* device_keys = alloc_device_mem<K>(key_num);
   bool* device_founds = alloc_device_mem<bool>(key_num);
   V* device_values = alloc_device_mem<V>(key_num * dim);
+  V** device_value_ptrs = alloc_device_mem<V*>(key_num);
 
   copy_to_device(device_keys, host_keys.data(), key_num);
 
-  table.find(key_num, device_keys, device_values, device_founds, nullptr,
+  // 使用 V** 版本的 find 接口
+  table.find(key_num, device_keys, device_value_ptrs, device_founds, nullptr,
              stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+
+  // 使用 read_from_ptr 将指针指向的值拷贝到连续数组
+  read_from_ptr(device_value_ptrs, device_values, dim, key_num, stream_);
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
 
   vector<uint8_t> result_founds(key_num);
@@ -441,6 +461,7 @@ TEST_F(LoadTest, random_keys) {
 
   free_device_mem(device_keys);
   free_device_mem(device_values);
+  free_device_mem(device_value_ptrs);
   free_device_mem(device_founds);
 }
 
@@ -678,10 +699,16 @@ TEST_F(LoadTest, save_then_load) {
 
   // 验证目标表中的数据与源数据一致
   V* result_device_values = alloc_device_mem<V>(key_num * dim);
+  V** device_value_ptrs = alloc_device_mem<V*>(key_num);
   bool* device_founds = alloc_device_mem<bool>(key_num);
 
-  dst_table.find(key_num, device_keys, result_device_values, device_founds,
+  // 使用 V** 版本的 find 接口
+  dst_table.find(key_num, device_keys, device_value_ptrs, device_founds,
                  nullptr, stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+
+  // 使用 read_from_ptr 将指针指向的值拷贝到连续数组
+  read_from_ptr(device_value_ptrs, result_device_values, dim, key_num, stream_);
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
 
   vector<V> result_values(key_num * dim);
@@ -704,6 +731,7 @@ TEST_F(LoadTest, save_then_load) {
   free_device_mem(device_values);
   free_device_mem(device_scores);
   free_device_mem(result_device_values);
+  free_device_mem(device_value_ptrs);
   free_device_mem(device_founds);
 }
 
@@ -799,8 +827,15 @@ TEST_F(LoadTest, load_overwrite_existing_keys) {
 
   // 验证 values 已被更新为新值
   bool* device_founds = alloc_device_mem<bool>(key_num);
-  table.find(key_num, device_keys, device_values, device_founds, nullptr,
+  V** device_value_ptrs = alloc_device_mem<V*>(key_num);
+
+  // 使用 V** 版本的 find 接口
+  table.find(key_num, device_keys, device_value_ptrs, device_founds, nullptr,
              stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+
+  // 使用 read_from_ptr 将指针指向的值拷贝到连续数组
+  read_from_ptr(device_value_ptrs, device_values, dim, key_num, stream_);
   ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
 
   vector<V> result_values(key_num * dim);
@@ -813,6 +848,7 @@ TEST_F(LoadTest, load_overwrite_existing_keys) {
 
   free_device_mem(device_keys);
   free_device_mem(device_values);
+  free_device_mem(device_value_ptrs);
   free_device_mem(device_scores);
   free_device_mem(device_founds);
 }
