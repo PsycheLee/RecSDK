@@ -17,10 +17,10 @@
 
 import sys
 from typing import List, Optional
-import torch
 import unittest
 from unittest.mock import patch, MagicMock
 
+import torch
 from torch import distributed as dist
 from torch.futures import Future
 from torchrec.sparse.jagged_tensor import KeyedJaggedTensor
