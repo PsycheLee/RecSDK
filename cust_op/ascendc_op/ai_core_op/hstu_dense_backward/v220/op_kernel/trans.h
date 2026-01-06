@@ -37,7 +37,7 @@ public:
         headDim_ = headDim;
         vecOnceDataNum_ = UB_SIZE / (sizeof(fromType) + sizeof(toType));
         vecOnceDataNum_ = vecOnceDataNum_ / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES;
-        vecOnceDataNum_ = vecOnceDataNum_ * headDim / headDim;
+        vecOnceDataNum_ = vecOnceDataNum_ / headDim * headDim;
 
         const uint32_t inputUbLen = vecOnceDataNum_ * sizeof(fromType);
         const uint32_t outputUbLen = vecOnceDataNum_ * sizeof(toType);

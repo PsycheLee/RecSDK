@@ -22,7 +22,6 @@ See the License for the specific language governing permissions and
 #include "hstu_mask.h"
 #include "hstu_split_core_policy.h"
 #include "matmul_mgmt_j_f16_r0.h"
-#include "qAccum.h"
 #include "q_accum.h"
 
 using HstuDenseBackward::BlockMaskGenerator;
@@ -153,6 +152,7 @@ public:
         this->PreInit(args);
 
         this->ComputeJaggedFirst();
+        SyncAll();
         qAccumKernel_.DoCopyQGrad();
     }
 
@@ -178,6 +178,7 @@ public:
         numContextGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numContext), batchSize_);
         numTargetGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numTarget), batchSize_);
 
+        seqOffsetsGt_.SetGlobalBuffer(reinterpret_cast<__gm__ seqOffsetType*>(args.seqOffset), this->batchSize_ + 1);
         // 20通过ub的大小计算得到
         vecOnceDataNum_ = blockHeightQ * 20;
 
@@ -193,13 +194,12 @@ public:
         pipe.InitBuffer(queueOutputBias_, 1, vecOnceDataNum_ * sizeof(qType));
 
 
-        qAccumKernel_.Init(&pipe, &baseShape, mm_mgmt_.qGradAccumTempGt_, mm_mgmt_.qGradGt_, seqOffsetsGt_, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
+        qAccumKernel_.Init(&pipe, &baseShape, mm_mgmt_.qGradAccumTemp_, mm_mgmt_.qGrad_, seqOffsetsGt_, GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
     }
 
     __aicore__ inline void PreInit(Args& args)
     {
         const int blockId = GetBlockIdx();
-        seqOffsetsGt_.SetGlobalBuffer(reinterpret_cast<__gm__ seqOffsetType*>(args.seqOffset), this->batchSize_ + 1);
         this->batchSize_ = GetBatchSizeFromJaggedOffsetThis(seqOffsetsGt_, this->batchSize_ + 1);
 
         int64_t bxn = this->batchSize_ * headNum_;
