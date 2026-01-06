@@ -63,9 +63,6 @@ graphStatus BroadcastEqualPass(GraphPtr& graph, CustomPassContext& custom_contex
         }
 
         GNode equal_node = node;
-        int32_t cast_num = 0;
-        int32_t index_x;
-        int32_t index_y;
 
         TensorDesc equal_input_desc_0;
         ret = equal_node.GetInputDesc(0, equal_input_desc_0);
@@ -168,7 +165,7 @@ graphStatus BroadcastEqualPass(GraphPtr& graph, CustomPassContext& custom_contex
         }
 
         if (target_axis == -1) {
-            for (int32_t i = axis + 1; i < equal_input_desc_to_update.size(); i++) {
+            for (size_t i = axis + 1; i < equal_input_desc_to_update.size(); i++) {
                 if (equal_input_desc_to_update[i] != 1 && equal_input_desc_to_update_peer[i] == 1) {
                     target_axis = i - 1;
                     break;
@@ -210,7 +207,7 @@ graphStatus BroadcastEqualPass(GraphPtr& graph, CustomPassContext& custom_contex
         std::vector<int64_t> reshape_0_output_dims, reshape_1_output_dims, equal_output_dims;
         int64_t reshape_0_output_dim, reshape_1_output_dim, equal_output_dim;
         int64_t previous_dim;
-        for (int32_t i = 0; i < equal_input_desc_0_dims.size(); i++) {
+        for (size_t i = 0; i < equal_input_desc_0_dims.size(); i++) {
             if (i == 0) {
                 previous_dim = equal_input_desc_0_dims[0];
                 reshape_0_output_dim = equal_input_desc_0_dims[0];
@@ -295,9 +292,9 @@ graphStatus BroadcastEqualPass(GraphPtr& graph, CustomPassContext& custom_contex
         TensorDesc reduce_1_axis_desc(reshape_const_after_combined, FORMAT_ND, DT_INT32);
         reduce_1_axis_desc.SetOriginShape(reshape_const_after_combined);
         TensorDesc reduce_1_axis_const_desc(reduce_1_axis_desc);
-        TensorDesc euqal_output_reshape_axis_desc(reshape_const_before_combined, FORMAT_ND, DT_INT32);
-        euqal_output_reshape_axis_desc.SetOriginShape(reshape_const_before_combined);
-        TensorDesc euqal_output_reshape_axis_const_desc(euqal_output_reshape_axis_desc);
+        TensorDesc equal_output_reshape_axis_desc(reshape_const_before_combined, FORMAT_ND, DT_INT32);
+        equal_output_reshape_axis_desc.SetOriginShape(reshape_const_before_combined);
+        TensorDesc equal_output_reshape_axis_const_desc(equal_output_reshape_axis_desc);
         TensorDesc new_reduce_axis_desc(new_reduce_axis_shape, FORMAT_ND, DT_INT32);
         new_reduce_axis_desc.SetOriginShape(new_reduce_axis_shape);
 
@@ -361,7 +358,7 @@ graphStatus BroadcastEqualPass(GraphPtr& graph, CustomPassContext& custom_contex
             std::cout << "update equal output reshape input desc failed" << std::endl;
             return GRAPH_FAILED;
         }
-        if (equal_output_reshape_gnode.UpdateInputDesc(1, euqal_output_reshape_axis_desc) != GRAPH_SUCCESS) {
+        if (equal_output_reshape_gnode.UpdateInputDesc(1, equal_output_reshape_axis_desc) != GRAPH_SUCCESS) {
             std::cout << "update equal output reshape axis desc failed" << std::endl;
             return GRAPH_FAILED;
         }
@@ -370,14 +367,14 @@ graphStatus BroadcastEqualPass(GraphPtr& graph, CustomPassContext& custom_contex
             return GRAPH_FAILED;
         }
 
-        op::Const euqal_output_reshape_axis(equal_output_axis_name.c_str());
-        TensorDesc equal_output_reshape_axis_op_desc(euqal_output_reshape_axis_desc);
+        op::Const equal_output_reshape_axis(equal_output_axis_name.c_str());
+        TensorDesc equal_output_reshape_axis_op_desc(equal_output_reshape_axis_desc);
         equal_output_reshape_axis_op_desc.SetOriginShape(reshape_const_before_combined);
         std::vector<uint8_t> equal_output_dims_data = convert_int64_to_uint8(reduce_output_dims);
-        Tensor euqal_output_reshape_axis_tensor(equal_output_reshape_axis_op_desc, equal_output_dims_data);
-        euqal_output_reshape_axis.set_attr_value(euqal_output_reshape_axis_tensor);
-        GNode equal_output_reshape_axis_gnode = graph->AddNodeByOp(euqal_output_reshape_axis);
-        if (equal_output_reshape_axis_gnode.UpdateOutputDesc(0, euqal_output_reshape_axis_const_desc) !=
+        Tensor equal_output_reshape_axis_tensor(equal_output_reshape_axis_op_desc, equal_output_dims_data);
+        equal_output_reshape_axis.set_attr_value(equal_output_reshape_axis_tensor);
+        GNode equal_output_reshape_axis_gnode = graph->AddNodeByOp(equal_output_reshape_axis);
+        if (equal_output_reshape_axis_gnode.UpdateOutputDesc(0, equal_output_reshape_axis_const_desc) !=
             GRAPH_SUCCESS) {
             std::cout << "update equal output reshape axis const desc failed" << std::endl;
             return GRAPH_FAILED;
@@ -458,7 +455,7 @@ graphStatus BroadcastEqualPass(GraphPtr& graph, CustomPassContext& custom_contex
         if (graph->AddDataEdge(*equal_input1_node.first, equal_input1_node.second, reshape_1_gnode, 0) !=
             GRAPH_SUCCESS) {
             std::cout << "add edge equal input 1 to reshape 1 failed" << std::endl;
-            return GRAPH_FAILED:
+            return GRAPH_FAILED;
         }
 
         if (graph->AddDataEdge(reshape_1_axis_gnode, 0, reshape_1_gnode, 1) != GRAPH_SUCCESS) {
@@ -475,8 +472,8 @@ graphStatus BroadcastEqualPass(GraphPtr& graph, CustomPassContext& custom_contex
             return GRAPH_FAILED;
         }
         if (graph->AddDataEdge(equal_output_reshape_axis_gnode, 0, equal_output_reshape_gnode, 1) != GRAPH_SUCCESS) {
-            std::cout << "add equal equal output reshape axis to euqal output reshape failed" << std::endl;
-            return GRAPH_FAILED:
+            std::cout << "add equal equal output reshape axis to equal output reshape failed" << std::endl;
+            return GRAPH_FAILED;
         }
 
         if (graph->AddDataEdge(equal_output_reshape_gnode, 0, *reduce_node, 0) != GRAPH_SUCCESS) {
