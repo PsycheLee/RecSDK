@@ -758,6 +758,7 @@ void dynamic_emb_Adam_with_pointer(const torch::Tensor& grads, const torch::Tens
     ACLRT_LAUNCH_KERNEL(Adam_update)(core_num, stream, grads_ptr, values_ptr, grad_dim, in_length, lr, beta1, beta2,
                                      eps, weight_decay, iter_num, total_blocks, blocks_per_core, remainder_blocks,
                                      is_small);
+    aclrtSynchronizeStream(stream);
 }
 
 void dynamic_emb_AdamW_with_pointer(const torch::Tensor& grads, const torch::Tensor& val_pointers, DataType val_type,
@@ -792,6 +793,7 @@ void dynamic_emb_AdamW_with_pointer(const torch::Tensor& grads, const torch::Ten
     ACLRT_LAUNCH_KERNEL(AdamW_update)(core_num, stream, grads_ptr, values_ptr, grad_dim, in_length, lr, beta1, beta2,
                                       eps, weight_decay, iter_num, total_blocks, blocks_per_core, remainder_blocks,
                                       is_small);
+    aclrtSynchronizeStream(stream);
 }
 
 // PYTHON WARP
