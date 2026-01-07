@@ -4,15 +4,16 @@ CURRENT_DIR=$(
     pwd
 )
 
-BUILD_TYPE="Debug"
+BUILD_TYPE="Release"
 INSTALL_PREFIX="${CURRENT_DIR}/out"
 
-SHORT=r:,v:,i:,b:,p:,d:,c
-LONG=run-mode:,soc-version:,install-path:,build-type:,install-prefix:,device:,compile-only
+SHORT=r:,v:,i:,b:,p:,d:,c,t:
+LONG=run-mode:,soc-version:,install-path:,build-type:,install-prefix:,device:,compile-only,enable-test:
 OPTS=$(getopt -a --options $SHORT --longoptions $LONG -- "$@")
 eval set -- "$OPTS"
 SOC_VERSION="Ascend910_9589"
 COMPILE_ONLY=0
+ENABLE_TEST=1
 
 while :; do
     case "$1" in
@@ -43,6 +44,14 @@ while :; do
     -c | --compile-only)
         COMPILE_ONLY=1
         shift
+        ;;
+    -t | --enable-test)
+        ENABLE_TEST="$2"
+        if ! [[ "$ENABLE_TEST" =~ ^[01]$ ]]; then
+            echo "[ERROR]: ENABLE_TEST must be 0 or 1"
+            exit 1
+        fi
+        shift 2
         ;;
     --)
         shift
@@ -96,7 +105,8 @@ cmake -B build \
     -DSOC_VERSION=${SOC_VERSION} \
     -DCMAKE_BUILD_TYPE=${BUILD_TYPE} \
     -DCMAKE_INSTALL_PREFIX=${INSTALL_PREFIX} \
-    -DASCEND_CANN_PACKAGE_PATH=${_ASCEND_INSTALL_PATH}
+    -DASCEND_CANN_PACKAGE_PATH=${_ASCEND_INSTALL_PATH} \
+    -DENABLE_TEST=${ENABLE_TEST}
 cmake --build build -j --verbose
 cmake --install build
 
@@ -105,7 +115,7 @@ if [ $COMPILE_ONLY -eq 1 ]; then
 fi
 
 echo "======================ctest======================"
-if [ "$BUILD_TYPE" = "Debug" ]; then
+if [ $ENABLE_TEST -eq 1 ]; then
     export LD_LIBRARY_PATH=$(pwd)/3rdparty/googletest/lib:$LD_LIBRARY_PATH
     pushd build && ctest -V
     popd

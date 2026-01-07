@@ -66,3 +66,17 @@ extern "C" __global__ __aicore__ void dump_kernel(
           shared_kvs_tensor.GetPhyAddr(), ub_shared_block_acc_mem, ub_shared_global_acc_mem,
           GetBlockIdx())));
 }
+
+#ifdef USE_DUMP_KERNEL_ASC
+namespace npu {
+namespace hkv {
+constexpr uint32_t UB_SIZE = 64 * 1024;
+void dump_kernel_do(uint32_t blockDim, void* stream, void* table, void* buckets, 
+                    void* keys, void* vals, void* scores, const size_t offset, const size_t search_length, 
+                    void* dump_counter, uint32_t value_size) {
+  dump_kernel<<<blockDim, UB_SIZE, stream>>>((GM_ADDR)table, (GM_ADDR)buckets, (GM_ADDR)keys, 
+      (GM_ADDR)vals, (GM_ADDR)scores, offset, search_length, (GM_ADDR)dump_counter, value_size);
+}
+}
+}
+#endif
