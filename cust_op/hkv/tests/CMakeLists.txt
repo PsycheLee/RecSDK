@@ -27,6 +27,10 @@ target_link_libraries(test_main PRIVATE
   platform
   opapi
   nnopbase
+  kernel_lib
+)
+target_compile_options(test_main PRIVATE
+  -DUSE_DUMP_KERNEL_ASC
 )
 add_test(NAME test_main COMMAND test_main)
 
@@ -43,6 +47,10 @@ target_link_libraries(test_aclnn_helper PRIVATE
   nnopbase
   graph_base
   -lpthread
+  kernel_lib
+)
+target_compile_options(test_aclnn_helper PRIVATE
+  -DUSE_DUMP_KERNEL_ASC
 )
 add_test(NAME test_aclnn_helper COMMAND test_aclnn_helper)
 
@@ -73,5 +81,9 @@ target_link_libraries(test_score_functor PRIVATE
   platform
   opapi
   nnopbase
+  kernel_lib
+)
+target_compile_options(test_score_functor PRIVATE
+  -DUSE_DUMP_KERNEL_ASC
 )
 add_test(NAME test_score_functor COMMAND test_score_functor)
