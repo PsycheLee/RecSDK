@@ -331,19 +331,19 @@ def test_hstu_dens_normal(config: ExecuteConfig):
         mp.spawn(
             execute,
             args=(config,),
-            nprocs=WORLD_SIZE,
+            nprocs=config.world_sizes[0],
             join=True,
         )
         config.save_load_mode = "load"
         mp.spawn(
             execute,
             args=(config,),
-            nprocs=WORLD_SIZE + 1,
+            nprocs=config.world_sizes[1],
             join=True,
         )
         setup_main_logging()
-        golden_results = torch.load(os.path.join(".", "results_train.pt"))
-        test_results = torch.load(os.path.join(".", "results_infer.pt"))
+        golden_results = torch.load(os.path.join(RESULT_TMP_DIR, "results_train.pt"))
+        test_results = torch.load(os.path.join(RESULT_TMP_DIR, "results_infer.pt"))
         compare_tensor(golden_results, test_results)
         # clean temp dir
         shutil.rmtree(RESULT_TMP_DIR, ignore_errors=True)
