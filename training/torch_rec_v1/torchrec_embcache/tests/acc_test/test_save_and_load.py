@@ -11,7 +11,8 @@ import multiprocessing
 import os
 import shutil
 from dataclasses import dataclass
-from typing import List
+from typing import List, Optional
+from tempfile import TemporaryDirectory
 
 import pytest
 import torch
@@ -55,7 +56,7 @@ BATCH_NUM = LOOP_TIMES * 2  # will execute LOOP_TIMES*2 times lookup when save l
 
 @dataclass
 class ExecuteConfig:
-    world_size: int
+    world_sizes: List[int]
     table_num: int
     embedding_dims: List[int]
     num_embeddings: List[int]
@@ -64,10 +65,11 @@ class ExecuteConfig:
     lookup_len: int
     device: str
     incremental: bool
+    save_load_mode: Optional[str] = None
 
 
 def execute(rank: int, config: ExecuteConfig):
-    world_size = config.world_size
+    world_sizes = config.world_sizes
     table_num = config.table_num
     embedding_dims = config.embedding_dims
     num_embeddings = config.num_embeddings
@@ -76,6 +78,7 @@ def execute(rank: int, config: ExecuteConfig):
     lookup_len = config.lookup_len
     device = config.device
     incremental = config.incremental
+    save_load_mode = config.save_load_mode
     setup_logging(rank)
     logging.info("this test %s", os.path.basename(__file__))
     dataset = RandomRecDataset(BATCH_NUM, lookup_len, num_embeddings, table_num)
@@ -109,10 +112,23 @@ def execute(rank: int, config: ExecuteConfig):
             is_incremental=incremental,
         )
         embedding_config.append(ebc_config)
+    if save_load_mode is None:
+        world_size = world_sizes[0]
+        test_model = TestModel(rank, world_size, device)
+        golden_results, _ = test_model.test_loss(embedding_config, dataset_loader_golden, sharding_type, training=True)
+        test_results, _ = test_model.test_loss(embedding_config, data_loader, sharding_type, training=False)
+        compare_tensor(golden_results, test_results)
+    elif save_load_mode == "save":
+        world_size = world_sizes[0]
+        test_model = TestModel(rank, world_size, device)
+        test_model.test_loss(embedding_config, data_loader, sharding_type, training=True, save_load_mode="save")
+    elif save_load_mode == "load":
+        world_size = world_sizes[1]
+        test_model = TestModel(rank, world_size, device)
+        test_model.test_loss(embedding_config, data_loader, sharding_type, training=False, save_load_mode="load")
 
-    test_model = TestModel(rank, world_size, device)
-    golden_results, _ = test_model.test_loss(embedding_config, dataset_loader_golden, sharding_type, training=True)
-    test_results, _ = test_model.test_loss(embedding_config, data_loader, sharding_type, training=False)
+
+def compare_tensor(golden_results, test_results):
     i = 0
     for golden, result in zip(golden_results, test_results):
         logging.debug("==============batch %d================", i // 2)
@@ -122,6 +138,7 @@ def execute(rank: int, config: ExecuteConfig):
         assert torch.allclose(
             golden, result, rtol=1e-04, atol=1e-04
         ), "golden and result is not closed"
+
 
 
 def weight_init(param: torch.nn.Parameter):
@@ -158,6 +175,7 @@ class TestModel:
         dataloader: DataLoader[Batch],
         sharding_type: str,
         training: bool,
+        save_load_mode: Optional[str] = None,
     ):
         rank, world_size = self.rank, self.world_size
 
@@ -248,6 +266,9 @@ class TestModel:
                 out, loss = pipe.progress(iter_)
                 results.append(loss.detach().cpu())
                 results.append(out.detach().cpu())
+            if rank == 0 and save_load_mode == "save":
+                tmp_dir = TemporaryDirectory(parent=".")
+                torch.save(results, os.path.join(tmp_dir.name, "results_train.pt"))
             logging.info("ddp_model.state_dict %s", ddp_model.state_dict())
             # dense-保存
             torch.save(ddp_model.state_dict(), f"save_dir/model_{rank}.pt")
@@ -255,7 +276,6 @@ class TestModel:
 
             if not embedding_config[0].is_incremental:
                 saver.save(ddp_model, "save_dir/sparse")
-
         else:
             ddp_state_dict = torch.load(f"save_dir/model_{rank}.pt", weights_only=False)
             logging.info("ddp_state_dict %s", ddp_state_dict)
@@ -279,14 +299,16 @@ class TestModel:
                 out, loss = pipe.progress(iter_)
                 results.append(loss.detach().cpu())
                 results.append(out.detach().cpu())
-
+            if rank == 0 and save_load_mode == "load":
+                tmp_dir = TemporaryDirectory(parent=".")
+                torch.save(results, os.path.join(tmp_dir.name, "results_infer.pt"))
         # Must return ddp_model, it is necessary to maintain the reference count about static ThreadPool in C++ code,
         # to facilitate the use of subsequent tasks.
         return results, ddp_model
 
 
 params = {
-    "world_size": [WORLD_SIZE],
+    "world_sizes": [[WORLD_SIZE, WORLD_SIZE], [WORLD_SIZE, WORLD_SIZE+1]],
     "table_num": [2],
     "embedding_dims": [[128, 128]],
     "num_embeddings": [[4000, 400]],
@@ -302,12 +324,31 @@ params = {
     ExecuteConfig(*v) for v in itertools.product(*params.values())
 ])
 def test_hstu_dens_normal(config: ExecuteConfig):
-    mp.spawn(
-        execute,
-        args=(config,),
-        nprocs=WORLD_SIZE,
-        join=True,
-    )
+    if config.world_sizes[1] == WORLD_SIZE:
+        mp.spawn(
+            execute,
+            args=(config,),
+            nprocs=WORLD_SIZE,
+            join=True,
+        )
+    else:
+        config.save_load_mode = "save"
+        mp.spawn(
+            execute,
+            args=(config,),
+            nprocs=WORLD_SIZE,
+            join=True,
+        )
+        config.save_load_mode = "load"
+        mp.spawn(
+            execute,
+            args=(config,),
+            nprocs=WORLD_SIZE + 1,
+            join=True,
+        )
+        golden_results = torch.load(os.path.join(".", "results_train.pt"))
+        test_results = torch.load(os.path.join(".", "results_infer.pt"))
+        compare_tensor(golden_results, test_results)
 
 
 if __name__ == "__main__":
