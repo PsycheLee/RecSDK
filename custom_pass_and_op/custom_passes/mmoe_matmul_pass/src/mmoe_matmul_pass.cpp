@@ -505,7 +505,6 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
         data_input = mm_input_node0.first;
         peer_idx = mm_input_node0.second;
     } else {
-        std::cout << "no const input" << std::endl;
         return GRAPH_SUCCESS;
     }
 
@@ -588,7 +587,6 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     }
 
     if (fusion_context.matmul_node_context.size() <= 1) {
-        std::cout << "matmul node in context less than 2" << std::endl;
         return GRAPH_SUCCESS;
     }
 
