@@ -17,8 +17,7 @@ See the License for the specific language governing permissions and
 #define HSTU_JAGGED_F16_R0_KERNEL_H
 
 #include <cstdint>
-#include <cstdio>
-#include "hstu_dense_backward_kernel_common.h"
+#include "hstu_common_const.h"
 #include "hstu_mask.h"
 #include "hstu_split_core_policy.h"
 #include "matmul_mgmt_j_f16_r0.h"
@@ -164,6 +163,7 @@ public:
         maxSeqLen_ = backwardTilingData_->maxSeqLen;
         headDim_ = backwardTilingData_->headDim;
         headNum_ = backwardTilingData_->headNum;
+        uint32_t totalBatchSize = backwardTilingData_->seqLen;
 
         biasGradSeqLen_ = backwardTilingData_->biasGradSeqLen;
         siluScale_ = backwardTilingData_->siluScale;
@@ -190,6 +190,13 @@ public:
         VectorScoreAttrs vectorScoreAttrs = {siluScale_, alpha_};
         VectorScoreGtInfo<qType> vectorScoreGtInfo = {mm_mgmt_.qkTemp_, mm_mgmt_.gvTemp_};
         vectorScoreKernel_.Init(&pipe, &vectorScoreAttrs, &vectorScoreGtInfo);
+        uint32_t lastDimStride1 = 1;
+        qLayout_ = TNDLayout(MakeShape(totalBatchSize, headNum_, headDim_),
+                             MakeStride(headNum_ * headNum_, headDim_, lastDimStride1));
+        kLayout_ = TNDLayout(MakeShape(totalBatchSize, headNum_, headDim_),
+                             MakeStride(headNum_ * headNum_, headDim_, lastDimStride1));
+        pipeBlockLayout_ = PipeBlockLayout(MakeShape(blockHeightQ, blockHeightK, headDim_),
+                                           MakeStride(blockHeightK * headDim_, headDim_, lastDimStride1));
     }
 
     __aicore__ inline void PreInit(Args& args)
@@ -285,14 +292,12 @@ public:
         computeTaskInfo_[curTaskId].taskId = taskId;
         computeTaskInfo_[curTaskId].rowId = rowId;
         computeTaskInfo_[curTaskId].colBlockPtr = &colInfo;
+        uint32_t totalBatchSizeId = seqOffsetsGt_.GetValue(colInfo.batchId);
 
-        computeTaskInfo_[curTaskId].qOrGoffset = seqOffsetsGt_.GetValue(colInfo.batchId) * headNum_ * headDim_ +
-                                                 rowId * blockHeightQ * headNum_ * headDim_ + colInfo.headId * headDim_;
-
-        computeTaskInfo_[curTaskId].kOrVOffset = seqOffsetsGt_.GetValue(colInfo.batchId) * headNum_ * headDim_ +
-                                                 colInfo.colId * blockHeightQ * headNum_ * headDim_ +
-                                                 colInfo.headId * headDim_;
-
+        computeTaskInfo_[curTaskId].qOrGoffset =
+            qLayout_(MakeCoord(totalBatchSizeId + rowId * blockHeightQ, colInfo.headId, 0));
+        computeTaskInfo_[curTaskId].kOrVOffset =
+            kLayout_(MakeCoord(totalBatchSizeId + colInfo.colId * blockHeightK, colInfo.headId, 0));
         computeTaskInfo_[curTaskId].rowLine = colInfo.curSeqLen - computeTaskInfo_[curTaskId].rowId * blockHeightQ;
         computeTaskInfo_[curTaskId].rowLine =
             computeTaskInfo_[curTaskId].rowLine > blockHeightQ ? blockHeightQ : computeTaskInfo_[curTaskId].rowLine;
@@ -355,24 +360,13 @@ public:
     __aicore__ inline void VecScoreJagged(int64_t taskId)
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
-        int64_t attnBiasOffset =
-            computeTaskInfo_[curTaskId].GetBatchId() * headNum_ * biasGradSeqLen_ * biasGradSeqLen_ +
-            computeTaskInfo_[curTaskId].GetHeadId() * biasGradSeqLen_ * biasGradSeqLen_ +
-            computeTaskInfo_[curTaskId].rowId * blockHeightQ * biasGradSeqLen_ +
-            computeTaskInfo_[curTaskId].GetColId() * blockHeightQ;
-        int64_t attnBiasDiagonalOffset =
-            computeTaskInfo_[curTaskId].GetBatchId() * headNum_ * biasGradSeqLen_ * biasGradSeqLen_ +
-            computeTaskInfo_[curTaskId].GetHeadId() * biasGradSeqLen_ * biasGradSeqLen_ +
-            computeTaskInfo_[curTaskId].GetColId() * blockHeightQ * biasGradSeqLen_ +
-            computeTaskInfo_[curTaskId].rowId * blockHeightQ;
-
         int64_t maskOffset = 0;
 
         bool useMask = false;
         useMask = blockMaskParams_[curTaskId].NeedMask();
         int64_t batchId = computeTaskInfo_[curTaskId].GetBatchId();
         int64_t headId = computeTaskInfo_[curTaskId].GetHeadId();
-        int64_t rowId = computeTaskInfo_[curTaskId].rowId;
+        int64_t rowId = computeTaskInfo_[curTaskId].GetRowId();
         int64_t colId = computeTaskInfo_[curTaskId].GetColId();
         vectorScoreKernel_.VecScoreJagged(curTaskId * blockHeightQ * blockHeightK, batchId, headId, rowId, colId,
                                           computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(),
@@ -536,11 +530,15 @@ public:
     bool enableContextMask_ = false;  // 初始化在Init中: enableContextMask_ = backwardTilingData_->enableContextMask;
 
     // Shape
-    int64_t batchSize_ = 0;       // 初始化在Init中: batchSize_ = backwardTilingData_->batchSize;
-    int64_t maxSeqLen_ = 0;       // 初始化在Init中: maxSeqLen_ = backwardTilingData_->maxSeqLen;
-    int64_t biasGradSeqLen_ = 0;  // 初始化在Init中: biasGradSeqLen_ = backwardTilingData_->biasGradSeqLen;
-    int64_t headDim_ = 0;         // 初始化在Init中: headDim_ = backwardTilingData_->headDim;
-    int64_t headNum_ = 0;         // 初始化在Init中: headNum_ = backwardTilingData_->headNum;
+    TNDLayout qLayout_;
+    TNDLayout kLayout_;
+    PipeBlockLayout pipeBlockLayout_;
+
+    uint32_t batchSize_ = 0;
+    uint32_t maxSeqLen_ = 0;
+    uint32_t biasGradSeqLen_ = 0;
+    uint32_t headDim_ = 0;
+    uint32_t headNum_ = 0;
 
     // Attr
     float siluScale_ = 1.0f;  // 初始化在Init中: siluScale_ = backwardTilingData_->siluScale;
