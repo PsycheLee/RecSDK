@@ -45,12 +45,13 @@ constexpr int AIV_NUM_IN_ONE_CORE = 2;
 using TNDShape = Shape<uint32_t, uint32_t, uint32_t>;
 using TNDStride = Stride<uint32_t, uint32_t, uint32_t>;
 using TNDLayout = Layout<TNDShape, TNDStride>;
-using BNSSShape = Shape<uint32_t, uint32_t, uint32_t, uint32_t>;
-using BNSSStride = Stride<uint32_t, uint32_t, uint32_t, uint32_t>;
-using BNSSLayout = Layout<BNSSShape, BNSSStride>;
 using PipeBlockShape = Shape<uint32_t, uint32_t, uint32_t>;
 using PipeBlockStride = Stride<uint32_t, uint32_t, uint32_t>;
 using PipeBlockLayout = Layout<PipeBlockShape, PipeBlockStride>;
+
+using BNSSShape = Shape<uint32_t, uint32_t, uint32_t, uint32_t>;
+using BNSSStride = Stride<uint32_t, uint32_t, uint32_t, uint32_t>;
+using BNSSLayout = Layout<BNSSShape, BNSSStride>;
 
 struct Args {
     GM_ADDR grad;

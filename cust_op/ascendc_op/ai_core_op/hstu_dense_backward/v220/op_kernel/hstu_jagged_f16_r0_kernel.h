@@ -192,9 +192,9 @@ public:
         vectorScoreKernel_.Init(&pipe, &vectorScoreAttrs, &vectorScoreGtInfo);
         uint32_t lastDimStride1 = 1;
         qLayout_ = TNDLayout(MakeShape(totalBatchSize, headNum_, headDim_),
-                             MakeStride(headNum_ * headNum_, headDim_, lastDimStride1));
+                             MakeStride(headNum_ * headDim_, headDim_, lastDimStride1));
         kLayout_ = TNDLayout(MakeShape(totalBatchSize, headNum_, headDim_),
-                             MakeStride(headNum_ * headNum_, headDim_, lastDimStride1));
+                             MakeStride(headNum_ * headDim_, headDim_, lastDimStride1));
         pipeBlockLayout_ = PipeBlockLayout(MakeShape(blockHeightQ, blockHeightK, headDim_),
                                            MakeStride(blockHeightK * headDim_, headDim_, lastDimStride1));
     }
