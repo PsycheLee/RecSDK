@@ -32,21 +32,29 @@ at::Tensor hstu_paged_forward_impl_npu(
     const at::Tensor& seqOffset,
     const at::Tensor& seqOffsetK,
     const at::Tensor& seqOffsetT,
-    const at::Tensor& pageOffsets,
-    const at::Tensor& pageIds,
-    const at::Tensor& lastPageLen,
+    const c10::optional<at::Tensor>& pageOffsets,   // CSR path: offsets
+    const c10::optional<at::Tensor>& pageIds,       // CSR path: page ids (1D)
+    const c10::optional<at::Tensor>& lastPageLen,   // CSR path: last page lengths
+    const c10::optional<at::Tensor>& blockTable,    // block_table path: 2D [batch_size, max_blocks], -1 for invalid
     const at::Tensor& numTarget,
     const int64_t targetGroupSize,
     const c10::optional<double>& alpha)
 {
     check_tensor_non_empty(kvCache, "kv_cache");
-    check_tensor_non_empty(pageIds, "page_ids");
-    check_tensor_non_empty(lastPageLen, "last_page_len");
-    auto acPageOffsets = pageOffsets.to(torch::kInt64);
-    auto acPageIds = pageIds.to(torch::kInt64);
-    auto acLastPageLen = lastPageLen.to(torch::kInt64);
-    
     TORCH_CHECK(q.dim() == CONST_3, "The q should be 3D in jagged layout");
+
+    // Check mutual exclusion of two paths
+    bool hasCsrPath = pageOffsets.has_value() && pageIds.has_value() && lastPageLen.has_value();
+    bool hasBlockTablePath = blockTable.has_value();
+    TORCH_CHECK(hasCsrPath || hasBlockTablePath,
+                "Must provide either block_table (2D) OR legacy CSR triplet (page_offsets, page_ids, last_page_len)");
+    TORCH_CHECK(!(hasCsrPath && hasBlockTablePath),
+                "Cannot provide both block_table and legacy CSR triplet");
+
+    if (hasBlockTablePath) {
+        TORCH_CHECK(blockTable.value().dim() == CONST_2,
+                    "block_table should be 2D [batch_size, max_blocks]");
+    }
 
     auto acSeqOffset = seqOffset.to(torch::kInt64);
     auto acSeqOffsetK = seqOffsetK.to(torch::kInt64);
@@ -75,6 +83,25 @@ at::Tensor hstu_paged_forward_impl_npu(
     const auto _numContext = at::zeros_like(numTarget);
     const auto acNumTarget = numTarget.to(torch::kInt64);
 
+    at::Tensor acPageOffsets;
+    at::Tensor acPageIds;
+    at::Tensor acLastPageLen;
+    at::Tensor acBlockTable;
+
+    if (hasBlockTablePath) {
+        // block_table path: pass 2D block_table, CSR triplet as undefined
+        acPageOffsets = at::Tensor();
+        acPageIds = at::Tensor();
+        acLastPageLen = at::Tensor();
+        acBlockTable = blockTable.value().to(torch::kInt64);
+    } else {
+        // CSR path: use CSR triplet, block_table as undefined
+        acPageOffsets = pageOffsets.value().to(torch::kInt64);
+        acPageIds = pageIds.value().to(torch::kInt64);
+        acLastPageLen = lastPageLen.value().to(torch::kInt64);
+        acBlockTable = at::Tensor();
+    }
+
     const char *layout = "paged";
     const int64_t isDeltaQK = 1;
     EXEC_NPU_CMD(aclnnHstuDenseForward,
@@ -92,6 +119,7 @@ at::Tensor hstu_paged_forward_impl_npu(
                  acLastPageLen,
                  _numContext,
                  acNumTarget,
+                 acBlockTable,
                  maskType,
                  maxSeqLen,
                  maxSeqLenK,
@@ -119,9 +147,10 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "           Tensor seq_offset=None, "
           "           Tensor seq_offset_k=None, "
           "           Tensor seq_offset_t=None, "
-          "           Tensor page_offsets=None, "
-          "           Tensor page_ids=None, "
-          "           Tensor last_page_len=None, "
+          "           Tensor? page_offsets=None, "
+          "           Tensor? page_ids=None, "
+          "           Tensor? last_page_len=None, "
+          "           Tensor? block_table=None, "
           "           Tensor num_target=None, "
           "           int target_group_size=0, "
           "           float? alpha=1.0) -> Tensor");

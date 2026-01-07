@@ -50,6 +50,7 @@ namespace INPUT_INDEX_T {
     constexpr int LAST_PAGE_LEN_INDEX = 11;
     constexpr int NUM_CONTEXT_INDEX = 12;
     constexpr int NUM_TARGET_INDEX = 13;
+    constexpr int BLOCK_TABLE_INDEX = 14;
 }
 
 namespace ATTR_INDEX_T {

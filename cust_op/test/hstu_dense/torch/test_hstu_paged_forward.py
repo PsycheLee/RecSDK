@@ -15,7 +15,8 @@
 # limitations under the License.
 # ==============================================================================
 
-from typing import Optional
+from dataclasses import dataclass
+from typing import Optional, Tuple
 
 import pytest
 import torch
@@ -375,6 +376,129 @@ def setup_kvcache_testcase(
     return kvcache_table, (kv_page_indices, kv_page_indptr, kv_last_page_len)
 
 
+@dataclass
+class KVCacheConfig:
+    """KV cache configuration parameters."""
+    page_size: int
+    num_heads: int
+    head_dim: int
+    dtype: torch.dtype
+
+
+def setup_kvcache_testcase_2d(
+    config: KVCacheConfig,
+    new_history_kv_data: torch.Tensor,
+    new_history_kv_lengths: torch.Tensor,
+    kvcache_table: Optional[torch.Tensor] = None,
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Setup KV cache and return 2D block table
+
+    Returns:
+        kvcache_table: [total_page_num, 2, page_size, num_head, head_dim]
+        page_ids_2d: [batch_size, max_blocks] - 2D block table, -1 for invalid
+        kvdata_seqlen: [batch_size] - history length per batch
+    """
+    page_size = config.page_size
+    batch_size = new_history_kv_lengths.shape[0]
+    new_history_kv_length_offsets = get_offsets_from_lengths(new_history_kv_lengths)
+
+    num_pages_per_batch = []
+    for seq_idx in range(batch_size):
+        hist_len = new_history_kv_lengths[seq_idx].item()
+        num_pages = (hist_len + page_size - 1) // page_size if hist_len > 0 else 0
+        num_pages_per_batch.append(num_pages)
+
+    max_blocks = max(num_pages_per_batch) if num_pages_per_batch else 1
+    total_pages = sum(num_pages_per_batch)
+
+    if kvcache_table is None:
+        kvcache_table = torch.zeros(
+            (max(total_pages, 1), 2, page_size, config.num_heads, config.head_dim),
+            dtype=config.dtype,
+            device=torch.npu.current_device(),
+        )
+
+    page_ids_2d = torch.full(
+        (batch_size, max_blocks), -1, dtype=torch.int64, device=torch.npu.current_device()
+    )
+
+    acc_num_pages = 0
+    for seq_idx in range(batch_size):
+        new_history_length = new_history_kv_lengths[seq_idx].item()
+        if new_history_length == 0:
+            continue
+
+        user_kv_data = new_history_kv_data[
+            :,
+            new_history_kv_length_offsets[seq_idx]: new_history_kv_length_offsets[seq_idx + 1],
+            ...,
+        ]
+
+        num_pages = num_pages_per_batch[seq_idx]
+        page_ids = list(range(acc_num_pages, acc_num_pages + num_pages))
+
+        for j, page_id in enumerate(page_ids):
+            page_ids_2d[seq_idx, j] = page_id
+
+        acc_num_pages += num_pages
+
+        last_page_size = new_history_length % page_size
+        for page_idx in range(0, (new_history_length - last_page_size) // page_size):
+            page_id = page_ids[page_idx]
+            token_begin = page_idx * page_size
+            token_end = (page_idx + 1) * page_size
+            kvcache_table[page_id, ...].copy_(
+                user_kv_data[:, token_begin:token_end, ...], non_blocking=True
+            )
+        if last_page_size > 0:
+            page_idx = (new_history_length - last_page_size) // page_size
+            page_id = page_ids[page_idx]
+            token_begin = page_idx * page_size
+            token_end = token_begin + last_page_size
+            kvcache_table[page_id, ...] *= 0.0
+            kvcache_table[page_id, :, :last_page_size, ...].copy_(
+                user_kv_data[:, token_begin:token_end, ...], non_blocking=True
+            )
+
+    torch.npu.synchronize()
+    return kvcache_table, page_ids_2d, new_history_kv_lengths
+
+
+def block_table_to_csr(
+    page_ids_2d: torch.Tensor,
+    kvdata_seqlen: torch.Tensor,
+    page_size: int,
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Convert 2D block_table to CSR triplet"""
+    page_ids_2d_cpu = page_ids_2d.cpu()
+    kvdata_seqlen_cpu = kvdata_seqlen.cpu()
+
+    batch_size = page_ids_2d_cpu.shape[0]
+    block_lens = (page_ids_2d_cpu >= 0).sum(dim=1).to(torch.int64)
+
+    page_offsets = torch.zeros(batch_size + 1, dtype=torch.int64)
+    page_offsets[1:] = torch.cumsum(block_lens, dim=0)
+
+    page_ids_list = []
+    for i in range(batch_size):
+        valid_count = block_lens[i].item()
+        if valid_count > 0:
+            page_ids_list.append(page_ids_2d_cpu[i, :valid_count])
+    page_ids_flat = torch.cat(page_ids_list, dim=0) if page_ids_list else torch.tensor([], dtype=torch.int64)
+
+    last_page_lens = []
+    for i in range(batch_size):
+        hist_len = kvdata_seqlen_cpu[i].item()
+        if hist_len == 0:
+            last_page_lens.append(0)
+        else:
+            last_len = hist_len % page_size
+            last_page_lens.append(last_len if last_len > 0 else page_size)
+    last_page_lens = torch.tensor(last_page_lens, dtype=torch.int64)
+
+    return page_ids_flat, page_offsets, last_page_lens
+
+
 @pytest.mark.parametrize("batch_size", [1, 32])
 @pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float32, torch.float16])
 @pytest.mark.parametrize(
@@ -390,6 +514,7 @@ def setup_kvcache_testcase(
 @pytest.mark.parametrize("head_dim", [32, 128])
 @pytest.mark.parametrize("page_size", [32, 128, 256])
 @pytest.mark.parametrize("is_prev_hist", [True, False])
+@pytest.mark.parametrize("use_block_table", [True, False], ids=["block_table_path", "csr_path"])
 def test_paged_hstu_attn_kernel(
     batch_size,
     dtype,
@@ -398,7 +523,8 @@ def test_paged_hstu_attn_kernel(
     num_heads,
     head_dim,
     page_size,
-    is_prev_hist
+    is_prev_hist,
+    use_block_table,
 ):
     device = torch.npu.current_device()
 
@@ -409,10 +535,10 @@ def test_paged_hstu_attn_kernel(
     kv_data, new_hist_lens, kvdata_seqlen = generate_kvdata_testcase(
         max_kvcache_history_seqlen, batch_size, num_heads, head_dim, is_prev_hist=is_prev_hist
     )
-    # kvcache_table[total_page_num, 2, page_size, num_head, head_dims]
-    # kv_raw_metadata tuple(kv_page_indices, kv_page_num, kv_last_page_len)
-    kvcache_table, kv_raw_metadata = setup_kvcache_testcase(
-        page_size, num_heads, head_dim, dtype, kv_data, kvdata_seqlen, None
+    # Setup KV cache with 2D block_table interface
+    kvcache_config = KVCacheConfig(page_size, num_heads, head_dim, dtype)
+    kvcache_table, page_ids_2d, kvdata_seqlen = setup_kvcache_testcase_2d(
+        kvcache_config, kv_data, kvdata_seqlen, None
     )
 
     if max_num_candidates > 0:
@@ -443,12 +569,20 @@ def test_paged_hstu_attn_kernel(
     torch.npu.synchronize()
     seqlen_k = num_candidates.npu() + kvdata_seqlen.npu()
     seqlen_offsets_k = get_offsets_from_lengths(seqlen_k)
-    max_seq_len_q = seqlen.max()
-    max_seq_len_k = seqlen_k.max()
+    max_seq_len_q = int(seqlen.max())
+    max_seq_len_k = int(seqlen_k.max())
+
+    # Convert 2D block_table to CSR for mask generation (reuse original logic)
+    page_ids_flat, page_offsets, last_page_lens = block_table_to_csr(
+        page_ids_2d, kvdata_seqlen, page_size
+    )
+    kv_raw_metadata = (page_ids_flat.tolist(), page_offsets.tolist(), last_page_lens.tolist())
+
     # generate attn mask
     mask = generate_attn_mask(batch_size, num_heads, max_seq_len_q, max_seq_len_k, dtype,
                               seqlen, kv_raw_metadata, page_size, num_candidates)
 
+    # Golden implementation using CSR path
     attn_out_golden = _hstu_paged_kv_attention(
         num_heads=num_heads,
         attention_dim=head_dim,
@@ -475,25 +609,48 @@ def test_paged_hstu_attn_kernel(
     )
     torch.npu.synchronize()
     attn_out_golden = attn_out_golden.view(-1, num_heads, head_dim)
-    attn_out_custom = torch.ops.mxrec.hstu_paged(q=query,
-                                                 k=key,
-                                                 v=value,
-                                                 kv_cache=kvcache_table.npu(),
-                                                 mask=mask.npu(),
-                                                 attn_bias=None,
-                                                 mask_type=MaskType.CUSTOM,
-                                                 max_seq_len=max_seq_len_q,
-                                                 max_seq_len_k=max_seq_len_k,
-                                                 silu_scale=1.0 / max_seq_len_q,
-                                                 alpha=1.0 / (head_dim ** 0.5),
-                                                 target_group_size=1,
-                                                 seq_offset=seqlen_offsets.npu().to(torch.int64),
-                                                 seq_offset_k=seqlen_offsets_k.npu().to(torch.int64),
-                                                 seq_offset_t=num_candidates_offsets.npu().to(torch.int64),
-                                                 page_offsets=torch.tensor(kv_raw_metadata[1]).npu().to(torch.int64),
-                                                 page_ids=torch.tensor(kv_raw_metadata[0]).npu().to(torch.int64),
-                                                 last_page_len=torch.tensor(kv_raw_metadata[2]).npu().to(torch.int64),
-                                                 num_target=num_candidates.npu().to(torch.int64))
+
+    # Run custom op with selected path
+    if use_block_table:
+        # block_table path: use 2D block_table
+        attn_out_custom = torch.ops.mxrec.hstu_paged(q=query,
+                                                     k=key,
+                                                     v=value,
+                                                     kv_cache=kvcache_table.npu(),
+                                                     mask=mask.npu(),
+                                                     attn_bias=None,
+                                                     mask_type=MaskType.CUSTOM,
+                                                     max_seq_len=max_seq_len_q,
+                                                     max_seq_len_k=max_seq_len_k,
+                                                     silu_scale=1.0 / max_seq_len_q,
+                                                     alpha=1.0 / (head_dim ** 0.5),
+                                                     target_group_size=1,
+                                                     seq_offset=seqlen_offsets.npu().to(torch.int64),
+                                                     seq_offset_k=seqlen_offsets_k.npu().to(torch.int64),
+                                                     seq_offset_t=num_candidates_offsets.npu().to(torch.int64),
+                                                     block_table=page_ids_2d.npu().to(torch.int64),
+                                                     num_target=num_candidates.npu().to(torch.int64))
+    else:
+        # CSR path: use CSR triplet
+        attn_out_custom = torch.ops.mxrec.hstu_paged(q=query,
+                                                     k=key,
+                                                     v=value,
+                                                     kv_cache=kvcache_table.npu(),
+                                                     mask=mask.npu(),
+                                                     attn_bias=None,
+                                                     mask_type=MaskType.CUSTOM,
+                                                     max_seq_len=max_seq_len_q,
+                                                     max_seq_len_k=max_seq_len_k,
+                                                     silu_scale=1.0 / max_seq_len_q,
+                                                     alpha=1.0 / (head_dim ** 0.5),
+                                                     target_group_size=1,
+                                                     seq_offset=seqlen_offsets.npu().to(torch.int64),
+                                                     seq_offset_k=seqlen_offsets_k.npu().to(torch.int64),
+                                                     seq_offset_t=num_candidates_offsets.npu().to(torch.int64),
+                                                     page_offsets=page_offsets.npu().to(torch.int64),
+                                                     page_ids=page_ids_flat.npu().to(torch.int64),
+                                                     last_page_len=last_page_lens.npu().to(torch.int64),
+                                                     num_target=num_candidates.npu().to(torch.int64))
     torch.npu.synchronize()
     output = attn_out_custom.cpu()
     golden = attn_out_golden.cpu()
@@ -514,4 +671,5 @@ if __name__ == "__main__":
                                 num_heads=1,
                                 head_dim=16,
                                 page_size=32,
-                                is_prev_hist=True)
+                                is_prev_hist=True,
+                                use_block_table=True)
