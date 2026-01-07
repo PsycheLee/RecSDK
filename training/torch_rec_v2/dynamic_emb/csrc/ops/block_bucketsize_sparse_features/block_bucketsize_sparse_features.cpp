@@ -46,7 +46,7 @@ extern "C" __global__ __aicore__ void block_bucketsize_sparse_features(
         using namespace BlockBucketSizeSparseSimt;
         __gm__ DTYPE_X* lengthsGm = reinterpret_cast<__gm__ DTYPE_X*>(lengths);
         __gm__ DTYPE_X* indicesGm = reinterpret_cast<__gm__ DTYPE_X*>(indices);
-        __gm__ DTYPE_X* offsetsGm = reinterpret_cast<__gm__ DTYPE_X*>(offsets);
+        __gm__ int64_t* offsetsGm = reinterpret_cast<__gm__ int64_t*>(offsets);
         __gm__ DTYPE_X* distTypeGm = reinterpret_cast<__gm__ DTYPE_X*>(dist_type_per_feature);
         __gm__ DTYPE_X* blockSizesGm = reinterpret_cast<__gm__ DTYPE_X*>(blockSizes);
         __gm__ DTYPE_X* newLengthsGm = reinterpret_cast<__gm__ DTYPE_X*>(newLengths);

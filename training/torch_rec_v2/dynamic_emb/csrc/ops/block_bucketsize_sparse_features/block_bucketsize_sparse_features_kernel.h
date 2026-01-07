@@ -291,8 +291,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtLarge
 
 template <typename T>
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtComputeNewLengths(
-    const __gm__ T* offsets, const __gm__ T* indices, const __gm__ T* blockSizes, const __gm__ T* distTypePerFeature,
-    __gm__ T* newLengths, int32_t lengthSize, int32_t B, int32_t mySize)
+    const __gm__ int64_t* offsets, const __gm__ T* indices, const __gm__ T* blockSizes,
+    const __gm__ T* distTypePerFeature, __gm__ T* newLengths, int32_t lengthSize, int32_t B, int32_t mySize)
 {
     using uindex_t = typename std::make_unsigned<T>::type;
     int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
@@ -320,9 +320,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCompu
                 p = (idx < blkSize * mySize) ? (idx / blkSize) : (idx % mySize);
             }
 
-            T old_val = AscendC::AtomicAdd(reinterpret_cast<__gm__ T*>(&newLengths[p * lengthSize + feature]),
-                                           static_cast<T>(1));
-            (void)old_val;
+            newLengths[p * lengthSize + feature] += 1;
         }
     }
 
@@ -332,7 +330,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtCompu
 // 得到newIndices
 template <bool sequence, bool hasWeight, bool bucketizePos, typename T>
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtRearrangeData(
-    const __gm__ T* offsets, const __gm__ T* indices, const __gm__ float* weights, const __gm__ T* blockSizes,
+    const __gm__ int64_t* offsets, const __gm__ T* indices, const __gm__ float* weights, const __gm__ T* blockSizes,
     const __gm__ T* distTypePerFeature, __gm__ T* newOffsets, __gm__ T* newIndices, __gm__ float* newWeights,
     __gm__ T* newPos, __gm__ T* unbucketizePermute, int32_t lengthSize, int32_t B, int32_t mySize)
 {
