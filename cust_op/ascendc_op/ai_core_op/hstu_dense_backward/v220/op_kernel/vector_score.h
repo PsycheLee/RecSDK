@@ -29,20 +29,21 @@ struct VectorScoreAttrs {
     float alpha;
 };
 
+template <typename qType>
 struct VectorScoreGtInfo {
-    GM_ADDR qkTemp;
-    GM_ADDR gvTemp;
-    GM_ADDR maskTemp;
-    GM_ADDR biasTemp;
+    GlobalTensor<qType> qkTemp;
+    GlobalTensor<qType> gvTemp;
+    GlobalTensor<qType> maskTemp;
+    GlobalTensor<qType> biasTemp;
 };
 
 // 静态接口实现多态的办法
-template <class VectorScoreStrategy>
+template <typename qType, class VectorScoreStrategy>
 class VectorScoreInterface {
 public:
     __aicore__ inline VectorScoreInterface() {}
 
-    __aicore__ inline void Init(TPipe* pipePtr, VectorScoreAttrs* attrs, VectorScoreGtInfo* gtInfo)
+    __aicore__ inline void Init(TPipe* pipePtr, VectorScoreAttrs* attrs, VectorScoreGtInfo<qType>* gtInfo)
     {
         static_cast<VectorScoreStrategy*>(this)->Init(pipePtr, attrs, gtInfo);
     }
@@ -57,11 +58,11 @@ public:
 
 template <typename qType, uint32_t blockHeightQ, uint32_t blockHeightK>
 class HstuF16R0VectorScore
-    : public VectorScoreInterface<HstuF16R0VectorScore<qType, blockHeightQ, blockHeightK>> {
+    : public VectorScoreInterface<qType, HstuF16R0VectorScore<qType, blockHeightQ, blockHeightK>> {
 public:
     __aicore__ inline HstuF16R0VectorScore() {}
 
-    __aicore__ inline void Init(TPipe* pipePtr, VectorScoreAttrs* attrs, VectorScoreGtInfo* gtInfo)
+    __aicore__ inline void Init(TPipe* pipePtr, VectorScoreAttrs* attrs, VectorScoreGtInfo<qType>* gtInfo)
     {
         pipePtr_ = pipePtr;
         siluScale_ = attrs->siluScale;

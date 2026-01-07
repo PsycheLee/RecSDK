@@ -82,12 +82,16 @@ __aicore__ inline void VectorScoreTest(GM_ADDR baseAddr)
     GM_ADDR gvTempAddr = qkTempAddr + blockHeightQ * blockHeightK * computePipeNum * sizeof(half);
     GM_ADDR maskTempAddr = gvTempAddr + blockHeightQ * blockHeightK * computePipeNum * sizeof(half);
     GM_ADDR biasTempAddr = biasTempAddr + blockHeightQ * blockHeightK * computePipeNum * sizeof(half);
+    GlobalTensor<half> qkTemp;
+    GlobalTensor<half> gvTemp;
+    qkTemp.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(qkTempAddr));
+    gvTemp.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(gvTempAddr));
 
     BlockMaskParams blockMaskParam = {0, 0, seqLen, blockHeightQ, 0, 0, 0, 1.0f};
     TPipe pipe;
     LocalTensor<half> tempLt = {TPosition::VECIN, 0, blockHeightK};
     VectorScoreAttrs attrs = {1.0f, 1.0f};
-    VectorScoreGtInfo gtInfo = {qkTempAddr, gvTempAddr, maskTempAddr, biasTempAddr};
+    VectorScoreGtInfo<half> gtInfo = {qkTemp, gvTemp};
     HstuF16R0VectorScore<half, blockHeightQ, blockHeightK> vectorScore;
     vectorScore.Init(&pipe, &attrs, &gtInfo);
 

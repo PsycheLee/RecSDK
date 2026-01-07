@@ -201,10 +201,7 @@ public:
 
         VectorScoreAttrs vectorScoreAttrs = {siluScale_, alpha_};
 
-        VectorScoreGtInfo vectorScoreGtInfo = {reinterpret_cast<GM_ADDR>(mm_mgmt_.qkTemp_.GetPhysicalAddr()), 
-            reinterpret_cast<GM_ADDR>(mm_mgmt_.gvTemp_.GetPhysicalAddr()), 
-            nullptr, 
-            nullptr};
+        VectorScoreGtInfo<qType> vectorScoreGtInfo = {mm_mgmt_.qkTemp_, mm_mgmt_.gvTemp_};
         vectorScoreKernel_.Init(&pipe, &vectorScoreAttrs, &vectorScoreGtInfo);
     }
 
