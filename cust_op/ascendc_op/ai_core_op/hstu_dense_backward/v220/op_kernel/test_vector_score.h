@@ -28,7 +28,7 @@ constexpr uint32_t headDim = 16;
 constexpr uint32_t blockHeightQ = 256;
 constexpr uint32_t blockHeightK = 256;
 constexpr uint32_t ubSize = 160 * 1024;
-constexpr float valueScale = 10.0f;
+constexpr float valueScale = 0.1f;
 constexpr float loss = 0.0001f;
 
 using namespace AscendC;
@@ -44,7 +44,7 @@ __aicore__ inline void InitWorkSpace(LocalTensor<T>& copyInLt, GlobalTensor<T>& 
                                      float scale = 1.0f)
 {
     for (int i = 0; i < blockQ; i++) {
-        Duplicate<T>(copyInLt, (i + 1) / scale, blockK);
+        Duplicate<T>(copyInLt, (i + 1) * scale, blockK);
         PipeBarrier<PIPE_ALL>();
         DataCopy(workspaceGt[blockQ * i], copyInLt, blockK);
         PipeBarrier<PIPE_ALL>();
@@ -120,6 +120,7 @@ __aicore__ inline void VectorScoreTest(GM_ADDR baseAddr)
     assert(AbsScalar(gvResult01, gvGolden01) < loss, "GvResult01 ERROR \n");
 }
 
+// 不支持测试MaskNone
 __aicore__ inline void VectorScoreTestComm(GM_ADDR baseAddr, bool isRab = false, MaskType maskType=MaskType::MASK_TRIL)
 {
     if (g_coreType == AIC) {
@@ -158,7 +159,7 @@ __aicore__ inline void VectorScoreTestComm(GM_ADDR baseAddr, bool isRab = false,
 
     InitWorkSpace<half>(tempLt, vectorScore.qkTemp_, blockHeightQ, blockHeightK, valueScale);
     InitWorkSpace<half>(tempLt, vectorScore.gvTemp_, blockHeightQ, blockHeightK, valueScale);
-    InitWorkSpace<half>(tempLt, maskTemp, seqLen * seqLen, seqLen, valueScale);
+    InitWorkSpace<half>(tempLt, maskTemp, seqLen * seqLen, seqLen, 0);
     InitWorkSpace<half>(tempLt, biasTemp, seqLen * seqLen, seqLen, valueScale);
     InitWorkSpace<half>(tempLt, biasGradTemp, seqLen * seqLen, seqLen, valueScale);
 
@@ -172,15 +173,25 @@ __aicore__ inline void VectorScoreTestComm(GM_ADDR baseAddr, bool isRab = false,
     float gvGolden00 = 0.05497f;
     float qkGolden01 = 0.0f;
     float gvGolden01 = 0.0f;
+    if (isRab) {
+        qkGolden00 = 0.1099f;
+        gvGolden00 = 0.0599f;
+    }
+    if (maskType == MaskType::MASK_CUSTOM) {
+        qkGolden00 = 0.0f;
+        gvGolden00 = 0.0f;
+    }
+
+
     pipe.Destroy();
     PRINTF("Base qkResult00: %f, gvResult00: %f, qkGolden00: %f, gvGolden00: %f\n", qkResult00, gvResult00, qkGolden00,
            gvGolden00);
     PRINTF("Base qkResult01: %f, gvResult01: %f, qkGolden01: %f, gvGolden01: %f\n", qkResult01, gvResult01, qkGolden01,
            gvGolden01);
-    // assert(AbsScalar(qkResult00, qkGolden00) < loss, "QkResult00 ERROR \n");
-    // assert(AbsScalar(gvResult00, gvGolden00) < loss, "GvResult00 ERROR \n");
-    // assert(AbsScalar(qkResult01, qkGolden01) < loss, "QkResult01 ERROR \n");
-    // assert(AbsScalar(gvResult01, gvGolden01) < loss, "GvResult01 ERROR \n");
+    assert(AbsScalar(qkResult00, qkGolden00) < loss, "QkResult00 ERROR \n");
+    assert(AbsScalar(gvResult00, gvGolden00) < loss, "GvResult00 ERROR \n");
+    assert(AbsScalar(qkResult01, qkGolden01) < loss, "QkResult01 ERROR \n");
+    assert(AbsScalar(gvResult01, gvGolden01) < loss, "GvResult01 ERROR \n");
 }
 
 #endif

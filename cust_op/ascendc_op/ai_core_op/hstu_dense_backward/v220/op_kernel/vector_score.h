@@ -272,7 +272,7 @@ public:
         pipePtr_->InitBuffer(queueOutputBias_, 1, vecOnceDataNum_ * sizeof(qType));
     }
 
-    __aicore__ inline void CopyInPadding(LocalTensor<qType>& dstTensor, GlobalTensor<qType>& srcTensor, int64_t rowNum,
+    __aicore__ inline void CopyInPadding(LocalTensor<qType> dstTensor, GlobalTensor<qType> srcTensor, int64_t rowNum,
                                          int64_t colNum, int64_t seqLen)
     {
         uint16_t blockCount = rowNum;
@@ -286,7 +286,7 @@ public:
         DataCopyPad(dstTensor, srcTensor, copyParams, padParams);
     }
 
-    __aicore__ inline void CopyOutPadding(LocalTensor<qType>& dstTensor, LocalTensor<qType>& srcTensor, int64_t rowNum,
+    __aicore__ inline void CopyOutPadding(GlobalTensor<qType> dstTensor, LocalTensor<qType> srcTensor, int64_t rowNum,
                                           int64_t colNum, int64_t seqLen)
     {
         uint16_t blockCount = rowNum;
