@@ -342,7 +342,6 @@ public:
         InitUb(tilingData);
         InitFunc(tilingData);
         InitOffset();
-        InitPipe();
         InitTensor();
         InitPipe();
     }
