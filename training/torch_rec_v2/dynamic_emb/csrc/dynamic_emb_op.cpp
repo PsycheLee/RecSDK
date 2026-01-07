@@ -331,6 +331,12 @@ at::Tensor get_table_range_npu(const at::Tensor& offsets, const at::Tensor& feat
                 "get_table_range_op only supports int32/int64 dtype");
     TORCH_CHECK(offsets.dim() == 1 && featureOffsets.dim() == 1, "offsets and featureOffsets must be 1D tensor");
 
+    TORCH_CHECK(offsets.numel() > 0 && featureOffsets.numel() > 0,
+                "get_table_range_op: offsets / featureOffsets tensor cannot be empty (numel=0)! "
+                "Current status - offsets: ",
+                ((offsets.numel() == 0) ? "empty " : "non-empty "),
+                "featureOffsets: ", ((featureOffsets.numel() == 0) ? "empty" : "non-empty"));
+
     auto inputOffsets = offsets.contiguous();
     auto inputFeatureOffsets = featureOffsets.contiguous();
     auto tableRange = at::zeros_like(inputFeatureOffsets);
