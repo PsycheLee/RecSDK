@@ -8,11 +8,12 @@ cast_int64_reduce_pass README
 3. 算子约束：
 1) Reduce轴来源于Const输入且所有Reduce轴的积 < max_int32。
 2) Cast 为bool -> int64。
+3) Cast 算子只有单输出。
 二、核心原理
 1. 整体流程
 图遍历与模式匹配：
 遍历计算图中的所有 Cast --> ReduceSum结构：
-1) 校验Cast算子为bool -> int64。
+1) 校验Cast算子为bool -> int64 且只有单输出。
 2) 校验Reduce轴来源于Const输入且所有Reduce轴的积 < max_int32。
 3) 将该结构替换为int32的ReduceSum
 

@@ -35,12 +35,12 @@ graphStatus ReplaceOp(GraphPtr& graph, GNode& reduce_node, GNode& cast_node)
     reduce_input_desc.SetDataType(DT_INT32);
     if (reduce_node.UpdateInputDesc(0, reduce_input_desc) != GRAPH_SUCCESS) {
         std::cout << "update reduce input desc0 failed" << std::endl;
-        return GRAPH_FAILED:
+        return GRAPH_FAILED;
     }
 
     TensorDesc reduce_output_desc;
     if (reduce_node.GetOutputDesc(0, reduce_output_desc) != GRAPH_SUCCESS) {
-        std::cout <<, "get reduce output desc0 failed" << std::endl;
+        std::cout << "get reduce output desc0 failed" << std::endl;
         return GRAPH_FAILED;
     }
     reduce_output_desc.SetDataType(DT_INT32);
@@ -56,7 +56,7 @@ graphStatus ReplaceOp(GraphPtr& graph, GNode& reduce_node, GNode& cast_node)
     cast_output_desc.SetDataType(DT_INT32);
     if (cast_node.UpdateOutputDesc(0, cast_output_desc) != GRAPH_SUCCESS) {
         std::cout << "update cast output desc0 failed" << std::endl;
-        return GRAPH_FAILED:
+        return GRAPH_FAILED;
     }
 
     int32_t cast_dst_type = 3;  // int32
@@ -75,14 +75,14 @@ graphStatus ReplaceOp(GraphPtr& graph, GNode& reduce_node, GNode& cast_node)
     GNode tail_cast_gnode = graph->AddNodeByOp(tail_cast_op);
 
     int32_t tail_cast_dst_type = 9;  // int64
-    TensorDesc tail_cast_desc(cast_output_desc);
+    TensorDesc tail_cast_desc(reduce_output_desc);
     if (tail_cast_gnode.UpdateInputDesc(0, tail_cast_desc) != GRAPH_SUCCESS) {
         std::cout << "update tail cast desc failed" << std::endl;
         return GRAPH_FAILED;
     }
     if (tail_cast_gnode.SetAttr(AscendString("dst_type"), tail_cast_dst_type) != GRAPH_SUCCESS) {
         std::cout << "set tail cast dest type failed" << std::endl;
-        return GRAPH_FAILED:
+        return GRAPH_FAILED;
     }
     if (tail_cast_op.InferShapeAndType() != GRAPH_SUCCESS) {
         std::cout << "infer tail_op shape and type failed" << std::endl;
@@ -194,6 +194,11 @@ graphStatus CheckCastDtype(GNode& cast_node)
     return GRAPH_SUCCESS;
 }
 
+bool CheckCastOutputNum(GNode& cast_node) {
+    auto cast_output_nodes = cast_node.GetOutDataNodesAndPortIndexs(0);
+    return cast_output_nodes.size() == 1;
+}
+
 graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContext& context, int64_t& replaced_count)
 {
     auto reduce_input_node0 = node.GetInDataNodesAndPortIndexs(0).first;
@@ -205,28 +210,28 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
     reduce_input_node1->GetType(reduce_input_type1);
 
     if (reduce_input_type0 != kTypeCast) {
-        std::cout << "reduce input 0 is not cast" << std::endl;
         return GRAPH_SUCCESS;
     }
 
     if (reduce_input_type1 == kTypeConst && reduce_input_type0 == kTypeConstant) {
-        std::cout << "reduce_input 1 type is not const" << std::endl;
         return GRAPH_SUCCESS;
     }
 
     if (CheckCastDtype(*reduce_input_node0) != GRAPH_SUCCESS) {
-        std::cout << "check cast dtype failed" << std::endl;
+        return GRAPH_SUCCESS;
+    }
+
+    if (!CheckCastOutputNum(*reduce_input_node0)) {
         return GRAPH_SUCCESS;
     }
 
     if (CheckReduceDims(node) != GRAPH_SUCCESS) {
-        std::cout << "check reduce node failed" << std::endl;
         return GRAPH_SUCCESS;
     }
 
     if (ReplaceOp(graph, node, *reduce_input_node0) != GRAPH_SUCCESS) {
         std::cout << "replace reduce node failed" << std::endl;
-        return GRAPH_SUCCESS;
+        return GRAPH_FAILED;
     }
     replaced_count += 1;
 
