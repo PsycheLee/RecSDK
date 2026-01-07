@@ -174,6 +174,7 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
     // Select path
     if (hasBlockTablePath) {
         tiling.set_useBlockTable(1);
+        OPS_LOG_E_IF_NULL("block_table shape", context->GetInputShape(INPUT_INDEX_T::BLOCK_TABLE_INDEX), return false);
         auto blockTableShape = context->GetInputShape(INPUT_INDEX_T::BLOCK_TABLE_INDEX)->GetStorageShape();
 
         // Validate block_table is 2D

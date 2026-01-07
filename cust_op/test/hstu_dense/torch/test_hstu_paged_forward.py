@@ -481,8 +481,11 @@ def block_table_to_csr(
     last_page_lens = []
     for i in range(batch_size):
         hist_len = kvdata_seqlen_cpu[i].item()
-        last_len = hist_len % page_size
-        last_page_lens.append(last_len if last_len > 0 else page_size)
+        if hist_len == 0:
+            last_page_lens.append(0)
+        else:
+            last_len = hist_len % page_size
+            last_page_lens.append(last_len if last_len > 0 else page_size)
     last_page_lens = torch.tensor(last_page_lens, dtype=torch.int64)
 
     return page_ids_flat, page_offsets, last_page_lens

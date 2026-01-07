@@ -84,7 +84,8 @@ private:
 
     // Helper functions for page info retrieval from 2D block_table or CSR triplet
     __aicore__ inline int64_t GetPageId(uint32_t batchId, uint32_t pageIdx);
-    __aicore__ inline int64_t GetPageCount(uint32_t batchId);
+    // CSR path only: get page count from pageOffset array
+    __aicore__ inline int64_t GetPageCountFromCsr(uint32_t batchId);
 };
 
 template <typename qType, typename oType>
@@ -163,13 +164,13 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::CopyFromKvCach
                                                                                   uint32_t taskId)
 {
     // datacopy pageSid
-    uint32_t taskIdx = taskId % COMPUTE_PIPE_NUM;
-    int64_t headId = static_cast<int64_t>(this->computeTaskInfo[taskIdx].headId);
+    // Note: taskId is already currentTaskId (taskId % COMPUTE_PIPE_NUM) from caller
+    int64_t headId = static_cast<int64_t>(this->computeTaskInfo[taskId].headId);
     uint32_t taskOffset = taskId * this->blockHeight * this->xDim3;
 
-    uint32_t batchId = this->computeTaskInfo[taskIdx].batchId;
-    int64_t totalPageNum = this->computeTaskInfo[taskIdx].pageNum;
-    int64_t actualHistLen = this->computeTaskInfo[taskIdx].actualHistLen;
+    uint32_t batchId = this->computeTaskInfo[taskId].batchId;
+    int64_t totalPageNum = this->computeTaskInfo[taskId].pageNum;
+    int64_t actualHistLen = this->computeTaskInfo[taskId].actualHistLen;
     int64_t lastPageIdx = totalPageNum - 1;
     int64_t lastPageLen = actualHistLen % pageSize;
     if (lastPageLen == 0 && actualHistLen > 0) {
@@ -494,7 +495,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType>::FillTaskInfoPa
         this->computeTaskInfo[taskId].pageNum = (histLen > 0) ? ((histLen + pageSize - 1) / pageSize) : 0;
     } else {
         // CSR path: get from pageOffset
-        this->computeTaskInfo[taskId].pageNum = GetPageCount(batchId);
+        this->computeTaskInfo[taskId].pageNum = GetPageCountFromCsr(batchId);
     }
 }
 
@@ -586,7 +587,7 @@ __aicore__ inline int64_t HstuDenseForwardPagedKernel<qType, oType>::GetPageId(u
 }
 
 template <typename qType, typename oType>
-__aicore__ inline int64_t HstuDenseForwardPagedKernel<qType, oType>::GetPageCount(uint32_t batchId)
+__aicore__ inline int64_t HstuDenseForwardPagedKernel<qType, oType>::GetPageCountFromCsr(uint32_t batchId)
 {
     // CSR path only: get from pageOffset
     return pageOffsetGt.GetValue(batchId + 1) - pageOffsetGt.GetValue(batchId);
