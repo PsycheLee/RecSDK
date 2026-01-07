@@ -560,3 +560,142 @@ if __name__ == "__main__":
                                 head_dim=16,
                                 page_size=32,
                                 is_prev_hist=True)
+
+
+@pytest.mark.parametrize("batch_size", [32])
+@pytest.mark.parametrize("dtype", [torch.float16])
+@pytest.mark.parametrize(
+    "case_name,max_new_history_seqlen,max_num_candidates",
+    [
+        pytest.param("tiny_100_0", 100, 0, id="seq_tiny"),
+    ],
+)
+@pytest.mark.parametrize("num_heads", [8])
+@pytest.mark.parametrize("head_dim", [128])
+@pytest.mark.parametrize("page_size", [32])
+@pytest.mark.parametrize("is_prev_hist", [True])
+@pytest.mark.parametrize("use_jagged_config", [False, True], ids=["legacy", "dynamic"])
+def test_paged_hstu_attn_kernel_dynamic_maxseq(
+    batch_size,
+    dtype,
+    max_new_history_seqlen,
+    max_num_candidates,
+    num_heads,
+    head_dim,
+    page_size,
+    is_prev_hist,
+    case_name,
+    use_jagged_config,
+    seq_case,
+    hstu_seed,
+    hstu_accuracy,
+):
+    """Test hstu_paged with both legacy (attr) and dynamic (jagged_config tensor) maxseq paths."""
+    if seq_case != "all" and case_name != seq_case:
+        pytest.skip(f"seq_case={seq_case}, skip case {case_name}")
+
+    random.seed(hstu_seed)
+    np.random.seed(hstu_seed)
+    torch.manual_seed(hstu_seed)
+    if hasattr(torch, "npu") and hasattr(torch.npu, "manual_seed"):
+        torch.npu.manual_seed(hstu_seed)
+
+    device = torch.npu.current_device()
+    max_seq_len = max_new_history_seqlen + max_num_candidates
+    max_kvcache_history_seqlen = max_new_history_seqlen
+
+    kv_data, new_hist_lens, kvdata_seqlen = generate_kvdata_testcase(
+        max_kvcache_history_seqlen, batch_size, num_heads, head_dim, is_prev_hist=is_prev_hist
+    )
+    kvcache_table, kv_raw_metadata = setup_kvcache_testcase(
+        page_size, num_heads, head_dim, dtype, kv_data, kvdata_seqlen, None
+    )
+
+    if max_num_candidates > 0:
+        num_candidates = torch.randint(1, max_num_candidates + 1, (batch_size,), dtype=torch.int32)
+    else:
+        num_candidates = torch.zeros((batch_size,), dtype=torch.int32)
+    num_candidates_offsets = get_offsets_from_lengths(num_candidates)
+
+    kvdata_seqlen_offsets = get_offsets_from_lengths(kvdata_seqlen)
+    seqlen = new_hist_lens + num_candidates
+    seqlen_offsets = get_offsets_from_lengths(seqlen)
+    num_tokens = seqlen_offsets[-1].item()
+
+    query = torch.randn((num_tokens, num_heads, head_dim), dtype=dtype, device=device).uniform_(-1, 1)
+    key = torch.randn((num_tokens, num_heads, head_dim), dtype=dtype, device=device).uniform_(-1, 1)
+    value = torch.randn((num_tokens, num_heads, head_dim), dtype=dtype, device=device).uniform_(-1, 1)
+
+    torch.npu.synchronize()
+    seqlen_k = num_candidates.npu() + kvdata_seqlen.npu()
+    seqlen_offsets_k = get_offsets_from_lengths(seqlen_k)
+    max_seq_len_q = int(seqlen.max())
+    max_seq_len_k = int(seqlen_k.max())
+
+    mask = generate_attn_mask(batch_size, num_heads, max_seq_len_q, max_seq_len_k, dtype,
+                              seqlen, kv_raw_metadata, page_size, num_candidates)
+
+    # Build jagged_config tensor if using dynamic path
+    jagged_config = None
+    if use_jagged_config:
+        jagged_config = torch.tensor([max_seq_len_q, max_seq_len_k], dtype=torch.int64, device=device)
+
+    torch.npu.synchronize()
+    attn_out_custom = torch.ops.mxrec.hstu_paged(
+        q=query,
+        k=key,
+        v=value,
+        kv_cache=kvcache_table.npu(),
+        mask=mask.npu(),
+        attn_bias=None,
+        mask_type=MaskType.CUSTOM,
+        max_seq_len=max_seq_len_q,
+        max_seq_len_k=max_seq_len_k,
+        silu_scale=1.0 / max_seq_len_q,
+        alpha=1.0 / (head_dim ** 0.5),
+        target_group_size=1,
+        seq_offset=seqlen_offsets.npu().to(torch.int64),
+        seq_offset_k=seqlen_offsets_k.npu().to(torch.int64),
+        seq_offset_t=num_candidates_offsets.npu().to(torch.int64),
+        page_offsets=torch.tensor(kv_raw_metadata[1]).npu().to(torch.int64),
+        page_ids=torch.tensor(kv_raw_metadata[0]).npu().to(torch.int64),
+        last_page_len=torch.tensor(kv_raw_metadata[2]).npu().to(torch.int64),
+        num_target=num_candidates.npu().to(torch.int64),
+        jagged_config=jagged_config,
+    )
+    torch.npu.synchronize()
+
+    if not hstu_accuracy:
+        return
+
+    attn_out_golden = _hstu_paged_kv_attention(
+        num_heads=num_heads,
+        attention_dim=head_dim,
+        linear_dim=head_dim,
+        seqlen_q=max_seq_len_q,
+        seqlen_k=max_seq_len_k,
+        q=query,
+        k=key,
+        v=value,
+        q_offsets=seqlen_offsets.npu(),
+        k_offsets=seqlen_offsets_k.npu(),
+        num_targets=num_candidates.npu(),
+        invalid_attn_mask=mask.npu(),
+        upcast=False,
+        kv_cache=kvcache_table,
+        page_offsets=torch.tensor(kv_raw_metadata[1], dtype=torch.int32, device=device),
+        page_ids=torch.tensor(kv_raw_metadata[0], dtype=torch.int32, device=device),
+        last_page_lens=torch.tensor(kv_raw_metadata[2], dtype=torch.int32, device=device),
+        alpha=1.0 / (head_dim ** 0.5),
+    )
+    attn_out_golden = attn_out_golden.view(-1, num_heads, head_dim)
+    output = attn_out_custom.cpu()
+    golden = attn_out_golden.cpu()
+
+    if dtype == torch.bfloat16:
+        res = allclose(output, golden, 1e-2, 1e-2)
+    elif dtype == torch.float16:
+        res = allclose(output, golden, 1e-3, 1e-3)
+    else:
+        res = allclose(output, golden, 1e-4, 1e-4)
+    assert res, f"use_jagged_config={use_jagged_config} failed accuracy check"
