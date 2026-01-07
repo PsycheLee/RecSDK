@@ -16,12 +16,6 @@
 
 set -e
 
-# 查找msopgen的路径，加入到环境变量PATH中
-msopgen_path=$(find /usr/local/Ascend/ -name msopgen | grep bin)
-parent_dir=$(dirname "$msopgen_path")
-export PATH=$parent_dir:$PATH
-
-
 VALID_AI_CORES=(
     "ai_core-Ascend910B1"
     "ai_core-Ascend910B2"
@@ -51,7 +45,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./backward_codegen_adagrad_unweighted_exact
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i backward_codegen_adagrad_unweighted_exact.json -f tf -c ${ai_core} -lan cpp -out ./backward_codegen_adagrad_unweighted_exact -m 0 -op BackwardCodegenAdagradUnweightedExact
+msopgen gen -i backward_codegen_adagrad_unweighted_exact.json -f tf -c ${ai_core} -lan cpp -out ./backward_codegen_adagrad_unweighted_exact -m 0 -op BackwardCodegenAdagradUnweightedExact
 rm -rf backward_codegen_adagrad_unweighted_exact/op_kernel/*.h
 rm -rf backward_codegen_adagrad_unweighted_exact/op_kernel/*.cpp
 rm -rf backward_codegen_adagrad_unweighted_exact/host/*.h
@@ -91,6 +85,10 @@ sed -i "${line1}s/OP_TILING_LIB/OP_TILING_LIB LOG_CPP/g" ./op_host/CMakeLists.tx
 
 line2=`awk '/target_compile_definitions(cust_op_proto PRIVATE OP_PROTO_LIB)/{print NR}' ./op_host/CMakeLists.txt`
 sed -i "${line2}s/OP_PROTO_LIB/OP_PROTO_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
+
+sed -i '/\${ASCEND_CANN_PACKAGE_PATH}\/include/a\
+\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc
+' ./cmake/*.cmake
 
 bash build.sh
 

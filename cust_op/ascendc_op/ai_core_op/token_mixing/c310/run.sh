@@ -16,12 +16,6 @@
 
 set -e
 
-
-# 查找msopgen的路径，加入到环境变量PATH中
-msopgen_path=$(find /usr/local/ -name msopgen | grep bin)
-parent_dir=$(dirname "$msopgen_path")
-export PATH=$parent_dir:$PATH
-
 VALID_AI_CORES=(
     "ai_core-Ascend910_95"
 )
@@ -46,7 +40,7 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./token_mixing
-python3 $msopgen_path gen -i ../v220/token_mixing.json -f tf -c ${ai_core} -lan cpp -out ./token_mixing -m 0 -op TokenMixing
+msopgen gen -i ../v220/token_mixing.json -f tf -c ${ai_core} -lan cpp -out ./token_mixing -m 0 -op TokenMixing
 rm -rf token_mixing/op_kernel/*.h
 rm -rf token_mixing/op_kernel/*.cpp
 rm -rf token_mixing/op_host/*.h
@@ -71,7 +65,7 @@ fi
 # 修改vendor_name 防止覆盖之前vendor_name为customize的算子;
 # vendor_name需要和aclnn中的CMakeLists.txt中的CUST_PKG_PATH值同步，不同步aclnn会调用失败;
 # vendor_name字段值不能包含customize；包含会导致多算子部署场景CANN的vendors路径下config.ini文件内容截取错误
-sed -i 's:"customize":"cust_op_by_addr":g' CMakePresets.json
+sed -i 's:"customize":"token_mixing":g' CMakePresets.json
 
 # 添加C310编译选项
 sed -i "1i #define SUPPORT_C310" ./op_kernel/token_mixing.cpp
@@ -84,6 +78,10 @@ sed -i "${line1}s/OP_TILING_LIB/OP_TILING_LIB LOG_CPP/g" ./op_host/CMakeLists.tx
 
 line2=`awk '/target_compile_definitions(cust_op_proto PRIVATE OP_PROTO_LIB)/{print NR}' ./op_host/CMakeLists.txt`
 sed -i "${line2}s/OP_PROTO_LIB/OP_PROTO_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
+
+sed -i '/\${ASCEND_CANN_PACKAGE_PATH}\/include/a\
+\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc
+' ./cmake/*.cmake
 
 bash build.sh
 

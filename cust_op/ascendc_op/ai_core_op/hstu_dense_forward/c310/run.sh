@@ -16,12 +16,7 @@
 
 set -e
 
-# 查找msopgen的路径，加入到环境变量PATH中
-msopgen_path=$(find /usr/local/ -name msopgen | grep bin)
-parent_dir=$(dirname "$msopgen_path")
 onnx_path=$(dirname "$(readlink -f "$0")")/../../../build/scripts/onnx_plugin
-
-export PATH=$parent_dir:$PATH
 
 VALID_AI_CORES=(
     "ai_core-Ascend910_95"
@@ -47,8 +42,10 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./hstu_dense_forward
-python3 $msopgen_path gen -i ../v220/hstu_dense_forward.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_forward -m 0 -op HstuDenseForward
+msopgen gen -i ../v220/hstu_dense_forward.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_forward -m 0 -op HstuDenseForward
 cp -rf ../v220/op_kernel hstu_dense_forward/
+# 用 c310 目录下的 A5 版本文件覆盖 bsnd.h
+cp -rf ../c310/op_kernel/hstu_dense_forward_kernel_patten_bsnd.h hstu_dense_forward/op_kernel/
 cp -rf ../v220/op_host/*.h hstu_dense_forward/op_host/
 cp -rf ../v220/op_host/hstu_*.cpp hstu_dense_forward/op_host/
 cp -rf ../v220/op_host/tiling_policy.cpp hstu_dense_forward/op_host/
@@ -82,6 +79,7 @@ line=`expr ${line} + 2`
 sed -i "${line}s/True/False/g" CMakePresets.json
 
 sed -i "1i #define SUPPORT_910_95" ./op_kernel/matmul_constexpr.h
+sed -i "1i #define SUPPORT_910_95" ./op_host/hstu_dense_forward.cpp
 
 add_cmake_line="install(FILES \${CMAKE_CURRENT_SOURCE_DIR}/../../../v220/hstu_dense_forward.json DESTINATION packages/vendors/\${vendor_name}/op_impl/ai_core/tbe/\${vendor_name}_impl/dynamic)"
 sed -i '$a\'"$add_cmake_line" ./op_kernel/CMakeLists.txt
@@ -95,6 +93,10 @@ sed -i "${line1}s/OP_TILING_LIB/OP_TILING_LIB LOG_CPP/g" ./op_host/CMakeLists.tx
 
 line2=`awk '/target_compile_definitions(cust_op_proto PRIVATE OP_PROTO_LIB)/{print NR}' ./op_host/CMakeLists.txt`
 sed -i "${line2}s/OP_PROTO_LIB/OP_PROTO_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
+
+sed -i '/\${ASCEND_CANN_PACKAGE_PATH}\/include/a\
+\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc
+' ./cmake/*.cmake
 
 bash build.sh
 

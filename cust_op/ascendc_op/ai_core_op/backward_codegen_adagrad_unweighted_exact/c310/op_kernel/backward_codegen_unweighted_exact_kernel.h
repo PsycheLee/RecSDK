@@ -80,7 +80,7 @@ struct UpdateArgs {
     int64_t inputOffset;
     int64_t embedDim;
     int64_t thisOutOffset;
-    int64_t thisMomentumOffset; // 添加动量偏移量字段
+    int64_t thisMomentumOffset;
 };
 
 __aicore__ inline int64_t GetOffset(GM_ADDR offsetAddr, int64_t index)
@@ -298,10 +298,10 @@ public:
         // tensor
         gradOutputGT.SetGlobalBuffer((__gm__ float*)gradOutput, gradOutputDim0 * gradOutputDim1);
         devWeightsGT.SetGlobalBuffer((__gm__ float*)devWeights, devWeightsDim0);
-        momentum1DevGT.SetGlobalBuffer((__gm__ float*)momentum1Dev, momentumDim0); // 使用momentumDim0而不是outDim0
+        momentum1DevGT.SetGlobalBuffer((__gm__ float*)momentum1Dev, momentumDim0);
 
         outGT.SetGlobalBuffer((__gm__ float*)out, outDim0);  // InitGlobalMemory
-        momentum1DevOutGT.SetGlobalBuffer((__gm__ float*)momentum1DevOut, momentumDim0); // 使用momentumDim0而不是outDim0
+        momentum1DevOutGT.SetGlobalBuffer((__gm__ float*)momentum1DevOut, momentumDim0);
         weightsDevOutGT.SetGlobalBuffer((__gm__ float*)weightsDevOut, outDim0);
         hashSizeCumsumGT.SetGlobalBuffer((__gm__ int64_t*)hashSizeCumsum, weightsOffsetsDim0 + 1);
 
@@ -344,7 +344,7 @@ public:
         InitOffset();
         InitPipe();
         InitTensor();
-
+        InitPipe();
     }
 
     template <typename T>
@@ -634,7 +634,7 @@ public:
     int64_t offsetsDim0;
     int64_t outDim0;
     int64_t totalHashSize;
-    int64_t momentumDim0; // 添加momentumDim0字段
+    int64_t momentumDim0;
 
     // DataType
     int64_t bytesOfDataType;

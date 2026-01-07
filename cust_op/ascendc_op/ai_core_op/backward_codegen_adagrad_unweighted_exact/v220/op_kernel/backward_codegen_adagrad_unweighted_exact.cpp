@@ -18,8 +18,7 @@ See the License for the specific language governing permissions and
 #include "backward_codegen_sgd_unweighted_exact_kernel.h"
 #include "backward_codegen_adagrad_unweighted_exact_kernel_unique.h"
 #include "backward_codegen_adam_unweighted_exact_kernel_unique.h"
-#include "backward_codegen_unweighted_exact_kernel.h"
-#include "backward_codegen_unweighted_exact_kernel_unique.h"
+#include "backward_codegen_sgd_unweighted_exact_kernel_unique.h"
 #include "backward_codegen_rowwise_adagrad_unweighted_exact_kernel.h"
 #include "kernel_operator.h"
 
@@ -117,19 +116,22 @@ extern "C" __global__ __aicore__ void backward_codegen_adagrad_unweighted_exact(
             KERNEL_LOG_INFO("Running non-optimized UNIQUE_ADAM");
             kernel.Compute(args);
         }
-    } else if (TILING_KEY_IS(6)) {  // ROWWISE_ADAGRAD
-        KERNEL_LOG_INFO("Executing ROWWISE_ADAGRAD branch");
-        BackwardCodegenRowwiseAdagradUnweightedExact::BackwardCodegenRowwiseAdagradUnweightedExactKernel kernel;
+    } else if (TILING_KEY_IS(6)) {
+        BackwardCodegenUnweightedSgdExactUnique::BackwardCodegenSgdUnweightedExactKernelUnique kernel;
         if (tiling_data.useOptimize) {
-            KERNEL_LOG_INFO("Running optimized ROWWISE_ADAGRAD");
             kernel.Compute(args);
-            kernel.UpdateEmbedRowwiseAda();  // Rowwise Adagrad更新函数
+            kernel.SgdScheduler();
         } else {
-            KERNEL_LOG_INFO("Running non-optimized ROWWISE_ADAGRAD");
             kernel.Compute(args);
         }
-    } else {
-        KERNEL_LOG_INFO("Unknown tiling key");
+    } else if (TILING_KEY_IS(7)) {
+        BackwardCodegenRowwiseAdagradUnweightedExact::BackwardCodegenRowwiseAdagradUnweightedExactKernel kernel;
+        if (tiling_data.useOptimize) {
+            kernel.Compute(args);
+            kernel.UpdateEmbedRowwiseAda();
+        } else {
+            kernel.Compute(args);
+        }
     }
     
     KERNEL_LOG_INFO("Kernel completed: backward_codegen_adagrad_unweighted_exact");
