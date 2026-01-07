@@ -129,19 +129,28 @@ bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::Hstu
 
 bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
-    // paged_ids、page_offsets、为空
+    // Check block_table path (2D) or CSR triplet path
+    auto blockTable = context->GetOptionalInputTensor(INPUT_INDEX_T::BLOCK_TABLE_INDEX);
     auto pagedIds = context->GetOptionalInputTensor(INPUT_INDEX_T::PAGE_IDS_INDEX);
     auto pagedOffset = context->GetOptionalInputTensor(INPUT_INDEX_T::PAGE_OFFSETS_INDEX);
     auto lastPageLen = context->GetOptionalInputTensor(INPUT_INDEX_T::LAST_PAGE_LEN_INDEX);
-    OPS_CHECK(pagedIds == nullptr || pagedOffset == nullptr || lastPageLen == nullptr,
-        OPS_LOG_E("Tiling Debug", "pagedIds, pagedOffset and lastPageLen should not be nullptr."),
+
+    bool hasBlockTablePath = (blockTable != nullptr);
+    bool hasCsrPath = (pagedIds != nullptr && pagedOffset != nullptr && lastPageLen != nullptr);
+
+    OPS_CHECK(!hasBlockTablePath && !hasCsrPath,
+        OPS_LOG_E("Tiling Debug", "Must provide either block_table OR legacy triplet (page_ids, page_offsets, last_page_len)."),
         return false);
-    
+
+    OPS_CHECK(hasBlockTablePath && hasCsrPath,
+        OPS_LOG_E("Tiling Debug", "Cannot provide both block_table and legacy CSR triplet."),
+        return false);
+
     auto kvCache = context->GetOptionalInputTensor(INPUT_INDEX_T::KV_CACHE_INDEX);
     OPS_CHECK(kvCache == nullptr,
         OPS_LOG_E("Tiling Debug", "kvCache should not be nullptr."),
         return false);
-    
+
     OPS_LOG_E_IF_NULL("kvCache shape", context->GetInputShape(INPUT_INDEX_T::KV_CACHE_INDEX), return false);
     OPS_LOG_E_IF_NULL("q_offsets shape", context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_Q_INDEX), return false);
     OPS_LOG_E_IF_NULL("k_offsets shape", context->GetInputShape(INPUT_INDEX_T::SEQ_OFFSET_K_INDEX), return false);
@@ -161,6 +170,31 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
         OPS_LOG_E("Tiling Debug", "PageSize should be 32, 64, 128 or 256."),
         return false);
     tiling.set_pageSize(pageSize);
+
+    // Select path
+    if (hasBlockTablePath) {
+        tiling.set_useBlockTable(1);
+        OPS_LOG_E_IF_NULL("block_table shape", context->GetInputShape(INPUT_INDEX_T::BLOCK_TABLE_INDEX), return false);
+        auto blockTableShape = context->GetInputShape(INPUT_INDEX_T::BLOCK_TABLE_INDEX)->GetStorageShape();
+
+        // Validate block_table is 2D
+        OPS_CHECK(blockTableShape.GetDimNum() != DIM_2,
+            OPS_LOG_E("Tiling Debug", "block_table should be 2D [batch_size, max_blocks]."),
+            return false);
+
+        // Validate first dimension equals batchSize
+        int64_t blockTableBatchSize = blockTableShape.GetDim(0);
+        int64_t batchSize = tiling.get_batchSize();
+        OPS_CHECK(blockTableBatchSize != batchSize,
+            OPS_LOG_E("Tiling Debug", "block_table dim0 (%lld) should equal batch_size (%lld).",
+                      blockTableBatchSize, batchSize),
+            return false);
+
+        tiling.set_maxBlocks(blockTableShape.GetDim(1));
+    } else {
+        tiling.set_useBlockTable(0);
+        tiling.set_maxBlocks(0);
+    }
     return true;
 }
 bool TilingPolicyPaged::TilingKeySet(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
