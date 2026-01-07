@@ -139,11 +139,11 @@ bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling:
     bool hasCsrPath = (pagedIds != nullptr && pagedOffset != nullptr && lastPageLen != nullptr);
 
     OPS_CHECK(!hasBlockTablePath && !hasCsrPath,
-        OPS_LOG_E("Tiling Debug", "Must provide either block_table OR legacy triplet (page_ids, page_offsets, last_page_len)."),
+        OPS_LOG_E("Tiling Debug", "Must provide either block_table OR CSR."),
         return false);
 
     OPS_CHECK(hasBlockTablePath && hasCsrPath,
-        OPS_LOG_E("Tiling Debug", "Cannot provide both block_table and legacy CSR triplet."),
+        OPS_LOG_E("Tiling Debug", "Cannot provide both block_table and CSR."),
         return false);
 
     auto kvCache = context->GetOptionalInputTensor(INPUT_INDEX_T::KV_CACHE_INDEX);
