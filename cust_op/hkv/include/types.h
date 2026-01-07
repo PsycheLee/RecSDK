@@ -333,8 +333,8 @@ class BaseKVFile {
  *           The currently supported data type is only `uint64_t`.
  *
  */
-template <class K, class V, class M>
-class LocalKVFile : public BaseKVFile<K, V, M> {
+template <class K, class V, class S>
+class LocalKVFile : public BaseKVFile<K, V, S> {
  public:
   LocalKVFile() : keys_fp_(nullptr), values_fp_(nullptr), scores_fp_(nullptr) {}
 
@@ -405,13 +405,13 @@ class LocalKVFile : public BaseKVFile<K, V, M> {
    * @return Number of KV pairs have been successfully read.
    */
   size_t read(const size_t n, const size_t dim, K* keys, V* vectors,
-              M* scores) override {
+              S* scores) override {
     size_t nread_keys =
         fread(keys, sizeof(K), static_cast<size_t>(n), keys_fp_);
     size_t nread_vecs =
         fread(vectors, sizeof(V) * dim, static_cast<size_t>(n), values_fp_);
     size_t nread_scores =
-        fread(scores, sizeof(M), static_cast<size_t>(n), scores_fp_);
+        fread(scores, sizeof(S), static_cast<size_t>(n), scores_fp_);
     if (nread_keys != nread_vecs || nread_keys != nread_scores) {
       return 0;
     }
@@ -431,13 +431,13 @@ class LocalKVFile : public BaseKVFile<K, V, M> {
    * @return Number of KV pairs have been successfully written.
    */
   size_t write(const size_t n, const size_t dim, const K* keys,
-               const V* vectors, const M* scores) override {
+               const V* vectors, const S* scores) override {
     size_t nwritten_keys =
         fwrite(keys, sizeof(K), static_cast<size_t>(n), keys_fp_);
     size_t nwritten_vecs =
         fwrite(vectors, sizeof(V) * dim, static_cast<size_t>(n), values_fp_);
     size_t nwritten_scores =
-        fwrite(scores, sizeof(M), static_cast<size_t>(n), scores_fp_);
+        fwrite(scores, sizeof(S), static_cast<size_t>(n), scores_fp_);
     if (nwritten_keys != nwritten_vecs || nwritten_keys != nwritten_scores) {
       return 0;
     }
