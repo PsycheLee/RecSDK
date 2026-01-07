@@ -61,6 +61,8 @@ struct Args {
     // mask
     GM_ADDR numContext;
     GM_ADDR numTarget;
+    // block_table (2D)
+    GM_ADDR blockTable;
 
     GM_ADDR attnOutput;
     GM_ADDR workspace;
