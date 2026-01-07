@@ -342,8 +342,8 @@ public:
         InitUb(tilingData);
         InitFunc(tilingData);
         InitOffset();
-        InitTensor();
         InitPipe();
+        InitTensor();
     }
 
     template <typename T>
