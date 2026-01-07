@@ -347,6 +347,8 @@ public:
         bool thisBlockNeedProcessMask = false;
         if (maskType_ == MaskType::MASK_TRIL) {
             thisBlockNeedProcessMask = generator.NeedMask();
+        } else if (maskType_ == MaskType::MASK_CUSTOM) {
+            thisBlockNeedProcessMask = true;
         }
         int64_t gvOffset = qkOffset;
         int64_t scoreTempOffset = qkOffset;
@@ -360,14 +362,14 @@ public:
 
         LocalTensor<float> inputMask = queueVecScoreMask_.AllocTensor<float>();
         if (maskType_ == MaskType::MASK_CUSTOM) {
-            DataCopy<float>(inputMask, maskGt_[bnssOffset], thisLen);
+            DataCopy<qType>(inputMask.template ReinterpretCast<qType>(), maskGt_[bnssOffset], thisLen);
         } else if (thisBlockNeedProcessMask) {
             generator.GenMask(inputMask, rowInBlock, thisLen / blockHeightQ, blockHeightQ);
         }
         queueVecScoreMask_.EnQue(inputMask);
         LocalTensor<float> inputBias = queueVecScoreBias_.AllocTensor<float>();
         if (enableBias_) {
-            DataCopy<float>(inputBias, biasGt_[bnssOffset], thisLen);
+            DataCopy<qType>(inputBias.template ReinterpretCast<qType>(), biasGt_[bnssOffset], thisLen);
         }
         queueVecScoreBias_.EnQue(inputBias);
 
@@ -385,6 +387,14 @@ public:
         queueOutputBias_.FreeTensor(outputBias);
     }
 
+    __aicore__ inline void Convert2Float(GlobalTensor<float> dstTensor, LocalTensor<qType> srcTensor, int64_t thisLen)
+    {
+        if constexpr (std::is_same<qType, float>::value) {
+            DataCopy<float>(dstTensor, srcTensor, thisLen);
+        } else {
+            Cast(dstTensor, srcTensor, RoundMode::CAST_NONE, thisLen);
+        }
+    }
     __aicore__ inline void CalcuScoreWithFloat32(int64_t thisLen, bool thisBlockNeedProcessMask)
     {
         LocalTensor<float> inputQK = queueVecScoreQK_.template DeQue<float>();
@@ -396,19 +406,16 @@ public:
         LocalTensor<float> midGV = tbufMidGV_.Get<float>();
         LocalTensor<float> midBias = tbufMidBias_.Get<float>();
         LocalTensor<float> midMask = tbufMidMask_.Get<float>();
-        if constexpr (std::is_same<qType, float>::value) {
-            DataCopy<float>(midQK, inputQK, thisLen);
-            DataCopy<float>(midGV, inputGV, thisLen);
-            DataCopy<float>(midBias, inputBias, thisLen);
-        } else {
-            Cast(midQK, inputQK.template ReinterpretCast<qType>(), RoundMode::CAST_NONE, thisLen);
-            Cast(midGV, inputGV.template ReinterpretCast<qType>(), RoundMode::CAST_NONE, thisLen);
-            Cast(midBias, inputBias.template ReinterpretCast<qType>(), RoundMode::CAST_NONE, thisLen);
-            if (maskType_ == MaskType::MASK_CUSTOM) {
-                Cast(midMask, inputMask.template ReinterpretCast<qType>(), RoundMode::CAST_NONE, thisLen);
-            } else {
-                DataCopy<float>(midMask, inputMask, thisLen);
-            }
+
+        Convert2Float(midQK, inputQK, thisLen);
+        Convert2Float(midGV, inputGV, thisLen);
+        Convert2Float(midBias, inputBias, thisLen);
+        Convert2Float(midMask, inputMask, thisLen);
+
+        if (maskType_ == MaskType::MASK_CUSTOM) {
+            Convert2Float(midMask, inputMask, thisLen);
+        } else if (maskType_ == MaskType::MASK_TRIL && thisBlockNeedProcessMask) {
+            DataCopy<float>(midMask, inputMask, thisLen);
         }
 
         queueVecScoreGV_.FreeTensor(inputGV);
