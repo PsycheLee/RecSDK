@@ -43,15 +43,18 @@ from torchrec.distributed.planner import (
 from torchrec.optim.apply_optimizer_in_backward import apply_optimizer_in_backward
 from torchrec.optim.keyed import CombinedOptimizer
 
-from util import setup_logging
+from util import setup_logging, setup_main_logging
 
 WORLD_SIZE = 2
+# 不同的WORLD_SIZE
+DIFF_WORLD_SIZE = WORLD_SIZE + 1
 SAVE_BASE_TIMES = 2
 SAVE_DELTA_TIMES = 2
 SAVE_TIMES = SAVE_BASE_TIMES * (SAVE_DELTA_TIMES + 1)
 SAVE_STEPS = 100
 LOOP_TIMES = SAVE_TIMES * SAVE_STEPS
 BATCH_NUM = LOOP_TIMES * 2  # will execute LOOP_TIMES*2 times lookup when save load
+RESULT_TMP_DIR = "result_tmp_dir"
 
 
 @dataclass
@@ -267,23 +270,14 @@ class TestModel:
                 results.append(loss.detach().cpu())
                 results.append(out.detach().cpu())
             if rank == 0 and save_load_mode == "save":
-                tmp_dir = TemporaryDirectory(parent=".")
-                torch.save(results, os.path.join(tmp_dir.name, "results_train.pt"))
+                if not os.path.exists(RESULT_TMP_DIR):
+                    safe_makedirs(RESULT_TMP_DIR)
+                torch.save(results, os.path.join(RESULT_TMP_DIR, "results_train.pt"))
             logging.info("ddp_model.state_dict %s", ddp_model.state_dict())
-            # dense-保存
-            torch.save(ddp_model.state_dict(), f"save_dir/model_{rank}.pt")
-            torch.save(optimizer.state_dict(), f"save_dir/optimizer_{rank}.pt")
 
             if not embedding_config[0].is_incremental:
                 saver.save(ddp_model, "save_dir/sparse")
         else:
-            ddp_state_dict = torch.load(f"save_dir/model_{rank}.pt", weights_only=False)
-            logging.info("ddp_state_dict %s", ddp_state_dict)
-            ddp_model.load_state_dict(ddp_state_dict)
-            optimizer.load_state_dict(
-                torch.load(f"save_dir/optimizer_{rank}.pt", weights_only=False)
-            )
-
             # sparse-加载
             if embedding_config[0].is_incremental:
                 saver.load(ddp_model, f"save_dir/sparse/base_{SAVE_BASE_TIMES}")
@@ -300,15 +294,16 @@ class TestModel:
                 results.append(loss.detach().cpu())
                 results.append(out.detach().cpu())
             if rank == 0 and save_load_mode == "load":
-                tmp_dir = TemporaryDirectory(parent=".")
-                torch.save(results, os.path.join(tmp_dir.name, "results_infer.pt"))
+                if not os.path.exists(RESULT_TMP_DIR):
+                    raise RuntimeError("golden results dir not exist")
+                torch.save(results, os.path.join(RESULT_TMP_DIR, "results_infer.pt"))
         # Must return ddp_model, it is necessary to maintain the reference count about static ThreadPool in C++ code,
         # to facilitate the use of subsequent tasks.
         return results, ddp_model
 
 
 params = {
-    "world_sizes": [[WORLD_SIZE, WORLD_SIZE], [WORLD_SIZE, WORLD_SIZE+1]],
+    "world_sizes": [[WORLD_SIZE, WORLD_SIZE], [WORLD_SIZE, DIFF_WORLD_SIZE]],
     "table_num": [2],
     "embedding_dims": [[128, 128]],
     "num_embeddings": [[4000, 400]],
@@ -346,15 +341,18 @@ def test_hstu_dens_normal(config: ExecuteConfig):
             nprocs=WORLD_SIZE + 1,
             join=True,
         )
+        setup_main_logging()
         golden_results = torch.load(os.path.join(".", "results_train.pt"))
         test_results = torch.load(os.path.join(".", "results_infer.pt"))
         compare_tensor(golden_results, test_results)
+        # clean temp dir
+        shutil.rmtree(RESULT_TMP_DIR, ignore_errors=True)
 
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
     test_hstu_dens_normal(ExecuteConfig(
-        world_size=WORLD_SIZE,
+        world_sizes=[WORLD_SIZE, WORLD_SIZE],
         table_num=2,
         embedding_dims=[128, 128],
         num_embeddings=[4000, 400],
