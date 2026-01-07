@@ -8,27 +8,9 @@
 using namespace ge;
 
 namespace {
-constexpr const char* const kTypeSub = "Sub";
-constexpr const char* const kTypeAdd = "Add";
-constexpr const char* const kTypeSqrt = "Sqrt";
-constexpr const char* const kTypeRealDiv = "RealDiv";
-constexpr const char* const kTypeBatchNorm = "BatchNorm";
-constexpr const char* const kTypeReshape = "Reshape";
-constexpr const char* const kTypeBatchMatmulV2 = "BatchMatMulV2";
-constexpr const char* const kTypeBatchMatmulV3 = "BatchMatMulV3";
 constexpr const char* const kTypeMatmulV2 = "MatMulV2";
-constexpr const char* const kTypeMatmulV3 = "MatMulV3";
-constexpr const char* const kTypePack = "Pack";
-constexpr const char* const kTypeTranspose = "Transpose";
-constexpr const char* const kTypeSoftmax = "SoftmaxV2";
-constexpr const char* const kTypeMul = "Mul";
-constexpr const char* const kTypeReduceSumD = "ReduceSumD";
-constexpr const char* const kTypeTile = "Tile";
-constexpr const char* const reshapeShapeName = "shape";
-constexpr const char* const reshapeInputName = "x";
-constexpr const char* const transposePermName = "perm";
-constexpr const char* const transposeInputName = "x";
 constexpr const char* const kTypeConst = "Const";
+constexpr const char* const kTypeConstant = "Constant";
 }  // namespace
 
 void FindNodesCanFusion(GraphPtr& graph, std::vector<GNode>& mm_nodes)
@@ -103,6 +85,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     AscendString mm_name;
     if (mm_node.GetName(mm_name) != GRAPH_SUCCESS) {
         std::cout << "mm node get name failed" << std::endl;
+        return GRAPH_FAILED;
     } 
     std::string new_mm_name = std::string(mm_name.GetString());
 
@@ -154,7 +137,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     int32_t mm_input_1_index = mm_node.GetInDataNodesAndPortIndexs(1).second;
     AscendString mm_input_1_type;
     mm_input_node1->GetType(mm_input_1_type);
-    if (mm_input_1_type != kTypeConst) {
+    if (mm_input_1_type != kTypeConst || mm_input_1_type != kTypeConstant) {
         std::cout << "input 1 does not link to a const node: " << mm_input_1_type.GetString() << std::endl;
         return GRAPH_SUCCESS;
     }
@@ -171,6 +154,10 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     TensorDesc input_1_tensor_desc = input_1_data_tensor.GetTensorDesc();
 
     Shape shape = input_1_tensor_desc.GetShape();
+    if (shape.GetDims() < 2) {
+        std::cout << "unsupport const input shape" << std::endl;
+        return GRAPH_FAILED;
+    }
     size_t rows = shape.GetDim(0);
     size_t cols = shape.GetDim(1);
 
@@ -241,7 +228,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
 
 graphStatus MatmulTransposeConst(GraphPtr& graph, CustomPassContext& context)
 {
-    std::cout << "----------Matmul Transpose Const Passbegin----------"
+    std::cout << "----------Matmul Transpose Const Pass begin----------"
               << std::endl;
     std::vector<GNode> mm_nodes;
     FindNodesCanFusion(graph, mm_nodes);
@@ -260,7 +247,7 @@ graphStatus MatmulTransposeConst(GraphPtr& graph, CustomPassContext& context)
         } 
     }
 
-    std::cout << "Matmul Transpose Const  end, affect count: " << replaced_count << std::endl;
+    std::cout << "Matmul Transpose Const Pass end, affect count: " << replaced_count << std::endl;
     return GRAPH_SUCCESS;
 }
 
