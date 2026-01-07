@@ -51,7 +51,7 @@ with tf.compat.v1.Session(config=session_config) as sess:
 total_time_ms = (end_time - start_time) * 1000
 logging.info(f"Total time of inference runs: {total_time_ms:.3f}ms")
 
-eps=1e-10
+eps = 1e-10
 precision_diff = np.abs(result_npu - result_cpu) / np.abs(result_cpu + eps)
 max_rel_precision_error = np.max(precision_diff)
 logging.info(f"maximum relative precision error vs. the CPU is: {max_rel_precision_error:.6f}")
