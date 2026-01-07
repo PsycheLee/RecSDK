@@ -15,6 +15,7 @@
 # limitations under the License.
 # ==============================================================================
 
+from dataclasses import dataclass
 from typing import Optional, Tuple
 
 import pytest
@@ -375,11 +376,17 @@ def setup_kvcache_testcase(
     return kvcache_table, (kv_page_indices, kv_page_indptr, kv_last_page_len)
 
 
+@dataclass
+class KVCacheConfig:
+    """KV cache configuration parameters."""
+    page_size: int
+    num_heads: int
+    head_dim: int
+    dtype: torch.dtype
+
+
 def setup_kvcache_testcase_2d(
-    page_size: int,
-    kvcache_num_heads: int,
-    kvcache_head_dim: int,
-    kvcache_dtype: torch.dtype,
+    config: KVCacheConfig,
     new_history_kv_data: torch.Tensor,
     new_history_kv_lengths: torch.Tensor,
     kvcache_table: Optional[torch.Tensor] = None,
@@ -391,6 +398,7 @@ def setup_kvcache_testcase_2d(
         page_ids_2d: [batch_size, max_blocks] - 2D block table, -1 for invalid
         kvdata_seqlen: [batch_size] - history length per batch
     """
+    page_size = config.page_size
     batch_size = new_history_kv_lengths.shape[0]
     new_history_kv_length_offsets = get_offsets_from_lengths(new_history_kv_lengths)
 
@@ -405,8 +413,8 @@ def setup_kvcache_testcase_2d(
 
     if kvcache_table is None:
         kvcache_table = torch.zeros(
-            (max(total_pages, 1), 2, page_size, kvcache_num_heads, kvcache_head_dim),
-            dtype=kvcache_dtype,
+            (max(total_pages, 1), 2, page_size, config.num_heads, config.head_dim),
+            dtype=config.dtype,
             device=torch.npu.current_device(),
         )
 
@@ -528,8 +536,9 @@ def test_paged_hstu_attn_kernel(
         max_kvcache_history_seqlen, batch_size, num_heads, head_dim, is_prev_hist=is_prev_hist
     )
     # Setup KV cache with 2D block_table interface
+    kvcache_config = KVCacheConfig(page_size, num_heads, head_dim, dtype)
     kvcache_table, page_ids_2d, kvdata_seqlen = setup_kvcache_testcase_2d(
-        page_size, num_heads, head_dim, dtype, kv_data, kvdata_seqlen, None
+        kvcache_config, kv_data, kvdata_seqlen, None
     )
 
     if max_num_candidates > 0:
