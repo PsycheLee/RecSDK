@@ -157,9 +157,9 @@ __aicore__ inline void VectorScoreTestComm(GM_ADDR baseAddr)
 
     InitWorkSpace<half>(tempLt, vectorScore.qkTemp_, blockHeightQ, blockHeightK, valueScale);
     InitWorkSpace<half>(tempLt, vectorScore.gvTemp_, blockHeightQ, blockHeightK, valueScale);
-    InitWorkSpace<half>(tempLt, maskTemp, seqLen * headNum, headDim, valueScale);
-    InitWorkSpace<half>(tempLt, biasTemp, seqLen * headNum, headDim, valueScale);
-    InitWorkSpace<half>(tempLt, biasGradTemp, seqLen * headNum, headDim, valueScale);
+    InitWorkSpace<half>(tempLt, maskTemp, seqLen * seqLen, seqLen, valueScale);
+    InitWorkSpace<half>(tempLt, biasTemp, seqLen * seqLen, seqLen, valueScale);
+    InitWorkSpace<half>(tempLt, biasGradTemp, seqLen * seqLen, seqLen, valueScale);
 
     vectorScore.VecScoreJagged(0, 0, 0, 0, 0, seqLen, headNum, blockMaskParam);
     float qkResult00 = GetValueFromQueue<half>(tempLt, vectorScore.qkTemp_, 0);
@@ -171,7 +171,7 @@ __aicore__ inline void VectorScoreTestComm(GM_ADDR baseAddr)
     float gvGolden00 = 0.05497f;
     float qkGolden01 = 0.0f;
     float gvGolden01 = 0.0f;
-
+    pipe.Destroy();
     PRINTF("Base qkResult00: %f, gvResult00: %f, qkGolden00: %f, gvGolden00: %f\n", qkResult00, gvResult00, qkGolden00,
            gvGolden00);
     PRINTF("Base qkResult01: %f, gvResult01: %f, qkGolden01: %f, gvGolden01: %f\n", qkResult01, gvResult01, qkGolden01,
@@ -180,23 +180,68 @@ __aicore__ inline void VectorScoreTestComm(GM_ADDR baseAddr)
     // assert(AbsScalar(gvResult00, gvGolden00) < loss, "GvResult00 ERROR \n");
     // assert(AbsScalar(qkResult01, qkGolden01) < loss, "QkResult01 ERROR \n");
     // assert(AbsScalar(gvResult01, gvGolden01) < loss, "GvResult01 ERROR \n");
+}
 
-    // enable bais
-    VectorScoreAttrs attrs2 = {1.0f, 1.0f, 1, MaskType::MASK_TRIL};
-    VectorScoreGtInfo<half> gtInfo2 = {qkTemp, gvTemp, maskTemp, biasTemp, biasGradTemp};
-    
-    BNSSLayout bnssLayout2 = BNSSLayout(MakeShape(batchSize, headNum, seqLen, seqLen),
+__aicore__ inline void VectorScoreTestCommRAB(GM_ADDR baseAddr)
+{
+    if (g_coreType == AIC) {
+        return;
+    }
+    if (GetBlockIdx() != 0) {
+        return;
+    }
+    int64_t computePipeNum = 3;
+    GM_ADDR qkTempAddr = baseAddr;
+    GM_ADDR gvTempAddr = qkTempAddr + blockHeightQ * blockHeightK * computePipeNum * sizeof(half);
+    GM_ADDR maskTempAddr = gvTempAddr + blockHeightQ * blockHeightK * computePipeNum * sizeof(half);
+    GM_ADDR biasTempAddr = maskTempAddr + headNum * seqLen * seqLen * sizeof(half);
+    GM_ADDR biasGradTempAddr = biasTempAddr + headNum * seqLen * seqLen * sizeof(half);
+
+    GlobalTensor<half> qkTemp;
+    GlobalTensor<half> gvTemp;
+    GlobalTensor<half> maskTemp;
+    GlobalTensor<half> biasTemp;
+    GlobalTensor<half> biasGradTemp;
+    qkTemp.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(qkTempAddr));
+    gvTemp.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(gvTempAddr));
+    maskTemp.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(maskTempAddr));
+    biasTemp.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(biasTempAddr));
+    biasGradTemp.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(biasGradTempAddr));
+
+    BlockMaskParams blockMaskParam = {0, 0, seqLen, blockHeightQ, 0, 0, 0, 1.0f};
+    TPipe pipe;
+    LocalTensor<half> tempLt = {TPosition::VECIN, 0, blockHeightK};
+    VectorScoreAttrs attrs = {1.0f, 1.0f, 1, MaskType::MASK_TRIL};
+    VectorScoreGtInfo<half> gtInfo = {qkTemp, gvTemp, maskTemp, biasTemp, biasGradTemp};
+    HstuVectorScoreCommon<half, blockHeightQ, blockHeightK> vectorScore;
+    BNSSLayout bnssLayout = BNSSLayout(MakeShape(batchSize, headNum, seqLen, seqLen),
      MakeStride( headNum * seqLen * seqLen, seqLen*seqLen, seqLen, (uint32_t)0));
-    HstuVectorScoreCommon<half, blockHeightQ, blockHeightK> vectorScore2;
-    vectorScore2.Init(&pipe, bnssLayout, &attrs2, &gtInfo2);
+    vectorScore.Init(&pipe, bnssLayout, &attrs, &gtInfo);
 
-    vectorScore2.VecScoreJagged(0, 0, 0, 0, 0, seqLen, headNum, blockMaskParam);
-    qkResult00 = GetValueFromQueue<half>(tempLt, vectorScore.qkTemp_, 0);
-    gvResult00 = GetValueFromQueue<half>(tempLt, vectorScore.gvTemp_, 0);
-    qkResult01 = GetValueFromQueue<half>(tempLt, vectorScore.qkTemp_, 255);
-    gvResult01 = GetValueFromQueue<half>(tempLt, vectorScore.gvTemp_, 255);
+    InitWorkSpace<half>(tempLt, vectorScore.qkTemp_, blockHeightQ, blockHeightK, valueScale);
+    InitWorkSpace<half>(tempLt, vectorScore.gvTemp_, blockHeightQ, blockHeightK, valueScale);
+    InitWorkSpace<half>(tempLt, maskTemp, seqLen * seqLen, seqLen, valueScale);
+    InitWorkSpace<half>(tempLt, biasTemp, seqLen * seqLen, seqLen, valueScale);
+    InitWorkSpace<half>(tempLt, biasGradTemp, seqLen * seqLen, seqLen, valueScale);
 
-    PRINTF("Rab qkResult01: %f, gvResult01: %f, qkGolden01: %f, gvGolden01: %f\n", qkResult01, gvResult01, qkGolden01, gvGolden01);
+    vectorScore.VecScoreJagged(0, 0, 0, 0, 0, seqLen, headNum, blockMaskParam);
+    float qkResult00 = GetValueFromQueue<half>(tempLt, vectorScore.qkTemp_, 0);
+    float gvResult00 = GetValueFromQueue<half>(tempLt, vectorScore.gvTemp_, 0);
+    float qkResult01 = GetValueFromQueue<half>(tempLt, vectorScore.qkTemp_, 255);
+    float gvResult01 = GetValueFromQueue<half>(tempLt, vectorScore.gvTemp_, 255);
 
+    float qkGolden00 = 0.05249f;
+    float gvGolden00 = 0.05497f;
+    float qkGolden01 = 0.0f;
+    float gvGolden01 = 0.0f;
+    pipe.Destroy();
+    PRINTF("Base qkResult00: %f, gvResult00: %f, qkGolden00: %f, gvGolden00: %f\n", qkResult00, gvResult00, qkGolden00,
+           gvGolden00);
+    PRINTF("Base qkResult01: %f, gvResult01: %f, qkGolden01: %f, gvGolden01: %f\n", qkResult01, gvResult01, qkGolden01,
+           gvGolden01);
+    // assert(AbsScalar(qkResult00, qkGolden00) < loss, "QkResult00 ERROR \n");
+    // assert(AbsScalar(gvResult00, gvGolden00) < loss, "GvResult00 ERROR \n");
+    // assert(AbsScalar(qkResult01, qkGolden01) < loss, "QkResult01 ERROR \n");
+    // assert(AbsScalar(gvResult01, gvGolden01) < loss, "GvResult01 ERROR \n");
 }
 #endif

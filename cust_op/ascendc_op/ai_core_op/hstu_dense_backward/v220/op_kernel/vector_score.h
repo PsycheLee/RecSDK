@@ -272,7 +272,7 @@ public:
         pipePtr_->InitBuffer(queueOutputBias_, 1, vecOnceDataNum_ * sizeof(qType));
     }
 
-    __aicore__ inline void CopyInPadding(LocalTensor<qType> dstTensor, GlobalTensor<qType> srcTensor, int64_t rowNum,
+    __aicore__ inline void CopyInPadding(LocalTensor<qType>& dstTensor, GlobalTensor<qType>& srcTensor, int64_t rowNum,
                                          int64_t colNum, int64_t seqLen)
     {
         uint16_t blockCount = rowNum;
@@ -286,7 +286,7 @@ public:
         DataCopyPad(dstTensor, srcTensor, copyParams, padParams);
     }
 
-    __aicore__ inline void CopyOutPadding(GlobalTensor<qType> dstTensor, LocalTensor<qType> srcTensor, int64_t rowNum,
+    __aicore__ inline void CopyOutPadding(LocalTensor<qType>& dstTensor, LocalTensor<qType>& srcTensor, int64_t rowNum,
                                           int64_t colNum, int64_t seqLen)
     {
         uint16_t blockCount = rowNum;
@@ -387,12 +387,12 @@ public:
         queueOutputBias_.FreeTensor(outputBias);
     }
 
-    __aicore__ inline void Convert2Float(GlobalTensor<float> dstTensor, LocalTensor<qType> srcTensor, int64_t thisLen)
+    __aicore__ inline void Convert2Float(LocalTensor<float>& dstTensor, LocalTensor<float>& srcTensor, int64_t thisLen)
     {
         if constexpr (std::is_same<qType, float>::value) {
             DataCopy<float>(dstTensor, srcTensor, thisLen);
         } else {
-            Cast(dstTensor, srcTensor, RoundMode::CAST_NONE, thisLen);
+            Cast(dstTensor, srcTensor.ReinterpretCast<qType>(), RoundMode::CAST_NONE, thisLen);
         }
     }
     __aicore__ inline void CalcuScoreWithFloat32(int64_t thisLen, bool thisBlockNeedProcessMask)
