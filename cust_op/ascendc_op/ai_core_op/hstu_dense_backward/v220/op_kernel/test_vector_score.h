@@ -150,8 +150,8 @@ __aicore__ inline void VectorScoreTestComm(GM_ADDR baseAddr)
     VectorScoreAttrs attrs = {1.0f, 1.0f, 0, MaskType::MASK_TRIL};
     VectorScoreGtInfo<half> gtInfo = {qkTemp, gvTemp, maskTemp, biasTemp, biasGradTemp};
     HstuVectorScoreCommon<half, blockHeightQ, blockHeightK> vectorScore;
-    BNSSTensorLayout bnssLayout = BNSSTensorLayout(MakeShape(seqLen, headNum, headDim), MakeStride(headDim, headNum, seqLen));
-    vectorScore.Init(&pipe, &attrs, &gtInfo);
+    BNSSLayout bnssLayout = BNSSLayout(MakeShape(seqLen, headNum, headDim), MakeStride(headDim, headNum, seqLen));
+    vectorScore.Init(&pipe, bnssLayout, &attrs, &gtInfo);
 
     InitWorkSpace<half>(tempLt, vectorScore.qkTemp_, blockHeightQ, blockHeightK, valueScale);
     InitWorkSpace<half>(tempLt, vectorScore.gvTemp_, blockHeightQ, blockHeightK, valueScale);
