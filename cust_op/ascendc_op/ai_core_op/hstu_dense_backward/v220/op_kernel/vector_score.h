@@ -68,8 +68,8 @@ public:
         siluScale_ = attrs->siluScale;
         alpha_ = attrs->alpha;
         aivNum_ = GetBlockNum() * VCORE_NUM_IN_ONE_AIC;
-        qkTemp_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(gtInfo->qkTemp));
-        gvTemp_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(gtInfo->gvTemp));
+        qkTemp_ = gtInfo->qkTemp;
+        gvTemp_ = gtInfo->gvTemp;
         // 20通过ub的大小计算得到
         vecOnceDataNum_ = blockHeightQ * 20;
 
