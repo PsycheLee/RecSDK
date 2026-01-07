@@ -83,7 +83,11 @@ at::Tensor hstu_paged_forward_impl_npu(
     const auto _numContext = at::zeros_like(numTarget);
     const auto acNumTarget = numTarget.to(torch::kInt64);
 
-    at::Tensor acPageOffsets, acPageIds, acLastPageLen, acBlockTable;
+    at::Tensor acPageOffsets;
+    at::Tensor acPageIds;
+    at::Tensor acLastPageLen;
+    at::Tensor acBlockTable;
+
     if (hasBlockTablePath) {
         // block_table path: pass 2D block_table, CSR triplet as undefined
         acPageOffsets = at::Tensor();
