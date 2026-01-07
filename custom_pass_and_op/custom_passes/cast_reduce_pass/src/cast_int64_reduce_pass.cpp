@@ -194,7 +194,8 @@ graphStatus CheckCastDtype(GNode& cast_node)
     return GRAPH_SUCCESS;
 }
 
-bool CheckCastOutputNum(GNode& cast_node) {
+bool CheckCastOutputNum(GNode& cast_node)
+{
     auto cast_output_nodes = cast_node.GetOutDataNodesAndPortIndexs(0);
     return cast_output_nodes.size() == 1;
 }

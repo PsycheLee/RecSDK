@@ -19,7 +19,7 @@ input0_shape = [1, 2000]
 
 x = tf.compat.v1.placeholder(tf_dtype, shape=input0_shape)
 
-tile_ret = tf.tile(x, [20000,1])
+tile_ret = tf.tile(x, [20000, 1])
 cast_ret = tf.cast(tile_ret, dtype=tf.int64)
 ret = tf.reduce_sum(cast_ret, axis=0)
 
