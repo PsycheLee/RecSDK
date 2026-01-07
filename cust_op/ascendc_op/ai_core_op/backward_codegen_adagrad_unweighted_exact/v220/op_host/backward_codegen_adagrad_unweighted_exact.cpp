@@ -21,28 +21,6 @@ See the License for the specific language governing permissions and
 #include "tiling/platform/platform_ascendc.h"
 #include "ops_log.h"
 
-// 日志开关宏定义，默认关闭日志输出
-#ifndef ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG
-#define ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG 0
-#endif
-
-// 自定义日志宏，用于Kernel层调试，只在GetBlockIdx()为0时打印日志
-#if ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG
-// 自定义日志宏，用于Host层调试
-#define HOST_LOG_INFO(fmt, ...) do { \
-    fprintf(stdout, "[HOST][INFO][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
-    fflush(stdout); \
-} while (0)
-
-#define HOST_LOG_ERROR(fmt, ...) do { \
-    fprintf(stderr, "[HOST][ERROR][%s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__); \
-    fflush(stderr); \
-} while (0)
-#else
-#define HOST_LOG_INFO(fmt, ...)
-#define HOST_LOG_ERROR(fmt, ...)
-#endif
-
 namespace optiling {
 constexpr int DATA_TYPE_FLOAT32 = 0;
 constexpr int DATA_TYPE_INT64 = 1;
@@ -154,13 +132,10 @@ static ge::graphStatus UniqueTilingKey(gert::TilingContext* context, const int &
 
 static ge::graphStatus NormalTilingKey(gert::TilingContext* context, const int &optimType)
 {
-    HOST_LOG_INFO("Setting tiling key for optimizer type: %d", optimType);
     if (optimType == ADAM) {
         context->SetTilingKey(NORMAL_ADAM);
-        HOST_LOG_INFO("Set tiling key to NORMAL_ADAM (%d)", NORMAL_ADAM);
     } else if (optimType == ADAGRAD) {
         context->SetTilingKey(NORMAL_ADAGRAD);
-        HOST_LOG_INFO("Set tiling key to NORMAL_ADAGRAD (%d)", NORMAL_ADAGRAD);
     } else if (optimType == SGD) {
         context->SetTilingKey(NORMAL_SGD);
     } else if (optimType == ROWWISE_ADAGRAD) {
@@ -250,23 +225,17 @@ static ge::graphStatus ShapeTilingFunc(gert::TilingContext* context,
 
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
-    HOST_LOG_INFO("Starting tiling function");
     OPS_CHECK_PTR_NULL(context, return ge::GRAPH_FAILED);
     BackwardCodegenAdagradUnweightedExactTilingData tiling;
 
     OPS_LOG_E_IF_NULL("GetAttrs()", context->GetAttrs(), return ge::GRAPH_FAILED);
     int64_t total_hash_size_bits = *context->GetAttrs()->GetInt(TOTAL_HASH_SIZE_BITS);
-    HOST_LOG_INFO("Total hash size bits: %ld", total_hash_size_bits);
 
     // Shape and dType
     ge::graphStatus ret = ShapeTilingFunc(context, tiling);
     if (ret != ge::GRAPH_SUCCESS) {
-        OPS_LOG_E("TilingFunc", "ShapeTilingFunc failed");
         return ret;
     }
-    
-    HOST_LOG_INFO("ShapeTilingFunc succeeded");
-    
     auto ascendPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     size_t* currentWorkspace = context->GetWorkspaceSizes(1);
     OPS_LOG_E_IF_NULL("currentWorkspace", currentWorkspace, return ge::GRAPH_FAILED);
@@ -306,13 +275,11 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_useOptimize(useOptimize);
 
     context->SetBlockDim(coreNum);
-    HOST_LOG_INFO("Set block dim to %zu", coreNum);
 
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
-    
-    HOST_LOG_INFO("Tiling function completed successfully");
+
     return ge::GRAPH_SUCCESS;
 }
 }  // namespace optiling
