@@ -520,4 +520,4 @@ public:
 };
 
 OP_ADD(BackwardCodegenAdagradUnweightedExact);
-}
+}  // namespace ops
