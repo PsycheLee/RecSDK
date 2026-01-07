@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
-project(Ascend_c)
+find_package(ASC REQUIRED)
+project(Ascend_c LANGUAGES ASC CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(RUN_MODE "npu" CACHE STRING "cpu/sim/npu")
@@ -34,7 +35,6 @@ file(GLOB KERNEL_FILES
   ${CMAKE_CURRENT_SOURCE_DIR}/static_hashtable/embedding_hash_table_lookup_or_insert/embedding_hash_table_lookup_or_insert.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_and_update_kernel/find_and_update_kernel_with_filter.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/find_and_update_kernel/find_and_update_kernel.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/dump_kernel/dump_kernel.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/assign_scores_kernel/assign_scores_kernel_with_filter.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/assign_scores_kernel/assign_scores_kernel.cpp
 )
@@ -46,6 +46,30 @@ elseif("${RUN_MODE}" STREQUAL "sim" OR "${RUN_MODE}" STREQUAL "npu")
 else()
   message("invalid RUN_MODE: ${RUN_MODE}")
 endif()
+
+set_source_files_properties(
+    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/dump_kernel/dump_kernel.cpp
+    PROPERTIES LANGUAGE ASC
+)
+
+add_library(kernel_lib SHARED
+    ${CMAKE_CURRENT_SOURCE_DIR}/hkv_hashtable/dump_kernel/dump_kernel.cpp
+)
+
+set_target_properties(kernel_lib PROPERTIES
+  LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib
+  ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib
+)
+
+target_compile_options(kernel_lib PRIVATE
+  $<$<COMPILE_LANGUAGE:ASC>: --npu-arch=dav-3101>
+  -DUSE_DUMP_KERNEL_ASC
+)
+
+install(TARGETS kernel_lib
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+)
 
 add_executable(hkv_demo ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 add_executable(hkv_benchmark ${CMAKE_CURRENT_SOURCE_DIR}/benchmark/hkv_hashtable_benchmark.cpp)
@@ -67,10 +91,12 @@ target_include_directories(hkv_benchmark PRIVATE
 target_compile_options(hkv_demo PRIVATE
   $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
   -O2 -Wall -Werror -DSOC_VERSION="${SOC_VERSION}"
+  -DUSE_DUMP_KERNEL_ASC
 )
 target_compile_options(hkv_benchmark PRIVATE
   $<BUILD_INTERFACE:$<$<STREQUAL:${RUN_MODE},cpu>:-g>>
   -O2 -Wall -Werror -DSOC_VERSION="${SOC_VERSION}"
+  -DUSE_DUMP_KERNEL_ASC
 )
 
 get_target_property(dep_options host_intf_pub INTERFACE_COMPILE_OPTIONS)
@@ -93,6 +119,7 @@ target_link_libraries(hkv_demo PRIVATE
   hkv_includes
   opapi
   nnopbase
+  kernel_lib
 )
 target_link_libraries(hkv_benchmark PRIVATE
   $<BUILD_INTERFACE:$<$<OR:$<STREQUAL:${RUN_MODE},npu>,$<STREQUAL:${RUN_MODE},sim>>:host_intf_pub>>
@@ -106,9 +133,10 @@ target_link_libraries(hkv_benchmark PRIVATE
   hkv_includes
   opapi
   nnopbase
+  kernel_lib
 )
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+if(ENABLE_TEST STREQUAL 1)
   enable_testing()
   add_subdirectory(tests)
 endif()
