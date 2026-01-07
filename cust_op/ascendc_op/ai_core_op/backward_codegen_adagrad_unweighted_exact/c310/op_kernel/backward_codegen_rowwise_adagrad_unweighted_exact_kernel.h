@@ -20,7 +20,7 @@ constexpr int64_t IndexThisMomentumOffset = 2;
 
 // 定义是否使用SIMT方式，默认为0，即不使用SIMT方式
 #ifndef USE_SIMT_GATHER
-#define USE_SIMT_GATHER 0  // 默认为0，即不使用SIMT方式
+#define USE_SIMT_GATHER 1  // 默认为0，即不使用SIMT方式
 #endif
 
 // 日志开关宏定义，默认关闭日志输出
@@ -171,7 +171,7 @@ __aicore__ __simd_vf__  inline void AdagradCompute(
     }
 
     // --- Step 4: Store momentum delta (match golden: store mean_sq, NOT new_momentum) ---
-    AscendC::MicroAPI::DataCopy(dstMoment, vNewMoment, maskScalar); // write mean_sq to [0] of momentum block
+    AscendC::MicroAPI::DataCopy(dstMoment, vSumTotal, maskScalar); // write mean_sq to [0] of momentum block
 }
 
 
@@ -184,32 +184,31 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_gath
     int64_t maxD)
 {
     int idx = AscendC::Simt::GetThreadIdx<0>();
-    int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
-    int32_t blockIdx = AscendC::Simt::GetBlockIdx();
-    int32_t blockDim = AscendC::Simt::GetThreadNum<0>();
-    // AscendC::Simt::printf("start blockIdx %d, blockDim %d, threadIdx %d idx %d\n", blockIdx, blockDim, threadIdx, idx);
-    // 异常判断，防止越界
-    if (threadIdx >= output_total_length) {
+    if (idx >= output_total_length) {
         return;
     }
-// start blockIdx 11, blockDim 1, threadIdx 0 idx 11
-    // 假设 index 是 argLt 中存储这三个值的起始位置
-    int embedDim = index[idx + IndexEmbedDim * MAX_ARGS_PIPE_LEN];
-    int thisOutOffset = index[idx + IndexThisOutOffset * MAX_ARGS_PIPE_LEN];
     int thisIndForTotalTableTimesMomentumPadNum = index[idx + IndexThisMomentumOffset * MAX_ARGS_PIPE_LEN];
- 
-    // 将input中索引为gather_idx的数据存到UB上
     gather_output[idx * maxD * 2 + 1 * maxD] = inputMoment[thisIndForTotalTableTimesMomentumPadNum];
-    
-     // 计算起始位置
-    int64_t start = idx * maxD * 2 + 0 * maxD;
-
-    // 将inputGT中索引为thisOutOffset的数据存到gather_output中
-    for (int i = 0; i < embedDim; i++) {
-        gather_output[start + i] = inputGT[thisOutOffset + i];
-    }
-    // AscendC::Simt::printf("end blockIdx %d, blockDim %d, threadIdx %d idx %d\n", blockIdx, blockDim, threadIdx, idx);
+    AscendC::Simt::ThreadBarrier();
 }
+
+__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_scather(
+    __gm__ float *inputGT,
+    __gm__ float *inputMoment,
+    __ubuf__ int64_t *index,
+    __ubuf__ float *gather_output,
+    int64_t output_total_length,
+    int64_t maxD)
+{
+    int idx = AscendC::Simt::GetThreadIdx<0>();
+    if (idx >= output_total_length) {
+        return;
+    }
+    int thisIndForTotalTableTimesMomentumPadNum = index[idx + IndexThisMomentumOffset * MAX_ARGS_PIPE_LEN];
+    inputMoment[thisIndForTotalTableTimesMomentumPadNum] = gather_output[idx * maxD * 2 + 1 * maxD];
+    AscendC::Simt::ThreadBarrier();
+}
+
 
 class BackwardCodegenRowwiseAdagradUnweightedExactKernel : public BackwardCodegenUnweightedExactKernel {
 public:
@@ -231,10 +230,7 @@ public:
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
         this->UniqIndices();
-        pipe_barrier(PIPE_ALL);
-        SyncAll();
-        
-        if (lenOfThisCore < 1) {
+        if (validListLen < 1) {
             return; 
         }
         int MOMENTUM_PAD_NUM = 16;
@@ -246,7 +242,7 @@ public:
         __gm__ int64_t* offsetsPtr = (__gm__ int64_t*)offsets;
 
         // 参考ClearGrad函数的计算方式，初始化当前核的处理范围
-        int64_t total = lenOfThisCore;  // 使用有效索引数量
+        int64_t total = validListLen;  // 使用有效索引数量
         uint64_t thisIndForTotalTable = indicesUniqGT.GetValue(offsetOfThisCore);
         int64_t tableIndex = 0;
         for (int64_t i = weightsOffsetsDim0; i >= 0; i--) {
@@ -274,7 +270,7 @@ public:
         pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float)); // 只需 maxD 个 float
         TQue<TPosition::VECIN, 1> queScalar;
         pipe.InitBuffer(queScalar, 2, sizeof(float)); // 只需 maxD 个 float
-        auto adaptiveLr = queScalar.AllocTensor<float>(); // scalar, not vector!
+        
 
         TQue<TPosition::VECIN, 1> queArg;
         pipe.InitBuffer(queArg, 1, 3 * sizeof(int64_t) * MAX_ARGS_PIPE_LEN); // 只需 maxD 个 float
@@ -285,13 +281,15 @@ public:
             int64_t thisLen = 0;
             while (thisLen < indicesNumOneBlock && remain > 0) {
                 // 从去重索引列表中获取索引
+                KERNEL_LOG_INFO("indicesUniqGT %p, index %d\n", indicesUniqGT.GetPhyAddr(), total - remain);
+                // DumpTensor(indicesUniqGT[offsetOfThisCore], 2, validListLen);
                 thisIndForTotalTable = indicesUniqGT.GetValue(offsetOfThisCore + total - remain);
+                KERNEL_LOG_INFO("validListLen %d, indicesNumOneBlock %d, thisLen %d, thisIndForTotalTable %d \n", validListLen,indicesNumOneBlock, thisLen, thisIndForTotalTable);
+                if (totalHashSize <= thisIndForTotalTable) {
+                    KERNEL_LOG_INFO("error thisIndForTotalTable %d", thisIndForTotalTable);
+                    // printf("totalHashSize %d GetBlockIdx() %d  error thisIndForTotalTable %d, indicesUniqGT %p \n", totalHashSize, GetBlockIdx(), thisIndForTotalTable,  indicesUniqGT.GetPhyAddr());
+                }   
                 remain = remain - 1;
-
-                // 如果索引是INDEX_NOT_USE（-1），则跳过这个索引
-                if (static_cast<int64_t>(thisIndForTotalTable) == INDEX_NOT_USE) {
-                    continue;
-                }
 
                 while (thisIndForTotalTable >= tableHashEnd) {
                     tableIndex = tableIndex + 1;
@@ -318,9 +316,7 @@ public:
             #endif
                 thisLen += 1;
             }
-            if (thisLen == 0) {
-                break;
-            }
+
 
             LocalTensor<float> inputLt = queIn.AllocTensor<float>();
             KERNEL_LOG_INFO("Allocated input tensor");
@@ -330,21 +326,29 @@ public:
             
 #if USE_SIMT_GATHER
             KERNEL_LOG_INFO("Using SIMT gather copy");
+            // printf("thislen %d\n", thisLen);
             // 使用SIMT方式的数据拷贝
-            AscendC::Simt::VF_CALL<simt_gather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen ), 1, 1},
+            AscendC::Simt::VF_CALL<simt_gather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
                              (__gm__ float *)outGT.GetPhyAddr(),
                              (__gm__ float *)momentum1DevGT.GetPhyAddr(),
                              (__ubuf__ int64_t *)argLt.GetPhyAddr(),
                              (__ubuf__ float *)inputLt.GetPhyAddr(),
                              thisLen, 
                              maxD);
+            pipe_barrier(PIPE_ALL);
+            for (int64_t i = 0; i < thisLen; i++) {
+                UpdateArgs theArgs = updateArgs[i];
+                DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
+                // DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
+                // inputLt.SetValue(i * maxD * numOfOut + outIndex1, momentum1DevGT.GetValue(theArgs.thisMomentumOffset));
+            }
 #else
             KERNEL_LOG_INFO("Using SIMD gather copy");
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
-                // DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
-                inputLt.SetValue(i * maxD * numOfOut + outIndex1, momentum1DevGT.GetValue(theArgs.thisMomentumOffset));
+                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
+                // inputLt.SetValue(i * maxD * numOfOut + outIndex1, momentum1DevGT.GetValue(theArgs.thisMomentumOffset));
             }
 #endif
             queIn.EnQue(inputLt);
@@ -355,6 +359,7 @@ public:
             LocalTensor<float> outLt = queOut.AllocTensor<float>();
             LocalTensor<float> gradSq = queGradSq.AllocTensor<float>(); // temp for grad^2
             LocalTensor<float> accumScalar = queScalar.AllocTensor<float>();         // better name than adaptiveLr
+            auto adaptiveLr = queScalar.AllocTensor<float>(); // scalar, not vector!
             // useRegBase = false;
             if (useRegBase)    {
                 for (int64_t i = 0; i < thisLen; i++) {
@@ -390,11 +395,9 @@ public:
                     const float inv_embed_dim = 1.0f / static_cast<float>(embedDim);
                     
                         // 1. grad^2
-                    AscendC::SetVectorMask<float, AscendC::MaskMode::COUNTER>(embedDim);
                     Mul<float>(gradSq, newInputLt[thisGradIndex], newInputLt[thisGradIndex], embedDim);
 
                     // 2. Compute mean_sq
-                    AscendC::SetVectorMask<float, AscendC::MaskMode::COUNTER>(1);
                     uint32_t srcShape[2] = {1, static_cast<uint32_t>(embedDim)};
                     ReduceSum<float, Pattern::Reduce::AR, false>(adaptiveLr, gradSq, srcShape, false);
                     Muls<float>(outLt[thisMomentIndex], adaptiveLr, inv_embed_dim, 1); // adaptiveLr = mean_sq
@@ -409,7 +412,6 @@ public:
                     Muls<float>(adaptiveLr, adaptiveLr, learning_rate, 1);
 
                     // 5. Apply to gradient
-                    AscendC::SetVectorMask<float, AscendC::MaskMode::COUNTER>(embedDim);
                     Duplicate<float>(gradSq, adaptiveLr, embedDim);
                     Mul<float>(outLt[thisGradIndex], gradSq, newInputLt[thisGradIndex], embedDim);
                     Muls<float>(outLt[thisGradIndex], outLt[thisGradIndex], -1.0f, embedDim);
@@ -417,7 +419,6 @@ public:
                 }
             }
 
-            // 释放临时 tensor
             queGradSq.FreeTensor(gradSq);
             queScalar.FreeTensor(accumScalar);
             queScalar.FreeTensor(adaptiveLr);
@@ -426,22 +427,53 @@ public:
             queOut.EnQue(outLt);
             queIn.FreeTensor(newInputLt); 
             LocalTensor<float> newOutLt = queOut.DeQue<float>();    
+
+    #if USE_SIMT_GATHER
+                        // 使用SIMT方式的数据拷贝
+            AscendC::Simt::VF_CALL<simt_scather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen ), 1, 1},
+                             (__gm__ float *)weightsDevOutGT.GetPhyAddr(),
+                             (__gm__ float *)momentum1DevOutGT.GetPhyAddr(),
+                             (__ubuf__ int64_t *)argLt.GetPhyAddr(),
+                             (__ubuf__ float *)newOutLt.GetPhyAddr(),
+                             thisLen, 
+                             maxD);
+            pipe_barrier(PIPE_ALL);
+            SetAtomicAdd<float>();
+            for (int64_t i = 0; i < thisLen; i++) {
+                UpdateArgs theArgs = updateArgs[i];
+                int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
+                // int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;    
+                DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
+                // momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, newOutLt.GetValue(thisMomentIndex));
+                // DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
+            }
+            SetAtomicNone();
+    #else 
             SetAtomicAdd<float>();
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;    
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
-                momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, newOutLt.GetValue(thisMomentIndex));
-                // DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
+                // momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, newOutLt.GetValue(thisMomentIndex));
+                DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
             }
             SetAtomicNone();
+
+    #endif
+
+
             queOut.FreeTensor(newOutLt);
             
             KERNEL_LOG_INFO("Completed tensor operations for this batch");
         }
         KERNEL_LOG_INFO("Exit UpdateEmbedRowwiseAda");
+        // printf("end UpdateEmbedRowwiseAda\n");
         queArg.FreeTensor(argLt);
+
+        pipe_barrier(PIPE_ALL);
+        // SyncAll();
+
     }
 
     __aicore__ inline void Compute(Args args)
@@ -463,4 +495,4 @@ public:
     }
 };
 }  // namespace BackwardCodegenRowwiseAdagradUnweightedExact
-#endif
+#endif  看看这个有没有优化点

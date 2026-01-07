@@ -289,11 +289,9 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     int64_t totalHashSize = static_cast<int64_t>(std::pow(bitNum, total_hash_size_bits));  // 计算最大可能的哈希表大小：2^total_hash_size_bits
     size_t markerSize = totalHashSize * sizeof(uint32_t);  // 标记区域大小 = 最大哈希表大小 * 每个标记的字节数
     size_t indicesUniqSize = tiling.get_indicesDim0() * sizeof(uint64_t);  // 去重索引列表大小 = 输入indices数量 * 每个索引的字节数
+    // indicesUniqSize += 128;
     
-    // 计算每个核的计数器所需空间
-    size_t counterSize = coreNum * sizeof(uint32_t);  // 每个核一个计数器，每个计数器4字节(uint32_t)
-    
-    currentWorkspace[0] = markerSize + indicesUniqSize + counterSize + systemWorkspacesSize;
+    currentWorkspace[0] = markerSize + indicesUniqSize + systemWorkspacesSize;
 
   
     // coreNum = 1;
@@ -307,8 +305,12 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     uint64_t ubCanUsed;
     ascendPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubCanUsed);
+
+    context->SetLocalMemorySize(ubCanUsed - 40 * 1024);
+    printf("GetLocalMemorySize %d\n", context->GetLocalMemorySize());
+    ubCanUsed = context->GetLocalMemorySize();
     uint64_t flagUb = UB_ALIGN * 2;  // queFlagOut标志位保留双buffer空间
-    ubCanUsed = ubCanUsed - RESERVER_UB_SIZE - flagUb;
+    ubCanUsed = ubCanUsed - flagUb;
     tiling.set_ubCanUsed(ubCanUsed);
 
     int64_t poolMode = *context->GetAttrs()->GetInt(POOL_MODE_INDEX);
@@ -329,6 +331,8 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
+
+
 
     return ge::GRAPH_SUCCESS;
 }
@@ -516,4 +520,4 @@ public:
 };
 
 OP_ADD(BackwardCodegenAdagradUnweightedExact);
-}  // namespace ops
+}
