@@ -184,8 +184,10 @@ __aicore__ inline void VectorScoreTestComm(GM_ADDR baseAddr)
     // enable bais
     VectorScoreAttrs attrs2 = {1.0f, 1.0f, 1, MaskType::MASK_TRIL};
     VectorScoreGtInfo<half> gtInfo2 = {qkTemp, gvTemp, maskTemp, biasTemp, biasGradTemp};
-    HstuVectorScoreCommon<half, blockHeightQ, blockHeightK> vectorScore2;
+    
+    BNSSLayout bnssLayout2 = BNSSLayout(MakeShape(batchSize, headNum, seqLen, seqLen),
      MakeStride( headNum * seqLen * seqLen, seqLen*seqLen, seqLen, (uint32_t)0));
+    HstuVectorScoreCommon<half, blockHeightQ, blockHeightK> vectorScore2;
     vectorScore2.Init(&pipe, bnssLayout, &attrs2, &gtInfo2);
 
     vectorScore2.VecScoreJagged(0, 0, 0, 0, 0, seqLen, headNum, blockMaskParam);
