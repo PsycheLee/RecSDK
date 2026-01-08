@@ -142,6 +142,10 @@ public:
         REGIST_MATMUL_OBJ(&pipe, GetSysWorkSpacePtr(), mm_mgmt_.qkOrGvMatmul_, (TCubeTiling*)nullptr,
                           mm_mgmt_.vGradMatmul_, (TCubeTiling*)nullptr, mm_mgmt_.qGradMatmul_, (TCubeTiling*)nullptr,
                           mm_mgmt_.kGradMatmul_, (TCubeTiling*)nullptr);
+
+        // REGIST_MATMUL_OBJ(&pipe, GetSysWorkSpacePtr(), qkMatmul, &tilingData.qkMatmul, qGradMatmul,
+        //                   &tilingData.qGradMatmul, kGradMatmul, &tilingData.kGradMatmul, vGradMatmul,
+        //                   &tilingData.vGradMatmul);
         uint64_t tilingPtr = reinterpret_cast<uint64_t>(args.tiling);
         mm_mgmt_.qkOrGvMatmul_.SetUserDefInfo(tilingPtr);
         mm_mgmt_.vGradMatmul_.SetUserDefInfo(tilingPtr);
@@ -584,7 +588,7 @@ public:
     // QAccum
     qBlockAccumKernel<float, qType, seqOffsetType> qAccumKernel_;
     // Trans
-    TransStrideHdDKernel<float, qType, headDimPadding> transKernel_;
+    TransStrideHdDKernel<float, qType> transKernel_;
     // VectorScore
     HstuF16R0VectorScore<qType, blockHeightQ, blockHeightK> vectorScoreKernel_;
 
