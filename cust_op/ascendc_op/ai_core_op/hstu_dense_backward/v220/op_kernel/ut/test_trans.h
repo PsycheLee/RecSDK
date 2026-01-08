@@ -22,6 +22,7 @@ See the License for the specific language governing permissions and
 
 constexpr int seqLen = 64;
 constexpr int64_t headNum = 16;
+constexpr uint32_t headDimPadding = 16;
 constexpr int64_t headDim = 16;
 constexpr int64_t blockHeightQ = 256;
 constexpr int64_t blockHeightK = 256;
@@ -88,7 +89,7 @@ __aicore__ inline void TransTest(GM_ADDR baseAddr)
     qGradGt.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(qGradAddr));
 
     TPipe pipe;
-    TransStrideHdDKernel<half, half> transStrideHdDKernel;
+    TransStrideHdDKernel<half, half, headDimPadding> transStrideHdDKernel;
     transStrideHdDKernel.Init(&pipe, headNum, headDim);
 
     LocalTensor<half> tempLt = {TPosition::VECIN, 0, blockHeightQ};

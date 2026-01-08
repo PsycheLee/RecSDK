@@ -25,7 +25,7 @@ using HstuDenseBackward::BlockMaskParams;
 
 namespace HstuDenseBackward {
 
-template <typename fromType, typename toType>
+template <typename fromType, typename toType, uint32_t headDimPadding>
 class TransStrideHdDKernel {
 public:
     __aicore__ inline TransStrideHdDKernel() {}
@@ -37,7 +37,7 @@ public:
         headDim_ = headDim;
         vecOnceDataNum_ = UB_SIZE / (sizeof(fromType) + sizeof(toType));
         vecOnceDataNum_ = vecOnceDataNum_ / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES;
-        vecOnceDataNum_ = vecOnceDataNum_ / headDim * headDim;
+        vecOnceDataNum_ = vecOnceDataNum_ / headDimPadding * headDimPadding;
 
         const uint32_t inputUbLen = vecOnceDataNum_ * sizeof(fromType);
         const uint32_t outputUbLen = vecOnceDataNum_ * sizeof(toType);
@@ -50,8 +50,7 @@ public:
                                                   int64_t fromOffset, int64_t toOffset, int64_t total = 0)
     {
         int64_t remain = total;
-        int64_t copyLenEachLoopAlignHeadDim = vecOnceDataNum_ / headDim_ * headDim_;
-        int64_t thisLen = copyLenEachLoopAlignHeadDim;
+        int64_t thisLen = vecOnceDataNum_;
         PipeBarrier<PIPE_ALL>();
         while (remain > 0) {
             if (thisLen > remain) {
@@ -61,7 +60,13 @@ public:
             int64_t curFromOffset = total - remain;
             int64_t curToOffset = curFromOffset * headNum_;
 
-            DataCopy(inputLt_, from[fromOffset + curFromOffset], thisLen);
+            uint16_t blockCount = thisLen / headDimPadding;
+            uint16_t blockLen = headDim_ * sizeof(toType) / DATA_ALIGN_BYTES;
+            uint16_t inputStride = (headDimPadding - headDim_) * sizeof(fromType) / DATA_ALIGN_BYTES;
+            uint16_t outputStride = (headNum_ * headDim_ - headDim_) * sizeof(toType) / DATA_ALIGN_BYTES;
+            DataCopyParams inputCopyParams{blockCount, blockLen, inputStride, 0};
+            
+            DataCopy(inputLt_, from[fromOffset + curFromOffset], inputCopyParams);
             // 1.做UB Copy需要等待次轮的MTE2完成
             DoVWhenMte2Finish(pipe_);
 
@@ -77,15 +82,12 @@ public:
             // 3.下一轮的MTE2需要等待当前UB Copy完成
             DoMte2WhenVFinish(pipe_);
 
-            uint16_t blockCount = thisLen / headDim_;
-            uint16_t blockLen = headDim_ * sizeof(toType) / DATA_ALIGN_BYTES;
-            uint16_t dstStride = (headNum_ * headDim_ - headDim_) * sizeof(toType) / DATA_ALIGN_BYTES;
-            DataCopyParams copyParams{blockCount, blockLen, 0, dstStride};
+            DataCopyParams outputCopyParams{blockCount, blockLen, 0, outputStride};
 
             // 4.下一轮的MTE3需要等待当前UB Copy完成
             DoMte3WhenVFinish(pipe_);
 
-            DataCopy(to[toOffset + curToOffset], outputLt_, copyParams);
+            DataCopy(to[toOffset + curToOffset], outputLt_, outputCopyParams);
 
             remain = remain - thisLen;
         }

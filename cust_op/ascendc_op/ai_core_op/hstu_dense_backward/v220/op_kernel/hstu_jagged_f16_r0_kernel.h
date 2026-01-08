@@ -351,7 +351,7 @@ public:
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         int64_t midScoreOffset = (computeTaskInfo_[curTaskId].taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
         int64_t kAccumOffset = (computeTaskInfo_[curTaskId].GetAccumId() % MID_USE_TIMES) * blockHeightK * headDim_;
-        bool isFirstBlock = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
+        bool isFirstBlock = maskType_ == MaskType::MASK_TRIL ? blockMaskParams_[curTaskId].IsFirstBlockNeedOverride() : computeTaskInfo_[curTaskId].GetRowId() == 0;
         mm_mgmt_.DoKGradMatmul(kAccumOffset, midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
                                computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(),
                                isFirstBlock);
@@ -362,7 +362,7 @@ public:
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         int64_t midScoreOffset = (computeTaskInfo_[curTaskId].taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
         int64_t vAccumOffset = (computeTaskInfo_[curTaskId].GetAccumId() % MID_USE_TIMES) * blockHeightK * headDim_;
-        bool isFirstBlock = blockMaskParams_[curTaskId].IsFirstBlockNeedOverride();
+        bool isFirstBlock = maskType_ == MaskType::MASK_TRIL ? blockMaskParams_[curTaskId].IsFirstBlockNeedOverride() : computeTaskInfo_[curTaskId].GetRowId() == 0;
         mm_mgmt_.DoVGradMatmul(vAccumOffset, midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
                                computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(),
                                isFirstBlock);
@@ -516,7 +516,7 @@ public:
                                                                      1};
 
                 BlockMaskParams& maskinfo = this->blockMaskParams_[taskId % COMPUTE_PIPE_NUM];
-                if (maskinfo.NoComputation()) {
+                if (maskType_ == MaskType::MASK_TRIL && maskinfo.NoComputation()) {
                     continue;
                 }
 
@@ -584,7 +584,7 @@ public:
     // QAccum
     qBlockAccumKernel<float, qType, seqOffsetType> qAccumKernel_;
     // Trans
-    TransStrideHdDKernel<float, qType> transKernel_;
+    TransStrideHdDKernel<float, qType, headDimPadding> transKernel_;
     // VectorScore
     HstuF16R0VectorScore<qType, blockHeightQ, blockHeightK> vectorScoreKernel_;
 
