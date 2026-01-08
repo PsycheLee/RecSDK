@@ -8,6 +8,7 @@ import logging
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+import shutil
 
 import torch.distributed as dist
 import torch.nn
@@ -97,6 +98,10 @@ class Saver:
             if self.rank == 0:
                 mod.embcache_mgr.merge_files(path, self.world_size)
             dist.barrier()
+            table_dirs = [d for d in os.listdir(path) if os.path.isdir(os.path.join(path, d))]
+            for table_dir in table_dirs:
+                rank_path = os.path.join(path, table_dir, f"rank_{self.rank}")
+                shutil.rmtree(rank_path)
 
     def load(self, module: torch.nn.Module, path: str, incremental=False) -> None:
         check_path(path, need_exist=True, is_dir=True)
@@ -105,37 +110,8 @@ class Saver:
         self._check_emb_cache_instance_len()
         path = os.path.realpath(path)
         check_path(path)
-        save_rank_dir_count = self._get_rank_dir_count(path)
         for mod in self.cache_module:
-            global_load = False
-            if save_rank_dir_count != self.world_size:
-                global_load = True
-            mod.embcache_mgr.load(path, self.rank, self.world_size, incremental, global_load)
-
-    def _get_rank_dir_count(self, path: str) -> int:
-        table_dirs = [d for d in Path(path).iterdir() if d.is_dir()]
-        if not table_dirs:
-            raise ValueError(f"expect a table_name directory but empty in path:{path}")
-        rank_dir_count = -1
-        for table_dir in table_dirs:
-            rank_dirs = [d for d in table_dir.iterdir() if d.is_dir() and d.name.startswith("rank")]
-            if rank_dir_count == -1:
-                rank_dir_count = len(rank_dirs)
-            else:
-                # 检查各table_name目录下rank目录数量是否一致
-                if rank_dir_count != len(rank_dirs):
-                    raise ValueError(f"the count of rank directories is inconsistent "
-                                     f"under different table_name directories."
-                                     f"table_dir:{table_dir}, rank_dir_count:{len(rank_dirs)},"
-                                     f" expected rank_dir_count:{rank_dir_count}")
-            # 检查rank是否是从0开始连续的
-            expected_rank_dirs = {f"rank{rank_id}" for rank_id in range(len(rank_dirs))}
-            actual_rank_dirs = {rank_dir.name for rank_dir in rank_dirs}
-            if expected_rank_dirs != actual_rank_dirs:
-                raise ValueError(f"the rank directories under table_name directory:{table_dir} "
-                                 f"are not continuous from rank0 to rank{len(rank_dirs)-1}. "
-                                 f"expected rank dirs:{expected_rank_dirs}, actual rank dirs:{actual_rank_dirs}")
-        return rank_dir_count
+            mod.embcache_mgr.load(path, self.rank, self.world_size, incremental)
 
     def _find_all_embed_cache_instance(self, module: EmbCacheShardedEmbeddingBagCollection, this_recur_step: int = 0):
         if this_recur_step >= _MAX_RECURSIVE_TIMES:

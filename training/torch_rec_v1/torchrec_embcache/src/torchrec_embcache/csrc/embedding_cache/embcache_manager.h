@@ -183,7 +183,7 @@ public:
 
     void Embedding2Host(const at::Tensor& weightsDev, const std::vector<at::Tensor>& momentumDev);
 
-    void Load(const std::string& path, int rank, int worldSize, bool incremental, bool globalLoad);
+    void Load(const std::string& path, int rank, int worldSize, bool incremental);
 
     struct KeyWithOffset {
         int64_t key;

@@ -897,7 +897,7 @@ void EmbcacheManager::WriteAttributeFile(int32_t tableIndex, const std::string& 
     }
 }
 
-void EmbcacheManager::Load(const std::string& path, int rank, int world_size, bool incremental, bool global_load)
+void EmbcacheManager::Load(const std::string& path, int rank, int world_size, bool incremental)
 {
     auto fileSystemPtr = GetFileSystem(path);
     TORCH_CHECK(fileSystemPtr != nullptr, "fileSystemPtr should not be nullptr");
@@ -909,9 +909,7 @@ void EmbcacheManager::Load(const std::string& path, int rank, int world_size, bo
         LOG_INFO("Start load, rank:{}, table:{}, global_load:{}.", rank, tableName, global_load);
         TableRankParam tableParams(embConfigs_[i].tableName, i, embConfigs_[i].embDim, rank);
 
-        std::string filePrefix = global_load 
-            ? (path + "/" + tableName)
-            : (path + "/" + tableName + "/rank" + std::to_string(rank));
+        std::string filePrefix = path + "/" + tableName
 
         // Reset table if not incremental
         if (!incremental) {
@@ -932,23 +930,13 @@ void EmbcacheManager::Load(const std::string& path, int rank, int world_size, bo
         std::vector<int64_t> localKeys;
         std::vector<int64_t> localOffsets;
 
-        if (global_load) {
-            // Global mode: filter keys by rank and record their global offsets
-            for (size_t idx = 0; idx < allKeys.size(); ++idx) {
-                if (allKeys[idx] % world_size == rank) {
-                    localKeys.push_back(allKeys[idx]);
-                    localOffsets.push_back(static_cast<int64_t>(idx));
-                }
+        for (size_t idx = 0; idx < allKeys.size(); ++idx) {
+            if (allKeys[idx] % world_size == rank) {
+                localKeys.push_back(allKeys[idx]);
+                localOffsets.push_back(static_cast<int64_t>(idx));
             }
-            LOG_INFO("Global load: total keys={}, local keys={}.", allKeys.size(), localKeys.size());
-        } else {
-            // Non-global mode: all keys belong to this rank
-            localKeys = std::move(allKeys);
-            // In non-global mode, the file is already rank-local,
-            // so offset = position in localKeys (0, 1, 2, ...)
-            localOffsets.resize(localKeys.size());
-            std::iota(localOffsets.begin(), localOffsets.end(), 0LL);
         }
+        LOG_INFO("Global load: total keys={}, local keys={}.", allKeys.size(), localKeys.size());
 
         // Handle incremental logic
         if (incremental) {

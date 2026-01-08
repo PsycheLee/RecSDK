@@ -12,8 +12,8 @@ import os
 import shutil
 from dataclasses import dataclass
 from typing import List, Optional
-from tempfile import TemporaryDirectory
 
+import numpy as np
 import pytest
 import torch
 import torch_npu
@@ -32,7 +32,8 @@ from torchrec_embcache.distributed.train_pipeline import EmbCacheTrainPipelineSp
 from torchrec_embcache.saver import Saver
 from hybrid_torchrec.utils import safe_makedirs
 import torchrec
-from torchrec_embcache.distributed.configs import EmbCacheEmbeddingBagConfig
+from torchrec_embcache.distributed.configs import (EmbCacheEmbeddingBagConfig,
+                                                   AdmitAndEvictConfig)
 import torchrec.distributed
 from torchrec.distributed.types import ShardingEnv
 from torchrec.distributed.planner import (
@@ -55,6 +56,7 @@ SAVE_STEPS = 100
 LOOP_TIMES = SAVE_TIMES * SAVE_STEPS
 BATCH_NUM = LOOP_TIMES * 2  # will execute LOOP_TIMES*2 times lookup when save load
 RESULT_TMP_DIR = "result_tmp_dir"
+EVICT_STEP_INTERVAL = LOOP_TIMES // 4
 
 
 @dataclass
@@ -69,6 +71,8 @@ class ExecuteConfig:
     device: str
     incremental: bool
     save_load_mode: Optional[str] = None
+    enable_admit: bool = False
+    enable_evict: bool = False
 
 
 def execute(rank: int, config: ExecuteConfig):
@@ -82,6 +86,8 @@ def execute(rank: int, config: ExecuteConfig):
     device = config.device
     incremental = config.incremental
     save_load_mode = config.save_load_mode
+    enable_admit = config.enable_admit
+    enable_evict = config.enable_evict
     setup_logging(rank)
     logging.info("this test %s", os.path.basename(__file__))
     dataset = RandomRecDataset(BATCH_NUM, lookup_len, num_embeddings, table_num)
@@ -102,7 +108,14 @@ def execute(rank: int, config: ExecuteConfig):
         num_workers=1,
     )
     embedding_config = []
+    default_admit_evict_config = AdmitAndEvictConfig()
+    admit_threshold = 2 if enable_admit else default_admit_evict_config.admit_config.admit_threshold
+    evict_threshold = 2000_000 if enable_evict else default_admit_evict_config.evict_config.evict_threshold
     for i in range(table_num):
+        admit_and_evict_config = AdmitAndEvictConfig(admit_config=admit_threshold,
+                                                     not_admitted_default_value=0.999,
+                                                     evict_threshold=evict_threshold,
+                                                     evict_step_interval=EVICT_STEP_INTERVAL)
         ebc_config = EmbCacheEmbeddingBagConfig(
             name=f"table{i}",
             embedding_dim=embedding_dims[i],
@@ -113,6 +126,7 @@ def execute(rank: int, config: ExecuteConfig):
             weight_init_min=0.0,
             weight_init_max=1.0,
             is_incremental=incremental,
+            admit_and_evict_config=admit_and_evict_config,
         )
         embedding_config.append(ebc_config)
     if save_load_mode is None:
@@ -154,6 +168,51 @@ def weight_init(param: torch.nn.Parameter):
         .repeat(param.shape[0], 1)
     )
     param.data.copy_(result)
+
+
+def _read_admit_and_evict_data(path: str, config):
+    admit_key_file_saved = os.path.join(path, "table{}", "key", "slice.data")
+    admit_count_file_saved = os.path.join(path, "table{}", "admit_count", "slice.data")
+    evict_key_file_saved = os.path.join(path, "table{}", "evict_timestamp", "slice_evict_key.data")
+    evict_ts_file_saved = os.path.join(path, "table{}", "evict_count", "slice_evict_ts.data")
+    table_key_count_saved = [{} for _ in range(config.table_num)]
+    table_key_ts_saved = [{} for _ in range(config.table_num)]
+    for i in range(config.table_num):
+        if config.enable_admit:
+            if not os.path.exists(admit_key_file_saved.format(i)):
+                raise ValueError(f"file:{admit_key_file_saved.format(i)} is not exist when check admit key data.")
+            if not os.path.exists(admit_count_file_saved.format(i)):
+                raise ValueError(f"file:{admit_count_file_saved.format(i)} is not exist when check admit count data.")
+            key_data = np.fromfile(admit_key_file_saved.format(i), dtype=np.int64).reshape(-1)
+            count_data = np.fromfile(admit_count_file_saved.format(i), dtype=np.int64).reshape(-1)
+            for index in range(key_data.shape[0]):
+                ids = key_data[index]
+                count = count_data[index]
+                table_key_count_saved[i][ids] = count
+        if config.enable_evict:
+            if not os.path.exists(evict_key_file_saved.format(i)):
+                raise ValueError(f"file:{evict_key_file_saved.format(i)} is not exist when check evict key data.")
+            if not os.path.exists(evict_ts_file_saved.format(i)):
+                raise ValueError(f"file:{evict_ts_file_saved.format(i)} is not exist when check evict ts data.")
+            evict_key_data = np.fromfile(evict_key_file_saved.format(i), dtype=np.int64).reshape(-1)
+            evict_ts_data = np.fromfile(evict_ts_file_saved.format(i), dtype=np.int64).reshape(-1)
+            for index in range(evict_key_data.shape[0]):
+                ids = evict_key_data[index]
+                ts = evict_ts_data[index]
+                table_key_ts_saved[i][ids] = max(ts, table_key_ts_saved[i].get(ids, 0))
+
+    return table_key_count_saved, table_key_ts_saved
+
+
+def _compare_table_data(table1, table2):
+    if len(table1) != len(table2):
+        return False
+    for key in table1:
+        if key not in table2:
+            return False
+        if table1[key] != table2[key]:
+            return False
+    return True
 
 
 class TestModel:
@@ -297,6 +356,10 @@ class TestModel:
                 if not os.path.exists(RESULT_TMP_DIR):
                     raise RuntimeError("golden results dir not exist")
                 torch.save(results, os.path.join(RESULT_TMP_DIR, "results_infer.pt"))
+            # for admit and evict test, save again after load
+            if embedding_config[0].admit_and_evict_config.enable_admit or \
+                embedding_config[0].admit_and_evict_config.enable_evict:
+                 saver.save(ddp_model, "save_dir/sparse_after_load")
         # Must return ddp_model, it is necessary to maintain the reference count about static ThreadPool in C++ code,
         # to facilitate the use of subsequent tasks.
         return results, ddp_model
@@ -312,6 +375,8 @@ params = {
     "lookup_len": [128],  # batchsize
     "device": ["npu"],
     "incremental": [False, True],
+    "enable_admit": [False, True],
+    "enable_evict": [False, True],
 }
 
 
@@ -347,6 +412,18 @@ def test_hstu_dens_normal(config: ExecuteConfig):
         compare_tensor(golden_results, test_results)
         # clean temp dir
         shutil.rmtree(RESULT_TMP_DIR, ignore_errors=True)
+    if config.enable_evict or config.enable_admit:
+        save_path = "save_dir/sparse"
+        after_load_path = "save_dir/sparse_after_load"
+        save_table_key_count_saved, save_table_key_ts_saved = _read_admit_and_evict_data(save_path, config)
+        after_load_table_key_count_saved, after_load_table_key_ts_saved = \
+            _read_admit_and_evict_data(after_load_path, config)
+        if config.enable_evict:
+            assert _compare_table_data(save_table_key_count_saved[0], after_load_table_key_count_saved[0]), \
+                "admit count data not match after load"
+        if config.enable_admit:
+            assert _compare_table_data(save_table_key_ts_saved[0], after_load_table_key_ts_saved[0]), \
+                "evict timestamp data not match after load"
 
 
 if __name__ == "__main__":
@@ -360,5 +437,7 @@ if __name__ == "__main__":
         sharding_type="row_wise",
         lookup_len=128,
         device="npu",
-        incremental=False
+        incremental=False,
+        enable_admit=False,
+        enable_evict=False,
     ))
