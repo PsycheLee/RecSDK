@@ -46,9 +46,9 @@ from npu_device.compat.v1.npu_init import RewriterConfig
 
 tf.config.optimizer.set_jit(False)
 session_config = tf.compat.v1.ConfigProto()
-custom_op = session_config.graph_options.rewrite_options.custom_optimizers.add()
-custom_op.name = "NpuOptimizer"
-custom_op.parameter_map["graph_max_parallel_model_num"].i = 1
+optimizer = session_config.graph_options.rewrite_options.custom_optimizers.add()
+optimizer.name = "NpuOptimizer"
+optimizer.parameter_map["graph_max_parallel_model_num"].i = 1
 session_config.graph_options.rewrite_options.remapping = RewriterConfig.OFF
 
 epsilon = tf.constant(1e-10, dtype=x.dtype)
