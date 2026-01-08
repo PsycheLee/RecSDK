@@ -100,7 +100,7 @@ class Saver:
             dist.barrier()
             table_dirs = [d for d in os.listdir(path) if os.path.isdir(os.path.join(path, d))]
             for table_dir in table_dirs:
-                rank_path = os.path.join(path, table_dir, f"rank_{self.rank}")
+                rank_path = os.path.join(path, table_dir, f"rank{self.rank}")
                 shutil.rmtree(rank_path)
 
     def load(self, module: torch.nn.Module, path: str, incremental=False) -> None:
