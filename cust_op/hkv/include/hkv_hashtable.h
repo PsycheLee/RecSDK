@@ -28,32 +28,32 @@
 #include <shared_mutex>
 #include <type_traits>
 #include "aclrtlaunch_allocate_bucket_others_kernel.h"
-#include "aclrtlaunch_get_bucket_others_address_kernel.h"
 #include "aclrtlaunch_allocate_bucket_vectors_kernel.h"
+#include "aclrtlaunch_clear_kernel.h"
 #include "aclrtlaunch_create_atomic_keys_kernel.h"
 #include "aclrtlaunch_create_atomic_scores_kernel.h"
+#include "aclrtlaunch_find_and_update_kernel.h"
+#include "aclrtlaunch_find_and_update_kernel_with_filter.h"
 #include "aclrtlaunch_find_or_insert_ptr_kernel.h"
 #include "aclrtlaunch_find_or_insert_ptr_kernel_v2.h"
-#include "aclrtlaunch_insert_or_assign_kernel.h"
-#include "aclrtlaunch_find_ptr_with_digest_kernel.h"
 #include "aclrtlaunch_find_ptr_kernel.h"
-#include "aclrtlaunch_find_and_update_kernel_with_filter.h"
-#include "aclrtlaunch_find_and_update_kernel.h"
+#include "aclrtlaunch_find_ptr_with_digest_kernel.h"
+#include "aclrtlaunch_get_bucket_others_address_kernel.h"
 #include "aclrtlaunch_host_nano_kernel.h"
-#include "aclrtlaunch_clear_kernel.h"
+#include "aclrtlaunch_insert_or_assign_kernel.h"
 #ifndef USE_DUMP_KERNEL_ASC
 #include "aclrtlaunch_dump_kernel.h"
 #endif
-#include "aclrtlaunch_rehash_kernel.h"
-#include "aclrtlaunch_assign_scores_kernel_with_filter.h"
-#include "aclrtlaunch_assign_scores_kernel.h"
+#include "aclnn_helper.h"
 #include "aclnnop/aclnn_reduce_sum.h"
-#include "types.h"
+#include "aclrtlaunch_assign_scores_kernel.h"
+#include "aclrtlaunch_assign_scores_kernel_with_filter.h"
+#include "aclrtlaunch_rehash_kernel.h"
 #include "memory_pool.h"
 #include "table.h"
 #include "tiling/platform/platform_ascendc.h"
+#include "types.h"
 #include "utils.h"
-#include "aclnn_helper.h"
 
 namespace npu {
 namespace hkv {
@@ -2225,12 +2225,18 @@ class HashTable : public HashTableBase<K, V, S> {
       const size_type batch_size = std::min(total_size - i, n);
 
       // Launch dump_kernel to export data to device memory
-      ACLRT_LAUNCH_KERNEL(dump_kernel)(block_dim_, stream, d_table_,
-                                       table_->buckets, d_keys, d_values,
-                                       d_scores, i, batch_size, d_count,
-                                       value_size_);
+#ifdef USE_DUMP_KERNEL_ASC
+      extern void dump_kernel_do(uint32_t, void*, void*, void*, void*, void*,
+                                 void*, const size_t, const size_t, void*,
+                                 uint32_t);
+      dump_kernel_do(block_dim_, stream, d_table_, table_->buckets, d_keys,
+                     d_values, d_scores, i, batch_size, d_count, value_size_);
+#else
+      ACLRT_LAUNCH_KERNEL(dump_kernel)
+      (block_dim_, stream, d_table_, table_->buckets, d_keys, d_values,
+       d_scores, i, batch_size, d_count, value_size_);
+#endif
       NpuCheckError();
-
       // Copy counter from device to host
       size_type count;
       NPU_CHECK(aclrtMemcpyAsync(&count, sizeof(size_type), d_count,
