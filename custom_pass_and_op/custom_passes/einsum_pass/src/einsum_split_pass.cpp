@@ -110,7 +110,7 @@ EinSumPassStatus transLabels(const std::string& child_equation, const size_t& nu
                 if (ell_in_input) {
                     std::cout << "einsum found \'.\' for operand " + to_string(curr_op) +
                                      "for which an ellipsis was already found."
-                              << std::end;
+                              << std::endl;
                     return EinSumPassStatus::ERROR;
                 }
                 if (!(i + 2 < child_equation.length() && child_equation[++i] == '.' && child_equation[++i] == '.')) {
@@ -732,7 +732,7 @@ graphStatus BmmInput(GraphPtr& graph, GNode& node_bmm, bool& swap_input, std::ve
 
     if (graph->AddDataEdge(bmm_input_nodes[x2_idx], input_indexs[x2_idx], node_bmm, 1) != GRAPH_SUCCESS) {
         std::cout << "add data edge between bmm and input x2 failed." << std::endl;
-        return GRAPH_FAILD;
+        return GRAPH_FAILED;
     }
 
     if (op_matmul.InferShapeAndType() != GRAPH_SUCCESS) {
@@ -990,7 +990,7 @@ EinSumPassStatus EinSumSplitProcess(GraphPtr& graph, CustomPassContext& custom_c
     CollectDimensionType(op_labels, dims_type_map, input_label_infos);
     ret = CheckDimType(op_labels, bmm_input_nodes, ori_input_out_indexs, input_label_infos, dims_type_map,
                        op_labels_after_reshape, label_used);
-    if (ret != EinSumPassStatus) {
+    if (ret != EinSumPassStatus::SUCCESS) {
         std::cout << "dim type check failed, not support." << std::endl;
         return ret;
     }
