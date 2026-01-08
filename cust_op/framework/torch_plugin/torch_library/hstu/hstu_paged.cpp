@@ -37,7 +37,8 @@ at::Tensor hstu_paged_forward_impl_npu(
     const at::Tensor& lastPageLen,
     const at::Tensor& numTarget,
     const int64_t targetGroupSize,
-    const c10::optional<double>& alpha)
+    const c10::optional<double>& alpha,
+    const c10::optional<at::Tensor>& jaggedConfig)
 {
     check_tensor_non_empty(kvCache, "kv_cache");
     check_tensor_non_empty(pageIds, "page_ids");
@@ -75,6 +76,16 @@ at::Tensor hstu_paged_forward_impl_npu(
     const auto _numContext = at::zeros_like(numTarget);
     const auto acNumTarget = numTarget.to(torch::kInt64);
 
+    // Handle optional jagged_config tensor [max_seq_q, max_seq_k]
+    at::Tensor acJaggedConfig;
+    if (jaggedConfig.has_value()) {
+        acJaggedConfig = jaggedConfig.value().to(torch::kInt64);
+        TORCH_CHECK(acJaggedConfig.dim() == 1 && acJaggedConfig.size(0) == 2,
+                    "jagged_config must be 1D tensor with 2 elements [max_seq_q, max_seq_k]");
+    } else {
+        acJaggedConfig = at::Tensor();
+    }
+
     const char *layout = "paged";
     const int64_t isDeltaQK = 1;
     EXEC_NPU_CMD(aclnnHstuDenseForward,
@@ -92,6 +103,7 @@ at::Tensor hstu_paged_forward_impl_npu(
                  acLastPageLen,
                  _numContext,
                  acNumTarget,
+                 acJaggedConfig,
                  maskType,
                  maxSeqLen,
                  maxSeqLenK,
@@ -124,7 +136,8 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
           "           Tensor last_page_len=None, "
           "           Tensor num_target=None, "
           "           int target_group_size=0, "
-          "           float? alpha=1.0) -> Tensor");
+          "           float? alpha=1.0, "
+          "           Tensor? jagged_config=None) -> Tensor");
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)

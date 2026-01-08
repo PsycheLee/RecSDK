@@ -61,6 +61,8 @@ struct Args {
     // mask
     GM_ADDR numContext;
     GM_ADDR numTarget;
+    // dynamic max_seq
+    GM_ADDR jaggedConfig;
 
     GM_ADDR attnOutput;
     GM_ADDR workspace;
@@ -164,8 +166,16 @@ public:
         xDim0 = tilingDataPtr->batchSize;
         // Seq Len
         xDim1 = tilingDataPtr->seqLen;
-        this->maxSeqLenQ = tilingDataPtr->maxSeqLenq;
-        this->maxSeqLenK = tilingDataPtr->maxSeqLenk;
+        // Read maxSeqLen from jaggedConfig tensor or tiling data
+        if (tilingDataPtr->useJaggedConfig && args.jaggedConfig != nullptr) {
+            GlobalTensor<int64_t> jaggedConfigGt;
+            jaggedConfigGt.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.jaggedConfig), 2);
+            this->maxSeqLenQ = jaggedConfigGt.GetValue(0);
+            this->maxSeqLenK = jaggedConfigGt.GetValue(1);
+        } else {
+            this->maxSeqLenQ = tilingDataPtr->maxSeqLenq;
+            this->maxSeqLenK = tilingDataPtr->maxSeqLenk;
+        }
         // Head Num
         xDim2 = tilingDataPtr->headNum;
         // Embedding Dim
