@@ -145,6 +145,10 @@ public:
             .ParamType(OPTIONAL)
             .DataType({ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
+        this->Input("jagged_config")
+            .ParamType(OPTIONAL)
+            .DataType({ge::DT_INT64})
+            .FormatList({ge::FORMAT_ND});
         this->Output("attn_output")
             .ParamType(REQUIRED)
             .Follow("q", FollowType::DTYPE)

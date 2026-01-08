@@ -390,6 +390,7 @@ def setup_kvcache_testcase(
 @pytest.mark.parametrize("head_dim", [32, 128])
 @pytest.mark.parametrize("page_size", [32, 128, 256])
 @pytest.mark.parametrize("is_prev_hist", [True, False])
+@pytest.mark.parametrize("use_jagged_config", [False, True], ids=["legacy", "dynamic"])
 def test_paged_hstu_attn_kernel(
     batch_size,
     dtype,
@@ -398,7 +399,8 @@ def test_paged_hstu_attn_kernel(
     num_heads,
     head_dim,
     page_size,
-    is_prev_hist
+    is_prev_hist,
+    use_jagged_config,
 ):
     device = torch.npu.current_device()
 
@@ -475,6 +477,12 @@ def test_paged_hstu_attn_kernel(
     )
     torch.npu.synchronize()
     attn_out_golden = attn_out_golden.view(-1, num_heads, head_dim)
+
+    # Build jagged_config tensor if using dynamic path
+    jagged_config = None
+    if use_jagged_config:
+        jagged_config = torch.tensor([int(max_seq_len_q), int(max_seq_len_k)], dtype=torch.int64, device=device)
+
     attn_out_custom = torch.ops.mxrec.hstu_paged(q=query,
                                                  k=key,
                                                  v=value,
@@ -493,7 +501,8 @@ def test_paged_hstu_attn_kernel(
                                                  page_offsets=torch.tensor(kv_raw_metadata[1]).npu().to(torch.int64),
                                                  page_ids=torch.tensor(kv_raw_metadata[0]).npu().to(torch.int64),
                                                  last_page_len=torch.tensor(kv_raw_metadata[2]).npu().to(torch.int64),
-                                                 num_target=num_candidates.npu().to(torch.int64))
+                                                 num_target=num_candidates.npu().to(torch.int64),
+                                                 jagged_config=jagged_config)
     torch.npu.synchronize()
     output = attn_out_custom.cpu()
     golden = attn_out_golden.cpu()
@@ -514,4 +523,5 @@ if __name__ == "__main__":
                                 num_heads=1,
                                 head_dim=16,
                                 page_size=32,
-                                is_prev_hist=True)
+                                is_prev_hist=True,
+                                use_jagged_config=True)
