@@ -89,7 +89,7 @@ __aicore__ inline void TransTest(GM_ADDR baseAddr)
     qGradGt.SetGlobalBuffer(reinterpret_cast<__gm__ half*>(qGradAddr));
 
     TPipe pipe;
-    TransStrideHdDKernel<half, half, headDimPadding> transStrideHdDKernel;
+    TransStrideHdDKernel<half, half> transStrideHdDKernel;
     transStrideHdDKernel.Init(&pipe, headNum, headDim);
 
     LocalTensor<half> tempLt = {TPosition::VECIN, 0, blockHeightQ};

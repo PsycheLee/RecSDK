@@ -25,7 +25,7 @@ using HstuDenseBackward::BlockMaskParams;
 
 namespace HstuDenseBackward {
 
-template <typename fromType, typename toType, uint32_t headDimPadding>
+template <typename fromType, typename toType>
 class TransStrideHdDKernel {
 public:
     __aicore__ inline TransStrideHdDKernel() {}
@@ -37,7 +37,7 @@ public:
         headDim_ = headDim;
         vecOnceDataNum_ = UB_SIZE / (sizeof(fromType) + sizeof(toType));
         vecOnceDataNum_ = vecOnceDataNum_ / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES;
-        vecOnceDataNum_ = vecOnceDataNum_ / headDimPadding * headDimPadding;
+        vecOnceDataNum_ = vecOnceDataNum_ / headDim * headDim;
 
         const uint32_t inputUbLen = vecOnceDataNum_ * sizeof(fromType);
         const uint32_t outputUbLen = vecOnceDataNum_ * sizeof(toType);
@@ -50,7 +50,8 @@ public:
                                                   int64_t fromOffset, int64_t toOffset, int64_t total = 0)
     {
         int64_t remain = total;
-        int64_t thisLen = vecOnceDataNum_;
+        int64_t copyLenEachLoopAlignHeadDim = vecOnceDataNum_ / headDim_ * headDim_;
+        int64_t thisLen = copyLenEachLoopAlignHeadDim;
         PipeBarrier<PIPE_ALL>();
         while (remain > 0) {
             if (thisLen > remain) {
@@ -60,13 +61,7 @@ public:
             int64_t curFromOffset = total - remain;
             int64_t curToOffset = curFromOffset * headNum_;
 
-            uint16_t blockCount = thisLen / headDimPadding;
-            uint16_t blockLen = headDim_ * sizeof(toType) / DATA_ALIGN_BYTES;
-            uint16_t inputStride = (headDimPadding - headDim_) * sizeof(fromType) / DATA_ALIGN_BYTES;
-            uint16_t outputStride = (headNum_ * headDim_ - headDim_) * sizeof(toType) / DATA_ALIGN_BYTES;
-            DataCopyParams inputCopyParams{blockCount, blockLen, inputStride, 0};
-            
-            DataCopy(inputLt_, from[fromOffset + curFromOffset], inputCopyParams);
+            DataCopy(inputLt_, from[fromOffset + curFromOffset], thisLen);
             // 1.做UB Copy需要等待次轮的MTE2完成
             DoVWhenMte2Finish(pipe_);
 
@@ -82,12 +77,15 @@ public:
             // 3.下一轮的MTE2需要等待当前UB Copy完成
             DoMte2WhenVFinish(pipe_);
 
-            DataCopyParams outputCopyParams{blockCount, blockLen, 0, outputStride};
+            uint16_t blockCount = thisLen / headDim_;
+            uint16_t blockLen = headDim_ * sizeof(toType) / DATA_ALIGN_BYTES;
+            uint16_t dstStride = (headNum_ * headDim_ - headDim_) * sizeof(toType) / DATA_ALIGN_BYTES;
+            DataCopyParams copyParams{blockCount, blockLen, 0, dstStride};
 
             // 4.下一轮的MTE3需要等待当前UB Copy完成
             DoMte3WhenVFinish(pipe_);
 
-            DataCopy(to[toOffset + curToOffset], outputLt_, outputCopyParams);
+            DataCopy(to[toOffset + curToOffset], outputLt_, copyParams);
 
             remain = remain - thisLen;
         }
@@ -102,5 +100,84 @@ public:
     LocalTensor<toType> outputLt_;
     TPipe* pipe_ = nullptr;
 };
+
+
+// template <typename fromType, typename toType, uint32_t headDimPadding>
+// class TransStrideHdPaddingDKernel {
+// public:
+//     __aicore__ inline TransStrideHdPaddingDKernel() {}
+
+//     __aicore__ inline void Init(TPipe* pipePtr, uint32_t headNum, uint32_t headDim)
+//     {
+//         pipe_ = pipePtr;
+//         headNum_ = headNum;
+//         headDim_ = headDim;
+//         vecOnceDataNum_ = UB_SIZE / (sizeof(fromType) + sizeof(toType));
+//         vecOnceDataNum_ = vecOnceDataNum_ / DATA_ALIGN_BYTES * DATA_ALIGN_BYTES;
+//         vecOnceDataNum_ = vecOnceDataNum_ / headDimPadding * headDimPadding;
+
+//         const uint32_t inputUbLen = vecOnceDataNum_ * sizeof(fromType);
+//         const uint32_t outputUbLen = vecOnceDataNum_ * sizeof(toType);
+
+//         inputLt_ = {TPosition::VECIN, 0, vecOnceDataNum_};
+//         outputLt_ = {TPosition::VECOUT, inputUbLen, vecOnceDataNum_};
+//     }
+
+//     __aicore__ inline void DoTransOfStrideHeadDim(GlobalTensor<fromType>& from, GlobalTensor<toType>& to,
+//                                                   int64_t fromOffset, int64_t toOffset, int64_t total = 0)
+//     {
+//         int64_t remain = total;
+//         int64_t thisLen = vecOnceDataNum_;
+//         PipeBarrier<PIPE_ALL>();
+//         while (remain > 0) {
+//             if (thisLen > remain) {
+//                 thisLen = remain;
+//             }
+
+//             int64_t curFromOffset = total - remain;
+//             int64_t curToOffset = curFromOffset * headNum_;
+
+//             uint16_t blockCount = thisLen / headDimPadding;
+//             uint16_t blockLen = headDim_ * sizeof(toType) / DATA_ALIGN_BYTES;
+//             uint16_t inputStride = (headDimPadding - headDim_) * sizeof(fromType) / DATA_ALIGN_BYTES;
+//             uint16_t outputStride = (headNum_ * headDim_ - headDim_) * sizeof(toType) / DATA_ALIGN_BYTES;
+//             DataCopyParams inputCopyParams{blockCount, blockLen, inputStride, 0};
+            
+//             DataCopy(inputLt_, from[fromOffset + curFromOffset], inputCopyParams);
+//             // 1.做UB Copy需要等待次轮的MTE2完成
+//             DoVWhenMte2Finish(pipe_);
+
+//             // 2.做UB Copy需要等待上一轮的MTE3完成
+//             DoVWhenMte3Finish(pipe_);
+
+//             if constexpr (std::is_same<toType, fromType>::value) {
+//                 DataCopy(outputLt_, inputLt_, thisLen);
+//             } else {
+//                 Cast(outputLt_, inputLt_, RoundMode::CAST_RINT, thisLen);
+//             }
+
+//             // 3.下一轮的MTE2需要等待当前UB Copy完成
+//             DoMte2WhenVFinish(pipe_);
+
+//             DataCopyParams outputCopyParams{blockCount, blockLen, 0, outputStride};
+
+//             // 4.下一轮的MTE3需要等待当前UB Copy完成
+//             DoMte3WhenVFinish(pipe_);
+
+//             DataCopy(to[toOffset + curToOffset], outputLt_, outputCopyParams);
+
+//             remain = remain - thisLen;
+//         }
+//         // 5.Trans需要等待MTE3完成
+//         PipeBarrier<PIPE_ALL>();
+//     }
+
+//     uint32_t headNum_ = 0;
+//     uint32_t headDim_ = 0;
+//     uint32_t vecOnceDataNum_ = 0;
+//     LocalTensor<fromType> inputLt_;
+//     LocalTensor<toType> outputLt_;
+//     TPipe* pipe_ = nullptr;
+// };
 }  // namespace HstuDenseBackward
 #endif
