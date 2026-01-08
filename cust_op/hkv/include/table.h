@@ -24,6 +24,7 @@
 #include <acl/acl.h>
 #include "debug.h"
 #include "utils.h"
+#include "types.h"
 
 namespace npu {
 namespace hkv {
