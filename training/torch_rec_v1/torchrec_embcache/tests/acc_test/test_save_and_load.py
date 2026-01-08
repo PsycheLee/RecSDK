@@ -168,12 +168,12 @@ def weight_init(param: torch.nn.Parameter):
 
 
 def _read_admit_and_evict_data(path: str, config, incremental: bool = False):
-    base_file_path = os.path.join(path, "table{}" + (f"base_{SAVE_BASE_TIMES}" if incremental else ""))
+    base_file_path = os.path.join(path, (f"base_{SAVE_BASE_TIMES}/" if incremental else "") + "table{}")
     delta_file_paths = [
-        os.path.join(path, "table{}" + f"base_{SAVE_BASE_TIMES}_delta_{i+1}") for i in range(SAVE_DELTA_TIMES)
+        os.path.join(path, f"base_{SAVE_BASE_TIMES}_delta_{i+1}/" + "table{}") for i in range(SAVE_DELTA_TIMES)
     ] if incremental else []
     admit_key_saved_files = [os.path.join(base_file_path, "key", "slice.data")] + \
-        [os.path.join(delta_file_path, "admit_key", "slice.data") for delta_file_path in delta_file_paths]
+        [os.path.join(delta_file_path, "key", "slice.data") for delta_file_path in delta_file_paths]
     admit_count_saved_files = [os.path.join(base_file_path, "admit_count", "slice.data")] + \
         [os.path.join(delta_file_path, "admit_count", "slice.data") for delta_file_path in delta_file_paths]
     evict_key_saved_files = [os.path.join(base_file_path, "evict_timestamp", "slice_evict_key.data")] + \
@@ -354,6 +354,10 @@ class TestModel:
                                incremental=True)
             else:
                 saver.load(ddp_model, "save_dir/sparse")
+            # for admit and evict test, save again after load
+            if embedding_config[0].admit_and_evict_config.is_feature_admit_enabled() or \
+                embedding_config[0].admit_and_evict_config.is_feature_evict_enabled():
+                 saver.save(ddp_model, "save_dir/sparse_after_load")
             ddp_model.eval()
             for _ in range(LOOP_TIMES):
                 _, _ = pipe.progress(iter_)
@@ -365,10 +369,6 @@ class TestModel:
                 if not os.path.exists(RESULT_TMP_DIR):
                     raise RuntimeError("golden results dir not exist")
                 torch.save(results, os.path.join(RESULT_TMP_DIR, "results_infer.pt"))
-            # for admit and evict test, save again after load
-            if embedding_config[0].admit_and_evict_config.is_feature_admit_enabled() or \
-                embedding_config[0].admit_and_evict_config.is_feature_evict_enabled():
-                 saver.save(ddp_model, "save_dir/sparse_after_load")
         # Must return ddp_model, it is necessary to maintain the reference count about static ThreadPool in C++ code,
         # to facilitate the use of subsequent tasks.
         return results, ddp_model
@@ -383,6 +383,7 @@ params = {
     "lookup_len": [128],  # batchsize
     "device": ["npu"],
     "incremental": [False, True],
+    "save_load_mode": [None],
     "enable_admit": [False, True],
     "enable_evict": [False, True],
 }
@@ -446,6 +447,7 @@ if __name__ == "__main__":
         lookup_len=128,
         device="npu",
         incremental=False,
+        save_load_mode=None,
         enable_admit=False,
         enable_evict=False,
     ))
