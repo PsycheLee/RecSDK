@@ -37,7 +37,7 @@ bool CheckNodeType(GNode& node, const char* node_type)
     return false;
 }
 
-enum EinsumDimensionType {
+enum class EinsumDimensionType {
     REDUCE = 0,
     FREE = 1,
     SUM_K = 2,
@@ -50,7 +50,7 @@ struct LabelInfo {
     std::vector<int32_t> indices;
 };
 
-enum EinSumPassStatus {
+enum class EinSumPassStatus {
     SUCCESS = 0,
     NOT_SUPPORT = 1,
     ERROR = 2
@@ -113,7 +113,8 @@ EinSumPassStatus transLabels(const std::string& child_equation, const size_t& nu
                               << std::endl;
                     return EinSumPassStatus::ERROR;
                 }
-                if (!(i + 2 < child_equation.length() && child_equation[++i] == '.' && child_equation[++i] == '.')) {
+                if (!(i + 2 < child_equation.length() && child_equation[i + 1] == '.' &&
+                      child_equation[i + 2] == '.')) {
                     std::cout << "einsum found \'.\' for operand " + to_string(curr_op) +
                                      "that is not part of any ellipsis."
                               << std::endl;
@@ -121,6 +122,7 @@ EinSumPassStatus transLabels(const std::string& child_equation, const size_t& nu
                 }
                 op_labels[curr_op].push_back(ELLIPSIS);
                 ell_in_input = true;
+                i += 2;
                 break;
             case ',':
                 ++curr_op;
@@ -138,7 +140,7 @@ EinSumPassStatus transLabels(const std::string& child_equation, const size_t& nu
                               << std::endl;
                     return EinSumPassStatus::ERROR;
                 }
-                                  
+
                 uint8_t subscript = label_to_subscript(label);
                 label_used[subscript] = 1;
                 op_labels[curr_op].push_back(subscript);
@@ -649,7 +651,8 @@ graphStatus BmmInput(GraphPtr& graph, GNode& node_bmm, bool& swap_input, std::ve
         std::cout << "get einsum node out desc failed." << std::endl;
         return GRAPH_FAILED;
     }
-    TensorDesc bmm_x1_desc, bmm_x2_desc;
+    TensorDesc bmm_x1_desc;
+    TensorDesc bmm_x2_desc;
     if (bmm_input_nodes[x1_idx].GetOutputDesc(input_indexs[x1_idx], bmm_x1_desc) != GRAPH_SUCCESS) {
         std::cout << "get bmm_input node x1 desc failed." << std::endl;
         return GRAPH_FAILED;
@@ -787,9 +790,10 @@ bool GetTransposeDst(std::vector<uint8_t>& ori_labels, std::vector<uint8_t>& out
         auto batch_label_index = find(ori_labels.begin(), ori_labels.end(), batch_label);
         if (batch_label_index != ori_labels.end()) {
             permutation_index[dim] = distance(ori_labels.begin(), batch_label_index);
-            if (dim++ != permutation_index[dim]) {
+            if (dim != permutation_index[dim]) {
                 transpose = true;
             }
+            dim++;
             op_labels_after_trans.push_back(batch_label);
         }
     }
@@ -925,8 +929,12 @@ EinSumPassStatus EinSumSplitProcess(GraphPtr& graph, CustomPassContext& custom_c
     // 收集每个input的label类型
     std::vector<std::map<EinsumDimensionType, LabelInfo>> input_label_infos;
     input_label_infos.resize(op_labels.size());
-    std::vector<int64_t> reshape_i0_size, reshape_i1_size, reshape_o_size;
-    std::vector<int64_t> transpose_i0_index, transpose_i1_index, transpose_i2_index;
+    std::vector<int64_t> reshape_i0_size;
+    std::vector<int64_t> reshape_i1_size;
+    std::vector<int64_t> reshape_o_size;
+    std::vector<int64_t> transpose_i0_index;
+    std::vector<int64_t> transpose_i1_index;
+    std::vector<int64_t> transpose_i2_index;
     std::vector<uint8_t> batch_output_labels;
     // 输入的batch轴顺序和输出保持一致，transpose
     bool find_free = false;
