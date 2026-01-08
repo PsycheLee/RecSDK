@@ -38,7 +38,7 @@ index 4b636fd..af5d74c 100644
              raise RuntimeError(f"No parquet files exist in {self._input_path}.")
  
 diff --git a/tzrec/main.py b/tzrec/main.py
-index 355fac0..f451428 100644
+index 355fac0..49cadee 100644
 --- a/tzrec/main.py
 +++ b/tzrec/main.py
 @@ -12,14 +12,18 @@
@@ -261,7 +261,7 @@ index 355fac0..f451428 100644
  
  
  def _log_train(
-@@ -852,17 +977,50 @@ def evaluate(
+@@ -852,17 +977,52 @@ def evaluate(
      model = DistributedModelParallel(
          module=model, sharders=sharders, device=device, plan=plan
      )
@@ -274,6 +274,8 @@ index 355fac0..f451428 100644
 -    if checkpoint_path:
 -        checkpoint_util.restore_model(checkpoint_path, model)
 +    INDUCTOR_FLAG = os.getenv("MODEL_COMPILE_FLAG", "False").upper() == "TRUE"
++    if CPU_ENABLE:
++        init_parameters(model, device)
 +    model.to(device)
 +    if not INDUCTOR_FLAG:
 +        import torch
@@ -321,7 +323,7 @@ index 355fac0..f451428 100644
      summary_writer = None
      if is_rank_zero:
          summary_writer = SummaryWriter(os.path.join(pipeline_config.model_dir, "eval"))
-@@ -1339,3 +1497,17 @@ def predict(
+@@ -1339,3 +1499,17 @@ def predict(
          prof.stop()
      if is_local_rank_zero:
          logger.info("Predict Finished.")
