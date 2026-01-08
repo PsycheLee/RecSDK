@@ -41,7 +41,9 @@
 #include "aclrtlaunch_find_and_update_kernel.h"
 #include "aclrtlaunch_host_nano_kernel.h"
 #include "aclrtlaunch_clear_kernel.h"
+#ifndef USE_DUMP_KERNEL_ASC
 #include "aclrtlaunch_dump_kernel.h"
+#endif
 #include "aclrtlaunch_rehash_kernel.h"
 #include "aclrtlaunch_assign_scores_kernel_with_filter.h"
 #include "aclrtlaunch_assign_scores_kernel.h"
@@ -1856,10 +1858,17 @@ class HashTable : public HashTableBase<K, V, S> {
       return;
     }
     n = std::min(table_->capacity - offset, n);
-
+#ifdef USE_DUMP_KERNEL_ASC
+    extern void dump_kernel_do(uint32_t , void*, void*, void*, void*, void*, void*,
+      const size_t ,const size_t ,void*, uint32_t);
+    dump_kernel_do(block_dim_, stream, d_table_,
+                   table_->buckets, keys, values, scores,
+                   offset, n, d_counter, value_size_);
+#else
     ACLRT_LAUNCH_KERNEL(dump_kernel)(block_dim_, stream, d_table_,
                                      table_->buckets, keys, values, scores,
                                      offset, n, d_counter, value_size_);
+#endif
     NpuCheckError();
   }
 
