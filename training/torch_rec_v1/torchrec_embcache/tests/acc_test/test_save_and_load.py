@@ -88,7 +88,7 @@ def execute(rank: int, config: ExecuteConfig):
     enable_evict = config.enable_evict
     setup_logging(rank)
     logging.info("this test %s", os.path.basename(__file__))
-    dataset = RandomRecDataset(BATCH_NUM, lookup_len, num_embeddings, table_num)
+    dataset = RandomRecDataset(BATCH_NUM, lookup_len, num_embeddings, table_num, is_evict_enabled=enable_evict)
     dataset_loader_golden = DataLoader(
         dataset,
         batch_size=None,
