@@ -256,3 +256,450 @@ TEST_F(SaveTest, empty_table) {
   EXPECT_EQ(saved_count, 0);
   EXPECT_EQ(file.size(), 0);
 }
+
+// 测试3：单个 key 测试 - n=1
+TEST_F(SaveTest, single_key) {
+  constexpr size_t dim = 8;
+  constexpr size_t key_num = 1;
+
+  HashTableOptions options{
+      .init_capacity = init_capacity,
+      .max_capacity = init_capacity,
+      .max_hbm_for_vectors = hbm_for_values,
+      .dim = dim,
+      .io_by_cpu = false,
+  };
+  HashTable<K, V, S, EvictStrategy::kLfu> table;
+  table.init(options);
+
+  K host_key = 12345;
+  S host_score = 100;
+  vector<V> host_values(dim, 1.5f);
+
+  K* device_keys = alloc_device_mem<K>(key_num);
+  V* device_values = alloc_device_mem<V>(dim);
+  S* device_scores = alloc_device_mem<S>(key_num);
+
+  copy_to_device(device_keys, &host_key, key_num);
+  copy_to_device(device_values, host_values.data(), dim);
+  copy_to_device(device_scores, &host_score, key_num);
+
+  table.insert_or_assign(key_num, device_keys, device_values, device_scores,
+                         stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(), key_num);
+
+  // 保存到文件
+  MemoryKVFile<K, V, S> file;
+  size_t saved_count = table.save(&file, 1L * 1024 * 1024, stream_);
+
+  EXPECT_EQ(saved_count, key_num);
+  EXPECT_EQ(file.size(), key_num);
+
+  // 验证保存的数据
+  const auto& saved_keys = file.get_keys();
+  const auto& saved_values = file.get_values();
+
+  EXPECT_EQ(saved_keys[0], host_key);
+  for (size_t j = 0; j < dim; j++) {
+    EXPECT_FLOAT_EQ(saved_values[j], host_values[j]);
+  }
+
+  free_device_mem(device_keys);
+  free_device_mem(device_values);
+  free_device_mem(device_scores);
+}
+
+// 测试4：不同维度测试
+TEST_F(SaveTest, different_dimensions) {
+  constexpr size_t key_num = 512;
+
+  // 测试多种维度
+  vector<size_t> dims = {4, 8, 16, 32, 64, 128};
+
+  for (size_t dim : dims) {
+    HashTableOptions options{
+        .init_capacity = init_capacity,
+        .max_capacity = init_capacity,
+        .max_hbm_for_vectors = hbm_for_values,
+        .dim = dim,
+        .io_by_cpu = false,
+    };
+    HashTable<K, V, S, EvictStrategy::kLfu> table;
+    table.init(options);
+
+    vector<K> host_keys(key_num, 0);
+    vector<V> host_values(key_num * dim, 0);
+    vector<S> host_scores(key_num, 0);
+    create_random_keys<K, S, V>(dim, host_keys.data(), host_scores.data(),
+                                host_values.data(), key_num);
+
+    K* device_keys = alloc_device_mem<K>(key_num);
+    V* device_values = alloc_device_mem<V>(key_num * dim);
+    S* device_scores = alloc_device_mem<S>(key_num);
+
+    copy_to_device(device_keys, host_keys.data(), key_num);
+    copy_to_device(device_values, host_values.data(), key_num * dim);
+    copy_to_device(device_scores, host_scores.data(), key_num);
+
+    table.insert_or_assign(key_num, device_keys, device_values, device_scores,
+                           stream_);
+    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+    EXPECT_EQ(table.size(), key_num);
+
+    // 保存到文件
+    MemoryKVFile<K, V, S> file;
+    size_t saved_count = table.save(&file, 1L * 1024 * 1024, stream_);
+
+    EXPECT_EQ(saved_count, key_num) << "Failed for dim=" << dim;
+    EXPECT_EQ(file.get_dim(), dim) << "Failed for dim=" << dim;
+
+    free_device_mem(device_keys);
+    free_device_mem(device_values);
+    free_device_mem(device_scores);
+  }
+}
+
+// 测试5：大规模数据测试
+TEST_F(SaveTest, large_scale) {
+  constexpr size_t dim = 32;
+  constexpr size_t key_num = 64UL * 1024;
+
+  HashTableOptions options{
+      .init_capacity = init_capacity,
+      .max_capacity = init_capacity,
+      .max_hbm_for_vectors = hbm_for_values,
+      .dim = dim,
+      .io_by_cpu = false,
+  };
+  HashTable<K, V, S, EvictStrategy::kLfu> table;
+  table.init(options);
+
+  vector<K> host_keys(key_num, 0);
+  vector<V> host_values(key_num * dim, 0);
+  vector<S> host_scores(key_num, 0);
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(),
+                                       host_values.data(), key_num);
+
+  K* device_keys = alloc_device_mem<K>(key_num);
+  V* device_values = alloc_device_mem<V>(key_num * dim);
+  S* device_scores = alloc_device_mem<S>(key_num);
+
+  copy_to_device(device_keys, host_keys.data(), key_num);
+  copy_to_device(device_values, host_values.data(), key_num * dim);
+  copy_to_device(device_scores, host_scores.data(), key_num);
+
+  table.insert_or_assign(key_num, device_keys, device_values, device_scores,
+                         stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(), key_num);
+
+  // 保存到文件
+  MemoryKVFile<K, V, S> file;
+  size_t saved_count = table.save(&file, 1L * 1024 * 1024, stream_);
+
+  EXPECT_EQ(saved_count, key_num);
+  EXPECT_EQ(file.size(), key_num);
+
+  free_device_mem(device_keys);
+  free_device_mem(device_values);
+  free_device_mem(device_scores);
+}
+
+// 测试6：随机 keys 测试
+TEST_F(SaveTest, random_keys) {
+  constexpr size_t dim = 16;
+  constexpr size_t key_num = 2048;
+
+  HashTableOptions options{
+      .init_capacity = init_capacity,
+      .max_capacity = init_capacity,
+      .max_hbm_for_vectors = hbm_for_values,
+      .dim = dim,
+      .io_by_cpu = false,
+  };
+  HashTable<K, V, S, EvictStrategy::kLfu> table;
+  table.init(options);
+
+  vector<K> host_keys(key_num, 0);
+  vector<V> host_values(key_num * dim, 0);
+  vector<S> host_scores(key_num, 0);
+  create_random_keys<K, S, V>(dim, host_keys.data(), host_scores.data(),
+                              host_values.data(), key_num);
+
+  K* device_keys = alloc_device_mem<K>(key_num);
+  V* device_values = alloc_device_mem<V>(key_num * dim);
+  S* device_scores = alloc_device_mem<S>(key_num);
+
+  copy_to_device(device_keys, host_keys.data(), key_num);
+  copy_to_device(device_values, host_values.data(), key_num * dim);
+  copy_to_device(device_scores, host_scores.data(), key_num);
+
+  table.insert_or_assign(key_num, device_keys, device_values, device_scores,
+                         stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(), key_num);
+
+  // 保存到文件
+  MemoryKVFile<K, V, S> file;
+  size_t saved_count = table.save(&file, 1L * 1024 * 1024, stream_);
+
+  EXPECT_EQ(saved_count, key_num);
+  EXPECT_EQ(file.size(), key_num);
+
+  // 验证所有保存的 keys 都能在原数据中找到
+  unordered_set<K> original_keys(host_keys.begin(), host_keys.end());
+  for (const auto& key : file.get_keys()) {
+    EXPECT_TRUE(original_keys.count(key) > 0)
+        << "Saved key " << key << " not found in original data";
+  }
+
+  free_device_mem(device_keys);
+  free_device_mem(device_values);
+  free_device_mem(device_scores);
+}
+
+// 测试7：不同工作空间大小测试
+TEST_F(SaveTest, different_workspace_sizes) {
+  constexpr size_t dim = 8;
+  constexpr size_t key_num = 1024;
+
+  HashTableOptions options{
+      .init_capacity = init_capacity,
+      .max_capacity = init_capacity,
+      .max_hbm_for_vectors = hbm_for_values,
+      .dim = dim,
+      .io_by_cpu = false,
+  };
+  HashTable<K, V, S, EvictStrategy::kLfu> table;
+  table.init(options);
+
+  vector<K> host_keys(key_num, 0);
+  vector<V> host_values(key_num * dim, 0);
+  vector<S> host_scores(key_num, 0);
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(),
+                                       host_values.data(), key_num);
+
+  K* device_keys = alloc_device_mem<K>(key_num);
+  V* device_values = alloc_device_mem<V>(key_num * dim);
+  S* device_scores = alloc_device_mem<S>(key_num);
+
+  copy_to_device(device_keys, host_keys.data(), key_num);
+  copy_to_device(device_values, host_values.data(), key_num * dim);
+  copy_to_device(device_scores, host_scores.data(), key_num);
+
+  table.insert_or_assign(key_num, device_keys, device_values, device_scores,
+                         stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(), key_num);
+
+  // 测试不同的工作空间大小
+  vector<size_t> workspace_sizes = {
+      1L * 1024,           // 1KB - 小工作空间，需要多次迭代
+      64L * 1024,          // 64KB
+      256L * 1024,         // 256KB
+      1L * 1024 * 1024,    // 1MB
+      4L * 1024 * 1024,    // 4MB - 大工作空间
+  };
+
+  for (size_t ws_size : workspace_sizes) {
+    // 计算元组大小
+    size_t tuple_size = sizeof(K) + sizeof(S) + sizeof(V) * dim;
+    if (ws_size < tuple_size) {
+      continue;  // 跳过太小的工作空间
+    }
+
+    MemoryKVFile<K, V, S> file;
+    size_t saved_count = table.save(&file, ws_size, stream_);
+
+    EXPECT_EQ(saved_count, key_num)
+        << "Failed for workspace_size=" << ws_size;
+    EXPECT_EQ(file.size(), key_num)
+        << "Failed for workspace_size=" << ws_size;
+  }
+
+  free_device_mem(device_keys);
+  free_device_mem(device_values);
+  free_device_mem(device_scores);
+}
+
+// 测试8：不同驱逐策略测试
+TEST_F(SaveTest, different_evict_strategies) {
+  constexpr size_t dim = 8;
+  constexpr size_t key_num = 512;
+
+  // LRU 策略
+  {
+    HashTableOptions options{
+        .init_capacity = init_capacity,
+        .max_capacity = init_capacity,
+        .max_hbm_for_vectors = hbm_for_values,
+        .dim = dim,
+        .io_by_cpu = false,
+    };
+    HashTable<K, V, S, EvictStrategy::kLru> table;
+    table.init(options);
+
+    vector<K> host_keys(key_num, 0);
+    vector<V> host_values(key_num * dim, 0);
+    create_continuous_keys<K, S, V, dim>(host_keys.data(), nullptr,
+                                         host_values.data(), key_num);
+
+    K* device_keys = alloc_device_mem<K>(key_num);
+    V* device_values = alloc_device_mem<V>(key_num * dim);
+
+    copy_to_device(device_keys, host_keys.data(), key_num);
+    copy_to_device(device_values, host_values.data(), key_num * dim);
+
+    table.insert_or_assign(key_num, device_keys, device_values, nullptr,
+                           stream_);
+    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+    EXPECT_EQ(table.size(), key_num);
+
+    MemoryKVFile<K, V, S> file;
+    size_t saved_count = table.save(&file, 1L * 1024 * 1024, stream_);
+    EXPECT_EQ(saved_count, key_num) << "Failed for kLru strategy";
+
+    free_device_mem(device_keys);
+    free_device_mem(device_values);
+  }
+
+  // LFU 策略
+  {
+    HashTableOptions options{
+        .init_capacity = init_capacity,
+        .max_capacity = init_capacity,
+        .max_hbm_for_vectors = hbm_for_values,
+        .dim = dim,
+        .io_by_cpu = false,
+    };
+    HashTable<K, V, S, EvictStrategy::kLfu> table;
+    table.init(options);
+
+    vector<K> host_keys(key_num, 0);
+    vector<V> host_values(key_num * dim, 0);
+    vector<S> host_scores(key_num, 0);
+    create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(),
+                                         host_values.data(), key_num);
+
+    K* device_keys = alloc_device_mem<K>(key_num);
+    V* device_values = alloc_device_mem<V>(key_num * dim);
+    S* device_scores = alloc_device_mem<S>(key_num);
+
+    copy_to_device(device_keys, host_keys.data(), key_num);
+    copy_to_device(device_values, host_values.data(), key_num * dim);
+    copy_to_device(device_scores, host_scores.data(), key_num);
+
+    table.insert_or_assign(key_num, device_keys, device_values, device_scores,
+                           stream_);
+    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+    EXPECT_EQ(table.size(), key_num);
+
+    MemoryKVFile<K, V, S> file;
+    size_t saved_count = table.save(&file, 1L * 1024 * 1024, stream_);
+    EXPECT_EQ(saved_count, key_num) << "Failed for kLfu strategy";
+
+    free_device_mem(device_keys);
+    free_device_mem(device_values);
+    free_device_mem(device_scores);
+  }
+
+  // EpochLfu 策略
+  {
+    HashTableOptions options{
+        .init_capacity = init_capacity,
+        .max_capacity = init_capacity,
+        .max_hbm_for_vectors = hbm_for_values,
+        .dim = dim,
+        .io_by_cpu = false,
+    };
+    HashTable<K, V, S, EvictStrategy::kEpochLfu> table;
+    table.init(options);
+    table.set_global_epoch(1);
+
+    vector<K> host_keys(key_num, 0);
+    vector<V> host_values(key_num * dim, 0);
+    vector<S> host_scores(key_num, 0);
+    create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(),
+                                         host_values.data(), key_num);
+
+    K* device_keys = alloc_device_mem<K>(key_num);
+    V* device_values = alloc_device_mem<V>(key_num * dim);
+    S* device_scores = alloc_device_mem<S>(key_num);
+
+    copy_to_device(device_keys, host_keys.data(), key_num);
+    copy_to_device(device_values, host_values.data(), key_num * dim);
+    copy_to_device(device_scores, host_scores.data(), key_num);
+
+    table.insert_or_assign(key_num, device_keys, device_values, device_scores,
+                           stream_);
+    ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+    EXPECT_EQ(table.size(), key_num);
+
+    MemoryKVFile<K, V, S> file;
+    size_t saved_count = table.save(&file, 1L * 1024 * 1024, stream_);
+    EXPECT_EQ(saved_count, key_num) << "Failed for kEpochLfu strategy";
+
+    free_device_mem(device_keys);
+    free_device_mem(device_values);
+    free_device_mem(device_scores);
+  }
+}
+
+// 测试9：多次保存测试 - 验证多次调用 save 得到相同结果
+TEST_F(SaveTest, multiple_saves) {
+  constexpr size_t dim = 8;
+  constexpr size_t key_num = 1024;
+
+  HashTableOptions options{
+      .init_capacity = init_capacity,
+      .max_capacity = init_capacity,
+      .max_hbm_for_vectors = hbm_for_values,
+      .dim = dim,
+      .io_by_cpu = false,
+  };
+  HashTable<K, V, S, EvictStrategy::kLfu> table;
+  table.init(options);
+
+  vector<K> host_keys(key_num, 0);
+  vector<V> host_values(key_num * dim, 0);
+  vector<S> host_scores(key_num, 0);
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(),
+                                       host_values.data(), key_num);
+
+  K* device_keys = alloc_device_mem<K>(key_num);
+  V* device_values = alloc_device_mem<V>(key_num * dim);
+  S* device_scores = alloc_device_mem<S>(key_num);
+
+  copy_to_device(device_keys, host_keys.data(), key_num);
+  copy_to_device(device_values, host_values.data(), key_num * dim);
+  copy_to_device(device_scores, host_scores.data(), key_num);
+
+  table.insert_or_assign(key_num, device_keys, device_values, device_scores,
+                         stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(), key_num);
+
+  // 第一次保存
+  MemoryKVFile<K, V, S> file1;
+  size_t saved_count1 = table.save(&file1, 1L * 1024 * 1024, stream_);
+
+  // 第二次保存
+  MemoryKVFile<K, V, S> file2;
+  size_t saved_count2 = table.save(&file2, 1L * 1024 * 1024, stream_);
+
+  // 验证两次保存的数量相同
+  EXPECT_EQ(saved_count1, saved_count2);
+  EXPECT_EQ(file1.size(), file2.size());
+
+  // 验证保存的 keys 集合相同
+  unordered_set<K> keys1(file1.get_keys().begin(), file1.get_keys().end());
+  unordered_set<K> keys2(file2.get_keys().begin(), file2.get_keys().end());
+  EXPECT_EQ(keys1, keys2);
+
+  free_device_mem(device_keys);
+  free_device_mem(device_values);
+  free_device_mem(device_scores);
+}
+
+
