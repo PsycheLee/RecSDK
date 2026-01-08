@@ -38,12 +38,13 @@ def block_bucketize_sparse_features_cpu(
     block_sizes: torch.Tensor,
     my_size: int,
     weights: Optional[torch.Tensor] = None,
+    dtype: torch.dtype = torch.int64,
 ) -> Tuple[torch.Tensor, torch.Tensor, Optional[torch.Tensor], Optional[torch.Tensor], Optional[torch.Tensor]]:
 
-    lengths = lengths.cpu().to(dtype=torch.int64, non_blocking=True).contiguous()
-    indices = indices.cpu().to(dtype=torch.int64, non_blocking=True).contiguous()
-    dist_type_per_feature = dist_type_per_feature.cpu().to(dtype=torch.int64, non_blocking=True).contiguous()
-    block_sizes = block_sizes.cpu().to(dtype=torch.int64, non_blocking=True).contiguous()
+    lengths = lengths.cpu().to(dtype=dtype, non_blocking=True).contiguous()
+    indices = indices.cpu().to(dtype=dtype, non_blocking=True).contiguous()
+    dist_type_per_feature = dist_type_per_feature.cpu().to(dtype=dtype, non_blocking=True).contiguous()
+    block_sizes = block_sizes.cpu().to(dtype=dtype, non_blocking=True).contiguous()
     weights_contig = (
         weights.cpu().to(dtype=torch.float32, non_blocking=True).contiguous() if weights is not None else None
     )
@@ -53,8 +54,8 @@ def block_bucketize_sparse_features_cpu(
     T = block_sizes.size(0)
     B = lengths_size // T
 
-    offsets = torch.cumsum(lengths, dim=0, dtype=torch.int64).contiguous()
-    int_options = dict(dtype=torch.int64, device=torch.device("cpu"))
+    offsets = torch.cumsum(lengths, dim=0, dtype=dtype).contiguous()
+    int_options = dict(dtype=dtype, device=torch.device("cpu"))
     new_lengths = torch.zeros((lengths_size * my_size,), **int_options)
     new_indices = torch.empty((indices_size,), **int_options)
 
@@ -94,9 +95,9 @@ def block_bucketize_sparse_features_cpu(
             new_lengths[p * lengths_size + b_t] += 1
 
     new_lengths_total_size = lengths_size * my_size
-    current_offsets = torch.zeros_like(new_lengths, dtype=torch.int64)
+    current_offsets = torch.zeros_like(new_lengths, dtype=dtype)
     if new_lengths_total_size > 1:
-        current_offsets[1:] = torch.cumsum(new_lengths[:-1], dim=0, dtype=torch.int64)
+        current_offsets[1:] = torch.cumsum(new_lengths[:-1], dim=0, dtype=dtype)
 
     for b_t in range(lengths_size):
         t = b_t // B
@@ -152,8 +153,8 @@ def compare_tensors(
         return False, f"{name}: one is None while the other is not"
 
     npu_cpu = npu_tensor.cpu()
-    if cpu_tensor.dtype == torch.int64:
-        npu_cpu = npu_cpu.to(dtype=torch.int64)
+    if cpu_tensor.dtype in (torch.int64, torch.int32):
+        npu_cpu = npu_cpu.to(dtype=cpu_tensor.dtype)
     elif cpu_tensor.dtype == torch.float32:
         npu_cpu = npu_cpu.to(dtype=torch.float32)
 
@@ -187,6 +188,7 @@ def print_performance_comparison(test_name: str, npu_time_ms: float, total_indic
     print(f"  Data scale: T={T}, B={B}, my_size={my_size}, total_indices={total_indices}")
 
 
+@pytest.mark.parametrize("dtype", [torch.int32, torch.int64])
 @pytest.mark.parametrize("device", ["npu:0"])
 @pytest.mark.parametrize(
     "data_scale",
@@ -237,38 +239,38 @@ def print_performance_comparison(test_name: str, npu_time_ms: float, total_indic
         },
     ],
 )
-def test_block_bucketsize_consistency_by_scale(device, data_scale):
+def test_block_bucketsize_consistency_by_scale(device, data_scale, dtype):
     """
     Functional consistency test: cover 100/1000/10000 total indices scenarios
-    Verify CPU and NPU calculation results match exactly
+    Verify CPU and NPU calculation results match exactly (support int32/int64)
     """
     torch.manual_seed(789)
     cfg = data_scale
-    print(f"\n=== Functional Test - {cfg['name']} ===")
+    print(f"\n=== Functional Test - {cfg['name']} (dtype={dtype}) ===")
 
-    lengths = torch.randint(*cfg["lengths_range"], (cfg["lengths_count"],), dtype=torch.int64)
+    lengths = torch.randint(*cfg["lengths_range"], (cfg["lengths_count"],), dtype=dtype)
     total_indices = lengths.sum().item()
     print(f"  Generated total indices: {total_indices} (target: {cfg['name'].split('_')[0]})")
 
-    indices = torch.randint(*cfg["indices_range"], (total_indices,), dtype=torch.int64)
-    dist_type_per_feature = torch.tensor([0, 1] * (cfg["T"] // 2) + [0] * (cfg["T"] % 2), dtype=torch.int64)
-    block_sizes = torch.tensor([3360] * cfg["T"], dtype=torch.int64)
+    indices = torch.randint(*cfg["indices_range"], (total_indices,), dtype=dtype)
+    dist_type_per_feature = torch.tensor([0, 1] * (cfg["T"] // 2) + [0] * (cfg["T"] % 2), dtype=dtype)
+    block_sizes = torch.tensor([3360] * cfg["T"], dtype=dtype)
     bucketize_pos = True
     sequence = True
     weights = torch.randn(total_indices, dtype=torch.float32)
 
     # CPU实现
     cpu_result = block_bucketize_sparse_features_cpu(
-        lengths, indices, bucketize_pos, sequence, dist_type_per_feature, block_sizes, cfg["my_size"], weights
+        lengths, indices, bucketize_pos, sequence, dist_type_per_feature, block_sizes, cfg["my_size"], weights, dtype
     )
     new_lengths_cpu, new_indices_cpu, new_weights_cpu, new_pos_cpu, unbucketize_permute_cpu = cpu_result
 
     # NPU实现
     torch.npu.set_device(device)
-    lengths_npu = lengths.to(device, dtype=torch.int64)
-    indices_npu = indices.to(device, dtype=torch.int64)
-    dist_type_npu = dist_type_per_feature.to(device, dtype=torch.int64)
-    block_sizes_npu = block_sizes.to(device, dtype=torch.int64)
+    lengths_npu = lengths.to(device, dtype=dtype)
+    indices_npu = indices.to(device, dtype=dtype)
+    dist_type_npu = dist_type_per_feature.to(device, dtype=dtype)
+    block_sizes_npu = block_sizes.to(device, dtype=dtype)
     weights_npu = weights.to(device, dtype=torch.float32)
 
     npu_result = dynamic_emb_extensions.block_bucketize_sparse_features(
@@ -298,9 +300,10 @@ def test_block_bucketsize_consistency_by_scale(device, data_scale):
             error_messages.append(msg)
 
     # 断言结果一致
-    assert all_match, f"{cfg['name']} functional test failed\n{chr(10).join(error_messages)}"
+    assert all_match, f"{cfg['name']} (dtype={dtype}) functional test failed\n{chr(10).join(error_messages)}"
 
 
+@pytest.mark.parametrize("dtype", [torch.int32, torch.int64])
 @pytest.mark.parametrize("device", [0])
 @pytest.mark.parametrize("T", [2, 8])  # 特征数
 @pytest.mark.parametrize("B", [10, 250])  # Batch数
@@ -311,35 +314,30 @@ def test_block_bucketsize_consistency_by_scale(device, data_scale):
 @pytest.mark.parametrize("sequence", [True, False])
 @pytest.mark.parametrize("has_weights", [True, False])
 def test_block_bucketsize_performance(
-    device, T, B, my_size, lengths_range, indices_range, bucketize_pos, sequence, has_weights
+    device, T, B, my_size, lengths_range, indices_range, bucketize_pos, sequence, has_weights, dtype
 ):
-    """
-    性能测试：多维度参数化不同数据场景，对比CPU/NPU实现的耗时和加速比
-    """
     torch.manual_seed(789)
     torch.npu.set_device(device)
     device_str = f"npu:{device}"
-    # 1. 生成测试数据
     lengths_count = T * B  # lengths总数 = 特征数 × Batch数
-    lengths = torch.randint(*lengths_range, (lengths_count,), dtype=torch.int64)
+    lengths = torch.randint(*lengths_range, (lengths_count,), dtype=dtype)
     total_indices = lengths.sum().item()  # 总索引数
-    indices = torch.randint(*indices_range, (total_indices,), dtype=torch.int64)
-    dist_type_per_feature = torch.tensor([0, 1] * (T // 2) + [0] * (T % 2), dtype=torch.int64)
-    block_sizes = torch.tensor([3360] * T, dtype=torch.int64)
+    indices = torch.randint(*indices_range, (total_indices,), dtype=dtype)
+    dist_type_per_feature = torch.tensor([0, 1] * (T // 2) + [0] * (T % 2), dtype=dtype)
+    block_sizes = torch.tensor([3360] * T, dtype=dtype)
     weights = torch.randn(total_indices, dtype=torch.float32) if has_weights else None
 
-    # 2. 准备NPU数据
-    lengths_npu = lengths.to(device_str, dtype=torch.int64)
-    indices_npu = indices.to(device_str, dtype=torch.int64)
-    dist_type_npu = dist_type_per_feature.to(device_str, dtype=torch.int64)
-    block_sizes_npu = block_sizes.to(device_str, dtype=torch.int64)
+    lengths_npu = lengths.to(device_str, dtype=dtype)
+    indices_npu = indices.to(device_str, dtype=dtype)
+    dist_type_npu = dist_type_per_feature.to(device_str, dtype=dtype)
+    block_sizes_npu = block_sizes.to(device_str, dtype=dtype)
     weights_npu = weights.to(device_str, dtype=torch.float32) if has_weights else None
 
-    # 3. 预热
+    # 预热
     warmup_iter = 10
     for _ in range(warmup_iter):
         _ = block_bucketize_sparse_features_cpu(
-            lengths, indices, bucketize_pos, sequence, dist_type_per_feature, block_sizes, my_size, weights
+            lengths, indices, bucketize_pos, sequence, dist_type_per_feature, block_sizes, my_size, weights, dtype
         )
 
     for _ in range(warmup_iter):
@@ -348,7 +346,7 @@ def test_block_bucketsize_performance(
         )
     torch.npu.synchronize(device)
 
-    # 4. 性能测试迭代次数
+    # 性能测试迭代次数
     if total_indices < 1000:
         test_iter = 2
     elif total_indices < 10000:
@@ -356,17 +354,17 @@ def test_block_bucketsize_performance(
     else:
         test_iter = 1
 
-    # 5. 测试CPU性能
+    # 测试CPU性能
     start_time = time.time()
     for _ in range(test_iter):
         cpu_res = block_bucketize_sparse_features_cpu(
-            lengths, indices, bucketize_pos, sequence, dist_type_per_feature, block_sizes, my_size, weights
+            lengths, indices, bucketize_pos, sequence, dist_type_per_feature, block_sizes, my_size, weights, dtype
         )
     cpu_total_time = time.time() - start_time
     cpu_avg_time_ms = (cpu_total_time / test_iter) * 1000  # 平均耗时(ms)
     cpu_throughput = total_indices / (cpu_total_time / test_iter) / 1e6  # 吞吐量(M indices/sec)
 
-    # 6. 测试NPU性能
+    # 测试NPU性能
     start_time = time.time()
     for _ in range(test_iter):
         npu_res = dynamic_emb_extensions.block_bucketize_sparse_features(
@@ -376,12 +374,12 @@ def test_block_bucketsize_performance(
     npu_avg_time_ms = (npu_total_time / test_iter) * 1000
     npu_throughput = total_indices / (npu_total_time / test_iter) / 1e6
 
-    # 7. 计算加速比
+    # 计算加速比
     speedup = cpu_avg_time_ms / npu_avg_time_ms if npu_avg_time_ms > 0 else float("inf")
 
-    # 8. 打印性能结果
+    # 打印性能结果
     print("\n" + "=" * 80)
-    print(f"性能测试场景：")
+    print(f"性能测试场景（dtype={dtype}）：")
     print(f"  T={T}, B={B}, my_size={my_size}, lengths_range={lengths_range}")
     print(
         f"  indices_range={indices_range}, bucketize_pos={bucketize_pos}, \
