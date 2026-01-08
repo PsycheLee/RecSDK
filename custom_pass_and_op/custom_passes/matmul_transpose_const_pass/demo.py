@@ -12,6 +12,7 @@ logging.basicConfig(
 
 tf.compat.v1.disable_eager_execution()
 
+
 def run_100_matmul(input0, input1):
     npu_matmul_ret = []
     epsilon = tf.constant(1e-10, dtype=input0.dtype)

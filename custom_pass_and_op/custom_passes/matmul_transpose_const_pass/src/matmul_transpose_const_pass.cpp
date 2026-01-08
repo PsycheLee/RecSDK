@@ -11,6 +11,7 @@ namespace {
 constexpr const char* const kTypeMatmulV2 = "MatMulV2";
 constexpr const char* const kTypeConst = "Const";
 constexpr const char* const kTypeConstant = "Constant";
+const size_t FOO_MAX_LEN = 1024 * 1024 * 1024;
 }  // namespace
 
 void FindNodesCanFusion(GraphPtr& graph, std::vector<GNode>& mm_nodes)
@@ -86,7 +87,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     if (mm_node.GetName(mm_name) != GRAPH_SUCCESS) {
         std::cout << "mm node get name failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
     std::string new_mm_name = std::string(mm_name.GetString());
 
     TensorDesc mm_input_desc_0;
@@ -99,11 +100,12 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     std::vector<int64_t> mm_input_0_dims = mm_input_0_shape.GetDims();
 
     TensorDesc mm_input_desc_1;
-    Shape mm_input_1_shape, mm_input_1_ori_shape;
+    Shape mm_input_1_shape;
+    Shape mm_input_1_ori_shape;
     if (mm_node.GetInputDesc(1, mm_input_desc_1) != GRAPH_SUCCESS) {
         std::cout << "mm node get input1 desc failed" << std::endl;
-        return GRAPH_FAILED; 
-    } 
+        return GRAPH_FAILED;
+    }
     mm_input_1_shape = mm_input_desc_1.GetShape();
     mm_input_1_ori_shape = mm_input_desc_1.GetOriginShape();
     std::vector<int64_t> mm_input_1_dims = mm_input_1_shape.GetDims();
@@ -119,7 +121,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     if (mm_node.GetAttr(AscendString("transpose_x2"), transpose_b) != GRAPH_SUCCESS) {
         std::cout << "mm node get adj_x2 attr failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
 
     size_t k_dim = mm_input_1_dims[0];
     size_t n_dim = mm_input_1_dims[1];
@@ -146,10 +148,13 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     if (mm_node.GetInputConstData(1, input_1_data_tensor) != GRAPH_SUCCESS) {
         std::cout << "get input1 data failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
     DataType input_1_data_type = input_1_data_tensor.GetDataType();
     size_t input_1_size = input_1_data_tensor.GetSize();
     uint8_t* input_1_data = input_1_data_tensor.GetData();
+    if (input_1_size < 0 || input_1_size > FOO_MAX_LEN) {
+        return GRAPH_SUCCESS;
+    }
     uint8_t* input_1_data_trans = new uint8_t[input_1_size];
     TensorDesc input_1_tensor_desc = input_1_data_tensor.GetTensorDesc();
 
@@ -172,7 +177,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     if (mm_node.SetAttr(AscendString("transpose_x2"), transpose_b) != GRAPH_SUCCESS) {
         std::cout << "mm node set adj_x2 attr failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
     if (transpose_b) {
         mm_input_1_shape.SetDim(0, n_dim);
         mm_input_1_shape.SetDim(1, k_dim);
@@ -190,13 +195,13 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     if (mm_node.UpdateInputDesc(1, mm_input_desc_1) != GRAPH_SUCCESS) {
         std::cout << "matmul node UpdateInputDesc 1 failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
 
     AscendString mm_input_name1;
     if (mm_input_node1->GetName(mm_input_name1) != GRAPH_SUCCESS) {
         std::cout << "mm input 1 get name failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
     std::string mm_input_name1_str = std::string(mm_input_name1.GetString());
     std::string new_mm_input_name1_str = mm_input_name1_str + "/trans";
     auto new_weight = op::Const(new_mm_input_name1_str.c_str());
@@ -210,7 +215,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     if (new_weight_gnode.UpdateOutputDesc(0, new_weight_gnode_desc) != GRAPH_SUCCESS) {
         std::cout << "update new weight op desc failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
 
     if (graph->RemoveNode(*mm_input_node1) != GRAPH_SUCCESS) {
         std::cout << "remove ori weight failed" << std::endl;
@@ -219,7 +224,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     if (graph->AddDataEdge(new_weight_gnode, 0, mm_node, 1) != GRAPH_SUCCESS) {
         std::cout << "add edge new weight to mm failed" << std::endl;
         return GRAPH_FAILED;
-    } 
+    }
 
     replaced_count++;
 
@@ -228,8 +233,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
 
 graphStatus MatmulTransposeConst(GraphPtr& graph, CustomPassContext& context)
 {
-    std::cout << "----------Matmul Transpose Const Pass begin----------"
-              << std::endl;
+    std::cout << "----------Matmul Transpose Const Pass begin----------" << std::endl;
     std::vector<GNode> mm_nodes;
     FindNodesCanFusion(graph, mm_nodes);
 
@@ -244,7 +248,7 @@ graphStatus MatmulTransposeConst(GraphPtr& graph, CustomPassContext& context)
         if (ReplaceMmNodes(graph, node, context, replaced_count) != GRAPH_SUCCESS) {
             std::cout << "replace mm_nodes failed" << std::endl;
             return GRAPH_FAILED;
-        } 
+        }
     }
 
     std::cout << "Matmul Transpose Const Pass end, affect count: " << replaced_count << std::endl;
