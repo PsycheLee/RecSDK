@@ -357,7 +357,6 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                                            offsets_multi_step, unique_multi_step, unique_offset_multi_step,
                                            unique_inverse_multi_step)
             )
-            self.grad_accum.current_accumulate_step = 0
             if self.optimizer == OptimType.EXACT_ADAGRAD:
                 result = invokers.lookup_adagrad.invoke_grad_aggregation(
                     common_args,
@@ -381,7 +380,7 @@ class HybridSplitTableBatchedEmbeddingBagsCodegen(
                 )
             else:
                 return NotImplemented
-
+            self.grad_accum.current_accumulate_step = 0
             if result.requires_grad:
                 result.register_hook(self.clear_after_accumulate)
             return self._report_io_size_count("fwd_output", result)
