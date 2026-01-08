@@ -89,6 +89,13 @@ def apply_patch(patch_path: Path, target_dir: Path) -> bool:
     logger.info(f"Applying patch: {patch_path}")
     try:
         subprocess.run(
+            ["git", "config", "--global", "core.autocrlf", "true"],
+            cwd=str(target_dir),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        subprocess.run(
             ["git", "apply", str(patch_path)],
             cwd=str(target_dir),
             capture_output=True,
@@ -163,7 +170,7 @@ def install_depend(config: dict, target_dir: Path) -> bool:
                         f"--python_out={target_dir}",
                     ] + [str(f) for f in proto_files]
                     logger.info(f"Running: {' '.join(cmd)}")
-                    subprocess.run(cmd, cwd=str(target_dir), check=True)
+                    subprocess.run(cmd, check=True)
 
                 proto_models = list((proto_base / "models").glob("*.proto"))
                 if proto_models:
@@ -173,7 +180,7 @@ def install_depend(config: dict, target_dir: Path) -> bool:
                         f"--python_out={target_dir}",
                     ] + [str(f) for f in proto_models]
                     logger.info(f"Running: {' '.join(cmd)}")
-                    subprocess.run(cmd, cwd=str(target_dir), check=True)
+                    subprocess.run(cmd, check=True)
             else:
                 cmds = config.get("extra_cmd")
                 for cmd in cmds:

@@ -21,7 +21,7 @@ index 717bd7e..275022f 100644
  
  
 diff --git a/deepctr_torch/models/basemodel.py b/deepctr_torch/models/basemodel.py
-index cd36340..6d1825b 100644
+index cd36340..4ef7df2 100644
 --- a/deepctr_torch/models/basemodel.py
 +++ b/deepctr_torch/models/basemodel.py
 @@ -15,6 +15,7 @@ import torch
@@ -51,6 +51,15 @@ index cd36340..6d1825b 100644
  
  class Linear(nn.Module):
      def __init__(self, feature_columns, feature_index, init_std=0.0001, device='cpu'):
+@@ -135,7 +148,7 @@ class BaseModel(nn.Module):
+         self.history = History()
+ 
+     def fit(self, x=None, y=None, batch_size=None, epochs=1, verbose=1, initial_epoch=0, validation_split=0.,
+-            validation_data=None, shuffle=True, callbacks=None):
++            validation_data=None, shuffle=False, callbacks=None):
+         """
+ 
+         :param x: Numpy array of training data (if the model has a single input), or list of Numpy arrays (if the model has multiple inputs).If input layers in the model are named, you can also pass a
 @@ -227,6 +240,7 @@ class BaseModel(nn.Module):
          callbacks.model.stop_training = False
  
