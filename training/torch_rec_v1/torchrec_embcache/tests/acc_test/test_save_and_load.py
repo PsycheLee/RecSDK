@@ -134,7 +134,7 @@ def execute(rank: int, config: ExecuteConfig):
         test_model = TestModel(rank, world_size, device)
         golden_results, _ = test_model.test_loss(embedding_config, dataset_loader_golden, sharding_type, training=True)
         test_results, _ = test_model.test_loss(embedding_config, data_loader, sharding_type, training=False)
-        compare_tensor(golden_results, test_results)
+        _compare_tensor(golden_results, test_results)
     elif save_load_mode == "save":
         world_size = world_sizes[0]
         test_model = TestModel(rank, world_size, device)
@@ -145,7 +145,7 @@ def execute(rank: int, config: ExecuteConfig):
         test_model.test_loss(embedding_config, data_loader, sharding_type, training=False, save_load_mode="load")
 
 
-def compare_tensor(golden_results, test_results):
+def _compare_tensor(golden_results, test_results):
     i = 0
     for golden, result in zip(golden_results, test_results):
         logging.debug("==============batch %d================", i // 2)
@@ -170,36 +170,48 @@ def weight_init(param: torch.nn.Parameter):
     param.data.copy_(result)
 
 
-def _read_admit_and_evict_data(path: str, config):
-    admit_key_file_saved = os.path.join(path, "table{}", "key", "slice.data")
-    admit_count_file_saved = os.path.join(path, "table{}", "admit_count", "slice.data")
-    evict_key_file_saved = os.path.join(path, "table{}", "evict_timestamp", "slice_evict_key.data")
-    evict_ts_file_saved = os.path.join(path, "table{}", "evict_count", "slice_evict_ts.data")
+def _read_admit_and_evict_data(path: str, config, incremental: bool = False):
+    base_file_path = os.path.join(path, "table{}" + (f"base_{SAVE_BASE_TIMES}" if incremental else ""))
+    delta_file_paths = [
+        os.path.join(path, "table{}" + f"base_{SAVE_BASE_TIMES}_delta_{i+1}") for i in range(SAVE_DELTA_TIMES)
+    ] if incremental else []
+    admit_key_saved_files = [os.path.join(base_file_path, "admit_key", "slice.data")] + \
+        [os.path.join(delta_file_path, "admit_key", "slice.data") for delta_file_path in delta_file_paths]
+    admit_count_saved_files = [os.path.join(base_file_path, "admit_count", "slice.data")] + \
+        [os.path.join(delta_file_path, "admit_count", "slice.data") for delta_file_path in delta_file_paths]
+    evict_key_saved_files = [os.path.join(base_file_path, "evict_timestamp", "slice_evict_key.data")] + \
+        [os.path.join(delta_file_path, "evict_timestamp", "slice_evict_key.data") 
+         for delta_file_path in delta_file_paths]
+    evict_ts_saved_files = [os.path.join(base_file_path, "evict_timestamp", "slice_evict_ts.data")] + \
+        [os.path.join(delta_file_path, "evict_timestamp", "slice_evict_ts.data") for delta_file_path in delta_file_paths]
+        
     table_key_count_saved = [{} for _ in range(config.table_num)]
     table_key_ts_saved = [{} for _ in range(config.table_num)]
     for i in range(config.table_num):
         if config.enable_admit:
-            if not os.path.exists(admit_key_file_saved.format(i)):
-                raise ValueError(f"file:{admit_key_file_saved.format(i)} is not exist when check admit key data.")
-            if not os.path.exists(admit_count_file_saved.format(i)):
-                raise ValueError(f"file:{admit_count_file_saved.format(i)} is not exist when check admit count data.")
-            key_data = np.fromfile(admit_key_file_saved.format(i), dtype=np.int64).reshape(-1)
-            count_data = np.fromfile(admit_count_file_saved.format(i), dtype=np.int64).reshape(-1)
-            for index in range(key_data.shape[0]):
-                ids = key_data[index]
-                count = count_data[index]
-                table_key_count_saved[i][ids] = count
+            for admit_key_saved_file, admit_count_saved_file in zip(admit_key_saved_files, admit_count_saved_files):
+                if not os.path.exists(admit_key_saved_file.format(i)):
+                    raise ValueError(f"file:{admit_key_saved_file.format(i)} is not exist when check admit key data.")
+                if not os.path.exists(admit_count_saved_file.format(i)):
+                    raise ValueError(f"file:{admit_count_saved_file.format(i)} is not exist when check admit count data.")
+                key_data = np.fromfile(admit_key_saved_file.format(i), dtype=np.int64).reshape(-1)
+                count_data = np.fromfile(admit_count_saved_file.format(i), dtype=np.int64).reshape(-1)
+                for index in range(key_data.shape[0]):
+                    ids = key_data[index]
+                    count = count_data[index]
+                    table_key_count_saved[i][ids] = count
         if config.enable_evict:
-            if not os.path.exists(evict_key_file_saved.format(i)):
-                raise ValueError(f"file:{evict_key_file_saved.format(i)} is not exist when check evict key data.")
-            if not os.path.exists(evict_ts_file_saved.format(i)):
-                raise ValueError(f"file:{evict_ts_file_saved.format(i)} is not exist when check evict ts data.")
-            evict_key_data = np.fromfile(evict_key_file_saved.format(i), dtype=np.int64).reshape(-1)
-            evict_ts_data = np.fromfile(evict_ts_file_saved.format(i), dtype=np.int64).reshape(-1)
-            for index in range(evict_key_data.shape[0]):
-                ids = evict_key_data[index]
-                ts = evict_ts_data[index]
-                table_key_ts_saved[i][ids] = max(ts, table_key_ts_saved[i].get(ids, 0))
+            for evict_key_saved_file, evict_ts_saved_file in zip(evict_key_saved_files, evict_ts_saved_files):
+                if not os.path.exists(evict_key_saved_file.format(i)):
+                    raise ValueError(f"file:{evict_key_saved_file.format(i)} is not exist when check evict key data.")
+                if not os.path.exists(evict_ts_saved_file.format(i)):
+                    raise ValueError(f"file:{evict_ts_saved_file.format(i)} is not exist when check evict ts data.")
+                evict_key_data = np.fromfile(evict_key_saved_file.format(i), dtype=np.int64).reshape(-1)
+                evict_ts_data = np.fromfile(evict_ts_saved_file.format(i), dtype=np.int64).reshape(-1)
+                for index in range(evict_key_data.shape[0]):
+                    ids = evict_key_data[index]
+                    ts = evict_ts_data[index]
+                    table_key_ts_saved[i][ids] = max(ts, table_key_ts_saved[i].get(ids, 0))
 
     return table_key_count_saved, table_key_ts_saved
 
@@ -409,15 +421,16 @@ def test_hstu_dens_normal(config: ExecuteConfig):
         setup_main_logging()
         golden_results = torch.load(os.path.join(RESULT_TMP_DIR, "results_train.pt"))
         test_results = torch.load(os.path.join(RESULT_TMP_DIR, "results_infer.pt"))
-        compare_tensor(golden_results, test_results)
+        _compare_tensor(golden_results, test_results)
         # clean temp dir
         shutil.rmtree(RESULT_TMP_DIR, ignore_errors=True)
     if config.enable_evict or config.enable_admit:
         save_path = "save_dir/sparse"
         after_load_path = "save_dir/sparse_after_load"
-        save_table_key_count_saved, save_table_key_ts_saved = _read_admit_and_evict_data(save_path, config)
+        save_table_key_count_saved, save_table_key_ts_saved = _read_admit_and_evict_data(save_path, config, 
+                                                                                         config.incremental)
         after_load_table_key_count_saved, after_load_table_key_ts_saved = \
-            _read_admit_and_evict_data(after_load_path, config)
+            _read_admit_and_evict_data(after_load_path, config, incremental=False)
         if config.enable_evict:
             assert _compare_table_data(save_table_key_count_saved[0], after_load_table_key_count_saved[0]), \
                 "admit count data not match after load"
