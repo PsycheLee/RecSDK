@@ -38,8 +38,12 @@ if CPU_ENABLE:
 elif NPU_ENABLE:
     import torch_npu
     device = torch.device("npu")
+    torch_npu.npu.matmul.allow_hf32 = True
+    torch_npu.npu.conv.allow_hf32 = True
 else:
     device = torch.device("cuda:0")
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.allow_tf32 = True
 
 print(f"Running on {device}")
 
