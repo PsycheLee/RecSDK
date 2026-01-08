@@ -204,13 +204,10 @@ EinSumPassStatus EllipsisReplace(std::vector<TensorDesc>& op_descs, std::vector<
                     ell_subscripts.push_back(new_subscript);
                 }
             }
-            // cout << "ell_index: " << ell_index << endl;
             labels.erase(labels.begin() + ell_index);
             labels.insert(labels.begin() + ell_index, ell_subscripts.begin(), ell_subscripts.end());
-            // printList("after replace labels", labels);
         }
     }
-    // printList("ell_subscripts", ell_subscripts);
     //  输出替换
     auto iter = std::find(out_labels.begin(), out_labels.end(), ELLIPSIS);
     if (iter != out_labels.end()) {
@@ -310,7 +307,6 @@ EinSumPassStatus BatchRevise(std::map<uint8_t, EinsumDimensionType>& dims_type_m
                 dims_type_map[label] = EinsumDimensionType::FREE;
             }
         } else if (dim_type == EinsumDimensionType::ONLY_OUTPUT) {
-            // cout << "label " << subscript_to_label(label) << " only in output." << endl;
             return EinSumPassStatus::ERROR;
         }
     }
@@ -409,8 +405,6 @@ EinSumPassStatus CheckDimType(std::vector<std::vector<uint8_t>>& ori_labels, std
             uint8_t new_free_label = GetOneNewSubscript(label_used);
             new_label.push_back(new_free_label);
             dims_type_map[new_free_label] = EinsumDimensionType::FREE;
-            // std::cout << "add new free label: " << static_cast<int32_t>(new_free_label) << " type:" <<
-            // static_cast<int32_t>(dims_type_map[new_free_label]) << std::endl;
         }
     }
     return EinSumPassStatus::SUCCESS;
@@ -421,11 +415,9 @@ void LabelIndexMap(std::vector<std::vector<uint8_t>>& op_labels, std::vector<std
     // 获取原始的label和index映射关系
     for (size_t i = 0; i < op_labels.size(); ++i) {
         auto op_label = op_labels[i];
-        // printList("labelindexmap op_labels", op_label);
         for (size_t j = 0; j < op_label.size(); ++j) {
             auto label = op_label[j];
             label_index_maps[i][label] = static_cast<int>(j);
-            // cout << "label: " << to_string(label) << ", index:" << j << endl;
         }
     }
 }
@@ -442,7 +434,6 @@ graphStatus CreateReshapeNode(GraphPtr& graph, GNode& node_reshape, std::string&
     // 创建Shape, const节点
     std::string const_node_name = node_name + "/" + "shape";
     Shape const_shape = Shape({reshape_size.size()});
-    // printList(std::string("reshape shape data"), reshape_size);
     TensorDesc const_shape_desc(const_shape, FORMAT_ND, DT_INT32);
     const_shape_desc.SetOriginShape(const_shape);
     Tensor shape_tensor(const_shape_desc, reinterpret_cast<const uint8_t*>(reshape_size.data()),
@@ -558,7 +549,6 @@ std::tuple<bool, bool, bool, bool> GetBmmParams(
     // 根据out_label中上述label的前后顺序，确定transpose out_perm_index
     // 根据trans后的label列表，对比最终的label列表，确定reshape增轴位置
     std::vector<uint8_t> bmm_out_labels;
-    // printList("get bmm params batch_out_labels", batch_out_labels);
 
     for (size_t i = 0; i < batch_out_labels.size(); ++i) {
         auto label = batch_out_labels[i];
@@ -568,8 +558,6 @@ std::tuple<bool, bool, bool, bool> GetBmmParams(
             auto dim_size = x1_desc.GetShape().GetDim(dim_index);
             bmm_out_labels.push_back(label);
             bmm_out_size.push_back(static_cast<int32_t>(dim_size));
-            // cout << "label:" << to_string(label) << ", dim_index_x1: " << dim_index << ", dim_size:" << dim_size <<
-            // endl;
         }
     }
 
@@ -578,7 +566,6 @@ std::tuple<bool, bool, bool, bool> GetBmmParams(
     for (size_t i = 0; i < bmm_input_labels[x1_idx].size(); ++i) {
         auto label = bmm_input_labels[x1_idx][i];
         auto dim_type = dims_type_map.find(label);
-        // std::cout << "label:" << static_cast<int32_t>(label) << " dim_type:" << dim_type->second << std::endl;
         if (dim_type != dims_type_map.end()) {
             if (dim_type->second == EinsumDimensionType::FREE) {
                 auto dim_size = x1_desc.GetShape().GetDim(i);
@@ -597,7 +584,6 @@ std::tuple<bool, bool, bool, bool> GetBmmParams(
     for (size_t i = 0; i < bmm_input_labels[x2_idx].size(); ++i) {
         auto label = bmm_input_labels[x2_idx][i];
         auto dim_type = dims_type_map.find(label);
-        // std::cout << "label:" << static_cast<int32_t>(label) << " dim_type:" << dim_type->second << std::endl;
 
         if (dim_type != dims_type_map.end()) {
             if (dim_type->second == EinsumDimensionType::FREE) {
@@ -610,9 +596,6 @@ std::tuple<bool, bool, bool, bool> GetBmmParams(
             }
         }
     }
-    // cout << "swap_input: " << swap_input << ", x1_idx:" << x1_idx << ", x2_idx:" << x2_idx << endl;
-    // printList(std::string("x1 bmm_input labels"), bmm_input_labels[x1_idx]);
-    // printList(std::string("x2 bmm_input labels"), bmm_input_labels[x2_idx]);
     //  判断transpose和reshape
     //  遍历equation中的输出labels
     //  1.搜索是否在bmm输出labels中，不在的话对应位置增轴，size为1
@@ -635,8 +618,6 @@ std::tuple<bool, bool, bool, bool> GetBmmParams(
             out_reshape_size.push_back(static_cast<int32_t>(1));
         }
     }
-    // printList("out_perm_index ", out_perm_index);
-    // printList("out_labels", out_labels);
     for (size_t i = 0; i < bmm_out_labels.size(); ++i) {
         auto out_label = bmm_out_labels[i];
         auto it = find(out_labels.begin(), out_labels.end(), out_label);
@@ -648,14 +629,7 @@ std::tuple<bool, bool, bool, bool> GetBmmParams(
 
     transpose_x1 = (x1_k_index < x1_m_index);
     transpose_x2 = (x2_k_index > x2_n_index);
-    // printList(std::string("final out labels"), out_labels);
-    // printList(std::string("bmm out labels"), bmm_out_labels);
-    // printList(std::string("bmm out size"), bmm_out_size);
-    // printList(std::string("bmm reshape out"), out_reshape_size);
-    // printList(std::string("bmm transpose perm"), out_perm_index);
 
-    // cout << "x1_k_index:" << x1_k_index << ", x1_m_index:" << x1_m_index << endl;
-    // cout << "x2_k_index:" << x2_k_index << ", x2_n_index:" << x2_n_index << endl;
     return std::make_tuple(out_transpose, out_reshape, transpose_x1, transpose_x2);
 }
 
@@ -751,10 +725,7 @@ std::tuple<bool, bool> GetInputProcessParams(std::vector<uint8_t>& ori_labels,
 {
     bool reshape = false;
     bool transpose = false;
-    // printList("ori labels", ori_labels);
-    // printList("labels_after_reshape", labels_after_reshape);
     reshape = CompareTwoVector(ori_labels, labels_after_reshape);
-    // std::cout << "reshape: " << reshape << std::endl;
     Shape input_shape = op_desc.GetShape();
     if (reshape) {
         // 填充reshape_size
@@ -800,9 +771,6 @@ std::tuple<bool, bool> GetInputProcessParams(std::vector<uint8_t>& ori_labels,
             }
         }
     }
-    // printList("labels_after_trans", labels_after_trans);
-    // printList("input perm_index", perm_index);
-    // printList("input reshape_size", reshape_size);
 
     return std::make_tuple(reshape, transpose);
 }
@@ -813,8 +781,6 @@ bool GetTransposeDst(std::vector<uint8_t>& ori_labels, std::vector<uint8_t>& out
     bool transpose = false;
     int32_t dim = 0;
     // batch轴前移
-    // cout << "DEBUG: input transpose" << endl;
-
     permutation_index.resize(ori_labels.size());
     for (size_t i = 0; i < out_batch_labels.size(); ++i) {
         auto batch_label = out_batch_labels[i];
@@ -978,7 +944,6 @@ EinSumPassStatus EinSumSplitProcess(GraphPtr& graph, CustomPassContext& custom_c
             }
         }
     }
-    // printList("batch_output_labels", batch_output_labels);
 
     std::vector<std::vector<uint8_t>> op_labels_after_reshape;
     op_labels_after_reshape.resize(op_labels.size());
@@ -994,7 +959,6 @@ EinSumPassStatus EinSumSplitProcess(GraphPtr& graph, CustomPassContext& custom_c
         std::cout << "dim type check failed, not support." << std::endl;
         return ret;
     }
-    // std::cout << "label 2 type: " << dims_type_map[2] << std::endl;
     //  遍历输入，执行reshape和transpose
     for (size_t idx = 0; idx < op_labels.size(); ++idx) {
         std::vector<int32_t> input_reshape_size;
