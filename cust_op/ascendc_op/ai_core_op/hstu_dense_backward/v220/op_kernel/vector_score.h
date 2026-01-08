@@ -256,7 +256,7 @@ public:
         bnssLayout_ = bnssLayout;
         maxSeqLen_ = AscendC::Std::get<1>(bnssLayout.GetShape());
         // 20通过ub的大小计算得到
-        vecOnceDataNum_ = blockHeightQ * 16;
+        vecOnceDataNum_ = blockHeightQ * 15;
 
         pipePtr_->InitBuffer(queueVecScoreQK_, 1, vecOnceDataNum_ * sizeof(float));
         pipePtr_->InitBuffer(queueVecScoreGV_, 1, vecOnceDataNum_ * sizeof(float));
