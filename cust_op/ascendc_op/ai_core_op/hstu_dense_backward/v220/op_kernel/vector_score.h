@@ -332,7 +332,7 @@ public:
                 Duplicate<qType>(outputTempTensor, 0, thisLen);
                 queueOutputBias_.EnQue(outputTempTensor);
                 int64_t curAttnBiasDiagonalOffset =
-                    bnssLayout_(MakeCoord(batchId, headId, colOffsetInSeq, rowOffsetInSeq + startRowNum));
+                    bnssLayout_(MakeCoord(batchId, headId, colOffsetInSeq + startRowNum, rowOffsetInSeq));
                 outputTempTensor = queueOutputBias_.DeQue<qType>();
                 CopyOutPadding(biasGradGt_[curAttnBiasDiagonalOffset], outputTempTensor, thisRowNum, totalRowNum,
                                maxSeqLen_);
