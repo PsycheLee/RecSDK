@@ -20,19 +20,19 @@ import torch_npu
 import torch.distributed as dist
 import torch.multiprocessing as mp
 from dataset import RandomRecDataset, Batch
-from model import Model
+from model import ModelEc as Model
 from torch.utils.data import DataLoader
-from torchrec_embcache.distributed.embedding_bag import (
-    EmbCacheEmbeddingBagCollection,
+from torchrec_embcache.distributed.embedding import (
+    EmbCacheEmbeddingCollection,
 )
 from torchrec_embcache.distributed.sharding.embedding_sharder import (
-    EmbCacheEmbeddingBagCollectionSharder,
+    EmbCacheEmbeddingCollectionSharder,
 )
 from torchrec_embcache.distributed.train_pipeline import EmbCacheTrainPipelineSparseDist
 from torchrec_embcache.saver import Saver
 from hybrid_torchrec.utils import safe_makedirs
 import torchrec
-from torchrec_embcache.distributed.configs import (EmbCacheEmbeddingBagConfig,
+from torchrec_embcache.distributed.configs import (EmbCacheEmbeddingConfig,
                                                    AdmitAndEvictConfig)
 import torchrec.distributed
 from torchrec.distributed.types import ShardingEnv
@@ -65,7 +65,6 @@ class ExecuteConfig:
     table_num: int
     embedding_dims: List[int]
     num_embeddings: List[int]
-    pool_type: torchrec.PoolingType
     sharding_type: str
     lookup_len: int
     device: str
@@ -80,7 +79,6 @@ def execute(rank: int, config: ExecuteConfig):
     table_num = config.table_num
     embedding_dims = config.embedding_dims
     num_embeddings = config.num_embeddings
-    pool_type = config.pool_type
     sharding_type = config.sharding_type
     lookup_len = config.lookup_len
     device = config.device
@@ -116,19 +114,18 @@ def execute(rank: int, config: ExecuteConfig):
                                                      not_admitted_default_value=0.999,
                                                      evict_threshold=evict_threshold,
                                                      evict_step_interval=EVICT_STEP_INTERVAL)
-        ebc_config = EmbCacheEmbeddingBagConfig(
+        ec_config = EmbCacheEmbeddingConfig(
             name=f"table{i}",
             embedding_dim=embedding_dims[i],
             num_embeddings=num_embeddings[i],
             feature_names=[f"feat{i}"],
-            pooling=pool_type,
             init_fn=weight_init,
             weight_init_min=0.0,
             weight_init_max=1.0,
             is_incremental=incremental,
             admit_and_evict_config=admit_and_evict_config,
         )
-        embedding_config.append(ebc_config)
+        embedding_config.append(ec_config)
     if save_load_mode is None:
         world_size = world_sizes[0]
         test_model = TestModel(rank, world_size, device)
@@ -175,7 +172,7 @@ def _read_admit_and_evict_data(path: str, config, incremental: bool = False):
     delta_file_paths = [
         os.path.join(path, "table{}" + f"base_{SAVE_BASE_TIMES}_delta_{i+1}") for i in range(SAVE_DELTA_TIMES)
     ] if incremental else []
-    admit_key_saved_files = [os.path.join(base_file_path, "admit_key", "slice.data")] + \
+    admit_key_saved_files = [os.path.join(base_file_path, "key", "slice.data")] + \
         [os.path.join(delta_file_path, "admit_key", "slice.data") for delta_file_path in delta_file_paths]
     admit_count_saved_files = [os.path.join(base_file_path, "admit_count", "slice.data")] + \
         [os.path.join(delta_file_path, "admit_count", "slice.data") for delta_file_path in delta_file_paths]
@@ -245,7 +242,7 @@ class TestModel:
 
     def test_loss(
         self,
-        embedding_config: List[EmbCacheEmbeddingBagConfig],
+        embedding_config: List[EmbCacheEmbeddingConfig],
         dataloader: DataLoader[Batch],
         sharding_type: str,
         training: bool,
@@ -254,7 +251,7 @@ class TestModel:
         rank, world_size = self.rank, self.world_size
 
         table_num = len(embedding_config)
-        ebc = EmbCacheEmbeddingBagCollection(
+        ec = EmbCacheEmbeddingCollection(
             device=torch.device("meta"),
             tables=embedding_config,
             batch_size=2,
@@ -262,10 +259,10 @@ class TestModel:
             world_size=dist.get_world_size(),
         )
         num_features = sum([c.num_features() for c in embedding_config])
-        ebc = Model(ebc, num_features)
+        ec = Model(ec, num_features)
         apply_optimizer_in_backward(
             optimizer_class=torch.optim.Adagrad,
-            params=ebc.parameters(),
+            params=ec.parameters(),
             optimizer_kwargs={"lr": 0.02},
         )
         # Shard
@@ -277,7 +274,7 @@ class TestModel:
         npu_device: torch.device = torch.device("npu")
         cpu_pg = dist.new_group(backend="gloo")
         cpu_env = ShardingEnv.from_process_group(cpu_pg)
-        hash_shader = EmbCacheEmbeddingBagCollectionSharder(
+        hash_shader = EmbCacheEmbeddingCollectionSharder(
             cpu_device=cpu_device,
             cpu_env=cpu_env,
             npu_device=npu_device,
@@ -288,12 +285,12 @@ class TestModel:
             topology=Topology(world_size=self.world_size, compute_device=self.device),
             constraints=constrains,
         )
-        plan = planner.collective_plan(ebc, shaders, dist.GroupMember.WORLD)
+        plan = planner.collective_plan(ec, shaders, dist.GroupMember.WORLD)
         if self.rank == 0:
             logging.debug(plan)
 
         ddp_model = torchrec.distributed.DistributedModelParallel(
-            ebc,
+            ec,
             sharders=shaders,
             device=npu_device,
             plan=plan,
@@ -382,7 +379,6 @@ params = {
     "table_num": [2],
     "embedding_dims": [[128, 128]],
     "num_embeddings": [[4000, 400]],
-    "pool_type": [torchrec.PoolingType.SUM],
     "sharding_type": ["row_wise"],
     "lookup_len": [128],  # batchsize
     "device": ["npu"],
@@ -446,7 +442,6 @@ if __name__ == "__main__":
         table_num=2,
         embedding_dims=[128, 128],
         num_embeddings=[4000, 400],
-        pool_type=torchrec.PoolingType.SUM,
         sharding_type="row_wise",
         lookup_len=128,
         device="npu",
