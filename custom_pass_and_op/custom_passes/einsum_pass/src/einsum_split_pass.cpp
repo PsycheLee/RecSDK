@@ -101,7 +101,11 @@ EinSumPassStatus transLabels(const std::string& child_equation, const size_t& nu
 {
     std::size_t curr_op = 0;
     bool ell_in_input = false;
+    size_t ell_loc = 0;
     for (std::size_t i = 0; i < child_equation.length(); ++i) {
+        if (ell_in_input && ell_loc + 2 <= i) {
+            continue;
+        }
         const unsigned char label = child_equation[i];
         switch (label) {
             case ' ':
@@ -122,7 +126,7 @@ EinSumPassStatus transLabels(const std::string& child_equation, const size_t& nu
                 }
                 op_labels[curr_op].push_back(ELLIPSIS);
                 ell_in_input = true;
-                i += 2;
+                ell_loc = i;
                 break;
             case ',':
                 ++curr_op;
@@ -586,7 +590,6 @@ std::tuple<bool, bool, bool, bool> GetBmmParams(
     for (size_t i = 0; i < bmm_input_labels[x2_idx].size(); ++i) {
         auto label = bmm_input_labels[x2_idx][i];
         auto dim_type = dims_type_map.find(label);
-
         if (dim_type != dims_type_map.end()) {
             if (dim_type->second == EinsumDimensionType::FREE) {
                 auto dim_size = x2_desc.GetShape().GetDim(i);
