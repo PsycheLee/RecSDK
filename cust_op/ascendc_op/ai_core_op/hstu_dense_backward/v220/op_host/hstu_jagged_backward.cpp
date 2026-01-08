@@ -69,12 +69,10 @@ static ge::graphStatus TilingCommonFuncJagged(gert::TilingContext *context, Hstu
 
     int64_t workspaceSize = vecCoreNum * totalTempSpaceForOneVec;
 
-    if (!isNormal && !enableBias) {
-        int64_t biasGradTempSpace = blockHeight * blockHeight;
-        int64_t qGradAccumTempSpace = batchSize * headNum * maxSeqLen * headDim;
-        workspaceSize += biasGradTempSpace * dataTypeLength * MID_USE_TIMES * vecCoreNum +
-            qGradAccumTempSpace * sizeof(float);
-    }
+    int64_t biasGradTempSpace = blockHeight * blockHeight;
+    int64_t qGradAccumTempSpace = batchSize * headNum * maxSeqLen * headDim;
+    workspaceSize += biasGradTempSpace * dataTypeLength * MID_USE_TIMES * vecCoreNum +
+        qGradAccumTempSpace * sizeof(float);
 
     size_t *currentWorkspace = context->GetWorkspaceSizes(INDEX_T::INDEX_1);
     size_t systemWorkspaceSize = ascendPlatform.GetLibApiWorkSpaceSize();
