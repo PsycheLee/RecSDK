@@ -112,7 +112,7 @@ def execute(rank: int, config: ExecuteConfig):
     admit_threshold = 2 if enable_admit else default_admit_evict_config.admit_threshold
     evict_threshold = 2000_000 if enable_evict else default_admit_evict_config.evict_threshold
     for i in range(table_num):
-        admit_and_evict_config = AdmitAndEvictConfig(admit_config=admit_threshold,
+        admit_and_evict_config = AdmitAndEvictConfig(admit_threshold=admit_threshold,
                                                      not_admitted_default_value=0.999,
                                                      evict_threshold=evict_threshold,
                                                      evict_step_interval=EVICT_STEP_INTERVAL)
