@@ -1,5 +1,5 @@
 diff --git a/examples/hstu/benchmark/inference_benchmark_2b_random.py b/examples/hstu/benchmark/inference_benchmark_2b_random.py
-index 8a74a62..4edb582 100644
+index 8a74a62..099be02 100644
 --- a/examples/hstu/benchmark/inference_benchmark_2b_random.py
 +++ b/examples/hstu/benchmark/inference_benchmark_2b_random.py
 @@ -40,8 +40,8 @@ from inference_ranking_gr import InferenceRankingGR

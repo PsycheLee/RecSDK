@@ -196,7 +196,7 @@ index b7b740e..daf9939 100644
              layer_input: torch.Tensor,
      ) -> torch.Tensor:
 -        if not self.use_moe:
-+        if not self.use_moe or self.layer_idx >= 1:
++        if not self.use_moe or self.layer_idx <= 1:
              return
          layer_input = layer_input[:num_tokens, ...]
          layer_out = self.output_buffer_[:num_tokens, ...]
