@@ -61,6 +61,8 @@ struct Args {
     // mask
     GM_ADDR numContext;
     GM_ADDR numTarget;
+    // dynamic max_seq
+    GM_ADDR jaggedConfig;
 
     GM_ADDR attnOutput;
     GM_ADDR workspace;

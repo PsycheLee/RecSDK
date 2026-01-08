@@ -129,6 +129,25 @@ bool TilingPolicyPaged::TilingShape(gert::TilingContext* context, optiling::Hstu
 
 bool TilingPolicyPaged::TilingShapePaged(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling)
 {
+    // Check jagged_config tensor (dynamic max_seq)
+    auto jaggedConfig = context->GetOptionalInputTensor(INPUT_INDEX_T::JAGGED_CONFIG_INDEX);
+    bool hasJaggedConfig = (jaggedConfig != nullptr);
+
+    if (hasJaggedConfig) {
+        tiling.set_useJaggedConfig(1);
+        // Shape validation: must be [2]
+        auto jaggedConfigShape = context->GetInputShape(INPUT_INDEX_T::JAGGED_CONFIG_INDEX)->GetStorageShape();
+        OPS_CHECK(jaggedConfigShape.GetDimNum() != 1 || jaggedConfigShape.GetDim(0) != 2,
+            OPS_LOG_E("Tiling Debug", "jagged_config must be [2], got dim=%d, size=%lld",
+                      jaggedConfigShape.GetDimNum(),
+                      jaggedConfigShape.GetDimNum() > 0 ? jaggedConfigShape.GetDim(0) : 0),
+            return false);
+        // Note: Do NOT read tensor values in Tiling, only shape validation
+    } else {
+        tiling.set_useJaggedConfig(0);
+        // Legacy path: max_seq_q/k from Attr (already set in TilingAttribute)
+    }
+
     // paged_ids、page_offsets、为空
     auto pagedIds = context->GetOptionalInputTensor(INPUT_INDEX_T::PAGE_IDS_INDEX);
     auto pagedOffset = context->GetOptionalInputTensor(INPUT_INDEX_T::PAGE_OFFSETS_INDEX);
