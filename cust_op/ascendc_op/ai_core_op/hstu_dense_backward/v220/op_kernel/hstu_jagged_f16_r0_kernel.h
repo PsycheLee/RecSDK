@@ -177,19 +177,19 @@ public:
 
         enableTargetMask_ = backwardTilingData_->enableTargetMask == 1;
         enableContextMask_ = backwardTilingData_->enableContextMask == 1;
+        enableBias_ = backwardTilingData_->enableBias == 1;
+        maskType_ = backwardTilingData_->maskType;
         numContextGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numContext), batchSize_);
         numTargetGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numTarget), batchSize_);
 
         seqOffsetsGt_.SetGlobalBuffer(reinterpret_cast<__gm__ seqOffsetType*>(args.seqOffset), this->batchSize_ + 1);
         // 20通过ub的大小计算得到
+        int64_t totalElementOfAttnBias = batchSize_ * maxSeqLen_ * headNum_ * headDim_;
+        baisGt_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(args.attnBias), totalElementOfAttnBias);
+        maskGt_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(args.mask),
+                                totalElementOfAttnBias * totalElementOfAttnBias);
+        biasGradGt_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(args.attnBiasGrad), totalElementOfAttnBias);
 
-        qAccumKernel_.Init(&pipe, &baseShape, mm_mgmt_.qGradAccumTemp_, mm_mgmt_.qGrad_, seqOffsetsGt_,
-                           GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
-        transKernel_.Init(&pipe, headNum_, headDim_);
-
-        VectorScoreAttrs vectorScoreAttrs = {siluScale_, alpha_};
-        VectorScoreGtInfo<qType> vectorScoreGtInfo = {mm_mgmt_.qkTemp_, mm_mgmt_.gvTemp_};
-        vectorScoreKernel_.Init(&pipe, &vectorScoreAttrs, &vectorScoreGtInfo);
         uint32_t lastDimStride1 = 1;
         qLayout_ = TNDLayout(MakeShape(totalBatchSize, headNum_, headDim_),
                              MakeStride(headNum_ * headDim_, headDim_, lastDimStride1));
@@ -197,6 +197,17 @@ public:
                              MakeStride(headNum_ * headDim_, headDim_, lastDimStride1));
         pipeBlockLayout_ = PipeBlockLayout(MakeShape(blockHeightQ, blockHeightK, headDim_),
                                            MakeStride(blockHeightK * headDim_, headDim_, lastDimStride1));
+        bnssLayout_ =
+            BNSSLayout(MakeShape(batchSize_, maxSeqLen_, headNum_, headDim_),
+                       MakeStride(maxSeqLen_ * headNum_ * headDim_, headNum_ * headDim_, headDim_, lastDimStride1));
+
+        qAccumKernel_.Init(&pipe, &baseShape, mm_mgmt_.qGradAccumTemp_, mm_mgmt_.qGrad_, seqOffsetsGt_,
+                           GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
+        transKernel_.Init(&pipe, headNum_, headDim_);
+
+        VectorScoreAttrs vectorScoreAttrs = {siluScale_, alpha_, enableBias_, maskType_};
+        VectorScoreGtInfo<qType> vectorScoreGtInfo = {mm_mgmt_.qkTemp_, mm_mgmt_.gvTemp_, maskGt_, baisGt_, biasGradGt_};
+        vectorScoreKernel_.Init(&pipe, bnssLayout_, &vectorScoreAttrs, &vectorScoreGtInfo);
     }
 
     __aicore__ inline void PreInit(Args& args)
@@ -525,6 +536,9 @@ public:
         FirstJaggedStageEnding(taskId);
     }
 
+    // Mode
+    bool enableBias_ = false;
+    MaskType maskType_ = MaskType::MASK_NONE;
     // targetMask
     bool enableTargetMask_ = false;   // 初始化在Init中: enableTargetMask_ = backwardTilingData_->enableTargetMask;
     bool enableContextMask_ = false;  // 初始化在Init中: enableContextMask_ = backwardTilingData_->enableContextMask;
@@ -533,6 +547,7 @@ public:
     TNDLayout qLayout_;
     TNDLayout kLayout_;
     PipeBlockLayout pipeBlockLayout_;
+    BNSSLayout bnssLayout_;
 
     uint32_t batchSize_ = 0;
     uint32_t maxSeqLen_ = 0;
@@ -558,6 +573,10 @@ public:
     // Gt
     GlobalTensor<int64_t> numContextGt_;  // PreInit中SetGlobalBuffer赋指针和长度
     GlobalTensor<int64_t> numTargetGt_;   // PreInit中SetGlobalBuffer赋指针和长度
+
+    GlobalTensor<qType> baisGt_;      // PreInit中SetGlobalBuffer赋指针和长度
+    GlobalTensor<qType> maskGt_;      // PreInit中SetGlobalBuffer赋指针和长度
+    GlobalTensor<qType> biasGradGt_;  // PreInit中SetGlobalBuffer赋指针和长度
 
     // Matmul
     MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headDimPadding, HstuDenseBackwardTilingData>

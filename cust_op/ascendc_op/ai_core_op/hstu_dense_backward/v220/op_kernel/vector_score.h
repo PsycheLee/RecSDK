@@ -51,9 +51,9 @@ class VectorScoreInterface {
 public:
     __aicore__ inline VectorScoreInterface() {}
 
-    __aicore__ inline void Init(TPipe* pipePtr, VectorScoreAttrs* attrs, VectorScoreGtInfo<qType>* gtInfo)
+    __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs* attrs, VectorScoreGtInfo<qType>* gtInfo)
     {
-        static_cast<VectorScoreStrategy*>(this)->Init(pipePtr, attrs, gtInfo);
+        static_cast<VectorScoreStrategy*>(this)->Init(pipePtr, bnssLayout, attrs, gtInfo);
     }
 
     __aicore__ inline void VecScoreJagged(int64_t taskId, int64_t batchId, int64_t headId, int64_t rowId, int64_t colId,
@@ -70,7 +70,7 @@ class HstuF16R0VectorScore
 public:
     __aicore__ inline HstuF16R0VectorScore() {}
 
-    __aicore__ inline void Init(TPipe* pipePtr, VectorScoreAttrs* attrs, VectorScoreGtInfo<qType>* gtInfo)
+    __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs* attrs, VectorScoreGtInfo<qType>* gtInfo)
     {
         pipePtr_ = pipePtr;
         siluScale_ = attrs->siluScale;
