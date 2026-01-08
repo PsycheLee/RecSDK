@@ -369,8 +369,8 @@ class TestModel:
                     raise RuntimeError("golden results dir not exist")
                 torch.save(results, os.path.join(RESULT_TMP_DIR, "results_infer.pt"))
             # for admit and evict test, save again after load
-            if embedding_config[0].admit_and_evict_config.enable_admit or \
-                embedding_config[0].admit_and_evict_config.enable_evict:
+            if embedding_config[0].admit_and_evict_config.is_feature_admit_enabled() or \
+                embedding_config[0].admit_and_evict_config.is_feature_evict_enabled():
                  saver.save(ddp_model, "save_dir/sparse_after_load")
         # Must return ddp_model, it is necessary to maintain the reference count about static ThreadPool in C++ code,
         # to facilitate the use of subsequent tasks.
