@@ -229,9 +229,9 @@ struct Table {
   int slots_number = 0;                  // unused
   int device_id = 0;                     // Device id
   int tile_size;
-  uint32_t max_bucket_shift = 0;         // log2(bucket_max_size) for kernel
-  uint64_t capacity_divisor_magic = 0;   // quick div magic for kernel
-  uint64_t capacity_divisor_shift = 0;   // quick div shift for kernel
+  uint32_t max_bucket_shift = 0;        // log2(bucket_max_size) for kernel
+  uint64_t capacity_divisor_magic = 0;  // quick div magic for kernel
+  uint64_t capacity_divisor_shift = 0;  // quick div shift for kernel
 };
 
 enum class OccupyResult {
@@ -263,5 +263,191 @@ struct EvictStrategyInternal {
   constexpr static int kCustomized = 4;  ///< Customized mode.
 };
 
+/**
+ * An abstract class provides interface between the npu::hkv::HashTable
+ * and a file, which enables the table to save to the file or load from
+ * the file, by overriding the `read` and `write` method.
+ *
+ * @tparam K The data type of the key.
+ * @tparam V The data type of the vector's elements.
+ *         The item data type should be a basic data type of C++/NPU.
+ * @tparam S The data type for `score`.
+ *           The currently supported data type is only `uint64_t`.
+ *
+ */
+template <class K, class V, class S>
+class BaseKVFile {
+ public:
+  virtual ~BaseKVFile() {}
+
+  /**
+   * Read from file and fill into the keys, values, and scores buffer.
+   * When calling save/load method from table, it can assume that the
+   * received buffer of keys, vectors, and scores are automatically
+   * pre-allocated.
+   *
+   * @param n The number of KV pairs expect to read. `int64_t` was used
+   *          here to adapt to various filesytem and formats.
+   * @param dim The dimension of the `vectors`.
+   * @param keys The pointer to received buffer for keys.
+   * @param vectors The pointer to received buffer for vectors.
+   * @param scores The pointer to received buffer for scores.
+   *
+   * @return Number of KV pairs have been successfully read.
+   */
+  virtual size_t read(const size_t n, const size_t dim, K* keys, V* vectors,
+                      S* scores) = 0;
+
+  /**
+   * Write keys, values, scores from table to the file. It defines
+   * an abstract method to get batch of KV pairs and write them into
+   * file.
+   *
+   * @param n The number of KV pairs to be written. `int64_t` was used
+   *          here to adapt to various filesytem and formats.
+   * @param dim The dimension of the `vectors`.
+   * @param keys The keys will be written to file.
+   * @param vectors The vectors of values will be written to file.
+   * @param scores The scores will be written to file.
+   *
+   * @return Number of KV pairs have been successfully written.
+   */
+  virtual size_t write(const size_t n, const size_t dim, const K* keys,
+                       const V* vectors, const S* scores) = 0;
+};
+
+/**
+ * The KV file on local file system. It only save/load keys and vectors
+ * between table and file. `scores` are ignored in it since absolute
+ * values of scores are commonly time-variant, while the time interval
+ * between save/load calling is not deterministic, in default case. If
+ * other specified rules are required, the BaseKVFile could be inherited
+ * to implement customized read/write rules. The LocalKVFile uses compact,
+ * consecutive binary format, where keys, values, and scores are stored in
+ * seperated paths.
+ *
+ * @tparam K The data type of the key.
+ * @tparam V The data type of the vector's elements.
+ *         The item data type should be a basic data type of C++/NPU.
+ * @tparam S The data type for `score`.
+ *           The currently supported data type is only `uint64_t`.
+ *
+ */
+template <class K, class V, class S>
+class LocalKVFile : public BaseKVFile<K, V, S> {
+ public:
+  LocalKVFile() : keys_fp_(nullptr), values_fp_(nullptr), scores_fp_(nullptr) {}
+
+  ~LocalKVFile() { close(); }
+
+  /**
+   * @brief Open the file from local path. A LocalKVFile can only be
+   * read or written when it stays opened.
+   *
+   * @param keys_path Path to file to store keys.
+   * @param values_path Path to file to store values.
+   * @param scores_path Path to file to store scores.
+   * @params mode The mode to the file. The mode follows glibc style
+   *              and behavior like fopen.
+   */
+  bool open(const std::string& keys_path, const std::string& values_path,
+            const std::string& scores_path, const char* mode) {
+    close();
+    keys_fp_ = fopen(keys_path.c_str(), mode);
+    if (!keys_fp_) {
+      return false;
+    }
+    values_fp_ = fopen(values_path.c_str(), mode);
+    if (!values_fp_) {
+      close();
+      return false;
+    }
+    scores_fp_ = fopen(scores_path.c_str(), mode);
+    if (!scores_fp_) {
+      close();
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * @brief Close the file from open status and release fd(s) on files
+   * of keys, values, and scores.
+   */
+  void close() noexcept {
+    if (keys_fp_) {
+      fclose(keys_fp_);
+      keys_fp_ = nullptr;
+    }
+    if (values_fp_) {
+      fclose(values_fp_);
+      values_fp_ = nullptr;
+    }
+    if (scores_fp_) {
+      fclose(scores_fp_);
+      scores_fp_ = nullptr;
+    }
+  }
+
+  /**
+   * Read from file and fill into the keys, values, and scores buffer.
+   * When calling save/load method from table, it can assume that the
+   * received buffer of keys, vectors, and scores are automatically
+   * pre-allocated.
+   *
+   * @param n The number of KV pairs expect to read. `int64_t` was used
+   *          here to adapt to various filesytem and formats.
+   * @param dim The dimension of the `vectors`.
+   * @param keys The pointer to received buffer for keys.
+   * @param vectors The pointer to received buffer for vectors.
+   * @param scores The pointer to received buffer for scores.
+   *
+   * @return Number of KV pairs have been successfully read.
+   */
+  size_t read(const size_t n, const size_t dim, K* keys, V* vectors,
+              S* scores) override {
+    size_t nread_keys =
+        fread(keys, sizeof(K), static_cast<size_t>(n), keys_fp_);
+    size_t nread_vecs =
+        fread(vectors, sizeof(V) * dim, static_cast<size_t>(n), values_fp_);
+    size_t nread_scores =
+        fread(scores, sizeof(S), static_cast<size_t>(n), scores_fp_);
+    if (nread_keys != nread_vecs || nread_keys != nread_scores) {
+      return 0;
+    }
+    return nread_keys;
+  }
+
+  /**
+   * Write keys, values, scores from table to the file.
+   *
+   * @param n The number of KV pairs to be written. `int64_t` was used
+   *          here to adapt to various filesytem and formats.
+   * @param dim The dimension of the `vectors`.
+   * @param keys The keys will be written to file.
+   * @param vectors The vectors of values will be written to file.
+   * @param scores The scores will be written to file.
+   *
+   * @return Number of KV pairs have been successfully written.
+   */
+  size_t write(const size_t n, const size_t dim, const K* keys,
+               const V* vectors, const S* scores) override {
+    size_t nwritten_keys =
+        fwrite(keys, sizeof(K), static_cast<size_t>(n), keys_fp_);
+    size_t nwritten_vecs =
+        fwrite(vectors, sizeof(V) * dim, static_cast<size_t>(n), values_fp_);
+    size_t nwritten_scores =
+        fwrite(scores, sizeof(S), static_cast<size_t>(n), scores_fp_);
+    if (nwritten_keys != nwritten_vecs || nwritten_keys != nwritten_scores) {
+      return 0;
+    }
+    return nwritten_keys;
+  }
+
+ private:
+  FILE* keys_fp_;
+  FILE* values_fp_;
+  FILE* scores_fp_;
+};
 }  // namespace hkv
 }  // namespace npu
