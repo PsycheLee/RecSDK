@@ -688,34 +688,39 @@ void find_pointers_with_scores(std::shared_ptr<dyn_emb::DynamicVariableBase> tab
     }
 }
 
+
 class DeviceTimestamp {
 public:
     DeviceTimestamp()
     {
-        // 申请内存, d-device
+        // 1. 分配设备内存
         aclrtMalloc((void**)&d_timestamp, sizeof(int64_t), ACL_MEM_MALLOC_HUGE_FIRST);
+        // 2. 分配页锁定主机内存
+        aclrtMallocHost((void**)&h_timestamp_pinned, sizeof(int64_t));
     }
 
     ~DeviceTimestamp()
     {
         aclrtFree(d_timestamp);
+        aclrtFreeHost(h_timestamp_pinned);  // FreeHost 释放页锁定主机内存
     }
 
     int64_t get(const aclrtStream& stream)
     {
-        // 调用算子，参数顺序：（blockDim, acl_stream, d_timestamp）
+        // 启动获取时间戳的 kernel
         ACLRT_LAUNCH_KERNEL(device_timestamp)(1, stream, d_timestamp);
-        // 将调用结果从设备内存复制到主机内存
-        aclrtMemcpyAsync(&h_timestamp, sizeof(int64_t), d_timestamp, sizeof(int64_t), ACL_MEMCPY_DEVICE_TO_HOST,
-                         stream);
-        // 等待流中的所有操作完成
+        // 使用页锁定内存做异步拷贝
+        aclrtMemcpyAsync(h_timestamp_pinned, sizeof(int64_t), d_timestamp, sizeof(int64_t),
+                         ACL_MEMCPY_DEVICE_TO_HOST, stream);
+        // 等待拷贝完成（同步点）
         aclrtSynchronizeStream(stream);
-        return h_timestamp;
+        // 从页锁定内存读取值
+        return *h_timestamp_pinned;
     }
 
 private:
     int64_t* d_timestamp{nullptr};
-    int64_t h_timestamp{0};
+    int64_t* h_timestamp_pinned{nullptr};  // 指向页锁定主机内存
 };
 
 int64_t device_timestamp()
