@@ -178,7 +178,7 @@ public:
         enableTargetMask_ = backwardTilingData_->enableTargetMask == 1;
         enableContextMask_ = backwardTilingData_->enableContextMask == 1;
         enableBias_ = backwardTilingData_->enableBias == 1;
-        maskType_ = backwardTilingData_->maskType;
+        maskType_ = MaskType(backwardTilingData_->maskType);
         numContextGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numContext), batchSize_);
         numTargetGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numTarget), batchSize_);
 
@@ -198,8 +198,8 @@ public:
         pipeBlockLayout_ = PipeBlockLayout(MakeShape(blockHeightQ, blockHeightK, headDim_),
                                            MakeStride(blockHeightK * headDim_, headDim_, lastDimStride1));
         bnssLayout_ =
-            BNSSLayout(MakeShape(batchSize_, maxSeqLen_, headNum_, headDim_),
-                       MakeStride(maxSeqLen_ * headNum_ * headDim_, headNum_ * headDim_, headDim_, lastDimStride1));
+            BNSSLayout(MakeShape(batchSize_, headNum_, maxSeqLen_, maxSeqLen_),
+                       MakeStride(headNum_ * maxSeqLen_ * maxSeqLen_, maxSeqLen_ * maxSeqLen_, maxSeqLen_, lastDimStride1));
 
         qAccumKernel_.Init(&pipe, &baseShape, mm_mgmt_.qGradAccumTemp_, mm_mgmt_.qGrad_, seqOffsetsGt_,
                            GetBlockNum() * VCORE_NUM_IN_ONE_AIC);

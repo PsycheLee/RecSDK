@@ -254,7 +254,7 @@ public:
         biasGt_ = gtInfo->biasGt;
         biasGradGt_ = gtInfo->biasGradGt;
         bnssLayout_ = bnssLayout;
-        maxSeqLen_ = AscendC::Std::get<1>(bnssLayout.GetShape());
+        maxSeqLen_ = AscendC::Std::get<2>(bnssLayout.GetShape());
         // 20通过ub的大小计算得到
         vecOnceDataNum_ = blockHeightQ * 15;
 
@@ -306,6 +306,8 @@ public:
         int64_t remain = total;
         int64_t thisLen = vecOnceDataNum_;
         BlockMaskGenerator generator(&blockMaskParam);
+        uint32_t rowOffsetInSeq = rowId * blockHeightQ;
+        uint32_t colOffsetInSeq = colId * blockHeightK;
         while (remain > 0) {
             if (remain < thisLen) {
                 thisLen = remain;
@@ -320,7 +322,7 @@ public:
 
             int64_t qkOffset = tempOffset + baseOffset;
             int64_t bnssOffset =
-                bnssLayout_(MakeCoord(batchId, headId, startRowNum * blockHeightQ, colId * blockHeightK));
+                bnssLayout_(MakeCoord(batchId, headId, rowOffsetInSeq + startRowNum, colOffsetInSeq));
             if (validRowNum > 0) {
                 VecScoreWithValidRowNum(thisLen, validRowNum, totalColNum, startRowNum, qkOffset, bnssOffset,
                                         generator);
@@ -330,9 +332,9 @@ public:
                 Duplicate<qType>(outputTempTensor, 0, thisLen);
                 queueOutputBias_.EnQue(outputTempTensor);
                 int64_t curAttnBiasDiagonalOffset =
-                    bnssLayout_(MakeCoord(batchId, headId, colId * blockHeightQ, startRowNum * blockHeightK));
+                    bnssLayout_(MakeCoord(batchId, headId, colOffsetInSeq, rowOffsetInSeq + startRowNum));
                 outputTempTensor = queueOutputBias_.DeQue<qType>();
-                CopyOutPadding(biasGt_[curAttnBiasDiagonalOffset], outputTempTensor, thisRowNum, totalRowNum,
+                CopyOutPadding(biasGradGt_[curAttnBiasDiagonalOffset], outputTempTensor, thisRowNum, totalRowNum,
                                maxSeqLen_);
                 queueOutputBias_.FreeTensor(outputTempTensor);
             }
@@ -362,14 +364,15 @@ public:
 
         LocalTensor<float> inputMask = queueVecScoreMask_.AllocTensor<float>();
         if (maskType_ == MaskType::MASK_CUSTOM) {
-            DataCopy<qType>(inputMask.template ReinterpretCast<qType>(), maskGt_[bnssOffset], thisLen);
+            // DataCopy<qType>(inputMask.template ReinterpretCast<qType>(), maskGt_[bnssOffset], thisLen);
+            CopyInPadding(inputMask.template ReinterpretCast<qType>(), maskGt_[bnssOffset], validRowNum, totalColNum, maxSeqLen_);
         } else if (thisBlockNeedProcessMask) {
             generator.GenMask(inputMask, rowInBlock, thisLen / blockHeightQ, blockHeightQ);
         }
         queueVecScoreMask_.EnQue(inputMask);
         LocalTensor<float> inputBias = queueVecScoreBias_.AllocTensor<float>();
         if (enableBias_) {
-            DataCopy<qType>(inputBias.template ReinterpretCast<qType>(), biasGt_[bnssOffset], thisLen);
+            CopyInPadding(inputBias.template ReinterpretCast<qType>(), biasGt_[bnssOffset], validRowNum, totalColNum, maxSeqLen_);
         }
         queueVecScoreBias_.EnQue(inputBias);
 
