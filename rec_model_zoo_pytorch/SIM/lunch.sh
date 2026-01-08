@@ -41,3 +41,4 @@ for model in ${MODELS[@]}; do
 done
 
 echo "finished!"
+

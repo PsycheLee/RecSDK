@@ -96,3 +96,4 @@ class TestSIMDataHandler(TestHandler):
             features[name] = tensor
 
         return features
+

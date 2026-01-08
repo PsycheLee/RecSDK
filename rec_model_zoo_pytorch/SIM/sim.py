@@ -465,3 +465,4 @@ if __name__ == "__main__":
         params, model, optimizer, None, TestSIMDataHandler(params)
     )
     handler.run()
+
