@@ -40,7 +40,7 @@ void AddEmbCacheManager(pybind11::module_& m)
         .def("save", &EmbcacheManager::Save, py::arg("path"), py::arg("rank"), py::arg("incremental"))
         .def("merge_files", &EmbcacheManager::MergeFiles, py::arg("path"), py::arg("world_size"))
         .def("load", 
-             static_cast<void(EmbcacheManager::*)(const std::string&, int, int, bool, bool)>(&EmbcacheManager::Load),
+             static_cast<void(EmbcacheManager::*)(const std::string&, int, int, bool)>(&EmbcacheManager::Load),
              py::arg("path"), py::arg("rank"), py::arg("world_size"), py::arg("incremental"));
 }
 

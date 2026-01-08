@@ -906,10 +906,10 @@ void EmbcacheManager::Load(const std::string& path, int rank, int world_size, bo
 
     for (int32_t i = 0; i < embNum_; i++) {
         std::string tableName = embConfigs_[i].tableName;
-        LOG_INFO("Start load, rank:{}, table:{}, global_load:{}.", rank, tableName, global_load);
+        LOG_INFO("Start load, rank:{}, table:{}.", rank, tableName);
         TableRankParam tableParams(embConfigs_[i].tableName, i, embConfigs_[i].embDim, rank);
 
-        std::string filePrefix = path + "/" + tableName
+        std::string filePrefix = path + "/" + tableName;
 
         // Reset table if not incremental
         if (!incremental) {
