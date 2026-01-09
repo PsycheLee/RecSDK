@@ -1023,9 +1023,9 @@ void benchmark_hkv_hashtable(uint32_t block_dim) {
         API_Select::assign_scores,
       };
       cout << "### On pure HBM mode: " << endl;
-      print_configuration(8, 128 * 1024 * 1024UL, 4);
+      print_configuration(8, 128 * 1024 * 1024UL, 64);
       print_title_a();
-      test_main(apis_a, 8, 128 * 1024 * 1024UL, key_num_per_op, 4);
+      test_main(apis_a, 8, 128 * 1024 * 1024UL, key_num_per_op, 64);
 
       print_configuration(32, 128 * 1024 * 1024UL, 16);
       print_title_a();
@@ -1034,6 +1034,14 @@ void benchmark_hkv_hashtable(uint32_t block_dim) {
       print_configuration(64, 64 * 1024 * 1024UL, 16);
       print_title_a();
       test_main(apis_a, 64, 64 * 1024 * 1024UL, key_num_per_op, 16);
+
+      print_configuration(96, 32 * 1024 * 1024UL, 16);
+      print_title_a();
+      test_main(apis_a, 96, 32 * 1024 * 1024UL, key_num_per_op, 16);
+
+      print_configuration(128, 32 * 1024 * 1024UL, 16);
+      print_title_a();
+      test_main(apis_a, 128, 32 * 1024 * 1024UL, key_num_per_op, 16);
 
       cout << endl;
     }

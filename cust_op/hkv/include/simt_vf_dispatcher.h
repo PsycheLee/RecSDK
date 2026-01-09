@@ -22,12 +22,7 @@
 namespace npu {
 namespace hkv {
 
-enum DataSize {
-  BYTE_1 = 1,
-  BYTE_2 = 2,
-  BYTE_4 = 4,
-  BYTE_8 = 8
-};
+enum DataSize { BYTE_1 = 1, BYTE_2 = 2, BYTE_4 = 4, BYTE_8 = 8 };
 
 /**
  * @brief 通用的数据类型分发宏
@@ -62,6 +57,23 @@ enum DataSize {
       default:                                \
         break;                                \
     }                                         \
+  } while (0)
+
+#define DISPATCH_GROUP_SIZE(dim, FUNC) \
+  do {                                 \
+    if (dim < 8) {                     \
+      constexpr int GROUP_SIZE = 2;    \
+      FUNC;                            \
+    } else if (dim < 16) {             \
+      constexpr int GROUP_SIZE = 4;    \
+      FUNC;                            \
+    } else if (dim < 32) {             \
+      constexpr int GROUP_SIZE = 8;    \
+      FUNC;                            \
+    } else {                           \
+      constexpr int GROUP_SIZE = 16;   \
+      FUNC;                            \
+    }                                  \
   } while (0)
 
 /**
