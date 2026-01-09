@@ -24,7 +24,78 @@ See the License for the specific language governing permissions and
 
 using namespace AscendC;
 using namespace matmul;
+static constexpr int ALIGN_16 = 16;
 
+template <typename qType, class TilingDataType>
+class MatmulStriCopyFun {
+public:
+    __aicore__ inline void CopyQKA1_Strd(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col,
+                                         int useM, int useK, const uint64_t tilingPtr, const uint64_t dataPtr)
+    {
+        GlobalTensor<qType> globalGt;
+        globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useM * useK);
+
+        TilingDataType* tilingP = reinterpret_cast<TilingDataType*>(tilingPtr);
+        int64_t headNum = tilingP->headNum;
+        int64_t headDim = tilingP->headDim;
+
+        int32_t baseM = tilingP->qkMatmul.baseM;
+        int32_t baseN = tilingP->qkMatmul.baseN;
+        int32_t baseK = tilingP->qkMatmul.baseK;
+
+        uint16_t alignedUseM = AlignUp(useM, ALIGN_16);
+
+        Nd2NzParams param{1, (uint16_t)useM, (uint16_t)useK, 0, (uint16_t)(headNum * headDim), alignedUseM, 1, 0};
+
+        int64_t startIdx = row * baseM * headNum * headDim + col * baseK;
+        DataCopy(aMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
+    };
+
+    __aicore__ inline void CopyQKB1_Strd_Trans(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row,
+                                               int col, int useK, int useN, const uint64_t tilingPtr,
+                                               const uint64_t dataPtr)
+    {
+        GlobalTensor<qType> globalGt;
+        globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useN * useK);
+
+        TilingDataType* tilingP = reinterpret_cast<TilingDataType*>(tilingPtr);
+        int64_t headNum = tilingP->headNum;
+        int64_t headDim = tilingP->headDim;
+
+        int32_t baseM = tilingP->qkMatmul.baseM;
+        int32_t baseN = tilingP->qkMatmul.baseN;
+        int32_t baseK = tilingP->qkMatmul.baseK;
+
+        uint16_t alignedUseN = AlignUp(useN, ALIGN_16);
+
+        Nd2NzParams param{1, (uint16_t)useN, (uint16_t)useK, 0, (uint16_t)(headNum * headDim), alignedUseN, 1, 0};
+
+        int64_t startIdx = col * baseN * headNum * headDim + row * baseK;
+        DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
+    };
+
+    __aicore__ inline void CopyVGradB1_Strd(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row, int col,
+                                            int useK, int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
+    {
+        GlobalTensor<qType> globalGt;
+        globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useN * useK);
+
+        TilingDataType* tilingP = reinterpret_cast<TilingDataType*>(tilingPtr);
+        int64_t headNum = tilingP->headNum;
+        int64_t headDim = tilingP->headDim;
+
+        int32_t baseM = tilingP->vGradMatmul.baseM;
+        int32_t baseN = tilingP->vGradMatmul.baseN;
+        int32_t baseK = tilingP->vGradMatmul.baseK;
+
+        uint16_t alignedUseK = AlignUp(useK, ALIGN_16);
+
+        Nd2NzParams param{1, (uint16_t)useK, (uint16_t)useN, 0, (uint16_t)(headNum * headDim), alignedUseK, 1, 0};
+
+        int64_t startIdx = row * baseK * headNum * headDim + col * baseN;
+        DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
+    };
+};
 // HeadPadding是为了兼容不同headDim的场景，比如headDim为32、 80、156，需要将headDim填充为64或128 256
 template <typename qType, int64_t blockQ, int64_t blockK, int64_t headDimPadding, class TilingDataType>
 class MatmulJF16R0Const {
@@ -35,7 +106,6 @@ public:
     static constexpr int BASIC_K_64 = 64;
     static constexpr int MAX_BLOCK_DIM = 512;
     static constexpr int MATMUL_L1_SIZE = 524288;  // 512KB
-    static constexpr int ALIGN_16 = 16;
 
     static constexpr MatmulConfigMode configMode = MatmulConfigMode::CONFIG_NORM;
 
@@ -43,13 +113,13 @@ public:
     static constexpr MatmulShapeParams qkOrGvShapeFp16Params = {blockQ,           blockK,           headDimPadding,
                                                                 BLOCK_HEIGHT_128, BLOCK_HEIGHT_256, BASIC_K_64};
 
-    static constexpr MatmulShapeParams qGradShapeFp16Params = {blockQ,           headDimPadding,          blockK,
+    static constexpr MatmulShapeParams qGradShapeFp16Params = {blockQ,           headDimPadding,   blockK,
                                                                BLOCK_HEIGHT_256, BLOCK_HEIGHT_128, BASIC_K_64};
 
-    static constexpr MatmulShapeParams kGradShapeFp16Params = {blockK,           headDimPadding,          blockQ,
+    static constexpr MatmulShapeParams kGradShapeFp16Params = {blockK,           headDimPadding,   blockQ,
                                                                BLOCK_HEIGHT_256, BLOCK_HEIGHT_128, BASIC_K_64};
 
-    static constexpr MatmulShapeParams vGradShapeFp16Params = {blockK,           headDimPadding,          blockQ,
+    static constexpr MatmulShapeParams vGradShapeFp16Params = {blockK,           headDimPadding,   blockQ,
                                                                BLOCK_HEIGHT_256, BLOCK_HEIGHT_128, BASIC_K_64};
 
     // MM Config

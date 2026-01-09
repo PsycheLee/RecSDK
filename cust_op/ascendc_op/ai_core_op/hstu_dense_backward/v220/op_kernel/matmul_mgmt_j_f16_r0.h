@@ -393,26 +393,27 @@ public:
     GlobalTensor<float> vGradAccumTemp_;
     GlobalTensor<float> qGradAccumTemp_;
 
+    using CopyFun = MatmulStriCopyFun<qType, TilingDataType>;
     // Matmul
     matmul::Matmul<matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
                    matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>,
                    matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
                    matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>, CFG_NORM,
-                   matmul::MatmulCallBackFunc<nullptr, CopyQKA1_Strd, CopyQKB1_Strd_Trans>
-        qkMatmul_;
+                   matmul::MatmulCallBackFunc<nullptr, CopyFun::CopyQKA1_Strd, CopyFun::CopyQKB1_Strd_Trans>>
+        qkOrGvMatmul_;
 
     matmul::Matmul<matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
                    matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
                    matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>,
                    matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>, CFG_NORM,
-                   matmul::MatmulCallBackFunc<nullptr, nullptr, CopyVGradB1_Strd<qType>>>
+                   matmul::MatmulCallBackFunc<nullptr, nullptr, CopyFun::CopyVGradB1_Strd>>
         qGradMatmul_;
 
     matmul::Matmul<matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>,
                    matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
                    matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>,
                    matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>, CFG_NORM,
-                   matmul::MatmulCallBackFunc<nullptr, nullptr, CopyVGradB1_Strd<qType>>>
+                   matmul::MatmulCallBackFunc<nullptr, nullptr, CopyFun::CopyVGradB1_Strd>>
         kGradMatmul_;
 
     matmul::Matmul<
@@ -420,7 +421,7 @@ public:
         matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
         matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>,
         matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>, CFG_NORM,
-        matmul::MatmulCallBackFunc<nullptr, nullptr, CopyVGradB1_Strd<qType>>>
+        matmul::MatmulCallBackFunc<nullptr, nullptr, CopyFun::CopyVGradB1_Strd>>
         vGradMatmul_;
 };
 
