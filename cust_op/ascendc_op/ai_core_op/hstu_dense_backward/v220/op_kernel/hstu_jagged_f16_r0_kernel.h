@@ -143,8 +143,8 @@ public:
                           mm_mgmt_.vGradMatmul_, (TCubeTiling*)nullptr, mm_mgmt_.qGradMatmul_, (TCubeTiling*)nullptr,
                           mm_mgmt_.kGradMatmul_, (TCubeTiling*)nullptr);
 
-        // REGIST_MATMUL_OBJ(&pipe, GetSysWorkSpacePtr(), qkMatmul, &tilingData.qkMatmul, qGradMatmul,
-        //                   &tilingData.qGradMatmul, kGradMatmul, &tilingData.kGradMatmul, vGradMatmul,
+        // REGIST_MATMUL_OBJ(&pipe, GetSysWorkSpacePtr(), qkMatmul, &args.tilingDataPtr->qkMatmul, qGradMatmul,
+        //                   &args.tilingDataPtr->qGradMatmul, kGradMatmul, &args.tilingDataPtr->kGradMatmul, vGradMatmul,
         //                   &tilingData.vGradMatmul);
         uint64_t tilingPtr = reinterpret_cast<uint64_t>(args.tiling);
         mm_mgmt_.qkOrGvMatmul_.SetUserDefInfo(tilingPtr);

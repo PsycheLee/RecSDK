@@ -29,8 +29,9 @@ static constexpr int ALIGN_16 = 16;
 template <typename qType, class TilingDataType>
 class MatmulStriCopyFun {
 public:
-    __aicore__ inline void CopyQKA1_Strd(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col,
-                                         int useM, int useK, const uint64_t tilingPtr, const uint64_t dataPtr)
+    __aicore__ inline static void CopyQKA1_Strd(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row,
+                                                int col, int useM, int useK, const uint64_t tilingPtr,
+                                                const uint64_t dataPtr)
     {
         GlobalTensor<qType> globalGt;
         globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useM * useK);
@@ -51,9 +52,9 @@ public:
         DataCopy(aMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
     };
 
-    __aicore__ inline void CopyQKB1_Strd_Trans(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row,
-                                               int col, int useK, int useN, const uint64_t tilingPtr,
-                                               const uint64_t dataPtr)
+    __aicore__ inline static void CopyQKB1_Strd_Trans(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm,
+                                                      int row, int col, int useK, int useN, const uint64_t tilingPtr,
+                                                      const uint64_t dataPtr)
     {
         GlobalTensor<qType> globalGt;
         globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useN * useK);
@@ -74,8 +75,9 @@ public:
         DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[startIdx], param);
     };
 
-    __aicore__ inline void CopyVGradB1_Strd(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row, int col,
-                                            int useK, int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
+    __aicore__ inline static void CopyVGradB1_Strd(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row,
+                                                   int col, int useK, int useN, const uint64_t tilingPtr,
+                                                   const uint64_t dataPtr)
     {
         GlobalTensor<qType> globalGt;
         globalGt.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(const_cast<__gm__ void*>(gm)), useN * useK);

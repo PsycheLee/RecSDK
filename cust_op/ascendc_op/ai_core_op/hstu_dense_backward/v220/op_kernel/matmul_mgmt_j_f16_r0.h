@@ -67,8 +67,7 @@ public:
         const int64_t qGradAccumTempSpace = batchSize * headNum_ * maxSeqLen * headDim_;
 
         int64_t totalTempSpaceForOneVec = MID_USE_TIMES * (vGradAccumTempSpace + kGradAccumTempSpace) * sizeof(float) +
-                                          (qkMatmulTempSpace + gvMatmulTempSpace) * sizeof(qType) * COMPUTE_PIPE_NUM +
-                                          maskTempSpace * sizeof(qType);
+                                          (qkMatmulTempSpace + gvMatmulTempSpace) * sizeof(qType) * COMPUTE_PIPE_NUM;
 
         curAICWorkspace = reinterpret_cast<__gm__ uint8_t*>(workspace) + GetBlockIdx() * totalTempSpaceForOneVec;
 
@@ -254,8 +253,7 @@ public:
         const int64_t qGradAccumTempSpace = batchSize * headNum_ * maxSeqLen * headDim_;
 
         int64_t totalTempSpaceForOneVec = MID_USE_TIMES * (vGradAccumTempSpace + kGradAccumTempSpace) * sizeof(float) +
-                                          (qkMatmulTempSpace + gvMatmulTempSpace) * sizeof(qType) * COMPUTE_PIPE_NUM +
-                                          maskTempSpace * sizeof(qType);
+                                          (qkMatmulTempSpace + gvMatmulTempSpace) * sizeof(qType) * COMPUTE_PIPE_NUM;
 
         curAICWorkspace = reinterpret_cast<__gm__ uint8_t*>(workspace) + GetBlockIdx() * totalTempSpaceForOneVec;
 
