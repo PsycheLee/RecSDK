@@ -159,7 +159,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     TensorDesc input_1_tensor_desc = input_1_data_tensor.GetTensorDesc();
 
     Shape shape = input_1_tensor_desc.GetShape();
-    if (shape.GetDims() < 2) {
+    if (shape.GetDimNum() < 2) {
         std::cout << "unsupport const input shape" << std::endl;
         return GRAPH_FAILED;
     }
