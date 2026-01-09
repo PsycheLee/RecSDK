@@ -84,6 +84,8 @@ constexpr uint32_t INVALID_KEY_POS = std::numeric_limits<uint32_t>::max();
 
 constexpr int MAX_RESERVED_KEY_BIT = 62;
 
+constexpr uint32_t WARP_SIZE = 32;
+
 template <typename K>
 __forceinline__ __device__ D empty_digest() {
   const K hashed_key = Murmur3HashDevice(static_cast<K>(EMPTY_KEY));
@@ -234,7 +236,7 @@ struct Table {
   uint64_t capacity_divisor_shift = 0;  // quick div shift for kernel
 };
 
-enum class OccupyResult {
+enum OccupyResult {
   INITIAL,         ///< Initial status
   CONTINUE,        ///< Insert did not succeed, continue trying to insert
   OCCUPIED_EMPTY,  ///< New pair inserted successfully
