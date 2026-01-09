@@ -702,4 +702,78 @@ TEST_F(SaveTest, multiple_saves) {
   free_device_mem(device_scores);
 }
 
+// 测试10：保存后插入新数据再保存测试
+TEST_F(SaveTest, save_after_insert) {
+  constexpr size_t dim = 8;
+  constexpr size_t key_num1 = 512;
+  constexpr size_t key_num2 = 256;
+
+  HashTableOptions options{
+      .init_capacity = init_capacity,
+      .max_capacity = init_capacity,
+      .max_hbm_for_vectors = hbm_for_values,
+      .dim = dim,
+      .io_by_cpu = false,
+  };
+  HashTable<K, V, S, EvictStrategy::kLfu> table;
+  table.init(options);
+
+  // 第一批数据
+  vector<K> host_keys1(key_num1, 0);
+  vector<V> host_values1(key_num1 * dim, 0);
+  vector<S> host_scores1(key_num1, 0);
+  create_continuous_keys<K, S, V, dim>(host_keys1.data(), host_scores1.data(),
+                                       host_values1.data(), key_num1, 1);
+
+  K* device_keys1 = alloc_device_mem<K>(key_num1);
+  V* device_values1 = alloc_device_mem<V>(key_num1 * dim);
+  S* device_scores1 = alloc_device_mem<S>(key_num1);
+
+  copy_to_device(device_keys1, host_keys1.data(), key_num1);
+  copy_to_device(device_values1, host_values1.data(), key_num1 * dim);
+  copy_to_device(device_scores1, host_scores1.data(), key_num1);
+
+  table.insert_or_assign(key_num1, device_keys1, device_values1, device_scores1,
+                         stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(), key_num1);
+
+  // 第一次保存
+  MemoryKVFile<K, V, S> file1;
+  size_t saved_count1 = table.save(&file1, 1L * 1024 * 1024, stream_);
+  EXPECT_EQ(saved_count1, key_num1);
+
+  // 插入第二批数据
+  vector<K> host_keys2(key_num2, 0);
+  vector<V> host_values2(key_num2 * dim, 0);
+  vector<S> host_scores2(key_num2, 0);
+  create_continuous_keys<K, S, V, dim>(host_keys2.data(), host_scores2.data(),
+                                       host_values2.data(), key_num2,
+                                       key_num1 + 1);
+
+  K* device_keys2 = alloc_device_mem<K>(key_num2);
+  V* device_values2 = alloc_device_mem<V>(key_num2 * dim);
+  S* device_scores2 = alloc_device_mem<S>(key_num2);
+
+  copy_to_device(device_keys2, host_keys2.data(), key_num2);
+  copy_to_device(device_values2, host_values2.data(), key_num2 * dim);
+  copy_to_device(device_scores2, host_scores2.data(), key_num2);
+
+  table.insert_or_assign(key_num2, device_keys2, device_values2, device_scores2,
+                         stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+  EXPECT_EQ(table.size(), key_num1 + key_num2);
+
+  // 第二次保存
+  MemoryKVFile<K, V, S> file2;
+  size_t saved_count2 = table.save(&file2, 1L * 1024 * 1024, stream_);
+  EXPECT_EQ(saved_count2, key_num1 + key_num2);
+
+  free_device_mem(device_keys1);
+  free_device_mem(device_values1);
+  free_device_mem(device_scores1);
+  free_device_mem(device_keys2);
+  free_device_mem(device_values2);
+  free_device_mem(device_scores2);
+}
 
