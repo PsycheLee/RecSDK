@@ -647,6 +647,10 @@ void find_pointers(std::shared_ptr<dyn_emb::DynamicVariableBase> table, const si
     if (n == 0) {
         return;
     }
+
+    TORCH_CHECK(n == keys.size(0) && n == values.size(0) && n == founds.size(0),
+                "find_pointers: n must equal to the size of keys, values and founds tensors.");
+
     auto stream = c10_npu::getCurrentNPUStream().stream(true);
     auto values_data_ptr = reinterpret_cast<void**>(values.data_ptr<int64_t>());
     auto found_tensor_data_ptr = founds.data_ptr<bool>();
