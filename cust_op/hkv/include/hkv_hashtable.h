@@ -49,6 +49,7 @@
 #include "aclrtlaunch_assign_scores_kernel.h"
 #include "aclrtlaunch_assign_scores_kernel_with_filter.h"
 #include "aclrtlaunch_rehash_kernel.h"
+#include "aclrtlaunch_insert_and_evict_kernel.h"
 #include "memory_pool.h"
 #include "table.h"
 #include "tiling/platform/platform_ascendc.h"
@@ -1168,6 +1169,10 @@ class HashTable : public HashTableBase<K, V, S> {
     if (n == 0) {
       return;
     }
+    if (keys == nullptr || values == nullptr || evicted_keys == nullptr || 
+        evicted_values == nullptr || d_evicted_counter == nullptr) {
+ 	    return;
+ 	  }
 
     while (!reach_max_capacity_ &&
            fast_load_factor(n, stream) > options_.max_load_factor) {
@@ -1178,7 +1183,21 @@ class HashTable : public HashTableBase<K, V, S> {
       check_evict_strategy(scores);
     }
 
-    std::cout << "[Unsupport insert_and_evict yet]\n";
+    // Currently only need eviction when using HashTable as HBM cache.
+    if (!is_fast_mode()) {
+      throw std::runtime_error("Only allow insert_and_evict in pure HBM mode.");
+    }
+
+    ACLRT_LAUNCH_KERNEL(insert_and_evict_kernel)(
+      block_dim_, stream, table_->buckets, table_->buckets_size,
+      table_->capacity, options_.max_bucket_size, options_.dim,
+      const_cast<key_type*>(keys), const_cast<value_type*>(values),
+      const_cast<score_type*>(scores), evicted_keys, evicted_values,
+      evicted_scores, d_evicted_counter, n, global_epoch_, evict_strategy,
+      value_size_, table_->max_bucket_shift, table_->capacity_divisor_magic,
+      table_->capacity_divisor_shift);
+
+    NpuCheckError();
     return;
   }
 
@@ -1236,9 +1255,18 @@ class HashTable : public HashTableBase<K, V, S> {
     if (n == 0) {
       return 0;
     }
+    auto dev_ws{dev_mem_pool_->get_workspace<1>(sizeof(size_type), stream)};
+    auto d_evicted_counter{dev_ws.get<size_type*>(0)};
+    NPU_CHECK(aclrtMemset(d_evicted_counter, sizeof(size_type), 0, sizeof(size_type)));
+
+    insert_and_evict(n, keys, values, scores, evicted_keys, evicted_values, evicted_scores, d_evicted_counter,
+                     stream, unique_key, ignore_evict_strategy);
 
     size_type h_evicted_counter = 0;
-    std::cout << "[Unsupport insert_and_evict yet]\n";
+    NPU_CHECK(aclrtMemcpyAsync(&h_evicted_counter, sizeof(size_type),
+              d_evicted_counter, sizeof(size_type),
+              ACL_MEMCPY_DEVICE_TO_HOST, stream));
+    NPU_CHECK(aclrtSynchronizeStream(stream));
     NpuCheckError();
     return h_evicted_counter;
   }
