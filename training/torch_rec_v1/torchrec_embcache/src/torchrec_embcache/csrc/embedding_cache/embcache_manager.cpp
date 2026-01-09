@@ -258,7 +258,12 @@ void EmbcacheManager::RecordBatchKeys(const at::Tensor& batchKeys, const std::ve
         // 保存每个表查询的key到增量key集合中
         if (embConfigs_[idx].isIncremental) {
             auto& incrementalKeySet = incrementalKeySets_[idx];
-            incrementalKeySet.insert(batchKeysVec.begin(), batchKeysVec.end());
+            for (const auto& key : batchKeysVec) {
+                // 准入时会过滤掉无效key，无需再插入
+                if (key != INVALID_KEY) {
+                    incrementalKeySet.insert(key);
+                }
+            }
         }
     }
 }
