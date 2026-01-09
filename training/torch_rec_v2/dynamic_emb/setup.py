@@ -94,6 +94,7 @@ class CMakeBuild(build_ext):
         # 查找依赖库
         lib_patterns = [
             'libdynamic_emb_op_*.so',
+            'libasc_kernel_lib.so'
         ]
         
         # 搜索路径
