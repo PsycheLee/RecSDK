@@ -1101,13 +1101,23 @@ class HashTable : public HashTableBase<K, V, S> {
       check_evict_strategy(scores);
     }
 
+    uint64_t n_align_warp = ((n + WARP_NUM - 1) / WARP_NUM) * WARP_NUM;
+    // group_size的值只能在[2,4,8,16,32]中选取，不同dim的选择为实测性能最佳结果
+    int32_t group_size = 16;
+    if (table_->dim < 8) {
+      group_size = 2;
+    } else if (table_->dim < 16) {
+      group_size = 4;
+    } else if (table_->dim < 32) {
+      group_size = 8;
+    }
     ACLRT_LAUNCH_KERNEL(insert_or_assign_kernel)(
         block_dim_, stream, table_->buckets, table_->buckets_size,
-        table_->capacity, options_.max_bucket_size, options_.dim,
+        table_->capacity, table_->bucket_max_size, table_->dim,
         const_cast<key_type*>(keys), const_cast<value_type*>(values),
         const_cast<score_type*>(scores), n, global_epoch_, evict_strategy_,
         value_size_, table_->max_bucket_shift, table_->capacity_divisor_magic,
-        table_->capacity_divisor_shift);
+        table_->capacity_divisor_shift, n_align_warp, group_size);
 
     NpuCheckError();
   }
