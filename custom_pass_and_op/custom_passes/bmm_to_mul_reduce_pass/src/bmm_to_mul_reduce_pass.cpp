@@ -63,7 +63,7 @@ graphStatus ReplaceNode(GraphPtr& graph, const char* name_prefix, std::vector<GN
 
     int64_t reduce_axis = -1;
     TensorDesc reduce_axis_tensordesc(ge::Shape({1}), FORMAT_ND, DT_INT64);
-    reduce_axis_tensordesc(ge::Shape({1}));
+    reduce_axis_tensordesc.SetOriginShape(ge::Shape({1}));
     Tensor reduce_axis_tensor(reduce_axis_tensordesc);
     reduce_axis_tensor.SetData(reinterpret_cast<uint8_t*>(&reduce_axis), sizeof(int64_t));
     auto axis = op::Const("axis").set_attr_value(reduce_axis_tensor);
