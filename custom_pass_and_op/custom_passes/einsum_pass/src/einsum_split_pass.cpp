@@ -103,7 +103,7 @@ EinSumPassStatus transLabels(const std::string& child_equation, const size_t& nu
     bool ell_in_input = false;
     size_t ell_loc = 0;
     for (std::size_t i = 0; i < child_equation.length(); ++i) {
-        if (ell_in_input && ell_loc + 2 <= i) {
+        if (ell_in_input && ell_loc + 2 >= i) {
             continue;
         }
         const unsigned char label = child_equation[i];
@@ -164,11 +164,11 @@ EinSumPassStatus SplitEquation(const size_t& num_ops, const size_t& output_num, 
     const auto arrow_pos = equation.find("->");
     const auto lhs = equation.substr(0, arrow_pos);
     const auto rhs = equation.substr(arrow_pos + 2);
-    if (transLabels(lhs, num_ops, op_labels, label_used) != GRAPH_SUCCESS) {
+    if (transLabels(lhs, num_ops, op_labels, label_used) != EinSumPassStatus::SUCCESS) {
         std::cout << "trans labels for input failed." << std::endl;
         return EinSumPassStatus::ERROR;
     }
-    if (transLabels(rhs, output_num, out_labels, label_used) != GRAPH_SUCCESS) {
+    if (transLabels(rhs, output_num, out_labels, label_used) != EinSumPassStatus::SUCCESS) {
         std::cout << "trans labels for output failed." << std::endl;
         return EinSumPassStatus::ERROR;
     }
