@@ -166,20 +166,12 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
         std::cout << "remove expand_dim failed" << std::endl;
         return GRAPH_FAILED;
     };
-    if (graph->RemoveNode(*greater_equal_input1) != GRAPH_SUCCESS) {
-        std::cout << "remove greater equal input 1 node failed" << std::endl;
-        return GRAPH_FAILED;
-    };
     if (graph->RemoveNode(*gather_input_1) != GRAPH_SUCCESS) {
         std::cout << "remove gather input 1 node failed" << std::endl;
         return GRAPH_FAILED;
     };
     if (graph->RemoveNode(*gather_input_2) != GRAPH_SUCCESS) {
         std::cout << "remove gather input 2 node failed" << std::endl;
-        return GRAPH_FAILED;
-    };
-    if (graph->RemoveNode(*maximum_input_1) != GRAPH_SUCCESS) {
-        std::cout << "remove maximum input 1 node failed" << std::endl;
         return GRAPH_FAILED;
     };
 
