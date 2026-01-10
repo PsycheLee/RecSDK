@@ -32,8 +32,8 @@ REGISTER_OP("UserItemFlashAttention")
     .Input("value_item: value_item_type")
     .Output("attention_out: T")
     .Attr("T: {float16, float32, bfloat16} = DT_FLOAT")
-    .Attr("key_item_type: list({float16, float32, bfloat16}) >= 0") // 通过属性来标记动态输入个数
-    .Attr("value_item_type: list({float16, float32, bfloat16}) >= 0")
+    .Attr("key_item_type: list({float16, float32, bfloat16}) >= 0 = []") // 通过属性来标记动态输入个数
+    .Attr("value_item_type: list({float16, float32, bfloat16}) >= 0 = []")
     .SetShapeFn([](InferenceContext *c) {
       return Status::OK();
     });

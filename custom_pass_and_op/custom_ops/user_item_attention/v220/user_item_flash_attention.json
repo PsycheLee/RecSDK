@@ -1,6 +1,6 @@
 [
     {
-        "op":"DummyTensor",
+        "op":"UserItemFlashAttention",
         "input_desc":[
         ],
         "output_desc":[
