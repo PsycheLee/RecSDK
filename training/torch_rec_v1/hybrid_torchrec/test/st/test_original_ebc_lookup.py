@@ -21,7 +21,7 @@ from torch.optim import Adagrad, SGD, SparseAdam
 from torchrec.distributed.sharding_plan import get_default_sharders
 
 from dataset import RandomRecDataset, Batch
-from model import Model
+from model import ModelEc
 from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data import DataLoader
 from util import setup_logging
@@ -38,7 +38,7 @@ from torchrec.distributed.types import ShardingEnv
 from torchrec.optim.apply_optimizer_in_backward import apply_optimizer_in_backward
 from torchrec.optim.keyed import CombinedOptimizer
 
-WORLD_SIZE = 2
+WORLD_SIZE = 1
 LOOP_TIMES = 20
 ACCUMULATE_STEP = 5
 BATCH_NUM = 1000
@@ -150,7 +150,7 @@ class TestModel:
                 ec.embeddings[config.name].sparse = True
 
         num_features = sum([c.num_features() for c in embedding_config])
-        ec = Model(ec, num_features)
+        ec = ModelEc(ec, num_features)
         model = DDP(ec, device_ids=None, process_group=pg)
 
         opt = optim(model.parameters(), **OPTIMIZER_PARAM[optim])
@@ -185,7 +185,7 @@ class TestModel:
         table_num = len(embedding_config)
         ec = EmbeddingCollection(device=torch.device("meta"), tables=embedding_config)
         num_features = sum([c.num_features() for c in embedding_config])
-        ec = Model(ec, num_features)
+        ec = ModelEc(ec, num_features)
 
         apply_optimizer_in_backward(
             optimizer_class=optim,
