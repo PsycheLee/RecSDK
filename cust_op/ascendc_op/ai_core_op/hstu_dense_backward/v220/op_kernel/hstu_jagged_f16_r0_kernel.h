@@ -143,9 +143,9 @@ public:
                           mm_mgmt_.vGradMatmul_, (TCubeTiling*)nullptr, mm_mgmt_.qGradMatmul_, (TCubeTiling*)nullptr,
                           mm_mgmt_.kGradMatmul_, (TCubeTiling*)nullptr);
 
-        // REGIST_MATMUL_OBJ(&pipe, GetSysWorkSpacePtr(), qkMatmul, &args.tilingDataPtr->qkMatmul, qGradMatmul,
-        //                   &args.tilingDataPtr->qGradMatmul, kGradMatmul, &args.tilingDataPtr->kGradMatmul, vGradMatmul,
-        //                   &tilingData.vGradMatmul);
+        // REGIST_MATMUL_OBJ(&pipe, GetSysWorkSpacePtr(), mm_mgmt_.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mm_mgmt_.qGradMatmul_,
+        //                   &args.tilingDataPtr->qGradMatmul, mm_mgmt_.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mm_mgmt_.vGradMatmul_,
+        //                   &args.tilingDataPtr->vGradMatmul);
         uint64_t tilingPtr = reinterpret_cast<uint64_t>(args.tiling);
         mm_mgmt_.qkOrGvMatmul_.SetUserDefInfo(tilingPtr);
         mm_mgmt_.vGradMatmul_.SetUserDefInfo(tilingPtr);
@@ -176,7 +176,7 @@ public:
         aivNum_ = GetBlockNum() * VCORE_NUM_IN_ONE_AIC;
 
         AddrArgs addrArgs = {args.grad, args.q, args.k, args.v, args.qGrad, args.kGrad, args.vGrad, args.workspace};
-        BaseShapeArgs baseShape = {batchSize_, headNum_, headDim_, maxSeqLen_};
+        BaseShapeArgs baseShape = {totalBatchSize, batchSize_, headNum_, headDim_, maxSeqLen_};
         mm_mgmt_.Init(&addrArgs, &baseShape);
 
         enableTargetMask_ = backwardTilingData_->enableTargetMask == 1;
@@ -582,9 +582,13 @@ public:
     GlobalTensor<qType> maskGt_;      // PreInit中SetGlobalBuffer赋指针和长度
     GlobalTensor<qType> biasGradGt_;  // PreInit中SetGlobalBuffer赋指针和长度
 
+    using MgmtCommon = MmMgmtCommon<qType, blockHeightQ, blockHeightK, headDimPadding, HstuDenseBackwardTilingData>;
+
     // Matmul
     MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headDimPadding, HstuDenseBackwardTilingData>
         mm_mgmt_;  // Init中Init方法传入指针和shape
+    HstuMatmulMgmtInterface<qType, blockHeightQ, blockHeightK, HstuDenseBackwardTilingData, MgmtCommon> mmMgmtInterface_;
+
     // QAccum
     qBlockAccumKernel<float, qType, seqOffsetType> qAccumKernel_;
     // Trans

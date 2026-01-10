@@ -87,10 +87,11 @@ struct AddrArgs {
 };
 
 struct BaseShapeArgs {
-    int64_t batchSize;
-    int64_t headNum;
-    int64_t headDim;
-    int64_t maxSeqLen;
+    uint32_t totalBatchSize;
+    uint32_t batchSize;
+    uint32_t headNum;
+    uint32_t headDim;
+    uint32_t maxSeqLen;
 };
 
 __aicore__ inline void DoVWhenMte2Finish(TPipe* pipePtr)
