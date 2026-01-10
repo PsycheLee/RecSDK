@@ -5,6 +5,8 @@
 #
 # This source code is licensed under the BSD-style license found in the
 # LICENSE file in the root directory of this source tree.
+from typing import Dict
+
 import torch
 
 from dataset import Batch
@@ -39,5 +41,33 @@ class Model(torch.nn.Module):
         else:
             result = self._ebc(batch.sparse_features)
             result = permute_values(result, self.feature_num)
+        loss = result.sum()
+        return loss, result
+
+
+def permute_values_ec(result: Dict, feature_num) -> torch.Tensor:
+    keys_nums = feature_num
+    values = []
+    for k in range(keys_nums):
+        k = f"feat{k}"
+        jt = result[k].values()
+        values.append(jt)
+    values = torch.concat(values, dim=1)
+    return values
+
+
+class ModelEc(torch.nn.Module):
+    def __init__(self, ec, feature_num):
+        super().__init__()
+        self._ec = ec
+        self.feature_num = feature_num
+
+    @property
+    def ec(self):
+        return self._ec
+
+    def forward(self, batch: Batch):
+        result = self._ec(batch.sparse_features)
+        result = permute_values_ec(result, self.feature_num)
         loss = result.sum()
         return loss, result
