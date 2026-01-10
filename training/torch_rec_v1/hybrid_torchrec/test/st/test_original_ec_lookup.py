@@ -17,7 +17,7 @@ import torch
 import torch_npu
 import torch.multiprocessing as mp
 import torch.distributed as dist
-from torch.optim import Adagrad, SGD, SparseAdam, Adam
+from torch.optim import Adagrad, SGD
 from torchrec.distributed.sharding_plan import get_default_sharders
 
 from dataset import RandomRecDataset, Batch
@@ -45,7 +45,6 @@ LOOP_TIMES = 100
 BATCH_NUM = 100
 
 OPTIMIZER_PARAM = {
-    # 注: Rec SDK Torch中Adam优化器融合算子使用的更新算法为sparse 更新，和SparseAdam算法对应,和torch原生Adam优化器更新算法有差异
     Adagrad: dict(lr=0.02, eps=1.0e-8),
     SGD: dict(lr=0.02),
 }
