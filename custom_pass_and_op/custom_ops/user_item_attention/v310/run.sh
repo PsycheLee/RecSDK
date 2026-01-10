@@ -68,9 +68,6 @@ fi
 # vendor_name字段值不能包含customize；包含会导致多算子部署场景CANN的vendors路径下config.ini文件内容截取错误
 sed -i 's:"customize":"user_item_flash_attention":g' CMakePresets.json
 
-# 增加LOG_CPP编译选项支持错误日志打印
-sed -i "1 i include(../../../../cmake/func.cmake)" ./op_host/CMakeLists.txt
-
 line1=`awk '/target_compile_definitions(cust_optiling PRIVATE OP_TILING_LIB)/{print NR}' ./op_host/CMakeLists.txt`
 sed -i "${line1}s/OP_TILING_LIB/OP_TILING_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
 
