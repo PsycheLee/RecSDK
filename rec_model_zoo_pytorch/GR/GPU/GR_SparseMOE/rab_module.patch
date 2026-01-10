@@ -42,6 +42,16 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 diff --git a/examples/hstu/benchmark/inference_benchmark_random_2k.py b/examples/hstu/benchmark/inference_benchmark_random_2k.py
 --- a/examples/hstu/benchmark/inference_benchmark_random_2k.py	(revision 0b6025d31aef182acd925192d0e8e735c91a195c)
 +++ b/examples/hstu/benchmark/inference_benchmark_random_2k.py	(date 1766024041387)
+Subject: [PATCH] TST
+---
+Index: examples/hstu/benchmark/inference_benchmark_random_2k.py
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/examples/hstu/benchmark/inference_benchmark_random_2k.py b/examples/hstu/benchmark/inference_benchmark_random_2k.py
+--- a/examples/hstu/benchmark/inference_benchmark_random_2k.py	(revision 0b6025d31aef182acd925192d0e8e735c91a195c)
++++ b/examples/hstu/benchmark/inference_benchmark_random_2k.py	(date 1768027072160)
 @@ -51,12 +51,25 @@
  is_use_npu_input = int(os.getenv("USE_NPU_INPUT")) == 1
  batch_size = int(os.getenv("BATCH_SIZE", "1"))
@@ -70,7 +80,7 @@ diff --git a/examples/hstu/benchmark/inference_benchmark_random_2k.py b/examples
      max_incremental_seqlen = (max_seqlen - max_num_candidates) // 2
  
      # context_emb_size = 1000
-@@ -75,14 +88,19 @@
+@@ -75,14 +88,21 @@
          [fc.max_sequence_length * len(fc.feature_names) for fc in feature_configs]
      )
  
@@ -88,14 +98,17 @@ diff --git a/examples/hstu/benchmark/inference_benchmark_random_2k.py b/examples
 +        inference_dtype = torch.float32
 +    else:
 +        inference_dtype = torch.bfloat16
++
++    bs_list = [max_batch_size] if not test_dynamic else [2**i for i in range(math.ceil(math.log2(max_batch_size)) + 1)]
      hstu_cudagraph_configs = {
-         "batch_size": [2**i for i in range(math.ceil(math.log2(max_batch_size)) + 1)],
+-        "batch_size": [2**i for i in range(math.ceil(math.log2(max_batch_size)) + 1)],
 -        "length_per_sequence": [i * 256 for i in range(8, 9)],
++        "batch_size": bs_list,
 +        "length_per_sequence": [max_seqlen],
      }
  
  
-@@ -92,7 +110,7 @@
+@@ -92,7 +112,7 @@
          num_attention_heads=num_heads,
          head_dim=head_dim,
          dtype=inference_dtype,
@@ -104,7 +117,7 @@ diff --git a/examples/hstu/benchmark/inference_benchmark_random_2k.py b/examples
          max_batch_size=max_batch_size,
      )
  
-@@ -127,10 +145,15 @@
+@@ -127,10 +147,15 @@
              cudagraph_configs=hstu_cudagraph_configs,
          )
  
@@ -124,7 +137,7 @@ diff --git a/examples/hstu/benchmark/inference_benchmark_random_2k.py b/examples
          model_predict.to(torch.cuda.current_device())
  
          total_params = sum(param.numel() for name, param in model_predict.named_parameters()
-@@ -141,10 +164,14 @@
+@@ -141,10 +166,14 @@
  
          if use_float16:
              model_predict.half()
@@ -139,7 +152,7 @@ diff --git a/examples/hstu/benchmark/inference_benchmark_random_2k.py b/examples
  
          data_generator = RandomInferenceDataGenerator(
              feature_configs=feature_configs,
-@@ -159,12 +186,13 @@
+@@ -159,12 +188,13 @@
              full_mode=True,
          )
  
