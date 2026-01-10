@@ -42,16 +42,6 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 diff --git a/examples/hstu/benchmark/inference_benchmark_random_2k.py b/examples/hstu/benchmark/inference_benchmark_random_2k.py
 --- a/examples/hstu/benchmark/inference_benchmark_random_2k.py	(revision 0b6025d31aef182acd925192d0e8e735c91a195c)
 +++ b/examples/hstu/benchmark/inference_benchmark_random_2k.py	(date 1766024041387)
-Subject: [PATCH] TST
----
-Index: examples/hstu/benchmark/inference_benchmark_random_2k.py
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
-diff --git a/examples/hstu/benchmark/inference_benchmark_random_2k.py b/examples/hstu/benchmark/inference_benchmark_random_2k.py
---- a/examples/hstu/benchmark/inference_benchmark_random_2k.py	(revision 0b6025d31aef182acd925192d0e8e735c91a195c)
-+++ b/examples/hstu/benchmark/inference_benchmark_random_2k.py	(date 1768027072160)
 @@ -51,12 +51,25 @@
  is_use_npu_input = int(os.getenv("USE_NPU_INPUT")) == 1
  batch_size = int(os.getenv("BATCH_SIZE", "1"))
