@@ -1,0 +1,9 @@
+[
+    {
+        "op":"DummyTensor",
+        "input_desc":[
+        ],
+        "output_desc":[
+        ]
+    }
+]

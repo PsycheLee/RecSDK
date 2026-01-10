@@ -23,7 +23,7 @@ export PATH=$parent_dir:$PATH
 
 # 利用msopgen生成可编译文件
 rm -rf ./user_item_flash_attention
-msopgen gen -i uset_item_flash_attention.json -f tf -c ai_core-Ascend910B2C -lan cpp -out ./user_item_flash_attention -m 0 -op UserItemFlashAttention
+msopgen gen -i user_item_flash_attention.json -f tf -c ai_core-Ascend910B2C -lan cpp -out ./user_item_flash_attention -m 0 -op UserItemFlashAttention
 mv user_item_flash_attention/op_kernel/CMakeLists.txt op_kernel
 mv user_item_flash_attention/op_host/CMakeLists.txt op_host
 rm -rf user_item_flash_attention/op_kernel
