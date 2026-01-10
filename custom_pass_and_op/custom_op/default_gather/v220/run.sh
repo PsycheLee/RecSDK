@@ -30,8 +30,6 @@ rm -rf default_gather/op_kernel
 rm -rf default_gather/host
 cp -rf op_kernel default_gather/
 cp -rf op_host default_gather/
-rm -rf op_kernel/CMakeLists.txt
-rm -rf op_host/CMakeLists.txt 
 
 cd default_gather
 
