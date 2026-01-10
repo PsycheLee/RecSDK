@@ -28,6 +28,7 @@ constexpr const char* const kTypeGatherV2 = "GatherV2";
 constexpr const char* const kTypeMaximum = "Maximum";
 constexpr const char* const kTypeData = "Data";
 constexpr const char* const kTypeConst = "Const";
+constexpr const char* const kTypeConstant = "Constant";
 constexpr const char* const kTypeDefaultGather = "DefaultGather";
 }  // namespace
 
@@ -40,6 +41,11 @@ void FindNodesCanFusion(GraphPtr& graph, std::vector<GNode>& nodes_can_fusion)
             nodes_can_fusion.emplace_back(node);
         }
     }
+}
+
+bool CheckConstNodeType(AscendString node_type)
+{
+    return node_type != kTypeConst && node_type != kTypeConstant;
 }
 
 graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContext& context, int64_t& replaced_count)
@@ -59,7 +65,7 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
     select_input_node2->GetType(select_input_type2);
 
     if (select_input_type0 != kTypeExpandDims || select_input_type1 != kTypeGatherV2 ||
-        select_input_type2 != kTypeConst) {
+        CheckConstNodeType(select_input_type2)) {
         return GRAPH_SUCCESS;
     }
 
@@ -79,7 +85,7 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
     AscendString greater_equal_input_type1;
     greater_equal_input1->GetType(greater_equal_input_type1);
 
-    if (greater_equal_input_type1 != kTypeConst) {
+    if (CheckConstNodeType(greater_equal_input_type1)) {
         return GRAPH_SUCCESS;
     }
 
@@ -107,7 +113,7 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
     AscendString maximum_input_type1;
     maximum_input_1->GetType(maximum_input_type1);
 
-    if (maximum_input_type1 != kTypeConst) {
+    if (CheckConstNodeType(maximum_input_type1)) {
         return GRAPH_SUCCESS;
     }
 
