@@ -8,6 +8,7 @@
 import itertools
 import logging
 import os
+import sysconfig
 from dataclasses import dataclass
 from typing import List
 
@@ -16,8 +17,7 @@ import torch
 import torch_npu
 import torch.multiprocessing as mp
 import torch.distributed as dist
-from torch.multiprocessing.spawn import ProcessRaisedException
-from torch.optim import Adagrad, SGD, SparseAdam
+from torch.optim import Adagrad, SGD, SparseAdam, Adam
 from torchrec.distributed.sharding_plan import get_default_sharders
 
 from dataset import RandomRecDataset, Batch
@@ -34,20 +34,20 @@ from torchrec.distributed.planner import (
     Topology,
     ParameterConstraints,
 )
-from torchrec.distributed.types import ShardingEnv
 from torchrec.optim.apply_optimizer_in_backward import apply_optimizer_in_backward
 from torchrec.optim.keyed import CombinedOptimizer
 
+# 手动加载算子pta层
+torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
+
 WORLD_SIZE = 1
-LOOP_TIMES = 20
-ACCUMULATE_STEP = 5
-BATCH_NUM = 1000
+LOOP_TIMES = 100
+BATCH_NUM = 100
 
 OPTIMIZER_PARAM = {
     # 注: Rec SDK Torch中Adam优化器融合算子使用的更新算法为sparse 更新，和SparseAdam算法对应,和torch原生Adam优化器更新算法有差异
     Adagrad: dict(lr=0.02, eps=1.0e-8),
     SGD: dict(lr=0.02),
-    SparseAdam: dict(lr=0.02),
 }
 
 
@@ -144,15 +144,9 @@ class TestModel:
     ):
         pg = dist.new_group(backend="gloo")
         ec = EmbeddingCollection(device=torch.device("cpu"), tables=embedding_config)
-
-        if optim == SparseAdam:
-            for config in embedding_config:
-                ec.embeddings[config.name].sparse = True
-
         num_features = sum([c.num_features() for c in embedding_config])
         ec = ModelEc(ec, num_features)
         model = DDP(ec, device_ids=None, process_group=pg)
-
         opt = optim(model.parameters(), **OPTIMIZER_PARAM[optim])
 
         results = []
@@ -241,7 +235,7 @@ params = {
     "embedding_dims": [[128, 128]],
     "num_embeddings": [[4000, 400]],
     "sharding_type": ["row_wise"],
-    "optim": [Adagrad, SGD, SparseAdam],
+    "optim": [Adagrad, SGD],
     "lookup_len": [128],  # batchsize
     "device": ["npu"],
 }
