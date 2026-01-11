@@ -133,18 +133,21 @@ struct JaggedFp8R0TaskInfo {
 };
 
 
-template <typename qType, typename seqOffsetType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headDimPadding, class MatmulMgmtType>
+template <typename qType, typename seqOffsetType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headDimPadding, class MatmulMgmtType, class VectorScoreType>
 class HstuJaggedF16R0Kernel {
 public:
     using MmInterface = HstuMatmulMgmtInterface<qType, blockHeightQ, blockHeightK, HstuDenseBackwardTilingData, MatmulMgmtType>;
+    using VsInterface = VectorScoreInterface<qType, VectorScoreType>;
     __aicore__ inline HstuJaggedF16R0Kernel() {}
 
     __aicore__ inline void Compute(Args& args, 
-        MmInterface* mmInterface
+        MmInterface* mmInterface,
+        VsInterface* vectorScoreInterface
     )
 
     {
         mm_mgmt_ = mmInterface;
+        vectorScoreInterface_ = vectorScoreInterface;
         // REGIST_MATMUL_OBJ(&pipe, GetSysWorkSpacePtr(), mm_mgmt_.qkOrGvMatmul_, (TCubeTiling*)nullptr,
         //                   mm_mgmt_.vGradMatmul_, (TCubeTiling*)nullptr, mm_mgmt_.qGradMatmul_, (TCubeTiling*)nullptr,
         //                   mm_mgmt_.kGradMatmul_, (TCubeTiling*)nullptr);
@@ -212,7 +215,7 @@ public:
 
         VectorScoreAttrs vectorScoreAttrs = {siluScale_, alpha_, enableBias_, maskType_};
         VectorScoreGtInfo<qType> vectorScoreGtInfo = {mm_mgmt_->qkTemp_, mm_mgmt_->gvTemp_, maskGt_, baisGt_, biasGradGt_};
-        vectorScoreKernel_.Init(&pipe, bnssLayout_, &vectorScoreAttrs, &vectorScoreGtInfo);
+        vectorScoreInterface_->Init(&pipe, bnssLayout_, &vectorScoreAttrs, &vectorScoreGtInfo);
     }
 
     __aicore__ inline void PreInit(Args& args)
@@ -384,7 +387,7 @@ public:
         int64_t headId = computeTaskInfo_[curTaskId].GetHeadId();
         int64_t rowId = computeTaskInfo_[curTaskId].GetRowId();
         int64_t colId = computeTaskInfo_[curTaskId].GetColId();
-        vectorScoreKernel_.VecScoreJagged(curTaskId * blockHeightQ * blockHeightK, batchId, headId, rowId, colId,
+        vectorScoreInterface_->VecScoreJagged(curTaskId * blockHeightQ * blockHeightK, batchId, headId, rowId, colId,
                                           computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(),
                                           blockMaskParams_[curTaskId]);
     }
@@ -596,6 +599,7 @@ public:
     TransStrideHdDKernel<float, qType> transKernel_;
     // VectorScore
     HstuVectorScoreCommon<qType, blockHeightQ, blockHeightK> vectorScoreKernel_;
+    VectorScoreInterface<qType, VectorScoreType>* vectorScoreInterface_;
 
 protected:
     uint32_t startColBlock_ = 0;                                  // PreInit中startColBlock_ = colBlock[0];

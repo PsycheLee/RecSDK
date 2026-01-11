@@ -21,6 +21,7 @@ See the License for the specific language governing permissions and
 #include "hstu_dense_backward_kernel.h"
 #include "hstu_jagged_f16_r0_kernel.h"
 #include "static_switch.h"
+#include "vector_score.h"
 constexpr static int64_t HEAD_NUM_4 = 4;
 constexpr static int64_t HEAD_NUM_8 = 8;
 constexpr static int64_t HEAD_DIM_64 = 64;
@@ -47,6 +48,10 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
     if (TILING_KEY_IS(5)) {
         using MMCOM = HstuDenseBackward::MmMgmtCommon<float, BLOCK_HEIGHT_128, BLOCK_HEIGHT_128, HEAD_DIM_PADDING, HstuDenseBackwardTilingData>; 
         MMCOM mmMgmtCommon;
+
+        using VsKernelType = HstuDenseBackward::HstuVectorScoreCommon<float, BLOCK_HEIGHT_128, BLOCK_HEIGHT_128>;
+        VsKernelType vectorScoreKernel;
+
         HstuDenseBackward::HstuJaggedF16R0Kernel<float, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_128,
             BLOCK_HEIGHT_128, HEAD_DIM_PADDING, MMCOM>
             kernel;
@@ -59,11 +64,13 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
         mmMgmtCommon.qGradMatmul_.SetUserDefInfo(tilingPtr);
         mmMgmtCommon.kGradMatmul_.SetUserDefInfo(tilingPtr);
 
-        kernel.Compute(args, &mmMgmtCommon);
+        kernel.Compute(args, &mmMgmtCommon, &vectorScoreKernel);
 
     } else if (TILING_KEY_IS(4)) {
         using MMCOM = HstuDenseBackward::MmMgmtCommon<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuDenseBackwardTilingData>; 
         MMCOM mmMgmtCommon;
+        using VsKernelType = HstuDenseBackward::HstuVectorScoreCommon<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
+        VsKernelType vectorScoreKernel;
         HstuDenseBackward::HstuJaggedF16R0Kernel<bfloat16_t, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
                                                     BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM>
             kernel;
@@ -76,10 +83,12 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
         mmMgmtCommon.qGradMatmul_.SetUserDefInfo(tilingPtr);
         mmMgmtCommon.kGradMatmul_.SetUserDefInfo(tilingPtr);
         
-        kernel.Compute(args, &mmMgmtCommon);
+        kernel.Compute(args, &mmMgmtCommon, &vectorScoreKernel);
     } else if (TILING_KEY_IS(3)) {
         using MMCOM = HstuDenseBackward::MmMgmtCommon<half, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuDenseBackwardTilingData>; 
         MMCOM mmMgmtCommon;
+        using VsKernelType = HstuDenseBackward::HstuVectorScoreCommon<half, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
+        VsKernelType vectorScoreKernel;
         HstuDenseBackward::HstuJaggedF16R0Kernel<half, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
                                                     BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM>
             kernel;
@@ -92,7 +101,7 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
         mmMgmtCommon.qGradMatmul_.SetUserDefInfo(tilingPtr);
         mmMgmtCommon.kGradMatmul_.SetUserDefInfo(tilingPtr);
         
-        kernel.Compute(args, &mmMgmtCommon);
+        kernel.Compute(args, &mmMgmtCommon, &vectorScoreKernel);
     } else if (TILING_KEY_IS(2)) {
         HstuDenseBackward::HstuDenseBackwardKernel<float> kernel;
         kernel.Compute(args);
