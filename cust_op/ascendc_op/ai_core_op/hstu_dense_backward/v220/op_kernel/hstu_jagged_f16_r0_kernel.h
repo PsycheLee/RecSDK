@@ -153,7 +153,7 @@ public:
         // //                   &args.tilingDataPtr->qGradMatmul, mm_mgmt_.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mm_mgmt_.vGradMatmul_,
         // //                   &args.tilingDataPtr->vGradMatmul);
 
-
+        backwardTilingData_ = args.tilingDataPtr;
         this->Init(args);
         this->PreInit(args);
 
@@ -469,7 +469,7 @@ public:
             mm_mgmt_->vGradMatmulWait();
             mm_mgmt_->kGradMatmulWait();
             mm_mgmt_->qGradMatmulWait();
-            DoTransJagged(taskId - 1, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad_);
+            DoTransJagged(taskId - 1, mm_mgmt_->vGradAccumTemp_, mm_mgmt_->vGrad_);
             DoTransJagged(taskId - 1, mm_mgmt_->kGradAccumTemp_, mm_mgmt_->kGrad_);
         }
     }
@@ -595,7 +595,7 @@ public:
     // Trans
     TransStrideHdDKernel<float, qType> transKernel_;
     // VectorScore
-    HstuF16R0VectorScore<qType, blockHeightQ, blockHeightK> vectorScoreKernel_;
+    HstuVectorScoreCommon<qType, blockHeightQ, blockHeightK> vectorScoreKernel_;
 
 protected:
     uint32_t startColBlock_ = 0;                                  // PreInit中startColBlock_ = colBlock[0];

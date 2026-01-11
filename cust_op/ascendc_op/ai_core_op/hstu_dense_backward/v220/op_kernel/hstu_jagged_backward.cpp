@@ -26,6 +26,7 @@ constexpr static int64_t HEAD_NUM_8 = 8;
 constexpr static int64_t HEAD_DIM_64 = 64;
 constexpr static int64_t HEAD_DIM_128 = 128;
 constexpr static int64_t BLOCK_HEIGHT_256 = 256;
+constexpr static int64_t BLOCK_HEIGHT_128 = 128;
 constexpr static int64_t MASK_TYPE_TRIL = 0;
 
 extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR q, GM_ADDR k, GM_ADDR v, GM_ADDR mask,
@@ -44,10 +45,10 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
     bool isConstNoBias = (tilingDataPtr->enableBias == 0);
     constexpr uint32_t HEAD_DIM_PADDING = 128;
     if (TILING_KEY_IS(5)) {
-        using MMCOM = HstuDenseBackward::MmMgmtCommon<float, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuDenseBackwardTilingData>; 
+        using MMCOM = HstuDenseBackward::MmMgmtCommon<float, BLOCK_HEIGHT_128, BLOCK_HEIGHT_128, HEAD_DIM_PADDING, HstuDenseBackwardTilingData>; 
         MMCOM mmMgmtCommon;
-        HstuDenseBackward::HstuJaggedF16R0Kernel<float, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
-                                                    BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM>
+        HstuDenseBackward::HstuJaggedF16R0Kernel<float, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_128,
+            BLOCK_HEIGHT_128, HEAD_DIM_PADDING, MMCOM>
             kernel;
         REGIST_MATMUL_OBJ(&kernel.pipe, GetSysWorkSpacePtr(), mmMgmtCommon.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mmMgmtCommon.qGradMatmul_,
                           &args.tilingDataPtr->qGradMatmul, mmMgmtCommon.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mmMgmtCommon.vGradMatmul_,
