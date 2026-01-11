@@ -132,26 +132,27 @@ struct JaggedFp8R0TaskInfo {
     }
 };
 
-template <typename qType, typename seqOffsetType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headDimPadding>
+
+template <typename qType, typename seqOffsetType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headDimPadding, class MatmulMgmtType>
 class HstuJaggedF16R0Kernel {
 public:
+    using MmInterface = HstuMatmulMgmtInterface<qType, blockHeightQ, blockHeightK, HstuDenseBackwardTilingData, MatmulMgmtType>;
     __aicore__ inline HstuJaggedF16R0Kernel() {}
 
-    __aicore__ inline void Compute(Args& args)
-    {
-        REGIST_MATMUL_OBJ(&pipe, GetSysWorkSpacePtr(), mm_mgmt_.qkOrGvMatmul_, (TCubeTiling*)nullptr,
-                          mm_mgmt_.vGradMatmul_, (TCubeTiling*)nullptr, mm_mgmt_.qGradMatmul_, (TCubeTiling*)nullptr,
-                          mm_mgmt_.kGradMatmul_, (TCubeTiling*)nullptr);
+    __aicore__ inline void Compute(Args& args, 
+        MmInterface* mmInterface
+    )
 
-        // REGIST_MATMUL_OBJ(&pipe, GetSysWorkSpacePtr(), mm_mgmt_.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mm_mgmt_.qGradMatmul_,
-        //                   &args.tilingDataPtr->qGradMatmul, mm_mgmt_.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mm_mgmt_.vGradMatmul_,
-        //                   &args.tilingDataPtr->vGradMatmul);
-        uint64_t tilingPtr = reinterpret_cast<uint64_t>(args.tiling);
-        mm_mgmt_.qkOrGvMatmul_.SetUserDefInfo(tilingPtr);
-        mm_mgmt_.vGradMatmul_.SetUserDefInfo(tilingPtr);
-        mm_mgmt_.qGradMatmul_.SetUserDefInfo(tilingPtr);
-        mm_mgmt_.kGradMatmul_.SetUserDefInfo(tilingPtr);
-        backwardTilingData_ = args.tilingDataPtr;
+    {
+        mm_mgmt_ = mmInterface;
+        // REGIST_MATMUL_OBJ(&pipe, GetSysWorkSpacePtr(), mm_mgmt_.qkOrGvMatmul_, (TCubeTiling*)nullptr,
+        //                   mm_mgmt_.vGradMatmul_, (TCubeTiling*)nullptr, mm_mgmt_.qGradMatmul_, (TCubeTiling*)nullptr,
+        //                   mm_mgmt_.kGradMatmul_, (TCubeTiling*)nullptr);
+
+        // // REGIST_MATMUL_OBJ(&pipe, GetSysWorkSpacePtr(), mm_mgmt_.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mm_mgmt_.qGradMatmul_,
+        // //                   &args.tilingDataPtr->qGradMatmul, mm_mgmt_.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mm_mgmt_.vGradMatmul_,
+        // //                   &args.tilingDataPtr->vGradMatmul);
+
 
         this->Init(args);
         this->PreInit(args);
@@ -177,7 +178,7 @@ public:
 
         AddrArgs addrArgs = {args.grad, args.q, args.k, args.v, args.qGrad, args.kGrad, args.vGrad, args.workspace};
         BaseShapeArgs baseShape = {totalBatchSize, batchSize_, headNum_, headDim_, maxSeqLen_};
-        mm_mgmt_.Init(&addrArgs, &baseShape);
+        mm_mgmt_->Init(&addrArgs, &baseShape);
 
         enableTargetMask_ = backwardTilingData_->enableTargetMask == 1;
         enableContextMask_ = backwardTilingData_->enableContextMask == 1;
@@ -205,12 +206,12 @@ public:
             BNSSLayout(MakeShape(batchSize_, headNum_, maxSeqLen_, maxSeqLen_),
                        MakeStride(headNum_ * maxSeqLen_ * maxSeqLen_, maxSeqLen_ * maxSeqLen_, maxSeqLen_, lastDimStride1));
 
-        qAccumKernel_.Init(&pipe, &baseShape, mm_mgmt_.qGradAccumTemp_, mm_mgmt_.qGrad_, seqOffsetsGt_,
+        qAccumKernel_.Init(&pipe, &baseShape, mm_mgmt_->qGradAccumTemp_, mm_mgmt_->qGrad_, seqOffsetsGt_,
                            GetBlockNum() * VCORE_NUM_IN_ONE_AIC);
         transKernel_.Init(&pipe, headNum_, headDim_);
 
         VectorScoreAttrs vectorScoreAttrs = {siluScale_, alpha_, enableBias_, maskType_};
-        VectorScoreGtInfo<qType> vectorScoreGtInfo = {mm_mgmt_.qkTemp_, mm_mgmt_.gvTemp_, maskGt_, baisGt_, biasGradGt_};
+        VectorScoreGtInfo<qType> vectorScoreGtInfo = {mm_mgmt_->qkTemp_, mm_mgmt_->gvTemp_, maskGt_, baisGt_, biasGradGt_};
         vectorScoreKernel_.Init(&pipe, bnssLayout_, &vectorScoreAttrs, &vectorScoreGtInfo);
     }
 
@@ -322,7 +323,7 @@ public:
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         int64_t midScoreOffset = (taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
-        mm_mgmt_.DoQkMatmul(midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
+        mm_mgmt_->DoQkMatmul(midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
                             computeTaskInfo_[curTaskId].kOrVOffset, computeTaskInfo_[curTaskId].rowLine,
                             computeTaskInfo_[curTaskId].GetColLine());
     }
@@ -331,7 +332,7 @@ public:
     {
         int64_t curTaskId = taskId % COMPUTE_PIPE_NUM;
         int64_t midScoreOffset = (taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
-        mm_mgmt_.DoGvMatmul(midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
+        mm_mgmt_->DoGvMatmul(midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
                             computeTaskInfo_[curTaskId].kOrVOffset, computeTaskInfo_[curTaskId].rowLine,
                             computeTaskInfo_[curTaskId].GetColLine());
     }
@@ -346,7 +347,7 @@ public:
             computeTaskInfo_[curTaskId].GetHeadId() * computeTaskInfo_[curTaskId].GetCurSeqLen() * headDim_ +
             computeTaskInfo_[curTaskId].rowId * blockHeightQ * headDim_;
 
-        mm_mgmt_.DoQGradMatmul(qGradOutOffset, midScoreOffset, computeTaskInfo_[curTaskId].kOrVOffset,
+        mm_mgmt_->DoQGradMatmul(qGradOutOffset, midScoreOffset, computeTaskInfo_[curTaskId].kOrVOffset,
                                computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine());
     }
 
@@ -356,7 +357,7 @@ public:
         int64_t midScoreOffset = (computeTaskInfo_[curTaskId].taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
         int64_t kAccumOffset = (computeTaskInfo_[curTaskId].GetAccumId() % MID_USE_TIMES) * blockHeightK * headDim_;
         bool isFirstBlock = maskType_ == MaskType::MASK_TRIL ? blockMaskParams_[curTaskId].IsFirstBlockNeedOverride() : computeTaskInfo_[curTaskId].GetRowId() == 0;
-        mm_mgmt_.DoKGradMatmul(kAccumOffset, midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
+        mm_mgmt_->DoKGradMatmul(kAccumOffset, midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
                                computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(),
                                isFirstBlock);
     }
@@ -367,7 +368,7 @@ public:
         int64_t midScoreOffset = (computeTaskInfo_[curTaskId].taskId % COMPUTE_PIPE_NUM) * blockHeightQ * blockHeightK;
         int64_t vAccumOffset = (computeTaskInfo_[curTaskId].GetAccumId() % MID_USE_TIMES) * blockHeightK * headDim_;
         bool isFirstBlock = maskType_ == MaskType::MASK_TRIL ? blockMaskParams_[curTaskId].IsFirstBlockNeedOverride() : computeTaskInfo_[curTaskId].GetRowId() == 0;
-        mm_mgmt_.DoVGradMatmul(vAccumOffset, midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
+        mm_mgmt_->DoVGradMatmul(vAccumOffset, midScoreOffset, computeTaskInfo_[curTaskId].qOrGoffset,
                                computeTaskInfo_[curTaskId].rowLine, computeTaskInfo_[curTaskId].GetColLine(),
                                isFirstBlock);
     }
@@ -419,16 +420,16 @@ public:
         if (taskId > 0) {
             VecScoreJagged(taskId - 1);
         }
-        mm_mgmt_.QkOrGvMatmulWait();
-        mm_mgmt_.QkOrGvMatmulWait();
+        mm_mgmt_->QkOrGvMatmulWait();
+        mm_mgmt_->QkOrGvMatmulWait();
         if (taskId > 1) {
-            mm_mgmt_.vGradMatmulWait();
-            mm_mgmt_.kGradMatmulWait();
-            mm_mgmt_.qGradMatmulWait();
+            mm_mgmt_->vGradMatmulWait();
+            mm_mgmt_->kGradMatmulWait();
+            mm_mgmt_->qGradMatmulWait();
             if (computeTaskInfo_[(taskId - TWO) % COMPUTE_PIPE_NUM].GetAccumId() !=
                 computeTaskInfo_[(taskId - 1) % COMPUTE_PIPE_NUM].GetAccumId()) {
-                DoTransJagged(taskId - TWO, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad_);
-                DoTransJagged(taskId - TWO, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad_);
+                DoTransJagged(taskId - TWO, mm_mgmt_->vGradAccumTemp_, mm_mgmt_->vGrad_);
+                DoTransJagged(taskId - TWO, mm_mgmt_->kGradAccumTemp_, mm_mgmt_->kGrad_);
             }
         }
     }
@@ -440,24 +441,24 @@ public:
             DoJaggedKGradMatmul(taskId - TWO);
             DoJaggedQGradMatmul(taskId - TWO);
             VecScoreJagged(taskId - 1);
-            mm_mgmt_.vGradMatmulWait();
-            mm_mgmt_.kGradMatmulWait();
-            mm_mgmt_.qGradMatmulWait();
+            mm_mgmt_->vGradMatmulWait();
+            mm_mgmt_->kGradMatmulWait();
+            mm_mgmt_->qGradMatmulWait();
             if (computeTaskInfo_[(taskId - TWO) % COMPUTE_PIPE_NUM].GetAccumId() !=
                 computeTaskInfo_[(taskId - 1) % COMPUTE_PIPE_NUM].GetAccumId()) {
-                DoTransJagged(taskId - TWO, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad_);
-                DoTransJagged(taskId - TWO, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad_);
+                DoTransJagged(taskId - TWO, mm_mgmt_->vGradAccumTemp_, mm_mgmt_->vGrad_);
+                DoTransJagged(taskId - TWO, mm_mgmt_->kGradAccumTemp_, mm_mgmt_->kGrad_);
             }
 
             DoJaggedVGradMatmul(taskId - 1);
             DoJaggedKGradMatmul(taskId - 1);
             DoJaggedQGradMatmul(taskId - 1);
 
-            mm_mgmt_.vGradMatmulWait();
-            mm_mgmt_.kGradMatmulWait();
-            mm_mgmt_.qGradMatmulWait();
-            DoTransJagged(taskId - 1, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad_);
-            DoTransJagged(taskId - 1, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad_);
+            mm_mgmt_->vGradMatmulWait();
+            mm_mgmt_->kGradMatmulWait();
+            mm_mgmt_->qGradMatmulWait();
+            DoTransJagged(taskId - 1, mm_mgmt_->vGradAccumTemp_, mm_mgmt_->vGrad_);
+            DoTransJagged(taskId - 1, mm_mgmt_->kGradAccumTemp_, mm_mgmt_->kGrad_);
         }
 
         if (taskId == 1) {
@@ -465,11 +466,11 @@ public:
             DoJaggedVGradMatmul(taskId - 1);
             DoJaggedKGradMatmul(taskId - 1);
             DoJaggedQGradMatmul(taskId - 1);
-            mm_mgmt_.vGradMatmulWait();
-            mm_mgmt_.kGradMatmulWait();
-            mm_mgmt_.qGradMatmulWait();
+            mm_mgmt_->vGradMatmulWait();
+            mm_mgmt_->kGradMatmulWait();
+            mm_mgmt_->qGradMatmulWait();
             DoTransJagged(taskId - 1, mm_mgmt_.vGradAccumTemp_, mm_mgmt_.vGrad_);
-            DoTransJagged(taskId - 1, mm_mgmt_.kGradAccumTemp_, mm_mgmt_.kGrad_);
+            DoTransJagged(taskId - 1, mm_mgmt_->kGradAccumTemp_, mm_mgmt_->kGrad_);
         }
     }
     __aicore__ inline int64_t GetNumContext(int64_t batchId)
@@ -585,9 +586,9 @@ public:
     using MgmtCommon = MmMgmtCommon<qType, blockHeightQ, blockHeightK, headDimPadding, HstuDenseBackwardTilingData>;
 
     // Matmul
-    MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headDimPadding, HstuDenseBackwardTilingData>
-        mm_mgmt_;  // Init中Init方法传入指针和shape
-    HstuMatmulMgmtInterface<qType, blockHeightQ, blockHeightK, HstuDenseBackwardTilingData, MgmtCommon> mmMgmtInterface_;
+    // MmMgmtCommon<qType, blockHeightQ, blockHeightK, headDimPadding, HstuDenseBackwardTilingData>
+    //     mm_mgmt_;  // Init中Init方法传入指针和shape
+    HstuMatmulMgmtInterface<qType, blockHeightQ, blockHeightK, HstuDenseBackwardTilingData, MgmtCommon>* mm_mgmt_;
 
     // QAccum
     qBlockAccumKernel<float, qType, seqOffsetType> qAccumKernel_;

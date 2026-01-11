@@ -42,55 +42,56 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
 
     bool isConstMaskType = (tilingDataPtr->maskType == MASK_TYPE_TRIL);
     bool isConstNoBias = (tilingDataPtr->enableBias == 0);
-
+    constexpr uint32_t HEAD_DIM_PADDING = 128;
     if (TILING_KEY_IS(5)) {
-        HstuDenseBackward::HstuDenseBackwardJaggedKernel<float, DTYPE_SEQ_OFFSET_Q> kernel;
-        kernel.Compute(args);
-        // HEAD_DIM_PADDING_SWITCH(tilingDataPtr->headDim, HEAD_DIM_PADDING, {
-        //     HstuDenseBackward::HstuJaggedF16R0Kernel<float, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
-        //                                                 BLOCK_HEIGHT_256, HEAD_DIM_PADDING>
-        //         kernel;
-        //     kernel.Compute(args);
-        // });
+        using MMCOM = HstuDenseBackward::MmMgmtCommon<float, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuDenseBackwardTilingData>; 
+        MMCOM mmMgmtCommon;
+        HstuDenseBackward::HstuJaggedF16R0Kernel<float, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
+                                                    BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM>
+            kernel;
+        REGIST_MATMUL_OBJ(&kernel.pipe, GetSysWorkSpacePtr(), mmMgmtCommon.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mmMgmtCommon.qGradMatmul_,
+                          &args.tilingDataPtr->qGradMatmul, mmMgmtCommon.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mmMgmtCommon.vGradMatmul_,
+                          &args.tilingDataPtr->vGradMatmul);
+        uint64_t tilingPtr = reinterpret_cast<uint64_t>(args.tiling);
+        mmMgmtCommon.qkOrGvMatmul_.SetUserDefInfo(tilingPtr);
+        mmMgmtCommon.vGradMatmul_.SetUserDefInfo(tilingPtr);
+        mmMgmtCommon.qGradMatmul_.SetUserDefInfo(tilingPtr);
+        mmMgmtCommon.kGradMatmul_.SetUserDefInfo(tilingPtr);
+
+        kernel.Compute(args, &mmMgmtCommon);
 
     } else if (TILING_KEY_IS(4)) {
-        if (isConstMaskType && isConstNoBias) {
-            HEAD_DIM_PADDING_SWITCH(tilingDataPtr->headDim, HEAD_DIM_PADDING, {
-                HstuDenseBackward::HstuJaggedF16R0Kernel<bfloat16_t, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
-                                                            BLOCK_HEIGHT_256, HEAD_DIM_PADDING>
-                    kernel;
-                kernel.Compute(args);
-            });
-
-        } else {
-            HstuDenseBackward::HstuDenseBackwardJaggedKernel<bfloat16_t, DTYPE_SEQ_OFFSET_Q> kernel;
-            kernel.Compute(args);
-        }
-        // HEAD_DIM_PADDING_SWITCH(tilingDataPtr->headDim, HEAD_DIM_PADDING, {
-        //     HstuDenseBackward::HstuJaggedF16R0Kernel<bfloat16_t, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
-        //                                                 BLOCK_HEIGHT_256, HEAD_DIM_PADDING>
-        //         kernel;
-        //     kernel.Compute(args);
-        // });
+        using MMCOM = HstuDenseBackward::MmMgmtCommon<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuDenseBackwardTilingData>; 
+        MMCOM mmMgmtCommon;
+        HstuDenseBackward::HstuJaggedF16R0Kernel<bfloat16_t, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
+                                                    BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM>
+            kernel;
+        REGIST_MATMUL_OBJ(&kernel.pipe, GetSysWorkSpacePtr(), mmMgmtCommon.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mmMgmtCommon.qGradMatmul_,
+                          &args.tilingDataPtr->qGradMatmul, mmMgmtCommon.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mmMgmtCommon.vGradMatmul_,
+                          &args.tilingDataPtr->vGradMatmul);
+        uint64_t tilingPtr = reinterpret_cast<uint64_t>(args.tiling);
+        mmMgmtCommon.qkOrGvMatmul_.SetUserDefInfo(tilingPtr);
+        mmMgmtCommon.vGradMatmul_.SetUserDefInfo(tilingPtr);
+        mmMgmtCommon.qGradMatmul_.SetUserDefInfo(tilingPtr);
+        mmMgmtCommon.kGradMatmul_.SetUserDefInfo(tilingPtr);
+        
+        kernel.Compute(args, &mmMgmtCommon);
     } else if (TILING_KEY_IS(3)) {
-        if (isConstMaskType && isConstNoBias) {
-            HEAD_DIM_PADDING_SWITCH(tilingDataPtr->headDim, HEAD_DIM_PADDING, {
-                HstuDenseBackward::HstuJaggedF16R0Kernel<half, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
-                                                            BLOCK_HEIGHT_256, HEAD_DIM_PADDING>
-                    kernel;
-                kernel.Compute(args);
-            });
-
-        } else {
-            HstuDenseBackward::HstuDenseBackwardJaggedKernel<half, DTYPE_SEQ_OFFSET_Q> kernel;
-            kernel.Compute(args);
-        }
-        // HEAD_DIM_PADDING_SWITCH(tilingDataPtr->headDim, HEAD_DIM_PADDING, {
-        //     HstuDenseBackward::HstuJaggedF16R0Kernel<bfloat16_t, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
-        //                                                 BLOCK_HEIGHT_256, HEAD_DIM_PADDING>
-        //         kernel;
-        //     kernel.Compute(args);
-        // });
+        using MMCOM = HstuDenseBackward::MmMgmtCommon<half, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuDenseBackwardTilingData>; 
+        MMCOM mmMgmtCommon;
+        HstuDenseBackward::HstuJaggedF16R0Kernel<half, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
+                                                    BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM>
+            kernel;
+        REGIST_MATMUL_OBJ(&kernel.pipe, GetSysWorkSpacePtr(), mmMgmtCommon.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mmMgmtCommon.qGradMatmul_,
+                          &args.tilingDataPtr->qGradMatmul, mmMgmtCommon.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mmMgmtCommon.vGradMatmul_,
+                          &args.tilingDataPtr->vGradMatmul);
+        uint64_t tilingPtr = reinterpret_cast<uint64_t>(args.tiling);
+        mmMgmtCommon.qkOrGvMatmul_.SetUserDefInfo(tilingPtr);
+        mmMgmtCommon.vGradMatmul_.SetUserDefInfo(tilingPtr);
+        mmMgmtCommon.qGradMatmul_.SetUserDefInfo(tilingPtr);
+        mmMgmtCommon.kGradMatmul_.SetUserDefInfo(tilingPtr);
+        
+        kernel.Compute(args, &mmMgmtCommon);
     } else if (TILING_KEY_IS(2)) {
         HstuDenseBackward::HstuDenseBackwardKernel<float> kernel;
         kernel.Compute(args);
