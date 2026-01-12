@@ -61,7 +61,8 @@ EVICT_STEP_INTERVAL = LOOP_TIMES // 4
 
 @dataclass
 class ExecuteConfig:
-    world_sizes: List[int]
+    save_world_size: int
+    load_world_size: int
     table_num: int
     embedding_dims: List[int]
     num_embeddings: List[int]
@@ -69,13 +70,13 @@ class ExecuteConfig:
     lookup_len: int
     device: str
     incremental: bool
-    save_load_mode: Optional[str] = None
     enable_admit: bool = False
     enable_evict: bool = False
 
 
-def execute(rank: int, config: ExecuteConfig):
-    world_sizes = config.world_sizes
+def execute(rank: int, config: ExecuteConfig, save_load_mode: Optional[str] = None):
+    save_world_size = config.save_world_size
+    load_world_size = config.load_world_size
     table_num = config.table_num
     embedding_dims = config.embedding_dims
     num_embeddings = config.num_embeddings
@@ -83,7 +84,6 @@ def execute(rank: int, config: ExecuteConfig):
     lookup_len = config.lookup_len
     device = config.device
     incremental = config.incremental
-    save_load_mode = config.save_load_mode
     enable_admit = config.enable_admit
     enable_evict = config.enable_evict
     setup_logging(rank)
@@ -127,17 +127,17 @@ def execute(rank: int, config: ExecuteConfig):
         )
         embedding_config.append(ec_config)
     if save_load_mode is None:
-        world_size = world_sizes[0]
+        world_size = save_world_size
         test_model = TestModel(rank, world_size, device)
         golden_results, _ = test_model.test_loss(embedding_config, dataset_loader_golden, sharding_type, training=True)
         test_results, _ = test_model.test_loss(embedding_config, data_loader, sharding_type, training=False)
         _compare_tensor(golden_results, test_results)
     elif save_load_mode == "save":
-        world_size = world_sizes[0]
+        world_size = save_world_size
         test_model = TestModel(rank, world_size, device)
         test_model.test_loss(embedding_config, data_loader, sharding_type, training=True, save_load_mode="save")
     elif save_load_mode == "load":
-        world_size = world_sizes[1]
+        world_size = load_world_size
         test_model = TestModel(rank, world_size, device)
         test_model.test_loss(embedding_config, data_loader, sharding_type, training=False, save_load_mode="load")
 
@@ -375,7 +375,8 @@ class TestModel:
 
 
 params = {
-    "world_sizes": [[WORLD_SIZE, WORLD_SIZE], [WORLD_SIZE, DIFF_WORLD_SIZE]],
+    "save_world_size": [[WORLD_SIZE]],
+    "load_world_size": [[WORLD_SIZE], [DIFF_WORLD_SIZE]],
     "table_num": [2],
     "embedding_dims": [[128, 128]],
     "num_embeddings": [[4000, 400]],
@@ -383,9 +384,8 @@ params = {
     "lookup_len": [128],  # batchsize
     "device": ["npu"],
     "incremental": [False, True],
-    "save_load_mode": [None],
-    "enable_admit": [False],
-    "enable_evict": [False],
+    "enable_admit": [False], # 暂时不考虑开启admit的情况
+    "enable_evict": [False], # 暂时不考虑开启evict的情况
 }
 
 
@@ -393,25 +393,26 @@ params = {
     ExecuteConfig(*v) for v in itertools.product(*params.values())
 ])
 def test_hstu_dens_normal(config: ExecuteConfig):
-    if config.world_sizes[1] == WORLD_SIZE:
+    save_load_mode = None
+    if config.save_world_size == config.load_world_size:
         mp.spawn(
             execute,
-            args=(config,),
+            args=(config, save_load_mode),
             nprocs=WORLD_SIZE,
             join=True,
         )
     else:
-        config.save_load_mode = "save"
+        save_load_mode = "save"
         mp.spawn(
             execute,
-            args=(config,),
+            args=(config, save_load_mode),
             nprocs=config.world_sizes[0],
             join=True,
         )
-        config.save_load_mode = "load"
+        save_load_mode = "load"
         mp.spawn(
             execute,
-            args=(config,),
+            args=(config, save_load_mode),
             nprocs=config.world_sizes[1],
             join=True,
         )
@@ -439,7 +440,8 @@ def test_hstu_dens_normal(config: ExecuteConfig):
 if __name__ == "__main__":
     multiprocessing.freeze_support()
     test_hstu_dens_normal(ExecuteConfig(
-        world_sizes=[WORLD_SIZE, WORLD_SIZE],
+        save_world_size=WORLD_SIZE,
+        load_world_size=WORLD_SIZE,
         table_num=2,
         embedding_dims=[128, 128],
         num_embeddings=[4000, 400],
@@ -447,7 +449,6 @@ if __name__ == "__main__":
         lookup_len=128,
         device="npu",
         incremental=False,
-        save_load_mode=None,
         enable_admit=False,
         enable_evict=False,
     ))
