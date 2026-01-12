@@ -1,9 +1,9 @@
 #!/bin/bash
 
 git clone https://github.com/anuragajay/decision-diffuser.git
-
-python patch.py --DD_path=${PWD}/decision-diffuser \
-                --patch_path=${PWD}/patch \
+cd decision-diffuser
+git checkout 01ce528
+git apply ../dd.patch
 
 if [ "$?" -eq 0 ]; then
     echo "DD模型patch包已打入，可以进入decision-diffuser/code/analysis目录运行模型"
