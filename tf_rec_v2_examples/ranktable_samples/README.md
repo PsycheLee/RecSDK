@@ -7,7 +7,7 @@
 | local_id | 描述NPU在框/服务器内的位置信息，用于物理拓扑表 |
 | logic_id | NPU在OS内的逻辑ID |
 
-device_id在os启动后不会变化， 而logic_id按namespace范围从0-n编码。若发生掉卡，logic_id仍会始终保持连续
+device_id在os启动后不会变化， 而logic_id按namespace范围从0-n编码。若发生掉卡，logic_id仍始终保持连续
 
 #### 2.使用方法：
 ranktable_samples中提供的ranktable文件仅适配单机单卡场景，可以通过设置对应NPU在物理机上的device_id和local_id进行绑卡
