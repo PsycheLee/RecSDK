@@ -40,6 +40,7 @@ from torchrec.optim.keyed import CombinedOptimizer
 # 手动加载算子pta层
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
+# 该测试脚本为测试算子pta接口转发，由于A5环境上多卡使用不便，暂时设置为单卡
 WORLD_SIZE = 1
 LOOP_TIMES = 100
 BATCH_NUM = 100
