@@ -10,4 +10,4 @@
 device_id在os启动后不会变化， 而logic_id按namespace范围从0-n编码。若发生掉卡，logic_id仍会始终保持连续
 
 #### 2.使用方法：
-目前ranktable_samples中提供的ranktable文件仅适配单机单卡场景，可以通过设置对应NPU在物理机上的device_id和local_id进行绑卡
+ranktable_samples中提供的ranktable文件仅适配单机单卡场景，可以通过设置对应NPU在物理机上的device_id和local_id进行绑卡
