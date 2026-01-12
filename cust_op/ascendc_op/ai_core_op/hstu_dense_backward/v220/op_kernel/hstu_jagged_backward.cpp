@@ -30,6 +30,27 @@ constexpr static int64_t BLOCK_HEIGHT_256 = 256;
 constexpr static int64_t BLOCK_HEIGHT_128 = 128;
 constexpr static int64_t MASK_TYPE_TRIL = 0;
 
+template <typename qType, typename seqOffsetType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headDimPadding, class MatmulMgmtType, class VectorScoreType>
+__aicore__ inline void InvokeKernelWithRgistMM(const HstuDenseForward::Args& args)
+{
+    MatmulMgmtType mmMgmtCommon;
+    VectorScoreType vectorScoreKernel;
+
+    HstuDenseBackward::HstuJaggedF16R0Kernel<qType, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_128,
+        BLOCK_HEIGHT_128, HEAD_DIM_PADDING, MMCOM, VsKernelType>
+        kernel;
+    REGIST_MATMUL_OBJ(&kernel.pipe, GetSysWorkSpacePtr(), mmMgmtCommon.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mmMgmtCommon.qGradMatmul_,
+                      &args.tilingDataPtr->qGradMatmul, mmMgmtCommon.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mmMgmtCommon.vGradMatmul_,
+                      &args.tilingDataPtr->vGradMatmul);
+    uint64_t tilingPtr = reinterpret_cast<uint64_t>(args.tiling);
+    mmMgmtCommon.qkOrGvMatmul_.SetUserDefInfo(tilingPtr);
+    mmMgmtCommon.vGradMatmul_.SetUserDefInfo(tilingPtr);
+    mmMgmtCommon.qGradMatmul_.SetUserDefInfo(tilingPtr);
+    mmMgmtCommon.kGradMatmul_.SetUserDefInfo(tilingPtr);
+
+    kernel.Compute(args, &mmMgmtCommon, &vectorScoreKernel); 
+}
+
 extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR q, GM_ADDR k, GM_ADDR v, GM_ADDR mask,
                                                            GM_ADDR attnBias, GM_ADDR seqOffset, GM_ADDR numContext,
                                                            GM_ADDR numTarget, GM_ADDR qGrad, GM_ADDR kGrad,
@@ -67,23 +88,27 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
         kernel.Compute(args, &mmMgmtCommon, &vectorScoreKernel);
 
     } else if (TILING_KEY_IS(4)) {
-        using MMCOM = HstuDenseBackward::MmMgmtCommon<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuDenseBackwardTilingData>; 
-        MMCOM mmMgmtCommon;
-        using VsKernelType = HstuDenseBackward::HstuVectorScoreCommon<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
-        VsKernelType vectorScoreKernel;
-        HstuDenseBackward::HstuJaggedF16R0Kernel<bfloat16_t, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
-                                                    BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM, VsKernelType>
-            kernel;
-        REGIST_MATMUL_OBJ(&kernel.pipe, GetSysWorkSpacePtr(), mmMgmtCommon.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mmMgmtCommon.qGradMatmul_,
-                          &args.tilingDataPtr->qGradMatmul, mmMgmtCommon.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mmMgmtCommon.vGradMatmul_,
-                          &args.tilingDataPtr->vGradMatmul);
-        uint64_t tilingPtr = reinterpret_cast<uint64_t>(args.tiling);
-        mmMgmtCommon.qkOrGvMatmul_.SetUserDefInfo(tilingPtr);
-        mmMgmtCommon.vGradMatmul_.SetUserDefInfo(tilingPtr);
-        mmMgmtCommon.qGradMatmul_.SetUserDefInfo(tilingPtr);
-        mmMgmtCommon.kGradMatmul_.SetUserDefInfo(tilingPtr);
+        // using MMCOM = HstuDenseBackward::MmMgmtCommon<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuDenseBackwardTilingData>; 
+        // MMCOM mmMgmtCommon;
+        // using VsKernelType = HstuDenseBackward::HstuVectorScoreCommon<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
+        // VsKernelType vectorScoreKernel;
+        // HstuDenseBackward::HstuJaggedF16R0Kernel<bfloat16_t, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
+        //                                             BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM, VsKernelType>
+        //     kernel;
+        // REGIST_MATMUL_OBJ(&kernel.pipe, GetSysWorkSpacePtr(), mmMgmtCommon.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mmMgmtCommon.qGradMatmul_,
+        //                   &args.tilingDataPtr->qGradMatmul, mmMgmtCommon.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mmMgmtCommon.vGradMatmul_,
+        //                   &args.tilingDataPtr->vGradMatmul);
+        // uint64_t tilingPtr = reinterpret_cast<uint64_t>(args.tiling);
+        // mmMgmtCommon.qkOrGvMatmul_.SetUserDefInfo(tilingPtr);
+        // mmMgmtCommon.vGradMatmul_.SetUserDefInfo(tilingPtr);
+        // mmMgmtCommon.qGradMatmul_.SetUserDefInfo(tilingPtr);
+        // mmMgmtCommon.kGradMatmul_.SetUserDefInfo(tilingPtr);
         
-        kernel.Compute(args, &mmMgmtCommon, &vectorScoreKernel);
+        // kernel.Compute(args, &mmMgmtCommon, &vectorScoreKernel);
+        using MMCOM = HstuDenseBackward::MmMgmtCommon<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuDenseBackwardTilingData>; 
+        using VsKernelType = HstuDenseBackward::HstuVectorScoreCommon<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
+        InvokeKernelWithRgistMM<bfloat16_t, int64_t, 256, 256, 4, MMCOM, VsKernelType>(args);
+
     } else if (TILING_KEY_IS(3)) {
         using MMCOM = HstuDenseBackward::MmMgmtCommon<half, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuDenseBackwardTilingData>; 
         MMCOM mmMgmtCommon;
