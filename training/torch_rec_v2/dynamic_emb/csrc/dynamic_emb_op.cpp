@@ -699,34 +699,39 @@ void find_pointers_with_scores(std::shared_ptr<dyn_emb::DynamicVariableBase> tab
     }
 }
 
+
 class DeviceTimestamp {
 public:
     DeviceTimestamp()
     {
-        // 申请内存, d-device
-        aclrtMalloc((void**)&d_timestamp, sizeof(int64_t), ACL_MEM_MALLOC_HUGE_FIRST);
+        CheckAclRet(aclrtMalloc(reinterpret_cast<void**>(&d_timestamp), sizeof(int64_t),
+                                ACL_MEM_MALLOC_HUGE_FIRST) == ACL_SUCCESS,
+                    "aclrtMalloc d_timestamp failed.");
+        // 分配页锁定主机内存
+        CheckAclRet(aclrtMallocHost(reinterpret_cast<void**>(&h_timestamp_pinned), sizeof(int64_t)) == ACL_SUCCESS,
+                    "aclrtMallocHost h_timestamp_pinned failed.");
     }
 
     ~DeviceTimestamp()
     {
-        aclrtFree(d_timestamp);
+        CheckAclRet(aclrtFree(d_timestamp) == ACL_SUCCESS, "aclrtFree d_timestamp failed.");
+        CheckAclRet(aclrtFreeHost(h_timestamp_pinned) == ACL_SUCCESS, "aclrtFreeHost h_timestamp_pinned failed.");
     }
 
     int64_t get(const aclrtStream& stream)
     {
-        // 调用算子，参数顺序：（blockDim, acl_stream, d_timestamp）
         ACLRT_LAUNCH_KERNEL(device_timestamp)(1, stream, d_timestamp);
-        // 将调用结果从设备内存复制到主机内存
-        aclrtMemcpyAsync(&h_timestamp, sizeof(int64_t), d_timestamp, sizeof(int64_t), ACL_MEMCPY_DEVICE_TO_HOST,
-                         stream);
-        // 等待流中的所有操作完成
-        aclrtSynchronizeStream(stream);
-        return h_timestamp;
+        CheckAclRet(aclrtMemcpyAsync(h_timestamp_pinned, sizeof(int64_t), d_timestamp, sizeof(int64_t),
+                                     ACL_MEMCPY_DEVICE_TO_HOST, stream) == ACL_SUCCESS,
+                    "aclrtMemcpyAsync h_timestamp_pinned failed.");
+        CheckAclRet(aclrtSynchronizeStream(stream) == ACL_SUCCESS, "aclrtSynchronizeStream failed.");
+        // 从页锁定内存读取值
+        return *h_timestamp_pinned;
     }
 
 private:
     int64_t* d_timestamp{nullptr};
-    int64_t h_timestamp{0};
+    int64_t* h_timestamp_pinned{nullptr};  // 指向页锁定主机内存
 };
 
 int64_t device_timestamp()
