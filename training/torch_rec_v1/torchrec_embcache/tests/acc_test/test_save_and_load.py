@@ -375,8 +375,8 @@ class TestModel:
 
 
 params = {
-    "save_world_size": [[WORLD_SIZE]],
-    "load_world_size": [[WORLD_SIZE], [DIFF_WORLD_SIZE]],
+    "save_world_size": [WORLD_SIZE],
+    "load_world_size": [WORLD_SIZE, DIFF_WORLD_SIZE],
     "table_num": [2],
     "embedding_dims": [[128, 128]],
     "num_embeddings": [[4000, 400]],
@@ -398,7 +398,7 @@ def test_hstu_dens_normal(config: ExecuteConfig):
         mp.spawn(
             execute,
             args=(config, save_load_mode),
-            nprocs=WORLD_SIZE,
+            nprocs=config.save_world_size,
             join=True,
         )
     else:
@@ -406,14 +406,14 @@ def test_hstu_dens_normal(config: ExecuteConfig):
         mp.spawn(
             execute,
             args=(config, save_load_mode),
-            nprocs=config.world_sizes[0],
+            nprocs=config.save_world_size,
             join=True,
         )
         save_load_mode = "load"
         mp.spawn(
             execute,
             args=(config, save_load_mode),
-            nprocs=config.world_sizes[1],
+            nprocs=config.load_world_size,
             join=True,
         )
         setup_main_logging()
@@ -429,12 +429,13 @@ def test_hstu_dens_normal(config: ExecuteConfig):
                                                                                          config.incremental)
         after_load_table_key_count_saved, after_load_table_key_ts_saved = \
             _read_admit_and_evict_data(after_load_path, config, incremental=False)
-        if config.enable_admit:
-            assert _compare_table_data(save_table_key_count_saved[0], after_load_table_key_count_saved[0]), \
-                "admit count data not match after load"
-        if config.enable_evict:
-            assert _compare_table_data(save_table_key_ts_saved[0], after_load_table_key_ts_saved[0]), \
-                "evict timestamp data not match after load"
+        for idx in range(config.table_num):
+            if config.enable_admit:
+                assert _compare_table_data(save_table_key_count_saved[idx], after_load_table_key_count_saved[idx]), \
+                    f"table {idx} admit count data not match after load"
+            if config.enable_evict:
+                assert _compare_table_data(save_table_key_ts_saved[idx], after_load_table_key_ts_saved[idx]), \
+                    f"table {idx} evict timestamp data not match after load"
 
 
 if __name__ == "__main__":
