@@ -53,7 +53,7 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
         VsKernelType vectorScoreKernel;
 
         HstuDenseBackward::HstuJaggedF16R0Kernel<float, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_128,
-            BLOCK_HEIGHT_128, HEAD_DIM_PADDING, MMCOM>
+            BLOCK_HEIGHT_128, HEAD_DIM_PADDING, MMCOM, VsKernelType>
             kernel;
         REGIST_MATMUL_OBJ(&kernel.pipe, GetSysWorkSpacePtr(), mmMgmtCommon.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mmMgmtCommon.qGradMatmul_,
                           &args.tilingDataPtr->qGradMatmul, mmMgmtCommon.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mmMgmtCommon.vGradMatmul_,
@@ -72,7 +72,7 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
         using VsKernelType = HstuDenseBackward::HstuVectorScoreCommon<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
         VsKernelType vectorScoreKernel;
         HstuDenseBackward::HstuJaggedF16R0Kernel<bfloat16_t, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
-                                                    BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM>
+                                                    BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM, VsKernelType>
             kernel;
         REGIST_MATMUL_OBJ(&kernel.pipe, GetSysWorkSpacePtr(), mmMgmtCommon.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mmMgmtCommon.qGradMatmul_,
                           &args.tilingDataPtr->qGradMatmul, mmMgmtCommon.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mmMgmtCommon.vGradMatmul_,
@@ -90,7 +90,7 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
         using VsKernelType = HstuDenseBackward::HstuVectorScoreCommon<half, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
         VsKernelType vectorScoreKernel;
         HstuDenseBackward::HstuJaggedF16R0Kernel<half, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256,
-                                                    BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM>
+                                                    BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM, VsKernelType>
             kernel;
         REGIST_MATMUL_OBJ(&kernel.pipe, GetSysWorkSpacePtr(), mmMgmtCommon.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mmMgmtCommon.qGradMatmul_,
                           &args.tilingDataPtr->qGradMatmul, mmMgmtCommon.kGradMatmul_, &args.tilingDataPtr->kGradMatmul, mmMgmtCommon.vGradMatmul_,
