@@ -67,6 +67,7 @@ graphStatus ReplaceOp(GraphPtr& graph, GNode& reduce_node, GNode& cast_node)
     AscendString cast_name;
     auto ret = cast_node.GetName(cast_name);
     if (ret != GRAPH_SUCCESS) {
+        std::cout << "get cast node name failed" << std::endl;
         return GRAPH_FAILED;
     }
 
@@ -143,7 +144,7 @@ graphStatus CheckReduceDims(GNode& reduce_node)
     Shape input_shape = input_desc.GetShape();
     size_t dims = input_shape.GetDimNum();
 
-    for (int32_t i = 0; i < reduce_dims_size; i++) {
+    for (size_t i = 0; i < reduce_dims_size; i++) {
         int64_t dim;
         if (int32_data[i] >= static_cast<int32_t>(dims)) {
             std::cout << "unsupported reduce dim" << std::endl;
