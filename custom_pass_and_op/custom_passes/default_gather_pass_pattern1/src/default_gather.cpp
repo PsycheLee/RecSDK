@@ -39,7 +39,7 @@ void FindNodesCanFusion(GraphPtr& graph, std::vector<std::map<std::string, std::
 {
     for (GNode& node : graph->GetAllNodes()) {
         AscendString type;
-        
+
         node.GetType(type);
         if (type != kTypeScatter) {
             continue;
@@ -107,7 +107,9 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, std::map<std::string, std::sh
     GNode fusion_node = graph->AddNodeByOp(custom_gather_op);
 
     auto input_node_a = great_equal_node->GetInDataNodesAndPortIndexs(0).first;
-    TensorDesc input_tensor_desc_a, input_tensor_desc_b, table_node_desc;
+    TensorDesc input_tensor_desc_a;
+    TensorDesc input_tensor_desc_b;
+    TensorDesc table_node_desc;
     input_node_a->GetOutputDesc(0, input_tensor_desc_a);
     table_node->GetOutputDesc(0, table_node_desc);
     if (graph->AddDataEdge(*input_node_a, 0, fusion_node, 0) != GRAPH_SUCCESS) {
