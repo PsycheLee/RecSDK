@@ -402,8 +402,6 @@ graphStatus ReplaceMatmul(GraphPtr& graph, CustomPassContext& custom_context,
                 bool transpose_attr_x1_compare = false;
                 bool transpose_attr_x2_compare = false;
                 ret = CheckMatmulShape(matmul_node_list, transpose_attr_x1_compare, transpose_attr_x2_compare);
-                std::cout << "root node is: " << concat_node_name << ";matmul level is: " << matmul_level
-                          << ";matmul count it:" << matmul_node_list.size() << std::endl;
                 if (ret != GRAPH_SUCCESS) {
                     continue;
                 }
