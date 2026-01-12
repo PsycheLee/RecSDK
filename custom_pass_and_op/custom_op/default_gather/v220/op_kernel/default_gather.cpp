@@ -52,12 +52,11 @@ public:
             int alan = idLocal.GetValue(i);
             if (alan >= 0) {
                 LocalTensor<DTYPE_TABLE> tableLocal = input_table.AllocTensor<DTYPE_TABLE>();
-                // DumpTensor(idLocal, 1, single_core_compute_part_nm*block_id+i+1);
-                DataCopy(tableLocal, bGM[alan * table_row], table_row_copyin);  // todo �~T��~P��~P�~U�度32b对�~P
+                DataCopy(tableLocal, bGM[alan * table_row], table_row_copyin);
                 input_table.EnQue(tableLocal);
                 tableLocal = input_table.DeQue<DTYPE_TABLE>();
-                Adds(outLocal, tableLocal, (DTYPE_TABLE)(0), table_row_copyin);  // zheli
-                input_table.FreeTensor(tableLocal);                              // 释放 单行的 table
+                Adds(outLocal, tableLocal, (DTYPE_TABLE)(0), table_row_copyin);
+                input_table.FreeTensor(tableLocal);  // 释放 单行的 table
             } else {
                 Duplicate(outLocal, (DTYPE_TABLE)(0), table_row_copyin);
             }
@@ -68,7 +67,6 @@ public:
             output_table.FreeTensor(outLocal);  // 释放多行的out table
         }
         input_id.FreeTensor(idLocal);  // 唯一一次释放
-        // DumpTensor(dstDataGm,5,id_column*table_row);
     }
 
 private:
@@ -130,8 +128,7 @@ public:
             int alan = idLocal.GetValue(i);
             if (alan >= 0) {
                 Adds(outLocal[i * table_row_copyin], tableLocal[alan * table_row_copyin], (DTYPE_TABLE)(0),
-                     table_row_copyin);  // zheli
-
+                     table_row_copyin);
             } else {
                 Duplicate(outLocal[i * table_row_copyin], (DTYPE_TABLE)(0), table_row_copyin);
             }
@@ -139,7 +136,7 @@ public:
         output_table.EnQue(outLocal);
         outLocal = output_table.DeQue<DTYPE_TABLE>();
         DataCopy(dstDataGm[index_start * table_row], outLocal, single_core_compute_part * table_row);  // + pad
-        input_id.FreeTensor(idLocal);        // 唯一一次释放
+        input_id.FreeTensor(idLocal);                                                                  // 唯一一次释放
         input_table.FreeTensor(tableLocal);  // 释放 单行的 table
         output_table.FreeTensor(outLocal);   // 释放多行的out table
     }
@@ -210,10 +207,10 @@ public:
             int alan = idLocal.GetValue(i);
             if (alan >= row_in_ub) {
                 DataCopy(outLocal[(i % row_in_ub) * table_row], bGM[alan * table_row_copyin],
-                         table_row_copyin);  // todo 改搬运长度32b对齐
+                         table_row_copyin);  
             } else if (alan >= 0) {
                 Adds(outLocal[(i % row_in_ub) * table_row], tableLocalTotal[alan * table_row], (DTYPE_TABLE)(0),
-                     table_row);  // zheli
+                     table_row);
             } else if (alan < 0) {
                 Duplicate(outLocal[(i % row_in_ub) * table_row], (DTYPE_TABLE)(0), table_row);
             }
@@ -231,7 +228,7 @@ public:
         output_table.EnQue(outLocal);
         outLocal = output_table.DeQue<DTYPE_TABLE>();
         DataCopy(dstDataGm[index_start * table_row + (single_core_compute_part - last_time_copyout) * table_row],
-                 outLocal, last_time_copyout * table_row);  
+                 outLocal, last_time_copyout * table_row);
         output_table.FreeTensor(outLocal);  // 释放多行的out table
         input_table_total.FreeTensor(tableLocalTotal);
         input_id.FreeTensor(idLocal);  // 唯一一次释放

@@ -19,8 +19,6 @@ uint32_t SizeOf(ge::DataType type)
 
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
-    //  pid_t pid = getpid();
-    //  std::cout << "start to tiling oon pid: " << pid;
     DefaultGatherTilingData tiling;
     const gert::StorageShape* x1_shape = context->GetInputShape(0);
     const gert::Tensor* x1_tensor = context->GetInputTensor(0);
@@ -34,21 +32,17 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     const gert::StorageShape* y_shape = context->GetOutputShape(0);
     uint64_t ubSize;
-    uint32_t Idcolumn, Tablerow, Tablecolumn;
+    uint32_t Idcolumn;
+    uint32_t Tablerow;
+    uint32_t Tablecolumn;
     const gert::Shape x1_ori_shape = x1_shape->GetStorageShape();
     size_t index_dims = x1_ori_shape.GetDimNum();
     Idcolumn = 1;
-    for (int i = 0; i < index_dims; i++) {
+    for (size_t i = 0; i < index_dims; i++) {
         Idcolumn *= x1_ori_shape.GetDim(i);
     }
-    //  std::cout << "msy_debug---------------------------------------------------index dim0 is: " << Idcolumn << " pid:
-    //  " << pid << std::endl;
     Tablecolumn = x2_shape->GetStorageShape().GetDim(0);
-    //  std::cout << "msy_debug---------------------------------------------------table dim0 is: " << Tablecolumn << "
-    //  pid: " << pid << std::endl;
     Tablerow = x2_shape->GetStorageShape().GetDim(1);
-    //  std::cout << "msy_debug---------------------------------------------------table dim1 is: " << Tablerow << "
-    //  pid:" << pid << std::endl;
     tiling.set_Idcolumn(Idcolumn);
     tiling.set_Tablerow(Tablerow);
     tiling.set_Tablecolumn(Tablecolumn);
@@ -61,8 +55,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 
     uint32_t BLOCK_SIZE = 32;
     auto coreNum = ascendcPlatform.GetCoreNumAiv();
-    //  coreNum = 9;
     coreNum = (coreNum < Idcolumn) ? coreNum : Idcolumn;
+    if (coreNum == 0) {
+        coreNum = 1;
+    }
     if (Idcolumn / coreNum <= 50) {
         coreNum = (Idcolumn / 50 == 0) ? 1 : (Idcolumn / 50);
     }
@@ -72,6 +68,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint32_t min_part_num = coreNum - (Idcolumn - (Idcolumn / coreNum) * coreNum);
 
     uint32_t id_column_copyin;
+    if (idx_size== 0) {
+        std::cout << "idx_size is 0" << std::endl;
+        return GRAPH_FAILED;
+    }
     if (min_part_num != coreNum) {
         id_column_copyin = ((max_single_core_compute_part * (idx_size)) % 32 != 0)
                                ? (((max_single_core_compute_part * idx_size) / 32 + 1) * 32 / idx_size)
@@ -80,6 +80,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         id_column_copyin = ((min_single_core_compute_part * (idx_size)) % 32 != 0)
                                ? (((min_single_core_compute_part * idx_size) / 32 + 1) * 32 / idx_size)
                                : min_single_core_compute_part;
+    }
+    if (table_size == 0) {
+        std::cout << "table_size is 0" << std::endl;
+        return GRAPH_FAILED;
     }
     uint32_t table_row_copyin =
         ((Tablerow * (table_size)) % 32 != 0) ? (((Tablerow * table_size) / 32 + 1) * 32 / table_size) : Tablerow;
@@ -110,29 +114,18 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_MinTimesCopyOut(min_times_copy_out);
     tiling.set_MaxTimesCopyOut(max_times_copy_out);
 
-    //  std::cout << "msy_debug---------------------------------------------------idx is: " << Idcolumn << " table
-    //  column:  " << Tablecolumn << "  table row: "  << Tablerow << "   row_in_ub: " << row_in_ub << " id_column_copyin
-    //  is: " << id_column_copyin << "  max_single_core_compute_part is: "<< max_single_core_compute_part << " idx_size:
-    //  " << idx_size << std::endl;
-    int32_t inputNum = context->GetInputShape(0)->GetStorageShape().GetShapeSize();
     if (Tablerow * table_size % 32 == 0 &&
         (Tablecolumn * Tablerow * table_size + id_column_copyin * idx_size + id_column_copyin * Tablerow * table_size <=
          ubSize)) {
         context->SetTilingKey(1);
-        std::cout << "msy_debug---------------------------------------------------tiling key is: 1, core num is: "
-                  << coreNum << std::endl;
     }
     if (Tablerow * table_size % 32 == 0 &&
         (Tablecolumn * Tablerow * table_size + id_column_copyin * idx_size + id_column_copyin * Tablerow * table_size >
          ubSize)) {
         context->SetTilingKey(2);
-        std::cout << "msy_debug---------------------------------------------------tiling key is: 2, core num is: "
-                  << coreNum << std::endl;
     }
     if (Tablerow * table_size % 32 != 0) {
         context->SetTilingKey(3);
-        std::cout << "msy_debug---------------------------------------------------tiling key is: 3, core num is:"
-                  << coreNum << std::endl;
     }
     context->SetBlockDim(coreNum);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
@@ -152,7 +145,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     auto row = x2_shape->GetDim(1);
     gert::Shape* y_shape = context->GetOutputShape(0);
     y_shape->SetDimNum(0);
-    for (int i = 0; i < index_dims; i++) {
+    for (size_t i = 0; i < index_dims; i++) {
         y_shape->AppendDim(x1_shape->GetDim(i));
     }
     y_shape->AppendDim(row);
@@ -160,7 +153,6 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
 }
 static graphStatus InferDataType(gert::InferDataTypeContext* context)
 {
-    std::cout << "msy_debug----------------------------start debug infer dtype" << std::endl;
     const auto inputDataType = context->GetInputDataType(1);
     context->SetOutputDataType(0, inputDataType);
     return ge::GRAPH_SUCCESS;
