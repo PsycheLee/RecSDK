@@ -852,3 +852,477 @@ TEST_F(LoadTest, load_overwrite_existing_keys) {
   free_device_mem(device_scores);
   free_device_mem(device_founds);
 }
+
+// 测试13：LocalKVFile 读取测试 - 从本地文件加载数据
+TEST_F(LoadTest, local_kv_file_read_basic) {
+  constexpr size_t dim = 8;
+  constexpr size_t key_num = 1024;
+
+  // 准备测试数据并写入文件
+  vector<K> host_keys(key_num, 0);
+  vector<V> host_values(key_num * dim, 0);
+  vector<S> host_scores(key_num, 0);
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(),
+                                       host_values.data(), key_num);
+
+  const std::string keys_path = "/tmp/test_load_keys.bin";
+  const std::string values_path = "/tmp/test_load_values.bin";
+  const std::string scores_path = "/tmp/test_load_scores.bin";
+
+  // 先使用 LocalKVFile 写入测试数据
+  LocalKVFile<K, V, S> write_file;
+  ASSERT_TRUE(write_file.open(keys_path, values_path, scores_path, "wb"));
+  size_t written = write_file.write(key_num, dim, host_keys.data(),
+                                    host_values.data(), host_scores.data());
+  write_file.close();
+  ASSERT_EQ(written, key_num);
+
+  // 创建空表
+  HashTableOptions options{
+      .init_capacity = init_capacity,
+      .max_capacity = init_capacity,
+      .max_hbm_for_vectors = hbm_for_values,
+      .dim = dim,
+      .io_by_cpu = false,
+  };
+  HashTable<K, V, S, EvictStrategy::kLfu> table;
+  table.init(options);
+  EXPECT_EQ(table.size(), 0);
+
+  // 使用 LocalKVFile 从文件加载数据
+  LocalKVFile<K, V, S> read_file;
+  ASSERT_TRUE(read_file.open(keys_path, values_path, scores_path, "rb"));
+
+  size_t loaded_count = table.load(&read_file, 1L * 1024 * 1024, stream_);
+  read_file.close();
+
+  // 验证加载的数量
+  EXPECT_EQ(loaded_count, key_num);
+  EXPECT_EQ(table.size(), key_num);
+
+  // 验证加载的数据
+  K* device_keys = alloc_device_mem<K>(key_num);
+  V* device_values = alloc_device_mem<V>(key_num * dim);
+  V** device_value_ptrs = alloc_device_mem<V*>(key_num);
+  bool* device_founds = alloc_device_mem<bool>(key_num);
+
+  copy_to_device(device_keys, host_keys.data(), key_num);
+
+  table.find(key_num, device_keys, device_value_ptrs, device_founds, nullptr,
+             stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+
+  read_from_ptr(device_value_ptrs, device_values, dim, key_num, stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+
+  vector<V> result_values(key_num * dim);
+  vector<uint8_t> result_founds(key_num);
+  copy_to_host(result_values.data(), device_values, key_num * dim);
+  copy_to_host(result_founds.data(), reinterpret_cast<uint8_t*>(device_founds),
+               key_num);
+
+  for (size_t i = 0; i < key_num; i++) {
+    EXPECT_TRUE(result_founds[i] != 0)
+        << "Key " << host_keys[i] << " not found";
+  }
+
+  for (size_t i = 0; i < key_num; i++) {
+    for (size_t j = 0; j < dim; j++) {
+      EXPECT_FLOAT_EQ(result_values[i * dim + j], host_values[i * dim + j])
+          << "Value mismatch at key " << host_keys[i] << " dim " << j;
+    }
+  }
+
+  // 清理测试文件
+  std::remove(keys_path.c_str());
+  std::remove(values_path.c_str());
+  std::remove(scores_path.c_str());
+
+  free_device_mem(device_keys);
+  free_device_mem(device_values);
+  free_device_mem(device_value_ptrs);
+  free_device_mem(device_founds);
+}
+
+// 测试14：LocalKVFile 空文件读取测试
+TEST_F(LoadTest, local_kv_file_read_empty) {
+  constexpr size_t dim = 8;
+
+  const std::string keys_path = "/tmp/test_load_empty_keys.bin";
+  const std::string values_path = "/tmp/test_load_empty_values.bin";
+  const std::string scores_path = "/tmp/test_load_empty_scores.bin";
+
+  // 创建空文件
+  LocalKVFile<K, V, S> write_file;
+  ASSERT_TRUE(write_file.open(keys_path, values_path, scores_path, "wb"));
+  write_file.close();
+
+  // 创建空表
+  HashTableOptions options{
+      .init_capacity = init_capacity,
+      .max_capacity = init_capacity,
+      .max_hbm_for_vectors = hbm_for_values,
+      .dim = dim,
+      .io_by_cpu = false,
+  };
+  HashTable<K, V, S, EvictStrategy::kLfu> table;
+  table.init(options);
+
+  // 从空文件加载
+  LocalKVFile<K, V, S> read_file;
+  ASSERT_TRUE(read_file.open(keys_path, values_path, scores_path, "rb"));
+
+  size_t loaded_count = table.load(&read_file, 1L * 1024 * 1024, stream_);
+  read_file.close();
+
+  EXPECT_EQ(loaded_count, 0);
+  EXPECT_EQ(table.size(), 0);
+
+  // 清理测试文件
+  std::remove(keys_path.c_str());
+  std::remove(values_path.c_str());
+  std::remove(scores_path.c_str());
+}
+
+// 测试15：LocalKVFile 大规模数据读取测试
+TEST_F(LoadTest, local_kv_file_read_large_scale) {
+  constexpr size_t dim = 32;
+  constexpr size_t key_num = 32UL * 1024;
+
+  // 准备测试数据并写入文件
+  vector<K> host_keys(key_num, 0);
+  vector<V> host_values(key_num * dim, 0);
+  vector<S> host_scores(key_num, 0);
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(),
+                                       host_values.data(), key_num);
+
+  const std::string keys_path = "/tmp/test_load_large_keys.bin";
+  const std::string values_path = "/tmp/test_load_large_values.bin";
+  const std::string scores_path = "/tmp/test_load_large_scores.bin";
+
+  LocalKVFile<K, V, S> write_file;
+  ASSERT_TRUE(write_file.open(keys_path, values_path, scores_path, "wb"));
+  size_t written = write_file.write(key_num, dim, host_keys.data(),
+                                    host_values.data(), host_scores.data());
+  write_file.close();
+  ASSERT_EQ(written, key_num);
+
+  // 创建空表并加载数据
+  HashTableOptions options{
+      .init_capacity = init_capacity,
+      .max_capacity = init_capacity,
+      .max_hbm_for_vectors = hbm_for_values,
+      .dim = dim,
+      .io_by_cpu = false,
+  };
+  HashTable<K, V, S, EvictStrategy::kLfu> table;
+  table.init(options);
+
+  LocalKVFile<K, V, S> read_file;
+  ASSERT_TRUE(read_file.open(keys_path, values_path, scores_path, "rb"));
+
+  size_t loaded_count = table.load(&read_file, 1L * 1024 * 1024, stream_);
+  read_file.close();
+
+  EXPECT_EQ(loaded_count, key_num);
+  EXPECT_EQ(table.size(), key_num);
+
+  // 清理测试文件
+  std::remove(keys_path.c_str());
+  std::remove(values_path.c_str());
+  std::remove(scores_path.c_str());
+}
+
+// 测试16：LocalKVFile read 接口直接测试
+TEST_F(LoadTest, local_kv_file_read_direct) {
+  constexpr size_t dim = 4;
+  constexpr size_t n = 10;
+
+  // 准备测试数据
+  vector<K> keys(n);
+  vector<V> values(n * dim);
+  vector<S> scores(n);
+
+  for (size_t i = 0; i < n; i++) {
+    keys[i] = i + 100;
+    scores[i] = i * 10;
+    for (size_t j = 0; j < dim; j++) {
+      values[i * dim + j] = static_cast<V>(i * dim + j) * 0.5f;
+    }
+  }
+
+  const std::string keys_path = "/tmp/test_direct_read_keys.bin";
+  const std::string values_path = "/tmp/test_direct_read_values.bin";
+  const std::string scores_path = "/tmp/test_direct_read_scores.bin";
+
+  // 写入测试数据
+  LocalKVFile<K, V, S> write_file;
+  ASSERT_TRUE(write_file.open(keys_path, values_path, scores_path, "wb"));
+  size_t written = write_file.write(n, dim, keys.data(), values.data(),
+                                    scores.data());
+  write_file.close();
+  EXPECT_EQ(written, n);
+
+  // 使用 read 接口读取
+  LocalKVFile<K, V, S> read_file;
+  ASSERT_TRUE(read_file.open(keys_path, values_path, scores_path, "rb"));
+
+  vector<K> read_keys(n);
+  vector<V> read_values(n * dim);
+  vector<S> read_scores(n);
+
+  size_t read_count = read_file.read(n, dim, read_keys.data(),
+                                     read_values.data(), read_scores.data());
+  read_file.close();
+
+  EXPECT_EQ(read_count, n);
+
+  // 验证数据一致性
+  for (size_t i = 0; i < n; i++) {
+    EXPECT_EQ(read_keys[i], keys[i]);
+    EXPECT_EQ(read_scores[i], scores[i]);
+    for (size_t j = 0; j < dim; j++) {
+      EXPECT_FLOAT_EQ(read_values[i * dim + j], values[i * dim + j]);
+    }
+  }
+
+  // 清理测试文件
+  std::remove(keys_path.c_str());
+  std::remove(values_path.c_str());
+  std::remove(scores_path.c_str());
+}
+
+// 测试17：LocalKVFile 分批读取测试
+TEST_F(LoadTest, local_kv_file_read_batched) {
+  constexpr size_t dim = 8;
+  constexpr size_t total_n = 500;
+  constexpr size_t batch_size = 100;
+
+  // 准备测试数据
+  vector<K> keys(total_n);
+  vector<V> values(total_n * dim);
+  vector<S> scores(total_n);
+
+  for (size_t i = 0; i < total_n; i++) {
+    keys[i] = i + 1;
+    scores[i] = i * 10;
+    for (size_t j = 0; j < dim; j++) {
+      values[i * dim + j] = static_cast<V>(i * dim + j);
+    }
+  }
+
+  const std::string keys_path = "/tmp/test_batched_read_keys.bin";
+  const std::string values_path = "/tmp/test_batched_read_values.bin";
+  const std::string scores_path = "/tmp/test_batched_read_scores.bin";
+
+  // 写入测试数据
+  LocalKVFile<K, V, S> write_file;
+  ASSERT_TRUE(write_file.open(keys_path, values_path, scores_path, "wb"));
+  size_t written = write_file.write(total_n, dim, keys.data(), values.data(),
+                                    scores.data());
+  write_file.close();
+  ASSERT_EQ(written, total_n);
+
+  // 分批读取
+  LocalKVFile<K, V, S> read_file;
+  ASSERT_TRUE(read_file.open(keys_path, values_path, scores_path, "rb"));
+
+  size_t total_read = 0;
+  size_t batch_idx = 0;
+
+  while (total_read < total_n) {
+    vector<K> batch_keys(batch_size);
+    vector<V> batch_values(batch_size * dim);
+    vector<S> batch_scores(batch_size);
+
+    size_t read_count = read_file.read(batch_size, dim, batch_keys.data(),
+                                       batch_values.data(), batch_scores.data());
+
+    if (read_count == 0) break;
+
+    // 验证批次数据
+    for (size_t i = 0; i < read_count; i++) {
+      size_t global_idx = batch_idx * batch_size + i;
+      EXPECT_EQ(batch_keys[i], global_idx + 1);
+      EXPECT_EQ(batch_scores[i], global_idx * 10);
+      for (size_t j = 0; j < dim; j++) {
+        EXPECT_FLOAT_EQ(batch_values[i * dim + j],
+                        static_cast<V>(global_idx * dim + j));
+      }
+    }
+
+    total_read += read_count;
+    batch_idx++;
+  }
+  read_file.close();
+
+  EXPECT_EQ(total_read, total_n);
+
+  // 清理测试文件
+  std::remove(keys_path.c_str());
+  std::remove(values_path.c_str());
+  std::remove(scores_path.c_str());
+}
+
+// 测试18：LocalKVFile 保存后加载完整性测试 - 使用本地文件系统
+TEST_F(LoadTest, local_kv_file_save_then_load) {
+  constexpr size_t dim = 16;
+  constexpr size_t key_num = 2048;
+
+  // 创建源表并插入数据
+  HashTableOptions options{
+      .init_capacity = init_capacity,
+      .max_capacity = init_capacity,
+      .max_hbm_for_vectors = hbm_for_values,
+      .dim = dim,
+      .io_by_cpu = false,
+  };
+  HashTable<K, V, S, EvictStrategy::kLfu> src_table;
+  src_table.init(options);
+
+  vector<K> host_keys(key_num, 0);
+  vector<V> host_values(key_num * dim, 0);
+  vector<S> host_scores(key_num, 0);
+  create_continuous_keys<K, S, V, dim>(host_keys.data(), host_scores.data(),
+                                       host_values.data(), key_num);
+
+  K* device_keys = alloc_device_mem<K>(key_num);
+  V* device_values = alloc_device_mem<V>(key_num * dim);
+  S* device_scores = alloc_device_mem<S>(key_num);
+
+  copy_to_device(device_keys, host_keys.data(), key_num);
+  copy_to_device(device_values, host_values.data(), key_num * dim);
+  copy_to_device(device_scores, host_scores.data(), key_num);
+
+  src_table.insert_or_assign(key_num, device_keys, device_values, device_scores,
+                             stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+  EXPECT_EQ(src_table.size(), key_num);
+
+  const std::string keys_path = "/tmp/test_save_load_keys.bin";
+  const std::string values_path = "/tmp/test_save_load_values.bin";
+  const std::string scores_path = "/tmp/test_save_load_scores.bin";
+
+  // 使用 LocalKVFile 保存数据
+  LocalKVFile<K, V, S> save_file;
+  ASSERT_TRUE(save_file.open(keys_path, values_path, scores_path, "wb"));
+
+  size_t saved_count = src_table.save(&save_file, 1L * 1024 * 1024, stream_);
+  save_file.close();
+  EXPECT_EQ(saved_count, key_num);
+
+  // 使用 LocalKVFile 加载数据到新表
+  HashTable<K, V, S, EvictStrategy::kLfu> dst_table;
+  dst_table.init(options);
+
+  LocalKVFile<K, V, S> load_file;
+  ASSERT_TRUE(load_file.open(keys_path, values_path, scores_path, "rb"));
+
+  size_t loaded_count = dst_table.load(&load_file, 1L * 1024 * 1024, stream_);
+  load_file.close();
+
+  EXPECT_EQ(loaded_count, key_num);
+  EXPECT_EQ(dst_table.size(), key_num);
+
+  // 验证目标表中的数据与源数据一致
+  V* result_device_values = alloc_device_mem<V>(key_num * dim);
+  V** device_value_ptrs = alloc_device_mem<V*>(key_num);
+  bool* device_founds = alloc_device_mem<bool>(key_num);
+
+  dst_table.find(key_num, device_keys, device_value_ptrs, device_founds,
+                 nullptr, stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+
+  read_from_ptr(device_value_ptrs, result_device_values, dim, key_num, stream_);
+  ASSERT_EQ(aclrtSynchronizeStream(stream_), ACL_ERROR_NONE);
+
+  vector<V> result_values(key_num * dim);
+  vector<uint8_t> result_founds(key_num);
+  copy_to_host(result_values.data(), result_device_values, key_num * dim);
+  copy_to_host(result_founds.data(), reinterpret_cast<uint8_t*>(device_founds),
+               key_num);
+
+  for (size_t i = 0; i < key_num; i++) {
+    EXPECT_TRUE(result_founds[i] != 0)
+        << "Key " << host_keys[i] << " not found";
+    for (size_t j = 0; j < dim; j++) {
+      EXPECT_FLOAT_EQ(result_values[i * dim + j], host_values[i * dim + j])
+          << "Value mismatch at key " << host_keys[i] << " dim " << j;
+    }
+  }
+
+  // 清理测试文件
+  std::remove(keys_path.c_str());
+  std::remove(values_path.c_str());
+  std::remove(scores_path.c_str());
+
+  free_device_mem(device_keys);
+  free_device_mem(device_values);
+  free_device_mem(device_scores);
+  free_device_mem(result_device_values);
+  free_device_mem(device_value_ptrs);
+  free_device_mem(device_founds);
+}
+
+// 测试19：LocalKVFile 打开失败测试
+TEST_F(LoadTest, local_kv_file_open_failure) {
+  // 尝试打开不存在的文件进行读取
+  const std::string keys_path = "/nonexistent_dir/keys.bin";
+  const std::string values_path = "/nonexistent_dir/values.bin";
+  const std::string scores_path = "/nonexistent_dir/scores.bin";
+
+  LocalKVFile<K, V, S> file;
+  EXPECT_FALSE(file.open(keys_path, values_path, scores_path, "rb"));
+}
+
+// 测试20：LocalKVFile 不同维度读取测试
+TEST_F(LoadTest, local_kv_file_read_different_dimensions) {
+  constexpr size_t key_num = 256;
+
+  vector<size_t> dims = {4, 8, 16, 32, 64};
+
+  for (size_t dim : dims) {
+    // 准备测试数据
+    vector<K> host_keys(key_num, 0);
+    vector<V> host_values(key_num * dim, 0);
+    vector<S> host_scores(key_num, 0);
+    create_random_keys<K, S, V>(dim, host_keys.data(), host_scores.data(),
+                                host_values.data(), key_num);
+
+    const std::string keys_path = "/tmp/test_load_dim_keys.bin";
+    const std::string values_path = "/tmp/test_load_dim_values.bin";
+    const std::string scores_path = "/tmp/test_load_dim_scores.bin";
+
+    // 写入数据
+    LocalKVFile<K, V, S> write_file;
+    ASSERT_TRUE(write_file.open(keys_path, values_path, scores_path, "wb"));
+    write_file.write(key_num, dim, host_keys.data(), host_values.data(),
+                     host_scores.data());
+    write_file.close();
+
+    // 创建表并加载
+    HashTableOptions options{
+        .init_capacity = init_capacity,
+        .max_capacity = init_capacity,
+        .max_hbm_for_vectors = hbm_for_values,
+        .dim = dim,
+        .io_by_cpu = false,
+    };
+    HashTable<K, V, S, EvictStrategy::kLfu> table;
+    table.init(options);
+
+    LocalKVFile<K, V, S> read_file;
+    ASSERT_TRUE(read_file.open(keys_path, values_path, scores_path, "rb"));
+
+    size_t loaded_count = table.load(&read_file, 1L * 1024 * 1024, stream_);
+    read_file.close();
+
+    EXPECT_EQ(loaded_count, key_num) << "Failed for dim=" << dim;
+    EXPECT_EQ(table.size(), key_num) << "Failed for dim=" << dim;
+
+    // 清理测试文件
+    std::remove(keys_path.c_str());
+    std::remove(values_path.c_str());
+    std::remove(scores_path.c_str());
+  }
+}
