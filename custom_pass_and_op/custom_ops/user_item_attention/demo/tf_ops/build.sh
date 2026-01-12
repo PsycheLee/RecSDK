@@ -1,7 +1,27 @@
 #!/bin/bash
 
-TF_INCLUDE="/usr/local/python3.9/lib/python3.9/site-packages/tensorflow/include"
-TF_LIB="/usr/local/python3.9/lib/python3.9/site-packages/tensorflow"
+PYTHON_CMD="python3"
+if ! command -v $PYTHON_CMD &> /dev/null; then
+    PYTHON_CMD="python"
+fi
+
+if ! $PYTHON_CMD -c "import tensorflow as tf" &> /dev/null; then
+    echo "tensorflow has not been installed"
+    exit 1
+fi
+
+TF_INCLUDE=$($PYTHON_CMD -c "import tensorflow as tf; print(tf.sysconfig.get_include())")
+TF_LIB=$($PYTHON_CMD -c "import tensorflow as tf; print(tf.sysconfig.get_lib())")
+
+if [ ! -d "$TF_INCLUDE" ]; then
+    echo "tf include dic does not exist: $TF_INCLUDE"
+    exit 1
+fi
+
+if [ ! -d "$TF_LIB" ]; then
+    echo "tf lib dic does not exist:$TF_LIB"
+    exit 1
+fi
 
 # g++ 编译命令
 g++ -std=c++11 -g -Wall -fPIC -shared \

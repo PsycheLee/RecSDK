@@ -389,7 +389,6 @@ private:
                                           LocalTensor<CalcT>& max_ub, const LocalTensor<CalcT>& in_exp_sum_ub,
                                           LocalTensor<CalcT>& exp_sum_ub, const bool& is_update)
     {
-        // ok
         uint32_t vec_element_num = UB_BLOCK_BYTES / sizeof(CalcT);
         uint32_t vec_q_block_size = tiling_.vec_softmax_batch_block;
         uint32_t loop_times = DivCeil(item_q_block_size, vec_q_block_size);
@@ -524,7 +523,6 @@ private:
                 Add(vec_cal_ub, last_aggr_res_ub, gemm_sv_res_ub, vec_q_real_size * tiling_.shape_info.head_dim);
                 comm_in_que_.FreeTensor(last_aggr_res_ub);
             }
-            // comm_in_que_.FreeTensor(last_aggr_res_ub);
             aggr_in_que_.FreeTensor(gemm_sv_res_ub);
 
             if (is_last_block) {

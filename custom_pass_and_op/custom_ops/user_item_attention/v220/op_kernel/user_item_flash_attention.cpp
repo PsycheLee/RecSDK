@@ -6,7 +6,6 @@ extern "C" __global__ __aicore__ void user_item_flash_attention(GM_ADDR query, G
                                                                 GM_ADDR attn_out, GM_ADDR workspace, GM_ADDR tiling)
 {
     GET_TILING_DATA(tiling_data_in, tiling);
-    // TODO: user kernel impl
     AscendC::TPipe pipe;
     using namespace matmul;
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
