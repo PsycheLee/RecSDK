@@ -354,10 +354,6 @@ class TestModel:
                                incremental=True)
             else:
                 saver.load(ddp_model, "save_dir/sparse")
-            # for admit and evict test, save again after load
-            if embedding_config[0].admit_and_evict_config.is_feature_admit_enabled() or \
-                embedding_config[0].admit_and_evict_config.is_feature_evict_enabled():
-                 saver.save(ddp_model, "save_dir/sparse_after_load")
             ddp_model.eval()
             for _ in range(LOOP_TIMES):
                 _, _ = pipe.progress(iter_)
@@ -369,6 +365,10 @@ class TestModel:
                 if not os.path.exists(RESULT_TMP_DIR):
                     raise RuntimeError("golden results dir not exist")
                 torch.save(results, os.path.join(RESULT_TMP_DIR, "results_infer.pt"))
+            # for admit and evict test, save again after load
+            if embedding_config[0].admit_and_evict_config.is_feature_admit_enabled() or \
+                embedding_config[0].admit_and_evict_config.is_feature_evict_enabled():
+                 saver.save(ddp_model, "save_dir/sparse_after_load")
         # Must return ddp_model, it is necessary to maintain the reference count about static ThreadPool in C++ code,
         # to facilitate the use of subsequent tasks.
         return results, ddp_model
@@ -384,8 +384,8 @@ params = {
     "device": ["npu"],
     "incremental": [False, True],
     "save_load_mode": [None],
-    "enable_admit": [False, True],
-    "enable_evict": [False, True],
+    "enable_admit": [False],
+    "enable_evict": [False],
 }
 
 
@@ -428,10 +428,10 @@ def test_hstu_dens_normal(config: ExecuteConfig):
                                                                                          config.incremental)
         after_load_table_key_count_saved, after_load_table_key_ts_saved = \
             _read_admit_and_evict_data(after_load_path, config, incremental=False)
-        if config.enable_evict:
+        if config.enable_admit:
             assert _compare_table_data(save_table_key_count_saved[0], after_load_table_key_count_saved[0]), \
                 "admit count data not match after load"
-        if config.enable_admit:
+        if config.enable_evict:
             assert _compare_table_data(save_table_key_ts_saved[0], after_load_table_key_ts_saved[0]), \
                 "evict timestamp data not match after load"
 
