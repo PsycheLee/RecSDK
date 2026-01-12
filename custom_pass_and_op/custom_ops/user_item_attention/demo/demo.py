@@ -1,3 +1,4 @@
+import logging
 import tensorflow as tf
 
 import npu_device
@@ -9,17 +10,18 @@ optimizer.name = "NpuOptimizer"
 optimizer.parameter_map["graph_max_parallel_model_num"].i = 1
 session_config.graph_options.rewrite_options.remapping = RewriterConfig.OFF
 
+
 def demo_load_custom_op():
     try:
         custom_op_lib = tf.load_op_library("./tf_ops/user_item_flash_attention_op.so")
     except Exception as e:
-        print("load tf so failed: ", e)
+        logging.error("load tf so failed: ", e)
         return
 
     try:
         user_item_flash_attention = custom_op_lib.user_item_flash_attention
     except AttributeError as e:
-        print("get custom op failed: ", e)
+        logging.error("get custom op failed: ", e)
         return
 
     dtype = tf.float32
@@ -37,8 +39,6 @@ def demo_load_custom_op():
     mask_len = tf.constant([q_seq_len], dtype=tf.int32, name="mask_len")
 
     try:
-        print(user_item_flash_attention.__dict__)
-        print(user_item_flash_attention)
         attention_out = user_item_flash_attention(
             query=query,
             key_user=key,
@@ -47,17 +47,14 @@ def demo_load_custom_op():
             key_item=[],
             value_item=[]
         )
-
-        print("算子输出张量形状：", attention_out.shape)
-        print("算子输出张量类型：", attention_out.dtype)
         
         with tf.compat.v1.Session(config=session_config) as sess:
-          output_value = sess.run(attention_out)
+            output_value = sess.run(attention_out)
   
-        print(output_value)
+        logging.info(output_value)
                 
     except Exception as e:
-        print("execute failed：", e)
+        logging.error("execute failed：", e)
 
 if __name__ == "__main__":
     tf.compat.v1.disable_eager_execution()

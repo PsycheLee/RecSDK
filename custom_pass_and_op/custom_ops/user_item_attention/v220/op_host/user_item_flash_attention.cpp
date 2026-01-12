@@ -22,6 +22,9 @@ namespace optiling {
 
 uint32_t ceil_div(uint32_t x, uint32_t y)
 {
+    if (y == 0) {
+        return 0;
+    }
     return (x + y - 1) / y;
 }
 
@@ -179,31 +182,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     workspace[0] = platform_info.GetLibApiWorkSpaceSize() +
                    ((gemm_qk_res_size + gemm_pv_res_size) * 2 + gemm_aggr_res_size) * used_aiv_num;
 
-    // tiling打印
-    std::cout << "item_batch_block: " << tiling.get_item_batch_block() << std::endl;
-    std::cout << "user_kv_seq_block: " << tiling.get_user_kv_seq_block() << std::endl;
-    std::cout << "vec_softmax_batch_block: " << tiling.get_vec_softmax_batch_block() << std::endl;
-    std::cout << "vec_aggr_batch_block: " << tiling.get_vec_aggr_batch_block() << std::endl;
-    std::cout << "softmax_max_size: " << softmax_api_buf_size_test << std::endl;
-    std::cout << "gemm_qk_res_size: " << tiling.get_gemm_qk_res_size() << std::endl;
-    std::cout << "gemm_pv_res_size: " << tiling.get_gemm_pv_res_size() << std::endl;
-    std::cout << "gemm_aggr_res_size: " << tiling.get_gemm_aggr_res_size() << std::endl;
-    std::cout << "has_item_kv: " << tiling.get_has_item_kv() << std::endl;
-    std::cout << "total_task_num: " << tiling.get_total_task_num() << std::endl;
-    std::cout << "task_num_per_core: " << tiling.get_task_num_per_core() << std::endl;
-    std::cout << "item_batch_block_num: " << tiling.get_item_batch_block_num() << std::endl;
-    std::cout << "used_aiv_num: " << tiling.get_used_aiv_num() << std::endl;
-    std::cout << "item_batch: " << tiling.shape_info.get_item_batch() << std::endl;
-    std::cout << "q_head_num: " << tiling.shape_info.get_q_head_num() << std::endl;
-    std::cout << "kv_head_num: " << tiling.shape_info.get_kv_head_num() << std::endl;
-    std::cout << "head_dim: " << tiling.shape_info.get_head_dim() << std::endl;
-    std::cout << "item_seq_len: " << tiling.shape_info.get_item_seq_len() << std::endl;
-    std::cout << "user_seq_len: " << tiling.shape_info.get_user_seq_len() << std::endl;
-    std::cout << "item_batch_stride: " << tiling.shape_info.get_item_batch_stride() << std::endl;
-    std::cout << "item_head_num_stride: " << tiling.shape_info.get_item_head_num_stride() << std::endl;
-    std::cout << "user_seq_stride: " << tiling.shape_info.get_user_seq_stride() << std::endl;
-    std::cout << "user_head_num_stride: " << tiling.shape_info.get_user_head_num_stride() << std::endl;
-
     context->SetBlockDim(block_dim);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
@@ -214,7 +192,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
 namespace ge {
 static ge::graphStatus InferShape(gert::InferShapeContext* context)
 {
-    printf("call infershape!\n");
     // attention结果shape与query相同
     const gert::Shape* x1_shape = context->GetInputShape(0);
     gert::Shape* y_shape = context->GetOutputShape(0);
@@ -224,7 +201,6 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
 
 static ge::graphStatus InferDataType(gert::InferDataTypeContext* context)
 {
-    printf("call inferDataType!\n");
     // attention结果数据类型与query相同
     const auto inputDataType = context->GetInputDataType(0);
     context->SetOutputDataType(0, inputDataType);
