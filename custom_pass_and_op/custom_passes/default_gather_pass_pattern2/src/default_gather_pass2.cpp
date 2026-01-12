@@ -124,7 +124,6 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
     std::string fusion_node_name = std::string(gather_name.GetString()) + "/" + kTypeDefaultGather;
     auto default_gather_op = op::DefaultGather(fusion_node_name.c_str());
     GNode fusion_node = graph->AddNodeByOp(default_gather_op);
-
     if (graph->AddDataEdge(*greater_equal_input0, 0, fusion_node, 0) != GRAPH_SUCCESS) {
         std::cout << "add edge greater equal input to fusion node failed" << std::endl;
         return GRAPH_FAILED;

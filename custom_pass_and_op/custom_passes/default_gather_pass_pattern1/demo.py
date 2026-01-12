@@ -77,7 +77,7 @@ with tf.compat.v1.Session(config=session_config) as sess:
     end_time = time.time()
 
 total_time_ms = (end_time - start_time) * 1000
-logging.info(f"Total time of 100 inference runs: {total_time_ms:.3f}ms")
+logging.info(f"Total time of inference runs: {total_time_ms:.3f}ms")
 
 eps = 1e-10
 precision_diff = np.abs(result_npu - result_cpu) / np.abs(result_cpu + eps)
