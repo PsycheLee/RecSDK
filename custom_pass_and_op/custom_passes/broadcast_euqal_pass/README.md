@@ -9,9 +9,10 @@ broadcat_equal_pass README
 网络结构： 传统推荐场景， 在历史序列和候选商品做label对比时使用该结构；
 算子约束：
 1) Equal输入为int64类型
-2) Reduce Axis为int32类型且源于Const节点
-3) Reduce Axis在Equal中为广播轴
-4) Reduce Axis非广播输入左右有至少一个其他的相同方向的广播轴可以合并，且这两轴中只包含对向的广播轴或两侧均为1的轴。
+2) Equal算子为单输出接向ReduceAny算子
+3) Reduce Axis为int32类型且源于Const节点
+4) Reduce Axis在Equal中为广播轴
+5) Reduce Axis非广播输入左右有至少一个其他的相同方向的广播轴可以合并，且这两轴中只包含对向的广播轴或两侧均为1的轴。
 二、核心原理
 1. 整体流程
 图遍历与模式匹配：
