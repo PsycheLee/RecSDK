@@ -180,7 +180,8 @@ def _read_admit_and_evict_data(path: str, config, incremental: bool = False):
         [os.path.join(delta_file_path, "evict_timestamp", "slice_evict_key.data") 
          for delta_file_path in delta_file_paths]
     evict_ts_saved_files = [os.path.join(base_file_path, "evict_timestamp", "slice_evict_ts.data")] + \
-        [os.path.join(delta_file_path, "evict_timestamp", "slice_evict_ts.data") for delta_file_path in delta_file_paths]
+        [os.path.join(delta_file_path, "evict_timestamp", "slice_evict_ts.data") 
+         for delta_file_path in delta_file_paths]
         
     table_key_count_saved = [{} for _ in range(config.table_num)]
     table_key_ts_saved = [{} for _ in range(config.table_num)]
@@ -190,7 +191,8 @@ def _read_admit_and_evict_data(path: str, config, incremental: bool = False):
                 if not os.path.exists(admit_key_saved_file.format(i)):
                     raise ValueError(f"file:{admit_key_saved_file.format(i)} is not exist when check admit key data.")
                 if not os.path.exists(admit_count_saved_file.format(i)):
-                    raise ValueError(f"file:{admit_count_saved_file.format(i)} is not exist when check admit count data.")
+                    raise ValueError(
+                        f"file:{admit_count_saved_file.format(i)} is not exist when check admit count data.")
                 key_data = np.fromfile(admit_key_saved_file.format(i), dtype=np.int64).reshape(-1)
                 count_data = np.fromfile(admit_count_saved_file.format(i), dtype=np.int64).reshape(-1)
                 for index in range(key_data.shape[0]):
@@ -370,7 +372,7 @@ class TestModel:
             # for admit and evict test, save again after load
             if embedding_config[0].admit_and_evict_config.is_feature_admit_enabled() or \
                 embedding_config[0].admit_and_evict_config.is_feature_evict_enabled():
-                 saver.save(ddp_model, "save_dir/sparse_after_load")
+                saver.save(ddp_model, "save_dir/sparse_after_load")
         # Must return ddp_model, it is necessary to maintain the reference count about static ThreadPool in C++ code,
         # to facilitate the use of subsequent tasks.
         return results, ddp_model

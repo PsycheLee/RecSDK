@@ -13,8 +13,6 @@ import pytz
 
 
 def setup_logging(rank):
-    from datetime import datetime
-
     this_time = str(
         datetime.now(tz=pytz.timezone("PRC")).strftime(
             "%m_%d_%H_%M_%S",
@@ -39,7 +37,7 @@ def setup_main_logging():
         format="[MAIN][%(levelname)s][%(asctime)s.%(msecs)03d] %(message)s",
         datefmt="%m-%d %H:%M:%S",
         handlers=[
-            logging.FileHandler(f"test_main_{datetime.now().strftime('%m_%d_%H_%M_%S')}.log"),
+            logging.FileHandler(f"test_main_{datetime.now(tz=pytz.timezone("PRC")).strftime('%m_%d_%H_%M_%S')}.log"),
             logging.StreamHandler(sys.stdout)  # 同时输出到控制台
         ],
         force=True

@@ -258,11 +258,15 @@ void EmbcacheManager::RecordBatchKeys(const at::Tensor& batchKeys, const std::ve
         // 保存每个表查询的key到增量key集合中
         if (embConfigs_[idx].isIncremental) {
             auto& incrementalKeySet = incrementalKeySets_[idx];
-            for (const auto& key : batchKeysVec) {
-                // 准入时会过滤掉无效key，无需再插入
-                if (key != INVALID_KEY) {
-                    incrementalKeySet.insert(key);
+            if (embConfigs_[idx].admitAndEvictConfig.IsAdmitEnabled()) {
+                for (const auto& key : batchKeysVec) {
+                    // 准入时会过滤掉无效key，无需再插入
+                    if (key != INVALID_KEY) {
+                        incrementalKeySet.insert(key);
+                    }
                 }
+            } else {
+                incrementalKeySet.insert(batchKeysVec.cbegin(), batchKeysVec.cend());
             }
         }
     }
@@ -526,7 +530,8 @@ TableFileHandles EmbcacheManager::OpenTableFiles(const std::string& prefix, int3
     return handles;
 }
 
-void EmbcacheManager::CloseTableFiles(TableFileHandles& handles) {
+void EmbcacheManager::CloseTableFiles(TableFileHandles& handles)
+{
     if (handles.keyFd != -1) {
         close(handles.keyFd);
         handles.keyFd = -1;
@@ -633,7 +638,7 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
     LOG_INFO("Start merging files for the whole world size: {}", worldSize);
     
     auto fileSystemPtr = GetFileSystem(path);
-    Check4Write(fileSystemPtr, path, 0); 
+    Check4Write(fileSystemPtr, path, 0);
 
     for (int32_t i = 0; i < embNum_; i++) {
         std::string tableName = embConfigs_[i].tableName;
@@ -676,7 +681,8 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
             if (embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
                 std::string srcEvictAttrFile = srcPathPrefix + EVICT_STR_PATH + SLICE_ATTR_PATH;
 
-                auto readTimestampBytes = fileSystemPtr->Read(srcEvictAttrFile, reinterpret_cast<char*>(evictAttr.data()),
+                auto readTimestampBytes = fileSystemPtr->Read(srcEvictAttrFile,
+                                                              reinterpret_cast<char*>(evictAttr.data()),
                                                               sizeof(int64_t) * KEY_ATTRIBUTE_DATA_LEN);
                 if (readTimestampBytes != static_cast<ssize_t>(sizeof(int64_t) * KEY_ATTRIBUTE_DATA_LEN)) {
                     throw std::runtime_error("Failed to read timestamp attribute file: " + srcEvictAttrFile);
@@ -688,32 +694,32 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
             auto srcHandles = OpenTableFiles(srcPathPrefix, i);
 
             try {
-                MergeSingleFile(fileSystemPtr, srcHandles.keyDataFile, srcHandles.keyFd, 
-                               dstHandles.keyFd, dstHandles.keyDataFile);
+                MergeSingleFile(fileSystemPtr, srcHandles.keyDataFile, srcHandles.keyFd,
+                                dstHandles.keyFd, dstHandles.keyDataFile);
 
-                MergeSingleFile(fileSystemPtr, srcHandles.embDataFile, srcHandles.embFd, 
-                               dstHandles.embFd, dstHandles.embDataFile);
+                MergeSingleFile(fileSystemPtr, srcHandles.embDataFile, srcHandles.embFd,
+                                dstHandles.embFd, dstHandles.embDataFile);
 
                 if (optimNum_ > 0) {
-                    MergeSingleFile(fileSystemPtr, srcHandles.momentum1DataFile, srcHandles.m1Fd, 
-                                   dstHandles.m1Fd, dstHandles.momentum1DataFile);
+                    MergeSingleFile(fileSystemPtr, srcHandles.momentum1DataFile, srcHandles.m1Fd,
+                                    dstHandles.m1Fd, dstHandles.momentum1DataFile);
                 }
                 if (optimNum_ > 1) {
-                    MergeSingleFile(fileSystemPtr, srcHandles.momentum2DataFile, srcHandles.m2Fd, 
-                                   dstHandles.m2Fd, dstHandles.momentum2DataFile);
+                    MergeSingleFile(fileSystemPtr, srcHandles.momentum2DataFile, srcHandles.m2Fd,
+                                    dstHandles.m2Fd, dstHandles.momentum2DataFile);
                 }
                 if (embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled()) {
                     MergeSingleFile(fileSystemPtr, srcHandles.admitDataFile, srcHandles.admitFd,
-                                dstHandles.admitFd, dstHandles.admitDataFile);
+                                    dstHandles.admitFd, dstHandles.admitDataFile);
                 }
                 if (embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
                     MergeSingleFile(fileSystemPtr, srcHandles.evictKeyDataFile, srcHandles.evictKeyFd,
-                                dstHandles.evictKeyFd, dstHandles.evictKeyDataFile);
+                                    dstHandles.evictKeyFd, dstHandles.evictKeyDataFile);
                     MergeSingleFile(fileSystemPtr, srcHandles.evictTsDataFile, srcHandles.evictTsFd,
-                                dstHandles.evictTsFd, dstHandles.evictTsDataFile);
+                                    dstHandles.evictTsFd, dstHandles.evictTsDataFile);
                 }
 
-                CloseTableFiles(srcHandles); 
+                CloseTableFiles(srcHandles);
             } catch (const std::exception& e) {
                 LOG_ERROR("Error merging rank %d for table %s: %s", rankId, tableName.c_str(), e.what());
                 CloseTableFiles(srcHandles);
@@ -758,7 +764,7 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
  *       - 描述符有效且可读/写
  *       - 不在本函数执行期间关闭描述符
  *       - 在 MergeFiles 或 CloseTableFiles 中统一管理生命周期
- *       
+ *
  * @warning 未来版本可能弃用此接口，请优先使用基于 TableFileHandles 的高层接口。
  */
 void EmbcacheManager::MergeSingleFile(const std::shared_ptr<FileSystem>& fsPtr, const std::string& srcFilePath,
@@ -1387,7 +1393,7 @@ void EmbcacheManager::SaveFeatureAdmitAndEvictInfo(int32_t tableIndex, const std
 
 void EmbcacheManager::SaveFeatureTimestamp(int32_t tableIndex, const std::string& filePrefix,
                                            const EmbeddingTableWriteContext& ctx)
-{   
+{
     // 时间戳数据 key数量和当前卡的key不一样；需要单独保存key数据
     auto& featureTimestampMap = featureFilters_[tableIndex]->GetFeatureTimestampMap();
 
