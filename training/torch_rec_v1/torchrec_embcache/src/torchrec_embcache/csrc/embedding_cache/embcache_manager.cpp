@@ -630,7 +630,7 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
 
 void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
 {
-    LOG_INFO("Start merging files for the whole world size: %d", worldSize);
+    LOG_INFO("Start merging files for the whole world size: {}", worldSize);
     
     auto fileSystemPtr = GetFileSystem(path);
     Check4Write(fileSystemPtr, path, 0); 
@@ -652,33 +652,36 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
             std::string srcPathPrefix = path + "/" + tableName + RANK_STR_PATH + std::to_string(rankId);
             std::string srcKeyAttrFile = srcPathPrefix + KEY_STR_PATH + SLICE_ATTR_PATH;
 
-            std::vector<int64_t> attr(2);
-            auto readBytes = fileSystemPtr->Read(srcKeyAttrFile, reinterpret_cast<char*>(attr.data()), sizeof(int64_t) * 2);
-            if (readBytes != static_cast<ssize_t>(sizeof(int64_t) * 2)) {
+            std::vector<int64_t> attr(KEY_ATTRIBUTE_DATA_LEN);
+            auto readBytes = fileSystemPtr->Read(srcKeyAttrFile, reinterpret_cast<char*>(attr.data()),
+                                                 sizeof(int64_t) * KEY_ATTRIBUTE_DATA_LEN);
+            if (readBytes != static_cast<ssize_t>(sizeof(int64_t) * KEY_ATTRIBUTE_DATA_LEN)) {
                 throw std::runtime_error("Failed to read attribute file: " + srcKeyAttrFile);
             }
-            totalCount += static_cast<size_t>(attr[1]); // attr[1] 是 count
+            totalCount += static_cast<size_t>(attr[KEY_ATTRIBUTE_NUM_IND]);
 
-            std::vector<int64_t> admitAttr(2);
+            std::vector<int64_t> admitAttr(KEY_ATTRIBUTE_DATA_LEN);
             if (embConfigs_[i].admitAndEvictConfig.IsAdmitEnabled()) {
                 std::string srcAdmitAttrFile = srcPathPrefix + ADMIT_STR_PATH + SLICE_ATTR_PATH;
 
-                auto readAdmitBytes = fileSystemPtr->Read(srcAdmitAttrFile, reinterpret_cast<char*>(admitAttr.data()), sizeof(int64_t) * 2);
-                if (readAdmitBytes != static_cast<ssize_t>(sizeof(int64_t) * 2)) {
+                auto readAdmitBytes = fileSystemPtr->Read(srcAdmitAttrFile, reinterpret_cast<char*>(admitAttr.data()),
+                                                          sizeof(int64_t) * KEY_ATTRIBUTE_DATA_LEN);
+                if (readAdmitBytes != static_cast<ssize_t>(sizeof(int64_t) * KEY_ATTRIBUTE_DATA_LEN)) {
                     throw std::runtime_error("Failed to read admit attribute file: " + srcAdmitAttrFile);
                 }
-                totalAdmitCount += static_cast<size_t>(admitAttr[1]);
+                totalAdmitCount += static_cast<size_t>(admitAttr[KEY_ATTRIBUTE_NUM_IND]);
             }
             
-            std::vector<int64_t> evictAttr(2);
+            std::vector<int64_t> evictAttr(KEY_ATTRIBUTE_DATA_LEN);
             if (embConfigs_[i].admitAndEvictConfig.IsEvictEnabled()) {
                 std::string srcEvictAttrFile = srcPathPrefix + EVICT_STR_PATH + SLICE_ATTR_PATH;
 
-                auto readTimestampBytes = fileSystemPtr->Read(srcEvictAttrFile, reinterpret_cast<char*>(evictAttr.data()), sizeof(int64_t) * 2);
-                if (readTimestampBytes != static_cast<ssize_t>(sizeof(int64_t) * 2)) {
+                auto readTimestampBytes = fileSystemPtr->Read(srcEvictAttrFile, reinterpret_cast<char*>(evictAttr.data()),
+                                                              sizeof(int64_t) * KEY_ATTRIBUTE_DATA_LEN);
+                if (readTimestampBytes != static_cast<ssize_t>(sizeof(int64_t) * KEY_ATTRIBUTE_DATA_LEN)) {
                     throw std::runtime_error("Failed to read timestamp attribute file: " + srcEvictAttrFile);
                 }
-                totalEvictCount += static_cast<size_t>(evictAttr[1]);
+                totalEvictCount += static_cast<size_t>(evictAttr[KEY_ATTRIBUTE_NUM_IND]);
             }
 
             // 2. 打开源文件并合并
@@ -743,6 +746,21 @@ void EmbcacheManager::MergeFiles(const std::string& path, int worldSize)
     }
 }
 
+/**
+ * @brief 合并单个文件内容（低级接口）
+ *
+ * @param srcFd 源文件描述符，必须由调用者通过 OpenTableFiles 打开，
+ *              且在本函数调用期间保持有效。**本函数不会关闭此描述符**。
+ * @param dstFd 目标文件描述符，必须由调用者通过 OpenTableFiles 打开，
+ *              且在本函数调用期间保持有效。**本函数不会关闭此描述符**。
+ *
+ * @note 警告：此为底层接口，直接暴露文件描述符。调用者必须确保：
+ *       - 描述符有效且可读/写
+ *       - 不在本函数执行期间关闭描述符
+ *       - 在 MergeFiles 或 CloseTableFiles 中统一管理生命周期
+ *       
+ * @warning 未来版本可能弃用此接口，请优先使用基于 TableFileHandles 的高层接口。
+ */
 void EmbcacheManager::MergeSingleFile(const std::shared_ptr<FileSystem>& fsPtr, const std::string& srcFilePath,
                                       int srcFd, int dstFd, const std::string& dstFilePath)
 {
@@ -777,7 +795,9 @@ void EmbcacheManager::MergeSingleFile(const std::shared_ptr<FileSystem>& fsPtr, 
             if (bytesRead == 0) {
                 throw std::runtime_error("Unexpected EOF while reading: " + srcFilePath);
             } else {
-                throw std::runtime_error("Read error on source file: " + srcFilePath + ", errno=" + std::to_string(errno));
+                int saved_errno = errno;
+                throw std::runtime_error("Read error on source file: " + srcFilePath +
+                                         ", error: " + strerror(saved_errno));
             }
         }
 
@@ -1362,7 +1382,7 @@ void EmbcacheManager::SaveFeatureAdmitAndEvictInfo(int32_t tableIndex, const std
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsEvictEnabled()) {
         SaveFeatureTimestamp(tableIndex, pathPrefix, ctx);
     }
-    LOG_INFO("saveFeatureFilterDataTC(ms):", saveFeatureFilterDataTC.ElapsedMS());
+    LOG_INFO("saveFeatureFilterDataTC(ms): {}", saveFeatureFilterDataTC.ElapsedMS());
 }
 
 void EmbcacheManager::SaveFeatureTimestamp(int32_t tableIndex, const std::string& filePrefix,
