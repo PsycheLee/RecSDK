@@ -222,7 +222,7 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
     for (uint32_t i = 0; i < dims - 2; i++) {
         if (bmm_input1_shape.GetDim(i) != transpose_input0_shape.GetDim(i) && bmm_input1_shape.GetDim(i) != 1 &&
             transpose_input0_shape.GetDim(i) != 1) {
-            std::cout << "msy_debug----------------batch dim is not the same, i is: " << i
+            std::cout << "batch dim is not the same, i is: " << i
                       << "    bmm_input dim is: " << bmm_input1_shape.GetDim(i)
                       << "    transpose_input_dims is: " << transpose_input0_shape.GetDim(i) << std::endl;
             return GRAPH_SUCCESS;
@@ -231,7 +231,7 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
 
     if (bmm_input1_shape.GetDim(dims - 1) != transpose_input0_shape.GetDim(dims - 2) ||
         bmm_input1_shape.GetDim(dims - 2) != transpose_input0_shape.GetDim(dims - 1)) {
-        std::cout << "msy_debug----------------last two dims are not the same, bmm_input dim is: "
+        std::cout << "last two dims are not the same, bmm_input dim is: "
                   << bmm_input1_shape.GetDim(dims - 2) << ", " << bmm_input1_shape.GetDim(dims - 1)
                   << "    transpose_input_dims is: " << transpose_input0_shape.GetDim(dims - 2) << ", "
                   << transpose_input0_shape.GetDim(dims - 1) << std::endl;
