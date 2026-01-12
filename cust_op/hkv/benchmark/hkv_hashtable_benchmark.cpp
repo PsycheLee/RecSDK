@@ -727,7 +727,8 @@ void print_title_a() {
        << "| find_and_update "
        << "|   find* "
        << "| export_batch "
-       << "| assign_scores ";
+       << "| assign_scores "
+       << "| insert_and_evict ";
   cout << "|\n";
 
   //<< "| load_factor "
@@ -743,7 +744,9 @@ void print_title_a() {
        //<< "| export_batch "
        << "|-------------:"
        //<< "| assign_scores "
-       << "|--------------:";
+       << "|--------------:"
+       //<< "| insert_and_evict "
+       << "|-----------------:";
   cout << "|\n";
 }
 
@@ -969,6 +972,10 @@ void test_main(std::vector<API_Select>& apis, const size_t dim,
           std::cout << rep(8);
           break;
         }
+        case API_Select::insert_and_evict: {
+          std::cout << rep(11);
+          break;
+        }
         default: {
           std::cout << "[Unsupport API]";
         }
@@ -1021,6 +1028,7 @@ void benchmark_hkv_hashtable(uint32_t block_dim) {
         API_Select::find_ptr,
         API_Select::export_batch,
         API_Select::assign_scores,
+        API_Select::insert_and_evict,
       };
       cout << "### On pure HBM mode: " << endl;
       print_configuration(8, 128 * 1024 * 1024UL, 4);
