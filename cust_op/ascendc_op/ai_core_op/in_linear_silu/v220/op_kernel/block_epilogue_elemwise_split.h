@@ -61,8 +61,9 @@ public:
     static_assert(COMPUTE_LENGTH * (OPERANDS_NUM * sizeof(ElementC) + sizeof(ElementD)), "UB out of bounds");
 
     struct Params {
-        LayoutD layoutD;
+        GM_ADDR ptrLinear;
         GM_ADDR ptrUVQK[SPLIT_NUM];
+        LayoutD layoutD;
         int64_t splitList[SPLIT_NUM];
         int64_t splitOffsets[SPLIT_NUM + 1];
         LayoutD layoutUVQK[SPLIT_NUM];
@@ -72,8 +73,9 @@ public:
         Params() {}
 
         CATLASS_HOST_DEVICE
-        Params(GM_ADDR* ptrUVQK_, LayoutD const& layoutD_, const int64_t* splitList_, bool requiresGrad_)
-            : layoutD(layoutD_),
+        Params(GM_ADDR ptrLinear_, GM_ADDR* ptrUVQK_, LayoutD const& layoutD_, const int64_t* splitList_, bool requiresGrad_)
+            : ptrLinear(ptrLinear_),
+              layoutD(layoutD_),
               requiresGrad(requiresGrad_)
         {
             splitOffsets[0] = 0;
@@ -121,7 +123,7 @@ public:
     CATLASS_DEVICE
     void operator()(GemmCoord const& blockShapeMNK, GemmCoord const& blockCoordMNK,
                     GemmCoord const& actualBlockShapeMNK, AscendC::GlobalTensor<ElementC> const& gmBlockC,
-                    LayoutD const& layoutBlockC, bool requiresGrad)
+                    LayoutD const& layoutBlockC)
     {
         // Calculate the offset of the current block
         MatrixCoord blockShape = blockShapeMNK.GetCoordMN();
