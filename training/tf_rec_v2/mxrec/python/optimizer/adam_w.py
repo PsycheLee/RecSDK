@@ -114,15 +114,15 @@ class AdamWOptimizer(optimizer.Optimizer):
         table_ins = get_table_ins_by_local_embedding(var)
         # Create slot.
         _m = tf.compat.v1.Variable(
-            tf.zeros(shape=[table_ins.slice_dev_vocab_size, table_ins.dim],dtype=var.dtype.base_dtype),
+            tf.zeros(shape=[table_ins.slice_dev_vocab_size, table_ins.dim], dtype=var.dtype.base_dtype),
             name="m",
         )
         _v = tf.compat.v1.Variable(
-            tf.zeros(shape=[table_ins.slice_dev_vocab_size, table_ins.dim],dtype=var.dtype.base_dtype),
+            tf.zeros(shape=[table_ins.slice_dev_vocab_size, table_ins.dim], dtype=var.dtype.base_dtype),
             name="v",
         )
         _max_grad_norm = tf.compat.v1.Variable(
-            tf.zeros(shape=[table_ins.slice_dev_vocab_size, table_ins.dim],dtype=var.dtype.base_dtype),
+            tf.zeros(shape=[table_ins.slice_dev_vocab_size, table_ins.dim], dtype=var.dtype.base_dtype),
             name="max_grad_norm",
         )
         # Get table handle.
