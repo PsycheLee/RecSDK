@@ -654,3 +654,370 @@ TEST_F(InsertAndEvictTest, InsertAndEvict_ReturnSizeType_InsertAndUpdate) {
   VerifyInsertByFind(table, host_keys, host_values_new, host_scores_new,
                      key_num, dim, key_num);
 }
+
+// 测试用例7: 拒绝准入（score < min_score）
+// 目标：桶已满且新key分数更低时，新key不准入；evicted_* 输出应记录“被拒绝的新key”
+TEST_F(InsertAndEvictTest, RejectAdmission_LowScoreShouldNotEnter) {
+  constexpr size_t dim = DEFAULT_DIM;
+  constexpr size_t bucket_size = 128;
+  constexpr size_t bucket_idx = 0;
+  constexpr size_t init_capacity = bucket_size * 4;  // 4个桶
+
+  HashTable<K, V, S, EVICT_STRATEGY> table;
+  InitTable(table, dim, init_capacity, DEFAULT_HBM_FOR_VALUES, bucket_size);
+
+  // 第一步：填满桶（高分），确保 min_score >= 500
+  vector<K> host_keys_high(bucket_size);
+  vector<V> host_values_high(bucket_size * dim);
+  vector<S> host_scores_high(bucket_size);
+  create_keys_in_one_buckets_lfu<K, S, V, DEFAULT_DIM>(
+      host_keys_high.data(), host_scores_high.data(), host_values_high.data(),
+      bucket_size, init_capacity, bucket_size, bucket_idx,
+      1, 10000000, 1000);
+  for (size_t i = 0; i < bucket_size; i++) {
+    host_scores_high[i] = 500 + i;  // [500, 627]
+  }
+
+  DeviceMemory fill_mem;
+  fill_mem.AllocateForInsert(bucket_size, dim);
+  CopyToDevice(host_keys_high, host_values_high, host_scores_high,
+               fill_mem, bucket_size, dim);
+
+  table.insert_and_evict(bucket_size, fill_mem.keys, fill_mem.values, fill_mem.scores,
+                         fill_mem.evicted_keys, fill_mem.evicted_values, fill_mem.evicted_scores,
+                         fill_mem.evicted_counter, fill_mem.stream, true, false);
+  ASSERT_EQ(aclrtSynchronizeStream(fill_mem.stream), ACL_ERROR_NONE);
+  auto fill_evict = GetEvictResult(fill_mem, bucket_size, dim);
+  EXPECT_EQ(fill_evict.counter, 0);
+
+  // 第二步：插入低分新key，触发拒绝准入
+  constexpr size_t new_key_num = 64;
+  vector<K> host_keys_low(new_key_num);
+  vector<V> host_values_low(new_key_num * dim);
+  vector<S> host_scores_low(new_key_num);
+  create_keys_in_one_buckets_lfu<K, S, V, DEFAULT_DIM>(
+      host_keys_low.data(), host_scores_low.data(), host_values_low.data(),
+      new_key_num, init_capacity, bucket_size, bucket_idx,
+      100000000, 200000000, 1000);
+  for (size_t i = 0; i < new_key_num; i++) {
+    host_scores_low[i] = i;  // [0, 63] < 500，保证 score < min_score
+  }
+
+  DeviceMemory reject_mem;
+  reject_mem.AllocateForInsert(new_key_num, dim);
+  CopyToDevice(host_keys_low, host_values_low, host_scores_low,
+               reject_mem, new_key_num, dim);
+
+  table.insert_and_evict(new_key_num, reject_mem.keys, reject_mem.values, reject_mem.scores,
+                         reject_mem.evicted_keys, reject_mem.evicted_values, reject_mem.evicted_scores,
+                         reject_mem.evicted_counter, reject_mem.stream, true, false);
+  ASSERT_EQ(aclrtSynchronizeStream(reject_mem.stream), ACL_ERROR_NONE);
+
+  auto reject_result = GetEvictResult(reject_mem, new_key_num, dim);
+  EXPECT_EQ(reject_result.counter, new_key_num) << "All low-score keys should be rejected";
+
+  // evicted_keys 应全部来自第二批（被拒绝的新key）
+  unordered_set<K> low_set(host_keys_low.begin(), host_keys_low.end());
+  for (size_t i = 0; i < reject_result.counter; i++) {
+    EXPECT_TRUE(low_set.find(reject_result.keys[i]) != low_set.end())
+        << "Evicted(rejected) key should be from low-score batch";
+  }
+
+  // evicted_values 应等于输入 values
+  unordered_map<K, vector<V>> low_values_map;
+  for (size_t i = 0; i < new_key_num; i++) {
+    low_values_map[host_keys_low[i]] = vector<V>(host_values_low.begin() + i * dim,
+                                                 host_values_low.begin() + (i + 1) * dim);
+  }
+  for (size_t i = 0; i < reject_result.counter; i++) {
+    const K k = reject_result.keys[i];
+    auto it = low_values_map.find(k);
+    ASSERT_TRUE(it != low_values_map.end());
+    vector<V> actual(reject_result.values.begin() + i * dim,
+                     reject_result.values.begin() + (i + 1) * dim);
+    EXPECT_EQ(it->second, actual) << "Rejected key values mismatch";
+  }
+
+  // find：第一批仍然存在（桶未变化）
+  VerifyInsertByFind(table, host_keys_high, host_values_high, host_scores_high,
+                     bucket_size, dim, bucket_size);
+  // find：第二批全部不存在
+  VerifyInsertByFind(table, host_keys_low, host_values_low, host_scores_low,
+                     new_key_num, dim, 0);
+}
+
+// 测试用例8: 混合批次（同一批同时包含 update / insert / evict / reject）
+TEST_F(InsertAndEvictTest, MixedBatch_InsertUpdateEvictReject) {
+  constexpr size_t dim = DEFAULT_DIM;
+  constexpr size_t bucket_size = 128;
+  constexpr size_t init_capacity = bucket_size * 4;
+
+  HashTable<K, V, S, EVICT_STRATEGY> table;
+  InitTable(table, dim, init_capacity, DEFAULT_HBM_FOR_VALUES, bucket_size);
+
+  // 预置：填满 bucket0（用于 evict/reject），分数设置为 [1000, 1127]
+  constexpr size_t bucket_idx_full = 0;
+  vector<K> bucket0_keys(bucket_size);
+  vector<V> bucket0_values(bucket_size * dim);
+  vector<S> bucket0_scores(bucket_size);
+  create_keys_in_one_buckets_lfu<K, S, V, DEFAULT_DIM>(
+      bucket0_keys.data(), bucket0_scores.data(), bucket0_values.data(),
+      bucket_size, init_capacity, bucket_size, bucket_idx_full,
+      1, 10000000, 1000);
+  for (size_t i = 0; i < bucket_size; i++) {
+    bucket0_scores[i] = 1000 + i;
+  }
+
+  DeviceMemory prefill0_mem;
+  prefill0_mem.AllocateForInsert(bucket_size, dim);
+  CopyToDevice(bucket0_keys, bucket0_values, bucket0_scores, prefill0_mem, bucket_size, dim);
+  table.insert_and_evict(bucket_size, prefill0_mem.keys, prefill0_mem.values, prefill0_mem.scores,
+                         prefill0_mem.evicted_keys, prefill0_mem.evicted_values, prefill0_mem.evicted_scores,
+                         prefill0_mem.evicted_counter, prefill0_mem.stream, true, false);
+  ASSERT_EQ(aclrtSynchronizeStream(prefill0_mem.stream), ACL_ERROR_NONE);
+  EXPECT_EQ(GetEvictResult(prefill0_mem, bucket_size, dim).counter, 0);
+
+  // 预置：插入一批 key_A 到 bucket1（用于 update）
+  constexpr size_t bucket_idx_update = 1;
+  constexpr size_t update_num = 32;
+  vector<K> keys_A(update_num);
+  vector<V> values_A_old(update_num * dim);
+  vector<S> scores_A_old(update_num);
+  create_keys_in_one_buckets_lfu<K, S, V, DEFAULT_DIM>(
+      keys_A.data(), scores_A_old.data(), values_A_old.data(),
+      update_num, init_capacity, bucket_size, bucket_idx_update,
+      200000000, 210000000, 1000);
+  for (size_t i = 0; i < update_num; i++) {
+    scores_A_old[i] = 10 + i;
+  }
+
+  DeviceMemory prefillA_mem;
+  prefillA_mem.AllocateForInsert(update_num, dim);
+  CopyToDevice(keys_A, values_A_old, scores_A_old, prefillA_mem, update_num, dim);
+  table.insert_and_evict(update_num, prefillA_mem.keys, prefillA_mem.values, prefillA_mem.scores,
+                         prefillA_mem.evicted_keys, prefillA_mem.evicted_values, prefillA_mem.evicted_scores,
+                         prefillA_mem.evicted_counter, prefillA_mem.stream, true, false);
+  ASSERT_EQ(aclrtSynchronizeStream(prefillA_mem.stream), ACL_ERROR_NONE);
+  EXPECT_EQ(GetEvictResult(prefillA_mem, update_num, dim).counter, 0);
+
+  // 构造混合 batch：A(update) + B(insert 到 bucket2) + C(evict bucket0) + D(reject bucket0)
+  constexpr size_t insert_num = 32;
+  constexpr size_t evict_num = 16;
+  constexpr size_t reject_num = 16;
+  constexpr size_t bucket_idx_insert = 2;
+
+  // A(update)：同 keys_A，写入新 values/scores
+  vector<V> values_A_new(update_num * dim);
+  vector<S> scores_A_new(update_num);
+  for (size_t i = 0; i < update_num; i++) {
+    scores_A_new[i] = scores_A_old[i] + 1000;
+    for (size_t j = 0; j < dim; j++) {
+      values_A_new[i * dim + j] = values_A_old[i * dim + j] + 100.0f;
+    }
+  }
+
+  // B(insert)：落 bucket2，保证空位插入
+  vector<K> keys_B(insert_num);
+  vector<V> values_B(insert_num * dim);
+  vector<S> scores_B(insert_num);
+  create_keys_in_one_buckets_lfu<K, S, V, DEFAULT_DIM>(
+      keys_B.data(), scores_B.data(), values_B.data(),
+      insert_num, init_capacity, bucket_size, bucket_idx_insert,
+      300000000, 310000000, 1000);
+  for (size_t i = 0; i < insert_num; i++) {
+    scores_B[i] = 200 + i;
+  }
+
+  // C(evict)：落 bucket0 且高分，确保准入并淘汰旧 key
+  vector<K> keys_C(evict_num);
+  vector<V> values_C(evict_num * dim);
+  vector<S> scores_C(evict_num);
+  create_keys_in_one_buckets_lfu<K, S, V, DEFAULT_DIM>(
+      keys_C.data(), scores_C.data(), values_C.data(),
+      evict_num, init_capacity, bucket_size, bucket_idx_full,
+      100000000, 110000000, 1000);
+  for (size_t i = 0; i < evict_num; i++) {
+    scores_C[i] = 2000 + i;  // > 1000，保证不拒绝
+  }
+
+  // D(reject)：落 bucket0 且低分，确保拒绝准入
+  vector<K> keys_D(reject_num);
+  vector<V> values_D(reject_num * dim);
+  vector<S> scores_D(reject_num);
+  create_keys_in_one_buckets_lfu<K, S, V, DEFAULT_DIM>(
+      keys_D.data(), scores_D.data(), values_D.data(),
+      reject_num, init_capacity, bucket_size, bucket_idx_full,
+      400000000, 410000000, 1000);
+  for (size_t i = 0; i < reject_num; i++) {
+    scores_D[i] = i;  // < 1000，保证拒绝
+  }
+
+  // 拼接 batch（顺序不重要，断言不依赖输出顺序）
+  const size_t n = update_num + insert_num + evict_num + reject_num;
+  vector<K> batch_keys;
+  vector<V> batch_values;
+  vector<S> batch_scores;
+  batch_keys.reserve(n);
+  batch_values.reserve(n * dim);
+  batch_scores.reserve(n);
+
+  batch_keys.insert(batch_keys.end(), keys_A.begin(), keys_A.end());
+  batch_values.insert(batch_values.end(), values_A_new.begin(), values_A_new.end());
+  batch_scores.insert(batch_scores.end(), scores_A_new.begin(), scores_A_new.end());
+
+  batch_keys.insert(batch_keys.end(), keys_B.begin(), keys_B.end());
+  batch_values.insert(batch_values.end(), values_B.begin(), values_B.end());
+  batch_scores.insert(batch_scores.end(), scores_B.begin(), scores_B.end());
+
+  batch_keys.insert(batch_keys.end(), keys_C.begin(), keys_C.end());
+  batch_values.insert(batch_values.end(), values_C.begin(), values_C.end());
+  batch_scores.insert(batch_scores.end(), scores_C.begin(), scores_C.end());
+
+  batch_keys.insert(batch_keys.end(), keys_D.begin(), keys_D.end());
+  batch_values.insert(batch_values.end(), values_D.begin(), values_D.end());
+  batch_scores.insert(batch_scores.end(), scores_D.begin(), scores_D.end());
+
+  DeviceMemory mixed_mem;
+  mixed_mem.AllocateForInsert(n, dim);
+  CopyToDevice(batch_keys, batch_values, batch_scores, mixed_mem, n, dim);
+
+  table.insert_and_evict(n, mixed_mem.keys, mixed_mem.values, mixed_mem.scores,
+                         mixed_mem.evicted_keys, mixed_mem.evicted_values, mixed_mem.evicted_scores,
+                         mixed_mem.evicted_counter, mixed_mem.stream, true, false);
+  ASSERT_EQ(aclrtSynchronizeStream(mixed_mem.stream), ACL_ERROR_NONE);
+
+  auto mixed_evict = GetEvictResult(mixed_mem, n, dim);
+  EXPECT_EQ(mixed_evict.counter, evict_num + reject_num);
+
+  unordered_set<K> bucket0_set(bucket0_keys.begin(), bucket0_keys.end());
+  unordered_set<K> reject_set(keys_D.begin(), keys_D.end());
+
+  // 按 key 来源分组统计
+  size_t evicted_old_cnt = 0;
+  size_t rejected_new_cnt = 0;
+  for (size_t i = 0; i < mixed_evict.counter; i++) {
+    const K k = mixed_evict.keys[i];
+    if (bucket0_set.find(k) != bucket0_set.end()) {
+      evicted_old_cnt++;
+    } else if (reject_set.find(k) != reject_set.end()) {
+      rejected_new_cnt++;
+    } else {
+      FAIL() << "Unexpected evicted key: " << k;
+    }
+  }
+  EXPECT_EQ(evicted_old_cnt, evict_num);
+  EXPECT_EQ(rejected_new_cnt, reject_num);
+
+  // find 校验：
+  // A：更新后的存在且值/分数正确
+  VerifyInsertByFind(table, keys_A, values_A_new, scores_A_new, update_num, dim, update_num);
+  // B：插入后的存在且值/分数正确
+  VerifyInsertByFind(table, keys_B, values_B, scores_B, insert_num, dim, insert_num);
+  // C：新 key_C 应存在
+  VerifyInsertByFind(table, keys_C, values_C, scores_C, evict_num, dim, evict_num);
+  // D：被拒绝的新 key_D 不存在
+  VerifyInsertByFind(table, keys_D, values_D, scores_D, reject_num, dim, 0);
+
+  // bucket0：被淘汰的旧 key 不应再存在；其余旧 key 仍存在（通过统计 found 数量验证）
+  DeviceMemory find_mem;
+  find_mem.AllocateForFind(bucket_size, dim);
+  ASSERT_EQ(aclrtMemcpy(find_mem.keys, bucket_size * sizeof(K),
+                        bucket0_keys.data(), bucket_size * sizeof(K),
+                        ACL_MEMCPY_HOST_TO_DEVICE),
+            ACL_ERROR_NONE);
+  table.find(bucket_size, find_mem.keys, find_mem.values_ptr, find_mem.found,
+             find_mem.scores, find_mem.stream, true);
+  ASSERT_EQ(aclrtSynchronizeStream(find_mem.stream), ACL_ERROR_NONE);
+  vector<uint8_t> host_found(bucket_size);
+  ASSERT_EQ(aclrtMemcpy(host_found.data(), bucket_size * sizeof(bool),
+                        find_mem.found, bucket_size * sizeof(bool),
+                        ACL_MEMCPY_DEVICE_TO_HOST),
+            ACL_ERROR_NONE);
+  size_t found_cnt = 0;
+  for (size_t i = 0; i < bucket_size; i++) {
+    if (host_found[i]) found_cnt++;
+  }
+  EXPECT_EQ(found_cnt, bucket_size - evict_num);
+}
+
+// 测试用例9: evicted_scores 为 nullptr
+TEST_F(InsertAndEvictTest, EvictedScoresNullptr_ShouldWork) {
+  constexpr size_t dim = DEFAULT_DIM;
+  constexpr size_t bucket_size = 128;
+  constexpr size_t bucket_idx = 0;
+  constexpr size_t init_capacity = bucket_size * 4;
+
+  HashTable<K, V, S, EVICT_STRATEGY> table;
+  InitTable(table, dim, init_capacity, DEFAULT_HBM_FOR_VALUES, bucket_size);
+
+  // 先填满桶（低分）
+  vector<K> keys_low(bucket_size);
+  vector<V> values_low(bucket_size * dim);
+  vector<S> scores_low(bucket_size);
+  create_keys_in_one_buckets_lfu<K, S, V, DEFAULT_DIM>(
+      keys_low.data(), scores_low.data(), values_low.data(),
+      bucket_size, init_capacity, bucket_size, bucket_idx,
+      1, 10000000, 1000);
+  for (size_t i = 0; i < bucket_size; i++) {
+    scores_low[i] = i;  // [0,127]
+  }
+
+  DeviceMemory mem1;
+  mem1.AllocateForInsert(bucket_size, dim);
+  CopyToDevice(keys_low, values_low, scores_low, mem1, bucket_size, dim);
+  table.insert_and_evict(bucket_size, mem1.keys, mem1.values, mem1.scores,
+                         mem1.evicted_keys, mem1.evicted_values,
+                         /*evicted_scores*/ nullptr,
+                         mem1.evicted_counter, mem1.stream, true, false);
+  ASSERT_EQ(aclrtSynchronizeStream(mem1.stream), ACL_ERROR_NONE);
+  EXPECT_EQ(GetEvictResult(mem1, bucket_size, dim).counter, 0);
+
+  // 插入高分新 key，触发淘汰 old key；但 evicted_scores 为空指针
+  constexpr size_t new_key_num = 32;
+  vector<K> keys_high(new_key_num);
+  vector<V> values_high(new_key_num * dim);
+  vector<S> scores_high(new_key_num);
+  create_keys_in_one_buckets_lfu<K, S, V, DEFAULT_DIM>(
+      keys_high.data(), scores_high.data(), values_high.data(),
+      new_key_num, init_capacity, bucket_size, bucket_idx,
+      100000000, 200000000, 1000);
+  for (size_t i = 0; i < new_key_num; i++) {
+    scores_high[i] = 500 + i;  // > 127，保证准入并淘汰
+  }
+
+  DeviceMemory mem2;
+  mem2.AllocateForInsert(new_key_num, dim);
+  CopyToDevice(keys_high, values_high, scores_high, mem2, new_key_num, dim);
+  table.insert_and_evict(new_key_num, mem2.keys, mem2.values, mem2.scores,
+                         mem2.evicted_keys, mem2.evicted_values,
+                         /*evicted_scores*/ nullptr,
+                         mem2.evicted_counter, mem2.stream, true, false);
+  ASSERT_EQ(aclrtSynchronizeStream(mem2.stream), ACL_ERROR_NONE);
+
+  auto evict_res = GetEvictResult(mem2, new_key_num, dim);
+  EXPECT_EQ(evict_res.counter, new_key_num);
+
+  // evicted_keys 必须来自第一批
+  unordered_set<K> low_set(keys_low.begin(), keys_low.end());
+  for (size_t i = 0; i < evict_res.counter; i++) {
+    EXPECT_TRUE(low_set.find(evict_res.keys[i]) != low_set.end());
+  }
+
+  // evicted_values 必须等于被淘汰 old key 的 values（按 key 映射验证，不依赖输出顺序）
+  unordered_map<K, vector<V>> low_values_map;
+  for (size_t i = 0; i < bucket_size; i++) {
+    low_values_map[keys_low[i]] = vector<V>(values_low.begin() + i * dim,
+                                            values_low.begin() + (i + 1) * dim);
+  }
+  for (size_t i = 0; i < evict_res.counter; i++) {
+    const K k = evict_res.keys[i];
+    auto it = low_values_map.find(k);
+    ASSERT_TRUE(it != low_values_map.end());
+    vector<V> actual(evict_res.values.begin() + i * dim,
+                     evict_res.values.begin() + (i + 1) * dim);
+    EXPECT_EQ(it->second, actual);
+  }
+
+  // 新 key 全部在表中
+  VerifyInsertByFind(table, keys_high, values_high, scores_high, new_key_num, dim, new_key_num);
+}
