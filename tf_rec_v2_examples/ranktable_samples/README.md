@@ -1,5 +1,5 @@
 #### 1.功能描述：
-开发者可以通过JSON格式的ranktable文件配置参与集合通信的NPU资源信息
+开发者可以通过JSON格式的ranktable文件配置参与集合通信的NPU资源信息，ranktable文件中各类id解释一览：
 | ID种类| 定义 |
 | --- | --- |
 | rank_id | 一次任务中NPU的唯一编号 |
