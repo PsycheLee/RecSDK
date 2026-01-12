@@ -1035,6 +1035,22 @@ void benchmark_hkv_hashtable(uint32_t block_dim) {
       print_title_a();
       test_main(apis_a, 64, 64 * 1024 * 1024UL, key_num_per_op, 16);
 
+      print_configuration(128, 32 * 1024 * 1024UL, 16);
+      print_title_a();
+      test_main(apis_a, 128, 32 * 1024 * 1024UL, key_num_per_op, 16);
+
+      print_configuration(256, 16 * 1024 * 1024UL, 16);
+      print_title_a();
+      test_main(apis_a, 256, 16 * 1024 * 1024UL, key_num_per_op, 16);
+
+      print_configuration(512, 8 * 1024 * 1024UL, 16);
+      print_title_a();
+      test_main(apis_a, 512, 8 * 1024 * 1024UL, key_num_per_op, 16);
+
+      print_configuration(1024, 4 * 1024 * 1024UL, 16);
+      print_title_a();
+      test_main(apis_a, 1024, 4 * 1024 * 1024UL, key_num_per_op, 16);
+
       cout << endl;
     }
 
