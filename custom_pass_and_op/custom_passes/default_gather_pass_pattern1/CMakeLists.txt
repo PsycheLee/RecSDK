@@ -41,6 +41,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${ASCEND_PATH}/include/register
     ${ASCEND_PATH}/include
     ${ASCEND_PATH}/opp/vendors/customize/op_proto
+    ${ASCEND_PATH}/opp/vendors/default_gather/op_proto
 )
 
 target_link_directories(${PROJECT_NAME} PRIVATE

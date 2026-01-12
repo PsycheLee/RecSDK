@@ -158,7 +158,7 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, GNode& node, CustomPassContex
         std::cout << "remove select input 1 failed" << std::endl;
         return GRAPH_FAILED;
     };
-    if (graph->RemoveNode(*select_input_node2) != GRPAH_SUCCESS) {
+    if (graph->RemoveNode(*select_input_node2) != GRAPH_SUCCESS) {
         std::cout << "remove select input 2 failed" << std::endl;
         return GRAPH_FAILED;
     };
