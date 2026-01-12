@@ -206,7 +206,7 @@ public:
             // 第二层 alloc Output Table  单行搬出 normal 版本
             int alan = idLocal.GetValue(i);
             if (alan >= row_in_ub) {
-                DataCopy(outLocal[(i % row_in_ub) * table_row], bGM[alan * table_row_copyin], table_row_copyin);  
+                DataCopy(outLocal[(i % row_in_ub) * table_row], bGM[alan * table_row_copyin], table_row_copyin);
             } else if (alan >= 0) {
                 Adds(outLocal[(i % row_in_ub) * table_row], tableLocalTotal[alan * table_row], (DTYPE_TABLE)(0),
                      table_row);
