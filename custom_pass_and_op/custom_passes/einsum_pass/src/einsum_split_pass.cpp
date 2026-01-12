@@ -226,7 +226,7 @@ EinSumPassStatus EllipsisReplace(std::vector<TensorDesc>& op_descs, std::vector<
 
 void LabelCountMap(std::vector<std::vector<uint8_t>>& op_labels, std::vector<uint8_t>& label_count)
 {
-    for (int i = 0; i < op_labels.size(); i++) {
+    for (size_t i = 0; i < op_labels.size(); i++) {
         std::vector<uint8_t> op_label = op_labels[i];
         for (auto& label : op_label) {
             ++label_count[label];
@@ -237,7 +237,7 @@ void LabelCountMap(std::vector<std::vector<uint8_t>>& op_labels, std::vector<uin
 void GetDimsType(std::vector<uint8_t>& label_count, std::vector<uint8_t>& output_labels,
                  std::map<uint8_t, EinsumDimensionType>& dims_type_map)
 {
-    for (int i = 0; i < TOTAL_LABELS; ++i) {
+    for (size_t i = 0; i < TOTAL_LABELS; ++i) {
         auto count = label_count[i];
         bool exist_in_output = find(output_labels.begin(), output_labels.end(), i) != output_labels.end();
         if (count == 1) {
@@ -807,9 +807,10 @@ bool GetTransposeDst(std::vector<uint8_t>& ori_labels, std::vector<uint8_t>& out
         if (batch_label_find == out_batch_labels.end()) {
             permutation_index[dim] = i;
             op_labels_after_trans.push_back(label);
-            if (dim++ != i) {
+            if (dim != i) {
                 transpose = true;
             }
+            dim++;
         }
     }
     return transpose;
@@ -820,8 +821,11 @@ graphStatus RelinkOutput(GraphPtr& graph, GNode& src_node, GNode& new_node, int3
     // 重连数据边
     std::vector<std::pair<GNodePtr, int32_t>> output_nodes = src_node.GetOutDataNodesAndPortIndexs(src_node_out_index);
     auto ret = GRAPH_SUCCESS;
-    for (int32_t j = 0; j < output_nodes.size(); j++) {
+    for (size_t j = 0; j < output_nodes.size(); j++) {
         ret = graph->RemoveEdge(src_node, src_node_out_index, *output_nodes[j].first, output_nodes[j].second);
+        if (ret != GRAPH_SUCCESS) {
+            return ret;
+        }
         ret = graph->AddDataEdge(new_node, src_node_out_index, *output_nodes[j].first, output_nodes[j].second);
     }
     return ret;
@@ -901,8 +905,7 @@ EinSumPassStatus EinSumSplitProcess(GraphPtr& graph, CustomPassContext& custom_c
     LabelIndexMap(op_labels, input_label_index);
 
     // 检测是否有重复label，有的话表示取对角线操作，暂不支持，跳过
-
-    for (int i = 0; i < op_labels.size(); ++i) {
+    for (size_t i = 0; i < op_labels.size(); ++i) {
         std::vector<uint8_t> labels = op_labels[i];
         std::set<uint8_t> labels_set(labels.begin(), labels.end());
         if (labels_set.size() != labels.size()) {
@@ -1066,6 +1069,7 @@ EinSumPassStatus EinSumSplitProcess(GraphPtr& graph, CustomPassContext& custom_c
     }
 
     affect_count++;
+    return EinSumPassStatus::SUCCESS;
 }
 
 graphStatus EinSumSplitPass(GraphPtr& graph, CustomPassContext& custom_context)
