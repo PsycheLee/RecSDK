@@ -152,16 +152,16 @@ CATLASS_DEVICE void InLinearSiluImpl(GemmCoord problemShape, GM_ADDR x, GM_ADDR 
         auto layoutB = MakeLayout<ElementB, LayoutTagB>(problemShape.k(), problemShape.n());
         auto layoutC = MakeLayout<ElementC, LayoutTagC>(problemShape.m(), problemShape.n());
         LayoutC layoutC0{problemShape.m(), problemShape.n()};
-        EpilogueParams epilogueParams((GM_ADDR*)outputAddr, layoutC0, splitList, true);
+        EpilogueParams epilogueParams(linearOutput, (GM_ADDR*)outputAddr, layoutC0, splitList, true);
 #else
         LayoutA layoutA{problemShape.m(), problemShape.k()};
         LayoutB layoutB{problemShape.k(), problemShape.n()};
         LayoutC layoutC{problemShape.m(), problemShape.n()};
-        EpilogueParams epilogueParams((GM_ADDR*)outputAddr, layoutC, splitList, true);
+        EpilogueParams epilogueParams(linearOutput, (GM_ADDR*)outputAddr, layoutC, splitList, true);
 #endif
 
         typename MatmulKernel::Params params(problemShape, x, layoutA, weight, layoutB, linearOutput, layoutC, bias,
-                                             linearOutput, true, epilogueParams);
+                                             epilogueParams);
         MatmulKernel matmulKernel;
         matmulKernel(params);
     } else {
@@ -181,16 +181,16 @@ CATLASS_DEVICE void InLinearSiluImpl(GemmCoord problemShape, GM_ADDR x, GM_ADDR 
         auto layoutB = MakeLayout<ElementB, LayoutTagB>(problemShape.k(), problemShape.n());
         auto layoutC = MakeLayout<ElementC, LayoutTagC>(problemShape.m(), problemShape.n());
         LayoutC layoutC0{problemShape.m(), problemShape.n()};
-        EpilogueParams epilogueParams((GM_ADDR*)outputAddr, layoutC0, splitList, true);
+        EpilogueParams epilogueParams(linearOutput, (GM_ADDR*)outputAddr, layoutC0, splitList, true);
 #else
         LayoutA layoutA{problemShape.m(), problemShape.k()};
         LayoutB layoutB{problemShape.k(), problemShape.n()};
         LayoutC layoutC{problemShape.m(), problemShape.n()};
-        EpilogueParams epilogueParams((GM_ADDR*)outputAddr, layoutC, splitList, true);
+        EpilogueParams epilogueParams(linearOutput, (GM_ADDR*)outputAddr, layoutC, splitList, true);
 #endif
 
         typename MatmulKernel::Params params(problemShape, x, layoutA, weight, layoutB, linearOutput, layoutC, bias,
-                                             linearOutput, true, epilogueParams);
+                                             epilogueParams);
         MatmulKernel matmulKernel;
         matmulKernel(params);
     }

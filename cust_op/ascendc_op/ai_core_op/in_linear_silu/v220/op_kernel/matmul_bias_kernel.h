@@ -64,8 +64,8 @@ public:
 
         CATLASS_HOST_DEVICE
         Params(GemmCoord const& problemShape_, GM_ADDR ptrA_, LayoutA const& layoutA_, GM_ADDR ptrB_,
-               LayoutB const& layoutB_, GM_ADDR ptrC_, LayoutC const& layoutC_, GM_ADDR ptrBias_, GM_ADDR ptrLinear_,
-               bool requiresGrad_, EpilogueParams const& epilogueParams_)
+               LayoutB const& layoutB_, GM_ADDR ptrC_, LayoutC const& layoutC_, GM_ADDR ptrBias_,
+               EpilogueParams const& epilogueParams_)
             : problemShape(problemShape_),
               ptrA(ptrA_),
               layoutA(layoutA_),
@@ -74,8 +74,6 @@ public:
               ptrC(ptrC_),
               layoutC(layoutC_),
               ptrBias(ptrBias_),
-              ptrLinear(ptrLinear_),
-              requiresGrad(requiresGrad_),
               epilogueParams(epilogueParams_)
         {
         }
@@ -161,7 +159,7 @@ public:
             auto layoutBlockC = layoutC.GetTileLayout(actualBlockShape.GetCoordMN());
 
             Arch::CrossCoreWaitFlagWithReverse<0x2, PIPE_MTE2>(crossCorePingPong[blockId % 2]);
-            blockEpilogue(blockShape, blockCoord, actualBlockShape, gmBlockC, layoutBlockC, params.requiresGrad);
+            blockEpilogue(blockShape, blockCoord, actualBlockShape, gmBlockC, layoutBlockC);
             AscendC::PipeBarrier<PIPE_ALL>();
             blockId++;
         }

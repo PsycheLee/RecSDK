@@ -24,7 +24,6 @@
 #include "../common/common_utils.h"
 using torch::autograd::AutogradContext;
 using torch::autograd::Function;
-using tensor_list = std::vector<at::Tensor>;
 using namespace at;
 
 torch::autograd::variable_list RunInLinearSiluForwardInter(const at::Tensor& x, const at::Tensor& weight,
@@ -59,42 +58,42 @@ torch::autograd::variable_list RunInLinearSiluForward(const at::Tensor& x, const
     return RunInLinearSiluForwardInter(x, weight, bias, splitList, requiresGrad);
 }
 
-torch::autograd::variable_list RunInLinearSiluBackward(const at::Tensor& grad_user, const at::Tensor& grad_value,
-                                                       const at::Tensor& grad_query, const at::Tensor& grad_key,
+torch::autograd::variable_list RunInLinearSiluBackward(const at::Tensor& gradUser, const at::Tensor& gradValue,
+                                                       const at::Tensor& gradQuery, const at::Tensor& gradKey,
                                                        const at::Tensor& x, const at::Tensor& weight,
-                                                       const at::Tensor& bias, const at::Tensor& linear_output)
+                                                       const at::Tensor& bias, const at::Tensor& linearOutput)
 {
     // split 反向 合并梯度
-    auto grad_activated = torch::cat({grad_user, grad_value, grad_query, grad_key}, -1);
+    auto gradActivated = torch::cat({gradUser, gradValue, gradQuery, gradKey}, -1);
 
     // silu
-    auto grad_linear = torch::silu_backward(grad_activated, linear_output);
+    auto gradLinear = torch::silu_backward(gradActivated, linearOutput);
 
     // addmm
     // 初始化梯度张量
-    at::Tensor grad_x;
-    at::Tensor grad_weight;
-    at::Tensor grad_bias;
+    at::Tensor gradX;
+    at::Tensor gradWeight;
+    at::Tensor gradBias;
 
     // 计算x的梯度
     if (x.requires_grad()) {
-        grad_x = torch::mm(grad_linear, weight);
+        gradX = torch::mm(gradLinear, weight);
     }
     // 计算weight的梯度
     if (weight.requires_grad()) {
-        grad_weight = torch::mm(grad_linear.t(), x);
+        gradWeight = torch::mm(gradLinear.t(), x);
     }
     // 计算bias的梯度
     if (bias.defined() && bias.requires_grad()) {
-        grad_bias = grad_linear.sum(0, false);
+        gradBias = gradLinear.sum(0, false);
     }
 
-    return {grad_x, grad_weight, grad_bias, at::Tensor()};
+    return {gradX, gradWeight, gradBias, at::Tensor()};
 }
 
-at::Tensor RunSiluBackward(const at::Tensor& grad_activated, const at::Tensor& linear_output)
+at::Tensor RunSiluBackward(const at::Tensor& gradActivated, const at::Tensor& linearOutput)
 {
-    return torch::silu_backward(grad_activated, linear_output);
+    return torch::silu_backward(gradActivated, linearOutput);
 }
 
 class RunInLinearSiluFunction : public torch::autograd::Function<RunInLinearSiluFunction> {
@@ -129,10 +128,10 @@ public:
         auto x = saved[0];
         auto weight = saved[1];
         auto bias = saved[2];
-        auto linear_output = saved[3];
+        auto linearOutput = saved[3];
 
         return RunInLinearSiluBackward(grad_outputs[0], grad_outputs[1], grad_outputs[2], grad_outputs[3], x, weight,
-                                       bias, linear_output);
+                                       bias, linearOutput);
     }
 };
 
@@ -146,8 +145,8 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
 {
     m.def("distance_in_linear_silu(Tensor x, Tensor weight, Tensor bias, int[] split_list) -> Tensor[]");
     m.def("distance_in_linear_silu_forward(Tensor x, Tensor weight, Tensor bias, int[] split_list) -> Tensor[]");
-    m.def("distance_in_linear_silu_backward(Tensor grad_user, Tensor grad_value, Tensor query, Tensor key, "
-          "Tensor x, Tensor weight, Tensor bias, Tensor linear_output) -> Tensor[]");
+    m.def("distance_in_linear_silu_backward(Tensor gradUser, Tensor gradValue, Tensor gradQuery, Tensor gradKey, "
+          "Tensor x, Tensor weight, Tensor bias, Tensor linearOutput) -> Tensor[]");
     m.def("silu_backward(Tensor grad_silu, Tensor input) -> Tensor");
 }
 
