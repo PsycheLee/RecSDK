@@ -4,30 +4,31 @@
 #include "tiling/tiling_api.h"
 
 namespace {
-    const char *K_INNER_DEBUG = "UserItemFlashAttention Tiling Debug";
-    constexpr uint32_t QUERY_ITEM_INPUT_INDEX = 0;
-    constexpr uint32_t KEY_USER_INPUT_INDEX = 1;
-    constexpr uint32_t VALUE_USER_INPUT_INDEX = 2;
-    constexpr uint32_t KEY_ITEM_INPUT_INDEX = 4;
-    constexpr uint32_t VALUE_ITEM_INPUT_INDEX = 5;
-    constexpr uint32_t BASE_M = 128;
-    constexpr uint32_t BASE_N = 256;
-    constexpr uint32_t BATCH_SEQ_BLOCK = 16;
-    constexpr uint32_t KV_SEQ_BLOCK = 512;
-    constexpr uint32_t VEC_SOFTMAX_BATCH_BLOCK = 16;
-    constexpr uint32_t VEC_AGGR_BATCH_BLOCK = 16;
-}
+const char* K_INNER_DEBUG = "UserItemFlashAttention Tiling Debug";
+constexpr uint32_t QUERY_ITEM_INPUT_INDEX = 0;
+constexpr uint32_t KEY_USER_INPUT_INDEX = 1;
+constexpr uint32_t VALUE_USER_INPUT_INDEX = 2;
+constexpr uint32_t KEY_ITEM_INPUT_INDEX = 4;
+constexpr uint32_t VALUE_ITEM_INPUT_INDEX = 5;
+constexpr uint32_t BASE_M = 128;
+constexpr uint32_t BASE_N = 256;
+constexpr uint32_t BATCH_SEQ_BLOCK = 16;
+constexpr uint32_t KV_SEQ_BLOCK = 512;
+constexpr uint32_t VEC_SOFTMAX_BATCH_BLOCK = 16;
+constexpr uint32_t VEC_AGGR_BATCH_BLOCK = 16;
+}  // namespace
 
 namespace optiling {
 
-uint32_t ceil_div(uint32_t x, uint32_t y) {
+uint32_t ceil_div(uint32_t x, uint32_t y)
+{
     return (x + y - 1) / y;
 }
 
-uint32_t align_to(uint32_t x, uint32_t y) {
+uint32_t align_to(uint32_t x, uint32_t y)
+{
     return ceil_div(x, y) * y;
 }
-
 
 static void SetShapeInfo(gert::TilingContext* context, UserItemFlashAttentionTilingData& tiling)
 {
@@ -53,9 +54,7 @@ static void SetShapeInfo(gert::TilingContext* context, UserItemFlashAttentionTil
     tiling.shape_info.set_item_head_num_stride(head_dim);
     tiling.shape_info.set_user_seq_stride(kv_head_num * head_dim);
     tiling.shape_info.set_user_head_num_stride(head_dim);
-
 }
-
 
 static ge::graphStatus TilingFunc(gert::TilingContext* context)
 {
@@ -73,15 +72,15 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     platform_info.GetCoreMemSize(platform_ascendc::CoreMemType::L1, l1_size);
     platform_info.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, l0c_size);
 
-    const gert::StorageShape *key_item_shape = context->GetOptionalInputShape(KEY_ITEM_INPUT_INDEX);
-    const gert::StorageShape *value_item_shape = context->GetOptionalInputShape(VALUE_ITEM_INPUT_INDEX);
+    const gert::StorageShape* key_item_shape = context->GetOptionalInputShape(KEY_ITEM_INPUT_INDEX);
+    const gert::StorageShape* value_item_shape = context->GetOptionalInputShape(VALUE_ITEM_INPUT_INDEX);
 
     UserItemFlashAttentionTilingData tiling;
     SetShapeInfo(context, tiling);
 
     if (key_item_shape != nullptr && value_item_shape != nullptr) {
         tiling.set_has_item_kv(1);
-    } else if (key_item_shape == nullptr && value_item_shape == nullptr){
+    } else if (key_item_shape == nullptr && value_item_shape == nullptr) {
         tiling.set_has_item_kv(0);
     } else {
         return ge::GRAPH_FAILED;
@@ -123,12 +122,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     }
     // 设置gemm_qk gemm_pv tiling
     matmul_tiling::MatmulApiTiling gemm_qk_tiling;
-    gemm_qk_tiling.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND,
-                        matmul_dtype);
-    gemm_qk_tiling.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND,
-                        matmul_dtype, true);
+    gemm_qk_tiling.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_dtype);
+    gemm_qk_tiling.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_dtype, true);
     gemm_qk_tiling.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND,
-                        matmul_tiling::DataType::DT_FLOAT);
+                            matmul_tiling::DataType::DT_FLOAT);
 
     gemm_qk_tiling.SetBias(false);
     gemm_qk_tiling.SetOrgShape(item_batch_block, user_kv_seq_block, tiling.shape_info.get_item_batch_stride(),
@@ -142,12 +139,10 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     }
 
     matmul_tiling::MatmulApiTiling gemm_pv_tiling;
-    gemm_pv_tiling.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND,
-                        matmul_dtype);
-    gemm_pv_tiling.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND,
-                        matmul_dtype);
+    gemm_pv_tiling.SetAType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_dtype);
+    gemm_pv_tiling.SetBType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND, matmul_dtype);
     gemm_pv_tiling.SetCType(matmul_tiling::TPosition::GM, matmul_tiling::CubeFormat::ND,
-                        matmul_tiling::DataType::DT_FLOAT);
+                            matmul_tiling::DataType::DT_FLOAT);
 
     gemm_pv_tiling.SetBias(false);
     gemm_pv_tiling.SetShape(item_batch_block, tiling.shape_info.get_head_dim(), user_kv_seq_block);
@@ -157,31 +152,32 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     if (gemm_pv_tiling.GetTiling(tiling.gemm_pv_tiling) == -1) {
         return ge::GRAPH_FAILED;
     }
-    
+
     // 计算softmax临时空间
-    auto softmax_shape =
-        ge::Shape({tiling.get_vec_softmax_batch_block(), tiling.get_user_kv_seq_block()});
+    auto softmax_shape = ge::Shape({tiling.get_vec_softmax_batch_block(), tiling.get_user_kv_seq_block()});
     uint32_t softmax_api_buf_size_test =
         AscendC::GetSoftMaxFlashV2MaxTmpSize(softmax_shape, sizeof(float), sizeof(float), true, true);
     uint32_t softmax_api_buf_size = 32 * 1024;
     tiling.set_softmax_buf_size(softmax_api_buf_size);
     tiling.set_score_scale(1 / std::sqrt(static_cast<float>(tiling.shape_info.get_head_dim())));
     auto src_shape = ge::Shape({tiling.get_item_batch_block(), tiling.get_user_kv_seq_block()});
-    AscendC::SoftMaxFlashV2TilingFunc(src_shape, sizeof(float), sizeof(float), softmax_api_buf_size, tiling.softmax_tiling, true);
+    AscendC::SoftMaxFlashV2TilingFunc(src_shape, sizeof(float), sizeof(float), softmax_api_buf_size,
+                                      tiling.softmax_tiling, true);
 
     // 计算核外临时空间
     constexpr uint32_t cube_block_bytes = 512;
     size_t* workspace = context->GetWorkspaceSizes(1);
     uint32_t gemm_qk_res_size = align_to(item_batch_block * user_kv_seq_block * sizeof(float), cube_block_bytes);
-    uint32_t gemm_pv_res_size = align_to(item_batch_block * tiling.shape_info.get_head_dim() * sizeof(float), cube_block_bytes);
+    uint32_t gemm_pv_res_size =
+        align_to(item_batch_block * tiling.shape_info.get_head_dim() * sizeof(float), cube_block_bytes);
     uint32_t gemm_aggr_res_size = gemm_pv_res_size;
     tiling.set_gemm_qk_res_size(gemm_qk_res_size);
     tiling.set_gemm_pv_res_size(gemm_pv_res_size);
     tiling.set_gemm_aggr_res_size(gemm_aggr_res_size);
 
     // cube双发，cube和vector之间做Double buffer
-    workspace[0] = platform_info.GetLibApiWorkSpaceSize() + ((gemm_qk_res_size + gemm_pv_res_size) * 2 + gemm_aggr_res_size) * used_aiv_num;
-
+    workspace[0] = platform_info.GetLibApiWorkSpaceSize() +
+                   ((gemm_qk_res_size + gemm_pv_res_size) * 2 + gemm_aggr_res_size) * used_aiv_num;
 
     // tiling打印
     std::cout << "item_batch_block: " << tiling.get_item_batch_block() << std::endl;
@@ -208,14 +204,12 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     std::cout << "user_seq_stride: " << tiling.shape_info.get_user_seq_stride() << std::endl;
     std::cout << "user_head_num_stride: " << tiling.shape_info.get_user_head_num_stride() << std::endl;
 
-
     context->SetBlockDim(block_dim);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
     return ge::GRAPH_SUCCESS;
 }
-}
-
+}  // namespace optiling
 
 namespace ge {
 static ge::graphStatus InferShape(gert::InferShapeContext* context)
@@ -228,7 +222,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext* context)
     return GRAPH_SUCCESS;
 }
 
-static ge::graphStatus InferDataType(gert::InferDataTypeContext *context)
+static ge::graphStatus InferDataType(gert::InferDataTypeContext* context)
 {
     printf("call inferDataType!\n");
     // attention结果数据类型与query相同
@@ -236,8 +230,7 @@ static ge::graphStatus InferDataType(gert::InferDataTypeContext *context)
     context->SetOutputDataType(0, inputDataType);
     return ge::GRAPH_SUCCESS;
 }
-}
-
+}  // namespace ge
 
 namespace ops {
 class UserItemFlashAttention : public OpDef {
@@ -282,12 +275,11 @@ public:
 
         this->SetInferShape(ge::InferShape).SetInferDataType(ge::InferDataType);
 
-        this->AICore()
-            .SetTiling(optiling::TilingFunc);
+        this->AICore().SetTiling(optiling::TilingFunc);
         this->AICore().AddConfig("ascend910b");
         this->AICore().AddConfig("ascend910_95");
     }
 };
 
 OP_ADD(UserItemFlashAttention);
-}
+}  // namespace ops
