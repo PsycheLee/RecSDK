@@ -388,7 +388,7 @@ private:
             comm_in_que_.EnQue(softmax_in_ub);
             softmax_in_ub = comm_in_que_.DeQue<CalcT>();
             Muls(vec_cal_ub, softmax_in_ub, static_cast<CalcT>(tiling_.score_scale), vec_q_real_size * align_kv_block_size);
-            pipe_barrier(PIPE_V);
+            PipeBarrier<PIPE_V>();
             comm_in_que_.FreeTensor(softmax_in_ub);
 
             uint32_t softmax_shape[2] = {vec_q_real_size, align_kv_block_size};
