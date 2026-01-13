@@ -33,8 +33,8 @@ def run_100_matmul(input0, input1):
     epsilon = tf.constant(1e-10, dtype=input0.dtype)
     for _ in range(100):
         noise = tf.random.normal(shape=[1], mean=0.0, stddev=epsilon, dtype=input0.dtype)
-        input1_noisy = input1 + noise
-        matmul_res = tf.matmul(input0, input1_noisy)
+        input0_noisy = input0 + noise
+        matmul_res = tf.matmul(input0_noisy, input1)
         npu_matmul_ret.append(tf.expand_dims(matmul_res, 0))
     return tf.reduce_mean(tf.concat(npu_matmul_ret, axis=0), axis=0)
 

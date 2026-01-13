@@ -153,7 +153,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     int32_t mm_input_1_index = mm_node.GetInDataNodesAndPortIndexs(1).second;
     AscendString mm_input_1_type;
     mm_input_node1->GetType(mm_input_1_type);
-    if (mm_input_1_type != kTypeConst || mm_input_1_type != kTypeConstant) {
+    if (mm_input_1_type != kTypeConst && mm_input_1_type != kTypeConstant) {
         return GRAPH_SUCCESS;
     }
 
@@ -230,9 +230,17 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
         return GRAPH_FAILED;
     }
 
-    if (graph->RemoveNode(*mm_input_node1) != GRAPH_SUCCESS) {
-        std::cout << "remove ori weight failed" << std::endl;
-        return GRAPH_FAILED;
+    auto mm_input_node1_outputs = mm_input_node1->GetOutDataNodesAndPortIndexs(0);
+    if (mm_input_node1_outputs.size() == 1) {
+        if (graph->RemoveNode(*mm_input_node1) != GRAPH_SUCCESS) {
+            std::cout << "remove ori weight failed" << std::endl;
+            return GRAPH_FAILED;
+        }
+    } else {
+        if (graph->RemoveEdge(*mm_input_node1, 0, mm_node, 1) != GRAPH_SUCCESS) {
+            std::cout << "remove mm const edge failed" << std::endl;
+            return GRAPH_FAILED;
+        }
     }
     if (graph->AddDataEdge(new_weight_gnode, 0, mm_node, 1) != GRAPH_SUCCESS) {
         std::cout << "add edge new weight to mm failed" << std::endl;
