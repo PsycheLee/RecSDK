@@ -37,7 +37,7 @@ __aicore__ inline void InvokeKernelWithRgistMM(HstuDenseBackward::Args& args)
     MatmulMgmtType mmMgmtCommon;
     VectorScoreType vectorScoreKernel;
 
-    HstuDenseBackward::HstuJaggedF16R0Kernel<qType, seqOffsetType, blockHeightQ,
+    HstuDenseBackward::HstuJaggedKernel<qType, seqOffsetType, blockHeightQ,
     blockHeightK, headDimPadding, MatmulMgmtType, VectorScoreType>
         kernel;
     REGIST_MATMUL_OBJ(&kernel.pipe, GetSysWorkSpacePtr(), mmMgmtCommon.qkOrGvMatmul_, &args.tilingDataPtr->qkMatmul, mmMgmtCommon.qGradMatmul_,
@@ -58,7 +58,7 @@ __aicore__ inline void InvokeKernelConstMM(HstuDenseBackward::Args& args)
     MatmulMgmtType mmMgmtCommon;
     VectorScoreType vectorScoreKernel;
 
-    HstuDenseBackward::HstuJaggedF16R0Kernel<qType, seqOffsetType, blockHeightQ,
+    HstuDenseBackward::HstuJaggedKernel<qType, seqOffsetType, blockHeightQ,
     blockHeightK, headDimPadding, MatmulMgmtType, VectorScoreType>
         kernel;
     REGIST_MATMUL_OBJ(&kernel.pipe, GetSysWorkSpacePtr(), mmMgmtCommon.qkOrGvMatmul_, (TCubeTiling*)nullptr, mmMgmtCommon.qGradMatmul_,
@@ -95,7 +95,6 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
 
     } else if (TILING_KEY_IS(4)) {
         HEAD_DIM_SWITCH(isMaskTypeTril && noBias, tilingDataPtr->headDim, HEAD_DIM, IS_M0R0_CONST_MODE, 
-        // 
         if constexpr (IS_M0R0_CONST_MODE) {
             using MMCOM = HstuDenseBackward::MmMgmtFp16R0Jagged<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM, HstuDenseBackwardTilingData>; 
             using VsKernelType = HstuDenseBackward::HstuF16R0VectorScore<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;

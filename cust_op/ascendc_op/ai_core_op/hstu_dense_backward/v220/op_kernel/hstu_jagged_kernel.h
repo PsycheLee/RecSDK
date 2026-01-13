@@ -134,12 +134,12 @@ struct JaggedTaskInfoColMajor {
 
 template <typename qType, typename seqOffsetType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headDimPadding,
           class MatmulMgmtType, class VectorScoreType>
-class HstuJaggedF16R0Kernel {
+class HstuJaggedKernel {
 public:
     using MmInterface =
         HstuMatmulMgmtInterface<qType, blockHeightQ, blockHeightK, HstuDenseBackwardTilingData, MatmulMgmtType>;
     using VsInterface = VectorScoreInterface<qType, VectorScoreType>;
-    __aicore__ inline HstuJaggedF16R0Kernel() {}
+    __aicore__ inline HstuJaggedKernel() {}
 
     __aicore__ inline void Compute(Args& args, MmInterface* mmInterface, VsInterface* vectorScoreInterface)
 
