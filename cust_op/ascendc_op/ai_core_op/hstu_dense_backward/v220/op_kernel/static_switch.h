@@ -1,14 +1,18 @@
-#define HEAD_DIM_SWITCH(PRECOND, CONST_NAME, TrueFunc, FalseFunc)     \
+#define HEAD_DIM_SWITCH(PRECOND, COND, CONST_NAME, CONST_RESULT, ...)     \
     if (PRECOND && COND == 64) {                              \
-        constexpr static int64_t CONST_NAME = 64;  \
-        TrueFunc;                               \
+        constexpr int64_t CONST_NAME = 64;  \
+        constexpr bool CONST_RESULT = true; \
+        __VA_ARGS__;                               \
     } else if (PRECOND && COND == 128) {                      \
-        constexpr static int64_t CONST_NAME = 128; \
-        TrueFunc;                               \
+        constexpr int64_t CONST_NAME = 128; \
+        constexpr bool CONST_RESULT = true; \
+        __VA_ARGS__;                               \
     } else if (PRECOND && COND == 256) {                      \
-        constexpr static int64_t CONST_NAME = 128; \
-        TrueFunc;                               \
+        constexpr int64_t CONST_NAME = 128; \
+        constexpr bool CONST_RESULT = true; \
+        __VA_ARGS__;                               \
     } else {                      \
-        constexpr static int64_t CONST_NAME = 256; \
-        FalseFunc;                               \
+        constexpr int64_t CONST_NAME = 256; \
+        constexpr bool CONST_RESULT = false; \
+        __VA_ARGS__;                               \
     } 
