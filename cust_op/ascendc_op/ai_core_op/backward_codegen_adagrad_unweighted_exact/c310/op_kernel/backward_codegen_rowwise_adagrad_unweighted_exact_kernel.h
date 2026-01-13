@@ -115,28 +115,12 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_gath
 {
     int idx = AscendC::Simt::GetThreadIdx<0>();
     if (idx >= output_total_length) {
-        // AscendC::Simt::printf("exit idx %d , output_total_length %d \n", idx, output_total_length);
         return;
     }
 
-    
-    //  AscendC::Simt::printf("thread idx %d , gather_output idx  %d, arg idx  %d\n",idx,  idx * maxD * 2 + 1 * maxD, idx + IndexThisMomentumOffset * MAX_ARGS_PIPE_LEN);
-    
-    // int thisIndForTotalTableTimesMomentumPadNum = index[idx + IndexThisMomentumOffset * MAX_ARGS_PIPE_LEN];
-    // AscendC::Simt::printf("thisIndForTotalTableTimesMomentumPadNum %d, gather_output idx  %d, arg idx  %d\n", thisIndForTotalTableTimesMomentumPadNum, idx * maxD * 2 + 1 * maxD, idx + IndexThisMomentumOffset * MAX_ARGS_PIPE_LEN);
     int64_t totalIndex = index[idx * 3];
 
-    if (realTotalHashSize <= totalIndex) {
-        // AscendC::Simt::printf("simt_gather error realTotalHashSize %d , totalIndex %d indxptr addr %p\n", realTotalHashSize, totalIndex, index);
-    }
-
-
-    // AscendC::Simt::printf("simt_gather totalIndex %d\n", totalIndex);
     gather_output[idx * maxD * 2 + 1 * maxD] = inputMoment[index[idx * 3] * MOMENTUM_PAD_NUM];
-
-    
-    // AscendC::Simt::printf("simt_gather moindex %d gm %f , ub %f\n", totalIndex, inputMoment[totalIndex * MOMENTUM_PAD_NUM], gather_output[idx * maxD * 2 + 1 * maxD]);
-    
 
     AscendC::Simt::ThreadBarrier();
 }
@@ -156,14 +140,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_scat
     }
     int64_t totalIndex = index[idx * 3];
 
-    if (realTotalHashSize <= totalIndex) {
-        // AscendC::Simt::printf("simt_scather error realTotalHashSize %d , totalIndex %d indxptr addr %p\n", realTotalHashSize, totalIndex, index);
-    }
-    // AscendC::Simt::printf("simt_scather totalIndex %d\n", totalIndex);
-    // int thisIndForTotalTableTimesMomentumPadNum = index[idx + IndexThisMomentumOffset * MAX_ARGS_PIPE_LEN];
     inputMoment[totalIndex * MOMENTUM_PAD_NUM] = gather_output[idx * maxD * 2 + 1 * maxD];
-   
-    // AscendC::Simt::printf("simt_scather moindex %d gm %f , ub %f\n", totalIndex, inputMoment[totalIndex * MOMENTUM_PAD_NUM], gather_output[idx * maxD * 2 + 1 * maxD]);
     
     AscendC::Simt::ThreadBarrier();
 }
@@ -188,8 +165,6 @@ public:
 
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
-        KERNEL_LOG_INFO("Enter UpdateEmbedRowwiseAda");
-        int64_t out1864 = 0;
         this->UniqIndices();
         momentum1DevOutGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
         momentum1DevGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
@@ -231,9 +206,7 @@ public:
                 updateArgs[thisLen].embedDim = embedDim;
                 updateArgs[thisLen].thisOutOffset = actualWeightOffset;   // 直接用！
                 updateArgs[thisLen].thisMomentumOffset = thisMomentumOffset;
-                KERNEL_LOG_INFO("argLt input tensor");
-
-                KERNEL_LOG_INFO("validListLen %d, indicesNumOneBlock %d, thisLen %d, thisIndForTotalTable %d \n", validListLen,indicesNumOneBlock, thisLen, thisIndForTotalTable);
+                
                 thisLen += 1;
                 triadPtr += 3;   // ✅ 移动到下一个三元组
                 remain -= 1;     // ✅ 注意：这里要减 remain！
@@ -241,25 +214,16 @@ public:
             
             LocalTensor<float> inputLt = queIn.AllocTensor<float>();
             
-            KERNEL_LOG_INFO("Allocated input tensor thisLen %d maxD %d", thisLen, maxD);
-
-            
-#if USE_SIMT_GATHER
-            KERNEL_LOG_INFO("Using SIMT gather copy");
+            #if USE_SIMT_GATHER
             // 使用SIMT方式的数据拷贝
             
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
                 
-                KERNEL_LOG_INFO("moment idx %d, theArgs.thisOutOffset %d", theArgs.thisMomentumOffset / MOMENTUM_PAD_NUM, theArgs.thisOutOffset);
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
-
-                KERNEL_DUMP_TENSOR(outGT[theArgs.thisOutOffset], theArgs.embedDim, "outGT[theArgs.thisOutOffset]");
-                KERNEL_DUMP_TENSOR(inputLt[i * maxD * numOfOut + outIndex], theArgs.embedDim, "inputLt[i * maxD * numOfOut + outIndex]");
 
                 // DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
                 // inputLt.SetValue(i * maxD * numOfOut + outIndex1, momentum1DevGT.GetValue(theArgs.thisMomentumOffset));
-                KERNEL_DUMP_TENSOR(momentum1DevGT[theArgs.thisMomentumOffset], 1, "momentum1DevGT[theArgs.thisMomentumOffset]");
             }
             AscendC::Simt::VF_CALL<simt_gather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
                              (__gm__ float *)momentum1DevGT.GetPhyAddr(),
@@ -271,21 +235,15 @@ public:
             pipe_barrier(PIPE_ALL);
 
 #else
-            KERNEL_LOG_INFO("Using SIMD gather copy");
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
-                KERNEL_LOG_INFO("moment idx %d, theArgs.thisOutOffset %d", theArgs.thisMomentumOffset / MOMENTUM_PAD_NUM, theArgs.thisOutOffset);
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
-                KERNEL_DUMP_TENSOR(outGT[theArgs.thisOutOffset], theArgs.embedDim, "outGT[theArgs.thisOutOffset]");
-                KERNEL_DUMP_TENSOR(inputLt[i * maxD * numOfOut + outIndex], theArgs.embedDim, "inputLt[i * maxD * numOfOut + outIndex]");
-                KERNEL_DUMP_TENSOR(momentum1DevGT[theArgs.thisMomentumOffset], 1, "momentum1DevGT[theArgs.thisMomentumOffset]");
                 // inputLt.SetValue(i * maxD * numOfOut + outIndex1, momentum1DevGT.GetValue(theArgs.thisMomentumOffset));
             }
 #endif
             queIn.EnQue(inputLt);
             
-            KERNEL_LOG_INFO("Copied data to input queue maxD %ld, useRegBase %d", maxD, useRegBase);
 
             LocalTensor<float> newInputLt = queIn.DeQue<float>();
             LocalTensor<float> outLt = queOut.AllocTensor<float>();
@@ -298,12 +256,7 @@ public:
                     int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
                     int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                     int64_t embedDim = theArgs.embedDim;
-                    int64_t moindex = theArgs.thisMomentumOffset / MOMENTUM_PAD_NUM;
-                    KERNEL_LOG_INFO("UpdateArgs %d", moindex);
                     
-                   
-                    // useRegBase = true;
-                    KERNEL_LOG_INFO("before moindex %d newInputLt.GetValue(thisMomentIndex) %d] %f", moindex, thisMomentIndex, newInputLt.GetValue(thisMomentIndex));
                     const float inv_embed_dim = 1.0f / static_cast<float>(embedDim);
                         __local_mem__ float* dstGrad = (__local_mem__ float*)outLt[thisGradIndex].GetPhyAddr();
                         __local_mem__ float* dstMoment = (__local_mem__ float*)outLt[thisMomentIndex].GetPhyAddr();
@@ -313,13 +266,10 @@ public:
                         constexpr uint32_t vecLen = AscendC::GetVecLen();
                         constexpr uint32_t oneRepeat = vecLen / static_cast<uint32_t>(sizeof(float));
                         uint16_t repeatCount = (theArgs.embedDim + oneRepeat - 1) / oneRepeat;
-                        // KERNEL_LOG_INFO("vecLen %d, oneRepeat %d, repeatCount %d", vecLen, oneRepeat, repeatCount);
 
                         VF_CALL<AdagradCompute<float>>(dstGrad, dstMoment, srcGrad, srcMoment, theArgs.embedDim,
                                                     repeatCount, oneRepeat, eps, learning_rate, inv_embed_dim);
                         
-                        KERNEL_LOG_INFO("after moindex %d outLt[thisMomentIndex %d] %f\n", moindex, thisMomentIndex, outLt.GetValue(thisMomentIndex));
- 
                 }
             } else {
                 for (int64_t i = 0; i < thisLen; i++) {
@@ -327,11 +277,7 @@ public:
                     int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
                     int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
                     int64_t embedDim = theArgs.embedDim;
-                    int64_t moindex = theArgs.thisMomentumOffset / MOMENTUM_PAD_NUM;
-                    KERNEL_LOG_INFO("UpdateArgs %d", moindex);
                     
-                    useRegBase = false;
-                    KERNEL_LOG_INFO("before moindex %d newInputLt.GetValue(thisMomentIndex) %d] %f", moindex, thisMomentIndex, newInputLt.GetValue(thisMomentIndex));
                     const float inv_embed_dim = 1.0f / static_cast<float>(embedDim);
                     
                         // 1. grad^2
@@ -359,7 +305,6 @@ public:
                     Duplicate<float>(gradSq, adaptiveLr, embedDim);
                     Mul<float>(outLt[thisGradIndex], gradSq, newInputLt[thisGradIndex], embedDim);
                     Muls<float>(outLt[thisGradIndex], outLt[thisGradIndex], -1.0f, embedDim);
-                    KERNEL_LOG_INFO("after moindex %d outLt[thisMomentIndex %d] %f\n", moindex, thisMomentIndex, outLt.GetValue(thisMomentIndex));
                 }
             }
 
@@ -411,10 +356,8 @@ public:
 
             queOut.FreeTensor(newOutLt);
             
-            KERNEL_LOG_INFO("Completed tensor operations for this batch\n");
             pipe_barrier(PIPE_ALL);
         }
-        KERNEL_LOG_INFO("Exit UpdateEmbedRowwiseAda");
 
         pipe_barrier(PIPE_ALL);
         SyncAll();
@@ -423,8 +366,6 @@ public:
 
     __aicore__ inline void Compute(Args args)
     {
-        KERNEL_LOG_INFO("Enter Compute");
-        
         Init(args);
 
         ClearGT(workspaceGT, totalHashSize);
@@ -436,7 +377,6 @@ public:
         pipe_barrier(PIPE_ALL);
         SyncAll();
         
-        KERNEL_LOG_INFO("Exit Compute");
     }
 };
 }  // namespace BackwardCodegenRowwiseAdagradUnweightedExact
