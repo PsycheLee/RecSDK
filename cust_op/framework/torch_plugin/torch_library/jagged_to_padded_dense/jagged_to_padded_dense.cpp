@@ -243,6 +243,9 @@ TORCH_LIBRARY_FRAGMENT(mxrec, m)
     m.def("jagged_to_padded_dense_backward(Tensor grad, "
           "                                Tensor[] offsets, "
           "                                int total_L) -> Tensor");
+    m.def("jagged_2d_to_dense(Tensor values, "
+          "                   Tensor offsets, "
+          "                   SymInt max_sequence_length) -> Tensor");
 }
 
 TORCH_LIBRARY_FRAGMENT(fbgemm, m)
@@ -256,9 +259,6 @@ TORCH_LIBRARY_FRAGMENT(fbgemm, m)
           "                                  Tensor[] offsets, "
           "                                  int max_lengths, "
           "                                  float padding_value) -> Tensor");
-    m.def("jagged_2d_to_dense(Tensor values, "
-          "                    Tensor offsets, "
-          "                    SymInt max_sequence_length) -> Tensor");
 }
 
 TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
@@ -276,6 +276,9 @@ TORCH_LIBRARY_IMPL(mxrec, PrivateUse1, m)
         torch::dispatch(c10::DispatchKey::PrivateUse1,
                       TORCH_FN(fbgemm_npu::jagged_to_padded_dense_forward_npu_v2)));
     m.impl("jagged_to_padded_dense_backward", &fbgemm_npu::jagged_to_padded_dense_backward_npu);
+    m.impl("jagged_2d_to_dense",
+        torch::dispatch(c10::DispatchKey::PrivateUse1,
+                      TORCH_FN(fbgemm_npu::jagged_2d_to_dense_npu)));
 }
 
 TORCH_LIBRARY_IMPL(fbgemm, PrivateUse1, m)
@@ -303,6 +306,7 @@ TORCH_LIBRARY_IMPL(mxrec, AutogradPrivateUse1, m)
 {
     m.impl("jagged_to_padded_dense.v1", TORCH_FN(fbgemm_npu::jagged_to_padded_dense_npu_v1_autograd));
     m.impl("jagged_to_padded_dense.v2", TORCH_FN(fbgemm_npu::jagged_to_padded_dense_npu_v2_autograd));
+    m.impl("jagged_2d_to_dense", TORCH_FN(fbgemm_npu::jagged_2d_to_dense_npu_autograd));
 }
 
 TORCH_LIBRARY_IMPL(fbgemm, AutogradPrivateUse1, m)
