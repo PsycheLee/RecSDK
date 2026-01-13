@@ -99,7 +99,7 @@ __aicore__ __simd_vf__ inline void AdagradCompute(
     AscendC::MicroAPI::Div(vAdaptiveLr, vAdaptiveLr, vDenom, maskScalar);
 
     // === Broadcast scalar lr to full vector (use full mask as lvalue) ===
-    uint32_t fullVecLen = oneRepeat; // e.g., 64
+    uint32_t fullVecLen = oneRepeat;
     auto fullMask = AscendC::MicroAPI::UpdateMask<uint32_t>(fullVecLen);
     AscendC::MicroAPI::Duplicate(vAdaptiveLr, vAdaptiveLr, fullMask);
 
@@ -109,7 +109,7 @@ __aicore__ __simd_vf__ inline void AdagradCompute(
         uint32_t remaining = calCount - offset;
         uint32_t blockLen = (remaining > oneRepeat) ? oneRepeat : remaining;
 
-        auto maskVec = AscendC::MicroAPI::UpdateMask<uint32_t>(blockLen); // lvalue
+        auto maskVec = AscendC::MicroAPI::UpdateMask<uint32_t>(blockLen);
 
         AscendC::MicroAPI::RegTensor<float> vGrad, vOutGrad;
         AscendC::MicroAPI::DataCopy(vGrad, srcGrad + offset);
@@ -262,9 +262,9 @@ public:
 
             LocalTensor<float> newInputLt = queIn.DeQue<float>();
             LocalTensor<float> outLt = queOut.AllocTensor<float>();
-            LocalTensor<float> gradSq = queGradSq.AllocTensor<float>(); // temp for grad^2
-            LocalTensor<float> accumScalar = queScalar.AllocTensor<float>();         // better name than adaptiveLr
-            auto adaptiveLr = queScalar.AllocTensor<float>(); // scalar, not vector!
+            LocalTensor<float> gradSq = queGradSq.AllocTensor<float>();
+            LocalTensor<float> accumScalar = queScalar.AllocTensor<float>();
+            auto adaptiveLr = queScalar.AllocTensor<float>();
             if (useRegBase)    {
                 for (int64_t i = 0; i < thisLen; i++) {
                     UpdateArgs theArgs = updateArgs[i];
@@ -295,7 +295,7 @@ public:
                     
                     const float inv_embed_dim = 1.0f / static_cast<float>(embedDim);
                     
-                        // 1. grad^2
+                    // 1. grad^2
                     Mul<float>(gradSq, newInputLt[thisGradIndex], newInputLt[thisGradIndex], embedDim);
 
                     // 2. Compute mean_sq
@@ -304,11 +304,10 @@ public:
                     Muls<float>(outLt[thisMomentIndex], adaptiveLr, inv_embed_dim, 1); // adaptiveLr = mean_sq
 
                     // 3. Compute accum_t = old_accum + mean_sq (for lr only)
-                    Add<float>(adaptiveLr, newInputLt[thisMomentIndex], outLt[thisMomentIndex], 1); // now = accum_t
+                    Add<float>(adaptiveLr, newInputLt[thisMomentIndex], outLt[thisMomentIndex], 1);
 
-                    #if USE_SIMT_GATHER
-                    Add<float>(outLt[thisMomentIndex], newInputLt[thisMomentIndex], outLt[thisMomentIndex], 1); // now = sum_moment
-                    #endif
+                    // Accumulate momentum: new_momentum = old_momentum + sum_of_gradients_squared
+                    Add<float>(outLt[thisMomentIndex], newInputLt[thisMomentIndex], outLt[thisMomentIndex], 1);
 
                     // 4. Compute adaptive_lr = lr / (sqrt(accum_t) + eps)
                     Sqrt<float>(adaptiveLr, adaptiveLr, 1);
