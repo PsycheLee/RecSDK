@@ -184,3 +184,5 @@ template <uint32_t wid,uint32_t aa, uint32_t bb, uint32_t cc>
 __aicore__ constexpr auto lookup() noexcept {
     return lookup_impl<0, wid, aa, bb, cc>();
 }
+
+#endif
