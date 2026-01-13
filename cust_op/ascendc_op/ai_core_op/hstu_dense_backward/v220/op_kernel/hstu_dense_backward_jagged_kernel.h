@@ -70,7 +70,7 @@ struct JaggedTaskInfo {
 };
 
 template <typename qType, typename oType>
-class HstuDenseBackwardJaggedKernel : public HstuDenseBackwardKernel<qType, oType> {
+class HstuDenseBackwardJaggedKernel : public HstuDenseBackwardKernel<qType> {
 public:
     __aicore__ inline HstuDenseBackwardJaggedKernel() {}
 

@@ -183,7 +183,7 @@ static ge::graphStatus TilingCommonFunc(gert::TilingContext *context, HstuDenseB
 } // namespace optiling
 
 namespace optiling {
-ge::graphStatus TilingFunc(gert::TilingContext *context)
+ge::graphStatus TilingFuncDense(gert::TilingContext *context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
     const gert::RuntimeAttrs *attrs = context->GetAttrs();
@@ -196,18 +196,14 @@ ge::graphStatus TilingFunc(gert::TilingContext *context)
 
     HstuDenseBackwardTilingData tiling;
 
-    if (layout == InputLayout::JAGGED) {
-        TilingJaggedFunc(context, attrs, tiling);
-    } else {
-        TilingNormalFunc(context, attrs, tiling);
-    }
+    TilingNormalFunc(context, attrs, tiling);
 
     return TilingCommonFunc(context, tiling);
 }
 } // namespace optiling
 
 namespace ge {
-static ge::graphStatus InferShape(gert::InferShapeContext *context)
+static ge::graphStatus InferShapeDense(gert::InferShapeContext *context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
     const gert::RuntimeAttrs *attrs = context->GetAttrs();
@@ -218,15 +214,11 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
                 OPS_LOG_E("", "GetInputLayout failed\n"),
                 return ge::GRAPH_FAILED);
     ge::graphStatus result = ge::GRAPH_SUCCESS;
-    if (layout == InputLayout::JAGGED) {
-        result = optiling::JaggedInferShape(context);
-    } else {
-        result = optiling::NormalInferShape(context);
-    }
+    result = optiling::NormalInferShape(context);
     return result;
 }
 
-static ge::graphStatus InferDtype(gert::InferDataTypeContext *context)
+static ge::graphStatus InferDtypeDense(gert::InferDataTypeContext *context)
 {
     // q dataType
     auto dataType = context->GetInputDataType(INDEX_T::INDEX_1);
@@ -270,8 +262,8 @@ public:
             .Follow("grad", FollowType::DTYPE)
             .FormatList({ge::FORMAT_ND});
         this->Input("seq_offset_q")
-            .ParamType(REQUIRED)
-            .DataType({ge::DT_INT32, ge::DT_INT64})
+            .ParamType(OPTIONAL)
+            .DataType({ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
         this->Input("num_context")
             .ParamType(OPTIONAL)
@@ -279,8 +271,9 @@ public:
             .FormatList({ge::FORMAT_ND});
         this->Input("num_target")
             .ParamType(OPTIONAL)
-            .DataTypeList({ge::DT_INT32, ge::DT_INT64})
+            .DataTypeList({ge::DT_FLOAT, ge::DT_FLOAT16})
             .FormatList({ge::FORMAT_ND});
+
         this->Output("q_grad")
             .ParamType(OPTIONAL)
             .Follow("grad", FollowType::DTYPE)
@@ -311,10 +304,10 @@ public:
             .ExtendCfgInfo("coreType.value", "AiCore")
             .ExtendCfgInfo("prebuildPattern.value", "Opaque");
 
-        this->SetInferShape(ge::InferShape);
-        this->SetInferDataType(ge::InferDtype);
+        this->SetInferShape(ge::InferShapeDense);
+        this->SetInferDataType(ge::InferDtypeDense);
 
-        this->AICore().SetTiling(optiling::TilingFunc);
+        this->AICore().SetTiling(optiling::TilingFuncDense);
         this->AICore().AddConfig("ascend910b", aicore_config);
         this->AICore().AddConfig("ascend910_93", aicore_config);
         this->AICore().AddConfig("ascend910_95", aicore_config);
