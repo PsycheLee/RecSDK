@@ -125,15 +125,13 @@ __aicore__ __simd_vf__ inline void AdagradCompute(
  * @param gather_output Output tensor for gathered values
  * @param output_total_length Total length of output
  * @param maxD Maximum dimension
- * @param realTotalHashSize Real total hash size
  */
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_gather(
     __gm__ float volatile *inputMoment,
     __gm__ int64_t volatile *index,
     __ubuf__ float *gather_output,
     int64_t output_total_length,
-    int64_t maxD,
-    int64_t realTotalHashSize
+    int64_t maxD
     )
 {
     int idx = AscendC::Simt::GetThreadIdx<0>();
@@ -264,8 +262,7 @@ public:
                              indicesUniqStartOffsetPtr,
                              (__ubuf__ float *)inputLt.GetPhyAddr(),
                              thisLen, 
-                             maxD,
-                             realTotalHashSize);
+                             maxD);
             queIn.EnQue(inputLt);
             
 
