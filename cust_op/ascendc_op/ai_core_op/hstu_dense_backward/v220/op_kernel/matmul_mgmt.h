@@ -17,7 +17,7 @@ See the License for the specific language governing permissions and
 #define GT_JAGGED_FP16_R0_KERNEL_H
 #include <cstdint>
 #include "hstu_dense_backward_kernel_common.h"
-#include "matmul_j_f16_r0_const.h"
+#include "matmul_const.h"
 
 struct MatmulArgs {
     const int64_t scoreMidPipeId;
@@ -224,87 +224,10 @@ public:
 
 
 template <typename qType, int64_t blockHeightQ, int64_t blockHeightK, int64_t headDimPadding, class TilingDataType>
-class MmMgmtFp16R0Jagged {
+class MmMgmtFp16R0Jagged : public HstuMatmulMgmtInterface<qType, blockHeightQ, blockHeightK, TilingDataType,
+        MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headDimPadding, TilingDataType>> {
 public:
     __aicore__ inline MmMgmtFp16R0Jagged() {}
-
-    __aicore__ inline void Init(const AddrArgs* addrArgs, const BaseShapeArgs* baseShape)
-    {
-        this->addrArgs_ = addrArgs;
-        this->baseShape_ = baseShape;
-        headDim_ = baseShape_->headDim;
-        headNum_ = baseShape_->headNum;
-        GM_ADDR workspace = addrArgs_->workspace;
-        GM_ADDR curAICWorkspace;
-
-        const int64_t batchSize = baseShape_->batchSize;
-        const int64_t maxSeqLen = baseShape_->maxSeqLen;
-
-        const uint32_t aivNum = GetBlockNum() * VCORE_NUM_IN_ONE_AIC;
-
-        grad_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(addrArgs_->grad));
-        q_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(addrArgs_->q));
-        k_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(addrArgs_->k));
-        v_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(addrArgs_->v));
-
-        qGrad_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(addrArgs_->qGrad));
-        kGrad_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(addrArgs_->kGrad));
-        vGrad_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(addrArgs_->vGrad));
-
-        const int64_t qkMatmulTempSpace = blockHeightQ * blockHeightK;
-        const int64_t gvMatmulTempSpace = blockHeightQ * blockHeightK;
-        const int64_t vGradAccumTempSpace = blockHeightK * headDim_;
-        const int64_t kGradAccumTempSpace = blockHeightK * headDim_;
-        const int64_t scoreTempSpace = blockHeightQ * blockHeightK;
-        const int64_t maskTempSpace = blockHeightQ * blockHeightK;
-        const int64_t biasOrSGradTempSpace = blockHeightQ * blockHeightK;
-        const int64_t qGradAccumTempSpace = batchSize * headNum_ * maxSeqLen * headDim_;
-
-        int64_t totalTempSpaceForOneVec = MID_USE_TIMES * (vGradAccumTempSpace + kGradAccumTempSpace) * sizeof(float) +
-                                          (qkMatmulTempSpace + gvMatmulTempSpace) * sizeof(qType) * COMPUTE_PIPE_NUM;
-
-        curAICWorkspace = reinterpret_cast<__gm__ uint8_t*>(workspace) + GetBlockIdx() * totalTempSpaceForOneVec;
-
-        qkTemp_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(curAICWorkspace), qkMatmulTempSpace * COMPUTE_PIPE_NUM);
-        curAICWorkspace += qkMatmulTempSpace * sizeof(qType) * COMPUTE_PIPE_NUM;
-
-        gvTemp_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(curAICWorkspace), gvMatmulTempSpace * COMPUTE_PIPE_NUM);
-        curAICWorkspace += gvMatmulTempSpace * sizeof(qType) * COMPUTE_PIPE_NUM;
-
-        vGradAccumTemp_.SetGlobalBuffer(reinterpret_cast<__gm__ float*>(curAICWorkspace),
-                                        vGradAccumTempSpace * MID_USE_TIMES);
-        curAICWorkspace += vGradAccumTempSpace * sizeof(float) * MID_USE_TIMES;
-
-        kGradAccumTemp_.SetGlobalBuffer(reinterpret_cast<__gm__ float*>(curAICWorkspace),
-                                        kGradAccumTempSpace * MID_USE_TIMES);
-        curAICWorkspace += kGradAccumTempSpace * sizeof(float) * MID_USE_TIMES;
-
-        qGradAccumTemp_.SetGlobalBuffer(reinterpret_cast<__gm__ float*>(reinterpret_cast<__gm__ uint8_t*>(workspace) +
-                                                                        aivNum * totalTempSpaceForOneVec),
-                                        qGradAccumTempSpace);
-
-        // 这些GM的L2利用率非常低，不能使用
-        qGradAccumTemp_.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
-        qGrad_.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
-        kGrad_.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
-        vGrad_.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
-        // 所有核共享一片globalMemory，且存在累加操作，每次执行需要清理内存防止上次执行结果残留数据影响本次结果
-        // 多核执行后需要调用SyncAll保证多核间同步正常
-        int64_t unitClear = qGradAccumTempSpace / aivNum;
-        int64_t leftClear = qGradAccumTempSpace % aivNum;
-        uint64_t globalOffset = GetBlockIdx() * unitClear;
-        uint64_t clearLen = unitClear;
-        if (GetBlockIdx() == aivNum - 1) {
-            clearLen += leftClear;
-        }
-        GlobalTensor<float> thisBlockQGrad;
-        thisBlockQGrad.SetGlobalBuffer(
-            reinterpret_cast<__gm__ float*>(reinterpret_cast<__gm__ uint8_t*>(workspace) +
-                                            aivNum * totalTempSpaceForOneVec + globalOffset * sizeof(float)),
-            clearLen);
-        InitGlobalMemory(thisBlockQGrad, clearLen, static_cast<float>(0));
-        SyncAll();
-    }
 
     __aicore__ inline void DoQkMatmul(const int64_t scoreMidOffset, const int64_t qOrGOffset, const int64_t kOrVOffset,
                                       const int64_t actureQLen, const int64_t actureKLen)
