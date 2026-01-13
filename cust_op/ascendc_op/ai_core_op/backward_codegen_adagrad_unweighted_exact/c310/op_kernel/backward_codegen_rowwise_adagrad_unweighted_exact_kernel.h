@@ -151,22 +151,18 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_gath
 /**
  * SIMT scatter function to distribute updated values
  * 
- * @param inputGT Input gradient tensor
  * @param inputMoment Input momentum tensor
  * @param index Index tensor
  * @param gather_output Values to scatter
  * @param output_total_length Total length of output
  * @param maxD Maximum dimension
- * @param realTotalHashSize Real total hash size
  */
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_scather(
-    __gm__ float *inputGT,
     __gm__ float volatile *inputMoment,
     __gm__ volatile int64_t *index,
     __ubuf__ float *gather_output,
     int64_t output_total_length,
-    int64_t maxD,
-    int64_t realTotalHashSize)
+    int64_t maxD)
 {
     int idx = AscendC::Simt::GetThreadIdx<0>();
     if (idx >= output_total_length) {
@@ -346,13 +342,11 @@ public:
             LocalTensor<float> newOutLt = queOut.DeQue<float>();    
 
             AscendC::Simt::VF_CALL<simt_scather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
-                             (__gm__ float *)weightsDevOutGT.GetPhyAddr(),
                              (__gm__ float *)momentum1DevOutGT.GetPhyAddr(),
                              indicesUniqStartOffsetPtr,
                              (__ubuf__ float *)newOutLt.GetPhyAddr(),
                              thisLen, 
-                             maxD,
-                             realTotalHashSize);
+                             maxD);
 
             SetAtomicAdd<float>();
             for (int64_t i = 0; i < thisLen; i++) {
