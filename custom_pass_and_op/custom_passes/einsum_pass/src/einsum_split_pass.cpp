@@ -224,9 +224,9 @@ EinSumPassStatus EllipsisReplace(std::vector<TensorDesc>& op_descs, std::vector<
                 ell_num_dim = ndims;
                 for (int64_t k = 0; k < ell_num_dim; k++) {
                     uint8_t new_subscript;
-                    if (GetOneNewSubscript(label_used, new_subcript) != EinSumPassStatus::SUCCESS) {
+                    if (GetOneNewSubscript(label_used, new_subscript) != EinSumPassStatus::SUCCESS) {
                         std::cout << "no more subcript available" << std::endl;
-                        return EinSumPassStatus::FAILED;
+                        return EinSumPassStatus::ERROR;
                     };
                     ell_subscripts.push_back(new_subscript);
                 }
@@ -328,7 +328,7 @@ EinSumPassStatus BatchRevise(std::map<uint8_t, EinsumDimensionType>& dims_type_m
                 return EinSumPassStatus::ERROR;
             }
             uint8_t new_subscript;
-            if (GetOneNewSubscript(label_used, new_subcript) != EinSumPassStatus::SUCCESS) {
+            if (GetOneNewSubscript(label_used, new_subscript) != EinSumPassStatus::SUCCESS) {
                 std::cout << "no more subcript success" << std::endl;
                 return EinSumPassStatus::ERROR;
             };
