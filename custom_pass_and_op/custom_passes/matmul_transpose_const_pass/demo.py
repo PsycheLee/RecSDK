@@ -48,7 +48,7 @@ x = tf.compat.v1.placeholder(tf_dtype, shape=left_shape)
 inputs_y = np.random.rand(*right_shape).astype(np_dtype)
 y = tf.constant(inputs_y, dtype=tf_dtype, shape=right_shape)
 
-ret = tf.matmul(left_shape, right_shape).astype(np_dtype)
+ret = tf.matmul(x, y)
 
 inputs_x = np.random.rand(*left_shape).astype(np_dtype)
 

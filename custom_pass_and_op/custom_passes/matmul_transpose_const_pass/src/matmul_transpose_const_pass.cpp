@@ -128,7 +128,6 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     DataType mm_data_type = mm_input_desc_0.GetDataType();
     size_t data_size = GetDataSize(mm_data_type);
     if (data_size == 0) {
-        std::cout << "unsupported data_type" << std::endl;
         return GRAPH_SUCCESS;
     }
 
@@ -155,7 +154,6 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     AscendString mm_input_1_type;
     mm_input_node1->GetType(mm_input_1_type);
     if (mm_input_1_type != kTypeConst || mm_input_1_type != kTypeConstant) {
-        std::cout << "input 1 does not link to a const node: " << mm_input_1_type.GetString() << std::endl;
         return GRAPH_SUCCESS;
     }
 
@@ -174,7 +172,7 @@ graphStatus ReplaceMmNodes(GraphPtr& graph, GNode& mm_node, CustomPassContext& c
     TensorDesc input_1_tensor_desc = input_1_data_tensor.GetTensorDesc();
 
     Shape shape = input_1_tensor_desc.GetShape();
-    if (shape.GetDims() < 2) {
+    if (shape.GetDimNum() < 2) {
         std::cout << "unsupport const input shape" << std::endl;
         return GRAPH_FAILED;
     }
