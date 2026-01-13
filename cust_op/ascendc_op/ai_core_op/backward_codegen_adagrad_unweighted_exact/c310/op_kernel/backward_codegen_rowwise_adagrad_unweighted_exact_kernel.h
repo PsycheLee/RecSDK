@@ -124,14 +124,14 @@ __aicore__ __simd_vf__ inline void AdagradCompute(
  * 
  * @param inputMoment Input momentum tensor
  * @param index Index tensor
- * @param gather_output Output tensor for gathered values
+ * @param gatherOutput Output tensor for gathered values
  * @param output_total_length Total length of output
  * @param maxD Maximum dimension
  */
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_gather(
     __gm__ float volatile *inputMoment,
     __gm__ int64_t volatile *index,
-    __ubuf__ float *gather_output,
+    __ubuf__ float *gatherOutput,
     int64_t output_total_length,
     int64_t maxD
     )
@@ -153,14 +153,14 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_gath
  * 
  * @param inputMoment Input momentum tensor
  * @param index Index tensor
- * @param gather_output Values to scatter
+ * @param gatherOutput Values to scatter
  * @param output_total_length Total length of output
  * @param maxD Maximum dimension
  */
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_scather(
     __gm__ float volatile *inputMoment,
     __gm__ volatile int64_t *index,
-    __ubuf__ float *gather_output,
+    __ubuf__ float *gatherOutput,
     int64_t output_total_length,
     int64_t maxD)
 {
@@ -170,7 +170,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_scat
     }
     int64_t totalIndex = index[idx * TRIAD_STRIDE];
 
-    inputMoment[totalIndex * MOMENTUM_PAD_NUM] = gather_output[idx * maxD * 2 + 1 * maxD];
+    inputMoment[totalIndex * MOMENTUM_PAD_NUM] = gatherOutput[idx * maxD * 2 + 1 * maxD];
     
     AscendC::Simt::ThreadBarrier();
 }
