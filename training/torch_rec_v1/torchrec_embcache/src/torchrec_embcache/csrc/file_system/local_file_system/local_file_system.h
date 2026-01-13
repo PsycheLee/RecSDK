@@ -16,6 +16,7 @@ See the License for the specific language governing permissions and
 #ifndef MX_REC_LOCAL_FILE_SYSTEM_H
 #define MX_REC_LOCAL_FILE_SYSTEM_H
 
+#include <fcntl.h>
 #include <filesystem>
 #include <sys/mman.h>
 #include <sys/stat.h>
