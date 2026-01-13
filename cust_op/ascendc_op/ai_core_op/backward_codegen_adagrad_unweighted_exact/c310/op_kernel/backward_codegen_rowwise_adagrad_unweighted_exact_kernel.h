@@ -219,7 +219,6 @@ public:
                              thisLen, 
                              maxD,
                              realTotalHashSize);
-            pipe_barrier(PIPE_ALL);
             queIn.EnQue(inputLt);
             
 
@@ -303,7 +302,7 @@ public:
                              thisLen, 
                              maxD,
                              realTotalHashSize);
-            pipe_barrier(PIPE_ALL);
+
             SetAtomicAdd<float>();
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
@@ -314,13 +313,11 @@ public:
 
 
             queOut.FreeTensor(newOutLt);
-            
-            pipe_barrier(PIPE_ALL);
+
         }
 
         pipe_barrier(PIPE_ALL);
         SyncAll();
-
     }
 
     __aicore__ inline void Compute(Args args)
