@@ -13,11 +13,12 @@ default_gather README
 ![alt text](image.png)
 三、使用方法
 1. 代码编译
-1). mkdir build
-2). cd build
-3). cmake ..
-4). make
-编译完成后生成动态库文件：libdefualt_gather_pattern1.so
+1). 参考https://www.hiascend.com/官网中资料配置ASCEND_CUSTOM_OPP_PATH环境变量
+2). mkdir build
+3). cd build
+4). cmake ..
+5). make
+编译完成后生成动态库文件：libdefualt_gather_pattern2.so
 
 2. 使能PASS
 1) 参考default_gather 算子的README安装算子
