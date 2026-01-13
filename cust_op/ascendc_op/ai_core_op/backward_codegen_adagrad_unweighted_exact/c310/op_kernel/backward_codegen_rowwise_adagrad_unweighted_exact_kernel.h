@@ -301,7 +301,7 @@ public:
                     // 2. Compute mean_sq
                     uint32_t srcShape[2] = {1, static_cast<uint32_t>(embedDim)};
                     ReduceSum<float, Pattern::Reduce::AR, false>(adaptiveLr, gradSq, srcShape, false);
-                    Muls<float>(outLt[thisMomentIndex], adaptiveLr, inv_embed_dim, 1); // adaptiveLr = mean_sq
+                    Muls<float>(outLt[thisMomentIndex], adaptiveLr, inv_embed_dim, 1);
 
                     // 3. Compute accum_t = old_accum + mean_sq (for lr only)
                     Add<float>(adaptiveLr, newInputLt[thisMomentIndex], outLt[thisMomentIndex], 1);
