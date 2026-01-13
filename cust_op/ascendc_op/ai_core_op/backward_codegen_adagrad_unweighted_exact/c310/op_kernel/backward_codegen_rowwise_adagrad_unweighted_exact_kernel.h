@@ -16,13 +16,15 @@
 #include "backward_codegen_unweighted_exact_kernel.h"
 
 /// Index for embedding dimension in the triad
-constexpr int64_t IndexEmbedDim = 0;
+constexpr int64_t INDEX_EMBED_DIM = 0;
 /// Index for output offset in the triad
-constexpr int64_t IndexThisOutOffset = 1;
+constexpr int64_t INDEX_THIS_OUT_OFFSET = 1;
 /// Index for momentum offset in the triad
-constexpr int64_t IndexThisMomentumOffset = 2;
+constexpr int64_t INDEX_THIS_MOMENTUM_OFFSET = 2;
 /// Padding number for momentum storage
 constexpr int64_t MOMENTUM_PAD_NUM = 16;
+/// Stride for accessing triad elements
+constexpr int64_t TRIAD_STRIDE = 3;
 
 using namespace AscendC;
 using namespace BackwardCodegenUnweightedExact;
@@ -139,9 +141,9 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_gath
         return;
     }
 
-    int64_t totalIndex = index[idx * 3];
+    int64_t totalIndex = index[idx * TRIAD_STRIDE];
 
-    gather_output[idx * maxD * 2 + 1 * maxD] = inputMoment[index[idx * 3] * MOMENTUM_PAD_NUM];
+    gatherOutput[idx * maxD * 2 + 1 * maxD] = inputMoment[index[idx * TRIAD_STRIDE] * MOMENTUM_PAD_NUM];
 
     AscendC::Simt::ThreadBarrier();
 }
@@ -166,7 +168,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_scat
     if (idx >= output_total_length) {
         return;
     }
-    int64_t totalIndex = index[idx * 3];
+    int64_t totalIndex = index[idx * TRIAD_STRIDE];
 
     inputMoment[totalIndex * MOMENTUM_PAD_NUM] = gather_output[idx * maxD * 2 + 1 * maxD];
     
@@ -232,7 +234,7 @@ public:
 
         while (remain > 0) {
             int64_t thisLen = 0;
-            __gm__ int64_t * indicesUniqStartOffsetPtr = (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + (offsetOfThisCore + total - remain) * 3;
+            __gm__ int64_t * indicesUniqStartOffsetPtr = (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + (offsetOfThisCore + total - remain) * TRIAD_STRIDE;
             __gm__ int64_t* triadPtr = indicesUniqStartOffsetPtr;
             while (thisLen < indicesNumOneBlock && remain > 0) {
 
@@ -247,7 +249,7 @@ public:
                 updateArgs[thisLen].thisMomentumOffset = thisMomentumOffset;
                 
                 thisLen += 1;
-                triadPtr += 3;
+                triadPtr += TRIAD_STRIDE;
                 remain -= 1;
             }
             
