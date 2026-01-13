@@ -93,5 +93,6 @@ if [ -z "${arch}" ]; then
     exit 1
 fi
 
+unset ASCEND_CUSTOM_OPP_PATH
 # 安装编译成功的算子包
 bash ./build_out/custom_opp_${os_id}_${arch}.run
