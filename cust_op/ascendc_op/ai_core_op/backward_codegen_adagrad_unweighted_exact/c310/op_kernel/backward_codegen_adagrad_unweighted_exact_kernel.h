@@ -68,6 +68,7 @@ public:
     {
         this->UniqIndices();
         SyncAll();
+        
         __gm__ int32_t* dOffsetsPtr = (__gm__ int32_t*)dOffsets;
         __gm__ int64_t* weightsOffsetsPtr = (__gm__ int64_t*)weightsOffsets;
         __gm__ int64_t* offsetsPtr = (__gm__ int64_t*)offsets;

@@ -145,6 +145,9 @@ public:
 
     __aicore__ inline void UpdateEmbedSgd(Args args)
     {
+        this->UniqIndices();
+        SyncAll();
+        
         InitSgd(args);
         Tilling();
 
