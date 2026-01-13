@@ -40,4 +40,4 @@ einsum_pass README
 参考https://www.hiascend.com/官网中 “使用自定义Pass修改Graph” 部分内容将编译后的so放到CANN目录下的opp/vendors/xxx/custom_fusion_passes/后在GE启动时就会自动load相关so并完成pass注册。
 
 3. 测试demo
-可以在是否开启pass场景，分别执行python3 ./demo.py, 回显输出其1000次迭代的端到端耗时及与cpu的精度对比，该Pass本身不提供性能优化，故不作性能对比。
+可以在是否开启pass场景，分别执行python3 ./demo.py, 回显输出其1及与cpu的精度对比，该Pass本身不提供性能优化，故不作性能对比。
