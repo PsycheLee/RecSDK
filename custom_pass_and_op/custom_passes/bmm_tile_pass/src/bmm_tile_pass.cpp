@@ -249,6 +249,7 @@ graphStatus UpdateReshapeAxis(std::shared_ptr<GNode> reshape_node)
     int32_t* int32_data;
 
     if (!GetInt32SizeAndData(reshape_node, 1, axis_size, int32_data, const_tensor)) {
+        std::cout << "GetReshape Axis failed" << std::endl;
         return GRAPH_FAILED;
     }
 
