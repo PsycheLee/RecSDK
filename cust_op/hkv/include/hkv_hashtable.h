@@ -2280,11 +2280,11 @@ class HashTable : public HashTableBase<K, V, S> {
       // Launch dump_kernel to export data to device memory
 #ifdef USE_DUMP_KERNEL_ASC
       uint32_t group_size = 16;
-      if (table_->dim_ < 8) {
+      if (table_->dim < 8) {
         group_size = 2;
-      } else if (table_->dim_ < 16) {
+      } else if (table_->dim < 16) {
         group_size = 4;
-      } else if (table_->dim_ < 32) {
+      } else if (table_->dim < 32) {
         group_size = 8;
       } else {
         group_size = 16;
