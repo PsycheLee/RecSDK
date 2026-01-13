@@ -17,7 +17,10 @@ See the License for the specific language governing permissions and
 #include <cstdint>
 #include "register/op_def_registry.h"
 #include "matmul_check.h"
+#include "../op_kernel/hstu_kernel_tiling_key.h"
 #include "tiling_policy.h"
+
+
 using namespace MatmulTilingCheck;
 
 namespace HstuDenseForward {
@@ -114,11 +117,12 @@ bool TilingPolicy::TilingShape(gert::TilingContext* context, optiling::HstuDense
     return false;
 }
 
-bool TilingPolicy::GeneralShapeCheck(int64_t batchSize, int64_t seqLen, int64_t headNum, int64_t dim)
+bool TilingPolicy::GeneralShapeCheck(int64_t batchSize, int64_t seqLen, int64_t headNum, int64_t dim, bool dimAlign)
 {
+    auto dimStep = dimAlign ? 16 : 1; // 16 means align to C0_size 1 means not align
     static const ShapeRange SEQ_RANGE(1, 20480, 1, "seq size");
     static const ShapeRange BATCH_RANGE(1, MAX_BATCH_SIZE, 1, "batch size");
-    static const ShapeRange DIM_RANGE(16, 512, 16, "dim size");
+    static const ShapeRange DIM_RANGE(16, 512, dimStep, "dim size");
     static const ShapeRange HEAD_RANGE(1, 16, 1, "head num");
 
     if (!SEQ_RANGE.Check(seqLen)) {
@@ -160,6 +164,9 @@ bool TilingPolicy::TilingAttribute(gert::TilingContext* context, optiling::HstuD
     const float *alpha = attrs->GetAttrPointer<float>(ATTR_INDEX_T::ALPHA_INDEX);
     OPS_CHECK_PTR_NULL(alpha, return false);
 
+    const bool *deterministic = attrs->GetAttrPointer<bool>(ATTR_INDEX_T::DETERMINISTIC_INDEX);
+    OPS_CHECK_PTR_NULL(deterministic, return false);
+
     const uint32_t *targetGroupSize = attrs->GetAttrPointer<uint32_t>(ATTR_INDEX_T::TARGET_GROUP_SIZE_INDEX);
     OPS_CHECK_PTR_NULL(targetGroupSize, return false);
 
@@ -177,6 +184,7 @@ bool TilingPolicy::TilingAttribute(gert::TilingContext* context, optiling::HstuD
     tiling.set_maxSeqLenq(*maxSeqLen);
     tiling.set_maxSeqLenk(*maxSeqLenk);
     tiling.set_targetGroupSize(*targetGroupSize);
+    tiling.set_deterministic(*deterministic);
     return true;
 }
 
@@ -196,6 +204,11 @@ bool TilingPolicy::TilingWorkSpace(gert::TilingContext* context, optiling::HstuD
     int64_t oneCoreTransMidElem = coreNum * VCORE_NUM_IN_ONE_AIC * oneBlockMidTransElem;
 
     int64_t workspaceSize = (oneCoreMidElem + oneCoreTransMidElem) * sizeof(float);
+    auto socVersion = ascendPlatform.GetSocVersion();
+    // A5平台需要额外的FP8 workspace
+    if (socVersion == platform_ascendc::SocVersion::ASCEND910_95) {
+        workspaceSize += oneCoreMidElem * 1;
+    }
     int64_t syncSize = coreNum * VCORE_NUM_IN_ONE_AIC * DATA_ALIGN_BYTES;
     currentWorkspace[0] = workspaceSize + systemWorkspacesSize + syncSize;
     return true;
@@ -239,11 +252,15 @@ bool TilingPolicy::TilingKeySetImpl(gert::TilingContext* context, optiling::Hstu
     // A2/A3默认为false，在A5上可以选择qk结果是否使用ub，通过(tiling.get_blockHeight() == BLOCK_HEIGHT)判断
     bool isQkUseUb = false;
     bool enableBias = tiling.get_enableBias();
+    bool enableDeteministic = tiling.get_deterministic();
     uint32_t maskType = tiling.get_maskType();
     uint32_t maskedType = maskType & 0x3;
     // 组合tiling key：
-    auto key = (maskedType << 4) | (enableBias << 3) | (isQkUseUb << 2) | typeTilingKey;
-    context->SetTilingKey(key);
+    
+    const uint64_t tilingKey = GET_TPL_TILING_KEY(maskedType, enableBias, isQkUseUb,
+                                                  typeTilingKey, enableDeteministic);
+    context->SetTilingKey(tilingKey);
+
     return true;
 }
 
@@ -259,6 +276,7 @@ void TilingPolicy::DumpTiling(optiling::HstuDenseForwardTilingData& tiling)
     OPS_LOG_D("maxSeqLen = %d\n", tiling.get_maxSeqLen());
     OPS_LOG_D("siluScale = %f\n", tiling.get_siluScale());
     OPS_LOG_D("alpha = %f\n", tiling.get_alpha());
+    OPS_LOG_D("deterministic = %f\n", tiling.get_deterministic());
 }
 
 }

@@ -16,12 +16,28 @@
 
 set -e
 
-# 查找msopgen的路径，加入到环境变量PATH中
-msopgen_path=$(find /usr/local/Ascend/ -name msopgen | grep bin)
-parent_dir=$(dirname "$msopgen_path")
-onnx_path=$(dirname "$(readlink -f "$0")")/../../../build/scripts/onnx_plugin
-json_file=$onnx_path/json.hpp
-export PATH=$parent_dir:$PATH
+if [[ "x${CATLASS_HOME}x" == "xx" ]]; then
+  if [[ -d ${CMAKE_SOURCE_DIR}/third_party/catlass ]]; then
+    CATLASS_HOME=${CMAKE_SOURCE_DIR}/third_party/catlass
+  else
+    if [[ -d ${CMAKE_SOURCE_DIR}/catlass ]]; then
+      CATLASS_HOME=${CMAKE_SOURCE_DIR}/catlass
+    fi
+  fi
+fi
+
+if [[ "x${CATLASS_HOME}x" == "xx" ]]; then
+  echo "[ERROR] CATLASS_HOME not specified" >&2
+  echo "Pls download CATLASS_HOME v1.3.0 from https://raw.gitcode.com/cann/catlass/archive/refs/heads/v1.3.0.zip"
+  exit 1
+fi
+
+if [[ ! -d ${CATLASS_HOME} ]]; then
+  echo "[ERROR] CATLASS_HOME directory does not exist: ${CATLASS_HOME}" >&2
+  exit 1
+fi
+
+catlass_include_dir=${CATLASS_HOME}/include
 
 VALID_AI_CORES=(
     "ai_core-Ascend910B1"
@@ -41,7 +57,6 @@ validate_ai_core() {
     done
     echo "ai core must in : [${VALID_AI_CORES[*]}]" >&2
     exit 1
-    return 1
 }
 
 ai_core="ai_core-Ascend910B1"
@@ -52,14 +67,13 @@ fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./in_linear_silu
-python3 /usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i in_linear_silu.json -f tf -c ${ai_core} -lan cpp -out ./in_linear_silu -m 0 -op InLinearSilu
+msopgen gen -i in_linear_silu.json -c ${ai_core} -lan cpp -out ./in_linear_silu -m 0 -op InLinearSilu
 rm -rf in_linear_silu/op_kernel/*.h
 rm -rf in_linear_silu/op_kernel/*.cpp
 rm -rf in_linear_silu/op_host/*.h
 rm -rf in_linear_silu/op_host/*.cpp
 cp -rf op_kernel in_linear_silu/
 cp -rf op_host in_linear_silu/
-
 cd in_linear_silu
 
 # 判断当前目录下是否存在CMakePresets.json文件
@@ -72,15 +86,15 @@ fi
 sed -i 's/--nomd5/--nomd5 --nocrc/g' ./cmake/makeself.cmake
 
 # 修改cann安装路径
-sed -i 's:"/usr/local/Ascend/latest":"/usr/local/Ascend/ascend-toolkit/latest":g' CMakePresets.json
+if [ -d /usr/local/Ascend/ascend-toolkit/latest ]; then
+    sed -i 's:"/usr/local/Ascend/latest":"/usr/local/Ascend/ascend-toolkit/latest":g' CMakePresets.json
+fi
 # 修改vendor_name 防止覆盖之前vendor_name为customize的算子;
 # vendor_name需要和aclnn中的CMakeLists.txt中的CUST_PKG_PATH值同步，不同步aclnn会调用失败;
 # vendor_name字段值不能包含customize；包含会导致多算子部署场景CANN的vendors路径下config.ini文件内容截取错误
 sed -i 's:"customize":"in_linear_silu":g' CMakePresets.json
 
-line=`awk '/ENABLE_SOURCE_PACKAGE/{print NR}' CMakePresets.json`
-line=`expr ${line} + 2`
-sed -i "${line}s/True/False/g" CMakePresets.json
+sed -i "1i\add_ops_compile_options(ALL OPTIONS -DCATLASS_BISHENG_ARCH=a2 -DIS_A5=0  -DENABLE_CV_COMM_VIA_SSBUF=true -DCATLASS_HOME=${CATLASS_HOME} -I${catlass_include_dir})" ./op_kernel/CMakeLists.txt
 
 # 增加LOG_CPP编译选项支持错误日志打印
 sed -i "1 i include(../../../../cmake/func.cmake)" ./op_host/CMakeLists.txt
@@ -90,6 +104,10 @@ sed -i "${line1}s/OP_TILING_LIB/OP_TILING_LIB LOG_CPP/g" ./op_host/CMakeLists.tx
 
 line2=`awk '/target_compile_definitions(cust_op_proto PRIVATE OP_PROTO_LIB)/{print NR}' ./op_host/CMakeLists.txt`
 sed -i "${line2}s/OP_PROTO_LIB/OP_PROTO_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
+
+sed -i '/\${ASCEND_CANN_PACKAGE_PATH}\/include/a\
+\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc
+' ./cmake/*.cmake
 
 bash build.sh
 

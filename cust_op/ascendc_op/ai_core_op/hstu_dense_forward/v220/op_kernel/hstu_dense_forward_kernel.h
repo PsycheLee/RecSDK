@@ -61,7 +61,7 @@ struct SVTransArgs {
 };
 
 template <typename qType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
-class HstuDenseForwardKernel : public HstuDenseForwardKernelPattenBsnd<qType, enableBias, isQkUseUb, maskType> {
+class HstuDenseForwardKernel : public HstuDenseForwardKernelPattenBsnd<qType, enableBias, false, isQkUseUb, maskType> {
 public:
     __aicore__ inline HstuDenseForwardKernel() {}
 
@@ -118,7 +118,7 @@ public:
         int64_t n = (qkPosArgs.kSeqId != (seqBlockNumQk - 1)) ? this->blockHeight :
                                                                 (this->xDim1 - qkPosArgs.kSeqId * this->blockHeight);
 
-        this->DoQkMatmulImpl(qOffset, kOffset, qkPosArgs.taskId, m, n, this->xDim3);
+        this->template DoQkMatmulImpl(qOffset, kOffset, qkPosArgs.taskId, m, n, this->xDim3);
     }
 
     __aicore__ inline void DoSvMatmul(SvMatmulArgs& svArgs)

@@ -303,8 +303,9 @@ def get_offsets_from_lengths(lengths):
 def generate_kvdata_testcase(
     max_seq_len: int, batch_size: int, num_heads_q: int, num_heads_k: int, head_dim: int, is_prev_hist: bool = False
 ):
+    min_seq_len = min(1, max_seq_len // 2)
     new_hist_lens = torch.randint(
-        max_seq_len // 2, max_seq_len + 1, (batch_size,), dtype=torch.int32
+        min_seq_len, max_seq_len + 1, (batch_size,), dtype=torch.int32
     )
     prev_lengths = torch.randint(
         1, max_seq_len + 1, (batch_size,), dtype=torch.int32
@@ -399,7 +400,8 @@ def paged_hstu_attn_kernel(
         head_dim,
         page_size,
         is_prev_hist,
-        mask_type
+        mask_type,
+        deterministic=False
 ):
     device = torch.npu.current_device()
 
@@ -490,13 +492,14 @@ def paged_hstu_attn_kernel(
                                                  silu_scale=1.0 / max_seq_len_q,
                                                  alpha=1.0 / (head_dim ** 0.5),
                                                  target_group_size=1,
-                                                 seq_offset=seqlen_offsets.npu().to(torch.int64),
-                                                 seq_offset_k=seqlen_offsets_k.npu().to(torch.int64),
-                                                 seq_offset_t=num_candidates_offsets.npu().to(torch.int64),
-                                                 page_offsets=torch.tensor(kv_raw_metadata[1]).npu().to(torch.int64),
-                                                 page_ids=torch.tensor(kv_raw_metadata[0]).npu().to(torch.int64),
-                                                 last_page_len=torch.tensor(kv_raw_metadata[2]).npu().to(torch.int64),
-                                                 num_target=num_candidates.npu().to(torch.int64))
+                                                 seq_offset=seqlen_offsets.npu().to(torch.int32),
+                                                 seq_offset_k=seqlen_offsets_k.npu().to(torch.int32),
+                                                 seq_offset_t=num_candidates_offsets.npu().to(torch.int32),
+                                                 page_offsets=torch.tensor(kv_raw_metadata[1]).npu().to(torch.int32),
+                                                 page_ids=torch.tensor(kv_raw_metadata[0]).npu().to(torch.int32),
+                                                 last_page_len=torch.tensor(kv_raw_metadata[2]).npu().to(torch.int32),
+                                                 num_target=num_candidates.npu().to(torch.int32),
+                                                 deterministic=deterministic)
     torch.npu.synchronize()
     output = attn_out_custom.cpu()
     golden = attn_out_golden.cpu()
@@ -524,6 +527,7 @@ def paged_hstu_attn_kernel(
 @pytest.mark.parametrize("head_dim", [32, 128])
 @pytest.mark.parametrize("page_size", [32, 128, 256])
 @pytest.mark.parametrize("is_prev_hist", [True, False])
+@pytest.mark.parametrize("deterministic", [True, False])
 def test_paged_hstu(
         batch_size,
         dtype,
@@ -532,7 +536,8 @@ def test_paged_hstu(
         num_heads,
         head_dim,
         page_size,
-        is_prev_hist
+        is_prev_hist,
+        deterministic
 ):
     paged_hstu_attn_kernel(
         batch_size,
@@ -544,7 +549,8 @@ def test_paged_hstu(
         head_dim,
         page_size,
         is_prev_hist,
-        MaskType.CUSTOM
+        MaskType.CUSTOM,
+        deterministic
     )
 
 
@@ -565,6 +571,7 @@ def test_paged_hstu(
 @pytest.mark.parametrize("page_size", [32])
 @pytest.mark.parametrize("is_prev_hist", [True, False])   # qk不等长
 @pytest.mark.parametrize("mask_type", [MaskType.TRIL, MaskType.NONE, MaskType.CUSTOM])
+@pytest.mark.parametrize("deterministic", [True, False])
 def test_paged_hstu_gqa(
         batch_size,
         dtype,
@@ -575,7 +582,8 @@ def test_paged_hstu_gqa(
         head_dim,
         page_size,
         is_prev_hist,
-        mask_type
+        mask_type,
+        deterministic
 ):
     paged_hstu_attn_kernel(
         batch_size,
@@ -587,7 +595,8 @@ def test_paged_hstu_gqa(
         head_dim,
         page_size,
         is_prev_hist,
-        mask_type
+        mask_type,
+        deterministic
     )
 
 

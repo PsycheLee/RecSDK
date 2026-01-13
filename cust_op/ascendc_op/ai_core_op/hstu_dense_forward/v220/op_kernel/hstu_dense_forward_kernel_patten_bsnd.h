@@ -141,7 +141,7 @@ __aicore__ inline void CopySVB1(const LocalTensor<int8_t>& bMatrix, const __gm__
     DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[offsetOfGt], param);
 };
 
-template <typename qType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
+template <typename qType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
 class HstuDenseForwardKernelPattenBsnd {
 public:
     static constexpr int ElementOfBlock = DATA_ALIGN_BYTES / sizeof(qType);
@@ -241,6 +241,8 @@ public:
 
         pipe->InitBuffer(vecIn, 1, 8 * sizeof(int32_t));
 
+        pipe->InitBuffer(scm, 1, BLOCK_N * BLOCK_M * sizeof(qType));
+
         if constexpr (!isQkUseUb) {
             // Init pipe total 32K * 5 = 160K
             transUbBlockElem = vectorScoreUbBlockElem;
@@ -260,18 +262,20 @@ public:
             pipe->InitBuffer(qkQueInB, USE_QUEUE_NUM, vectorScoreUbBlockElem * sizeof(float));
         }
         
-        AscendC::SyncAll<true>();
-        if (GetBlockIdx() == 0) {
-            uint32_t zeroNumber = coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
-            auto zeroBuff = queOut.template AllocTensor<int32_t>();
-            Duplicate<int32_t>(zeroBuff, 0, zeroNumber);
-            queOut.EnQue(zeroBuff);
-            auto overBuff = queOut.DeQue<int32_t>();
-            pipe_barrier(PIPE_ALL);
-            DataCopy(syncGm, overBuff, zeroNumber);
-            queOut.template FreeTensor<int32_t>(overBuff);
+        if constexpr (deterministic) {
+            SyncAll<true>();
+            if (GetBlockIdx() == 0) {
+                uint32_t zeroNumber = coreNum * DATA_ALIGN_BYTES / sizeof(int32_t);
+                auto zeroBuff = queOut.template AllocTensor<int32_t>();
+                Duplicate<int32_t>(zeroBuff, 0, zeroNumber);
+                queOut.EnQue(zeroBuff);
+                auto overBuff = queOut.DeQue<int32_t>();
+                pipe_barrier(PIPE_ALL);
+                DataCopy(syncGm, overBuff, zeroNumber);
+                queOut.template FreeTensor<int32_t>(overBuff);
+            }
+            SyncAll<true>();
         }
-        AscendC::SyncAll<true>();
     }
 
     __aicore__ inline void CastQtype2Float(LocalTensor<float> distTensor, LocalTensor<qType> srcTensor,
@@ -457,12 +461,13 @@ public:
     }
 
     __aicore__ inline bool GenMask(
-        LocalTensor<float>& inMaskLt, int causalMask, int64_t maskLen, int64_t maskOffset, float sclae)
+        LocalTensor<float>& inMaskLt, int causalMask, int64_t maskLen, int64_t maskOffset, float scale)
     {
         bool needMask = false;
         if (causalMask == 1) {
             DoCausalMask<float, CausalMaskT::MASK_TRIL>(inMaskLt, maskOffset, maskLen, this->blockHeight,
-                                                        maskLen / this->blockHeight, sclae);
+                                                
+                maskLen / this->blockHeight, scale);
             needMask = true;
         }
 
@@ -594,6 +599,7 @@ public:
         tmpBuff.FreeTensor(tmpLt);
     }
 
+    template<bool isFirst = true>
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k)
     {
@@ -608,6 +614,7 @@ public:
         qkMatmul.template IterateAll<false>(attnScoreGt[outOffset], 0, false, true);
     }
 
+    template<bool isFirst = true>
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k, const GlobalTensor<qType>& midkGt)
     {
@@ -720,7 +727,7 @@ public:
             dstCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
             int64_t thisLineOffset = (total - remain) / vDim;
             int64_t outOffset = outStartOffset + thisLineOffset * xDim2 * vDim;
-            if constexpr (needAtomic ==true) {
+            if constexpr (needAtomic) {
                 AscendC::SetAtomicAdd<qType>();
                 AscendC::SetAtomicType<qType>();
                 DataCopy(attnOutputGt[outOffset], newOutLt, dstCopyParams);
@@ -796,6 +803,7 @@ public:
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInA;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInB;
     TQue<TPosition::VECIN, 1> vecIn;
+    TSCM<TPosition::GM, 1> scm;
 
     // Gt
     GlobalTensor<qType> qGt;
@@ -810,25 +818,23 @@ public:
 
     LocalTensor<qType> qkUbA;
     LocalTensor<qType> qkUbB;
+    LocalTensor<qType> scmQKTensor;
 
-    // Matmul
     using QK_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
+    using QK_MM_CB_T = matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType>, CopyQKB1<qType>>;
     using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
     using QK_MM_C_T = matmul::MatmulType<qkMMCPos, CubeFormat::ND, qType, false>;
     using QK_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
-    using QK_MM_CB_T = matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType>, CopyQKB1<qType>>;
-
     static constexpr auto staticQkTilingCfg = GetMatmulApiTiling<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T>(
         qkMMConfig, MATMUL_L1_SIZE);
     matmul::Matmul<QK_MM_A_T, QK_MM_B_T, QK_MM_C_T, QK_MM_BIAS_T, staticQkTilingCfg, QK_MM_CB_T> qkMatmul;
-
+    
     using SV_MM_A_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false, LayoutMode::NONE, false,
-                                         TPosition::VECOUT>;
+                                        TPosition::VECOUT>;
     using SV_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
     using SV_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
     using SV_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
     using SV_MM_CB_T = matmul::MatmulCallBackFunc<nullptr, nullptr, CopySVB1<qType>>;
-
     static constexpr auto staticSvTilingCfg = GetMatmulApiTiling<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T>(
         svMMConfig, MATMUL_L1_SIZE);
     matmul::Matmul<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T, staticSvTilingCfg, SV_MM_CB_T> svMatmul;

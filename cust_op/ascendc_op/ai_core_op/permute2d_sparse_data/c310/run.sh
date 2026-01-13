@@ -16,19 +16,31 @@
 
 set -e
 
-# 查找msopgen的路径，加入到环境变量PATH中
-msopgen_path=$(find /usr/local/ -name msopgen | grep bin)
-parent_dir=$(dirname "$msopgen_path")
-export PATH=$parent_dir:$PATH
+VALID_AI_CORES=(
+    "ai_core-Ascend910_95"
+)
+
+validate_ai_core() {
+    local input_core="$1"
+    for valid_core in "${VALID_AI_CORES[@]}"; do
+        if [ "$input_core" = "$valid_core" ]; then
+            echo "ai_core $input_core"
+            return 0
+        fi
+    done
+    echo "ai core must in : [${VALID_AI_CORES[*]}]" >&2
+    exit 1
+}
 
 ai_core="ai_core-Ascend910_95"
 if [ "$#" -eq 1 ]; then
     ai_core="$1"
+    validate_ai_core $ai_core
 fi
 
 # 利用msopgen生成可编译文件
 rm -rf ./permute2d_sparse_data
-python3 $msopgen_path gen -i ../v220/permute2d_sparse_data.json -f tf -c ${ai_core} -lan cpp -out ./permute2d_sparse_data -m 0 -op Permute2dSparseData
+msopgen gen -i ../v220/permute2d_sparse_data.json -f tf -c ${ai_core} -lan cpp -out ./permute2d_sparse_data -m 0 -op Permute2dSparseData
 rm -rf permute2d_sparse_data/op_kernel/*.h
 rm -rf permute2d_sparse_data/op_kernel/*.cpp
 rm -rf permute2d_sparse_data/host/*.h
@@ -48,7 +60,9 @@ fi
 sed -i 's/--nomd5/--nomd5 --nocrc/g' ./cmake/makeself.cmake
 
 # 修改cann安装路径
-sed -i 's:"/usr/local/Ascend/latest":"/usr/local/Ascend/ascend-toolkit/latest":g' CMakePresets.json
+if [ -d /usr/local/Ascend/ascend-toolkit/latest ]; then
+    sed -i 's:"/usr/local/Ascend/latest":"/usr/local/Ascend/ascend-toolkit/latest":g' CMakePresets.json
+fi
 # 修改vendor_name 防止覆盖之前vendor_name为customize的算子;
 # vendor_name需要和aclnn中的CMakeLists.txt中的CUST_PKG_PATH值同步，不同步aclnn会调用失败;
 # vendor_name字段值不能包含customize；包含会导致多算子部署场景CANN的vendors路径下config.ini文件内容截取错误
@@ -66,6 +80,10 @@ sed -i "${line1}s/OP_TILING_LIB/OP_TILING_LIB LOG_CPP/g" ./op_host/CMakeLists.tx
 
 line2=`awk '/target_compile_definitions(cust_op_proto PRIVATE OP_PROTO_LIB)/{print NR}' ./op_host/CMakeLists.txt`
 sed -i "${line2}s/OP_PROTO_LIB/OP_PROTO_LIB LOG_CPP/g" ./op_host/CMakeLists.txt
+
+sed -i '/\${ASCEND_CANN_PACKAGE_PATH}\/include/a\
+\${ASCEND_CANN_PACKAGE_PATH}\/pkg_inc
+' ./cmake/*.cmake
 
 bash build.sh
 
