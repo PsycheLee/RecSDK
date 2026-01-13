@@ -39,7 +39,7 @@ fi
 
 # g++ 编译命令
 g++ -std=c++11 -g -Wall -fPIC -shared \
-UserItemFlashAttention.cc \
+UserItemFlashAttention.cpp \
 -o user_item_flash_attention_op.so \
 -D_GLIBCXX_USE_CXX11_ABI=0 \
 -I${TF_INCLUDE} \
