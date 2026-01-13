@@ -26,7 +26,7 @@ constexpr int KVUBSIZE = 16384; // 176KB-160KB
 constexpr int64_t CONST_2 = 2;
 template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 class HstuDenseForwardPagedKernel : public HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                                        deterministic, maskType, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, MAX_BLOCK_DIM> {
+                                                                        deterministic, maskType, blockM, blockN, blockK> {
 public:
     __aicore__ inline HstuDenseForwardPagedKernel() {}
     __aicore__ inline void Compute(const HstuDenseForwardTilingData* __restrict tilingDataPtr);

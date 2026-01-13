@@ -162,26 +162,25 @@ using CfgList = std::tuple<
     TileCfgT<4,128,256,512,128,256,32,128,256,32>
 >;
 
-#define DEBUG_LOOKUP_IMPL(I, aa, bb, cc) \
-    static_assert([]{ return true; }(), \
-                    "lookup_impl: checking index " #I \
-                    " with tileM=" #aa ", tileN=" #bb ", tileK=" #cc)
-
 template <std::size_t I, uint32_t wid, uint32_t aa, uint32_t bb, uint32_t cc>
 __aicore__ constexpr auto lookup_impl() noexcept {
     using T = std::tuple_element_t<I, CfgList>;
-    // DEBUG_LOOKUP_IMPL(I, aa, bb, cc);
-    if constexpr (T::size == wid && T::tileM == aa && T::tileN == bb && T::tileK == cc)
+
+    if constexpr (I >= std::tuple_size_v<CfgList>) {
+        return T{}; 
+    }
+    else if constexpr (T::size == wid && T::tileM == aa && T::tileN == bb && T::tileK == cc) {
         return T{};
-    else if constexpr (I + 1 < std::tuple_size_v<CfgList>)
+    }
+    else if constexpr (I + 1 < std::tuple_size_v<CfgList>) {
         return lookup_impl<I + 1, wid, aa, bb, cc>();
-    else
-        static_assert([]{ return false; }(), "lookup: config not found");
+    }
+    else {
+        return T{}; 
+    }
 }
 
 template <uint32_t wid,uint32_t aa, uint32_t bb, uint32_t cc>
 __aicore__ constexpr auto lookup() noexcept {
     return lookup_impl<0, wid, aa, bb, cc>();
 }
-
-#endif
