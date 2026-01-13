@@ -1,6 +1,10 @@
 # 论文
 https://www.arxiv.org/pdf/2507.15551
 
+# 输入处理
+1. 参考[Meta GR](https://github.com/meta-recsys/generative-recommenders)的序列数据处理方法,生成sasrec格式的输入数据`sasrec_format.csv`
+2. 修改`run.sh`的`data_dir`路径为第1步生成`sasrec_format.csv`的父目录
+
 # 运行实例
 跑NPU：
 ```shell
