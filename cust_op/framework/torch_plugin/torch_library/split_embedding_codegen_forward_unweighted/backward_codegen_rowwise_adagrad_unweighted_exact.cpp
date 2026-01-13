@@ -192,20 +192,15 @@ public:
                 .findSchemaOrThrow("fbgemm::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda", "")
                 .typed<decltype(split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda)>();
 
-        constexpr int64_t PAD_SIZE = 16;
-        auto padded_momentum = at::empty({momentum1_dev.numel(), PAD_SIZE}, momentum1_dev.options());
-        padded_momentum.slice(1, 0, 1).squeeze(1).copy_(momentum1_dev);
-
         const auto grad_dev_weights = embedding_codegen_unweighted_backward_op.call(
             grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
             max_D, hash_size_cumsum, total_hash_size_bits, indices, offsets, pooling_mode, lxu_cache_locations,
             BT_block_size, max_segment_length_per_warp, stochastic_rounding, info_B_num_bits, info_B_mask_int64,
-            use_uniq_cache_locations_bwd, use_homogeneous_placements, padded_momentum, momentum1_uvm,
+            use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev, momentum1_uvm,
             momentum1_placements, momentum1_offsets, grad_accumulate, grad_accumulate_offsets, hash_indices, unique_ids,
             unique_offsets, unique_inverse, offset_per_key, table_grad_accumulate_offsets, eps, learning_rate,
             use_optimize);
-        momentum1_dev.copy_(padded_momentum.slice(1, 0, 1).squeeze(1));
-
+    
         // Create a variable_list with correct size (42 elements)
         variable_list result(42);
         result[0] = Tensor();           // placeholder autograd tensor
@@ -415,15 +410,67 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
     int64_t iter = 0;
 
     const auto grad_output_conti = grad_output.contiguous();
+    std::cout << __LINE__ <<  " EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact start learning_rate " << learning_rate << std::endl;
+    constexpr int64_t PAD_SIZE = 16;
+    std::cout << __LINE__ <<  " EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact start learning_rate " << learning_rate << std::endl;
+    auto padded_momentum = at::empty({momentum1_dev.numel(), PAD_SIZE}, momentum1_dev.options());
+    std::cout << __LINE__ <<  " EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact start learning_rate " << learning_rate << std::endl;
+    padded_momentum.slice(1, 0, 1).squeeze(1).copy_(momentum1_dev);
+    std::cout << __LINE__ <<  " EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact start learning_rate " << learning_rate << std::endl;
+
+    print_tensor_summary(grad_output_conti, "grad_output_conti");
+    print_tensor_summary(padded_momentum, "padded_momentum");
+    print_tensor_summary(dev_weights, "dev_weights");
+    print_tensor_summary(uvm_weights, "uvm_weights");
+    print_tensor_summary(lxu_cache_weights, "lxu_cache_weights");
+    print_tensor_summary(weights_placements, "weights_placements");
+    print_tensor_summary(weights_offsets, "weights_offsets");
+    print_tensor_summary(D_offsets, "D_offsets");
+    print_tensor_summary(hash_size_cumsum, "hash_size_cumsum");
+    print_tensor_summary(indices, "indices");
+    print_tensor_summary(offsets, "offsets");
+    print_tensor_summary(lxu_cache_locations, "lxu_cache_locations");
+    print_tensor_summary(momentum1_uvm, "momentum1_uvm");
+    print_tensor_summary(momentum1_placements, "momentum1_placements");
+    print_tensor_summary(momentum1_offsets, "momentum1_offsets");
+    print_tensor_summary(_unused, "_unused (placeholder)");
+    print_tensor_summary(hash_indices, "hash_indices");
+    print_tensor_summary(unique_ids, "unique_ids");
+    print_tensor_summary(unique_offsets, "unique_offsets");
+    print_tensor_summary(unique_inverse, "unique_inverse");
+    print_tensor_summary(offset_per_key, "offset_per_key");
+    print_tensor_summary(grad_accumulate_offsets, "grad_accumulate_offsets");
+    print_tensor_summary(table_grad_accumulate_offsets, "table_grad_accumulate_offsets");
+
+    // 打印标量参数
+    std::cout << "SCALAR PARAMS:" << std::endl;
+    std::cout << "  t_max_D = " << t_max_D << std::endl;
+    std::cout << "  total_hash_size_bits = " << total_hash_size_bits << std::endl;
+    std::cout << "  pooling_mode = " << pooling_mode << std::endl;
+    std::cout << "  BT_block_size = " << BT_block_size << std::endl;
+    std::cout << "  max_segment_length_per_warp = " << max_segment_length_per_warp << std::endl;
+    std::cout << "  stochastic_rounding = " << stochastic_rounding << std::endl;
+    std::cout << "  info_B_num_bits = " << info_B_num_bits << std::endl;
+    std::cout << "  info_B_mask_int64 = " << info_B_mask_int64 << std::endl;
+    std::cout << "  use_uniq_cache_locations = " << use_uniq_cache_locations << std::endl;
+    std::cout << "  use_homogeneous_placements = " << use_homogeneous_placements << std::endl;
+    std::cout << "  optim_type = " << optim_type << std::endl;
+    std::cout << "  eps = " << eps << std::endl;
+    std::cout << "  learning_rate = " << learning_rate << std::endl;
+    std::cout << "  beta = " << beta << std::endl;
+    std::cout << "  iter = " << iter << std::endl;
+    std::cout << "  use_optimize = " << use_optimize << std::endl;
+
+    std::cout << ">>> About to call EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact) <<<" << std::endl;
 
     EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact, grad_output_conti, dev_weights, uvm_weights,
                  lxu_cache_weights, weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
-                 lxu_cache_locations, momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
+                 lxu_cache_locations, padded_momentum, momentum1_uvm, momentum1_placements, momentum1_offsets,
                  _unused, _unused, _unused, _unused,
                  hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key, t_max_D,
                  total_hash_size_bits, pooling_mode, BT_block_size, max_segment_length_per_warp, stochastic_rounding,
                  info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements, optim_type,
-                 eps, learning_rate, beta, beta, iter, use_optimize, output, momentum1_dev, _unused, dev_weights);
+                 eps, learning_rate, beta, beta, iter, use_optimize, output, padded_momentum, _unused, dev_weights);
 
     if (!use_optimize) {
         Tensor unique_offsets_size = unique_offsets * t_max_D * output.element_size();
@@ -431,6 +478,11 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
         void* new_tensor_device_ptr = output.data_ptr();
         copy_gm_to_gm(new_tensor_device_ptr, grad_accumulate, unique_offsets_size, grad_accumulate_offsets_size);
     }
+    std::cout << __LINE__ <<  " EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact start learning_rate " << learning_rate << std::endl;
+    momentum1_dev.copy_(padded_momentum.slice(1, 0, 1).squeeze(1));
+    std::cout << __LINE__ <<  " EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact start learning_rate " << learning_rate << std::endl;
+    print_tensor_summary(momentum1_dev.reshape({-1, 1}), "momentum1_dev");
+    std::cout << "EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact end" << std::endl;
     return at::Tensor();
 }
 
