@@ -96,11 +96,7 @@ __aicore__ __simd_vf__ inline void AdagradCompute(
     }
 
     // --- Step 4: Store momentum ---
-#if USE_SIMT_GATHER
     AscendC::MicroAPI::DataCopy(dstMoment, vNewMoment, maskScalar);
-#else
-    AscendC::MicroAPI::DataCopy(dstMoment, vSumTotal, maskScalar);
-#endif
 }
 
 
@@ -212,7 +208,6 @@ public:
             
             LocalTensor<float> inputLt = queIn.AllocTensor<float>();
             
-            #if USE_SIMT_GATHER
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];       
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
@@ -225,14 +220,6 @@ public:
                              maxD,
                              realTotalHashSize);
             pipe_barrier(PIPE_ALL);
-
-#else
-            for (int64_t i = 0; i < thisLen; i++) {
-                UpdateArgs theArgs = updateArgs[i];
-                DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
-                DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
-            }
-#endif
             queIn.EnQue(inputLt);
             
 
@@ -308,7 +295,6 @@ public:
             queIn.FreeTensor(newInputLt); 
             LocalTensor<float> newOutLt = queOut.DeQue<float>();    
 
-    #if USE_SIMT_GATHER
             AscendC::Simt::VF_CALL<simt_scather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
                              (__gm__ float *)weightsDevOutGT.GetPhyAddr(),
                              (__gm__ float *)momentum1DevOutGT.GetPhyAddr(),
@@ -325,18 +311,6 @@ public:
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
             }
             SetAtomicNone();
-    #else 
-            SetAtomicAdd<float>();
-            for (int64_t i = 0; i < thisLen; i++) {
-                UpdateArgs theArgs = updateArgs[i];
-                int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
-                int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;    
-                DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
-                DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
-            }
-            SetAtomicNone();
-
-    #endif
 
 
             queOut.FreeTensor(newOutLt);
