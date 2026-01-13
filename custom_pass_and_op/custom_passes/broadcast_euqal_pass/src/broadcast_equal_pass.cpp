@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -363,7 +363,7 @@ graphStatus BroadcastEqualPass(GraphPtr& graph, CustomPassContext& custom_contex
             return GRAPH_FAILED;
         }
         if (equal_output_reshape_gnode.UpdateOutputDesc(0, equal_output_reshape_output_desc) != GRAPH_SUCCESS) {
-            std::cout << "update equal output reshape output output desc failed" << std::endl;
+            std::cout << "update equal output reshape output desc failed" << std::endl;
             return GRAPH_FAILED;
         }
 
