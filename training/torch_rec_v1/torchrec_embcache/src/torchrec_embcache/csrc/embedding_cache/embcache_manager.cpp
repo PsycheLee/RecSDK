@@ -418,6 +418,28 @@ void EmbcacheManager::Save(const std::string& path, int rank, bool incremental)
         fileSystemPtr->CreateFileDir(keyDataFile);
         CreateMomentumDir(pathPrefix, fileSystemPtr);
 
+        auto keyFd = open(keyDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+        auto embFd = open(embDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+        if (embFd == -1) {
+            throw std::runtime_error("Failed to open embedding file.");
+        }
+        std::string momentum1DataFile = pathPrefix + MOMENTUM1_STR_PATH + SLICE_DATA_PATH;
+        int m1Fd = 0;
+        if (optimNum_ > 0) {
+            m1Fd = open(momentum1DataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+            if (m1Fd == -1) {
+                throw std::runtime_error("Failed to open momentum1 file.");
+            }
+        }
+        std::string momentum2DataFile = pathPrefix + MOMENTUM2_STR_PATH + SLICE_DATA_PATH;
+        int m2Fd = 0;
+        if (optimNum_ > 1) {
+            m2Fd = open(momentum2DataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
+            if (m2Fd == -1) {
+                throw std::runtime_error("Failed to open momentum2 file.");
+            }
+        }
+
         size_t count = 0;
         std::vector<int64_t> saveKeys;
         LOG_INFO("Start save table:{}.", tableName);
@@ -528,6 +550,20 @@ void EmbcacheManager::WriteData(const std::shared_ptr<FileSystem>& fileSystemPtr
         LOG_ERROR(errMsg);
         throw std::runtime_error(errMsg);
     }
+}
+
+void EmbcacheManager::WriteData(const std::shared_ptr<FileSystem>& fileSystemPtr, const std::string& filePath,	 
+                                const char* dataAddr, size_t dataSize, int fd)	 
+{	 
+    auto writeBytes = fileSystemPtr->Write(filePath, dataAddr, dataSize, fd);	 
+    if (writeBytes != static_cast<ssize_t>(dataSize)) {	 
+        auto errMsg = Logger::Format(	 
+            "Write data to file error, expect write bytes:{}, actual write bytes:{}, file:{}."	 
+            " Please check whether the available disk space is sufficient.",	 
+            dataSize, writeBytes, filePath);	 
+        LOG_ERROR(errMsg);	 
+        throw std::runtime_error(errMsg);	 
+    }	 
 }
 
 void EmbcacheManager::WriteAttributeFile(int32_t tableIndex, const std::string& pathPrefix, size_t count,
