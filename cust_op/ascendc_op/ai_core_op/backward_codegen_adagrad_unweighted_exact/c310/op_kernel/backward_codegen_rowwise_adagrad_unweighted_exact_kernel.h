@@ -197,20 +197,23 @@ public:
     __aicore__ inline void InitPipe()
     {
         BackwardCodegenUnweightedExactKernel::InitPipe();
+    }
+
+    __aicore__ inline void InitRowwiseAdagrad()
+    {
         momentum1DevOutGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
         momentum1DevGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
         indicesUniqGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
         indicesNumOneBlock = blockLen / OUTPUT_TENSOR_COUNT / maxD;
-        this->outIndex = OUTPUT_TENSOR_INDEX_0 * maxD;
+        outIndex = OUTPUT_TENSOR_INDEX_0 * maxD;
     }
-
     /**
      * Updates embedding using rowwise AdaGrad algorithm
      */
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
         this->UniqIndices();
-
+        this->InitRowwiseAdagrad();
         
 
 
