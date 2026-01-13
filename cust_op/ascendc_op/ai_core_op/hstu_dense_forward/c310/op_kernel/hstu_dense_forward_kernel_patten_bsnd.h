@@ -69,7 +69,7 @@ struct Args {
     GM_ADDR tiling;
 };
 
-template <typename qType>
+template <typename qType, int blockM, int blockN, int blockK>
 __aicore__ inline void CopyQKA1(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col, int useM,
                                 int useK, const uint64_t tilingPtr, const uint64_t dataPtr)
 {
@@ -80,10 +80,8 @@ __aicore__ inline void CopyQKA1(const LocalTensor<int8_t>& aMatrix, const __gm__
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
     int64_t dim = tilingP->dim;
     int64_t headNum = tilingP->headNum;
-    int32_t baseM = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicM :
-                    std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigQKFp8.basicM : mmStaticConfigQKFp16.basicM;
-    int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK :
-                    std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigQKFp8.basicK : mmStaticConfigQKFp16.basicK;
+    int32_t baseM = lookup<sizeof(qType), blockM, blockN, blockK>().get_qk().basicM;
+    int32_t baseK = lookup<sizeof(qType), blockM, blockN, blockK>().get_qk().basicK;
 
     auto alignOfM = AlignUp(useM, ALIGN_16);
     Nd2NzParams param = {
@@ -96,7 +94,7 @@ __aicore__ inline void CopyQKA1(const LocalTensor<int8_t>& aMatrix, const __gm__
     DataCopy(aMatrix.ReinterpretCast<qType>(), globalGt[offsetOfGt], param);
 };
 
-template <typename qType>
+template <typename qType, int blockM, int blockN, int blockK>
 __aicore__ inline void CopyQKB1(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row, int col, int useK,
                                 int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
 {
@@ -106,10 +104,8 @@ __aicore__ inline void CopyQKB1(const LocalTensor<int8_t>& bMatrix, const __gm__
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
     int64_t dim = tilingP->dim;
     int32_t headNumK = static_cast<int32_t>(dataPtr);
-    int32_t baseN = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicN :
-                    std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigQKFp8.basicN : mmStaticConfigQKFp16.basicN;
-    int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigQKFp32.basicK :
-                    std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigQKFp8.basicK : mmStaticConfigQKFp16.basicK;
+    int32_t baseN = lookup<sizeof(qType), blockM, blockN, blockK>().get_qk().basicN;
+    int32_t baseK = lookup<sizeof(qType), blockM, blockN, blockK>().get_qk().basicK;
 
     auto alignOfN = AlignUp(useN, ALIGN_16);
     Nd2NzParams param = {
@@ -122,7 +118,7 @@ __aicore__ inline void CopyQKB1(const LocalTensor<int8_t>& bMatrix, const __gm__
     DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[offsetOfGt], param);
 };
 
-template <typename qType>
+template <typename qType, int blockM, int blockN, int blockK>
 __aicore__ inline void CopySVB1(const LocalTensor<int8_t>& bMatrix, const __gm__ void* gm, int row, int col, int useK,
                                 int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
 {
@@ -132,10 +128,8 @@ __aicore__ inline void CopySVB1(const LocalTensor<int8_t>& bMatrix, const __gm__
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
     int64_t dim = tilingP->vDim;
     int32_t headNumK = static_cast<int32_t>(dataPtr);
-    int32_t baseN = std::is_same<qType, float>::value ? mmStaticConfigSVFp32.basicN :
-                    std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigSVFp8.basicN : mmStaticConfigSVFp16.basicN;
-    int32_t baseK = std::is_same<qType, float>::value ? mmStaticConfigSVFp32.basicK :
-                    std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigSVFp8.basicK : mmStaticConfigSVFp16.basicK;
+    int32_t baseN = lookup<sizeof(qType), blockM, blockN, blockK>().get_sv().basicM;
+    int32_t baseK = lookup<sizeof(qType), blockM, blockN, blockK>().get_sv().basicK;
 
     uint16_t alignOfK = 0;
     if constexpr (std::is_same<qType, fp8_e4m3fn_t>::value) {
@@ -154,20 +148,17 @@ __aicore__ inline void CopySVB1(const LocalTensor<int8_t>& bMatrix, const __gm__
     DataCopy(bMatrix.ReinterpretCast<qType>(), globalGt[offsetOfGt], param);
 };
 
-template <typename qType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType,
+        int blockM, int blockN, int blockK>
 class HstuDenseForwardKernelPattenBsnd {
 public:
     static constexpr int ElementOfBlock = DATA_ALIGN_BYTES / sizeof(qType);
-    static constexpr int blockHeight = isQkUseUb ? BLOCK_HEIGHT_128 : BLOCK_HEIGHT_256;
+    static constexpr int blockHeight = isQkUseUb ? BLOCK_HEIGHT_128 : BLOCK_HEIGHT_256; //only used in dense_hstu_forward
     static constexpr int vectorScoreUbBlockElem =
         (isQkUseUb ? (blockHeight * blockHeight) : (VEC_PER_PROCESS * blockHeight)) / USE_QUEUE_NUM;
     static constexpr auto qkMMCPos = isQkUseUb ? TPosition::VECIN : TPosition::GM;
-    static constexpr MatmulConfig qkMMConfig = std::is_same<qType, float>::value ? mmStaticConfigQKFp32 :
-                                               std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigQKFp8 :
-                                                                                        mmStaticConfigQKFp16;
-    static constexpr MatmulConfig svMMConfig = std::is_same<qType, float>::value ? mmStaticConfigSVFp32 :
-                                               std::is_same<qType, fp8_e4m3fn_t>::value ? mmStaticConfigSVFp8 :
-                                                                                        mmStaticConfigSVFp16;
+    static constexpr MatmulConfig qkMMConfig = lookup<sizeof(qType), blockM, blockN, blockK>().get_qk();
+    static constexpr MatmulConfig svMMConfig = lookup<sizeof(qType), blockM, blockN, blockK>().get_sv();
     using scoreType = std::conditional_t<std::is_same<qType, fp8_e4m3fn_t>::value, float, qType>;
 
     __aicore__ inline HstuDenseForwardKernelPattenBsnd() {}
@@ -483,9 +474,9 @@ public:
     {
         bool needMask = false;
         if (causalMask == 1) {
-            DoCausalMask<float, CausalMaskT::MASK_TRIL>(inMaskLt, maskOffset, maskLen, this->blockHeight,
-
-                                                        maskLen / this->blockHeight, scale);
+            DoCausalMask<float, CausalMaskT::MASK_TRIL>(inMaskLt, maskOffset, maskLen, blockN,
+                                                
+                maskLen / blockN, sclae);
             needMask = true;
         }
 
@@ -507,7 +498,7 @@ public:
         if constexpr (maskType == CausalMaskT::MASK_TRIL) {
             inMaskLtFp32 = queMaskIn.AllocTensor<float>();
             if constexpr (std::is_same<MaskInfoType, uint32_t>::value) {
-                // 处理 uint32_t 类型
+                // 处理 uint32_t 类型 dense格式使用
                 needMask = GenMask(
                     inMaskLtFp32,
                     maskinfo,
@@ -518,7 +509,7 @@ public:
                 // 处理 BlockMaskParams 类型
                 BlockMaskGenerator blkMaskGen(maskinfo);
                 needMask =
-                    blkMaskGen.GenMask(inMaskLtFp32, blockOffset, thisLen / this->blockHeight, this->blockHeight);
+                    blkMaskGen.GenMask(inMaskLtFp32, blockOffset, thisLen / blockN, blockN);
             }
 
             queMaskIn.EnQue(inMaskLtFp32);
@@ -526,7 +517,7 @@ public:
             int64_t thisMaskOffset = maskOffset + blockOffset * maxSeqLenK;
             inMaskLt = queMaskIn.AllocTensor<qType>();
             DataCopyMayPad(inMaskLt, attnMaskGt,
-                           (uint16_t)(thisLen / blockHeight), n, thisMaskOffset);
+                           (uint16_t)(thisLen / blockN), n, thisMaskOffset);
             queMaskIn.EnQue(inMaskLt);
 
             needMask = true;
@@ -546,7 +537,7 @@ public:
             int64_t thisBiasOffset = biasOffset + blockOffset * maxSeqLenK;
             biasLt = biasIn.AllocTensor<qType>();
             DataCopyMayPad(biasLt, attnBiasGt,
-                           (uint16_t)(thisLen / blockHeight), n, thisBiasOffset);
+                           (uint16_t)(thisLen / blockN), n, thisBiasOffset);
             biasIn.EnQue(biasLt);
         }
     }
@@ -562,8 +553,8 @@ public:
         uint32_t n)
     {
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
-        int64_t total = m * blockHeight;
-        int64_t offset = midResultIdx * blockHeight * blockHeight;
+        int64_t total = m * blockN;
+        int64_t offset = midResultIdx * blockM * blockN;
 
         auto tmpLt = tmpBuff.AllocTensor<qType>();
         auto tmpLtFp32 = tmpLt.template ReinterpretCast<float>();
@@ -589,7 +580,7 @@ public:
 
             queIn.EnQue(inLt);
 
-            int64_t blockOffset = (total - remain) / blockHeight;
+            int64_t blockOffset = (total - remain) / blockN;
             DoBiasCopyOptional(biasLt, biasOffset, thisLen, blockOffset, n);
 
             bool needMask =
@@ -645,7 +636,7 @@ public:
         }
 
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
-        int64_t outOffset = midResultIdx * blockHeight * blockHeight;
+        int64_t outOffset = midResultIdx * blockM * blockN;
         if constexpr (std::is_same<qType, float>::value) {
             qkMatmul.SetTensorA(qGt[qOffset]);
         } else {
@@ -678,7 +669,7 @@ public:
         }
 
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
-        int64_t outOffset = midResultIdx * blockHeight * blockHeight;
+        int64_t outOffset = midResultIdx * blockM * blockN;
 
         if constexpr (std::is_same<qType, float>::value) {
             qkMatmul.SetTensorA(qGt[qOffset]);
@@ -697,8 +688,8 @@ public:
     {
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
-        int64_t outOffset = outMidIndex * blockHeight * MAX_BLOCK_DIM;
-        int64_t sOffset = midResultIdx * blockHeight * blockHeight;
+        int64_t outOffset = outMidIndex * blockM * blockK;
+        int64_t sOffset = midResultIdx * blockM * blockN;
 
         if constexpr (std::is_same<qType, fp8_e4m3fn_t>::value) {
             svMatmul.SetTensorA(attnScoreFp8Gt[sOffset]);
@@ -717,8 +708,8 @@ public:
     {
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
-        int64_t outOffset = outMidIndex * blockHeight * MAX_BLOCK_DIM;
-        int64_t sOffset = midResultIdx * blockHeight * blockHeight;
+        int64_t outOffset = outMidIndex * blockM * blockK;
+        int64_t sOffset = midResultIdx * blockM * blockN;
 
         if constexpr (std::is_same<qType, fp8_e4m3fn_t>::value) {
             svMatmul.SetTensorA(attnScoreFp8Gt[sOffset]);
@@ -742,14 +733,14 @@ public:
     __aicore__ inline void DoTransSvImpl(int64_t transTaskId, int64_t outStartOffset, uint32_t m)
     {
         int64_t outMidIndex = transTaskId % TRANS_PIPE_NUM;
-        int64_t inOffset = outMidIndex * blockHeight * MAX_BLOCK_DIM;
+        int64_t inOffset = outMidIndex * blockM * blockK;
 
         int64_t total = m * vDim;
         int64_t remain = total;
 
         DataCopyParams srcCopyParams;
         srcCopyParams.blockLen = vDim * sizeof(float) / DATA_ALIGN_BYTES;
-        srcCopyParams.srcStride = (MAX_BLOCK_DIM - vDim) * sizeof(float) / DATA_ALIGN_BYTES;
+        srcCopyParams.srcStride = (blockK - vDim) * sizeof(float) / DATA_ALIGN_BYTES;
         srcCopyParams.dstStride = 0;
 
         DataCopyParams dstCopyParams;
@@ -775,7 +766,7 @@ public:
             if (remain < thisLen) {
                 thisLen = remain;
             }
-            int64_t kThisOffset = inOffset + (total - remain) / vDim * MAX_BLOCK_DIM;
+            int64_t kThisOffset = inOffset + (total - remain) / vDim * blockK;
             srcCopyParams.blockCount = static_cast<uint16_t>(thisLen / vDim);
             LocalTensor<float> inLt = queIn.AllocTensor<float>();
             DataCopy(inLt, svResultGt[kThisOffset], srcCopyParams);
@@ -898,8 +889,8 @@ public:
     TQue<TPosition::VECOUT, USE_QUEUE_NUM> queOut;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInA;
     TQue<TPosition::VECIN, USE_QUEUE_NUM> qkQueInB;
-    TQue<TPosition::VECIN, 1> vecIn;
-    TSCM<TPosition::GM, 1> scm;
+    TQue<TPosition::VECIN, USE_QUEUE_NUM> vecIn;
+    TSCM<TPosition::GM, USE_QUEUE_NUM> scm;
     TQue<TPosition::VECOUT, USE_QUEUE_NUM> vecOutFp8;
 
     // Gt

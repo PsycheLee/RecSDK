@@ -61,7 +61,8 @@ struct SVTransArgs {
 };
 
 template <typename qType, bool enableBias, bool isQkUseUb, CausalMaskT maskType>
-class HstuDenseForwardKernel : public HstuDenseForwardKernelPattenBsnd<qType, enableBias, false, isQkUseUb, maskType> {
+class HstuDenseForwardKernel : public HstuDenseForwardKernelPattenBsnd<qType, enableBias, false, isQkUseUb, maskType,
+    BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, MAX_BLOCK_DIM> {
 public:
     __aicore__ inline HstuDenseForwardKernel() {}
 

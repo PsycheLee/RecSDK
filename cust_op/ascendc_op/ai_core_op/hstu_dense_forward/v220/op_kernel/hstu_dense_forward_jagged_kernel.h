@@ -83,9 +83,9 @@ struct JaggedTaskArgs {
     uint32_t isEndToTail = 1;        // 该基本块所在q行在本核心中的是否到最后结束
 };
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 class HstuDenseForwardJaggedKernel : public HstuDenseForwardKernelPattenBsnd<qType, enableBias,
-                                                                             isQkUseUb, deterministic, maskType> {
+                                                                             isQkUseUb, deterministic, maskType, blockM, blockN, blockK> {
 public:
     __aicore__ inline HstuDenseForwardJaggedKernel() {}
 
@@ -133,9 +133,9 @@ public:
     GlobalTensor<oType> numTargetGt;
 };
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                    deterministic, maskType>::Compute(
+                                                    deterministic, maskType, blockM, blockN, blockK>::Compute(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
     int ret = PreInit(tilingDataPtr);
@@ -145,9 +145,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     ComputeAllBlock();
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                    deterministic, maskType>::ComputeSvMatmul(
+                                                    deterministic, maskType, blockM, blockN, blockK>::ComputeSvMatmul(
     uint32_t taskId)
 {
     int isAtomic = 1;
@@ -160,9 +160,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                          computeTaskInfo[taskId].computeBSeqLen);
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                    deterministic, maskType>::ComputeQkMatmul(
+                                                    deterministic, maskType, blockM, blockN, blockK>::ComputeQkMatmul(
     uint32_t taskId)
 {
     if (computeTaskInfo[taskId].isFirstSeqBlk) {
@@ -174,16 +174,16 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     }
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                    deterministic, maskType>::ComputeVecScore(
+                                                    deterministic, maskType, blockM, blockN, blockK>::ComputeVecScore(
     uint32_t taskId)
 {
     int64_t biasOffset = computeTaskInfo[taskId].batchId * this->headNum * this->maxSeqLenQ * this->maxSeqLenK +
                          computeTaskInfo[taskId].headId * this->maxSeqLenQ * this->maxSeqLenK +
-                         computeTaskInfo[taskId].qSeqId * this->maxSeqLenK * this->blockHeight +
-                         computeTaskInfo[taskId].kSeqId * this->blockHeight;
-
+                         computeTaskInfo[taskId].qSeqId * this->maxSeqLenK * blockM +
+                         computeTaskInfo[taskId].kSeqId * blockN;
+                         
     int64_t maskOffset = biasOffset;
 
     this->template VecScoreImpl<BlockMaskParams>(taskId, biasOffset, maskOffset, computeTaskInfo[taskId].scale,
@@ -191,9 +191,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                                                  computeTaskInfo[taskId].computeBSeqLen);
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                    deterministic, maskType>::TransResult(
+                                                    deterministic, maskType, blockM, blockN, blockK>::TransResult(
     uint32_t transtaskId)
 {
     uint32_t transtaskIdModed = transtaskId % TRANS_PIPE_NUM;
@@ -216,9 +216,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                    deterministic, maskType>::NotifypreBlock()
+                                                    deterministic, maskType, blockM, blockN, blockK>::NotifypreBlock()
 {
     if constexpr (deterministic) {
         if (GetBlockIdx() > 0 && transTaskInfo[0].isStartFromZero == 0) {
@@ -230,9 +230,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
 }
 
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                    deterministic, maskType>::WaitNextBlock(
+                                                    deterministic, maskType, blockM, blockN, blockK>::WaitNextBlock(
     uint32_t transtaskId)
 {
     if constexpr (deterministic) {
@@ -245,9 +245,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     }
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                    deterministic, maskType>::ComputeAllBlock()
+                                                    deterministic, maskType, blockM, blockN, blockK>::ComputeAllBlock()
 {
     GetTaskInfo(this->sBlkId);
 
@@ -267,10 +267,10 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     for (auto blkId = this->sBlkId; blkId <= this->eBlkId; blkId++) {
         kSeqNum = computeTaskInfo[taskId % COMPUTE_PIPE_NUM].kSeqNum;
         auto deltaQK = computeTaskInfo[taskId % COMPUTE_PIPE_NUM].deltaQK;
-        auto nblk = deltaQK / this->blockHeight;
-        bool isDeltaQK = deltaQK % this->blockHeight != 0;
-        int64_t maskOffset1 = deltaQK % this->blockHeight;
-        int64_t maskOffset2 = deltaQK % this->blockHeight - this->blockHeight;
+        auto nblk = deltaQK / blockN;
+        bool isDeltaQK = deltaQK % blockN != 0;
+        int64_t maskOffset1 = deltaQK % blockN;
+        int64_t maskOffset2 = deltaQK % blockN - blockN;
         auto limit = (blkId == this->eBlkId) ? this->ekSeqBlkId : kSeqNum;
         uint32_t isStartFromZero = (kSeqId == 0);
         uint32_t isEndToTail = false;
@@ -281,7 +281,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
                 kSeqId,
                 taskinfo.actualSeqLen,
                 taskinfo.actualSeqLenK,
-                this->blockHeight,
+                blockM,
+                blockN,
                 taskinfo.numContext,
                 taskinfo.numTarget,
                 this->targetGroupSize,
@@ -307,16 +308,16 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
             this->computeTaskInfo[currentTaskId].kSeqId = kSeqId;
             this->computeTaskInfo[currentTaskId].computeBSeqLen =
                 (kSeqId != (kSeqNum - 1))
-                    ? (this->blockHeight)
-                    : (this->computeTaskInfo[currentTaskId].actualSeqLenK - kSeqId * this->blockHeight);
+                    ? (blockN)
+                    : (this->computeTaskInfo[currentTaskId].actualSeqLenK - kSeqId * blockN);
             uint64_t kvHeadId = this->computeTaskInfo[currentTaskId].headId / this->headRatio;
             this->computeTaskInfo[currentTaskId].kOffset =
                 this->computeTaskInfo[currentTaskId].batchOffsetK * this->headDim * this->headNumK +
-                this->computeTaskInfo[currentTaskId].kSeqId * this->blockHeight * this->headNumK * this->headDim +
+                this->computeTaskInfo[currentTaskId].kSeqId * blockN * this->headNumK * this->headDim +
                 kvHeadId * this->headDim;
             this->computeTaskInfo[currentTaskId].vOffset =
                 this->computeTaskInfo[currentTaskId].batchOffsetK * this->headDimV * this->headNumK +
-                this->computeTaskInfo[currentTaskId].kSeqId * this->blockHeight * this->headNumK * this->headDimV +
+                this->computeTaskInfo[currentTaskId].kSeqId * blockN * this->headNumK * this->headDimV +
                 kvHeadId * this->headDimV;
 
             // matmul qk
@@ -408,9 +409,9 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     this->FreeQkUbTensor();
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                    deterministic, maskType>::FillTaskInfo(
+                                                    deterministic, maskType, blockM, blockN, blockK>::FillTaskInfo(
     uint32_t batchId, uint32_t headId, int64_t seqGlobalOffset, uint32_t taskId)
 {
     if (batchId >= this->batchSize) {
@@ -445,31 +446,31 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     auto batchInnerOffset = seqGlobalOffset - (computeTaskInfo[taskId].batchOffset * this->headNum);
     computeTaskInfo[taskId].headId = headId;
     computeTaskInfo[taskId].qSeqId =
-        (batchInnerOffset - computeTaskInfo[taskId].headId * computeTaskInfo[taskId].actualSeqLen) / this->blockHeight;
+        (batchInnerOffset - computeTaskInfo[taskId].headId * computeTaskInfo[taskId].actualSeqLen) / blockM;
     computeTaskInfo[taskId].kSeqNum =
-        CeilDiv(computeTaskInfo[taskId].actualSeqLenK, static_cast<uint32_t>(this->blockHeight));
+        CeilDiv(computeTaskInfo[taskId].actualSeqLenK, static_cast<uint32_t>(blockN));
     computeTaskInfo[taskId].qSeqNum =
-        CeilDiv(computeTaskInfo[taskId].actualSeqLen, static_cast<uint32_t>(this->blockHeight));
+        CeilDiv(computeTaskInfo[taskId].actualSeqLen, static_cast<uint32_t>(blockM));
 
     computeTaskInfo[taskId].iOffset =
         computeTaskInfo[taskId].batchOffset * this->headDim * this->headNum +
-        computeTaskInfo[taskId].qSeqId * this->blockHeight * this->headNum * this->headDim +
+        computeTaskInfo[taskId].qSeqId * blockM * this->headNum * this->headDim +
         computeTaskInfo[taskId].headId * this->headDim;
     computeTaskInfo[taskId].oOffset =
         computeTaskInfo[taskId].batchOffset * this->headDimV * this->headNum +
-        computeTaskInfo[taskId].qSeqId * this->blockHeight * this->headNum * this->headDimV +
+        computeTaskInfo[taskId].qSeqId * blockM * this->headNum * this->headDimV +
         computeTaskInfo[taskId].headId * this->headDimV;
 
-    if ((computeTaskInfo[taskId].headSeqLimit - seqGlobalOffset) >= this->blockHeight) {
-        computeTaskInfo[taskId].computeASeqLen = this->blockHeight;
+    if ((computeTaskInfo[taskId].headSeqLimit - seqGlobalOffset) >= blockM) {
+        computeTaskInfo[taskId].computeASeqLen = blockM;
     } else {
         computeTaskInfo[taskId].computeASeqLen = computeTaskInfo[taskId].headSeqLimit - seqGlobalOffset;
     }
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                    deterministic, maskType>::UpdateTaskInfo(
+                                                    deterministic, maskType, blockM, blockN, blockK>::UpdateTaskInfo(
     uint32_t taskId)
 {
     auto batchId = computeTaskInfo[taskId].batchId;
@@ -478,7 +479,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     int64_t seqGlobalOffset = computeTaskInfo[taskId].seqGlobalOffset;
     int64_t gap = computeTaskInfo[taskId].headSeqLimit - seqGlobalOffset;
 
-    if (gap <= this->blockHeight) {
+    if (gap <= blockM) {
         headId++;
         if (headId >= this->headNum) {
             batchId++;
@@ -492,10 +493,10 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
         headId = headId % this->headNum;
         this->FillTaskInfo(batchId, headId, seqGlobalOffset, taskId);
     } else {
-        computeTaskInfo[taskId].seqGlobalOffset = seqGlobalOffset + this->blockHeight;
+        computeTaskInfo[taskId].seqGlobalOffset = seqGlobalOffset + blockM;
 
-        uint32_t computeASeqLen = this->blockHeight;
-        if ((computeTaskInfo[taskId].seqGlobalOffset + this->blockHeight) > computeTaskInfo[taskId].headSeqLimit) {
+        uint32_t computeASeqLen = blockM;
+        if ((computeTaskInfo[taskId].seqGlobalOffset + blockM) > computeTaskInfo[taskId].headSeqLimit) {
             computeASeqLen = computeTaskInfo[taskId].headSeqLimit - computeTaskInfo[taskId].seqGlobalOffset;
         }
 
@@ -503,23 +504,23 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
             computeTaskInfo[taskId].seqGlobalOffset - (computeTaskInfo[taskId].batchOffset * this->headNum);
         computeTaskInfo[taskId].qSeqId =
             (batchInnerOffset - computeTaskInfo[taskId].headId * computeTaskInfo[taskId].actualSeqLen) /
-            this->blockHeight;
+            blockM;
         computeTaskInfo[taskId].iOffset =
             computeTaskInfo[taskId].batchOffset * this->headDim * this->headNum +
-            computeTaskInfo[taskId].qSeqId * this->blockHeight * this->headNum * this->headDim +
+            computeTaskInfo[taskId].qSeqId * blockM * this->headNum * this->headDim +
             computeTaskInfo[taskId].headId * this->headDim;
         computeTaskInfo[taskId].oOffset =
             computeTaskInfo[taskId].batchOffset * this->headDimV * this->headNum +
-            computeTaskInfo[taskId].qSeqId * this->blockHeight * this->headNum * this->headDimV +
+            computeTaskInfo[taskId].qSeqId * blockM * this->headNum * this->headDimV +
             computeTaskInfo[taskId].headId * this->headDimV;
         computeTaskInfo[taskId].computeASeqLen = computeASeqLen;
     }
     computeTaskInfo[taskId].isFirstSeqBlk = 1;
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                    deterministic, maskType>::GetTaskInfo(
+                                                    deterministic, maskType, blockM, blockN, blockK>::GetTaskInfo(
     uint32_t sBlkId)
 {
     uint32_t offsetOfBlk = 0;
@@ -530,10 +531,10 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
         uint32_t headId = index % this->headNum;
 
         uint32_t batchSeqSize = this->seqOffsetsQGt.GetValue(batchId + 1) - this->seqOffsetsQGt.GetValue(batchId);
-        uint32_t batchBlkSize = (batchSeqSize + this->blockHeight - 1) / this->blockHeight;
+        uint32_t batchBlkSize = (batchSeqSize + blockM - 1) / blockM;
         if (this->sBlkId < (offsetOfBlk + batchBlkSize)) {
             uint32_t innerBlkId = sBlkId - offsetOfBlk;
-            seqGlobalOffset = seqGlobalOffset + innerBlkId * this->blockHeight;
+            seqGlobalOffset = seqGlobalOffset + innerBlkId * blockM;
             this->FillTaskInfo(batchId, headId, seqGlobalOffset, 0);
             return;
         }
@@ -543,9 +544,11 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<qType, oType, enableBias, is
     }
 }
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType>
+template <typename qType, typename oType, bool enableBias, bool isQkUseUb, bool deterministic, CausalMaskT maskType,
+          int blockM, int blockN, int blockK>
 __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQkUseUb,
-                                                   deterministic, maskType>::PreInit(
+                                                   deterministic, maskType, blockM, blockN,
+                                                   blockK>::PreInit(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
     seqOffsetsQGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->seqOffsetQ), this->xDim0 + 1);
@@ -566,24 +569,24 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQ
     numTargetGt.SetGlobalBuffer(reinterpret_cast<__gm__ oType*>(this->numTarget), this->batchSize);
 
     this->splitMode = STREAM_K;
-    if (this->maxSeqLenQ <= BLOCK_N && this->maxSeqLenK <= BLOCK_M && this->maxSeqLenQ * this->maxSeqLenK <= BLOCK_MN) {
+    if (this->maxSeqLenQ <= blockM && this->maxSeqLenK <= blockN) {
         this->splitMode = FAST_SPLIT_SINGLE;
     }
 
     int blocks[4] = {0};  // start block id, end block id
     if constexpr (maskType == CausalMaskT::MASK_TRIL) {
-        auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_TRIL>(
-            coreNum, this->blockHeight, this->batchSize, this->headNum, this->targetGroupSize, seqOffsetsQGt,
+        auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_TRIL,blockM, blockN>(
+            coreNum, this->batchSize, this->headNum, this->targetGroupSize, seqOffsetsQGt,
             seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
         taskAssigner.Compute(blocks, blockId);
     } else if constexpr (maskType == CausalMaskT::MASK_CUSTOM) {
-        auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_CUSTOM>(
-            coreNum, this->blockHeight, this->batchSize, this->headNum, this->targetGroupSize, seqOffsetsQGt,
+        auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_CUSTOM,blockM, blockN>(
+            coreNum, this->batchSize, this->headNum, this->targetGroupSize, seqOffsetsQGt,
             seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
         taskAssigner.Compute(blocks, blockId);
     } else {
-        auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_NONE>(
-            coreNum, this->blockHeight, this->batchSize, this->headNum, this->targetGroupSize, seqOffsetsQGt,
+        auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_NONE,blockM, blockN>(
+            coreNum, this->batchSize, this->headNum, this->targetGroupSize, seqOffsetsQGt,
             seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
         taskAssigner.Compute(blocks, blockId);
     }
