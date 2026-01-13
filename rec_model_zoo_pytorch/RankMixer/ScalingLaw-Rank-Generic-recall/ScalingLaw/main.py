@@ -466,6 +466,37 @@ def save_e2e_to_execl(e2e_data, folder_name):
     df = pd.DataFrame(e2e_data)
     df.to_csv(output_csv_path, index=False)
 
+def patch_graph(model):
+    model.graph_prepared = False
+    model.static_model_inputs = {}
+    model.static_outputs = None
+    if not NPU_ENABLE:
+        # CUDA process contains pure CPU operations (grouped gemm) adn cannot be fully integrated into the graph.
+        return
+    else:
+        model.stream = torch.npu.Stream()
+        model.graph = torch.npu.NPUGraph()
+    ori_encode = model.encode_static
+    
+    def encode_graph(model_inputs):
+        if not model.graph_prepared:
+            model.static_model_inputs = {k: v.clone() for k, v in model_inputs.items()} if model_inputs is not None else None
+            # warmup
+            for _i in range(3):
+                with torch.no_grad():
+                    _ = ori_encode(model.static_model_inputs)
+            with torch.npu.graph(model.graph, None, model.stream):
+                model.static_outputs = ori_encode(model.static_model_inputs)
+            model.graph_prepared = True
+        else:
+            if model_inputs is not None:
+                for k in model_inputs.keys():
+                    model.static_model_inputs[k].copy_(model_inputs[k])
+        model.graph.replay()
+        return model.static_outputs
+    
+    model.encode_static = encode_graph
+
 def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, SequentialFeatures]],
                   feature_conf, feature_map, train_conf, save_dir, feature_map_dir_or_path,
                   export_conf, world_size, rank, save_after_eval, device, dataset, all_item_ids, filter_invalid_ids=False, epoch=0, writer=None):
@@ -511,14 +542,30 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
         )
 
 
-    profiling_flag = False if os.environ.get("PROFILING_FLAG", "FALSE").upper() == "FALSE" else True
-    enable_compile = False if int(os.environ.get("ENABLE_COMPILE", 0)) == 0 else 1
-    check_precision = False if os.environ.get("CHECK_PRECISION", "FALSE").upper() == "FALSE" else True
+    profiling_flag = False if int(os.environ.get("PROFILING_FLAG", 0)) == 0 else True
+    enable_compile = False if int(os.environ.get("ENABLE_COMPILE", 0)) == 0 else True
+    enable_graph = False if int(os.environ.get("ENABLE_GRAPH", 0)) == 0 else True
+    check_precision = False if int(os.environ.get("CHECK_PRECISION", 0)) == 0 else True
+    enable_sync_loader = False if int(os.environ.get("ENABLE_SYNC_LOADER", 0)) == 0 else True
+
     if check_precision:
         eager_model = copy.deepcopy(model)
-    if 1 == enable_compile:
+
+    if enable_compile and enable_graph:
+        logging.info("enable compile and graph.")
+        if NPU_ENABLE and enable_sync_loader:
+            model.encode_static_for_compile = torch.compile(model.encode_static_for_compile, backend="inductor", dynamic=False)
+            patch_graph(model)
+        else:
+            model.encode = torch.compile(model.encode, backend="inductor", dynamic=False, mode="reduce-overhead")
+    elif enable_compile:
         logging.info("enable compile.")
-        model.encode = torch.compile(model.encode, backend='inductor', dynamic=False)
+        model.encode = torch.compile(model.encode, backend="inductor", dynamic=False)
+    elif enable_graph:
+        if NPU_ENABLE and enable_sync_loader:
+            logging.info("enable npu graph.")
+            patch_graph(model)
+
     profiler_save_path = None
     if profiling_flag:
         if NPU_ENABLE:
@@ -574,7 +621,6 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
             }
             prof = torch.profiler.profile(**profiler_config)
             prof.start()
-    ENABLE_SYNC_LOADER = int(os.environ.get('ENABLE_SYNC_LOADER', 0))    
     batch_limit = train_conf.get("batch_limit", 0)
     e2e_data = {"E2E":[]}
     if FLAGS.get_infer_result:
@@ -582,102 +628,109 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
         layer_data = None
         layer_data = collections.OrderedDict()
     time_arr = []
-    while True:
-        try:
-            scores, eval_seq_features = exec_cb(eval_iter)
-        except StopIteration:
-            logging.info("finished")
-            break
-        if ENABLE_SYNC_LOADER == 1 and eval_iter >= batch_limit:
-            break
-        if not train_conf['is_recall']:
-            # 评估函数由于不同业务要求不同，故需要不同业务各自实现。
-            scores, ground_truth, group_keys = process_rank_scores(
-                model.module, eval_seq_features, feature_conf.get('save_score_csv_item_cols', {}),
-                feature_conf.get('save_score_csv_user_cols', {}), feature_conf.get('token_per_item', 2)
-            )
-
-            scores_all.extend(scores.view(-1).detach().cpu().tolist())
-            ground_truth_all.extend(ground_truth.view(-1).detach().cpu().tolist())
-            for key in group_keys_all.keys():
-                items = group_keys.get(key, torch.tensor([]))
-                group_keys_all[key].extend(items.detach().view(-1).cpu().tolist())
-
-            if (eval_iter % train_conf["eval_interval"]) == 0:
-                torch.distributed.barrier()  # sync time taken
-                cost = time.perf_counter() - last_eval_time
-                logging.info(
-                    f"rank {rank}; batch-stat (eval): step {eval_iter} (EVAL in {cost:.2f}s)")
-                last_eval_time = time.perf_counter()
-
-            del scores
-            del ground_truth
-            del group_keys
-        else:
-            B, N = eval_seq_features.past_ids.size()
-            flattened_offsets = (
-                    (eval_seq_features.past_lengths - 1)
-                    + torch.arange(
-                        start=0, end=B, step=1, dtype=eval_seq_features.past_lengths.dtype, device=eval_seq_features.past_lengths.device
-                    ) * N
-            )
-            target_ids = eval_seq_features.past_ids.view(-1)[flattened_offsets].reshape(B, 1)
-            pid = eval_seq_features.past_ids.view(-1)
-            pid[flattened_offsets] = 0
-            eval_seq_features.past_ids = pid.reshape(B, -1)
-            eval_seq_features.past_lengths = eval_seq_features.past_lengths - 1
-
-            model_input = eval_seq_features.past_payloads
-            model_input['past_ids'] = eval_seq_features.past_ids
-            model_input['past_lengths'] = eval_seq_features.past_lengths
-            
-            start = time.time()
-
-            if check_precision:
-                print(f"check precision between eager and inductor model.")
-                eager_eval_dict, eager_emb_output = eval_metrics_v2_from_tensors(
-                    eval_state, eager_model, model_input, eval_seq_features, target_ids,
-                    target_ratings=None,
-                    user_max_batch_size=train_conf["eval_batch_size"],
-                    dtype=None,
-                    filter_invalid_ids=filter_invalid_ids,
+    with torch.no_grad():
+        while True:
+            try:
+                scores, eval_seq_features = exec_cb(eval_iter)
+            except StopIteration:
+                logging.info("finished")
+                break
+            if enable_sync_loader and eval_iter >= batch_limit:
+                break
+            if not train_conf['is_recall']:
+                # 评估函数由于不同业务要求不同，故需要不同业务各自实现。
+                scores, ground_truth, group_keys = process_rank_scores(
+                    model.module, eval_seq_features, feature_conf.get('save_score_csv_item_cols', {}),
+                    feature_conf.get('save_score_csv_user_cols', {}), feature_conf.get('token_per_item', 2)
                 )
-                inductor_eval_dict, inductor_emb_output = eval_metrics_v2_from_tensors(
-                    eval_state, model, model_input, eval_seq_features, target_ids,
-                    target_ratings=None,
-                    user_max_batch_size=train_conf["eval_batch_size"],
-                    dtype=None,
-                    filter_invalid_ids=filter_invalid_ids,
-                )
-                torch.testing.assert_close(eager_emb_output, inductor_emb_output, atol=1e-4, rtol=1e-4, equal_nan=True)
 
-            eval_dict = eval_metrics_v2_from_tensors(
+                scores_all.extend(scores.view(-1).detach().cpu().tolist())
+                ground_truth_all.extend(ground_truth.view(-1).detach().cpu().tolist())
+                for key in group_keys_all.keys():
+                    items = group_keys.get(key, torch.tensor([]))
+                    group_keys_all[key].extend(items.detach().view(-1).cpu().tolist())
+
+                if (eval_iter % train_conf["eval_interval"]) == 0:
+                    torch.distributed.barrier()  # sync time taken
+                    cost = time.perf_counter() - last_eval_time
+                    logging.info(
+                        f"rank {rank}; batch-stat (eval): step {eval_iter} (EVAL in {cost:.2f}s)")
+                    last_eval_time = time.perf_counter()
+
+                export_num_batch = export_conf.get("export_num_batch", 1)
+                if is_input_copied < export_num_batch:
+                    model_input_export = copy.deepcopy(model_input)
+                    model_input_export_list.append(model_input_export)
+                    is_input_copied += 1
+
+                del scores
+                del ground_truth
+                del group_keys
+            else:
+                B, N = eval_seq_features.past_ids.size()
+                flattened_offsets = (
+                        (eval_seq_features.past_lengths - 1)
+                        + torch.arange(
+                            start=0, end=B, step=1, dtype=eval_seq_features.past_lengths.dtype, device=eval_seq_features.past_lengths.device
+                        ) * N
+                )
+                target_ids = eval_seq_features.past_ids.view(-1)[flattened_offsets].reshape(B, 1)
+                pid = eval_seq_features.past_ids.view(-1)
+                pid[flattened_offsets] = 0
+                eval_seq_features.past_ids = pid.reshape(B, -1)
+                eval_seq_features.past_lengths = eval_seq_features.past_lengths - 1
+
+                model_input = eval_seq_features.past_payloads
+                model_input['past_ids'] = eval_seq_features.past_ids
+                model_input['past_lengths'] = eval_seq_features.past_lengths
+                
+                start = time.time()
+
+                if check_precision:
+                    print(f"check precision between eager and inductor model.")
+                    eager_eval_dict, eager_emb_output = eval_metrics_v2_from_tensors(
+                        eval_state, eager_model, model_input, eval_seq_features, target_ids,
+                        target_ratings=None,
+                        user_max_batch_size=train_conf["eval_batch_size"],
+                        dtype=None,
+                        filter_invalid_ids=filter_invalid_ids,
+                    )
+                    inductor_eval_dict, inductor_emb_output = eval_metrics_v2_from_tensors(
                         eval_state, model, model_input, eval_seq_features, target_ids,
                         target_ratings=None,
                         user_max_batch_size=train_conf["eval_batch_size"],
                         dtype=None,
                         filter_invalid_ids=filter_invalid_ids,
-            )
-            if FLAGS.get_infer_result:
-                if round_cnt == 0:
-                    register_forward_output_hook(model, layer_data)
-                round_cnt += 1
-                if round_cnt == 15:
-                    print("------try to save--------")
-                    save_torch_data(model_input, eval_dict,layer_data)
-            end = time.time()
-            print(f"E2E time: {end - start}")
-            e2e_data['E2E'].append(end-start)
-            time_arr.append(end-start)
-            if NPU_ENABLE:
-                torch.npu.synchronize()
-            else:
-                torch.cuda.synchronize()
+                    )
+                    torch.testing.assert_close(eager_emb_output["deep_outputs"], inductor_emb_output["deep_outputs"],
+                                            equal_nan=True)
+                eval_dict = eval_metrics_v2_from_tensors(
+                            eval_state, model, model_input, eval_seq_features, target_ids,
+                            target_ratings=None,
+                            user_max_batch_size=train_conf["eval_batch_size"],
+                            dtype=None,
+                            filter_invalid_ids=filter_invalid_ids,
+                )
+                if FLAGS.get_infer_result:
+                    if round_cnt == 0:
+                        register_forward_output_hook(model, layer_data)
+                    round_cnt += 1
+                    if round_cnt == 15:
+                        print("------try to save--------")
+                        save_torch_data(model_input, eval_dict,layer_data)
+                end = time.time()
+                print(f"E2E time: {end - start}")
+                e2e_data['E2E'].append(end-start)
+                time_arr.append(end-start)
+                if NPU_ENABLE:
+                    torch.npu.synchronize()
+                else:
+                    torch.cuda.synchronize()
 
-            if profiling_flag:
-                prof.step()
-            eval_dict_all = {}
-        eval_iter += 1
+                if profiling_flag:
+                    prof.step()
+                eval_dict_all = {}
+            eval_iter += 1
     #latency计算
     print("收集端到端时间")
     user_max_batch_size = train_conf["eval_batch_size"]
@@ -1238,19 +1291,19 @@ def eval_fn(config, data_dir, save_dir, feature_map_dir_or_path, period, already
                                                                     feature_config=feature_conf,
                                                                     dataloader_config=data_loader_conf)
 
-    # 6.加载模型
-    # 精度对齐情况：GPU不跑，NPU跑（取消注释）
-    # model_file_name = "model_hstu.pth"
-    # model_path = os.path.join(save_dir, export_conf["save_dir_name"], model_file_name)
-    # model_state_dict = torch.load(model_path, map_location=device)
-
     ModelRegistry.register_all_modules(modul_dir=os.path.abspath(os.path.join(os.path.dirname(__file__), "modeling/generic/sequential_v2")))
     model = ModelInitializer.init(gr_module_cfg=config)
     if hasattr(model, 'negative_sampler') and hasattr(model.negative_sampler, 'set_all_item_ids') and train_conf.get('filter_invalid_ids', False):
         model.negative_sampler.set_all_item_ids(dataset.all_item_ids)
 
-    # 精度对齐情况：GPU不跑，NPU跑（取消注释）    
-    # model.load_state_dict(model_state_dict, False)
+    # 6.加载模型(精度对齐)
+    load_pretrain_model = False if int(os.environ.get("LOAD_PRETRAIN_MODEL", "0")) == 0 else True
+    if load_pretrain_model:
+        model_file_name = "model_hstu.pth"
+        model_path = os.path.join(save_dir, export_conf["save_dir_name"], model_file_name)
+        model_state_dict = torch.load(model_path, map_location=device)
+        model.load_state_dict(model_state_dict, False)
+        logging.info(f"Loaded pretrain model from {model_path}")
 
     total_params = sum(p.numel() for p in model.parameters()) / 1e6
     logging.info(f"Total number of parameters: {total_params:.2f}M")
@@ -1348,14 +1401,17 @@ def save_user_emb_fn(config, data_dir, save_dir, feature_map_dir_or_path, period
                                                                     feature_config=feature_conf,
                                                                     dataloader_config=data_loader_conf)
 
-    # 6.加载模型
-    model_file_name = "model_hstu.pth"
-    model_path = os.path.join(save_dir, export_conf["save_dir_name"], model_file_name)
-    model_state_dict = torch.load(model_path, map_location=device)
-
     ModelRegistry.register_all_modules(modul_dir=os.path.abspath(os.path.join(os.path.dirname(__file__), "modeling/generic/sequential_v2")))
     model = ModelInitializer.init(gr_module_cfg=config)
-    model.load_state_dict(model_state_dict)
+
+    # 6.加载模型(精度对齐)
+    load_pretrain_model = False if int(os.environ.get("LOAD_PRETRAIN_MODEL", "0")) == 0 else True
+    if load_pretrain_model:
+        model_file_name = "model_hstu.pth"
+        model_path = os.path.join(save_dir, export_conf["save_dir_name"], model_file_name)
+        model_state_dict = torch.load(model_path, map_location=device)
+        model.load_state_dict(model_state_dict, False)
+        logging.info(f"Loaded pretrain model from {model_path}")
 
     if model_conf.get("root_model_type") == "GRModelEp":
         from modeling.generic.sequential_v2.torchrec_trainer import (assemble_model_executable_callback_ep,

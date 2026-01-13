@@ -147,7 +147,7 @@ class MetricsCalculator:
                 logging.warning("[%s-%s] metric calc failed: %s", dataset_name, tag, str(e), exc_info=True)
                 results[metric.get('name', tag)] = None
             end_time = time.time()
-            logging.info('finished calculation of metrics %s of %s, cost %.2f s, value: %s', tag, dataset_name,
+            logging.info('finished calculation of metrics %s of %s, cost: %.2f s, value: %s', tag, dataset_name,
                          end_time - start_time, results.get(metric.get('name', tag)))
         return results
     

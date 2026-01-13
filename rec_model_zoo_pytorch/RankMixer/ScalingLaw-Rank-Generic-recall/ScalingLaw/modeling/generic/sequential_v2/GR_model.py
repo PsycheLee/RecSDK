@@ -52,7 +52,8 @@ class GR_model(BaseModel):
         self.concat_user_embeddings = model_conf.get("use_user_embeddings_for_rerank", False)
         self.token_per_item = feat_conf.get("token_per_item", 2)
         self.deep_model: DLRModule = self.init_sub_model("DLRModule")
-        if NPU_FLAG != "False":
+        self._npu_use_fp16 = common_hp["train_conf"].get("npu_use_fp16", False)
+        if NPU_FLAG != "False" and self._npu_use_fp16:
             self.deep_model.to(torch.float16)
         else:
             self.deep_model.to(torch.bfloat16)
@@ -111,7 +112,7 @@ class GR_model(BaseModel):
         past_ids = model_inputs[self.infer_items_key]
         past_payloads = model_inputs
         past_embeddings, user_feature_embs, candidate_embeddings = self.get_embeddings(model_inputs)
-        if NPU_FLAG != "False":
+        if NPU_FLAG != "False" and self._npu_use_fp16:
             past_embeddings = past_embeddings.to(torch.float16)
         else:
             past_embeddings = past_embeddings.to(torch.bfloat16)
@@ -234,8 +235,16 @@ class GR_model(BaseModel):
                                      negative_sampler=self.negative_sampler)
             aux_loss = torch.sum(deep_results["aux_loss"])
             return loss+aux_loss
-        
-        # 仅供召回使用
+
+    def encode_static_for_compile(self, model_inputs):
+        attn_mask = self.attention_mask_module(model_inputs, self._max_sequence_length, num_rerank=0, num_user_tokens=self.user_feat_num)
+        seq_embeddings, past_embeddings, all_timestamps, past_lengths_after_input_processor, deep_results = self.generate_input_seqence(model_inputs=model_inputs, num_rerank=0)
+        return deep_results
+    
+    def encode_static(self, model_inputs):
+        return self.encode_static_for_compile(model_inputs)
+
+    # 仅供召回使用
     def encode(
             self,
             past_lengths: torch.Tensor,
@@ -244,8 +253,17 @@ class GR_model(BaseModel):
             past_payloads: Dict[str, torch.Tensor],
             model_inputs,
     ) :
-        attn_mask = self.attention_mask_module(model_inputs, self._max_sequence_length, num_rerank=0, num_user_tokens=self.user_feat_num)
-        seq_embeddings, past_embeddings, all_timestamps, past_lengths_after_input_processor, deep_results = self.generate_input_seqence(model_inputs=model_inputs, num_rerank=0)
+        deep_results = self.encode_static(model_inputs)
+
+        actual_sparsity = float(1 - deep_results["deep_sparsity"].detach())
+        target_sparsity = 0.1
+        alpha = 1.4
+        diff = target_sparsity - actual_sparsity
+        if diff > 0:
+            self.deep_model.balance_loss_coef *= alpha
+        elif diff < 0:
+            self.deep_model.balance_loss_coef /= alpha
+        deep_results["aux_loss"] = self.deep_model.balance_loss_coef * deep_results["deep_loss"]
 
         return deep_results
 

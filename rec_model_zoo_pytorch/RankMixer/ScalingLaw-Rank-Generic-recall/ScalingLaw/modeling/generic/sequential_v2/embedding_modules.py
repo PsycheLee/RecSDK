@@ -312,7 +312,7 @@ class LocalEmbeddingModuleWithSideInfo(EmbeddingModule):
         
         if len(self._user_feature_names) == 0:
             bs = user_features[self._item_id_name].shape[0]
-            ret = torch.zeros((bs,self._item_embedding_dim)).to(user_features[self._item_id_name].device)
+            ret = torch.zeros((bs,self._item_embedding_dim), device=user_features[self._item_id_name].device)
             return ret
 
         for feature_name in self._user_feature_names:

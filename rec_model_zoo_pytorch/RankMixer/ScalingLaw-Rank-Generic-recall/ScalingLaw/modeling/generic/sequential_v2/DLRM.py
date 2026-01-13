@@ -59,16 +59,7 @@ class DLRModule(BaseModel):
                 init_dlrm_output = init_dlrm_output + dlrm_output
                 init_dlrm_loss = init_dlrm_loss + dlrm_loss
                 init_dlrm_sparsity = init_dlrm_sparsity + dlrm_sparsity
-        actual_sparsity = float(1 - init_dlrm_sparsity.detach())
-        target_sparsity = 0.1
-        alpha = 1.4
-        diff = target_sparsity - actual_sparsity
-        if diff > 0:
-            self.balance_loss_coef *= alpha
-        elif diff < 0:
-            self.balance_loss_coef /= alpha
-        aux_loss = self.balance_loss_coef * init_dlrm_loss
-        return {"deep_outputs": init_dlrm_output, "deep_loss": init_dlrm_loss, "deep_sparsity": init_dlrm_sparsity, "aux_loss": aux_loss}
+        return {"deep_outputs": init_dlrm_output, "deep_loss": init_dlrm_loss, "deep_sparsity": init_dlrm_sparsity, "aux_loss": None}
 
 @ModelRegistry.register()
 class RankMixingInput(BaseModel):
@@ -497,6 +488,7 @@ class SparseMoE_Gemm(BaseModel):
         target_activation_ratio = model_cfg[Const.HP].get("target_activation_ratio")
         sparseMOE = model_cfg[Const.HP].get("sparseMOE")
         top_k_number = model_cfg[Const.HP].get("top_k_number")
+        npu_use_fp16 = common_hp["train_conf"].get("npu_use_fp16", False)
 
         self.D = inner_dim
         self.T = num_tokens
@@ -509,6 +501,7 @@ class SparseMoE_Gemm(BaseModel):
         D = self.D
         self.num_layers = num_layers_per_expert
         self.dropout = nn.Dropout(dropout_p) if dropout_p > 0 else nn.Identity()
+        self._npu_use_fp16 = npu_use_fp16
         
         # Router h(·): shared across positions, maps R^D -> R^{N_e}
         self.router = nn.Linear(self.D, self.Ne, bias=False)
@@ -654,7 +647,7 @@ class SparseMoE_Gemm(BaseModel):
             else:
                 v = grouped_gemm.ops.unpermute(h, idx, router_weights)
             v = v.view(bs,T,K,D).sum(dim=2)
-        if ENABLE_NPU:
+        if ENABLE_NPU and self._npu_use_fp16:
             v = v.to(torch.float16)
             s = s.to(torch.float16)
         else:
