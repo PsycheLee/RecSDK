@@ -918,7 +918,7 @@ public:
     using QK_MM_CB_T = std::conditional_t<
         std::is_same<qType, float>::value,
         matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType, blockM, blockN, blockK>, CopyQKB1<qType, blockM, blockN, blockK>>,
-        matmul::MatmulCallBackFunc<nullptr, nullptr, CopyQKB1<qType>>
+        matmul::MatmulCallBackFunc<nullptr, nullptr, CopyQKB1<qType, blockM, blockN, blockK>>
         >;
     using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
     using QK_MM_C_T = matmul::MatmulType<qkMMCPos, CubeFormat::ND, scoreType, false>;
