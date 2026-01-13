@@ -15,17 +15,34 @@
 #include <type_traits>
 #include "backward_codegen_unweighted_exact_kernel.h"
 
+/// Index for embedding dimension in the triad
 constexpr int64_t IndexEmbedDim = 0;
+/// Index for output offset in the triad
 constexpr int64_t IndexThisOutOffset = 1;
+/// Index for momentum offset in the triad
 constexpr int64_t IndexThisMomentumOffset = 2;
+/// Padding number for momentum storage
 constexpr int64_t MOMENTUM_PAD_NUM = 16;
-
-
 
 using namespace AscendC;
 using namespace BackwardCodegenUnweightedExact;
 
 namespace BackwardCodegenRowwiseAdagradUnweightedExact {
+/**
+ * Performs Adagrad computation for rowwise updates
+ * 
+ * @tparam T Data type
+ * @param dstGrad Destination gradient tensor
+ * @param dstMoment Destination moment tensor
+ * @param srcGrad Source gradient tensor
+ * @param srcMoment Source moment tensor
+ * @param calCount Number of elements to calculate
+ * @param repeatCount Number of repeat operations
+ * @param oneRepeat Size of one repeat operation
+ * @param eps Epsilon value for numerical stability
+ * @param learning_rate Learning rate
+ * @param inv_embed_dim Inverse of embedding dimension
+ */
 template <typename T>
 __aicore__ __simd_vf__ inline void AdagradCompute(
     __local_mem__ T* dstGrad,
@@ -100,6 +117,16 @@ __aicore__ __simd_vf__ inline void AdagradCompute(
 }
 
 
+/**
+ * SIMT gather function to collect momentum values
+ * 
+ * @param inputMoment Input momentum tensor
+ * @param index Index tensor
+ * @param gather_output Output tensor for gathered values
+ * @param output_total_length Total length of output
+ * @param maxD Maximum dimension
+ * @param realTotalHashSize Real total hash size
+ */
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_gather(
     __gm__ float volatile *inputMoment,
     __gm__ int64_t volatile *index,
@@ -121,6 +148,17 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_gath
     AscendC::Simt::ThreadBarrier();
 }
 
+/**
+ * SIMT scatter function to distribute updated values
+ * 
+ * @param inputGT Input gradient tensor
+ * @param inputMoment Input momentum tensor
+ * @param index Index tensor
+ * @param gather_output Values to scatter
+ * @param output_total_length Total length of output
+ * @param maxD Maximum dimension
+ * @param realTotalHashSize Real total hash size
+ */
 __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_scather(
     __gm__ float *inputGT,
     __gm__ float volatile *inputMoment,
@@ -142,23 +180,36 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_scat
 }
 
 
+/**
+ * Kernel class for backward codegen rowwise adagrad unweighted exact
+ */
 class BackwardCodegenRowwiseAdagradUnweightedExactKernel : public BackwardCodegenUnweightedExactKernel {
 public:
     __aicore__ inline BackwardCodegenRowwiseAdagradUnweightedExactKernel() {}
     __aicore__ inline ~BackwardCodegenRowwiseAdagradUnweightedExactKernel() {}
 
+    /**
+     * Returns the minimum of two int64 values
+     * 
+     * @param a First value
+     * @param b Second value
+     * @return Minimum of a and b
+     */
     __aicore__ inline int64_t min_int64(int64_t a, int64_t b) {
         return (a < b) ? a : b;
     }
     
+    /**
+     * Initializes pipeline queues
+     */
     __aicore__ inline void InitPipe()
     {
-
         BackwardCodegenUnweightedExactKernel::InitPipe();
     }
 
-
-
+    /**
+     * Updates embedding using rowwise AdaGrad algorithm
+     */
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
         this->UniqIndices();
@@ -320,6 +371,11 @@ public:
         SyncAll();
     }
 
+    /**
+     * Main compute function
+     * 
+     * @param args Arguments for computation
+     */
     __aicore__ inline void Compute(Args args)
     {
         Init(args);
@@ -332,7 +388,6 @@ public:
         ComputeGrad();
         pipe_barrier(PIPE_ALL);
         SyncAll();
-        
     }
 };
 }  // namespace BackwardCodegenRowwiseAdagradUnweightedExact
