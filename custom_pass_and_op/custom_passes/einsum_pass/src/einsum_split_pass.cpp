@@ -216,6 +216,25 @@ EinSumPassStatus EllipsisReplace(std::vector<TensorDesc>& op_descs, std::vector<
         auto dims = op_shape.GetDimNum();
         auto ndims = dims - (n_labels - 1);
         auto iter = std::find(labels.begin(), labels.end(), ELLIPSIS);
+        if (iter != labels.end()) {
+            auto ell_index = distance(labels.begin(), iter);
+            if (ell_num_dim != 0 && ell_num_dim != ndims) {
+                std::cout << "only support two inputs with the same number of axes omitted!" << std::endl;
+                return EinSumPassStatus::NOT_SUPPORT;
+            } else if (ell_num_dim == 0) {
+                ell_num_dim = ndims;
+                for (int64_t k = 0; k < ell_num_dim; k++) {
+                    uint8_t new_subscript;
+                    if (GetOneNewSubscript(label_used, new_subscript) != EinSumPassStatus::SUCCESS) {
+                        std::cout << "no more subcript available" << std::endl;
+                        return EinSumPassStatus::ERROR;
+                    };
+                    ell_subscripts.push_back(new_subscript);
+                }
+            }
+            labels.erase(labels.begin() + ell_index);
+            labels.insert(labels.begin() + ell_index, ell_subscripts.begin(), ell_subscripts.end());
+        }
         if (iter == labels.end()) {
             continue;
         }
@@ -334,7 +353,7 @@ EinSumPassStatus BatchRevise(std::map<uint8_t, EinsumDimensionType>& dims_type_m
                 return EinSumPassStatus::ERROR;
             }
             uint8_t new_subscript;
-            if (GetOneNewSubscript(label_used, new_subcript) != EinSumPassStatus::SUCCESS) {
+            if (GetOneNewSubscript(label_used, new_subscript) != EinSumPassStatus::SUCCESS) {
                 std::cout << "no more subcript success" << std::endl;
                 return EinSumPassStatus::ERROR;
             };
