@@ -42,4 +42,4 @@
 基于A2/A5分别进入v220/v330目录下bash run.sh一键安装。
 算子使用时，需要参考https://www.hiascend.com/昇腾官网上资料，配置ASCEND_CUSTOM_OPP_PATH环境变量，当前算子路径为<CANN路径>/opp/vendors/default_gather
 参考配置：
-export ASCEND_CUSTOM_OPP_PATH=${ASCEND_HOME_PATH}/opp/vendors/default_gather:${ASCEND_HOME_PATH}/opp/vendors/default_gather/op_api/lib/
+export ASCEND_CUSTOM_OPP_PATH=${ASCEND_CUSTOM_OPP_PATH}:${ASCEND_HOME_PATH}/opp/vendors/default_gather:${ASCEND_HOME_PATH}/opp/vendors/default_gather/op_api/lib/
