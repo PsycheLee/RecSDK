@@ -75,13 +75,13 @@ class CausalAttentionMask(BaseModel):
         max_len = max_seq_len * self.token_per_item + num_rerank + 1 + num_user_tokens
             
         if not self.mask_candidates:
-            indices = torch.arange(max_len).to(device)
+            indices = torch.arange(max_len, device=device)
             t = indices.expand(max_len, max_len)
             attn_mask = (t.t() >= indices).unsqueeze(0)
             return attn_mask
         else:
             if num_rerank == 0:
-                indices = torch.arange(max_len).to(device)
+                indices = torch.arange(max_len, device=device)
                 t = indices.expand(max_len, max_len)
                 attn_mask = (t.t() >= indices).unsqueeze(0) 
             elif torch.onnx.is_in_onnx_export() or num_rerank > 0:

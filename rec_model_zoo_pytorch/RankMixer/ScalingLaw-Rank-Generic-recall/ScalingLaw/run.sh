@@ -21,7 +21,7 @@ echo ${train_workdir}
 
 
 file="${sitepkgs_dir}/fbgemm_gpu/split_table_batched_embeddings_ops_training.py"
-#配置device， 先检查是否已经存在 "NPU = 3"
+# 配置device， 先检查是否已经存在 "NPU = 3"
 if ! grep -q "NPU = 3" "$file"; then
     sed -i '/CUDA = 1/a\    NPU = 3' "$file"
     echo "Inserted 'NPU = 3' into $file"
@@ -56,12 +56,13 @@ echo "  data_dir=${data_dir:-<unset>}"
 echo "  save_dir=${save_dir:-<unset>}"
 
 # ===== 设置默认值 =====
-: "${config_file:=../sample_configs/train_amazon_books_0.2B.ini}"
+: "${config_file:=../sample_configs/train_amazon_books_0.2B.ini}" # 可以修改为不同大小的模型，默认0.2B
 : "${data_dir:=../../amzn_books.ori}"  # 须手动改为数据集路径
-: "${save_dir:=$parent_dir/modelfile/}"   # 改为对应路径
+: "${save_dir:=$parent_dir/modelfile/}"   # 改为预训练模型对应路径
+export LOAD_PRETRAIN_MODEL=0  # 是否加载预训练模型，0不加载，1加载(精度校验时使用)
 
-#二级流水
-export TASK_QUEUE_ENABLE=2
+# 一级流水
+export TASK_QUEUE_ENABLE=1
 
 
 MASTER_HOST="${VC_WORKER_HOSTS:-localhost}"
@@ -74,7 +75,10 @@ NODE_RANK="${VC_TASK_INDEX:-0}"
 export PYTORCH_NPU_ALLOC_CONF="expandable_segments:True"
 # export TORCH_DEVICE_BACKEND_AUTOLOAD=0
 MASTER_PORT="12356"
-export ASCEND_RT_VISIBLE_DEVICES=1
+
+VISIBLE_DEVICES=0
+export ASCEND_RT_VISIBLE_DEVICES=${VISIBLE_DEVICES}
+export CUDA_VISIBLE_DEVICES=${VISIBLE_DEVICES}
 
 export NNODES=${NNODES}
 
@@ -115,9 +119,23 @@ MEGA_OPT_ARGS="
 "
 
 echo "$LOCAL_RANK"
-export ENABLE_COMPILE=0 
-export PROFILING_FLAG="True"
+
+# inductor相关环境变量
+export ENABLE_COMPILE=0
+export ENABLE_GRAPH=0
 export ENABLE_SYNC_LOADER=1
+export CHECK_PRECISION=0
+export TORCHNPU_PRECOMILE_TREADS=64 # 预编译线程数
+
+# catlass相关环境变量
+export CATLASS_EVG_FUSION=1
+export CATLASS_EPOILOGUE_FUSION=1
+export TORCHINDUCTOR_MAX_AUTOTUNE=1
+export TORCHINDUCTOR_MAX_AUTOTUNE_GEMM_BACKENDS=CATLASS,ATen
+export TORCHINDUCTOR_NPU_CATLASS_DIR=/xxx/catlass
+export TORCHINDUCTOR_CATLASS_ENABLE_OPS="mm,addmm,bmm,grouped_mm"
+
+export PROFILING_FLAG=1
 if [ "$PYTHON_MEGATRON" = "--open_megatron True" ];then
     echo "========启用megatron=========="
     torchrun --nproc_per_node=$NGPUS_PER_NODE \

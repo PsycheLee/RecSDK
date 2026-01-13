@@ -72,7 +72,8 @@ class MultiCSVIterator:
                                                 names=self.column_names if self.use_column_names else None,
                                                 usecols=self.use_cols)
             elif self.file_format == 'parquet':
-                self.current_file = pq.ParqueFile(self.file_paths[self.current_file_index]).iter_batches(
+                import pyarrow.parquet as pq
+                self.current_file = pq.ParquetFile(self.file_paths[self.current_file_index]).iter_batches(
                     self.chunk_size)
             self.current_chunk_idx = 0
         

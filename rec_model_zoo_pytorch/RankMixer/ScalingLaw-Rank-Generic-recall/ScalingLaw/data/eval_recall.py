@@ -49,8 +49,10 @@ def eval_metrics_v2_from_tensors(
     )
     if dtype is not None:
         shared_input_embeddings = shared_input_embeddings.to(dtype)
-
     output = shared_input_embeddings
+    check_percision = False if int(os.environ.get("CHECK_PRECISION", 0)) == 0 else True
+    if check_percision:
+        return output, shared_input_embeddings
     return output
 
 def get_eval_state(

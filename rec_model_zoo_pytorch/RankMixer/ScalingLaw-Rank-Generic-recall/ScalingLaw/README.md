@@ -12,8 +12,8 @@ bash run.sh gpu
 ```
 默认采集profiling，如果需要采集，需要配置环境变量：
 ```shell
-export PROFILING_FLAG=True
+export PROFILING_FLAG=1
 ```
 
 # 参数配置
-当前提供0.2B、0.5B、1B的配置文件，详见sample_configs目录，使用时需要在amazong_run.sh文件中修改config_file，选择不同的配置文件
+当前提供0.2B、0.5B、1B的配置文件，详见sample_configs目录，使用时需要在run.sh文件中修改config_file，选择不同的配置文件
