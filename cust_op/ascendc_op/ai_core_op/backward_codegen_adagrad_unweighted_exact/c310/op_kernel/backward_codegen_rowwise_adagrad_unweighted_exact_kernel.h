@@ -200,6 +200,7 @@ public:
         momentum1DevOutGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
         momentum1DevGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
         indicesUniqGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
+        indicesNumOneBlock = blockLen / OUTPUT_TENSOR_COUNT / maxD;
     }
 
     /**
@@ -214,7 +215,7 @@ public:
 
         int64_t total = validListLen;
         int64_t remain = total;
-        int indicesNumOneBlock = blockLen / OUTPUT_TENSOR_COUNT / maxD;
+        
         int outIndex = OUTPUT_TENSOR_INDEX_0 * maxD;
         int outIndex1 = OUTPUT_TENSOR_INDEX_1 * maxD;
         UpdateArgs updateArgs[MAX_ARGS_PIPE_LEN];
@@ -377,6 +378,9 @@ public:
         pipe_barrier(PIPE_ALL);
         SyncAll();
     }
+
+    private:
+     int indicesNumOneBlock;
 };
 }  // namespace BackwardCodegenRowwiseAdagradUnweightedExact
 #endif
