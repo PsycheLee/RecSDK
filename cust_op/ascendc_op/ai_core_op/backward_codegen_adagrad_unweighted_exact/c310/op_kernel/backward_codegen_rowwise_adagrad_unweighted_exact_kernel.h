@@ -197,6 +197,9 @@ public:
     __aicore__ inline void InitPipe()
     {
         BackwardCodegenUnweightedExactKernel::InitPipe();
+        momentum1DevOutGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
+        momentum1DevGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
+        indicesUniqGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
     }
 
     /**
@@ -205,9 +208,7 @@ public:
     __aicore__ inline void UpdateEmbedRowwiseAda()
     {
         this->UniqIndices();
-        momentum1DevOutGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
-        momentum1DevGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
-        indicesUniqGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
+
         
 
 
