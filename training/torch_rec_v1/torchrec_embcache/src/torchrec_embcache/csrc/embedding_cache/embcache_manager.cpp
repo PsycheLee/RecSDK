@@ -445,6 +445,15 @@ void EmbcacheManager::CreateMomentumDir(const std::string& pathPrefix,
     }
 }
 
+int EmbcacheManager::OpenOrThrow(const std::string& filePath, int flags, mode_t mode, const std::string& fileType)
+{
+    int fd = open(filePath.c_str(), flags, mode);
+    if (fd == -1) {
+        throw std::runtime_error("Failed to open " + fileType + " file: " + filePath);
+    }
+    return fd;
+}
+
 TableFileHandles EmbcacheManager::OpenTableFiles(const std::string& prefix, int32_t tableIndex)
 {
     TableFileHandles handles;
@@ -480,51 +489,31 @@ TableFileHandles EmbcacheManager::OpenTableFiles(const std::string& prefix, int3
     }
 
     // === 打开文件描述符（O_APPEND 模式用于 merge 写入）===
-    handles.keyFd = open(handles.keyDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
-    handles.embFd = open(handles.embDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
-
-    if (handles.embFd == -1) {
-        throw std::runtime_error("Failed to open embedding file: " + handles.embDataFile);
-    }
-    if (handles.keyFd == -1) {
-        throw std::runtime_error("Failed to open key file: " + handles.keyDataFile);
-    }
+    handles.keyFd = OpenOrThrow(handles.keyDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640, "key");
+    handles.embFd = OpenOrThrow(handles.embDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640, "embedding");
 
     // Momentum files
     if (optimNum_ > 0) {
-        handles.m1Fd = open(handles.momentum1DataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
-        if (handles.m1Fd == -1) {
-            throw std::runtime_error("Failed to open momentum1 file: " + handles.momentum1DataFile);
-        }
+        handles.m1Fd = OpenOrThrow(handles.momentum1DataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640, "momentum1");
     }
     if (optimNum_ > 1) {
-        handles.m2Fd = open(handles.momentum2DataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
-        if (handles.m2Fd == -1) {
-            throw std::runtime_error("Failed to open momentum2 file: " + handles.momentum2DataFile);
-        }
+        handles.m2Fd = OpenOrThrow(handles.momentum2DataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640, "momentum2");
     }
 
     // === 打开 admit data 文件 ===
     handles.admitFd = -1; // 初始化
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsAdmitEnabled()) {
-        handles.admitFd = open(handles.admitDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
-        if (handles.admitFd == -1) {
-            throw std::runtime_error("Failed to open admit data file: " + handles.admitDataFile);
-        }
+        handles.admitFd = OpenOrThrow(handles.admitDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640, "admit data");
     }
 
     // === 打开 evict data 文件 ===
     handles.evictKeyFd = -1;
     handles.evictTsFd = -1;
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsEvictEnabled()) {
-        handles.evictKeyFd = open(handles.evictKeyDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
-        if (handles.evictKeyFd == -1) {
-            throw std::runtime_error("Failed to open evict key data file: " + handles.evictKeyDataFile);
-        }
-        handles.evictTsFd = open(handles.evictTsDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640);
-        if (handles.evictTsFd == -1) {
-            throw std::runtime_error("Failed to open evict timestamp data file: " + handles.evictTsDataFile);
-        }
+        handles.evictKeyFd = OpenOrThrow(handles.evictKeyDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640,
+                                         "evict key data");
+        handles.evictTsFd = OpenOrThrow(handles.evictTsDataFile.c_str(), O_RDWR | O_CREAT | O_APPEND, 0640,
+                                        "evict timestamp data");
     }
 
     return handles;
