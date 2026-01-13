@@ -148,11 +148,11 @@ function compile_ops_A5() {
 }
 
 function compile_ops() {
-if [[ "${BUILD_VER}" =~ ^(A2|A3|310P)$ ]]; then
-        compile_ops_v220
-    elif [ "${BUILD_VER}" == "A5" ]; then
-        compile_ops_A5
-    fi
+  if [ "${BUILD_VER}" == "A5" ]; then
+      compile_ops_A5
+  else
+      compile_ops_v220
+  fi
 }
 
 function get_tar_pkg() {
