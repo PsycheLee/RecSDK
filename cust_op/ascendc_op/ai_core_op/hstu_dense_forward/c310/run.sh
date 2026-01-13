@@ -45,7 +45,6 @@ rm -rf ./hstu_dense_forward
 msopgen gen -i ../v220/hstu_dense_forward.json -f tf -c ${ai_core} -lan cpp -out ./hstu_dense_forward -m 0 -op HstuDenseForward
 cp -rf ../v220/op_kernel hstu_dense_forward/
 # 用 c310 目录下的 A5 版本文件覆盖 bsnd.h
-cp -rf ../c310/op_kernel/hstu_dense_forward_kernel_patten_bsnd.h hstu_dense_forward/op_kernel/
 cp -rf ../v220/op_host/*.h hstu_dense_forward/op_host/
 cp -rf ../v220/op_host/hstu_*.cpp hstu_dense_forward/op_host/
 cp -rf ../v220/op_host/tiling_policy.cpp hstu_dense_forward/op_host/
@@ -53,6 +52,8 @@ cp -rf ../v220/op_host/tiling_policy_factory.cpp hstu_dense_forward/op_host/
 cp -rf ../v220/op_host/tiling_policy_normal.cpp hstu_dense_forward/op_host/
 cp -rf ../v220/op_host/tiling_policy_jagged.cpp hstu_dense_forward/op_host/
 cp -rf ../v220/op_host/tiling_policy_paged.cpp hstu_dense_forward/op_host/
+cp -rf ../c310/op_kernel/ hstu_dense_forward/
+cp -rf ../c310/op_host/ hstu_dense_forward/
 
 cd hstu_dense_forward
 
