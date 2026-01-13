@@ -67,7 +67,7 @@ struct ColLineBaseInfo {
     uint32_t curSeqLen;
 };
 
-struct JaggedTaskInfo {
+struct JaggedTaskInfoColMajor {
     uint32_t taskId;  // 基本块任务id，参与临时存储块的偏移计算
     ColLineBaseInfo* colBlockPtr;
     uint32_t rowId;
@@ -141,7 +141,7 @@ public:
     using VsInterface = VectorScoreInterface<qType, VectorScoreType>;
     __aicore__ inline HstuJaggedF16R0Kernel() {}
 
-    __aicore__ inline void Compute(JaggedArgs& args, MmInterface* mmInterface, VsInterface* vectorScoreInterface)
+    __aicore__ inline void Compute(Args& args, MmInterface* mmInterface, VsInterface* vectorScoreInterface)
 
     {
         mm_mgmt_ = mmInterface;
@@ -154,7 +154,7 @@ public:
         qAccumKernel_.DoCopyQGrad();
     }
     // 初始化
-    __aicore__ inline void InitShapeInfo(JaggedArgs& args)
+    __aicore__ inline void InitShapeInfo(Args& args)
     {
         // 基础信息初始化
         totalBatchSize_ = backwardTilingData_->seqLen;
@@ -165,7 +165,7 @@ public:
         biasGradSeqLen_ = backwardTilingData_->biasGradSeqLen;
     }
 
-    __aicore__ inline void InitAttrInfo(JaggedArgs& args)
+    __aicore__ inline void InitAttrInfo(Args& args)
     {
         siluScale_ = backwardTilingData_->siluScale;
         targetGroupSize_ = backwardTilingData_->targetGroupSize;
@@ -176,7 +176,7 @@ public:
         enableBias_ = backwardTilingData_->enableBias == 1;
         maskType_ = MaskType(backwardTilingData_->maskType);
     }
-    __aicore__ inline void InitGtInfo(JaggedArgs& args)
+    __aicore__ inline void InitGtInfo(Args& args)
     {
         numContextGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numContext), batchSize_);
         numTargetGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numTarget), batchSize_);
@@ -188,7 +188,7 @@ public:
         biasGradGt_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(args.attnBiasGrad), totalElementOfAttnBias);
     }
 
-    __aicore__ inline void InitLayoutInfo(JaggedArgs& args)
+    __aicore__ inline void InitLayoutInfo(Args& args)
     {
         // Layout初始化
         uint32_t lastDimStride1 = 1;
@@ -203,7 +203,7 @@ public:
             MakeStride(headNum_ * maxSeqLen_ * maxSeqLen_, maxSeqLen_ * maxSeqLen_, maxSeqLen_, lastDimStride1));
     }
 
-    __aicore__ inline void Init(JaggedArgs& args)
+    __aicore__ inline void Init(Args& args)
     {
         backwardTilingData_ = args.tilingDataPtr;
         InitShapeInfo(args);
@@ -227,7 +227,7 @@ public:
         vectorScoreInterface_->Init(&pipe, bnssLayout_, &vectorScoreAttrs, &vectorScoreGtInfo);
     }
 
-    __aicore__ inline void InitBlockSplit(JaggedArgs& args)
+    __aicore__ inline void InitBlockSplit(Args& args)
     {
         const int blockId = GetBlockIdx();
         this->batchSize_ = GetBatchSizeFromJaggedOffsetThis(seqOffsetsGt_, this->batchSize_ + 1);
@@ -519,7 +519,7 @@ public:
             const int64_t rowLimit = thisColLineInfo.blockLimit;
 
             for (int64_t rowId = 0; rowId < rowLimit; rowId++) {
-                JaggedTaskInfo& args = this->computeTaskInfo_[taskId % COMPUTE_PIPE_NUM];
+                JaggedTaskInfoColMajor& args = this->computeTaskInfo_[taskId % COMPUTE_PIPE_NUM];
                 args.taskId = taskId;
                 args.colBlockPtr = &thisColLineInfo;
 
@@ -610,7 +610,7 @@ public:
 protected:
     uint32_t startColBlock_ = 0;
     uint32_t endColBlock_ = 0;
-    JaggedTaskInfo computeTaskInfo_[COMPUTE_PIPE_NUM] = {};  // 局部循环/函数内赋值, 默认初始化
+    JaggedTaskInfoColMajor computeTaskInfo_[COMPUTE_PIPE_NUM] = {};  // 局部循环/函数内赋值, 默认初始化
     const HstuDenseBackwardTilingData* __restrict backwardTilingData_{
         nullptr};                               // Compute()赋值: backwardTilingData_ = args.tilingDataPtr
     GlobalTensor<seqOffsetType> seqOffsetsGt_;  // PreInit中SetGlobalBuffer
