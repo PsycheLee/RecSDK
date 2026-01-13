@@ -23,6 +23,7 @@ See the License for the specific language governing permissions and
 
 #include "kernel_operator.h"
 #include "lib/matmul_intf.h"
+#include "hstu_common_const.h"
 
 using namespace AscendC;
 

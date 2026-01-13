@@ -178,8 +178,8 @@ public:
     }
     __aicore__ inline void InitGtInfo(Args& args)
     {
-        numContextGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numContext), batchSize_);
-        numTargetGt_.SetGlobalBuffer(reinterpret_cast<__gm__ int64_t*>(args.numTarget), batchSize_);
+        numContextGt_.SetGlobalBuffer(reinterpret_cast<__gm__ seqOffsetType*>(args.numContext), batchSize_);
+        numTargetGt_.SetGlobalBuffer(reinterpret_cast<__gm__ seqOffsetType*>(args.numTarget), batchSize_);
         seqOffsetsGt_.SetGlobalBuffer(reinterpret_cast<__gm__ seqOffsetType*>(args.seqOffset), this->batchSize_ + 1);
         int64_t totalElementOfAttnBias = batchSize_ * maxSeqLen_ * headNum_ * headDim_;
         baisGt_.SetGlobalBuffer(reinterpret_cast<__gm__ qType*>(args.attnBias), totalElementOfAttnBias);
@@ -589,8 +589,8 @@ public:
     TPipe pipe;  // pipe.InitBuffer等初始化
 
     // Gt
-    GlobalTensor<int64_t> numContextGt_;
-    GlobalTensor<int64_t> numTargetGt_;
+    GlobalTensor<seqOffsetType> numContextGt_;
+    GlobalTensor<seqOffsetType> numTargetGt_;
 
     GlobalTensor<qType> baisGt_;
     GlobalTensor<qType> maskGt_;
