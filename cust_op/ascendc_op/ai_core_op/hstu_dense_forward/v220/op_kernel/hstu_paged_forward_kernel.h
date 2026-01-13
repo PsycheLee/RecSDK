@@ -341,6 +341,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<qType, oType, enableBias, isQ
                 taskinfo.actualSeqLen,
                 taskinfo.actualSeqLenK,
                 this->blockHeight,
+                this->blockHeight,
                 taskinfo.numContext,
                 taskinfo.numTarget,
                 this->targetGroupSize,
