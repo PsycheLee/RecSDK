@@ -98,7 +98,7 @@ class RankMixingInput(BaseModel):
         return proj_x
 
 @ModelRegistry.register()        
-class TokenMxing(BaseModel):
+class TokenMixing(BaseModel):
     def __init__(self, model_cfg: Dict, common_hp: Dict, model_cls_dict: Dict):
         """
         RankMixer中的TokenMixing模块,
@@ -121,7 +121,6 @@ class TokenMxing(BaseModel):
         self.ln = torch.nn.LayerNorm((inner_dim,), eps=1e-7)
         
     def forward(self, x):
-        # -- todo:每个头 (attention head) 对 token 维度使用可学习混合矩阵，对 token 进行线性变换，然后加残差
         # 对每个头（或整体）学习一个 token mixing matrix M ∈ ℝ^{T×T}
         # X' = M * X，直接把 token 信息线性组合到其他 token
         B, D = x.size(0), x.size(2)
@@ -665,7 +664,7 @@ class SparseMoE_Gemm(BaseModel):
         return self.ln(s + v), (reg_loss, sparsity)
 
 
-@ModelRegistry.register(req_subs={"TokenMxing", "SparseMoE"})    
+@ModelRegistry.register(req_subs={"TokenMixing", "SparseMoE"})    
 class RankMixerBlock(BaseModel):
     def __init__(self, model_cfg: Dict, common_hp: Dict, model_cls_dict: Dict):
         super().__init__(model_cfg=model_cfg, common_hp=common_hp, model_cls_dict=model_cls_dict)
@@ -682,11 +681,11 @@ class RankMixerBlock(BaseModel):
         sparseMOE = model_cfg[Const.HP].get("sparseMOE")
         top_k_number = model_cfg[Const.HP].get("top_k_number")
         
-        self.model_cfg[Const.SUB_MODELS]["TokenMxing"][Const.HP] = {"dim_per_token": dim_per_token,
+        self.model_cfg[Const.SUB_MODELS]["TokenMixing"][Const.HP] = {"dim_per_token": dim_per_token,
                                                                    "x_dim": all_dim,
                                                                    "k": k,
                                                                    "k_multiplier": k_multiplier}
-        self.tokenmixing = self.init_sub_model("TokenMxing")
+        self.tokenmixing = self.init_sub_model("TokenMixing")
         
         self.model_cfg[Const.SUB_MODELS]["SparseMoE"][Const.HP] = {"num_experts_per_token": num_experts,
                                                                    "inner_dim": inner_dim,

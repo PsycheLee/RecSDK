@@ -231,11 +231,11 @@ def save_loss_csv_file(loss_list, step_list):
     sublists = [loss_list[i * step_total: (i + 1) * step_total] for i in range(int(step_length))]
     # 转置后计算每列的平均值
     score_avg_list = [sum(values) / step_length for values in zip(*sublists)]
-    setp_avg_dict = {k: v for k, v in zip(step_list, score_avg_list)}
+    step_avg_dict = {k: v for k, v in zip(step_list, score_avg_list)}
 
     df = pd.DataFrame({
-        'step': list(setp_avg_dict.keys()),
-        'loss': [round(v, 6) for v in setp_avg_dict.values()]
+        'step': list(step_avg_dict.keys()),
+        'loss': [round(v, 6) for v in step_avg_dict.values()]
     })
     # 按键排序
     df = df.sort_values('step')
@@ -688,14 +688,14 @@ def evaluate_step(model, exec_cb: Callable[[int], Tuple[torch.Tensor, Sequential
 
                 if check_precision:
                     print(f"check precision between eager and inductor model.")
-                    eager_eval_dict, eager_emb_output = eval_metrics_v2_from_tensors(
+                    eager_emb_output = eval_metrics_v2_from_tensors(
                         eval_state, eager_model, model_input, eval_seq_features, target_ids,
                         target_ratings=None,
                         user_max_batch_size=train_conf["eval_batch_size"],
                         dtype=None,
                         filter_invalid_ids=filter_invalid_ids,
                     )
-                    inductor_eval_dict, inductor_emb_output = eval_metrics_v2_from_tensors(
+                    inductor_emb_output = eval_metrics_v2_from_tensors(
                         eval_state, model, model_input, eval_seq_features, target_ids,
                         target_ratings=None,
                         user_max_batch_size=train_conf["eval_batch_size"],
