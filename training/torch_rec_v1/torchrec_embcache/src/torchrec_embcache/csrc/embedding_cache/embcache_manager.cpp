@@ -864,7 +864,7 @@ void EmbcacheManager::RecordTimestamp(const at::Tensor& batchKeys, const std::ve
     const std::vector<int32_t>& curTableIndices = tableIndices.empty() ? embTableIndies_ : tableIndices;
     TORCH_CHECK(curTableIndices.size() == embTableIndies_.size(),
                 "tableIndices size must be equal to embTableIndies_ size");
-    auto newOffsetPerkey = GetNewOffsetPerKey(offsetPerKey, curTableIndices);
+    auto newOffsetPerKey = GetNewOffsetPerKey(offsetPerKey, curTableIndices);
     TORCH_CHECK(curTableIndices.size() + 1 == newOffsetPerKey.size(),
                 "tableIndices size+1 must be equal to newOffsetPerKey size");
 
