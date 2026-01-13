@@ -38,7 +38,7 @@ class GR_model(BaseModel):
         infer_items_key = feat_conf.get("infer_items_key", "sequence_item_ids")
         self.use_user_embedding = common_hp["train_conf"].get("use_user_embedding", True)
         self.embedding_module: EmbeddingModule = self.init_sub_model("EmbeddingModule")
-        self.input_propcessor_module: InputFeaturesPreprocessorModule = self.init_sub_model("InputFeaturesPreprocessorModule")
+        self.input_processor_module: InputFeaturesPreprocessorModule = self.init_sub_model("InputFeaturesPreprocessorModule")
         self.sequence_model: SequentialModule = self.init_sub_model("SequentialModule")
         self._action_as_seperate_token : bool = model_conf.get("action_as_seperate_token", True)
         self.negative_sampler: NegativesSampler = None if "NegativesSampler" not in model_cfg[Const.SUB_MODELS] \
@@ -127,7 +127,7 @@ class GR_model(BaseModel):
                 )
         # 如果是在推理时，将历史序列和候选集序列拼接后返回；如果在训练，则只返回历史序列。
         if (torch.onnx.is_in_onnx_export() or not self.training) and num_rerank > 0:
-            past_lengths_after_input_processor, user_embeddings, _ = self.input_propcessor_module(
+            past_lengths_after_input_processor, user_embeddings, _ = self.input_processor_module(
                 user_feature_embs=user_feature_embs,
                 past_lengths=past_lengths,
                 past_ids=past_ids,
@@ -135,7 +135,7 @@ class GR_model(BaseModel):
                 past_payloads=past_payloads,
                 num_rerank=num_rerank
             )
-            rerank_embeddings = self.input_propcessor_module.process_rerank_embs(
+            rerank_embeddings = self.input_processor_module.process_rerank_embs(
                 rerank_embs=candidate_embeddings,
                 past_lengths=past_lengths_after_input_processor
             )
@@ -143,7 +143,7 @@ class GR_model(BaseModel):
             all_timestamps = torch.concat(
                 [past_payloads[self.infer_timestamps_key], past_payloads['candidate_' + self.infer_timestamps_key]], dim=1)
         else:
-            past_lengths_after_input_processor, user_embeddings, _ = self.input_propcessor_module(
+            past_lengths_after_input_processor, user_embeddings, _ = self.input_processor_module(
                 user_feature_embs=user_feature_embs,
                 past_lengths=past_lengths,
                 past_ids=past_ids,

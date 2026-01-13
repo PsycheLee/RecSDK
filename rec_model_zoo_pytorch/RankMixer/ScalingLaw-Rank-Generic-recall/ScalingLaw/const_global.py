@@ -41,7 +41,7 @@ class DataTarget(object):
     def calculate_positive_rate_task(self):
         self.rate_positive_task = self.num_positive / self.num_task_all
 
-    def calculate_positive_rate_task(self):
+    def calculate_positive_rate_all(self):
         self.rate_positive_all = self.num_positive / self.num_all
 
     def save_data(self, rank=0):
