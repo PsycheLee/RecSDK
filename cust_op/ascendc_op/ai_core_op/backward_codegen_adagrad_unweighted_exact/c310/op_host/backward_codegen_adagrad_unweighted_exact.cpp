@@ -248,7 +248,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
   // Tiling
     size_t coreNum = ascendPlatform.GetCoreNumAiv();
     OPS_CHECK(coreNum == 0, OPS_LOG_E("Tiling Debug", "Core num is 0."), return ge::GRAPH_FAILED);
-
+    // coreNum = 1;
     int bitNum = 2;
     // 修改workspace计算逻辑以适配atomiccas优化方案
     // workspace现在包含三部分：
@@ -257,8 +257,11 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     // 3. 每个核的计数器：用于记录每个核处理后得到的唯一索引数量(uint32_t类型)
     int64_t totalHashSize = static_cast<int64_t>(std::pow(bitNum, total_hash_size_bits));  // 计算最大可能的哈希表大小：2^total_hash_size_bits
     size_t markerSize = totalHashSize * sizeof(uint32_t);  // 标记区域大小 = 最大哈希表大小 * 每个标记的字节数
-    size_t indicesUniqSize = tiling.get_indicesDim0() * sizeof(uint64_t);  // 去重索引列表大小 = 输入indices数量 * 每个索引的字节数
+    size_t indicesUniqSize = tiling.get_indicesDim0() * sizeof(int64_t) * 3;  // 0, total_index, 1 weights_offset, 2 embedim
     // indicesUniqSize += 128;
+    if (tiling.get_indicesDim0() < coreNum) {
+        coreNum = tiling.get_indicesDim0();
+    }
     
     currentWorkspace[0] = markerSize + indicesUniqSize + systemWorkspacesSize;
 
