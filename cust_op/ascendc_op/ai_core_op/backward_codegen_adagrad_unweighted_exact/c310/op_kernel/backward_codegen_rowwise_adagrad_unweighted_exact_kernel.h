@@ -125,19 +125,19 @@ __aicore__ __simd_vf__ inline void AdagradCompute(
  * @param inputMoment Input momentum tensor
  * @param index Index tensor
  * @param gatherOutput Output tensor for gathered values
- * @param output_total_length Total length of output
+ * @param outputTotalLength Total length of output
  * @param maxD Maximum dimension
  */
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_gather(
+__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtGather(
     __gm__ float volatile *inputMoment,
     __gm__ int64_t volatile *index,
     __ubuf__ float *gatherOutput,
-    int64_t output_total_length,
+    int64_t outputTotalLength,
     int64_t maxD
     )
 {
     int idx = AscendC::Simt::GetThreadIdx<0>();
-    if (idx >= output_total_length) {
+    if (idx >= outputTotalLength) {
         return;
     }
 
@@ -154,18 +154,18 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_gath
  * @param inputMoment Input momentum tensor
  * @param index Index tensor
  * @param gatherOutput Values to scatter
- * @param output_total_length Total length of output
+ * @param outputTotalLength Total length of output
  * @param maxD Maximum dimension
  */
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_scather(
+__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatter(
     __gm__ float volatile *inputMoment,
     __gm__ volatile int64_t *index,
     __ubuf__ float *gatherOutput,
-    int64_t output_total_length,
+    int64_t outputTotalLength,
     int64_t maxD)
 {
     int idx = AscendC::Simt::GetThreadIdx<0>();
-    if (idx >= output_total_length) {
+    if (idx >= outputTotalLength) {
         return;
     }
     int64_t totalIndex = index[idx * TRIAD_STRIDE];
@@ -191,7 +191,7 @@ public:
      * @param b Second value
      * @return Minimum of a and b
      */
-    __aicore__ inline int64_t min_int64(int64_t a, int64_t b) {
+    __aicore__ inline int64_t MinInt64(int64_t a, int64_t b) {
         return (a < b) ? a : b;
     }
     
@@ -217,8 +217,8 @@ public:
 
         int64_t total = validListLen;
         int64_t remain = total;
-        int numOfOut = 2;
-        int indicesNumOneBlock = blockLen / numOfOut / maxD;
+        int outputTensorCount = 2;
+        int indicesNumOneBlock = blockLen / outputTensorCount / maxD;
         int outIndex = 0 * maxD;
         int outIndex1 = 1 * maxD;
         UpdateArgs updateArgs[MAX_ARGS_PIPE_LEN];
@@ -238,9 +238,9 @@ public:
             __gm__ int64_t* triadPtr = indicesUniqStartOffsetPtr;
             while (thisLen < indicesNumOneBlock && remain > 0) {
 
-                int64_t thisIndForTotalTable = triadPtr[0];
-                int64_t actualWeightOffset   = triadPtr[1];
-                int64_t embedDim            = triadPtr[2];
+                int64_t thisIndForTotalTable = triadPtr[INDEX_EMBED_DIM];
+                int64_t actualWeightOffset   = triadPtr[INDEX_THIS_OUT_OFFSET];
+                int64_t embedDim            = triadPtr[INDEX_THIS_MOMENTUM_OFFSET];
 
                 int64_t thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM;
 
@@ -257,9 +257,9 @@ public:
             
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];       
-                DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
+                DataCopy(inputLt[i * maxD * outputTensorCount + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
             }
-            AscendC::Simt::VF_CALL<simt_gather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
+            AscendC::Simt::VF_CALL<SimtGather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
                              (__gm__ float *)momentum1DevGT.GetPhyAddr(),
                              indicesUniqStartOffsetPtr,
                              (__ubuf__ float *)inputLt.GetPhyAddr(),
@@ -276,8 +276,8 @@ public:
             if (useRegBase)    {
                 for (int64_t i = 0; i < thisLen; i++) {
                     UpdateArgs theArgs = updateArgs[i];
-                    int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
-                    int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
+                    int64_t thisGradIndex = i * maxD * outputTensorCount + outIndex;
+                    int64_t thisMomentIndex = i * maxD * outputTensorCount + outIndex1;
                     int64_t embedDim = theArgs.embedDim;
                     
                     const float inv_embed_dim = 1.0f / static_cast<float>(embedDim);
@@ -297,8 +297,8 @@ public:
             } else {
                 for (int64_t i = 0; i < thisLen; i++) {
                     UpdateArgs theArgs = updateArgs[i];
-                    int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
-                    int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;
+                    int64_t thisGradIndex = i * maxD * outputTensorCount + outIndex;
+                    int64_t thisMomentIndex = i * maxD * outputTensorCount + outIndex1;
                     int64_t embedDim = theArgs.embedDim;
                     
                     const float inv_embed_dim = 1.0f / static_cast<float>(embedDim);
@@ -340,7 +340,7 @@ public:
             queIn.FreeTensor(newInputLt); 
             LocalTensor<float> newOutLt = queOut.DeQue<float>();    
 
-            AscendC::Simt::VF_CALL<simt_scather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
+            AscendC::Simt::VF_CALL<SimtScatter>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
                              (__gm__ float *)momentum1DevOutGT.GetPhyAddr(),
                              indicesUniqStartOffsetPtr,
                              (__ubuf__ float *)newOutLt.GetPhyAddr(),
@@ -350,7 +350,7 @@ public:
             SetAtomicAdd<float>();
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
-                int64_t thisGradIndex = i * maxD * numOfOut + outIndex; 
+                int64_t thisGradIndex = i * maxD * outputTensorCount + outIndex; 
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
             }
             SetAtomicNone();
