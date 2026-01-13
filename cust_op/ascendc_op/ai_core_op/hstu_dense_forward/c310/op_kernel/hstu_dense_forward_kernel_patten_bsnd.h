@@ -475,8 +475,7 @@ public:
         bool needMask = false;
         if (causalMask == 1) {
             DoCausalMask<float, CausalMaskT::MASK_TRIL>(inMaskLt, maskOffset, maskLen, blockN,
-                                                
-                maskLen / blockN, sclae);
+                maskLen / blockN, scale);
             needMask = true;
         }
 
