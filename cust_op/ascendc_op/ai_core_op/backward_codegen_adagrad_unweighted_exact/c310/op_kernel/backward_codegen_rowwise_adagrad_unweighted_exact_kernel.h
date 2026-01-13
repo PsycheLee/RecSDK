@@ -25,6 +25,10 @@ constexpr int64_t INDEX_THIS_MOMENTUM_OFFSET = 2;
 constexpr int64_t MOMENTUM_PAD_NUM = 16;
 /// Stride for accessing triad elements
 constexpr int64_t TRIAD_STRIDE = 3;
+constexpr int outputTensorCount = 2;
+constexpr int outputTensorIndex0 = 0;
+constexpr int outputTensorIndex1 = 1;
+
 
 using namespace AscendC;
 using namespace BackwardCodegenUnweightedExact;
@@ -143,7 +147,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtGathe
 
     int64_t totalIndex = index[idx * TRIAD_STRIDE];
 
-    gatherOutput[idx * maxD * 2 + 1 * maxD] = inputMoment[index[idx * TRIAD_STRIDE] * MOMENTUM_PAD_NUM];
+    gatherOutput[idx * maxD * outputTensorCount + outputTensorIndex1 * maxD] = inputMoment[totalIndex * MOMENTUM_PAD_NUM];
 
     AscendC::Simt::ThreadBarrier();
 }
@@ -170,7 +174,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
     }
     int64_t totalIndex = index[idx * TRIAD_STRIDE];
 
-    inputMoment[totalIndex * MOMENTUM_PAD_NUM] = gatherOutput[idx * maxD * 2 + 1 * maxD];
+    inputMoment[totalIndex * MOMENTUM_PAD_NUM] = gatherOutput[idx * maxD * outputTensorCount + outputTensorIndex1 * maxD];
     
     AscendC::Simt::ThreadBarrier();
 }
@@ -184,17 +188,6 @@ public:
     __aicore__ inline BackwardCodegenRowwiseAdagradUnweightedExactKernel() {}
     __aicore__ inline ~BackwardCodegenRowwiseAdagradUnweightedExactKernel() {}
 
-    /**
-     * Returns the minimum of two int64 values
-     * 
-     * @param a First value
-     * @param b Second value
-     * @return Minimum of a and b
-     */
-    __aicore__ inline int64_t MinInt64(int64_t a, int64_t b) {
-        return (a < b) ? a : b;
-    }
-    
     /**
      * Initializes pipeline queues
      */
@@ -217,10 +210,9 @@ public:
 
         int64_t total = validListLen;
         int64_t remain = total;
-        int outputTensorCount = 2;
         int indicesNumOneBlock = blockLen / outputTensorCount / maxD;
-        int outIndex = 0 * maxD;
-        int outIndex1 = 1 * maxD;
+        int outIndex = outputTensorIndex0 * maxD;
+        int outIndex1 = outputTensorIndex1 * maxD;
         UpdateArgs updateArgs[MAX_ARGS_PIPE_LEN];
         if (indicesNumOneBlock >= MAX_ARGS_PIPE_LEN) {
             indicesNumOneBlock = MAX_ARGS_PIPE_LEN;
