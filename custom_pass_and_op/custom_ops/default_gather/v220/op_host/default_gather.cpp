@@ -84,7 +84,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint32_t id_column_copyin;
     if (idx_size== 0) {
         std::cout << "idx_size is 0" << std::endl;
-        return GRAPH_FAILED;
+        return ge::GRAPH_FAILED;
     }
     if (min_part_num != coreNum) {
         id_column_copyin = ((max_single_core_compute_part * (idx_size)) % 32 != 0)
@@ -97,7 +97,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     }
     if (table_size == 0) {
         std::cout << "table_size is 0" << std::endl;
-        return GRAPH_FAILED;
+        return ge::GRAPH_FAILED;
     }
     uint32_t table_row_copyin =
         ((Tablerow * (table_size)) % 32 != 0) ? (((Tablerow * table_size) / 32 + 1) * 32 / table_size) : Tablerow;
