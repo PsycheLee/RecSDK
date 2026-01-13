@@ -190,14 +190,16 @@ EinSumPassStatus SplitEquation(const size_t& num_ops, const size_t& output_num, 
     return EinSumPassStatus::SUCCESS;
 }
 
-uint8_t GetOneNewSubscript(std::vector<uint8_t>& label_used)
+EinSumPassStatus GetOneNewSubscript(std::vector<uint8_t>& label_used, uint8_t& new_label)
 {
     for (size_t i = 0; i < label_used.size(); ++i) {
         if (label_used[i] == 0) {
             label_used[i] = 1;
-            return i;
+            new_label =  i;
+            return EinSumPassStatus::SUCCESS;
         }
     }
+    return EinSumPassStatus::ERROR;
 }
 
 EinSumPassStatus EllipsisReplace(std::vector<TensorDesc>& op_descs, std::vector<std::vector<uint8_t>>& op_labels,
@@ -205,7 +207,7 @@ EinSumPassStatus EllipsisReplace(std::vector<TensorDesc>& op_descs, std::vector<
 {
     int64_t ell_num_dim = 0;
     std::vector<uint8_t> ell_subscripts;
-    for (int i = 0; i < op_labels.size(); ++i) {
+    for (size_t i = 0; i < op_labels.size(); ++i) {
         TensorDesc op_desc = op_descs[i];
         std::vector<uint8_t>& labels = op_labels[i];
         auto n_labels = labels.size();
@@ -220,8 +222,12 @@ EinSumPassStatus EllipsisReplace(std::vector<TensorDesc>& op_descs, std::vector<
                 return EinSumPassStatus::NOT_SUPPORT;
             } else if (ell_num_dim == 0) {
                 ell_num_dim = ndims;
-                for (int k = 0; k < ell_num_dim; k++) {
-                    uint8_t new_subscript = GetOneNewSubscript(label_used);
+                for (int64_t k = 0; k < ell_num_dim; k++) {
+                    uint8_t new_subscript;
+                    if (GetOneNewSubscript(label_used, new_subcript) != EinSumPassStatus::SUCCESS) {
+                        std::cout << "no more subcript available" << std::endl;
+                        return EinSumPassStatus::FAILED;
+                    };
                     ell_subscripts.push_back(new_subscript);
                 }
             }
@@ -321,7 +327,11 @@ EinSumPassStatus BatchRevise(std::map<uint8_t, EinsumDimensionType>& dims_type_m
                           << std::endl;
                 return EinSumPassStatus::ERROR;
             }
-            uint8_t new_subscript = GetOneNewSubscript(label_used);
+            uint8_t new_subscript;
+            if (GetOneNewSubscript(label_used, new_subcript) != EinSumPassStatus::SUCCESS) {
+                std::cout << "no more subcript success" << std::endl;
+                return EinSumPassStatus::ERROR;
+            };
             if (dim_left == 1 && dim_right != 1) {
                 input_labels[0][index_left] = new_subscript;
                 dims_type_map[new_subscript] = EinsumDimensionType::REDUCE;
@@ -423,7 +433,11 @@ EinSumPassStatus CheckDimType(std::vector<std::vector<uint8_t>>& ori_labels, std
             }
         }
         if (add_free_label) {
-            uint8_t new_free_label = GetOneNewSubscript(label_used);
+            uint8_t new_free_label;
+            if (GetOneNewSubscript(label_used, new_free_label) != EinSumPassStatus::SUCCESS) {
+                std::cout << "no more subcript available" << std::endl;
+                return EinSumPassStatus::ERROR;
+            };
             new_label.push_back(new_free_label);
             dims_type_map[new_free_label] = EinsumDimensionType::FREE;
         }
