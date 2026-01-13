@@ -23,6 +23,30 @@ else ()
     set(ASCEND_PATH /usr/local/Ascend/ascend-toolkit/latest)
 endif()
 
+if (DEFINED ENV{ASCEND_CUSTOM_OPP_PATH})
+    set(ASCEND_CUSTOM_OPP_PATH $ENV{ASCEND_CUSTOM_OPP_PATH})
+else ()
+    set(ASCEND_CUSTOM_OPP_PATH "")
+    message(WARNING "未定义环境变量 ASCEND_CUSTOM_OPP_PATH，将跳过该路径的include")
+endif()
+
+set(ASCEND_CUSTOM_OPP_INCLUDE_PATHS "")  
+if (ASCEND_CUSTOM_OPP_PATH)
+    string(REPLACE ":" ";" ASCEND_CUSTOM_OPP_PATH_LIST ${ASCEND_CUSTOM_OPP_PATH})
+    
+    foreach(SINGLE_PATH ${ASCEND_CUSTOM_OPP_PATH_LIST})
+        string(STRIP ${SINGLE_PATH} SINGLE_PATH_STRIPPED)
+        
+        set(CUSTOM_OPP_INCLUDE_PATH "${SINGLE_PATH_STRIPPED}/op_proto")
+        
+        if (IS_DIRECTORY ${CUSTOM_OPP_INCLUDE_PATH})
+            list(APPEND ASCEND_CUSTOM_OPP_INCLUDE_PATHS ${CUSTOM_OPP_INCLUDE_PATH})
+        else ()
+            message(WARNING "路径不存在，跳过：${CUSTOM_OPP_INCLUDE_PATH}")
+        endif()
+    endforeach()
+endif()
+
 aux_source_directory(${PROJECT_SOURCE_DIR}/src SRC_LIST)
 
 set(common_compile_options
@@ -55,7 +79,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${ASCEND_PATH}/include/register
     ${ASCEND_PATH}/include
     ${ASCEND_PATH}/opp/vendors/customize/op_proto
-    ${ASCEND_PATH}/opp/vendors/default_gather/op_proto
+    ${ASCEND_CUSTOM_OPP_INCLUDE_PATHS}
 )
 
 target_link_directories(${PROJECT_NAME} PRIVATE
