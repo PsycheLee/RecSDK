@@ -911,13 +911,13 @@ public:
 
     // Matmul
     using QK_MM_A_T = std::conditional_t<
-        std::is_same_v<qType, float>,
+        std::is_same<qType, float>::value,
         matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
         matmul::MatmulType<TPosition::TSCM, CubeFormat::NZ, qType, false>
         >;
     using QK_MM_CB_T = std::conditional_t<
-        std::is_same_v<qType, float>,
-        matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType>, CopyQKB1<qType>>,
+        std::is_same<qType, float>::value,
+        matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType, blockM, blockN, blockK>, CopyQKB1<qType, blockM, blockN, blockK>>,
         matmul::MatmulCallBackFunc<nullptr, nullptr, CopyQKB1<qType>>
         >;
     using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
@@ -932,7 +932,7 @@ public:
     using SV_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>;
     using SV_MM_C_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, float, false>;
     using SV_MM_BIAS_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType>;
-    using SV_MM_CB_T = matmul::MatmulCallBackFunc<nullptr, nullptr, CopySVB1<qType>>;
+    using SV_MM_CB_T = matmul::MatmulCallBackFunc<nullptr, nullptr, CopySVB1<qType, blockM, blockN, blockK>>;
     static constexpr auto staticSvTilingCfg = GetMatmulApiTiling<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T>(
         svMMConfig, MATMUL_L1_SIZE);
     matmul::Matmul<SV_MM_A_T, SV_MM_B_T, SV_MM_C_T, SV_MM_BIAS_T, staticSvTilingCfg, SV_MM_CB_T> svMatmul;
