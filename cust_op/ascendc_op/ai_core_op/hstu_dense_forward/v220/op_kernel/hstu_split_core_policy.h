@@ -33,7 +33,6 @@ template <typename oType, CausalMaskT maskType, int64_t blockM, int64_t blockN>
 class BlockTaskAssign {
 public:
     __aicore__ inline BlockTaskAssign(uint32_t coreNum,
-                                      int64_t blockLen,
                                       int64_t batchSize,
                                       int64_t headNum,
                                       int64_t tgsize,

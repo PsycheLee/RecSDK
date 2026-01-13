@@ -575,17 +575,17 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<qType, oType, enableBias, isQ
 
     int blocks[4] = {0};  // start block id, end block id
     if constexpr (maskType == CausalMaskT::MASK_TRIL) {
-        auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_TRIL,blockM, blockN>(
+        auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_TRIL, blockM, blockN>(
             coreNum, this->batchSize, this->headNum, this->targetGroupSize, seqOffsetsQGt,
             seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
         taskAssigner.Compute(blocks, blockId);
     } else if constexpr (maskType == CausalMaskT::MASK_CUSTOM) {
-        auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_CUSTOM,blockM, blockN>(
+        auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_CUSTOM, blockM, blockN>(
             coreNum, this->batchSize, this->headNum, this->targetGroupSize, seqOffsetsQGt,
             seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
         taskAssigner.Compute(blocks, blockId);
     } else {
-        auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_NONE,blockM, blockN>(
+        auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_NONE, blockM, blockN>(
             coreNum, this->batchSize, this->headNum, this->targetGroupSize, seqOffsetsQGt,
             seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
         taskAssigner.Compute(blocks, blockId);
