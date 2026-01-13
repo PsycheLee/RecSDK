@@ -50,7 +50,7 @@ namespace BackwardCodegenRowwiseAdagradUnweightedExact {
  * @param oneRepeat Size of one repeat operation
  * @param eps Epsilon value for numerical stability
  * @param learning_rate Learning rate
- * @param inv_embed_dim Inverse of embedding dimension
+ * @param invEmbedDim Inverse of embedding dimension
  */
 template <typename T>
 __aicore__ __simd_vf__ inline void AdagradCompute(
@@ -63,7 +63,7 @@ __aicore__ __simd_vf__ inline void AdagradCompute(
     uint32_t oneRepeat,
     float eps, 
     float learning_rate,
-    float inv_embed_dim)
+    float invEmbedDim)
 {
     // === Scalar mask: must be a variable (lvalue) ===
     uint32_t scalarLen = 1;
@@ -88,7 +88,7 @@ __aicore__ __simd_vf__ inline void AdagradCompute(
         AscendC::MicroAPI::Add(vSumTotal, vSumTotal, vSumSq, maskScalar);
     }
 
-    AscendC::MicroAPI::Muls(vSumTotal, vSumTotal, inv_embed_dim, maskScalar);
+    AscendC::MicroAPI::Muls(vSumTotal, vSumTotal, invEmbedDim, maskScalar);
 
     // --- Step 2: Update momentum (scalar) ---
     AscendC::MicroAPI::RegTensor<float> vMomentOld, vNewMoment;
