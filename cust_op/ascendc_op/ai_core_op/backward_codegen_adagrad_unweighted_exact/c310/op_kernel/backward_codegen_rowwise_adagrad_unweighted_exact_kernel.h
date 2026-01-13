@@ -157,7 +157,7 @@ public:
     
     __aicore__ inline void InitPipe()
     {
-        // 调用父类的InitPipe方法初始化基本队列
+
         BackwardCodegenUnweightedExactKernel::InitPipe();
     }
 
@@ -171,8 +171,8 @@ public:
         indicesUniqGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
         
 
-        // 参考ClearGrad函数的计算方式，初始化当前核的处理范围
-        int64_t total = validListLen;  // 使用有效索引数量
+
+        int64_t total = validListLen;
         int64_t remain = total;
         int numOfOut = 2;
         int indicesNumOneBlock = blockLen / numOfOut / maxD;
@@ -184,9 +184,9 @@ public:
         }
 
         TQue<TPosition::VECIN, 1> queGradSq;
-        pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float)); // 只需 maxD 个 float
+        pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float));
         TQue<TPosition::VECIN, 1> queScalar;
-        pipe.InitBuffer(queScalar, 2, sizeof(float)); // 只需 maxD 个 float
+        pipe.InitBuffer(queScalar, 2, sizeof(float));
         
 
         while (remain > 0) {
@@ -194,36 +194,28 @@ public:
             __gm__ int64_t * indicesUniqStartOffsetPtr = (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + (offsetOfThisCore + total - remain) * 3;
             __gm__ int64_t* triadPtr = indicesUniqStartOffsetPtr;
             while (thisLen < indicesNumOneBlock && remain > 0) {
-                // 直接读取三元组
+
                 int64_t thisIndForTotalTable = triadPtr[0];
-                int64_t actualWeightOffset   = triadPtr[1];  // ✅ 这就是你要的 per-index weight offset
+                int64_t actualWeightOffset   = triadPtr[1];
                 int64_t embedDim            = triadPtr[2];
 
-                // 动量偏移仍按全局 index 计算（假设动量是 flat 存储，每行 MOMENTUM_PAD_NUM 个元素）
                 int64_t thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM;
 
-                // 存入 args 或 local tensor
                 updateArgs[thisLen].embedDim = embedDim;
-                updateArgs[thisLen].thisOutOffset = actualWeightOffset;   // 直接用！
+                updateArgs[thisLen].thisOutOffset = actualWeightOffset;
                 updateArgs[thisLen].thisMomentumOffset = thisMomentumOffset;
                 
                 thisLen += 1;
-                triadPtr += 3;   // ✅ 移动到下一个三元组
-                remain -= 1;     // ✅ 注意：这里要减 remain！
+                triadPtr += 3;
+                remain -= 1;
             }
             
             LocalTensor<float> inputLt = queIn.AllocTensor<float>();
             
             #if USE_SIMT_GATHER
-            // 使用SIMT方式的数据拷贝
-            
             for (int64_t i = 0; i < thisLen; i++) {
-                UpdateArgs theArgs = updateArgs[i];
-                
+                UpdateArgs theArgs = updateArgs[i];       
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
-
-                // DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
-                // inputLt.SetValue(i * maxD * numOfOut + outIndex1, momentum1DevGT.GetValue(theArgs.thisMomentumOffset));
             }
             AscendC::Simt::VF_CALL<simt_gather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
                              (__gm__ float *)momentum1DevGT.GetPhyAddr(),
@@ -239,7 +231,6 @@ public:
                 UpdateArgs theArgs = updateArgs[i];
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
                 DataCopy(inputLt[i * maxD * numOfOut + outIndex1], momentum1DevGT[theArgs.thisMomentumOffset], MOMENTUM_PAD_NUM);
-                // inputLt.SetValue(i * maxD * numOfOut + outIndex1, momentum1DevGT.GetValue(theArgs.thisMomentumOffset));
             }
 #endif
             queIn.EnQue(inputLt);
@@ -318,7 +309,6 @@ public:
             LocalTensor<float> newOutLt = queOut.DeQue<float>();    
 
     #if USE_SIMT_GATHER
-                        // 使用SIMT方式的数据拷贝
             AscendC::Simt::VF_CALL<simt_scather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
                              (__gm__ float *)weightsDevOutGT.GetPhyAddr(),
                              (__gm__ float *)momentum1DevOutGT.GetPhyAddr(),
@@ -331,12 +321,8 @@ public:
             SetAtomicAdd<float>();
             for (int64_t i = 0; i < thisLen; i++) {
                 UpdateArgs theArgs = updateArgs[i];
-                int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
-                int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;   
-               
+                int64_t thisGradIndex = i * maxD * numOfOut + outIndex; 
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
-                // momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, newOutLt.GetValue(thisMomentIndex));
-                // DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
             }
             SetAtomicNone();
     #else 
@@ -346,7 +332,6 @@ public:
                 int64_t thisGradIndex = i * maxD * numOfOut + outIndex;
                 int64_t thisMomentIndex = i * maxD * numOfOut + outIndex1;    
                 DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
-                // momentum1DevOutGT.SetValue(theArgs.thisMomentumOffset, newOutLt.GetValue(thisMomentIndex));
                 DataCopy(momentum1DevOutGT[theArgs.thisMomentumOffset], newOutLt[thisMomentIndex], MOMENTUM_PAD_NUM);
             }
             SetAtomicNone();
