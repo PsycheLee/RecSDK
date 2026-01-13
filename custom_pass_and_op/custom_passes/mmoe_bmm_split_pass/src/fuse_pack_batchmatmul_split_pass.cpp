@@ -159,6 +159,7 @@ graphStatus CheckMatmulShape(std::vector<GNode> matmul_node_list, bool& transpos
             return GRAPH_FAILED;
         }
         if (transpose_attr_x1_compare != transpose_attr_x1 || transpose_attr_x2_compare != transpose_attr_x2) {
+            std::cout << "transpose_x1 or transpose_x2 attr not align" << std::endl;
             return GRAPH_FAILED;
         }
 
