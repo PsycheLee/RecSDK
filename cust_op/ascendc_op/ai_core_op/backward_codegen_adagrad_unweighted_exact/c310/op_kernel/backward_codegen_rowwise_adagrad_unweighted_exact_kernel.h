@@ -272,7 +272,7 @@ public:
                     int64_t thisMomentIndex = i * maxD * outputTensorCount + outIndex1;
                     int64_t embedDim = theArgs.embedDim;
                     
-                    const float inv_embed_dim = 1.0f / static_cast<float>(embedDim);
+                    const float invEmbedDim = 1.0f / static_cast<float>(embedDim);
                         __local_mem__ float* dstGrad = (__local_mem__ float*)outLt[thisGradIndex].GetPhyAddr();
                         __local_mem__ float* dstMoment = (__local_mem__ float*)outLt[thisMomentIndex].GetPhyAddr();
                         __local_mem__ float* srcGrad = (__local_mem__ float*)newInputLt[thisGradIndex].GetPhyAddr();
@@ -283,7 +283,7 @@ public:
                         uint16_t repeatCount = (theArgs.embedDim + oneRepeat - 1) / oneRepeat;
 
                         VF_CALL<AdagradCompute<float>>(dstGrad, dstMoment, srcGrad, srcMoment, theArgs.embedDim,
-                                                    repeatCount, oneRepeat, eps, learning_rate, inv_embed_dim);
+                                                    repeatCount, oneRepeat, eps, learning_rate, invEmbedDim);
                         
                 }
             } else {
@@ -293,7 +293,7 @@ public:
                     int64_t thisMomentIndex = i * maxD * outputTensorCount + outIndex1;
                     int64_t embedDim = theArgs.embedDim;
                     
-                    const float inv_embed_dim = 1.0f / static_cast<float>(embedDim);
+                    const float invEmbedDim = 1.0f / static_cast<float>(embedDim);
                     
                     // 1. grad^2
                     Mul<float>(gradSq, newInputLt[thisGradIndex], newInputLt[thisGradIndex], embedDim);
@@ -301,7 +301,7 @@ public:
                     // 2. Compute mean_sq
                     uint32_t srcShape[2] = {1, static_cast<uint32_t>(embedDim)};
                     ReduceSum<float, Pattern::Reduce::AR, false>(adaptiveLr, gradSq, srcShape, false);
-                    Muls<float>(outLt[thisMomentIndex], adaptiveLr, inv_embed_dim, 1);
+                    Muls<float>(outLt[thisMomentIndex], adaptiveLr, InvEmbedDim, 1);
 
                     // 3. Compute accum_t = old_accum + mean_sq (for lr only)
                     Add<float>(adaptiveLr, newInputLt[thisMomentIndex], outLt[thisMomentIndex], 1);
