@@ -48,10 +48,6 @@ public:
     void ClearFeatureCountMap();
     void ClearFeatureTimestampMap();
 
-    // 清空准入统计、淘汰统计信息
-    void ClearFeatureCountMap();
-    void ClearFeatureTimestampMap();
-
 private:
     std::string tableName_;
 
