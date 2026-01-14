@@ -195,8 +195,11 @@ ge::graphStatus TilingFuncDense(gert::TilingContext *context)
                 return ge::GRAPH_FAILED);
 
     HstuDenseBackwardTilingData tiling;
-
-    TilingNormalFunc(context, attrs, tiling);
+    if (layout == InputLayout::JAGGED) {	 
+        TilingJaggedFunc(context, attrs, tiling); 
+    } else { 
+        TilingNormalFunc(context, attrs, tiling); 
+    }
 
     return TilingCommonFunc(context, tiling);
 }
@@ -214,7 +217,11 @@ static ge::graphStatus InferShapeDense(gert::InferShapeContext *context)
                 OPS_LOG_E("", "GetInputLayout failed\n"),
                 return ge::GRAPH_FAILED);
     ge::graphStatus result = ge::GRAPH_SUCCESS;
-    result = optiling::NormalInferShape(context);
+    if (layout == InputLayout::JAGGED) {	 
+        result = optiling::JaggedInferShape(context); 
+    } else { 
+        result = optiling::NormalInferShape(context); 
+    }
     return result;
 }
 
@@ -262,8 +269,8 @@ public:
             .Follow("grad", FollowType::DTYPE)
             .FormatList({ge::FORMAT_ND});
         this->Input("seq_offset_q")
-            .ParamType(OPTIONAL)
-            .DataType({ge::DT_INT64})
+            .ParamType(REQUIRED)
+            .DataType({ge::DT_INT32, ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
         this->Input("num_context")
             .ParamType(OPTIONAL)
@@ -271,9 +278,8 @@ public:
             .FormatList({ge::FORMAT_ND});
         this->Input("num_target")
             .ParamType(OPTIONAL)
-            .DataTypeList({ge::DT_FLOAT, ge::DT_FLOAT16})
+            .DataTypeList({ge::DT_INT32, ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
-
         this->Output("q_grad")
             .ParamType(OPTIONAL)
             .Follow("grad", FollowType::DTYPE)
