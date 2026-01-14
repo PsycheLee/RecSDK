@@ -114,11 +114,12 @@ bool CompareTwoVector(const std::vector<T>& vector_0, const std::vector<T>& vect
 EinSumPassStatus transLabels(const std::string& child_equation, const size_t& num_ops,
                              std::vector<std::vector<uint8_t>>& op_labels, std::vector<uint8_t>& label_used)
 {
+    constexpr std::size_t ELLIPSIS_LAST_CHAR_OFFSET = 2;
     std::size_t curr_op = 0;
     bool ell_in_input = false;
     size_t ell_loc = 0;
     for (std::size_t i = 0; i < child_equation.length(); ++i) {
-        if (ell_in_input && ell_loc + 2 >= i) {
+        if (ell_in_input && ell_loc + ELLIPSIS_LAST_CHAR_OFFSET >= i) {
             continue;
         }
         const unsigned char label = child_equation[i];
@@ -132,7 +133,7 @@ EinSumPassStatus transLabels(const std::string& child_equation, const size_t& nu
                               << std::endl;
                     return EinSumPassStatus::ERROR;
                 }
-                if (!(i + 2 < child_equation.length() && child_equation[i + 1] == '.' &&
+                if (!(i + ELLIPSIS_LAST_CHAR_OFFSET < child_equation.length() && child_equation[i + 1] == '.' &&
                       child_equation[i + 2] == '.')) {
                     std::cout << "einsum found \'.\' for operand " + to_string(curr_op) +
                                      "that is not part of any ellipsis."
@@ -195,7 +196,7 @@ EinSumPassStatus GetOneNewSubscript(std::vector<uint8_t>& label_used, uint8_t& n
     for (size_t i = 0; i < label_used.size(); ++i) {
         if (label_used[i] == 0) {
             label_used[i] = 1;
-            new_label =  i;
+            new_label = i;
             return EinSumPassStatus::SUCCESS;
         }
     }
@@ -224,9 +225,9 @@ EinSumPassStatus EllipsisReplace(std::vector<TensorDesc>& op_descs, std::vector<
                 ell_num_dim = ndims;
                 for (int64_t k = 0; k < ell_num_dim; k++) {
                     uint8_t new_subscript;
-                    if (GetOneNewSubscript(label_used, new_subcript) != EinSumPassStatus::SUCCESS) {
+                    if (GetOneNewSubscript(label_used, new_subscript) != EinSumPassStatus::SUCCESS) {
                         std::cout << "no more subcript available" << std::endl;
-                        return EinSumPassStatus::FAILED;
+                        return EinSumPassStatus::ERROR;
                     };
                     ell_subscripts.push_back(new_subscript);
                 }
@@ -234,6 +235,30 @@ EinSumPassStatus EllipsisReplace(std::vector<TensorDesc>& op_descs, std::vector<
             labels.erase(labels.begin() + ell_index);
             labels.insert(labels.begin() + ell_index, ell_subscripts.begin(), ell_subscripts.end());
         }
+        if (iter == labels.end()) {
+            continue;
+        }
+        auto ell_index = distance(labels.begin(), iter);
+        if (ell_num_dim != 0 && ell_num_dim != ndims) {
+            std::cout << "only support two inputs with the same number of axes omitted!" << std::endl;
+            return EinSumPassStatus::NOT_SUPPORT;
+        }
+        if (ell_num_dim != 0) {
+            labels.erase(labels.begin() + ell_index);
+            labels.insert(labels.begin() + ell_index, ell_subscripts.begin(), ell_subscripts.end());
+            continue;
+        }
+        ell_num_dim = ndims;
+        for (int64_t k = 0; k < ell_num_dim; k++) {
+            uint8_t new_subscript;
+            if (GetOneNewSubscript(label_used, new_subscript) != EinSumPassStatus::SUCCESS) {
+                std::cout << "no more subcript available" << std::endl;
+                return EinSumPassStatus::ERROR;
+            };
+            ell_subscripts.push_back(new_subscript);
+        }
+        labels.erase(labels.begin() + ell_index);
+        labels.insert(labels.begin() + ell_index, ell_subscripts.begin(), ell_subscripts.end());
     }
     //  输出替换
     auto iter = std::find(out_labels.begin(), out_labels.end(), ELLIPSIS);
@@ -328,7 +353,7 @@ EinSumPassStatus BatchRevise(std::map<uint8_t, EinsumDimensionType>& dims_type_m
                 return EinSumPassStatus::ERROR;
             }
             uint8_t new_subscript;
-            if (GetOneNewSubscript(label_used, new_subcript) != EinSumPassStatus::SUCCESS) {
+            if (GetOneNewSubscript(label_used, new_subscript) != EinSumPassStatus::SUCCESS) {
                 std::cout << "no more subcript success" << std::endl;
                 return EinSumPassStatus::ERROR;
             };
