@@ -139,12 +139,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
  {
     int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
     int32_t numThreads = AscendC::Simt::GetThreadNum<0>();
-
-    // AscendC::Simt::printf("start threadIdx %d, numThreads %d\n", threadIdx, numThreads);
-
     // === Step 1: 分配本线程负责的连续 local 范围 ===
-    if (lenOfThisCore == 0) {
-        // AscendC::Simt::printf("pre exit0 threadIdx %d, numThreads %d\n", threadIdx, numThreads);     
+    if (lenOfThisCore == 0) {  
         return;
     }
 
@@ -161,7 +157,6 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
     }
 
     if (start >= lenOfThisCore) {
-        //  AscendC::Simt::printf("pre exit1 threadIdx %d, numThreads %d\n", threadIdx, numThreads);
          return;
     }
 
@@ -181,12 +176,10 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
         }
     }
 
-    // AscendC::Simt::printf("start%d, end %d\n", start, end);
     // === Step 3: 遍历本线程负责的连续段 ===
     for (int64_t local_i = start; local_i < end; ++local_i) {
         int64_t global_index_pos = offsetOfThisCore + local_i;
 
-        // AscendC::Simt::printf("global_index_pos %d\n", global_index_pos);
         // 线性推进 currentOffsetIndex 直到覆盖当前 global_index_pos
         // 条件：global_index_pos >= offsets[currentOffsetIndex + 1]
         while (currentOffsetIndex + 1 < offsetsDim0 &&
@@ -199,15 +192,10 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
 
         // 获取原始 index 值
         uint64_t raw_index = enableHash ? hashIndices[global_index_pos] : indices[global_index_pos];
-        // AscendC::Simt::printf("raw_index  %d\n", raw_index);
 
         // 计算全表偏移
         int64_t hashStart = hashSizeCumsumGT[tableIndex];
         uint64_t thisIndForTotalTable = hashStart + raw_index;
-
-        // if (realTotalHashSize <= thisIndForTotalTable) {
-        //      AscendC::Simt::printf("error realTotalHashSize %d , thisIndForTotalTable %d\n", realTotalHashSize, thisIndForTotalTable);
-        // }
 
         // 原子去重
         uint32_t old_flag = AscendC::Simt::AtomicCas(
@@ -231,20 +219,11 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
             indicesUniq[baseIdx + 0] = static_cast<int64_t>(thisIndForTotalTable);
             indicesUniq[baseIdx + 1] = static_cast<int64_t>(actualWeightOffset);
             indicesUniq[baseIdx + 2] = static_cast<int64_t>(embedDim);
-
-            // Optional: Debug print statements if needed
-            // AscendC::Simt::printf("Stored: moindex=%llu, w_off=%llu, dim=%llu\n", 
-            //                       thisIndForTotalTable, actualWeightOffset, embedDim);
         }
 
         
     }
      AscendC::Simt::ThreadBarrier();
-    //  if (threadIdx == 0) {
-    //     bisheng::cce::dcci(validListLenPtr, 0);
-    //  }
-
-    // AscendC::Simt::printf("threadIdx %d, numThreads %d end\n", threadIdx, numThreads);
 }
 
 
