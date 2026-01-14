@@ -65,7 +65,8 @@ public:
         const int64_t scoreTempSpace = blockHeightQ * blockHeightK;
         const int64_t maskTempSpace = blockHeightQ * blockHeightK;
         const int64_t biasOrSGradTempSpace = blockHeightQ * blockHeightK;
-        const int64_t qGradAccumTempSpace = batchSize_ * headNum_ * maxSeqLen_ * headDim_;
+        const int64_t qGradAccumTempSpace = static_cast<int64_t>(batchSize_) * static_cast<int64_t>(headNum_) *
+                                            static_cast<int64_t>(maxSeqLen_) * static_cast<int64_t>(headDim_);
 
         totalTempSpaceForOneVec = MID_USE_TIMES * (vGradAccumTempSpace + kGradAccumTempSpace) * sizeof(float) +
                                   (qkMatmulTempSpace + gvMatmulTempSpace) * sizeof(qType) * COMPUTE_PIPE_NUM;
@@ -101,7 +102,8 @@ public:
 
     __aicore__ inline void ClearQGradAccumTemp(GM_ADDR workspace, int64_t totalTempSpaceForOneVec)
     {
-        int64_t qGradAccumTempSpace = batchSize_ * headNum_ * maxSeqLen_ * headDim_;
+        int64_t qGradAccumTempSpace = static_cast<int64_t>(batchSize_) * static_cast<int64_t>(headNum_) *
+                                      static_cast<int64_t>(maxSeqLen_) * static_cast<int64_t>(headDim_);
 
         // 所有核共享一片globalMemory，且存在累加操作，每次执行需要清理内存防止上次执行结果残留数据影响本次结果
         // 多核执行后需要调用SyncAll保证多核间同步正常
@@ -228,7 +230,7 @@ public:
     GlobalTensor<float> qGradAccumTemp_;
 };
 
-template <typename qType, int64_t blockHeightQ, int64_t blockHeightK, int64_t headDimPadding, class TilingDataType>
+template <typename qType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headDimPadding, class TilingDataType>
 class MmMgmtFp16R0Jagged : public HstuMatmulMgmtInterface<
                                qType, blockHeightQ, blockHeightK, TilingDataType,
                                MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headDimPadding, TilingDataType>> {
@@ -316,7 +318,7 @@ public:
         qGradMatmul_;
 };
 
-template <typename qType, int64_t blockHeightQ, int64_t blockHeightK, int64_t headDimPadding, class TilingDataType>
+template <typename qType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headDimPadding, class TilingDataType>
 class MmMgmtCommon
     : public HstuMatmulMgmtInterface<qType, blockHeightQ, blockHeightK, TilingDataType,
                                      MmMgmtCommon<qType, blockHeightQ, blockHeightK, headDimPadding, TilingDataType>> {
