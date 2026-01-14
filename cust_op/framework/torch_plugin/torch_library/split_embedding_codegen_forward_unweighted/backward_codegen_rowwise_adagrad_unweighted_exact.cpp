@@ -192,20 +192,15 @@ public:
                 .findSchemaOrThrow("fbgemm::split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda", "")
                 .typed<decltype(split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_cuda)>();
 
-        constexpr int64_t PAD_SIZE = 16;
-        auto padded_momentum = at::empty({momentum1_dev.numel(), PAD_SIZE}, momentum1_dev.options());
-        padded_momentum.slice(1, 0, 1).squeeze(1).copy_(momentum1_dev);
-
         const auto grad_dev_weights = embedding_codegen_unweighted_backward_op.call(
             grad_output, dev_weights, uvm_weights, lxu_cache_weights, weights_placements, weights_offsets, D_offsets,
             max_D, hash_size_cumsum, total_hash_size_bits, indices, offsets, pooling_mode, lxu_cache_locations,
             BT_block_size, max_segment_length_per_warp, stochastic_rounding, info_B_num_bits, info_B_mask_int64,
-            use_uniq_cache_locations_bwd, use_homogeneous_placements, padded_momentum, momentum1_uvm,
+            use_uniq_cache_locations_bwd, use_homogeneous_placements, momentum1_dev, momentum1_uvm,
             momentum1_placements, momentum1_offsets, grad_accumulate, grad_accumulate_offsets, hash_indices, unique_ids,
             unique_offsets, unique_inverse, offset_per_key, table_grad_accumulate_offsets, eps, learning_rate,
             use_optimize);
-        momentum1_dev.copy_(padded_momentum.slice(1, 0, 1).squeeze(1));
-
+    
         // Create a variable_list with correct size (42 elements)
         variable_list result(42);
         result[0] = Tensor();           // placeholder autograd tensor
@@ -415,15 +410,18 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
     int64_t iter = 0;
 
     const auto grad_output_conti = grad_output.contiguous();
+    constexpr int64_t PAD_SIZE = 16;
+    auto padded_momentum = at::empty({momentum1_dev.numel(), PAD_SIZE}, momentum1_dev.options());
+    padded_momentum.slice(1, 0, 1).squeeze(1).copy_(momentum1_dev);
 
     EXEC_NPU_CMD(aclnnBackwardCodegenAdagradUnweightedExact, grad_output_conti, dev_weights, uvm_weights,
                  lxu_cache_weights, weights_placements, weights_offsets, D_offsets, hash_size_cumsum, indices, offsets,
-                 lxu_cache_locations, momentum1_dev, momentum1_uvm, momentum1_placements, momentum1_offsets,
+                 lxu_cache_locations, padded_momentum, momentum1_uvm, momentum1_placements, momentum1_offsets,
                  _unused, _unused, _unused, _unused,
                  hash_indices, unique_ids, unique_offsets, unique_inverse, offset_per_key, t_max_D,
                  total_hash_size_bits, pooling_mode, BT_block_size, max_segment_length_per_warp, stochastic_rounding,
                  info_B_num_bits, info_B_mask_int64, use_uniq_cache_locations, use_homogeneous_placements, optim_type,
-                 eps, learning_rate, beta, beta, iter, use_optimize, output, momentum1_dev, _unused, dev_weights);
+                 eps, learning_rate, beta, beta, iter, use_optimize, output, padded_momentum, _unused, dev_weights);
 
     if (!use_optimize) {
         Tensor unique_offsets_size = unique_offsets * t_max_D * output.element_size();
@@ -431,6 +429,7 @@ at::Tensor split_embedding_backward_codegen_rowwise_adagrad_unweighted_exact_npu
         void* new_tensor_device_ptr = output.data_ptr();
         copy_gm_to_gm(new_tensor_device_ptr, grad_accumulate, unique_offsets_size, grad_accumulate_offsets_size);
     }
+    momentum1_dev.copy_(padded_momentum.slice(1, 0, 1).squeeze(1));
     return at::Tensor();
 }
 

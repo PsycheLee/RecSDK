@@ -252,6 +252,9 @@ public:
 
     __aicore__ inline void UpdateEmbedAdam(Args args)
     {
+        this->UniqIndices();
+        SyncAll();
+        
         InitAdam(args);
         Tilling();
 
