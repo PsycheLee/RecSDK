@@ -70,7 +70,7 @@ bool RecursionSearchConcatNode(GNode& src_node, GNode& root_node, int32_t search
         if (CheckNodeType(src_node, kOpNameConst) || CheckNodeType(src_node, kOpNameConstant)) {
             return false;
         }
-        for (int32_t i = 0; i < node_inputs_size; i++) {
+        for (size_t i = 0; i < node_inputs_size; i++) {
             GNode tmp_node = FindLastNode(src_node, i);
             if (CheckNodeType(tmp_node, kOpNameConst) || CheckNodeType(tmp_node, kOpNameConstant)) {
                 continue;
@@ -210,15 +210,15 @@ graphStatus ProcessPackNode(GraphPtr& graph, std::vector<GNode> matmul_node_list
     pack_1_node = graph->AddNodeByOp(pack_1);
 
     for (int32_t matmul_index = 0; matmul_index < matmul_node_list.size(); matmul_index++) {
-        GNode matmulNode = matmul_node_list[matmul_index];
+        GNode matmul_node = matmul_node_list[matmul_index];
 
         TensorDesc matmul_input_desc_0;
         TensorDesc matmul_input_desc_1;
-        if (matmulNode.GetInputDesc(0, matmul_input_desc_0) != GRAPH_SUCCESS) {
+        if (matmul_node.GetInputDesc(0, matmul_input_desc_0) != GRAPH_SUCCESS) {
             std::cout << "get matmul input 0 desc failed" << std::endl;
             return GRAPH_FAILED;
         }
-        if (matmulNode.GetInputDesc(1, matmul_input_desc_1) != GRAPH_SUCCESS) {
+        if (matmul_node.GetInputDesc(1, matmul_input_desc_1) != GRAPH_SUCCESS) {
             std::cout << "get matmul input 1 desc failed" << std::endl;
             return GRAPH_FAILED;
         }
@@ -228,8 +228,8 @@ graphStatus ProcessPackNode(GraphPtr& graph, std::vector<GNode> matmul_node_list
         pack_0_node.UpdateInputDesc(matmul_index, pack_input_0_desc);
         pack_1_node.UpdateInputDesc(matmul_index, pack_input_1_desc);
 
-        std::pair<GNodePtr, int32_t> matmulInputMap = matmulNode.GetInDataNodesAndPortIndexs(0);
-        if (graph->RemoveEdge(*matmulInputMap.first, matmulInputMap.second, matmulNode, 0) != GRAPH_SUCCESS) {
+        std::pair<GNodePtr, int32_t> matmulInputMap = matmul_node.GetInDataNodesAndPortIndexs(0);
+        if (graph->RemoveEdge(*matmulInputMap.first, matmulInputMap.second, matmul_node, 0) != GRAPH_SUCCESS) {
             std::cout << "RemoveEdge matmul 0 and matmul 0 input failed" << std::endl;
             return GRAPH_FAILED;
         }
@@ -240,12 +240,12 @@ graphStatus ProcessPackNode(GraphPtr& graph, std::vector<GNode> matmul_node_list
             return GRAPH_FAILED;
         }
 
-        matmulInputMap = matmulNode.GetInDataNodesAndPortIndexs(1);
+        matmulInputMap = matmul_node.GetInDataNodesAndPortIndexs(1);
         if (matmulInputMap.first == nullptr) {
             std::cout << "get matmul data nodes input gnode failed" << std::endl;
             return GRAPH_FAILED;
         }
-        if (graph->RemoveEdge(*matmulInputMap.first, matmulInputMap.second, matmulNode, 1) != GRAPH_SUCCESS) {
+        if (graph->RemoveEdge(*matmulInputMap.first, matmulInputMap.second, matmul_node, 1) != GRAPH_SUCCESS) {
             std::cout << "RemoveEdge matmul 1 and matmul 1 input failed" << std::endl;
             return GRAPH_FAILED;
         }
@@ -356,7 +356,7 @@ graphStatus ProcessSplitAndSqueezeNode(GraphPtr& graph, std::vector<GNode> matmu
     }
 
     for (int32_t matmul_index = 0; matmul_index < matmul_node_list.size(); matmul_index++) {
-        GNode matmulNode = matmul_node_list[matmul_index];
+        GNode matmul_node = matmul_node_list[matmul_index];
         auto squeeze =
             op::Squeeze(concat_node_name + "squeeze_" + std::to_string(index) + "_" + std::to_string(matmul_index));
         GNode squeeze_node = graph->AddNodeByOp(squeeze);
@@ -379,10 +379,10 @@ graphStatus ProcessSplitAndSqueezeNode(GraphPtr& graph, std::vector<GNode> matmu
             return GRAPH_FAILED;
         }
 
-        for (int32_t i = 0; i < matmulNode.GetOutputsSize(); i++) {
-            std::vector<std::pair<GNodePtr, int32_t>> outputNodes = matmulNode.GetOutDataNodesAndPortIndexs(i);
+        for (int32_t i = 0; i < matmul_node.GetOutputsSize(); i++) {
+            std::vector<std::pair<GNodePtr, int32_t>> outputNodes = matmul_node.GetOutDataNodesAndPortIndexs(i);
             for (int32_t j = 0; j < outputNodes.size(); j++) {
-                if (graph->RemoveEdge(matmulNode, i, *outputNodes[j].first, outputNodes[j].second) != GRAPH_SUCCESS) {
+                if (graph->RemoveEdge(matmul_node, i, *outputNodes[j].first, outputNodes[j].second) != GRAPH_SUCCESS) {
                     std::cout << "RemoveEdge matmul and matmul output failed" << std::endl;
                     return GRAPH_FAILED;
                 }
@@ -395,7 +395,7 @@ graphStatus ProcessSplitAndSqueezeNode(GraphPtr& graph, std::vector<GNode> matmu
             }
         }
 
-        if (graph->RemoveNode(matmulNode) != GRAPH_SUCCESS) {
+        if (graph->RemoveNode(matmul_node) != GRAPH_SUCCESS) {
             std::cout << "RemoveEdge matmul node failed" << std::endl;
             return GRAPH_FAILED;
         }
