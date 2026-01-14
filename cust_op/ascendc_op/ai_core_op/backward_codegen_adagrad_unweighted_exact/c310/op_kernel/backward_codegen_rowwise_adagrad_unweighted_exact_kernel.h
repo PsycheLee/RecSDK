@@ -234,6 +234,7 @@ public:
 
         while (remain > 0) {
             int64_t thisLen = 0;
+            int64_t totalProcessed = total - remain;
             __gm__ int64_t * indicesUniqStartOffsetPtr = (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + (offsetOfThisCore + total - remain) * TRIAD_STRIDE;
             __gm__ int64_t* triadPtr = indicesUniqStartOffsetPtr;
             while (thisLen < indicesNumOneBlock && remain > 0) {
@@ -253,22 +254,12 @@ public:
                 remain -= 1;
             }
             
-            LocalTensor<float> inputLt = queIn.AllocTensor<float>();
+            this->RowwiseAdagradDataCopyIn(updateArgs, thisLen, 
+                                          offsetOfThisCore + totalProcessed, 
+                                          maxD);
             
-            for (int64_t i = 0; i < thisLen; i++) {
-                UpdateArgs theArgs = updateArgs[i];       
-                DataCopy(inputLt[i * maxD * OUTPUT_TENSOR_COUNT + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
-            }
-            AscendC::Simt::VF_CALL<SimtGather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
-                             (__gm__ float *)momentum1DevGT.GetPhyAddr(),
-                             indicesUniqStartOffsetPtr,
-                             (__ubuf__ float *)inputLt.GetPhyAddr(),
-                             thisLen, 
-                             maxD);
-            queIn.EnQue(inputLt);
-            
-
             LocalTensor<float> newInputLt = queIn.DeQue<float>();
+
             LocalTensor<float> outLt = queOut.AllocTensor<float>();
             LocalTensor<float> gradSq = queGradSq.AllocTensor<float>();
             LocalTensor<float> accumScalar = queScalar.AllocTensor<float>();
@@ -336,33 +327,69 @@ public:
 
 
             queOut.EnQue(outLt);
-            queIn.FreeTensor(newInputLt); 
-            LocalTensor<float> newOutLt = queOut.DeQue<float>();    
-
-            AscendC::Simt::VF_CALL<SimtScatter>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
-                             (__gm__ float *)momentum1DevOutGT.GetPhyAddr(),
-                             indicesUniqStartOffsetPtr,
-                             (__ubuf__ float *)newOutLt.GetPhyAddr(),
-                             thisLen, 
-                             maxD);
-
-            SetAtomicAdd<float>();
-            for (int64_t i = 0; i < thisLen; i++) {
-                UpdateArgs theArgs = updateArgs[i];
-                int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + outIndex; 
-                DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
-            }
-            SetAtomicNone();
-
-
-            queOut.FreeTensor(newOutLt);
+            
+            this->RowwiseAdagradDataCopyOut(updateArgs, thisLen,
+                                           offsetOfThisCore + totalProcessed,
+                                           maxD);
 
         }
 
         pipe_barrier(PIPE_ALL);
         SyncAll();
     }
+    
+    /**
+     * Copy data from GM to local tensors for rowwise adagrad processing
+     */
+    __aicore__ inline void RowwiseAdagradDataCopyIn(
+        UpdateArgs *updateArgs, 
+        int64_t thisLen,
+        int64_t totalProcessed,
+        int64_t maxD)
+    {
+        LocalTensor<float> inputLt = queIn.AllocTensor<float>();
+        for (int64_t i = 0; i < thisLen; i++) {
+            UpdateArgs theArgs = updateArgs[i];       
+            DataCopy(inputLt[i * maxD * OUTPUT_TENSOR_COUNT + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
+        }
+        AscendC::Simt::VF_CALL<SimtGather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
+                         (__gm__ float *)momentum1DevGT.GetPhyAddr(),
+                         (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_STRIDE,
+                         (__ubuf__ float *)inputLt.GetPhyAddr(),
+                         thisLen, 
+                         maxD);
+        queIn.EnQue(inputLt);
+    }
+    
+    /**
+     * Copy data from local tensors back to GM for rowwise adagrad processing
+     */
+    __aicore__ inline void RowwiseAdagradDataCopyOut(
+        UpdateArgs *updateArgs, 
+        int64_t thisLen,
+        int64_t totalProcessed,
+        int64_t maxD)
+    {
+        LocalTensor<float> newOutLt = queOut.DeQue<float>();    
 
+        AscendC::Simt::VF_CALL<SimtScatter>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
+                         (__gm__ float *)momentum1DevOutGT.GetPhyAddr(),
+                         (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_STRIDE,
+                         (__ubuf__ float *)newOutLt.GetPhyAddr(),
+                         thisLen, 
+                         maxD);
+
+        SetAtomicAdd<float>();
+        for (int64_t i = 0; i < thisLen; i++) {
+            UpdateArgs theArgs = updateArgs[i];
+            int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + outIndex; 
+            DataCopy(weightsDevOutGT[theArgs.thisOutOffset], 
+                     newOutLt[thisGradIndex], theArgs.embedDim);
+        }
+        SetAtomicNone();
+        
+        queOut.FreeTensor(newOutLt);
+    }
     /**
      * Main compute function
      * 
