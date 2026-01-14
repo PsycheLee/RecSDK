@@ -231,7 +231,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<TraitParams>::WaitNextBlock(
     uint32_t transtaskId)
 {
     if constexpr (TraitParams::deterministic) {
-        if (GetBlockIdx() + 1 < GetblockNum() * GetTaskRation() &&
+        if (GetBlockIdx() + 1 < GetBlockNum() * GetTaskRation() &&
             transTaskInfo[transtaskId % TRANS_PIPE_NUM].isEndToTail == 0) {
             auto syncBuf = this->vecIn.template AllocTensor<int32_t>();
             AscendC::IBWait<false>(this->syncGm, syncBuf, GetBlockIdx() + 1, 0);
@@ -545,7 +545,7 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<TraitParams>::PreInit(
     ASCENDC_ASSERT((validBatchSize > 0 && validBatchSize <= MAX_BATCH_SIZE), "batchSize exceed limit of (0, 20480]\n");
 
     const int blockId = GetBlockIdx();
-    const uint32_t coreNum = GetblockNum() * GetTaskRation();
+    const uint32_t coreNum = GetBlockNum() * GetTaskRation();
     this->batchSize = validBatchSize;
     this->xDim0 = validBatchSize;
     this->seqLen = this->xDim1;

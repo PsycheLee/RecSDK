@@ -28,6 +28,8 @@ constexpr int64_t CONST_2 = 2;
 template <typename TraitParams>
 class HstuDenseForwardPagedKernel : public HstuDenseForwardJaggedKernel<TraitParams> {
 public:
+    using qType = typename TraitParams::qType;
+    using oType = typename TraitParams::oType;
     __aicore__ inline HstuDenseForwardPagedKernel() {}
     __aicore__ inline void Compute(const HstuDenseForwardTilingData* __restrict tilingDataPtr);
     __aicore__ inline void Init(const Args& args,
@@ -79,7 +81,7 @@ private:
     uint32_t kvLtUbSize = KVUBSIZE;
 };
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::Compute(
     const HstuDenseForwardTilingData* __restrict tilingDataPtr)
 {
@@ -342,7 +344,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::ComputeAllBlock
                 isDeltaQK
             };
             // 在下三角下跳过运算
-            if (maskinfo.NoComputation(maskType)) {
+            if (maskinfo.NoComputation(TraitParams::maskType)) {
                 isEndToTail = true;
                 break;
             }
