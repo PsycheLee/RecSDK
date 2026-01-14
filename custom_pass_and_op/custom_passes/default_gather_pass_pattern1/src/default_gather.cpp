@@ -122,7 +122,6 @@ graphStatus ReplaceOpWithFusionOp(GraphPtr& graph, std::map<std::string, std::sh
 
     auto input_node_a = great_equal_node->GetInDataNodesAndPortIndexs(0).first;
     TensorDesc input_tensor_desc_a;
-    TensorDesc input_tensor_desc_b;
     TensorDesc table_node_desc;
     input_node_a->GetOutputDesc(0, input_tensor_desc_a);
     table_node->GetOutputDesc(0, table_node_desc);
