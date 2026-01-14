@@ -210,6 +210,10 @@ public:
         }
         outIndex = OUTPUT_TENSOR_INDEX_0 * maxD;
         outIndex1 = OUTPUT_TENSOR_INDEX_1 * maxD;
+
+        // 初始化新加入的成员队列
+        pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float));
+        pipe.InitBuffer(queScalar, 2, sizeof(float));
     }
     /**
      * Updates embedding using rowwise AdaGrad algorithm
@@ -218,19 +222,11 @@ public:
     {
         this->UniqIndices();
         this->InitRowwiseAdagrad();
-        
-
 
         int64_t total = validListLen;
         int64_t remain = total;
         
         UpdateArgs updateArgs[MAX_ARGS_PIPE_LEN];
-
-        TQue<TPosition::VECIN, 1> queGradSq;
-        pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float));
-        TQue<TPosition::VECIN, 1> queScalar;
-        pipe.InitBuffer(queScalar, 2, sizeof(float));
-        
 
         while (remain > 0) {
             int64_t thisLen = 0;
@@ -238,7 +234,6 @@ public:
             __gm__ int64_t * indicesUniqStartOffsetPtr = (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + (offsetOfThisCore + total - remain) * TRIAD_STRIDE;
             __gm__ int64_t* triadPtr = indicesUniqStartOffsetPtr;
             while (thisLen < indicesNumOneBlock && remain > 0) {
-
                 int64_t thisIndForTotalTable = triadPtr[INDEX_EMBED_DIM];
                 int64_t actualWeightOffset   = triadPtr[INDEX_THIS_OUT_OFFSET];
                 int64_t embedDim            = triadPtr[INDEX_THIS_MOMENTUM_OFFSET];
@@ -260,79 +255,16 @@ public:
             
             LocalTensor<float> newInputLt = queIn.DeQue<float>();
 
-            LocalTensor<float> outLt = queOut.AllocTensor<float>();
-            LocalTensor<float> gradSq = queGradSq.AllocTensor<float>();
-            LocalTensor<float> accumScalar = queScalar.AllocTensor<float>();
-            auto adaptiveLr = queScalar.AllocTensor<float>();
             if (useRegBase)    {
-                for (int64_t i = 0; i < thisLen; i++) {
-                    UpdateArgs theArgs = updateArgs[i];
-                    int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_0 * maxD;
-                    int64_t thisMomentIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD;
-                    int64_t embedDim = theArgs.embedDim;
-                    
-                    const float invEmbedDim = 1.0f / static_cast<float>(embedDim);
-                        __local_mem__ float* dstGrad = (__local_mem__ float*)outLt[thisGradIndex].GetPhyAddr();
-                        __local_mem__ float* dstMoment = (__local_mem__ float*)outLt[thisMomentIndex].GetPhyAddr();
-                        __local_mem__ float* srcGrad = (__local_mem__ float*)newInputLt[thisGradIndex].GetPhyAddr();
-                        __local_mem__ float* srcMoment = (__local_mem__ float*)newInputLt[thisMomentIndex].GetPhyAddr();
-
-                        constexpr uint32_t vecLen = AscendC::GetVecLen();
-                        constexpr uint32_t oneRepeat = vecLen / static_cast<uint32_t>(sizeof(float));
-                        uint16_t repeatCount = (theArgs.embedDim + oneRepeat - 1) / oneRepeat;
-
-                        VF_CALL<AdagradCompute<float>>(dstGrad, dstMoment, srcGrad, srcMoment, theArgs.embedDim,
-                                                    repeatCount, oneRepeat, eps, learning_rate, invEmbedDim);
-                        
-                }
+                this->ProcessRowwiseAdagradRegBase(updateArgs, thisLen, maxD);
             } else {
-                for (int64_t i = 0; i < thisLen; i++) {
-                    UpdateArgs theArgs = updateArgs[i];
-                    int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_0 * maxD;
-                    int64_t thisMomentIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD;
-                    int64_t embedDim = theArgs.embedDim;
-                    
-                    const float invEmbedDim = 1.0f / static_cast<float>(embedDim);
-                    
-                    // 1. grad^2
-                    Mul<float>(gradSq, newInputLt[thisGradIndex], newInputLt[thisGradIndex], embedDim);
-
-                    // 2. Compute mean_sq
-                    uint32_t srcShape[2] = {1, static_cast<uint32_t>(embedDim)};
-                    ReduceSum<float, Pattern::Reduce::AR, false>(adaptiveLr, gradSq, srcShape, false);
-                    Muls<float>(outLt[thisMomentIndex], adaptiveLr, invEmbedDim, 1);
-
-                    // 3. Compute accum_t = old_accum + mean_sq (for lr only)
-                    Add<float>(adaptiveLr, newInputLt[thisMomentIndex], outLt[thisMomentIndex], 1);
-
-                    // Accumulate momentum: new_momentum = old_momentum + sum_of_gradients_squared
-                    Add<float>(outLt[thisMomentIndex], newInputLt[thisMomentIndex], outLt[thisMomentIndex], 1);
-
-                    // 4. Compute adaptive_lr = lr / (sqrt(accum_t) + eps)
-                    Sqrt<float>(adaptiveLr, adaptiveLr, 1);
-                    Adds<float>(adaptiveLr, adaptiveLr, eps, 1);
-                    Reciprocal<float>(adaptiveLr, adaptiveLr, 1);
-                    Muls<float>(adaptiveLr, adaptiveLr, learning_rate, 1);
-
-                    // 5. Apply to gradient
-                    Duplicate<float>(gradSq, adaptiveLr, embedDim);
-                    Mul<float>(outLt[thisGradIndex], gradSq, newInputLt[thisGradIndex], embedDim);
-                    Muls<float>(outLt[thisGradIndex], outLt[thisGradIndex], -1.0f, embedDim);
-                }
+                this->ProcessRowwiseAdagradNormal(updateArgs, thisLen, maxD);
             }
 
-            queGradSq.FreeTensor(gradSq);
-            queScalar.FreeTensor(accumScalar);
-            queScalar.FreeTensor(adaptiveLr);
-            queIn.FreeTensor(newInputLt); 
-
-
-            queOut.EnQue(outLt);
             
             this->RowwiseAdagradDataCopyOut(updateArgs, thisLen,
                                            offsetOfThisCore + totalProcessed,
                                            maxD);
-
         }
 
         pipe_barrier(PIPE_ALL);
@@ -410,10 +342,98 @@ public:
         SyncAll();
     }
 
-    private:
+    /**
+     * Process using register base method for rowwise adagrad
+     */
+    __aicore__ inline void ProcessRowwiseAdagradRegBase(
+        UpdateArgs *updateArgs,
+        int64_t thisLen,
+        int64_t maxD)
+    {
+        LocalTensor<float> newInputLt = queIn.DeQue<float>();
+        LocalTensor<float> outLt = queOut.AllocTensor<float>();
+        for (int64_t i = 0; i < thisLen; i++) {
+            UpdateArgs theArgs = updateArgs[i];
+            int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_0 * maxD;
+            int64_t thisMomentIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD;
+            int64_t embedDim = theArgs.embedDim;
+            
+            const float invEmbedDim = 1.0f / static_cast<float>(embedDim);
+            __local_mem__ float* dstGrad = (__local_mem__ float*)outLt[thisGradIndex].GetPhyAddr();
+            __local_mem__ float* dstMoment = (__local_mem__ float*)outLt[thisMomentIndex].GetPhyAddr();
+            __local_mem__ float* srcGrad = (__local_mem__ float*)newInputLt[thisGradIndex].GetPhyAddr();
+            __local_mem__ float* srcMoment = (__local_mem__ float*)newInputLt[thisMomentIndex].GetPhyAddr();
+
+            constexpr uint32_t vecLen = AscendC::GetVecLen();
+            constexpr uint32_t oneRepeat = vecLen / static_cast<uint32_t>(sizeof(float));
+            uint16_t repeatCount = (theArgs.embedDim + oneRepeat - 1) / oneRepeat;
+
+            VF_CALL<AdagradCompute<float>>(dstGrad, dstMoment, srcGrad, srcMoment, theArgs.embedDim,
+                                               repeatCount, oneRepeat, eps, learning_rate, invEmbedDim);
+        }
+        queOut.EnQue(outLt);
+        queIn.FreeTensor(newInputLt);
+    }
+    
+    /**
+     * Process using normal method for rowwise adagrad
+     */
+    __aicore__ inline void ProcessRowwiseAdagradNormal(
+        UpdateArgs *updateArgs,
+        int64_t thisLen,
+        int64_t maxD)
+    {
+        LocalTensor<float> newInputLt = queIn.DeQue<float>();
+        LocalTensor<float> outLt = queOut.AllocTensor<float>();
+        LocalTensor<float> gradSq = queGradSq.AllocTensor<float>();
+        LocalTensor<float> adaptiveLr = queScalar.AllocTensor<float>();
+        
+        for (int64_t i = 0; i < thisLen; i++) {
+            UpdateArgs theArgs = updateArgs[i];
+            int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_0 * maxD;
+            int64_t thisMomentIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD;
+            int64_t embedDim = theArgs.embedDim;
+            
+            const float invEmbedDim = 1.0f / static_cast<float>(embedDim);
+            
+            // 1. grad^2
+            Mul<float>(gradSq, newInputLt[thisGradIndex], newInputLt[thisGradIndex], embedDim);
+
+            // 2. Compute mean_sq
+            uint32_t srcShape[2] = {1, static_cast<uint32_t>(embedDim)};
+            ReduceSum<float, Pattern::Reduce::AR, false>(adaptiveLr, gradSq, srcShape, false);
+            Muls<float>(outLt[thisMomentIndex], adaptiveLr, invEmbedDim, 1);
+
+            // 3. Compute accum_t = old_accum + mean_sq (for lr only)
+            Add<float>(adaptiveLr, newInputLt[thisMomentIndex], outLt[thisMomentIndex], 1);
+
+            // Accumulate momentum: new_momentum = old_momentum + sum_of_gradients_squared
+            Add<float>(outLt[thisMomentIndex], newInputLt[thisMomentIndex], outLt[thisMomentIndex], 1);
+
+            // 4. Compute adaptive_lr = lr / (sqrt(accum_t) + eps)
+            Sqrt<float>(adaptiveLr, adaptiveLr, 1);
+            Adds<float>(adaptiveLr, adaptiveLr, eps, 1);
+            Reciprocal<float>(adaptiveLr, adaptiveLr, 1);
+            Muls<float>(adaptiveLr, adaptiveLr, learning_rate, 1);
+
+            // 5. Apply to gradient
+            Duplicate<float>(gradSq, adaptiveLr, embedDim);
+            Mul<float>(outLt[thisGradIndex], gradSq, newInputLt[thisGradIndex], embedDim);
+            Muls<float>(outLt[thisGradIndex], outLt[thisGradIndex], -1.0f, embedDim);
+        }
+        
+        queOut.EnQue(outLt);
+        queGradSq.FreeTensor(gradSq);
+        queScalar.FreeTensor(adaptiveLr);
+        queIn.FreeTensor(newInputLt);
+    }
+
+private:
      int indicesNumOneBlock;
      int outIndex;
      int outIndex1;
+     TQue<TPosition::VECIN, 1> queGradSq;
+     TQue<TPosition::VECIN, 1> queScalar;
 };
 }  // namespace BackwardCodegenRowwiseAdagradUnweightedExact
 #endif
