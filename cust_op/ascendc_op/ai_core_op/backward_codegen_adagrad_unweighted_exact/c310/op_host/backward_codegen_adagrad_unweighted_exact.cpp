@@ -25,7 +25,7 @@ namespace optiling {
 constexpr int DATA_TYPE_FLOAT32 = 0;
 constexpr int DATA_TYPE_INT64 = 1;
 
-constexpr int RESERVER_UB_SIZE = 20 * 1024;
+constexpr int RESERVER_UB_SIZE = 40 * 1024;
 constexpr uint64_t UB_ALIGN = 32;
 constexpr int NUM_QUEUE = 32;
 // input index
@@ -70,6 +70,9 @@ constexpr int ADAGRAD = 1;
 constexpr int ADAM = 2;
 constexpr int SGD = 3;
 constexpr int ROWWISE_ADAGRAD = 7;
+
+/// Stride for accessing triad elements
+constexpr int64_t TRIAD_ACCESS_STRIDE = 3;
 
 static ge::graphStatus UniqueTilingFunc(gert::TilingContext* context,
                                         BackwardCodegenAdagradUnweightedExactTilingData& tilingData)
@@ -248,25 +251,18 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
   // Tiling
     size_t coreNum = ascendPlatform.GetCoreNumAiv();
     OPS_CHECK(coreNum == 0, OPS_LOG_E("Tiling Debug", "Core num is 0."), return ge::GRAPH_FAILED);
-    // coreNum = 1;
     int bitNum = 2;
-    // 修改workspace计算逻辑以适配atomiccas优化方案
-    // workspace现在包含三部分：
-    // 1. 标记区域：用于存储每个hash位置的状态标记(uint32_t类型)
-    // 2. 去重索引列表：用于存储去重后的索引(uint64_t类型)
-    // 3. 每个核的计数器：用于记录每个核处理后得到的唯一索引数量(uint32_t类型)
-    int64_t totalHashSize = static_cast<int64_t>(std::pow(bitNum, total_hash_size_bits));  // 计算最大可能的哈希表大小：2^total_hash_size_bits
-    size_t markerSize = totalHashSize * sizeof(uint32_t);  // 标记区域大小 = 最大哈希表大小 * 每个标记的字节数
-    size_t indicesUniqSize = tiling.get_indicesDim0() * sizeof(int64_t) * 3;  // 0, total_index, 1 weights_offset, 2 embedim
-    // indicesUniqSize += 128;
+
+    int64_t totalHashSize = static_cast<int64_t>(std::pow(bitNum, total_hash_size_bits));
+    size_t markerSize = totalHashSize * sizeof(uint32_t);
+    // 0, total_index, 1 weights_offset, 2 embedim
+    size_t indicesUniqSize = tiling.get_indicesDim0() * sizeof(int64_t) * TRIAD_ACCESS_STRIDE;
     if (tiling.get_indicesDim0() < coreNum) {
         coreNum = tiling.get_indicesDim0();
     }
     
     currentWorkspace[0] = markerSize + indicesUniqSize + systemWorkspacesSize;
 
-  
-    // coreNum = 1;
     int64_t splitBaseLen = tiling.get_indicesDim0() / coreNum;
     int64_t tailSplitIndex = tiling.get_indicesDim0() % coreNum;
 
@@ -278,8 +274,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     uint64_t ubCanUsed;
     ascendPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubCanUsed);
 
-    context->SetLocalMemorySize(ubCanUsed - 40 * 1024);
-    printf("GetLocalMemorySize %d\n", context->GetLocalMemorySize());
+    context->SetLocalMemorySize(ubCanUsed - RESERVER_UB_SIZE);
     ubCanUsed = context->GetLocalMemorySize();
     uint64_t flagUb = UB_ALIGN * 2;  // queFlagOut标志位保留双buffer空间
     ubCanUsed = ubCanUsed - flagUb;
