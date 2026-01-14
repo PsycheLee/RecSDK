@@ -15,12 +15,12 @@
 #include <type_traits>
 #include "backward_codegen_unweighted_exact_kernel.h"
 
-/// Index for embedding dimension in the triad
-constexpr int64_t INDEX_EMBED_DIM = 0;
-/// Index for output offset in the triad
-constexpr int64_t INDEX_THIS_OUT_OFFSET = 1;
-/// Index for momentum offset in the triad
-constexpr int64_t INDEX_THIS_MOMENTUM_OFFSET = 2;
+/// Index for the unique index in the triad
+constexpr int64_t TRIPLE_UNIQUE_INDEX = 0;
+/// Index for the weight offset in the triad
+constexpr int64_t TRIPLE_WEIGHT_OFFSET = 1;
+/// Index for the embedding dimension in the triad
+constexpr int64_t TRIPLE_EMBED_DIM = 2;
 /// Padding number for momentum storage
 constexpr int64_t MOMENTUM_STORAGE_PAD_NUM = 16;
 /// Stride for accessing triad elements
@@ -313,9 +313,9 @@ public:
         __gm__ int64_t* triadPtr = indicesUniqStartOffsetPtr;
 
         while (cnt < indicesNumOneBlock && remain > 0) {
-            int64_t thisIndForTotalTable = triadPtr[INDEX_EMBED_DIM];
-            int64_t actualWeightOffset = triadPtr[INDEX_THIS_OUT_OFFSET];
-            int64_t embedDim = triadPtr[INDEX_THIS_MOMENTUM_OFFSET];
+            int64_t thisIndForTotalTable = triadPtr[TRIPLE_UNIQUE_INDEX];
+            int64_t actualWeightOffset = triadPtr[TRIPLE_WEIGHT_OFFSET];
+            int64_t embedDim = triadPtr[TRIPLE_EMBED_DIM];
 
             int64_t thisMomentumOffset = thisIndForTotalTable * MOMENTUM_STORAGE_PAD_NUM;
 
