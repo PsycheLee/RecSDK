@@ -124,13 +124,14 @@ at::Tensor jagged_to_padded_dense_backward_npu(const at::Tensor& grad_output,
     return dense_to_jagged_forward_npu(grad_output, offsets, total_L);
 };
 
-at::Tensor jagged_2d_to_dense_npu(const at::Tensor& values,
-                                 const at::Tensor& offsets,
-                                 const c10::SymInt& max_sequence_length)
+at::Tensor jagged_2d_to_dense(at::Tensor values,
+                              at::Tensor offsets,
+                              c10::SymInt max_sequence_length)
 {
     const int64_t max_L = max_sequence_length.guard_int(__FILE__, __LINE__);
     return jagged_to_padded_dense_forward_npu_v1(values, {offsets}, max_L, 0.0);
 }
+
 
 // 自动求导Function类
 class JaggedToPaddedDenseV1 : public torch::autograd::Function<JaggedToPaddedDenseV1> {
@@ -208,13 +209,15 @@ at::Tensor jagged_to_padded_dense_npu_v2_autograd(const at::Tensor& values,
     return JaggedToPaddedDenseV2::apply(values, offsets, max_lengths, padding_value);
 }
 
-at::Tensor jagged_2d_to_dense_npu_autograd(const at::Tensor& values,
-                                          const at::Tensor& offsets,
-                                          const c10::SymInt& max_sequence_length)
+at::Tensor jagged_2d_to_dense_npu_autograd(at::Tensor values,
+                                           at::Tensor offsets,
+                                           c10::SymInt max_sequence_length)
 {
     const int64_t max_L = max_sequence_length.guard_int(__FILE__, __LINE__);
-    return JaggedToPaddedDenseV1::apply(values, {offsets}, max_L, 0.0);
+    tensor_list offsets_list = {offsets};
+    return JaggedToPaddedDenseV1::apply(values, offsets_list, max_L, 0.0);
 }
+
 
 }  // namespace fbgemm_npu
 
