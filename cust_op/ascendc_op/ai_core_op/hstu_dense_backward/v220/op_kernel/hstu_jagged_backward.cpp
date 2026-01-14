@@ -116,13 +116,7 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
                 InvokeKernelWithRgistMM<half, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM, VsKernelType>(args);
             });
     } else if (TILING_KEY_IS(2)) {
-        HstuDenseBackward::HstuDenseBackwardKernel<float> kernel;
-        kernel.Compute(args);
     } else if (TILING_KEY_IS(1)) {
-        HstuDenseBackward::HstuDenseBackwardKernel<bfloat16_t> kernel;
-        kernel.Compute(args);
     } else if (TILING_KEY_IS(0)) {
-        HstuDenseBackward::HstuDenseBackwardKernel<half> kernel;
-        kernel.Compute(args);
     }
 }
