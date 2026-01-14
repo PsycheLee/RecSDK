@@ -100,6 +100,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     } else if (key_item_shape == nullptr && value_item_shape == nullptr) {
         tiling.set_has_item_kv(0);
     } else {
+        std::cout << "unsupport input shape" << std::endl;
         return ge::GRAPH_FAILED;
     }
 
@@ -123,7 +124,12 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_used_aiv_num(used_aiv_num);
 
     // 输入矩阵的数据类型
-    auto input_dtype = context->GetInputDesc(0)->GetDataType();
+    auto input0_ptr = context->GetInputDesc(0);
+    if (input0_ptr == nullptr) {
+        std::cout << "input0 desc is nullptr" << std::endl;
+        return ge::GRAPH_FAILED;
+    }
+    auto input_dtype = input0_ptr->GetDataType();
     uint32_t elm_size;
     matmul_tiling::DataType matmul_dtype = matmul_tiling::DataType::DT_FLOAT;
     if (input_dtype == ge::DT_FLOAT) {
