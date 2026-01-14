@@ -177,8 +177,8 @@ public:
     static constexpr int vectorScoreUbBlockElem =
         (TraitParams::isQkUseUb ? (blockHeight * blockHeight) : (VEC_PER_PROCESS * blockHeight)) / USE_QUEUE_NUM;
     static constexpr auto qkMMCPos = TraitParams::isQkUseUb ? TPosition::VECIN : TPosition::GM;
-    static constexpr MatmulConfig qkMMConfig = lookup<sizeof(qType), blockM, blockN, blockK>().get_qk();
-    static constexpr MatmulConfig svMMConfig = lookup<sizeof(qType), blockM, blockN, blockK>().get_sv();
+    static constexpr MatmulConfig qkMMConfig = lookup<sizeof(qType), TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>().get_qk();
+    static constexpr MatmulConfig svMMConfig = lookup<sizeof(qType), TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>().get_sv();
     using scoreType = std::conditional_t<std::is_same<qType, fp8_e4m3fn_t>::value, float, qType>;
 
     __aicore__ inline HstuDenseForwardKernelPattenBsnd() {}
