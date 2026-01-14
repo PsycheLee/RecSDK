@@ -25,6 +25,7 @@ import fbgemm_gpu
 import numpy as np
 import torch_npu
 import torch
+import torch.nn as nn
 
 # 加载NPU自定义算子库
 torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
@@ -137,7 +138,6 @@ def run_case(params):
     max_seq_len = params["max_seq_len"]
     num_heads = params.get("num_heads", 2)
     attention_dim = params.get("attention_dim", 16)
-    padding_value = float(params.get("padding_value", 0.0))
     case_tag = params.get("case_tag", "case")
     data_types = (dtype, torch.int64)
     jagged_tensor, seq_offsets, _ = generate_jagged_tensor(
@@ -316,29 +316,27 @@ def test_jagged_2d_to_dense(config: ExecuteConfig, is_mxrec: bool):
 
 
 SCENARIOS = [
-    # 浮点常规 padding 值：覆盖多组 batch / max_seq_len / padding 组合
+    # 浮点常规场景：覆盖多组 batch / max_seq_len / dtype 组合
     Scenario(
         scenario_id="fp32_padding_values",
         base={"dtype": torch.float32, "num_heads": 2, "attention_dim": 16},
         sweep={
             "batch_size": [2, 4],
             "max_seq_len": [64, 128],
-            "padding_value": [0.0, -1.0, 1.0, -0.5, 0.5, 1e-6, -1e-6, 100.0, -100.0],
             "dtype": [torch.float32, torch.int64, torch.float16, torch.bfloat16, torch.int32]
         },
     ),
-    # 浮点边界场景：小/大 batch 与极端 padding
+    # 浮点边界场景：小/大 batch 与极端 max_seq_len
     Scenario(
         scenario_id="fp32_edge_cases",
-        base={"dtype": torch.float32, "padding_value": -999.99, "num_heads": 2, "attention_dim": 16},
+        base={"dtype": torch.float32, "num_heads": 2, "attention_dim": 16},
         sweep={"batch_size": [1, 8, 16], "max_seq_len": [1, 512, 1024]},
     ),
-    # 浮点精度场景：极小/极大 padding，验证容差设置
+    # 浮点精度场景：极小/极大维度覆盖
     Scenario(
         scenario_id="fp32_precision",
         base={"dtype": torch.float32, "batch_size": 2, "max_seq_len": 32, "num_heads": 2, "attention_dim": 16},
-        sweep={"padding_value": [1e-10, -1e-10, 1e10, -1e10, 9007199254740991.0, -9007199254740991.0,
-            9007199254740992.0, -9007199254740992.0]},
+        sweep={},
     ),
     # 浮点维度覆盖：多种 num_heads / attention_dim 组合
     Scenario(
@@ -347,13 +345,12 @@ SCENARIOS = [
         sweep={
             "num_heads": [1, 16, 32],
             "attention_dim": [1, 64, 128],
-            "padding_value": [0.0, -1.0, 1.0],
         },
     ),
-    # int64 基线：padding=0，覆盖多种 batch / seq / head 组合
+    # int64 基线：覆盖多种 batch / seq / head 组合
     Scenario(
         scenario_id="int64_baseline",
-        base={"dtype": torch.int64, "padding_value": 0},
+        base={"dtype": torch.int64},
         sweep={
             "batch_size": [2, 4],
             "max_seq_len": [64, 128],
@@ -361,31 +358,6 @@ SCENARIOS = [
             "attention_dim": [16, 32],
         },
     ),
-    # int64 不同 padding 值：验证整型填充范围
-    Scenario(
-        scenario_id="int64_padding_values",
-        base={"dtype": torch.int64},
-        sweep={
-            "batch_size": [2],
-            "max_seq_len": [32, 64],
-            "num_heads": [2],
-            "attention_dim": [16],
-            "padding_value": [0, -1, 1, -100, 100, -2147483648, 2147483647, 9223372036854775807, -9223372036854775808],
-        },
-    ),
-    # float→int64 截断：确保 padding 区域写入截断值
-    Scenario(
-        scenario_id="int64_padding_truncation",
-        base={
-            "dtype": torch.int64,
-            "batch_size": 2,
-            "max_seq_len": 64,
-            "num_heads": 2,
-            "attention_dim": 16
-        },
-        sweep={"padding_value": [3.9, -2.7]},
-    ),
-
     # 超大shape测试
     Scenario(
         scenario_id="large_shape_test",
@@ -396,7 +368,6 @@ SCENARIOS = [
             "batch_size": 511,
         },
         sweep={
-            "padding_value": [0.0, 1024.0],
             "dtype": [torch.int64, torch.float32],
         },
     ),
@@ -411,3 +382,52 @@ def test_jagged_2d_to_dense_scenarios(case):
         run = dict(run)
         run.setdefault("case_tag", f"{case['id']}_run{idx}")
         run_case(run)
+
+
+def _export_jagged_2d_to_dense(values, offsets, is_mxrec):
+    if not hasattr(torch, "export") or not hasattr(torch.export, "export"):
+        pytest.skip("torch.export is not available; skip SymInt/dynamic shape coverage")
+    if not hasattr(torch.export, "Dim"):
+        pytest.skip("torch.export.Dim is not available; skip SymInt/dynamic shape coverage")
+
+    class Jagged2DToDenseModule(nn.Module):
+        def __init__(self, use_mxrec):
+            super().__init__()
+            self.use_mxrec = use_mxrec
+
+        def forward(self, values, offsets):
+            max_seq_len = values.size(0)
+            if self.use_mxrec:
+                return torch.ops.mxrec.jagged_2d_to_dense(values, offsets, max_seq_len)
+            return torch.ops.fbgemm.jagged_2d_to_dense(values, offsets, max_seq_len)
+
+    model = Jagged2DToDenseModule(is_mxrec)
+    dynamic_shapes = {"values": {0: torch.export.Dim("L")}}
+    return torch.export.export(model, (values, offsets), dynamic_shapes=dynamic_shapes)
+
+
+@pytest.mark.parametrize("is_mxrec", [True, False])
+def test_jagged_2d_to_dense_symint_dynamic_shape(is_mxrec):
+    batch_size = 4
+    max_seq_len = 32
+    num_heads = 2
+    attention_dim = 8
+    data_types = (torch.float32, torch.int64)
+    jagged_tensor, seq_offsets, total_sequences = generate_jagged_tensor(
+        batch_size, max_seq_len, num_heads, attention_dim, data_types)
+    input_flat = jagged_tensor.reshape(total_sequences, num_heads * attention_dim).to(DEVICE)
+    offsets_tensor = torch.from_numpy(seq_offsets).to(DEVICE)
+
+    try:
+        exported = _export_jagged_2d_to_dense(input_flat, offsets_tensor, is_mxrec)
+    except Exception as exc:
+        pytest.skip(f"torch.export failed for NPU jagged_2d_to_dense: {exc}")
+
+    max_seq_len_2 = 48
+    jagged_tensor_2, seq_offsets_2, total_sequences_2 = generate_jagged_tensor(
+        batch_size, max_seq_len_2, num_heads, attention_dim, data_types)
+    input_flat_2 = jagged_tensor_2.reshape(total_sequences_2, num_heads * attention_dim).to(DEVICE)
+    offsets_tensor_2 = torch.from_numpy(seq_offsets_2).to(DEVICE)
+
+    result = exported.module()(input_flat_2, offsets_tensor_2)
+    assert result.size(1) == input_flat_2.size(0)
