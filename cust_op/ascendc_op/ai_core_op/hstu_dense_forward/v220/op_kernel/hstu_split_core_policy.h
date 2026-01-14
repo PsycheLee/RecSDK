@@ -29,13 +29,15 @@ using namespace AscendC;
 
 namespace HstuDenseForward {
 
-template <typename oType, CausalMaskT maskType, int64_t blockM, int64_t blockN>
+template <typename oType, CausalMaskT maskType>
 class BlockTaskAssign {
 public:
     __aicore__ inline BlockTaskAssign(uint32_t coreNum,
                                       int64_t batchSize,
                                       int64_t headNum,
                                       int64_t tgsize,
+                                      int64_t blockM,
+                                      int64_t blockN,
                                       GlobalTensor<oType>& seqOffsetsQGt,
                                       GlobalTensor<oType>& seqOffsetsKGt,
                                       GlobalTensor<oType>& numContextGt,
@@ -46,6 +48,8 @@ public:
         this->batchSize = batchSize;
         this->headNum = headNum;
         this->tgsize = tgsize;
+        this->blockM = blockM;
+        this->blockN = blockN;
         this->seqOffsetsQGt = seqOffsetsQGt;
         this->seqOffsetsKGt = seqOffsetsKGt;
         this->numContextGt = numContextGt;
@@ -262,6 +266,8 @@ private:
     int64_t tgsize;
     uint32_t bxn;  // 总序列数
     uint32_t splitMode;
+    int64_t blockM;
+    int64_t blockN;
 
     GlobalTensor<oType> seqOffsetsQGt;
     GlobalTensor<oType> seqOffsetsKGt;
