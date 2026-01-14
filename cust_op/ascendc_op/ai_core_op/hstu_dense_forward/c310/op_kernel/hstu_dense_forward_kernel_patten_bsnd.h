@@ -624,7 +624,7 @@ public:
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k)
     {
-        if constexpr (isFirst && useL1Cache<qType, BlockK>()) {
+        if constexpr (isFirst && useL1Cache<qType, blockK>()) {
             this->scm.FreeTensor(this->scmQKTensor);
             int64_t dim = xDim3;
             int64_t headNum = xDim2;
@@ -641,7 +641,7 @@ public:
 
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outOffset = midResultIdx * blockM * blockN;
-        if constexpr (useL1Cache<qType, BlockK>()) {
+        if constexpr (useL1Cache<qType, blockK>()) {
             qkMatmul.SetTensorA(scmQKTensor);
         } else {
             qkMatmul.SetTensorA(qGt[qOffset]);
@@ -657,7 +657,7 @@ public:
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k, const GlobalTensor<qType>& midkGt)
     {
-        if constexpr (isFirst && useL1Cache<qType, BlockK>()) {
+        if constexpr (isFirst && useL1Cache<qType, blockK>()) {
             this->scm.FreeTensor(this->scmQKTensor);
             int64_t dim = xDim3;
             int64_t headNum = xDim2;
@@ -675,7 +675,7 @@ public:
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outOffset = midResultIdx * blockM * blockN;
 
-        if constexpr (useL1Cache<qType, BlockK>()) {
+        if constexpr (useL1Cache<qType, blockK>()) {
             qkMatmul.SetTensorA(scmQKTensor);
         } else {
             qkMatmul.SetTensorA(qGt[qOffset]);
