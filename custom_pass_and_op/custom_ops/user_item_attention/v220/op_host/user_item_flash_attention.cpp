@@ -141,6 +141,7 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         elm_size = sizeof(int16_t);
         matmul_dtype = matmul_tiling::DataType::DT_BFLOAT16;
     } else {
+        std::cout << "unsupport dtype" << std::endl;
         return ge::GRAPH_FAILED;
     }
     // 设置gemm_qk gemm_pv tiling
