@@ -207,7 +207,7 @@ public:
                 continue;
             }
             for (int64_t kSeqId = 0; kSeqId < this->seqBlockNumQk; kSeqId++) {
-                if ((TraitParams::masktype == CausalMaskT::MASK_TRIL) and (kSeqId > qSeqId)) {
+                if ((TraitParams::maskType == CausalMaskT::MASK_TRIL) and (kSeqId > qSeqId)) {
                     continue;
                 }
 
