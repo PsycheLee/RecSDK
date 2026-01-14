@@ -139,8 +139,9 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtDedup
  {
     int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
     int32_t numThreads = AscendC::Simt::GetThreadNum<0>();
+
     // === Step 1: 分配本线程负责的连续 local 范围 ===
-    if (lenOfThisCore == 0) {  
+    if (lenOfThisCore == 0) {
         return;
     }
 
@@ -160,11 +161,11 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtDedup
          return;
     }
 
-    // === Step 2: 定位第一个 global_index_pos 所属的 offsets 段（仅一次二分）===
+    // === Step 2: 定位第一个 globalIndexPos 所属的 offsets 段（仅一次二分）===
     int64_t globalFirst = offsetOfThisCore + start;
     int64_t currentOffsetIndex = 0;
 
-    // 二分查找：找到最大的 k 满足 offsets[k] <= global_first
+    // 二分查找：找到最大的 k 满足 offsets[k] <= globalFirst
     int64_t low = 0, high = offsetsDim0 - 2; // 注意：比较到 offsets[k+1]，所以 k 最大为 offsetsDim0-2
     while (low <= high) {
         int64_t mid = (low + high) >> 1;
@@ -180,8 +181,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtDedup
     for (int64_t local_i = start; local_i < end; ++local_i) {
         int64_t globalIndexPos = offsetOfThisCore + local_i;
 
-        // 线性推进 currentOffsetIndex 直到覆盖当前 global_index_pos
-        // 条件：global_index_pos >= offsets[currentOffsetIndex + 1]
+        // 线性推进 currentOffsetIndex 直到覆盖当前 globalIndexPos
+        // 条件：globalIndexPos >= offsets[currentOffsetIndex + 1]
         while (currentOffsetIndex + 1 < offsetsDim0 &&
                globalIndexPos >= offsets[currentOffsetIndex + 1]) {
             currentOffsetIndex++;
@@ -198,11 +199,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtDedup
         uint64_t thisIndForTotalTable = hashStart + rawIndex;
 
         // 原子去重
-        uint32_t oldFlag = AscendC::Simt::AtomicCas(
-            workspace + thisIndForTotalTable,
-            static_cast<uint32_t>(CLEAR),
-            static_cast<uint32_t>(NEED_UPDATE)
-        );
+        uint32_t oldFlag = AscendC::Simt::AtomicCas( workspace + thisIndForTotalTable, CLEAR, NEED_UPDATE);
         
         if (oldFlag == CLEAR) {
             uint32_t uniqPos = AscendC::Simt::AtomicAdd(validListLenPtr, static_cast<uint32_t>(1));
@@ -563,7 +560,6 @@ public:
 
     __aicore__ inline void UniqIndices() 
     { 
-        // ThisCoreLen
         validListLenPtrLt.SetValue(0, 0);
         validListLen = 0;
         uint32_t numThreadOfPerCore;
@@ -577,10 +573,9 @@ public:
         int64_t leftCoreLen = lenOfThisCore % numThreadOfPerCore;
         int64_t batchSize = (offsetsDim0 - 1) / (dOffsetsDim0 - 1);
         
-        // 调用 SIMT kernel
         AscendC::Simt::VF_CALL<SimtDedupIndices>(
             AscendC::Simt::Dim3{numThreadOfPerCore, 1, 1},
-            (__gm__ int32_t*)dOffsets,           // shape: [num_tables + 1], embed dim boundaries
+            (__gm__ int32_t*)dOffsets,
             (__gm__ int64_t*)weightsOffsets,
             (__gm__ int64_t*)indices,
             (__gm__ uint64_t*)hashIndices,
