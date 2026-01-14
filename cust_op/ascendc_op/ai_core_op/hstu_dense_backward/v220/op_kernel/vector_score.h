@@ -51,7 +51,8 @@ class VectorScoreInterface {
 public:
     __aicore__ inline VectorScoreInterface() {}
 
-    __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs* attrs, VectorScoreGtInfo<qType>* gtInfo)
+    __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs* attrs,
+                                VectorScoreGtInfo<qType>* gtInfo)
     {
         static_cast<VectorScoreStrategy*>(this)->Init(pipePtr, bnssLayout, attrs, gtInfo);
     }
@@ -70,7 +71,8 @@ class HstuF16R0VectorScore
 public:
     __aicore__ inline HstuF16R0VectorScore() {}
 
-    __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs* attrs, VectorScoreGtInfo<qType>* gtInfo)
+    __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs* attrs,
+                                VectorScoreGtInfo<qType>* gtInfo)
     {
         pipePtr_ = pipePtr;
         siluScale_ = attrs->siluScale;
@@ -169,32 +171,31 @@ public:
         LocalTensor<float> inputMask = queueVecScoreMask_.DeQue<float>();
         LocalTensor<float> inputBias = queueVecScoreBias_.AllocTensor<float>();
         LocalTensor<float> dsiluTemp = tbufMid_.Get<float>();
-        // 变量 inputQK inputGV inputMask inputBias
-        // v = qk_input * alpha
+        // 计算公式: inputQK inputGV inputMask inputBias
+        // 计算公式:  v = qk_input * alpha
         Muls<float>(midQK, midQK, alpha_, thisLen);
-        // inputBias = sigmoid_fast(v);   sigmoid_v = sigmoid_fast(v);
+        // 计算公式:  inputBias = sigmoid_fast(v);   sigmoid_v = sigmoid_fast(v);
         Sigmoid<float>(inputBias, midQK, thisLen);
-        // inputBias = inputBias * inputMask; sigmoid_v = sigmoid_v * mask
+        // 计算公式:  inputBias = inputBias * inputMask; sigmoid_v = sigmoid_v * mask
         if (thisBlockNeedProcessMask) {
             Mul<float>(inputBias, inputBias, inputMask, thisLen);
         }
-        // silu_out =  inputBias * inputQK  silu_out = v * sigmoid_v
+        // 计算公式:  silu_out =  inputBias * inputQK  silu_out = v * sigmoid_v
         Mul<float>(inputMask, inputBias, midQK, thisLen);
 
-        // dsilu_temp = sigmoid_v * (1 + v * (1 - sigmoid_v))
-        // dsilu_temp = v - v*sigmoid_v
+        // 计算公式:  dsilu_temp = sigmoid_v * (1 + v * (1 - sigmoid_v))
+        // 计算公式:  dsilu_temp = v - v*sigmoid_v
         Sub<float>(dsiluTemp, midQK, inputMask, thisLen);
-        // dsilu_temp = 1 + dsilu_temp
+        // 计算公式:  dsilu_temp = 1 + dsilu_temp
         Adds<float>(dsiluTemp, dsiluTemp, 1, thisLen);
-        // dsilu_temp = sigmoid_v * dsilu_temp
+        // 计算公式:  dsilu_temp = sigmoid_v * dsilu_temp
         Mul<float>(dsiluTemp, dsiluTemp, inputBias, thisLen);
-        // scoreTemp = silu_out * silu_scale
+        // 计算公式:  scoreTemp = silu_out * silu_scale
         Muls(inputMask, inputMask, siluScale_, thisLen);
 
-        // scoreGradTemp = gv_input * silu_scale * dsilu_temp * alpha
+        // 计算公式:  scoreGradTemp = gv_input * silu_scale * dsilu_temp * alpha
         Muls<float>(midGV, midGV, siluScale_ * alpha_, thisLen);
         Mul<float>(inputBias, midGV, dsiluTemp, thisLen);
-        // Muls<float>(inputGV, inputGV, alpha_, thisLen);
 
         LocalTensor<qType> outputScore = queueOutputScore_.AllocTensor<qType>();
         LocalTensor<qType> outputBias = queueOutputBias_.AllocTensor<qType>();
@@ -321,8 +322,7 @@ public:
             validRowNum = validRowNum < 0 ? 0 : validRowNum;
 
             int64_t qkOffset = tempOffset + baseOffset;
-            int64_t bnssOffset =
-                bnssLayout_(MakeCoord(batchId, headId, rowOffsetInSeq + startRowNum, colOffsetInSeq));
+            int64_t bnssOffset = bnssLayout_(MakeCoord(batchId, headId, rowOffsetInSeq + startRowNum, colOffsetInSeq));
             if (validRowNum > 0) {
                 VecScoreWithValidRowNum(thisLen, validRowNum, totalColNum, startRowNum, qkOffset, bnssOffset,
                                         generator);
@@ -365,14 +365,16 @@ public:
         LocalTensor<float> inputMask = queueVecScoreMask_.AllocTensor<float>();
         if (maskType_ == MaskType::MASK_CUSTOM) {
             // DataCopy<qType>(inputMask.template ReinterpretCast<qType>(), maskGt_[bnssOffset], thisLen);
-            CopyInPadding(inputMask.template ReinterpretCast<qType>(), maskGt_[bnssOffset], validRowNum, totalColNum, maxSeqLen_);
+            CopyInPadding(inputMask.template ReinterpretCast<qType>(), maskGt_[bnssOffset], validRowNum, totalColNum,
+                          maxSeqLen_);
         } else if (thisBlockNeedProcessMask) {
             generator.GenMask(inputMask, rowInBlock, thisLen / blockHeightQ, blockHeightQ);
         }
         queueVecScoreMask_.EnQue(inputMask);
         LocalTensor<float> inputBias = queueVecScoreBias_.AllocTensor<float>();
         if (enableBias_) {
-            CopyInPadding(inputBias.template ReinterpretCast<qType>(), biasGt_[bnssOffset], validRowNum, totalColNum, maxSeqLen_);
+            CopyInPadding(inputBias.template ReinterpretCast<qType>(), biasGt_[bnssOffset], validRowNum, totalColNum,
+                          maxSeqLen_);
         }
         queueVecScoreBias_.EnQue(inputBias);
 
@@ -428,32 +430,32 @@ public:
 
         LocalTensor<float> dsiluTemp = tbufMid_.Get<float>();
         if (enableBias_) {
-            // qkb = qk + attn_bias
+            // 计算公式: qkb = qk + attn_bias
             Add<float>(midQK, midQK, midBias, thisLen);
         }
-        // 变量 inputQK inputGV inputMask inputBias
-        // v = qk_input * alpha
+        // 计算公式: inputQK inputGV inputMask inputBias
+        // 计算公式:  v = qk_input * alpha
         Muls<float>(midQK, midQK, alpha_, thisLen);
-        // inputBias = sigmoid_fast(v);   sigmoid_v = sigmoid_fast(v);
+        // 计算公式:  inputBias = sigmoid_fast(v)表示sigmoid_v = sigmoid_fast(v);
         Sigmoid<float>(midBias, midQK, thisLen);
-        // inputBias = inputBias * inputMask; sigmoid_v = sigmoid_v * mask
+        // 计算公式:  inputBias = inputBias * inputMask; sigmoid_v = sigmoid_v * mask
         if (thisBlockNeedProcessMask) {
             Mul<float>(midBias, midBias, midMask, thisLen);
         }
-        // silu_out =  inputBias * inputQK  silu_out = v * sigmoid_v
+        // 计算公式:  silu_out =  inputBias * inputQK  silu_out = v * sigmoid_v
         Mul<float>(midMask, midBias, midQK, thisLen);
 
-        // dsilu_temp = sigmoid_v * (1 + v * (1 - sigmoid_v))
-        // dsilu_temp = v - v*sigmoid_v
+        // 计算公式: dsilu_temp = sigmoid_v * (1 + v * (1 - sigmoid_v))
+        // 计算公式:  dsilu_temp = v - v*sigmoid_v
         Sub<float>(dsiluTemp, midQK, midMask, thisLen);
-        // dsilu_temp = 1 + dsilu_temp
+        // 计算公式: dsilu_temp = 1 + dsilu_temp
         Adds<float>(dsiluTemp, dsiluTemp, 1, thisLen);
-        // dsilu_temp = sigmoid_v * dsilu_temp
+        // 计算公式: dsilu_temp = sigmoid_v * dsilu_temp
         Mul<float>(dsiluTemp, dsiluTemp, midBias, thisLen);
-        // scoreTemp = silu_out * silu_scale
+        // 计算公式: scoreTemp = silu_out * silu_scale
         Muls(midMask, midMask, siluScale_, thisLen);
 
-        // scoreGradTemp = gv_input * silu_scale * dsilu_temp * alpha
+        // 计算公式: scoreGradTemp = gv_input * silu_scale * dsilu_temp * alpha
         Muls<float>(midGV, midGV, siluScale_ * alpha_, thisLen);
         Mul<float>(midBias, midGV, dsiluTemp, thisLen);
 
