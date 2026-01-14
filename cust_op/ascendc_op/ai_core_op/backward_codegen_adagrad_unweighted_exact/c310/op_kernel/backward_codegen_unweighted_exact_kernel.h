@@ -23,92 +23,6 @@ See the License for the specific language governing permissions and
 using namespace AscendC;
 
 
-// 定义是否使用SIMT方式，默认为0，即不使用SIMT方式
-#ifndef USE_SIMT_GATHER
-#define USE_SIMT_GATHER 1  // 默认为0，即不使用SIMT方式
-#endif
-
-// 日志开关宏定义，默认关闭日志输出
-#ifndef ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG
-#define ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG 0
-#endif
-
-// 自定义日志宏，用于Kernel层调试，只在GetBlockIdx()为0时打印日志
-#if ENABLE_ROWWISE_ADAGRAD_DEBUG_LOG
-#define KERNEL_LOG_INFO(fmt, ...) do { \
-    if (GetBlockIdx() != 100) { \
-        printf("[KERNEL%d][INFO][:%d] " fmt "\n", GetBlockIdx(), __LINE__, ##__VA_ARGS__); \
-    } \
-} while (0)
-
-#define SIMT_KERNEL_LOG_INFO(fmt, ...) do { \
-    if (GetBlockIdx() != 100) { \
-        AscendC::Simt::printf("" fmt "\n", ##__VA_ARGS__); \
-    } \
-} while (0)
-
-
-// ✅ 通用版本：支持 LocalTensor / GlobalTensor，且兼容 Ascend C 字符串
-template <typename TensorType>
-__aicore__ inline void MyDumpTensor(
-    const TensorType& tensor,
-    uint32_t num_elements,
-    const __gm__ char* desc = nullptr  // 关键：用 __gm__ char*
-) {
-    int64_t actual_size = static_cast<int64_t>(tensor.GetSize());
-    if (actual_size == 0 || num_elements == 0) return;
-
-    uint32_t print_count = static_cast<uint32_t>(
-        num_elements > actual_size ? actual_size : num_elements
-    );
-    
-    constexpr uint32_t ELEMENTS_PER_LINE = 32;
-    uint32_t num_lines = (print_count + ELEMENTS_PER_LINE - 1) / ELEMENTS_PER_LINE;
-    KERNEL_LOG_INFO("num_elements %d, actual_size %d, print_count %d, num_lines %d, %p", num_elements, actual_size, print_count, num_lines, tensor.GetPhyAddr());
-    for (uint32_t line = 0; line < num_lines; ++line) {
-        uint32_t start_idx = line * ELEMENTS_PER_LINE;
-        uint32_t count = min(ELEMENTS_PER_LINE, print_count - start_idx);
-
-        // 打印描述（如果 desc 非空）
-        if (desc != nullptr) {
-            printf("[%s %d/%d] ", desc, start_idx, count);
-        } else {
-            printf("[%d/%d] ", start_idx, count);
-        }
-
-        for (uint32_t t = 0; t < count; ++t) {
-            auto val = tensor.GetValue(start_idx + t);
-
-            if constexpr (std::is_same_v<decltype(val), float>) {
-                printf("%f", static_cast<float>(val));
-            } else if constexpr (std::is_same_v<decltype(val), half>) {
-                printf("%f", static_cast<float>(val));
-            } else if constexpr (std::is_integral_v<decltype(val)>) {
-                printf("%d", static_cast<int>(val));
-            } else {
-                printf("%f", static_cast<float>(val)); // fallback
-            }
-
-            if (t != count - 1) {
-                printf(", ");
-            }
-        }
-        printf("\n");
-    }
-}
-
-// 安全地 Dump Tensor，仅在 blockIdx == 0 时生效，避免多核日志混乱
-#define KERNEL_DUMP_TENSOR(...) do { \
-    if (GetBlockIdx() != 100) { \
-        MyDumpTensor(__VA_ARGS__); \
-    } \
-} while (0)
-
-#else
-#define KERNEL_LOG_INFO(fmt, ...)
-#define KERNEL_DUMP_TENSOR(...)
-#endif
-
 namespace BackwardCodegenUnweightedExact {
 
 constexpr int USE_QUEUE_NUM = 2;
@@ -635,13 +549,8 @@ public:
             LocalTensor<float> inputLt = queIn.AllocTensor<float>(); // 同一个bag拷贝时同一个的地址，可以跳过
             for (int64_t i = 0; i < thisLen; i++) {
                 ComputeArgs theArgs = argsArry[i];
-                
                 CpGm2Local(inputLt[i * maxD], gradOutputGT[theArgs.inputOffset], theArgs.embedDim);
-                //  if (1864 == theArgs.thisIndForTotalTable) {
-                        KERNEL_LOG_INFO("computegrad moindex %d copyin  %d theArgs.inputOffset %d",theArgs.thisIndForTotalTable, i * maxD, theArgs.inputOffset);
-                        KERNEL_DUMP_TENSOR(gradOutputGT[theArgs.inputOffset], theArgs.embedDim, "gradOutputGT[theArgs.inputOffset]");
-                        KERNEL_DUMP_TENSOR(inputLt[i * maxD], theArgs.embedDim, "inputLt[i * maxD]");
-                // }
+
             }
             queIn.EnQue(inputLt);
 
@@ -656,7 +565,6 @@ public:
                     Muls<float>(outLt[i * maxD], newInputLt[i * maxD], meanLen, maxD);
                 }
             } else {
-                KERNEL_LOG_INFO("poolMode %d", poolMode);
                 DataCopy(outLt, newInputLt, blockLen);
             }
 
@@ -667,15 +575,7 @@ public:
             SetAtomicAdd<float>();
             for (int64_t i = 0; i < thisLen; i++) {
                 ComputeArgs theArgs = argsArry[i];
-                KERNEL_LOG_INFO("\n\nbefore compute grad moindex %d theArgs.indWeightOffset %d theArgs.inputOffset %d", theArgs.thisIndForTotalTable, theArgs.indWeightOffset, theArgs.inputOffset);
-
-                        KERNEL_DUMP_TENSOR(outGT[theArgs.indWeightOffset], theArgs.embedDim, "outGT[theArgs.indWeightOffset]");
-                        KERNEL_DUMP_TENSOR(newOutLt[i * maxD], theArgs.embedDim, "newOutLt[i * maxD]");
-
                 CpLocal2Gm(outGT[theArgs.indWeightOffset], newOutLt[i * maxD], theArgs.embedDim);
-                KERNEL_LOG_INFO("after compute grad moindex %d theArgs.indWeightOffset %d", theArgs.thisIndForTotalTable, theArgs.indWeightOffset);
-                KERNEL_DUMP_TENSOR(outGT[theArgs.indWeightOffset], theArgs.embedDim, "outGT[theArgs.indWeightOffset]");
-
             }
             SetAtomicNone();
             queOut.FreeTensor(newOutLt);
@@ -684,29 +584,20 @@ public:
 
     __aicore__ inline void UniqIndices() 
     { 
-        KERNEL_LOG_INFO("start UniqIndices");
-            // ThisCoreLen
+
         validListLenPtrLt.SetValue(0, 0);
         validListLen = 0;
         uint32_t numThreadOfPerCore;
         if (lenOfThisCore < static_cast<int64_t>(MAX_THREADS_PER_BLOCK)) {
             numThreadOfPerCore = lenOfThisCore;
-            KERNEL_LOG_INFO("numThreadOfPerCore %u, lenOfThisCore %d",numThreadOfPerCore, lenOfThisCore);
         } else {
             numThreadOfPerCore = MAX_THREADS_PER_BLOCK;
         } 
-        GlobalTensor<int64_t> gb;
-        gb.SetGlobalBuffer((__gm__ int64_t*)indices + offsetOfThisCore, lenOfThisCore);
-        KERNEL_DUMP_TENSOR(gb, lenOfThisCore, "before indices[offsetOfThisCore]");
-        
-        int64_t lenOfPerThreadPerCore = lenOfThisCore / numThreadOfPerCore;
-        int64_t leftCoreLen = lenOfThisCore % numThreadOfPerCore;
         int64_t batchSize = (offsetsDim0 - 1) / (dOffsetsDim0 - 1);
-        KERNEL_LOG_INFO("start core %d, tphread num %d lenOfPerThreadPerCore %d\n", GetBlockIdx(), numThreadOfPerCore, lenOfPerThreadPerCore);
-    // 调用 SIMT kernel
+
         AscendC::Simt::VF_CALL<simt_dedup_indices>(
             AscendC::Simt::Dim3{numThreadOfPerCore, 1, 1},
-            (__gm__ int32_t*)dOffsets,           // shape: [num_tables + 1], embed dim boundaries
+            (__gm__ int32_t*)dOffsets,
             (__gm__ int64_t*)weightsOffsets,
             (__gm__ int64_t*)indices,
             (__gm__ uint64_t*)hashIndices,
@@ -725,14 +616,8 @@ public:
         );
         pipe_barrier(PIPE_ALL);
         SyncAll();
-        KERNEL_DUMP_TENSOR(validListLenPtrLt, 1, "validListLenPtrLt");
+
         validListLen = validListLenPtrLt.GetValue(0);
-        
-        KERNEL_LOG_INFO("totalHashSize %d indicesDim0 %d end core %d, tphread num %d lenOfPerThreadPerCore %d validListLen %d  indicesUniqGT[offsetOfThisCore] %p \n", 
-                 totalHashSize, indicesDim0, GetBlockIdx(), numThreadOfPerCore, lenOfPerThreadPerCore, validListLen, indicesUniqGT[offsetOfThisCore].GetPhyAddr());
-        KERNEL_DUMP_TENSOR(indicesUniqGT[offsetOfThisCore * 3], validListLen * 3, "after indicesUniqGT[offsetOfThisCore]");
-        KERNEL_LOG_INFO("totalHashSize %d indicesUniqGT %p, validListLen %d\n", totalHashSize, indicesUniqGT.GetPhyAddr(), validListLen);
-        KERNEL_LOG_INFO("end UniqIndices");
     }
 
     // GM_ADDR
