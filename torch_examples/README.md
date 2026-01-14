@@ -25,6 +25,11 @@ container_name=$1
 image_name=$2
 free_devices=$(npu-smi info | grep 'No running processes found in NPU' | grep -o '[0-9]\+' | paste -sd ',' -)
 
+if [ -z "${free_devices}" ]; then
+    echo "No free devices! Stop docker running."
+    exit 1
+fi
+
 docker run \
 -it \
 --name "${container_name}" \
