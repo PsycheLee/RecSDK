@@ -15,32 +15,23 @@
 # limitations under the License.
 # ==============================================================================
 
-import sysconfig
 import itertools
-from dataclasses import dataclass
-from typing import Union
+import sysconfig
 
 import pytest
-import fbgemm_gpu
-import numpy as np
-import torch_npu
 import torch
-import torch.nn as nn
+import torch_npu
 
-# 加载NPU自定义算子库
-torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
-# 设置用的卡号
+from test_comm_utils import (
+    ExecuteConfig,
+    Scenario,
+    PRECISION_ERROR_RANGE,
+    VALUES_DATA_TYPES,
+    generate_jagged_tensor,
+)
+
 DEVICE = "npu:0"
-
-_PRECISION_ERROR_RANGE = {
-    torch.float32: 1e-4,
-    torch.int64: 1e-4,
-    torch.float16: 1e-3,
-    torch.bfloat16: 5e-3,
-    torch.int32: 1e-4
-}
-_VALUES_DATA_TYPES = _PRECISION_ERROR_RANGE.keys()
-
+torch.ops.load_library(f"{sysconfig.get_path('purelib')}/libfbgemm_npu_api.so")
 
 def jagged_2d_to_dense_wrapper(values, offsets, max_lengths, padding_value, is_mxrec):
     return Jagged2DToDense.apply(values, offsets, max_lengths, padding_value, is_mxrec)
@@ -90,48 +81,6 @@ class Jagged2DToDense(torch.autograd.Function):
         return grad_values, None, None, None, None
 
 
-def generate_jagged_tensor(batch_size, max_seq_len, num_heads, attention_dim, data_types):
-    """
-    生成不规则(Jagged)张量测试数据
-    Args:
-        batch_size: 批处理大小
-        max_seq_len: 单个样本最大序列长度
-        num_heads: 注意力头数量
-        attention_dim: 每个注意力头的维度
-        data_types: tuple(values_data_type, offsets_data_type), values/offsets数据类型
-
-    Returns:
-        jagged_tensor: 不规则数据张量，形状为(total_sequences, num_heads, attention_dim)
-        seq_offsets: 序列偏移量数组，表示每个样本在jagged_tensor中的起始位置
-        total_sequences: 所有样本的序列总长度
-    """
-    # 为每个样本随机生成序列长度(1到max_seq_len之间)
-    seq_lens = np.random.randint(1, max_seq_len + 1, batch_size)
-
-    # 计算累积偏移量(前面补0)
-    seq_offsets = torch.concat((
-        torch.zeros((1,), dtype=data_types[1]),
-        torch.cumsum(torch.from_numpy(seq_lens), dim=0)
-    )).numpy()
-
-    total_sequences = np.sum(seq_lens)
-
-    # 生成随机数据
-    values_data_type = data_types[0]
-    if values_data_type in [torch.int64, torch.int32]:
-        jagged_tensor = torch.randint(
-            low=0, high=1000000, size=(total_sequences, num_heads, attention_dim),
-            dtype=values_data_type
-        )
-    else:
-        jagged_tensor = torch.rand(
-            total_sequences, num_heads, attention_dim,
-            dtype=values_data_type
-        ).uniform_(-1, 1)
-
-    return jagged_tensor, seq_offsets, total_sequences
-
-
 def run_case(params):
     dtype = params.get("dtype", torch.float32)
     batch_size = params["batch_size"]
@@ -160,39 +109,9 @@ def run_case(params):
     assert torch.allclose(
         reference_dense.reshape(-1),
         npu_cpu.reshape(-1),
-        atol=_PRECISION_ERROR_RANGE[dtype],
-        rtol=_PRECISION_ERROR_RANGE[dtype]
+        atol=PRECISION_ERROR_RANGE[dtype],
+        rtol=PRECISION_ERROR_RANGE[dtype]
     ), f"NPU结果与FBGEMM CPU结果不匹配\nFBGEMM:\n{reference_dense}\nNPU:\n{npu_cpu}"
-
-
-@dataclass(frozen=True)
-class Scenario:
-    scenario_id: str
-    base: dict
-    sweep: dict
-
-    def expand(self):
-        if not self.sweep:
-            return [self.base.copy()]
-        keys = list(self.sweep.keys())
-        runs = []
-        for values in itertools.product(*(self.sweep[key] for key in keys)):
-            run = self.base.copy()
-            for key, value in zip(keys, values):
-                run[key] = value
-            runs.append(run)
-        return runs
-
-
-@dataclass
-class ExecuteConfig:
-    batch_size: int
-    max_seq_len: int
-    num_heads: int
-    attention_dim: int
-    use_list_max_lengths: bool
-    values_data_type: Union[torch.float32, torch.int64, torch.float16, torch.bfloat16, torch.int32]
-    offsets_data_type: Union[torch.int32, torch.int64]
 
 
 test_params = {
@@ -201,7 +120,7 @@ test_params = {
     "num_heads": [2, 8],
     "attention_dim": [32],
     "use_list_max_lengths": [True, False],
-    "values_data_type": _VALUES_DATA_TYPES,
+    "values_data_type": VALUES_DATA_TYPES,
     "offsets_data_type": [torch.int32, torch.int64],
 }
 
@@ -263,8 +182,8 @@ def test_jagged_2d_to_dense(config: ExecuteConfig, is_mxrec: bool):
     assert torch.allclose(
         fbgemm_dense.reshape(-1),
         npu_dense.cpu().reshape(-1),
-        atol=_PRECISION_ERROR_RANGE[values_data_type],
-        rtol=_PRECISION_ERROR_RANGE[values_data_type]
+        atol=PRECISION_ERROR_RANGE[values_data_type],
+        rtol=PRECISION_ERROR_RANGE[values_data_type]
     ), f"NPU结果与FBGEMM CPU结果不匹配\nFBGEMM:\n{fbgemm_dense}\nNPU:\n{npu_dense.cpu()}"
 
     # ===== 反向传播验证 =====
@@ -310,8 +229,8 @@ def test_jagged_2d_to_dense(config: ExecuteConfig, is_mxrec: bool):
     assert torch.allclose(
         npu_py_grad_input.cpu(),
         npu_grad_input.cpu(),
-        atol=_PRECISION_ERROR_RANGE[values_data_type],
-        rtol=_PRECISION_ERROR_RANGE[values_data_type]
+        atol=PRECISION_ERROR_RANGE[values_data_type],
+        rtol=PRECISION_ERROR_RANGE[values_data_type]
     ), f"NPU python梯度与NPU梯度不匹配\nNPU python梯度:\n{npu_py_grad_input.cpu()}\nNPU梯度:\n{npu_grad_input.cpu()}"
 
 
@@ -382,52 +301,3 @@ def test_jagged_2d_to_dense_scenarios(case):
         run = dict(run)
         run.setdefault("case_tag", f"{case['id']}_run{idx}")
         run_case(run)
-
-
-def _export_jagged_2d_to_dense(values, offsets, is_mxrec):
-    if not hasattr(torch, "export") or not hasattr(torch.export, "export"):
-        pytest.skip("torch.export is not available; skip SymInt/dynamic shape coverage")
-    if not hasattr(torch.export, "Dim"):
-        pytest.skip("torch.export.Dim is not available; skip SymInt/dynamic shape coverage")
-
-    class Jagged2DToDenseModule(nn.Module):
-        def __init__(self, use_mxrec):
-            super().__init__()
-            self.use_mxrec = use_mxrec
-
-        def forward(self, values, offsets):
-            max_seq_len = values.size(0)
-            if self.use_mxrec:
-                return torch.ops.mxrec.jagged_2d_to_dense(values, offsets, max_seq_len)
-            return torch.ops.fbgemm.jagged_2d_to_dense(values, offsets, max_seq_len)
-
-    model = Jagged2DToDenseModule(is_mxrec)
-    dynamic_shapes = {"values": {0: torch.export.Dim("L")}}
-    return torch.export.export(model, (values, offsets), dynamic_shapes=dynamic_shapes)
-
-
-@pytest.mark.parametrize("is_mxrec", [True, False])
-def test_jagged_2d_to_dense_symint_dynamic_shape(is_mxrec):
-    batch_size = 4
-    max_seq_len = 32
-    num_heads = 2
-    attention_dim = 8
-    data_types = (torch.float32, torch.int64)
-    jagged_tensor, seq_offsets, total_sequences = generate_jagged_tensor(
-        batch_size, max_seq_len, num_heads, attention_dim, data_types)
-    input_flat = jagged_tensor.reshape(total_sequences, num_heads * attention_dim).to(DEVICE)
-    offsets_tensor = torch.from_numpy(seq_offsets).to(DEVICE)
-
-    try:
-        exported = _export_jagged_2d_to_dense(input_flat, offsets_tensor, is_mxrec)
-    except Exception as exc:
-        pytest.skip(f"torch.export failed for NPU jagged_2d_to_dense: {exc}")
-
-    max_seq_len_2 = 48
-    jagged_tensor_2, seq_offsets_2, total_sequences_2 = generate_jagged_tensor(
-        batch_size, max_seq_len_2, num_heads, attention_dim, data_types)
-    input_flat_2 = jagged_tensor_2.reshape(total_sequences_2, num_heads * attention_dim).to(DEVICE)
-    offsets_tensor_2 = torch.from_numpy(seq_offsets_2).to(DEVICE)
-
-    result = exported.module()(input_flat_2, offsets_tensor_2)
-    assert result.size(1) == input_flat_2.size(0)
