@@ -27,7 +27,7 @@ constexpr int64_t headDim = 16;
 constexpr int64_t blockHeightQ = 256;
 constexpr int64_t blockHeightK = 256;
 constexpr int64_t ubSize = 160 * 1024;
-constexpr float valueScale = 100.0f;
+constexpr float valueScale = 0.01f;
 constexpr float loss = 0.00001f;
 using namespace AscendC;
 using namespace HstuDenseBackward;
@@ -44,7 +44,7 @@ __aicore__ inline void InitWorkSpace(TQue<TPosition::VECIN, 1>& queue, GlobalTen
     for (int i = 0; i < seqLen; i++) {
         for (int j = 0; j < headNum; j++) {
             int64_t offset = i * headNum * headDim + j * headDim;
-            Duplicate<half>(copyInLt[offset], (j + 1) / scale, headDim);
+            Duplicate<half>(copyInLt[offset], (j + 1) * scale, headDim);
         }
     }
     PipeBarrier<PIPE_ALL>();

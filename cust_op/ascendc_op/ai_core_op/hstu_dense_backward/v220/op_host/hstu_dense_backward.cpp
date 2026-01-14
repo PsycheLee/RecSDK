@@ -246,11 +246,26 @@ public:
             .ParamType(REQUIRED)
             .DataTypeList({ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_BF16})
             .FormatList({ge::FORMAT_ND});
-        this->Input("q").ParamType(REQUIRED).Follow("grad", FollowType::DTYPE).FormatList({ge::FORMAT_ND});
-        this->Input("k").ParamType(REQUIRED).Follow("grad", FollowType::DTYPE).FormatList({ge::FORMAT_ND});
-        this->Input("v").ParamType(REQUIRED).Follow("grad", FollowType::DTYPE).FormatList({ge::FORMAT_ND});
-        this->Input("mask").ParamType(OPTIONAL).Follow("grad", FollowType::DTYPE).FormatList({ge::FORMAT_ND});
-        this->Input("attn_bias").ParamType(OPTIONAL).Follow("grad", FollowType::DTYPE).FormatList({ge::FORMAT_ND});
+        this->Input("q")
+            .ParamType(REQUIRED)
+            .Follow("grad", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
+        this->Input("k")
+            .ParamType(REQUIRED)
+            .Follow("grad", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
+        this->Input("v")
+            .ParamType(REQUIRED)
+            .Follow("grad", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
+        this->Input("mask")
+            .ParamType(OPTIONAL)
+            .Follow("grad", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
+        this->Input("attn_bias")
+            .ParamType(OPTIONAL)
+            .Follow("grad", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
         this->Input("seq_offset_q")
             .ParamType(REQUIRED)
             .DataType({ge::DT_INT32, ge::DT_INT64})
@@ -263,9 +278,18 @@ public:
             .ParamType(OPTIONAL)
             .DataTypeList({ge::DT_INT32, ge::DT_INT64})
             .FormatList({ge::FORMAT_ND});
-        this->Output("q_grad").ParamType(OPTIONAL).Follow("grad", FollowType::DTYPE).FormatList({ge::FORMAT_ND});
-        this->Output("k_grad").ParamType(OPTIONAL).Follow("grad", FollowType::DTYPE).FormatList({ge::FORMAT_ND});
-        this->Output("v_grad").ParamType(OPTIONAL).Follow("grad", FollowType::DTYPE).FormatList({ge::FORMAT_ND});
+        this->Output("q_grad")
+            .ParamType(OPTIONAL)
+            .Follow("grad", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
+        this->Output("k_grad")
+            .ParamType(OPTIONAL)
+            .Follow("grad", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
+        this->Output("v_grad")
+            .ParamType(OPTIONAL)
+            .Follow("grad", FollowType::DTYPE)
+            .FormatList({ge::FORMAT_ND});
         this->Output("attn_bias_grad")
             .ParamType(OPTIONAL)
             .Follow("grad", FollowType::DTYPE)
