@@ -14,8 +14,8 @@ See the License for the specific language governing permissions and
 ==============================================================================*/
 
 
-#ifndef HSTU_DENSE_BACKWARD_TILING_H
-#define HSTU_DENSE_BACKWARD_TILING_H
+#ifndef HSTU_JAGGED_BACKWARD_TILING_H
+#define HSTU_JAGGED_BACKWARD_TILING_H
 
 #include "register/tilingdata_base.h"
 #include "tiling/tiling_api.h"
@@ -23,7 +23,7 @@ See the License for the specific language governing permissions and
 #include "hstu_dense_backward_tiling_common.h"
 
 namespace optiling {
-BEGIN_TILING_DATA_DEF(HstuDenseBackwardTilingData)
+BEGIN_TILING_DATA_DEF(HstuJaggedBackwardTilingData)
 TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, qkMatmul);
 TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, qGradMatmul);
 TILING_DATA_FIELD_DEF_STRUCT(TCubeTiling, kGradMatmul);
@@ -51,6 +51,6 @@ TILING_DATA_FIELD_DEF(uint32_t, aivNum);
 
 END_TILING_DATA_DEF;
 
-REGISTER_TILING_DATA_CLASS(HstuJaggedBackward, HstuDenseBackwardTilingData)
+REGISTER_TILING_DATA_CLASS(HstuJaggedBackward, HstuJaggedBackwardTilingData)
 } // namespace optiling
 #endif

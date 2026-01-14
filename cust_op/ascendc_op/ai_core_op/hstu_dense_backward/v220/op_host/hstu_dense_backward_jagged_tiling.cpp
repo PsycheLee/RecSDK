@@ -20,7 +20,7 @@ See the License for the specific language governing permissions and
 #include "common_host.h"
 #include "register/op_def_registry.h"
 #include "hstu_dense_backward_jagged_tiling.h"
-
+#include "check_util.h"
 
 namespace optiling {
 ge::graphStatus GetJaggedAttrsInfo(const gert::RuntimeAttrs *attrs, HstuJaggedBackwardTilingData &tiling)
@@ -143,7 +143,7 @@ ge::graphStatus TilingJaggedFunc(gert::TilingContext *context,
     OPS_CHECK(GetJaggedBasicShapeInfo(context, tiling) == ge::GRAPH_FAILED,
                 OPS_LOG_E("", "JaggedTiling GetJaggedBasicShapeInfo failed\n"), return ge::GRAPH_FAILED);
 
-    OPS_CHECK(CheckMaskTypeAndBias(context, tiling) == ge::GRAPH_FAILED,
+    OPS_CHECK(CheckMaskTypeAndBias<HstuJaggedBackwardTilingData>(context, tiling) == ge::GRAPH_FAILED,
                 OPS_LOG_E("", "JaggedTiling CheckMaskTypeAndBias failed\n"), return ge::GRAPH_FAILED);
 
     OPS_CHECK(InitJaggedTilingKey(context, tiling) == ge::GRAPH_FAILED,

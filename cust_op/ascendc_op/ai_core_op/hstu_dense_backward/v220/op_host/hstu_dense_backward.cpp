@@ -19,7 +19,6 @@ See the License for the specific language governing permissions and
 #include "register/op_def_registry.h"
 
 #include "hstu_dense_backward_normal_tiling.h"
-#include "hstu_dense_backward_jagged_tiling.h"
 
 #include "matmul_check.h"
 using namespace MatmulTilingCheck;
@@ -213,7 +212,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
                 OPS_LOG_E("", "GetInputLayout failed\n"),
                 return ge::GRAPH_FAILED);
     ge::graphStatus result = ge::GRAPH_SUCCESS;
-    result = optiling::JaggedInferShape(context);
+    result = optiling::NormalInferShape(context);
     return result;
 }
 

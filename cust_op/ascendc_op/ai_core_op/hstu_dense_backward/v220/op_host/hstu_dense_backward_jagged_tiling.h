@@ -21,7 +21,6 @@ See the License for the specific language governing permissions and
 #include "tiling/tiling_api.h"
 
 #include "hstu_jagged_backward_tiling.h"
-#include "hstu_dense_backward_normal_tiling.h"
 
 namespace optiling {
 ge::graphStatus TilingJaggedFunc(gert::TilingContext *context,
