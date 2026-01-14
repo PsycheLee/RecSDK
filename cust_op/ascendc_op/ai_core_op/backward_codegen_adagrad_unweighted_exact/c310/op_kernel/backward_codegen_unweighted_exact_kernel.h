@@ -117,7 +117,7 @@ __aicore__ inline void CpLocal2Gm(const GlobalTensor<T>& gt, const LocalTensor<T
     }
 }
 
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedup_indices(
+__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtDedupIndices(
     __gm__ int32_t* dOffsets,           // shape: [num_tables + 1], embed dim boundaries
     __gm__ int64_t* weightsOffsets,     // shape: [num_tables], weight offset per table (in elements)
     __gm__ int64_t* indices,
@@ -144,16 +144,16 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
         return;
     }
 
-    int64_t elements_per_thread = lenOfThisCore / numThreads;
+    int64_t elementsPerThread = lenOfThisCore / numThreads;
     int64_t remainder = lenOfThisCore % numThreads;
 
     int64_t start, end;
     if (threadIdx < remainder) {
-        start = threadIdx * (elements_per_thread + 1);
-        end   = start + elements_per_thread + 1;
+        start = threadIdx * (elementsPerThread + 1);
+        end   = start + elementsPerThread + 1;
     } else {
-        start = threadIdx * elements_per_thread + remainder;
-        end   = start + elements_per_thread;
+        start = threadIdx * elementsPerThread + remainder;
+        end   = start + elementsPerThread;
     }
 
     if (start >= lenOfThisCore) {
@@ -161,14 +161,14 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
     }
 
     // === Step 2: 定位第一个 global_index_pos 所属的 offsets 段（仅一次二分）===
-    int64_t global_first = offsetOfThisCore + start;
+    int64_t globalFirst = offsetOfThisCore + start;
     int64_t currentOffsetIndex = 0;
 
     // 二分查找：找到最大的 k 满足 offsets[k] <= global_first
     int64_t low = 0, high = offsetsDim0 - 2; // 注意：比较到 offsets[k+1]，所以 k 最大为 offsetsDim0-2
     while (low <= high) {
         int64_t mid = (low + high) >> 1;
-        if (offsets[mid] <= global_first) {
+        if (offsets[mid] <= globalFirst) {
             currentOffsetIndex = mid;
             low = mid + 1;
         } else {
@@ -178,12 +178,12 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
 
     // === Step 3: 遍历本线程负责的连续段 ===
     for (int64_t local_i = start; local_i < end; ++local_i) {
-        int64_t global_index_pos = offsetOfThisCore + local_i;
+        int64_t globalIndexPos = offsetOfThisCore + local_i;
 
         // 线性推进 currentOffsetIndex 直到覆盖当前 global_index_pos
         // 条件：global_index_pos >= offsets[currentOffsetIndex + 1]
         while (currentOffsetIndex + 1 < offsetsDim0 &&
-               global_index_pos >= offsets[currentOffsetIndex + 1]) {
+               globalIndexPos >= offsets[currentOffsetIndex + 1]) {
             currentOffsetIndex++;
         }
 
@@ -191,20 +191,20 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
         int64_t tableIndex = currentOffsetIndex / batchSize;
 
         // 获取原始 index 值
-        uint64_t raw_index = enableHash ? hashIndices[global_index_pos] : indices[global_index_pos];
+        uint64_t rawIndex = enableHash ? hashIndices[globalIndexPos] : indices[globalIndexPos];
 
         // 计算全表偏移
         int64_t hashStart = hashSizeCumsumGT[tableIndex];
-        uint64_t thisIndForTotalTable = hashStart + raw_index;
+        uint64_t thisIndForTotalTable = hashStart + rawIndex;
 
         // 原子去重
-        uint32_t old_flag = AscendC::Simt::AtomicCas(
+        uint32_t oldFlag = AscendC::Simt::AtomicCas(
             workspace + thisIndForTotalTable,
             static_cast<uint32_t>(CLEAR),
             static_cast<uint32_t>(NEED_UPDATE)
         );
         
-        if (old_flag == CLEAR) {
+        if (oldFlag == CLEAR) {
             uint32_t uniqPos = AscendC::Simt::AtomicAdd(validListLenPtr, static_cast<uint32_t>(1));
             
             // 计算 base index for the triplet
@@ -213,7 +213,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void simt_dedu
             // Calculate embedDim and weightOffset using tableIndex
             int64_t embedDim = static_cast<int64_t>(dOffsets[tableIndex + 1] - dOffsets[tableIndex]);
             int64_t weightBase = weightsOffsets[tableIndex];
-            int64_t actualWeightOffset = weightBase + raw_index * embedDim;
+            int64_t actualWeightOffset = weightBase + rawIndex * embedDim;
 
             // Store the triplet
             indicesUniq[baseIdx + 0] = static_cast<int64_t>(thisIndForTotalTable);
@@ -563,7 +563,7 @@ public:
 
     __aicore__ inline void UniqIndices() 
     { 
-
+        // ThisCoreLen
         validListLenPtrLt.SetValue(0, 0);
         validListLen = 0;
         uint32_t numThreadOfPerCore;
@@ -572,11 +572,15 @@ public:
         } else {
             numThreadOfPerCore = MAX_THREADS_PER_BLOCK;
         } 
+        
+        int64_t lenOfPerThreadPerCore = lenOfThisCore / numThreadOfPerCore;
+        int64_t leftCoreLen = lenOfThisCore % numThreadOfPerCore;
         int64_t batchSize = (offsetsDim0 - 1) / (dOffsetsDim0 - 1);
-
-        AscendC::Simt::VF_CALL<simt_dedup_indices>(
+        
+        // 调用 SIMT kernel
+        AscendC::Simt::VF_CALL<SimtDedupIndices>(
             AscendC::Simt::Dim3{numThreadOfPerCore, 1, 1},
-            (__gm__ int32_t*)dOffsets,
+            (__gm__ int32_t*)dOffsets,           // shape: [num_tables + 1], embed dim boundaries
             (__gm__ int64_t*)weightsOffsets,
             (__gm__ int64_t*)indices,
             (__gm__ uint64_t*)hashIndices,
@@ -595,7 +599,7 @@ public:
         );
         pipe_barrier(PIPE_ALL);
         SyncAll();
-
+        
         validListLen = validListLenPtrLt.GetValue(0);
     }
 
