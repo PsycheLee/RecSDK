@@ -15,16 +15,10 @@
 #include <type_traits>
 #include "backward_codegen_unweighted_exact_kernel.h"
 
-/// Index for the unique index in the triad
-constexpr int64_t TRIPLE_UNIQUE_INDEX = 0;
-/// Index for the weight offset in the triad
-constexpr int64_t TRIPLE_WEIGHT_OFFSET = 1;
-/// Index for the embedding dimension in the triad
-constexpr int64_t TRIPLE_EMBED_DIM = 2;
+
 /// Padding number for momentum storage
 constexpr int64_t MOMENTUM_STORAGE_PAD_NUM = 16;
-/// Stride for accessing triad elements
-constexpr int64_t TRIAD_ACCESS_STRIDE = 3;
+
 /// Number of output tensors
 constexpr int OUTPUT_TENSOR_COUNT = 2;
 /// Index for output gradient tensor in the output tensors array

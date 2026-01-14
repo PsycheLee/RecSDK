@@ -43,6 +43,14 @@ constexpr int MAX_ARGS_PIPE_LEN = 300;
 constexpr int FLAG_LEN = DATA_ALIGN_BYTES / sizeof(uint32_t);
 constexpr uint32_t MAX_THREADS_PER_BLOCK = 1024;
 
+/// Index for the unique index in the triad
+constexpr int64_t TRIPLE_UNIQUE_INDEX = 0;
+/// Index for the weight offset in the triad
+constexpr int64_t TRIPLE_WEIGHT_OFFSET = 1;
+/// Index for the embedding dimension in the triad
+constexpr int64_t TRIPLE_EMBED_DIM = 2;
+/// Stride for accessing triad elements
+constexpr int64_t TRIAD_ACCESS_STRIDE = 3;
 
 struct Args {
     GM_ADDR gradOutput;
@@ -205,7 +213,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtDedup
             uint32_t uniqPos = AscendC::Simt::AtomicAdd(validListLenPtr, static_cast<uint32_t>(1));
             
             // 计算 base index for the triplet
-            uint64_t baseIdx = (static_cast<uint64_t>(offsetOfThisCore) + uniqPos) * 3;
+            uint64_t baseIdx = (static_cast<uint64_t>(offsetOfThisCore) + uniqPos) * TRIAD_ACCESS_STRIDE;
 
             // Calculate embedDim and weightOffset using tableIndex
             int64_t embedDim = static_cast<int64_t>(dOffsets[tableIndex + 1] - dOffsets[tableIndex]);
@@ -213,9 +221,9 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtDedup
             int64_t actualWeightOffset = weightBase + rawIndex * embedDim;
 
             // Store the triplet
-            indicesUniq[baseIdx + 0] = static_cast<int64_t>(thisIndForTotalTable);
-            indicesUniq[baseIdx + 1] = static_cast<int64_t>(actualWeightOffset);
-            indicesUniq[baseIdx + 2] = static_cast<int64_t>(embedDim);
+            indicesUniq[baseIdx + TRIPLE_UNIQUE_INDEX] = static_cast<int64_t>(thisIndForTotalTable);
+            indicesUniq[baseIdx + TRIPLE_WEIGHT_OFFSET] = static_cast<int64_t>(actualWeightOffset);
+            indicesUniq[baseIdx + TRIPLE_EMBED_DIM] = static_cast<int64_t>(embedDim);
         }
    
     }
@@ -303,7 +311,7 @@ public:
 
         realTotalHashSize = hashSizeCumsumGT.GetValue(weightsOffsetsDim0);
         workspaceGT.SetGlobalBuffer((__gm__ uint32_t*)workspace, totalHashSize);
-        indicesUniqGT.SetGlobalBuffer((__gm__ int64_t*)((__gm__ uint32_t*)workspace + totalHashSize), indicesDim0 * 3);
+        indicesUniqGT.SetGlobalBuffer((__gm__ int64_t*)((__gm__ uint32_t*)workspace + totalHashSize), indicesDim0 * TRIAD_ACCESS_STRIDE);
         validListLenPtrLt = tbuf.Get<uint32_t>();
     }
 
@@ -661,14 +669,15 @@ public:
     GlobalTensor<float> outGT;
     GlobalTensor<float> gradOutputGT;
     GlobalTensor<float> momentum1DevGT;
-    GlobalTensor<uint32_t> workspaceGT;  // 改为uint32_t类型
-    GlobalTensor<int64_t> indicesUniqGT;  // 添加去重索引列表
+    GlobalTensor<uint32_t> workspaceGT;
+
     GlobalTensor<float> momentum1DevOutGT;
     GlobalTensor<float> weightsDevOutGT;
     GlobalTensor<int64_t> hashSizeCumsumGT;
 
+    // do indices uniq
+    GlobalTensor<int64_t> indicesUniqGT;
     LocalTensor<uint32_t> validListLenPtrLt;
-    // 有效索引数量
     int64_t validListLen;
 };
 }  // namespace BackwardCodegenUnweightedExact
