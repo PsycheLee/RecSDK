@@ -646,7 +646,6 @@ public:
 
         qkMatmul.template IterateAll<false>(attnScoreGt[outOffset], 0, false, true);
     }
-#endif
 
     __aicore__ inline void DoSvMatmulImpl(int64_t vOffset, uint32_t taskId, uint32_t transTaskId, int isAtomicAdd,
                                           uint32_t m, uint32_t n, uint32_t k)
