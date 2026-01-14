@@ -60,7 +60,7 @@ public:
         LocalTensor<DTYPE_ID> idLocal = input_id.AllocTensor<DTYPE_ID>();
         DataCopy(idLocal, aGM[index_start], id_column_copyin);
         PipeBarrier<PIPE_ALL>();
-        for (int i = 0; i < loopcount; i++) {
+        for (int32_t i = 0; i < loopcount; i++) {
             // 第二层 alloc Output Table  单行搬出 normal 版本
             LocalTensor<DTYPE_TABLE> outLocal = output_table.AllocTensor<T>();
             int alan = idLocal.GetValue(i);
@@ -138,7 +138,7 @@ public:
         DataCopy(tableLocal, bGM, table_row_copyin * table_column);  // todo 改搬运长度32b对齐
         DataCopy(idLocal, aGM[index_start], id_column_copyin);
         PipeBarrier<PIPE_ALL>();
-        for (int i = 0; i < loopcount; i++) {
+        for (int32_t i = 0; i < loopcount; i++) {
             int alan = idLocal.GetValue(i);
             if (alan >= 0) {
                 Adds(outLocal[i * table_row_copyin], tableLocal[alan * table_row_copyin], (DTYPE_TABLE)(0),
