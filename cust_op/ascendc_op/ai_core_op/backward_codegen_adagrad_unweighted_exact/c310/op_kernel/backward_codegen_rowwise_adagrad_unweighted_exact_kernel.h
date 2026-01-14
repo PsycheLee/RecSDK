@@ -324,6 +324,7 @@ public:
             queGradSq.FreeTensor(gradSq);
             queScalar.FreeTensor(accumScalar);
             queScalar.FreeTensor(adaptiveLr);
+            queIn.FreeTensor(newInputLt); 
 
 
             queOut.EnQue(outLt);
