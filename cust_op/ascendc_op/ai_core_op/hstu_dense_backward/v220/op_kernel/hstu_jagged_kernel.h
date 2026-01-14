@@ -79,11 +79,11 @@ struct JaggedTaskInfoColMajor {
     {
         return taskId;
     }
-    __aicore__ inline const uint32_t GetKOrVOffset()
+    __aicore__ inline const int64_t GetKOrVOffset()
     {
         return kOrVOffset;
     }
-    __aicore__ inline const uint32_t GetQOrGoffset()
+    __aicore__ inline const int64_t GetQOrGoffset()
     {
         return qOrGoffset;
     }
