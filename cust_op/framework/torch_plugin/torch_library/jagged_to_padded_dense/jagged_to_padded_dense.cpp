@@ -124,7 +124,7 @@ at::Tensor jagged_to_padded_dense_backward_npu(const at::Tensor& grad_output,
     return dense_to_jagged_forward_npu(grad_output, offsets, total_L);
 };
 
-at::Tensor jagged_2d_to_dense(at::Tensor values,
+at::Tensor jagged_2d_to_dense_npu(at::Tensor values,
                               at::Tensor offsets,
                               c10::SymInt max_sequence_length)
 {
