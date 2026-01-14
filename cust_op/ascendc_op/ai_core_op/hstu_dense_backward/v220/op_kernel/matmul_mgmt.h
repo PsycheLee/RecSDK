@@ -201,7 +201,7 @@ public:
     }
 
     // Shape
-    uint32_t totalBatchSize_;
+    int64_t totalBatchSize_;
     uint32_t batchSize_;
     uint32_t maxSeqLen_;
     uint32_t headDim_;
