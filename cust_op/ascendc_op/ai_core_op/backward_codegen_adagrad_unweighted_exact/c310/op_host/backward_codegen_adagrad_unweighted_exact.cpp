@@ -270,7 +270,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_splitBaseLen(splitBaseLen);
     tiling.set_tailSplitIndex(tailSplitIndex);
     
-
     uint64_t ubCanUsed;
     ascendPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubCanUsed);
 
@@ -298,8 +297,6 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     OPS_LOG_E_IF_NULL("raw tilingData", context->GetRawTilingData(), return ge::GRAPH_FAILED);
     tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
-
-
 
     return ge::GRAPH_SUCCESS;
 }

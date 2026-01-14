@@ -569,7 +569,8 @@ public:
             (__gm__ int64_t*)indices, (__gm__ uint64_t*)hashIndices, (__gm__ int64_t*)offsets,
             (__gm__ int64_t*)hashSizeCumsum, (__gm__ uint32_t*)workspace, (__gm__ int64_t*)indicesUniqGT.GetPhyAddr(),
             (__ubuf__ uint32_t*)validListLenPtrLt.GetPhyAddr(), offsetOfThisCore, lenOfThisCore, enableHash,
-            offsetsDim0, batchSize, indicesDim0, realTotalHashSize);
+            offsetsDim0, batchSize, indicesDim0, realTotalHashSize
+        );
         pipe_barrier(PIPE_ALL);
         SyncAll();
 
