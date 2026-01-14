@@ -63,10 +63,10 @@ public:
         for (int32_t i = 0; i < loopcount; i++) {
             // 第二层 alloc Output Table  单行搬出 normal 版本
             LocalTensor<DTYPE_TABLE> outLocal = output_table.AllocTensor<T>();
-            int alan = idLocal.GetValue(i);
-            if (alan >= 0) {
+            int lookup_idx = idLocal.GetValue(i);
+            if (lookup_idx >= 0) {
                 LocalTensor<DTYPE_TABLE> tableLocal = input_table.AllocTensor<DTYPE_TABLE>();
-                DataCopy(tableLocal, bGM[alan * table_row], table_row_copyin);
+                DataCopy(tableLocal, bGM[lookup_idx * table_row], table_row_copyin);
                 input_table.EnQue(tableLocal);
                 tableLocal = input_table.DeQue<DTYPE_TABLE>();
                 Adds(outLocal, tableLocal, (DTYPE_TABLE)(0), table_row_copyin);
@@ -139,9 +139,9 @@ public:
         DataCopy(idLocal, aGM[index_start], id_column_copyin);
         PipeBarrier<PIPE_ALL>();
         for (int32_t i = 0; i < loopcount; i++) {
-            int alan = idLocal.GetValue(i);
-            if (alan >= 0) {
-                Adds(outLocal[i * table_row_copyin], tableLocal[alan * table_row_copyin], (DTYPE_TABLE)(0),
+            int lookup_idx = idLocal.GetValue(i);
+            if (lookup_idx >= 0) {
+                Adds(outLocal[i * table_row_copyin], tableLocal[lookup_idx * table_row_copyin], (DTYPE_TABLE)(0),
                      table_row_copyin);
             } else {
                 Duplicate(outLocal[i * table_row_copyin], (DTYPE_TABLE)(0), table_row_copyin);
@@ -218,13 +218,13 @@ public:
         PipeBarrier<PIPE_ALL>();
         for (int i = 0; i < loopcount; i++) {
             // 第二层 alloc Output Table  单行搬出 normal 版本
-            int alan = idLocal.GetValue(i);
-            if (alan >= row_in_ub) {
-                DataCopy(outLocal[(i % row_in_ub) * table_row], bGM[alan * table_row_copyin], table_row_copyin);
-            } else if (alan >= 0) {
-                Adds(outLocal[(i % row_in_ub) * table_row], tableLocalTotal[alan * table_row], (DTYPE_TABLE)(0),
+            int lookup_idx = idLocal.GetValue(i);
+            if (lookup_idx >= row_in_ub) {
+                DataCopy(outLocal[(i % row_in_ub) * table_row], bGM[lookup_idx * table_row_copyin], table_row_copyin);
+            } else if (lookup_idx >= 0) {
+                Adds(outLocal[(i % row_in_ub) * table_row], tableLocalTotal[lookup_idx * table_row], (DTYPE_TABLE)(0),
                      table_row);
-            } else if (alan < 0) {
+            } else if (lookup_idx < 0) {
                 Duplicate(outLocal[(i % row_in_ub) * table_row], (DTYPE_TABLE)(0), table_row);
             }
 
