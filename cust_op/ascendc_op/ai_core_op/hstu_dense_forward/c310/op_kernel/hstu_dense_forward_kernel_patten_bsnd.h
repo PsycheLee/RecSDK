@@ -170,8 +170,8 @@ __aicore__ inline void CopySVB1(const LocalTensor<int8_t>& bMatrix, const __gm__
 template <typename TraitParams>
 class HstuDenseForwardKernelPattenBsnd {
 public:
-    using qType = qType;
-    using oType = oType;
+    using qType = TraitParams::qType;
+    using oType = TraitParams::oType;
     static constexpr int ElementOfBlock = DATA_ALIGN_BYTES / sizeof(qType);
     static constexpr int blockHeight = TraitParams::isQkUseUb ? BLOCK_HEIGHT_128 : BLOCK_HEIGHT_256; //only used in dense_hstu_forward
     static constexpr int vectorScoreUbBlockElem =

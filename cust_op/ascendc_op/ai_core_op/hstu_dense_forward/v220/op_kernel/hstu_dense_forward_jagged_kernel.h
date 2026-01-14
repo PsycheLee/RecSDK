@@ -86,8 +86,8 @@ struct JaggedTaskArgs {
 template <typename TraitParams>
 class HstuDenseForwardJaggedKernel : public HstuDenseForwardKernelPattenBsnd<TraitParams> {
 public:
-    using qType = typename Traits::qType;
-    using oType = typename Traits::oType;
+    using qType = typename TraitParams::qType;
+    using oType = typename TraitParams::oType;
 
     __aicore__ inline HstuDenseForwardJaggedKernel() {}
 
