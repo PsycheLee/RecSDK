@@ -37,5 +37,5 @@
 
 
 >[!NOTE]  说明
->表格中仅列举ai\_core\_op路径下PyTroch场景的自定义算子。
+>表格中仅列举ai\_core\_op路径下PyTorch场景的自定义算子。
 
