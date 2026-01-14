@@ -63,8 +63,8 @@ struct SVTransArgs {
 template <typename TraitParams>
 class HstuDenseForwardKernel : public HstuDenseForwardKernelPattenBsnd<template <typename TraitParams> {
 public:
-    using qType = qType;
-    using oType = oType;
+    using qType = typename TraitParams::qType;
+    using oType = typename TraitParams::oType;
 
     __aicore__ inline HstuDenseForwardKernel() {}
 

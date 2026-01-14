@@ -93,7 +93,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::Compute(
 }
 
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::Init(
     const Args& args,
     const HstuDenseForwardTilingData* __restrict tilingDataPtr,
