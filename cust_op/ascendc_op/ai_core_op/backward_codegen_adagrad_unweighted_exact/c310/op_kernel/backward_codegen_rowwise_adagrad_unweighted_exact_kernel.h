@@ -205,7 +205,11 @@ public:
         momentum1DevGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
         indicesUniqGT.SetL2CacheHint(CacheMode::CACHE_MODE_DISABLE);
         indicesNumOneBlock = blockLen / OUTPUT_TENSOR_COUNT / maxD;
+        if (indicesNumOneBlock >= MAX_ARGS_PIPE_LEN) {
+            indicesNumOneBlock = MAX_ARGS_PIPE_LEN;
+        }
         outIndex = OUTPUT_TENSOR_INDEX_0 * maxD;
+        outIndex1 = OUTPUT_TENSOR_INDEX_1 * maxD;
     }
     /**
      * Updates embedding using rowwise AdaGrad algorithm
@@ -220,11 +224,7 @@ public:
         int64_t total = validListLen;
         int64_t remain = total;
         
-        int outIndex1 = OUTPUT_TENSOR_INDEX_1 * maxD;
         UpdateArgs updateArgs[MAX_ARGS_PIPE_LEN];
-        if (indicesNumOneBlock >= MAX_ARGS_PIPE_LEN) {
-            indicesNumOneBlock = MAX_ARGS_PIPE_LEN;
-        }
 
         TQue<TPosition::VECIN, 1> queGradSq;
         pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float));
@@ -384,7 +384,8 @@ public:
 
     private:
      int indicesNumOneBlock;
-      int outIndex;
+     int outIndex;
+     int outIndex1;
 };
 }  // namespace BackwardCodegenRowwiseAdagradUnweightedExact
 #endif
