@@ -126,7 +126,7 @@ public:
     uint32_t headDimV{0};
     int32_t splitMode{DEFAULT_SPLIT};
 
-    TraitParams::blockMaskParams maskTaskInfo[COMPUTE_PIPE_NUM];
+    blockMaskParams maskTaskInfo[COMPUTE_PIPE_NUM];
     JaggedTaskArgs computeTaskInfo[COMPUTE_PIPE_NUM];
     JaggedTaskArgs transTaskInfo[TRANS_PIPE_NUM];
     GlobalTensor<oType> seqOffsetsQGt;
@@ -184,7 +184,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<TraitParams>::ComputeVecScor
                          
     int64_t maskOffset = biasOffset;
 
-    this->template VecScoreImpl<TraitParams::blockMaskParams>(taskId, biasOffset, maskOffset, computeTaskInfo[taskId].scale,
+    this->template VecScoreImpl<blockMaskParams>(taskId, biasOffset, maskOffset, computeTaskInfo[taskId].scale,
                                                  maskTaskInfo[taskId], computeTaskInfo[taskId].computeASeqLen,
                                                  computeTaskInfo[taskId].computeBSeqLen);
 }
@@ -270,7 +270,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<TraitParams>::ComputeAllBloc
         uint32_t isEndToTail = false;
         for (; kSeqId < limit; kSeqId++) {
             auto taskinfo = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
-            TraitParams::blockMaskParams maskinfo = {
+            blockMaskParams maskinfo = {
                 taskinfo.qSeqId,
                 kSeqId,
                 taskinfo.actualSeqLen,
