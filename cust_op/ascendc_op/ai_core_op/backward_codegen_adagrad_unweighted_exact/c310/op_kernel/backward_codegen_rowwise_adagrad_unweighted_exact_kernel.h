@@ -263,15 +263,17 @@ public:
     {
         LocalTensor<float> inputLt = queIn.AllocTensor<float>();
         for (int64_t i = 0; i < thisLen; i++) {
-            UpdateArgs theArgs = updateArgs[i];       
-            DataCopy(inputLt[i * maxD * OUTPUT_TENSOR_COUNT + outIndex], outGT[theArgs.thisOutOffset], theArgs.embedDim);
+            UpdateArgs &theArgs = updateArgs[i];       
+            DataCopy(inputLt[i * maxD * OUTPUT_TENSOR_COUNT + outIndex], 
+                     outGT[theArgs.thisOutOffset], theArgs.embedDim);
         }
-        AscendC::Simt::VF_CALL<SimtGather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
-                         (__gm__ float *)momentum1DevGT.GetPhyAddr(),
-                         (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_STRIDE,
-                         (__ubuf__ float *)inputLt.GetPhyAddr(),
-                         thisLen, 
-                         maxD);
+        AscendC::Simt::VF_CALL<SimtGather>(
+            AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
+            (__gm__ float *)momentum1DevGT.GetPhyAddr(),
+            (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_STRIDE,
+            (__ubuf__ float *)inputLt.GetPhyAddr(),
+            thisLen, 
+            maxD);
         queIn.EnQue(inputLt);
     }
     
@@ -286,16 +288,17 @@ public:
     {
         LocalTensor<float> newOutLt = queOut.DeQue<float>();    
 
-        AscendC::Simt::VF_CALL<SimtScatter>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
-                         (__gm__ float *)momentum1DevOutGT.GetPhyAddr(),
-                         (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_STRIDE,
-                         (__ubuf__ float *)newOutLt.GetPhyAddr(),
-                         thisLen, 
-                         maxD);
+        AscendC::Simt::VF_CALL<SimtScatter>(
+            AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
+            (__gm__ float *)momentum1DevOutGT.GetPhyAddr(),
+            (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_STRIDE,
+            (__ubuf__ float *)newOutLt.GetPhyAddr(),
+            thisLen, 
+            maxD);
 
         SetAtomicAdd<float>();
         for (int64_t i = 0; i < thisLen; i++) {
-            UpdateArgs theArgs = updateArgs[i];
+            UpdateArgs &theArgs = updateArgs[i];
             int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + outIndex; 
             DataCopy(weightsDevOutGT[theArgs.thisOutOffset], 
                      newOutLt[thisGradIndex], theArgs.embedDim);
@@ -334,7 +337,9 @@ public:
     {
         int64_t cnt = 0;
         int64_t totalProcessed = total - remain;
-        __gm__ int64_t * indicesUniqStartOffsetPtr = (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + (offsetOfThisCore + total - remain) * TRIAD_STRIDE;
+        __gm__ int64_t * indicesUniqStartOffsetPtr = 
+            (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + 
+            (offsetOfThisCore + total - remain) * TRIAD_STRIDE;
         __gm__ int64_t* triadPtr = indicesUniqStartOffsetPtr;
         
         while (cnt < indicesNumOneBlock && remain > 0) {
@@ -366,7 +371,7 @@ public:
         LocalTensor<float> newInputLt = queIn.DeQue<float>();
         LocalTensor<float> outLt = queOut.AllocTensor<float>();
         for (int64_t i = 0; i < thisLen; i++) {
-            UpdateArgs theArgs = updateArgs[i];
+            UpdateArgs &theArgs = updateArgs[i];
             int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_0 * maxD;
             int64_t thisMomentIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD;
             int64_t embedDim = theArgs.embedDim;
@@ -381,8 +386,9 @@ public:
             constexpr uint32_t oneRepeat = vecLen / static_cast<uint32_t>(sizeof(float));
             uint16_t repeatCount = (theArgs.embedDim + oneRepeat - 1) / oneRepeat;
 
-            VF_CALL<AdagradCompute<float>>(dstGrad, dstMoment, srcGrad, srcMoment, theArgs.embedDim,
-                                               repeatCount, oneRepeat, eps, learning_rate, invEmbedDim);
+            VF_CALL<AdagradCompute<float>>(
+                dstGrad, dstMoment, srcGrad, srcMoment, theArgs.embedDim,
+                repeatCount, oneRepeat, eps, learning_rate, invEmbedDim);
         }
         queOut.EnQue(outLt);
         queIn.FreeTensor(newInputLt);
@@ -402,7 +408,7 @@ public:
         LocalTensor<float> adaptiveLr = queScalar.AllocTensor<float>();
         
         for (int64_t i = 0; i < thisLen; i++) {
-            UpdateArgs theArgs = updateArgs[i];
+            UpdateArgs &theArgs = updateArgs[i];
             int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_0 * maxD;
             int64_t thisMomentIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD;
             int64_t embedDim = theArgs.embedDim;
