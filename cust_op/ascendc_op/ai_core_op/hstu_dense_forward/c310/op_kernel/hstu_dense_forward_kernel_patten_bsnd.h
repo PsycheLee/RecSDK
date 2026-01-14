@@ -70,7 +70,7 @@ struct Args {
 };
 
 template <typename qType, int blockK>
-inline constexpr bool useL1Cache() {
+__aicore__ inline constexpr bool useL1Cache() {
     return !std::is_same<qType, float>::value && (blockK < MAX_BLOCK_DIM);
 }
 
