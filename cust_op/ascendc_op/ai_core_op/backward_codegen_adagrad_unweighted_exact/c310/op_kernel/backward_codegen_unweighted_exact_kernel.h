@@ -131,7 +131,6 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtDedup
     __gm__ uint32_t* workspace, __gm__ volatile int64_t* indicesUniq, __ubuf__ uint32_t* validListLenPtr,
     int64_t offsetOfThisCore, int64_t lenOfThisCore, bool enableHash, int64_t offsetsDim0, int64_t batchSize,
     int64_t indicesDim0, int64_t realTotalHashSize)
-
 {
     int32_t threadIdx = AscendC::Simt::GetThreadIdx<0>();
     int32_t numThreads = AscendC::Simt::GetThreadNum<0>();
