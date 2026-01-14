@@ -229,31 +229,12 @@ public:
         UpdateArgs updateArgs[MAX_ARGS_PIPE_LEN];
 
         while (remain > 0) {
-            int64_t thisLen = 0;
+            int64_t thisLen = this->FillUpdateArgs(updateArgs, remain, total);
             int64_t totalProcessed = total - remain;
-            __gm__ int64_t * indicesUniqStartOffsetPtr = (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + (offsetOfThisCore + total - remain) * TRIAD_STRIDE;
-            __gm__ int64_t* triadPtr = indicesUniqStartOffsetPtr;
-            while (thisLen < indicesNumOneBlock && remain > 0) {
-                int64_t thisIndForTotalTable = triadPtr[INDEX_EMBED_DIM];
-                int64_t actualWeightOffset   = triadPtr[INDEX_THIS_OUT_OFFSET];
-                int64_t embedDim            = triadPtr[INDEX_THIS_MOMENTUM_OFFSET];
-
-                int64_t thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM;
-
-                updateArgs[thisLen].embedDim = embedDim;
-                updateArgs[thisLen].thisOutOffset = actualWeightOffset;
-                updateArgs[thisLen].thisMomentumOffset = thisMomentumOffset;
-                
-                thisLen += 1;
-                triadPtr += TRIAD_STRIDE;
-                remain -= 1;
-            }
             
             this->RowwiseAdagradDataCopyIn(updateArgs, thisLen, 
                                           offsetOfThisCore + totalProcessed, 
                                           maxD);
-            
-            LocalTensor<float> newInputLt = queIn.DeQue<float>();
 
             if (useRegBase)    {
                 this->ProcessRowwiseAdagradRegBase(updateArgs, thisLen, maxD);
@@ -342,6 +323,38 @@ public:
         SyncAll();
     }
 
+    /**
+     * Fills update arguments based on unique indices
+     * 
+     * @param updateArgs Array of update arguments to fill
+     * @param remain Reference to remaining count to update
+     * @return Count of filled arguments
+     */
+    __aicore__ inline int64_t FillUpdateArgs(UpdateArgs* updateArgs, int64_t& remain, int64_t total)
+    {
+        int64_t cnt = 0;
+        int64_t totalProcessed = total - remain;
+        __gm__ int64_t * indicesUniqStartOffsetPtr = (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + (offsetOfThisCore + total - remain) * TRIAD_STRIDE;
+        __gm__ int64_t* triadPtr = indicesUniqStartOffsetPtr;
+        
+        while (cnt < indicesNumOneBlock && remain > 0) {
+            int64_t thisIndForTotalTable = triadPtr[INDEX_EMBED_DIM];
+            int64_t actualWeightOffset   = triadPtr[INDEX_THIS_OUT_OFFSET];
+            int64_t embedDim            = triadPtr[INDEX_THIS_MOMENTUM_OFFSET];
+
+            int64_t thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM;
+
+            updateArgs[cnt].embedDim = embedDim;
+            updateArgs[cnt].thisOutOffset = actualWeightOffset;
+            updateArgs[cnt].thisMomentumOffset = thisMomentumOffset;
+            
+            cnt += 1;
+            triadPtr += TRIAD_STRIDE;
+            remain -= 1;
+        }
+        return cnt;
+    }
+    
     /**
      * Process using register base method for rowwise adagrad
      */
