@@ -31,7 +31,8 @@ struct MatmulArgs {
 namespace HstuDenseBackward {
 
 // 静态接口实现多态的办法
-template <typename qType, uint32_t blockHeightQ, uint32_t blockHeightK, class TilingDataType,class HstuMatmulMgmtStrategy>
+template <typename qType, uint32_t blockHeightQ, uint32_t blockHeightK, class TilingDataType,
+          class HstuMatmulMgmtStrategy>
 class HstuMatmulMgmtInterface {
 public:
     __aicore__ inline HstuMatmulMgmtInterface() {}
@@ -67,7 +68,7 @@ public:
         const int64_t qGradAccumTempSpace = batchSize_ * headNum_ * maxSeqLen_ * headDim_;
 
         totalTempSpaceForOneVec = MID_USE_TIMES * (vGradAccumTempSpace + kGradAccumTempSpace) * sizeof(float) +
-                                          (qkMatmulTempSpace + gvMatmulTempSpace) * sizeof(qType) * COMPUTE_PIPE_NUM;
+                                  (qkMatmulTempSpace + gvMatmulTempSpace) * sizeof(qType) * COMPUTE_PIPE_NUM;
 
         curAICWorkspace = reinterpret_cast<__gm__ uint8_t*>(workspace) + GetBlockIdx() * totalTempSpaceForOneVec;
 
@@ -145,33 +146,38 @@ public:
     __aicore__ inline void DoQkMatmul(const int64_t scoreMidOffset, const int64_t qOrGOffset, const int64_t kOrVOffset,
                                       const int64_t actureQLen, const int64_t actureKLen)
     {
-        static_cast<HstuMatmulMgmtStrategy*>(this)->DoQkMatmul(scoreMidOffset, qOrGOffset, kOrVOffset, actureQLen, actureKLen);
+        static_cast<HstuMatmulMgmtStrategy*>(this)->DoQkMatmul(scoreMidOffset, qOrGOffset, kOrVOffset, actureQLen,
+                                                               actureKLen);
     }
 
     __aicore__ inline void DoGvMatmul(const int64_t scoreMidOffset, const int64_t qOrGOffset, const int64_t kOrVOffset,
                                       const int64_t actureQLen, const int64_t actureKLen)
     {
-        static_cast<HstuMatmulMgmtStrategy*>(this)->DoGvMatmul(scoreMidOffset, qOrGOffset, kOrVOffset, actureQLen, actureKLen);
+        static_cast<HstuMatmulMgmtStrategy*>(this)->DoGvMatmul(scoreMidOffset, qOrGOffset, kOrVOffset, actureQLen,
+                                                               actureKLen);
     }
 
     __aicore__ inline void DoKGradMatmul(const int64_t accumOffset, const int64_t scoreMidOffset,
                                          const int64_t qOrGOffset, const int64_t actureQLen, const int64_t actureKLen,
                                          const bool isFirstBlock)
     {
-        static_cast<HstuMatmulMgmtStrategy*>(this)->DoKGradMatmul(accumOffset, scoreMidOffset, qOrGOffset, actureQLen, actureKLen, isFirstBlock);
+        static_cast<HstuMatmulMgmtStrategy*>(this)->DoKGradMatmul(accumOffset, scoreMidOffset, qOrGOffset, actureQLen,
+                                                                  actureKLen, isFirstBlock);
     }
 
     __aicore__ inline void DoVGradMatmul(const int64_t accumOffset, const int64_t scoreMidOffset,
                                          const int64_t qOrGOffset, const int64_t actureQLen, const int64_t actureKLen,
                                          const bool isFirstBlock)
     {
-        static_cast<HstuMatmulMgmtStrategy*>(this)->DoVGradMatmul(accumOffset, scoreMidOffset, qOrGOffset, actureQLen, actureKLen, isFirstBlock);
+        static_cast<HstuMatmulMgmtStrategy*>(this)->DoVGradMatmul(accumOffset, scoreMidOffset, qOrGOffset, actureQLen,
+                                                                  actureKLen, isFirstBlock);
     }
 
     __aicore__ inline void DoQGradMatmul(const int64_t qGradOutoffset, const int64_t scoreMidOffset,
                                          const int64_t kOrVOffset, const int64_t actureQLen, const int64_t actureKLen)
     {
-        static_cast<HstuMatmulMgmtStrategy*>(this)->DoQGradMatmul(qGradOutoffset, scoreMidOffset, kOrVOffset, actureQLen, actureKLen);
+        static_cast<HstuMatmulMgmtStrategy*>(this)->DoQGradMatmul(qGradOutoffset, scoreMidOffset, kOrVOffset,
+                                                                  actureQLen, actureKLen);
     }
 
     __aicore__ inline void QkOrGvMatmulWait()
@@ -222,10 +228,10 @@ public:
     GlobalTensor<float> qGradAccumTemp_;
 };
 
-
 template <typename qType, int64_t blockHeightQ, int64_t blockHeightK, int64_t headDimPadding, class TilingDataType>
-class MmMgmtFp16R0Jagged : public HstuMatmulMgmtInterface<qType, blockHeightQ, blockHeightK, TilingDataType,
-        MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headDimPadding, TilingDataType>> {
+class MmMgmtFp16R0Jagged : public HstuMatmulMgmtInterface<
+                               qType, blockHeightQ, blockHeightK, TilingDataType,
+                               MmMgmtFp16R0Jagged<qType, blockHeightQ, blockHeightK, headDimPadding, TilingDataType>> {
 public:
     __aicore__ inline MmMgmtFp16R0Jagged() {}
 
@@ -311,8 +317,9 @@ public:
 };
 
 template <typename qType, int64_t blockHeightQ, int64_t blockHeightK, int64_t headDimPadding, class TilingDataType>
-class MmMgmtCommon : public HstuMatmulMgmtInterface<qType, blockHeightQ, blockHeightK, TilingDataType,
-        MmMgmtCommon<qType, blockHeightQ, blockHeightK, headDimPadding, TilingDataType>> {
+class MmMgmtCommon
+    : public HstuMatmulMgmtInterface<qType, blockHeightQ, blockHeightK, TilingDataType,
+                                     MmMgmtCommon<qType, blockHeightQ, blockHeightK, headDimPadding, TilingDataType>> {
 public:
     __aicore__ inline MmMgmtCommon() {}
 

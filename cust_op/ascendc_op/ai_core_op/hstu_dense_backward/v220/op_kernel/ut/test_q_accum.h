@@ -109,9 +109,9 @@ __aicore__ inline void QAccumTest(GM_ADDR baseAddr)
     float resultEheadDim = GetValueFromQueue<half>(tempLt, qGradGt, endOffset);
     PRINTF("result00: %f, result0headDim: %f, resultE0: %f, resultEheadDim: %f\n", result00, result0headDim, resultE0,
            resultEheadDim);
-    assert(AbsScalar(result00, 1.0f) < loss, "Result00 ERROR \n");
-    assert(AbsScalar(result0headDim, 2.0f) < loss, "Result0headDim ERROR \n");
-    assert(AbsScalar(resultE0, 1.0f) < loss, "ResultE0 ERROR \n");
-    assert(AbsScalar(resultEheadDim, 2.0f) < loss, "ResultEheadDim ERROR \n");
+    ASSERT(AbsScalar(result00, 1.0f) < loss, "Result00 ERROR \n");
+    ASSERT(AbsScalar(result0headDim, 2.0f) < loss, "Result0headDim ERROR \n");
+    ASSERT(AbsScalar(resultE0, 1.0f) < loss, "ResultE0 ERROR \n");
+    ASSERT(AbsScalar(resultEheadDim, 2.0f) < loss, "ResultEheadDim ERROR \n");
 }
 #endif
