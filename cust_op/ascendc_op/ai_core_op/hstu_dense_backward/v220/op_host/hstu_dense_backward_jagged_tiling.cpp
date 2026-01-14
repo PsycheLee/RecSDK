@@ -23,7 +23,7 @@ See the License for the specific language governing permissions and
 
 
 namespace optiling {
-ge::graphStatus GetJaggedAttrsInfo(const gert::RuntimeAttrs *attrs, HstuDenseBackwardTilingData &tiling)
+ge::graphStatus GetJaggedAttrsInfo(const gert::RuntimeAttrs *attrs, HstuJaggedBackwardTilingData &tiling)
 {
     const int32_t *maskType = attrs->GetAttrPointer<int32_t>(ATTR_INDEX_T::MASK_TYPE_INDEX);
     OPS_CHECK_PTR_NULL(maskType, return ge::GRAPH_FAILED);
@@ -55,7 +55,7 @@ ge::graphStatus GetJaggedAttrsInfo(const gert::RuntimeAttrs *attrs, HstuDenseBac
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus GetJaggedBasicShapeInfo(gert::TilingContext *context, HstuDenseBackwardTilingData &tiling)
+ge::graphStatus GetJaggedBasicShapeInfo(gert::TilingContext *context, HstuJaggedBackwardTilingData &tiling)
 {
     int64_t maxSeqLen = tiling.get_maxSeqLen();
 
@@ -102,7 +102,7 @@ ge::graphStatus GetJaggedBasicShapeInfo(gert::TilingContext *context, HstuDenseB
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus InitJaggedTilingKey(gert::TilingContext *context, HstuDenseBackwardTilingData &tiling)
+ge::graphStatus InitJaggedTilingKey(gert::TilingContext *context, HstuJaggedBackwardTilingData &tiling)
 {
     int64_t dataTypeLength = 0;
     ge::DataType gradType = context->GetInputTensor(INPUT_INDEX_T::GRAD_INDEX)->GetDataType();
@@ -128,14 +128,14 @@ ge::graphStatus InitJaggedTilingKey(gert::TilingContext *context, HstuDenseBackw
 }
 
 ge::graphStatus TilingCore(gert::TilingContext *context,
-                           HstuDenseBackwardTilingData &tiling)
+                           HstuJaggedBackwardTilingData &tiling)
 {
     return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus TilingJaggedFunc(gert::TilingContext *context,
                                  const gert::RuntimeAttrs *attrs,
-                                 HstuDenseBackwardTilingData &tiling)
+                                 HstuJaggedBackwardTilingData &tiling)
 {
     OPS_CHECK(GetJaggedAttrsInfo(attrs, tiling) == ge::GRAPH_FAILED,
                 OPS_LOG_E("", "JaggedTiling GetJaggedAttrsInfo failed\n"), return ge::GRAPH_FAILED);

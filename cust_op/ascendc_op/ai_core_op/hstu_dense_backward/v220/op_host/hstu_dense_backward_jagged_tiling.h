@@ -26,7 +26,7 @@ See the License for the specific language governing permissions and
 namespace optiling {
 ge::graphStatus TilingJaggedFunc(gert::TilingContext *context,
                                  const gert::RuntimeAttrs *attrs,
-                                 HstuDenseBackwardTilingData &tiling);
+                                 HstuJaggedBackwardTilingData &tiling);
 
 ge::graphStatus JaggedInferShape(gert::InferShapeContext *context);
 }

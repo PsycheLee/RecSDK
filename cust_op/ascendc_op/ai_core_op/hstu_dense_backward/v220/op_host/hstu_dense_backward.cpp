@@ -195,12 +195,7 @@ ge::graphStatus TilingFunc(gert::TilingContext *context)
                 return ge::GRAPH_FAILED);
 
     HstuDenseBackwardTilingData tiling;
-
-    if (layout == InputLayout::JAGGED) {
-        TilingJaggedFunc(context, attrs, tiling);
-    } else {
-        TilingNormalFunc(context, attrs, tiling);
-    }
+    TilingNormalFunc(context, attrs, tiling);
 
     return TilingCommonFunc(context, tiling);
 }
@@ -218,11 +213,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
                 OPS_LOG_E("", "GetInputLayout failed\n"),
                 return ge::GRAPH_FAILED);
     ge::graphStatus result = ge::GRAPH_SUCCESS;
-    if (layout == InputLayout::JAGGED) {
-        result = optiling::JaggedInferShape(context);
-    } else {
-        result = optiling::NormalInferShape(context);
-    }
+    result = optiling::JaggedInferShape(context);
     return result;
 }
 

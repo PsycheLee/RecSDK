@@ -23,7 +23,7 @@ See the License for the specific language governing permissions and
 #include "matmul_check.h"
 using namespace MatmulTilingCheck;
 namespace optiling {
-static ge::graphStatus TilingCommonFuncJagged(gert::TilingContext *context, HstuDenseBackwardTilingData &tiling)
+static ge::graphStatus TilingCommonFuncJagged(gert::TilingContext *context, HstuJaggedBackwardTilingData &tiling)
 {
     int64_t batchSize = tiling.get_batchSize();
     int64_t headNum = tiling.get_headNum();
@@ -189,7 +189,7 @@ ge::graphStatus TilingFuncJagged(gert::TilingContext *context)
                 OPS_LOG_E("", "GetInputLayout failed\n"),
                 return ge::GRAPH_FAILED);
 
-    HstuDenseBackwardTilingData tiling;
+    HstuJaggedBackwardTilingData tiling;
 
     TilingJaggedFunc(context, attrs, tiling);
 
