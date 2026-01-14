@@ -26,7 +26,7 @@ See the License for the specific language governing permissions and
         constexpr bool CONST_RESULT = true;                           \
         __VA_ARGS__;                                                  \
     } else if (PRECOND && COND == 256) {                              \
-        constexpr int64_t CONST_NAME = 128;                           \
+        constexpr int64_t CONST_NAME = 256;                           \
         constexpr bool CONST_RESULT = true;                           \
         __VA_ARGS__;                                                  \
     } else {                                                          \

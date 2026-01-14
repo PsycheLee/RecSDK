@@ -57,10 +57,11 @@ public:
         static_cast<VectorScoreStrategy*>(this)->Init(pipePtr, bnssLayout, attrs, gtInfo);
     }
 
-    __aicore__ inline void VecScoreJagged(int64_t taskId, int64_t batchId, int64_t headId, int64_t rowId, int64_t colId,
-                                          int64_t totalRowNum, int64_t totalColNum, BlockMaskParams& blockMaskParam)
+    __aicore__ inline void VecScoreJagged(int64_t tempOffset, int64_t batchId, int64_t headId, int64_t rowId,
+                                          int64_t colId, int64_t totalRowNum, int64_t totalColNum,
+                                          BlockMaskParams& blockMaskParam)
     {
-        static_cast<VectorScoreStrategy*>(this)->VecScoreJagged(taskId, batchId, headId, rowId, colId, totalRowNum,
+        static_cast<VectorScoreStrategy*>(this)->VecScoreJagged(tempOffset, batchId, headId, rowId, colId, totalRowNum,
                                                                 totalColNum, blockMaskParam);
     }
 };

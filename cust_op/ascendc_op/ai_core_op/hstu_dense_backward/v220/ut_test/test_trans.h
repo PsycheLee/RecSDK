@@ -44,7 +44,7 @@ __aicore__ inline void InitWorkSpace(LocalTensor<T>& copyInLt, GlobalTensor<T>& 
 {
     int oneHeadNumel = blockQ * headDim;
     for (int i = 0; i < headNum; i++) {
-        Duplicate<T>(copyInLt, (i + 1) / scale, oneHeadNumel);
+        Duplicate<T>(copyInLt, (i + 1) * scale, oneHeadNumel);
         PipeBarrier<PIPE_ALL>();
         DataCopy(workspaceGt[oneHeadNumel * i], copyInLt, oneHeadNumel);
         PipeBarrier<PIPE_ALL>();

@@ -26,7 +26,7 @@ constexpr int64_t headDim = 16;
 constexpr int64_t blockHeightQ = 256;
 constexpr int64_t blockHeightK = 256;
 constexpr int64_t ubSize = 160 * 1024;
-constexpr float valueScale = 10.0f;
+constexpr float valueScale = 0.1f;
 constexpr float loss = 0.0001f;
 
 using namespace AscendC;
@@ -42,7 +42,7 @@ __aicore__ inline void InitWorkSpace(LocalTensor<T>& copyInLt, GlobalTensor<T>& 
                                      float scale = 1.0f)
 {
     for (int i = 0; i < blockQ; i++) {
-        Duplicate<T>(copyInLt, (i + 1) / scale, blockK);
+        Duplicate<T>(copyInLt, (i + 1) * scale, blockK);
         PipeBarrier<PIPE_ALL>();
         DataCopy(workspaceGt[blockQ * i], copyInLt, blockK);
         PipeBarrier<PIPE_ALL>();
