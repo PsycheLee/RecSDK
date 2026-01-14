@@ -69,11 +69,11 @@ struct Args {
     GM_ADDR tiling;
 };
 
-template <typename qType, typename oType, bool enableBias, bool isQkUseUb, 
+template <typename qTypeTemplate, typename oTypeTemplate, bool enableBias, bool isQkUseUb, 
           bool deterministic, CausalMaskT maskType, int blockM, int blockN, int blockK>
 struct TraitParams {
-    using qType = qType;
-    using oType = oType;
+    using qType = qTypeTemplate;
+    using oType = oTypeTemplate;
     static constexpr bool enableBias = enableBias;
     static constexpr bool isQkUseUb = isQkUseUb;
     static constexpr bool deterministic = deterministic;
