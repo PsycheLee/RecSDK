@@ -1467,7 +1467,7 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
         offsets.push_back(ko.offset);
     }
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsAdmitEnabled() && !keysWithOffsets.empty()) {
-        TimeCost loadCountDataTC;
+        TimeCost loadAdmitDataTC;
         // read key count data
         std::vector<uint64_t> keyCountVec;
         std::string keyAttrFile = filePrefix + ADMIT_STR_PATH + SLICE_ATTR_PATH;
@@ -1489,9 +1489,10 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
             featureFilters_[tableIndex]->ClearFeatureCountMap();
         }
         featureFilters_[tableIndex]->LoadFeatureRecords(keys, filteredKeyCountVec);
-        LOG_INFO("The loadCountDataTC(ms):{}.", loadCountDataTC.ElapsedMS());
+        LOG_INFO("The loadAdmitDataTC(ms):{}.", loadAdmitDataTC.ElapsedMS());
     }
     if (embConfigs_[tableIndex].admitAndEvictConfig.IsEvictEnabled()) {
+        TimeCost loadTimeStampTC;
         // 时间戳数据 key数量和当前卡的key不一样；需要分别读取 evict key， evict timestamp 信息
         // read key
         std::vector<int64_t> keysVec;
@@ -1525,7 +1526,6 @@ void EmbcacheManager::LoadFeatureAdmitAndEvictInfo(const std::shared_ptr<FileSys
 
         // data load
         featureFilters_[tableIndex]->LoadTimestampRecords(keysVec, keyTimestampVec, evictOffsets);
-        LOG_INFO("The loadTsDataTC(ms):{}.", loadTsDataTC.ElapsedMS());
+        LOG_INFO("The loadTimeStampTC(ms):{}.", loadTimeStampTC.ElapsedMS());
     }
-    LOG_INFO("The loadFeatureFilterDataTC(ms):{}.", loadFeatureFilterDataTC.ElapsedMS());
 }
