@@ -78,7 +78,7 @@ ASCENDC_TPL_SEL(
     ),
     // dense格式和paged格式
     ASCENDC_TPL_ARGS_SEL(
-        ASCENDC_TPL_UINT_SEL(maskedType, ASCENDC_TPL_UI_LIST, 1, 0, 2),
+        ASCENDC_TPL_UINT_SEL(maskedType, ASCENDC_TPL_UI_LIST, 0, 2, 3),
         ASCENDC_TPL_BOOL_SEL(enableBias, 0, 1),
         ASCENDC_TPL_BOOL_SEL(isQkUseUb, 0, 1),
         ASCENDC_TPL_UINT_SEL(typeTilingKey, ASCENDC_TPL_UI_LIST, 0, 2),
