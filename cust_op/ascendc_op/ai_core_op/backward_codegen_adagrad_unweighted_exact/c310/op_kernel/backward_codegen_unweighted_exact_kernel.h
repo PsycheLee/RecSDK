@@ -34,7 +34,7 @@ constexpr int DATA_TYPE_FLOAT32 = 0;
 constexpr int SUM_POOL = 0;
 constexpr int MEAN_POOL = 1;
 constexpr int NONE_POOL = 2;
-constexpr int INDEX_NOT_USE = -1;
+
 constexpr uint32_t CLEAR = 0;         // 初始状态
 constexpr uint32_t NEED_UPDATE = 1;   // 需要更新状态
 constexpr uint32_t COMPUTE_GRAD = 2;  // 计算梯度状态
@@ -248,7 +248,7 @@ public:
         outDim0 = tilingData.outDim0;
         maxD = tilingData.maxD;
         enableHash = tilingData.enableHash;
-        momentumDim0 = tilingData.momentumDim0;  // 添加对momentumDim0的支持
+        momentumDim0 = tilingData.momentumDim0;
         totalHashSize = tilingData.totalHashSize;
     }
 
