@@ -61,7 +61,7 @@ struct SVTransArgs {
 };
 
 template <typename TraitParams>
-class HstuDenseForwardKernel : public HstuDenseForwardKernelPattenBsnd<template <typename TraitParams> {
+class HstuDenseForwardKernel : public HstuDenseForwardKernelPattenBsnd<TraitParams> {
 public:
     using qType = typename TraitParams::qType;
     using oType = typename TraitParams::oType;
