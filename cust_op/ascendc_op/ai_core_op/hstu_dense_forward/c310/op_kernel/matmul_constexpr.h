@@ -40,12 +40,12 @@ struct TileCfgStorage {
     static inline constexpr MatmulFuncParams   qkFuncParams = {false, false};
     static inline constexpr MatmulFuncParams   svFuncParams = {false, false};
 
-    static inline constexpr MatmulConfig mmStaticConfigQK =
+    static inline constexpr MatmulConfig mmStatiblockKonfigQK =
         GetMMConfig<configMode>(
             MatmulShapeParams{m, n, k, qkM, qkN, qkK},
             quantParams, batchParams, qkFuncParams);
 
-    static inline constexpr MatmulConfig mmStaticConfigSV =
+    static inline constexpr MatmulConfig mmStatiblockKonfigSV =
         GetMMConfig<configMode>(
             MatmulShapeParams{m, k, n, svM, svN, svK},
             quantParams, batchParams, svFuncParams);
@@ -60,11 +60,11 @@ struct TileCfgT {
     static constexpr uint32_t tileK = k;
     static constexpr uint32_t size = wid;
 
-    static constexpr MatmulConfig get_qk() { return TileCfgStorage<m,n,k,qkM,qkN,qkK,svM,svN,svK>::mmStaticConfigQK; }
-    static constexpr MatmulConfig get_sv() { return TileCfgStorage<m,n,k,qkM,qkN,qkK,svM,svN,svK>::mmStaticConfigSV; }
+    static constexpr MatmulConfig get_qk() { return TileCfgStorage<m,n,k,qkM,qkN,qkK,svM,svN,svK>::mmStatiblockKonfigQK; }
+    static constexpr MatmulConfig get_sv() { return TileCfgStorage<m,n,k,qkM,qkN,qkK,svM,svN,svK>::mmStatiblockKonfigSV; }
 
-    __aicore__ constexpr bool match(uint32_t width, uint32_t aa, uint32_t bb, uint32_t cc) const {
-        return wid == width && m == aa && n == bb && k == cc;
+    __aicore__ constexpr bool match(uint32_t width, uint32_t blockM, uint32_t blockN, uint32_t blockK) const {
+        return wid == width && m == blockM && n == blockN && k == blockK;
     }
 };
 
@@ -162,27 +162,27 @@ using CfgList = std::tuple<
     TileCfgT<4,128,256,512,128,256,32,128,256,32>
 >;
 
-template <std::size_t I, uint32_t wid, uint32_t aa, uint32_t bb, uint32_t cc>
-__aicore__ constexpr auto lookup_impl() noexcept {
+template <std::size_t I, uint32_t wid, uint32_t blockM, uint32_t blockN, uint32_t blockK>
+__aicore__ constexpr auto lookupImpl() noexcept {
     using T = std::tuple_element_t<I, CfgList>;
 
     if constexpr (I >= std::tuple_size_v<CfgList>) {
         return T{}; 
     }
-    else if constexpr (T::size == wid && T::tileM == aa && T::tileN == bb && T::tileK == cc) {
+    else if constexpr (T::size == wid && T::tileM == blockM && T::tileN == blockN && T::tileK == blockK) {
         return T{};
     }
     else if constexpr (I + 1 < std::tuple_size_v<CfgList>) {
-        return lookup_impl<I + 1, wid, aa, bb, cc>();
+        return lookupImpl<I + 1, wid, blockM, blockN, blockK>();
     }
     else {
         return T{}; 
     }
 }
 
-template <uint32_t wid,uint32_t aa, uint32_t bb, uint32_t cc>
+template <uint32_t wid,uint32_t blockM, uint32_t blockN, uint32_t blockK>
 __aicore__ constexpr auto lookup() noexcept {
-    return lookup_impl<0, wid, aa, bb, cc>();
+    return lookupImpl<0, wid, blockM, blockN, blockK>();
 }
 
 #endif
