@@ -104,7 +104,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::Init(
     InitPagedArgs(args, tilingDataPtr, pipePtr);
 }
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::InitPagedArgs(
     const Args& args,
     const HstuDenseForwardTilingData* __restrict tilingDataPtr,
@@ -142,7 +142,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::InitPagedArgs(
     this->copyHeadNum = 1;
 }
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::CopyFromKvCache(
     uint32_t pageSid, uint32_t pageNum, uint32_t taskId)
 {
@@ -179,7 +179,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::CopyFromKvCache
     this->computeTaskInfo[taskId].kvOffset = taskOffset;
 }
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::CopySeqFromGT(
     const GlobalTensor<qType>& dstGt,
     const GlobalTensor<qType>& srcGt,
@@ -211,7 +211,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::CopySeqFromGT(
     }
 }
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::CopyFromKvInputCache(
     uint32_t taskId, uint32_t pageSid, uint32_t pageNum, uint32_t cacheLen, uint32_t candLen)
 {
@@ -229,7 +229,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::CopyFromKvInput
     this->computeTaskInfo[taskId].kvOffset = taskOffset;
 }
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::FetchKvMayFromCache(
     uint32_t taskId)
 {
@@ -267,7 +267,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::FetchKvMayFromC
     }
 }
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::ComputeSvMatmul(
     uint32_t taskId)
 {
@@ -281,7 +281,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::ComputeSvMatmul
                          this->computeTaskInfo[taskId].computeBSeqLen, this->midvGt);
 }
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::ComputeQkMatmul(
     uint32_t taskId)
 {
@@ -298,7 +298,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::ComputeQkMatmul
     }
 }
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::ComputeAllBlock()
 {
     GetTaskInfo(this->sBlkId);
@@ -408,7 +408,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::ComputeAllBlock
     ComputeTailBlock(taskId, currentTaskId, preTaskId, transtaskId);
 }
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::ComputeTailBlock(
     uint32_t taskId, uint32_t currentTaskId, uint32_t preTaskId, uint32_t transtaskId)
 {
@@ -456,7 +456,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::ComputeTailBloc
     this->TransResult(transtaskId - 1);
 }
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::FillTaskInfoPaged(
     uint32_t batchId, uint32_t taskId)
 {
@@ -472,7 +472,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::FillTaskInfoPag
     this->computeTaskInfo[taskId].pageNum = pageOffsetGt.GetValue(batchId + 1) - pageOffsetGt.GetValue(batchId);
 }
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::UpdateTaskInfo(
     uint32_t taskId)
 {
@@ -524,7 +524,7 @@ __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::UpdateTaskInfo(
     this->computeTaskInfo[taskId].isFirstSeqBlk = 1;
 }
 
-template <TraitParams>
+template <typename TraitParams>
 __aicore__ inline void HstuDenseForwardPagedKernel<TraitParams>::GetTaskInfo(
     uint32_t sBlkId)
 {

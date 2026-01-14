@@ -84,9 +84,9 @@ __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernelv200<half>>(args);
     }
 #else
-    
-    using FastConfig = TraitParams<DTYPE_Q, DTYPE_SEQ_OFFSET_Q, enableBias, isQkUseUb, 
+    using FastConfig = HstuDenseForward::TraitParams<DTYPE_Q, DTYPE_SEQ_OFFSET_Q, enableBias, isQkUseUb, 
         deterministic, static_cast<HstuDenseForward::CausalMaskT>(maskedType),blockM,blockN,blockK>;
+
     if constexpr (typeTilingKey == HstuDenseForward::NORMAL_TILING_KEY) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<
             FastConfig>(maskedType)>>(args);
