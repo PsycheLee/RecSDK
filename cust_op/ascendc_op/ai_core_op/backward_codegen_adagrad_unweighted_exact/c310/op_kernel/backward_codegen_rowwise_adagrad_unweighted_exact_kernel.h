@@ -32,14 +32,13 @@ constexpr int OUTPUT_TENSOR_INDEX_0 = 0;
 /// Index 1 for output tensor
 constexpr int OUTPUT_TENSOR_INDEX_1 = 1;
 
-
 using namespace AscendC;
 using namespace BackwardCodegenUnweightedExact;
 
 namespace BackwardCodegenRowwiseAdagradUnweightedExact {
 /**
  * Performs Adagrad computation for rowwise updates
- * 
+ *
  * @tparam T Data type
  * @param dstGrad Destination gradient tensor
  * @param dstMoment Destination moment tensor
@@ -53,17 +52,10 @@ namespace BackwardCodegenRowwiseAdagradUnweightedExact {
  * @param invEmbedDim Inverse of embedding dimension
  */
 template <typename T>
-__aicore__ __simd_vf__ inline void AdagradCompute(
-    __local_mem__ T* dstGrad,
-    __local_mem__ T* dstMoment,
-    __local_mem__ T* srcGrad,
-    __local_mem__ T* srcMoment,
-    uint32_t calCount,
-    uint16_t repeatCount,
-    uint32_t oneRepeat,
-    float eps, 
-    float learning_rate,
-    float invEmbedDim)
+__aicore__ __simd_vf__ inline void AdagradCompute(__local_mem__ T* dstGrad, __local_mem__ T* dstMoment,
+                                                  __local_mem__ T* srcGrad, __local_mem__ T* srcMoment,
+                                                  uint32_t calCount, uint16_t repeatCount, uint32_t oneRepeat,
+                                                  float eps, float learning_rate, float invEmbedDim)
 {
     // === Scalar mask: must be a variable (lvalue) ===
     uint32_t scalarLen = 1;
@@ -125,23 +117,20 @@ __aicore__ __simd_vf__ inline void AdagradCompute(
     AscendC::MicroAPI::DataCopy(dstMoment, vNewMoment, maskScalar);
 }
 
-
 /**
  * SIMT gather function to collect momentum values
- * 
+ *
  * @param inputMoment Input momentum tensor
  * @param index Index tensor
  * @param gatherOutput Output tensor for gathered values
  * @param outputTotalLength Total length of output
  * @param maxD Maximum dimension
  */
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtGather(
-    __gm__ float volatile *inputMoment,
-    __gm__ int64_t volatile *index,
-    __ubuf__ float *gatherOutput,
-    int64_t outputTotalLength,
-    int64_t maxD
-    )
+__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtGather(__gm__ float volatile* inputMoment,
+                                                                                  __gm__ int64_t volatile* index,
+                                                                                  __ubuf__ float* gatherOutput,
+                                                                                  int64_t outputTotalLength,
+                                                                                  int64_t maxD)
 {
     int idx = AscendC::Simt::GetThreadIdx<0>();
     if (idx >= outputTotalLength) {
@@ -150,26 +139,26 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtGathe
 
     int64_t totalIndex = index[idx * TRIAD_STRIDE];
 
-    gatherOutput[idx * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD] = inputMoment[totalIndex * MOMENTUM_PAD_NUM];
+    gatherOutput[idx * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD] =
+        inputMoment[totalIndex * MOMENTUM_PAD_NUM];
 
     AscendC::Simt::ThreadBarrier();
 }
 
 /**
  * SIMT scatter function to distribute updated values
- * 
+ *
  * @param inputMoment Input momentum tensor
  * @param index Index tensor
  * @param gatherOutput Values to scatter
  * @param outputTotalLength Total length of output
  * @param maxD Maximum dimension
  */
-__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatter(
-    __gm__ float volatile *inputMoment,
-    __gm__ volatile int64_t *index,
-    __ubuf__ float *gatherOutput,
-    int64_t outputTotalLength,
-    int64_t maxD)
+__simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatter(__gm__ float volatile* inputMoment,
+                                                                                   __gm__ volatile int64_t* index,
+                                                                                   __ubuf__ float* gatherOutput,
+                                                                                   int64_t outputTotalLength,
+                                                                                   int64_t maxD)
 {
     int idx = AscendC::Simt::GetThreadIdx<0>();
     if (idx >= outputTotalLength) {
@@ -177,11 +166,11 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
     }
     int64_t totalIndex = index[idx * TRIAD_STRIDE];
 
-    inputMoment[totalIndex * MOMENTUM_PAD_NUM] = gatherOutput[idx * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD];
-    
+    inputMoment[totalIndex * MOMENTUM_PAD_NUM] =
+        gatherOutput[idx * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD];
+
     AscendC::Simt::ThreadBarrier();
 }
-
 
 /**
  * Kernel class for backward codegen rowwise adagrad unweighted exact
@@ -225,91 +214,73 @@ public:
 
         int64_t total = validListLen;
         int64_t remain = total;
-        
+
         UpdateArgs updateArgs[MAX_ARGS_PIPE_LEN];
 
         while (remain > 0) {
             int64_t totalProcessed = total - remain;  // 计算处理前的值
             int64_t thisLen = this->FillUpdateArgs(updateArgs, remain, total);
-            
-            this->RowwiseAdagradDataCopyIn(updateArgs, thisLen, 
-                                          offsetOfThisCore + totalProcessed, 
-                                          maxD);
 
-            if (useRegBase)    {
+            this->RowwiseAdagradDataCopyIn(updateArgs, thisLen, offsetOfThisCore + totalProcessed, maxD);
+
+            if (useRegBase) {
                 this->ProcessRowwiseAdagradRegBase(updateArgs, thisLen, maxD);
             } else {
                 this->ProcessRowwiseAdagradNormal(updateArgs, thisLen, maxD);
             }
 
-            
-            this->RowwiseAdagradDataCopyOut(updateArgs, thisLen,
-                                           offsetOfThisCore + totalProcessed,
-                                           maxD);
+            this->RowwiseAdagradDataCopyOut(updateArgs, thisLen, offsetOfThisCore + totalProcessed, maxD);
         }
 
         pipe_barrier(PIPE_ALL);
         SyncAll();
     }
-    
+
     /**
      * Copy data from GM to local tensors for rowwise adagrad processing
      */
-    __aicore__ inline void RowwiseAdagradDataCopyIn(
-        UpdateArgs *updateArgs, 
-        int64_t thisLen,
-        int64_t totalProcessed,
-        int64_t maxD)
+    __aicore__ inline void RowwiseAdagradDataCopyIn(UpdateArgs* updateArgs, int64_t thisLen, int64_t totalProcessed,
+                                                    int64_t maxD)
     {
         LocalTensor<float> inputLt = queIn.AllocTensor<float>();
         for (int64_t i = 0; i < thisLen; i++) {
-            UpdateArgs &theArgs = updateArgs[i];       
-            DataCopy(inputLt[i * maxD * OUTPUT_TENSOR_COUNT + outIndex], 
-                     outGT[theArgs.thisOutOffset], theArgs.embedDim);
+            UpdateArgs& theArgs = updateArgs[i];
+            DataCopy(inputLt[i * maxD * OUTPUT_TENSOR_COUNT + outIndex], outGT[theArgs.thisOutOffset],
+                     theArgs.embedDim);
         }
-        AscendC::Simt::VF_CALL<SimtGather>(
-            AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
-            (__gm__ float *)momentum1DevGT.GetPhyAddr(),
-            (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_STRIDE,
-            (__ubuf__ float *)inputLt.GetPhyAddr(),
-            thisLen, 
-            maxD);
+        AscendC::Simt::VF_CALL<SimtGather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
+                                           (__gm__ float*)momentum1DevGT.GetPhyAddr(),
+                                           (__gm__ int64_t*)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_STRIDE,
+                                           (__ubuf__ float*)inputLt.GetPhyAddr(), thisLen, maxD);
         queIn.EnQue(inputLt);
     }
-    
+
     /**
      * Copy data from local tensors back to GM for rowwise adagrad processing
      */
-    __aicore__ inline void RowwiseAdagradDataCopyOut(
-        UpdateArgs *updateArgs, 
-        int64_t thisLen,
-        int64_t totalProcessed,
-        int64_t maxD)
+    __aicore__ inline void RowwiseAdagradDataCopyOut(UpdateArgs* updateArgs, int64_t thisLen, int64_t totalProcessed,
+                                                     int64_t maxD)
     {
-        LocalTensor<float> newOutLt = queOut.DeQue<float>();    
+        LocalTensor<float> newOutLt = queOut.DeQue<float>();
 
-        AscendC::Simt::VF_CALL<SimtScatter>(
-            AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
-            (__gm__ float *)momentum1DevOutGT.GetPhyAddr(),
-            (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_STRIDE,
-            (__ubuf__ float *)newOutLt.GetPhyAddr(),
-            thisLen, 
-            maxD);
+        AscendC::Simt::VF_CALL<SimtScatter>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
+                                            (__gm__ float*)momentum1DevOutGT.GetPhyAddr(),
+                                            (__gm__ int64_t*)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_STRIDE,
+                                            (__ubuf__ float*)newOutLt.GetPhyAddr(), thisLen, maxD);
 
         SetAtomicAdd<float>();
         for (int64_t i = 0; i < thisLen; i++) {
-            UpdateArgs &theArgs = updateArgs[i];
-            int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + outIndex; 
-            DataCopy(weightsDevOutGT[theArgs.thisOutOffset], 
-                     newOutLt[thisGradIndex], theArgs.embedDim);
+            UpdateArgs& theArgs = updateArgs[i];
+            int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + outIndex;
+            DataCopy(weightsDevOutGT[theArgs.thisOutOffset], newOutLt[thisGradIndex], theArgs.embedDim);
         }
         SetAtomicNone();
-        
+
         queOut.FreeTensor(newOutLt);
     }
     /**
      * Main compute function
-     * 
+     *
      * @param args Arguments for computation
      */
     __aicore__ inline void Compute(Args args)
@@ -320,7 +291,7 @@ public:
         ClearGrad();
         pipe_barrier(PIPE_ALL);
         SyncAll();
-        
+
         ComputeGrad();
         pipe_barrier(PIPE_ALL);
         SyncAll();
@@ -328,7 +299,7 @@ public:
 
     /**
      * Fills update arguments based on unique indices
-     * 
+     *
      * @param updateArgs Array of update arguments to fill
      * @param remain Reference to remaining count to update
      * @return Count of filled arguments
@@ -337,45 +308,41 @@ public:
     {
         int64_t cnt = 0;
         int64_t totalProcessed = total - remain;
-        __gm__ int64_t * indicesUniqStartOffsetPtr = 
-            (__gm__ int64_t *)indicesUniqGT.GetPhyAddr() + 
-            (offsetOfThisCore + total - remain) * TRIAD_STRIDE;
+        __gm__ int64_t* indicesUniqStartOffsetPtr =
+            (__gm__ int64_t*)indicesUniqGT.GetPhyAddr() + (offsetOfThisCore + total - remain) * TRIAD_STRIDE;
         __gm__ int64_t* triadPtr = indicesUniqStartOffsetPtr;
-        
+
         while (cnt < indicesNumOneBlock && remain > 0) {
             int64_t thisIndForTotalTable = triadPtr[INDEX_EMBED_DIM];
-            int64_t actualWeightOffset   = triadPtr[INDEX_THIS_OUT_OFFSET];
-            int64_t embedDim            = triadPtr[INDEX_THIS_MOMENTUM_OFFSET];
+            int64_t actualWeightOffset = triadPtr[INDEX_THIS_OUT_OFFSET];
+            int64_t embedDim = triadPtr[INDEX_THIS_MOMENTUM_OFFSET];
 
             int64_t thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM;
 
             updateArgs[cnt].embedDim = embedDim;
             updateArgs[cnt].thisOutOffset = actualWeightOffset;
             updateArgs[cnt].thisMomentumOffset = thisMomentumOffset;
-            
+
             cnt += 1;
             triadPtr += TRIAD_STRIDE;
             remain -= 1;
         }
         return cnt;
     }
-    
+
     /**
      * Process using register base method for rowwise adagrad
      */
-    __aicore__ inline void ProcessRowwiseAdagradRegBase(
-        UpdateArgs *updateArgs,
-        int64_t thisLen,
-        int64_t maxD)
+    __aicore__ inline void ProcessRowwiseAdagradRegBase(UpdateArgs* updateArgs, int64_t thisLen, int64_t maxD)
     {
         LocalTensor<float> newInputLt = queIn.DeQue<float>();
         LocalTensor<float> outLt = queOut.AllocTensor<float>();
         for (int64_t i = 0; i < thisLen; i++) {
-            UpdateArgs &theArgs = updateArgs[i];
+            UpdateArgs& theArgs = updateArgs[i];
             int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_0 * maxD;
             int64_t thisMomentIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD;
             int64_t embedDim = theArgs.embedDim;
-            
+
             const float invEmbedDim = 1.0f / static_cast<float>(embedDim);
             __local_mem__ float* dstGrad = (__local_mem__ float*)outLt[thisGradIndex].GetPhyAddr();
             __local_mem__ float* dstMoment = (__local_mem__ float*)outLt[thisMomentIndex].GetPhyAddr();
@@ -386,35 +353,31 @@ public:
             constexpr uint32_t oneRepeat = vecLen / static_cast<uint32_t>(sizeof(float));
             uint16_t repeatCount = (theArgs.embedDim + oneRepeat - 1) / oneRepeat;
 
-            VF_CALL<AdagradCompute<float>>(
-                dstGrad, dstMoment, srcGrad, srcMoment, theArgs.embedDim,
-                repeatCount, oneRepeat, eps, learning_rate, invEmbedDim);
+            VF_CALL<AdagradCompute<float>>(dstGrad, dstMoment, srcGrad, srcMoment, theArgs.embedDim, repeatCount,
+                                           oneRepeat, eps, learning_rate, invEmbedDim);
         }
         queOut.EnQue(outLt);
         queIn.FreeTensor(newInputLt);
     }
-    
+
     /**
      * Process using normal method for rowwise adagrad
      */
-    __aicore__ inline void ProcessRowwiseAdagradNormal(
-        UpdateArgs *updateArgs,
-        int64_t thisLen,
-        int64_t maxD)
+    __aicore__ inline void ProcessRowwiseAdagradNormal(UpdateArgs* updateArgs, int64_t thisLen, int64_t maxD)
     {
         LocalTensor<float> newInputLt = queIn.DeQue<float>();
         LocalTensor<float> outLt = queOut.AllocTensor<float>();
         LocalTensor<float> gradSq = queGradSq.AllocTensor<float>();
         LocalTensor<float> adaptiveLr = queScalar.AllocTensor<float>();
-        
+
         for (int64_t i = 0; i < thisLen; i++) {
-            UpdateArgs &theArgs = updateArgs[i];
+            UpdateArgs& theArgs = updateArgs[i];
             int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_0 * maxD;
             int64_t thisMomentIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD;
             int64_t embedDim = theArgs.embedDim;
-            
+
             const float invEmbedDim = 1.0f / static_cast<float>(embedDim);
-            
+
             // 1. grad^2
             Mul<float>(gradSq, newInputLt[thisGradIndex], newInputLt[thisGradIndex], embedDim);
 
@@ -440,7 +403,7 @@ public:
             Mul<float>(outLt[thisGradIndex], gradSq, newInputLt[thisGradIndex], embedDim);
             Muls<float>(outLt[thisGradIndex], outLt[thisGradIndex], -1.0f, embedDim);
         }
-        
+
         queOut.EnQue(outLt);
         queGradSq.FreeTensor(gradSq);
         queScalar.FreeTensor(adaptiveLr);
@@ -448,11 +411,11 @@ public:
     }
 
 private:
-     int indicesNumOneBlock;
-     int outIndex;
-     int outIndex1;
-     TQue<TPosition::VECIN, 1> queGradSq;
-     TQue<TPosition::VECIN, 1> queScalar;
+    int indicesNumOneBlock;
+    int outIndex;
+    int outIndex1;
+    TQue<TPosition::VECIN, 1> queGradSq;
+    TQue<TPosition::VECIN, 1> queScalar;
 };
 }  // namespace BackwardCodegenRowwiseAdagradUnweightedExact
 #endif
