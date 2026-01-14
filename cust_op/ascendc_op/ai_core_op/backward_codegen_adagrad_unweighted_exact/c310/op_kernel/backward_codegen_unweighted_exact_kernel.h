@@ -173,8 +173,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtDedup
     }
 
     // === Step 3: 遍历本线程负责的连续段 ===
-    for (int64_t local_i = start; local_i < end; ++local_i) {
-        int64_t globalIndexPos = offsetOfThisCore + local_i;
+    for (int64_t posOffset = start; posOffset < end; ++posOffset) {
+        int64_t globalIndexPos = offsetOfThisCore + posOffset;
 
         // 线性推进 currentOffsetIndex 直到覆盖当前 globalIndexPos
         // 条件：globalIndexPos >= offsets[currentOffsetIndex + 1]
