@@ -217,8 +217,7 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtDedup
             indicesUniq[baseIdx + 1] = static_cast<int64_t>(actualWeightOffset);
             indicesUniq[baseIdx + 2] = static_cast<int64_t>(embedDim);
         }
-
-        
+   
     }
      AscendC::Simt::ThreadBarrier();
 }
