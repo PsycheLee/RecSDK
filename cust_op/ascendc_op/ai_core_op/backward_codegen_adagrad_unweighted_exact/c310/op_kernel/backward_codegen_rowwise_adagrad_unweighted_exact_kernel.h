@@ -229,8 +229,8 @@ public:
         UpdateArgs updateArgs[MAX_ARGS_PIPE_LEN];
 
         while (remain > 0) {
+            int64_t totalProcessed = total - remain;  // 计算处理前的值
             int64_t thisLen = this->FillUpdateArgs(updateArgs, remain, total);
-            int64_t totalProcessed = total - remain;
             
             this->RowwiseAdagradDataCopyIn(updateArgs, thisLen, 
                                           offsetOfThisCore + totalProcessed, 
