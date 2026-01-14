@@ -89,7 +89,7 @@ __global__ __aicore__ void hstu_dense_forward(GM_ADDR q,
 
     if constexpr (typeTilingKey == HstuDenseForward::NORMAL_TILING_KEY) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardKernel<
-            FastConfig>(maskedType)>>(args);
+            FastConfig>>(args);
     } else if constexpr (typeTilingKey == HstuDenseForward::JAGGED_TILING_KEY) {
         InvokeHstuOpImpl<HstuDenseForward::HstuDenseForwardJaggedKernel<
             FastConfig>>(args);
