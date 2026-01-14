@@ -126,7 +126,7 @@ public:
     uint32_t headDimV{0};
     int32_t splitMode{DEFAULT_SPLIT};
 
-    blockMaskParams maskTaskInfo[COMPUTE_PIPE_NUM];
+    BlockMaskParams maskTaskInfo[COMPUTE_PIPE_NUM];
     JaggedTaskArgs computeTaskInfo[COMPUTE_PIPE_NUM];
     JaggedTaskArgs transTaskInfo[TRANS_PIPE_NUM];
     GlobalTensor<oType> seqOffsetsQGt;
@@ -184,7 +184,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<TraitParams>::ComputeVecScor
                          
     int64_t maskOffset = biasOffset;
 
-    this->template VecScoreImpl<blockMaskParams>(taskId, biasOffset, maskOffset, computeTaskInfo[taskId].scale,
+    this->template VecScoreImpl<BlockMaskParams>(taskId, biasOffset, maskOffset, computeTaskInfo[taskId].scale,
                                                  maskTaskInfo[taskId], computeTaskInfo[taskId].computeASeqLen,
                                                  computeTaskInfo[taskId].computeBSeqLen);
 }
@@ -231,7 +231,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<TraitParams>::WaitNextBlock(
     uint32_t transtaskId)
 {
     if constexpr (TraitParams::deterministic) {
-        if (GetBlockIdx() + 1 < GetTraitParams::blockNum() * GetTaskRation() &&
+        if (GetBlockIdx() + 1 < GetblockNum() * GetTaskRation() &&
             transTaskInfo[transtaskId % TRANS_PIPE_NUM].isEndToTail == 0) {
             auto syncBuf = this->vecIn.template AllocTensor<int32_t>();
             AscendC::IBWait<false>(this->syncGm, syncBuf, GetBlockIdx() + 1, 0);
@@ -270,7 +270,7 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<TraitParams>::ComputeAllBloc
         uint32_t isEndToTail = false;
         for (; kSeqId < limit; kSeqId++) {
             auto taskinfo = this->computeTaskInfo[taskId % COMPUTE_PIPE_NUM];
-            blockMaskParams maskinfo = {
+            BlockMaskParams maskinfo = {
                 taskinfo.qSeqId,
                 kSeqId,
                 taskinfo.actualSeqLen,
@@ -545,7 +545,7 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<TraitParams>::PreInit(
     ASCENDC_ASSERT((validBatchSize > 0 && validBatchSize <= MAX_BATCH_SIZE), "batchSize exceed limit of (0, 20480]\n");
 
     const int blockId = GetBlockIdx();
-    const uint32_t coreNum = GetTraitParams::blockNum() * GetTaskRation();
+    const uint32_t coreNum = GetblockNum() * GetTaskRation();
     this->batchSize = validBatchSize;
     this->xDim0 = validBatchSize;
     this->seqLen = this->xDim1;
