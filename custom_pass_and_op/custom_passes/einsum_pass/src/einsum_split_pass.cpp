@@ -82,18 +82,6 @@ static unsigned char subscript_to_label(uint8_t s)
 }
 
 template <typename T>
-void printList(const std::string& log_label, std::vector<T>& data)
-{
-    std::string concat("_");
-    std::string print_str("");
-    for (auto& value : data) {
-        print_str.append(to_string(value));
-        print_str.append(concat);
-    }
-    cout << log_label << ":" << print_str << endl;
-}
-
-template <typename T>
 bool CompareTwoVector(const std::vector<T>& vector_0, const std::vector<T>& vector_1)
 {
     auto size_0 = vector_0.size();
@@ -111,7 +99,7 @@ bool CompareTwoVector(const std::vector<T>& vector_0, const std::vector<T>& vect
 }
 }  // namespace
 
-EinSumPassStatus transLabels(const std::string& child_equation, const size_t& num_ops,
+EinSumPassStatus TransLabels(const std::string& child_equation, const size_t& num_ops,
                              std::vector<std::vector<uint8_t>>& op_labels, std::vector<uint8_t>& label_used)
 {
     constexpr std::size_t ELLIPSIS_LAST_CHAR_OFFSET = 2;
@@ -180,11 +168,11 @@ EinSumPassStatus SplitEquation(const size_t& num_ops, const size_t& output_num, 
     const auto arrow_pos = equation.find("->");
     const auto lhs = equation.substr(0, arrow_pos);
     const auto rhs = equation.substr(arrow_pos + 2);
-    if (transLabels(lhs, num_ops, op_labels, label_used) != EinSumPassStatus::SUCCESS) {
+    if (TransLabels(lhs, num_ops, op_labels, label_used) != EinSumPassStatus::SUCCESS) {
         std::cout << "trans labels for input failed." << std::endl;
         return EinSumPassStatus::ERROR;
     }
-    if (transLabels(rhs, output_num, out_labels, label_used) != EinSumPassStatus::SUCCESS) {
+    if (TransLabels(rhs, output_num, out_labels, label_used) != EinSumPassStatus::SUCCESS) {
         std::cout << "trans labels for output failed." << std::endl;
         return EinSumPassStatus::ERROR;
     }
