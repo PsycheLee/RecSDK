@@ -85,7 +85,7 @@ struct TraitParams {
 
 template <typename qType, int blockK>
 __aicore__ inline constexpr bool useL1Cache() {
-    return !std::is_same<qType, float>::value && (TraitParams::blockK < MAX_BLOCK_DIM);
+    return !std::is_same<qType, float>::value && (blockK < MAX_BLOCK_DIM);
 }
 
 template <typename qType, int blockM, int blockN, int blockK>
