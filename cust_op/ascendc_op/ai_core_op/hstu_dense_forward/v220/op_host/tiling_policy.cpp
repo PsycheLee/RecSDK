@@ -246,6 +246,163 @@ bool TilingPolicy::TilingKeySet(gert::TilingContext* context, optiling::HstuDens
     return false;
 }
 
+#ifndef SUPPORT_910_95
+void findmatchshape(optiling::HstuDenseForwardTilingData& tiling, gert::TilingContext* context,uint32_t &tilingM, uint32_t &tilingN, uint32_t &dim) {
+    constexpr uint32_t TILE_M_L[] = {32,  32,64,  64,128,128,256, 64,128};
+    constexpr uint32_t TILE_N_L[] = {32,2048,64,1024,128,512,256,128,256};
+    constexpr uint32_t TILE_K_L[] = {32,64,128,256,512};
+
+    uint32_t vdim = tiling.get_vDim();
+    uint32_t qdim = tiling.get_dim();
+    const uint32_t* p = std::lower_bound(std::begin(TILE_K_L), std::end(TILE_K_L), std::max(qdim,vdim));
+    dim = *p;
+
+    ge::DataType qTypeGe = context->GetInputTensor(INPUT_INDEX_T::Q_INDEX)->GetDataType();
+    if (qTypeGe == ge::DataType::DT_FLOAT) {
+        int idx = -1;
+        int area = 65537;
+        if (tiling.get_maxSeqLenq() > tiling.get_maxSeqLenk()) {
+            if(tiling.get_maxSeqLenk() >= 1024) idx = 6;
+            else if(tiling.get_maxSeqLenk() > 64) idx = 4;
+            else if(tiling.get_maxSeqLenk() > 32) idx = 2;
+            idx = 0;
+            tilingM = TILE_M_L[idx];
+            tilingN = TILE_N_L[idx];
+            return;
+        }
+        
+        for(int i = 0;i < 9;i++) {
+            if(tiling.get_maxSeqLenq() <= TILE_M_L[i] && tiling.get_maxSeqLenk() <= TILE_N_L[i]) {
+                if(TILE_M_L[i] * TILE_N_L[i] < area && tiling.get_maxSeqLenk() > TILE_N_L[i] / 2) {
+                    idx = i;
+                    area = TILE_M_L[i] * TILE_N_L[i];
+                }
+            }
+        }
+        if(idx != -1) {
+            tilingM = TILE_M_L[idx];
+            tilingN = TILE_N_L[idx];
+            return;
+        }
+        double ratio = (double)tiling.get_maxSeqLenk() / tiling.get_maxSeqLenq();
+        idx = 0;
+        double delta = fabs((double)TILE_N_L[idx] / TILE_M_L[idx] - ratio);
+        for(int i = 1;i < 9;i++) {
+            double tmp = fabs((double)TILE_N_L[i] / TILE_M_L[i] - ratio);
+            if(tmp < delta) {
+                idx = i;
+                delta = tmp;
+            }
+        }
+        tilingM = TILE_M_L[idx];
+        tilingN = TILE_N_L[idx];
+        return;
+
+    } else if (qTypeGe == ge::DataType::DT_FLOAT16 || qTypeGe == ge::DataType::DT_BF16) {
+        int idx = -1;
+        int area = 65537;
+        if (tiling.get_maxSeqLenq() > tiling.get_maxSeqLenk()) {
+            if(tiling.get_maxSeqLenk() > 128) idx = 6;
+            if(tiling.get_maxSeqLenk() > 64) idx = 4;
+            if(tiling.get_maxSeqLenk() > 32) idx = 2;
+            idx = 0;
+            tilingM = TILE_M_L[idx];
+            tilingN = TILE_N_L[idx];
+            return;
+        }
+        for(int i = 0;i < 9;i++) {
+            if(tiling.get_maxSeqLenq() <= TILE_M_L[i] && tiling.get_maxSeqLenk() <= TILE_N_L[i]) {
+                if(TILE_M_L[i] * TILE_N_L[i] < area && tiling.get_maxSeqLenk() > TILE_N_L[i] / 2) {
+                    idx = i;
+                    area = TILE_M_L[i] * TILE_N_L[i];
+                }
+            }
+        }
+        if(idx != -1) {
+            tilingM = TILE_M_L[idx];
+            tilingN = TILE_N_L[idx];
+            return;
+        }
+
+        for(int i = 0;i < 9;i++) {
+            if(tiling.get_maxSeqLenq() <= TILE_M_L[i] * 4 && tiling.get_maxSeqLenk() <= TILE_N_L[i]) {
+                if(TILE_M_L[i] * TILE_N_L[i] < area) {
+                    idx = i;
+                    area = TILE_M_L[i] * TILE_N_L[i];
+                }
+            }
+        }
+        if(idx != -1) {
+            tilingM = TILE_M_L[idx];
+            tilingN = TILE_N_L[idx];
+            return;
+        }
+        if(tiling.get_maxSeqLenq() >= 512 && tiling.get_maxSeqLenk() >= 1024) {
+            idx = 6;
+            tilingM = TILE_M_L[idx];
+            tilingN = TILE_N_L[idx];
+            return;
+        }
+        if(tiling.get_maxSeqLenq() >= 256 && tiling.get_maxSeqLenk() >= 512) {
+            idx = 5;
+            tilingM = TILE_M_L[idx];
+            tilingN = TILE_N_L[idx];
+            return;
+        }
+        if(tiling.get_maxSeqLenk() < tiling.get_maxSeqLenq() * 2) {
+            if(tiling.get_maxSeqLenk() >= 256) {
+                idx = 6;
+                tilingM = TILE_M_L[idx];
+                tilingN = TILE_N_L[idx];
+                return;
+            }
+            for(int i = 0;i < 9;i++) {
+                if(TILE_M_L[i] != TILE_N_L[i] || TILE_N_L[i] < tiling.get_maxSeqLenk()) {
+                    continue;
+                }
+                if(TILE_M_L[i] * TILE_N_L[i] < area) {
+                    idx = i;
+                    area = TILE_M_L[i] * TILE_N_L[i];
+                }
+            }
+            tilingM = TILE_M_L[idx];
+            tilingN = TILE_N_L[idx];
+            return;
+        }
+        idx = 8;
+        tilingM = TILE_M_L[idx];
+        tilingN = TILE_N_L[idx];
+        return;
+    }
+}
+
+bool TilingPolicy::TilingKeySetImpl(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling,
+    uint32_t typeTilingKey)
+{
+    // A2/A3默认为false，在A5上可以选择qk结果是否使用ub，通过(tiling.get_blockHeight() == BLOCK_HEIGHT)判断
+    bool isQkUseUb = false;
+    bool enableBias = tiling.get_enableBias();
+    bool enableDeteministic = tiling.get_deterministic();
+    uint32_t maskType = tiling.get_maskType();
+    uint32_t maskedType = maskType & 0x3;
+    uint32_t tilingM = 0, tilingN = 0,dim = 0;
+    
+    ge::DataType qTypeGe = context->GetInputTensor(INPUT_INDEX_T::Q_INDEX)->GetDataType();
+    if(qTypeGe == ge::DataType::DT_FLOAT8_E4M3FN) {
+        dim = 512;
+        tilingM = 256;
+        tilingN = 256;
+    } else {
+        findmatchshape(tiling,context,tilingM,tilingN,dim);
+    }
+    
+    const uint64_t tilingKey = GET_TPL_TILING_KEY(maskedType, enableBias, isQkUseUb,
+                                                  typeTilingKey, enableDeteministic, tilingM,
+                                                  tilingN, dim);
+    context->SetTilingKey(tilingKey);
+    return true;
+}
+#else
 bool TilingPolicy::TilingKeySetImpl(gert::TilingContext* context, optiling::HstuDenseForwardTilingData& tiling,
     uint32_t typeTilingKey)
 {
@@ -258,11 +415,13 @@ bool TilingPolicy::TilingKeySetImpl(gert::TilingContext* context, optiling::Hstu
     // 组合tiling key：
     
     const uint64_t tilingKey = GET_TPL_TILING_KEY(maskedType, enableBias, isQkUseUb,
-                                                  typeTilingKey, enableDeteministic);
+                                                  typeTilingKey, enableDeteministic, BLOCK_HEIGHT,
+                                                  BLOCK_HEIGHT, MAX_DIM);
     context->SetTilingKey(tilingKey);
 
     return true;
 }
+#endif
 
 void TilingPolicy::DumpTiling(optiling::HstuDenseForwardTilingData& tiling)
 {

@@ -69,6 +69,11 @@ struct Args {
     GM_ADDR tiling;
 };
 
+template <typename qType, int blockK>
+inline constexpr bool useL1Cache() {
+    return !std::is_same<qType, float>::value && (blockK < MAX_BLOCK_DIM);
+}
+
 template <typename qType, int blockM, int blockN, int blockK>
 __aicore__ inline void CopyQKA1(const LocalTensor<int8_t>& aMatrix, const __gm__ void* gm, int row, int col, int useM,
                                 int useK, const uint64_t tilingPtr, const uint64_t dataPtr)
@@ -619,7 +624,7 @@ public:
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k)
     {
-        if constexpr (isFirst && !std::is_same<qType, float>::value) {
+        if constexpr (isFirst && useL1Cache<qType, BlockK>()) {
             this->scm.FreeTensor(this->scmQKTensor);
             int64_t dim = xDim3;
             int64_t headNum = xDim2;
@@ -636,10 +641,10 @@ public:
 
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outOffset = midResultIdx * blockM * blockN;
-        if constexpr (std::is_same<qType, float>::value) {
-            qkMatmul.SetTensorA(qGt[qOffset]);
-        } else {
+        if constexpr (useL1Cache<qType, BlockK>()) {
             qkMatmul.SetTensorA(scmQKTensor);
+        } else {
+            qkMatmul.SetTensorA(qGt[qOffset]);
         }
         qkMatmul.SetTensorB(kGt[kOffset], true);
         qkMatmul.SetTail(m, n, k);
@@ -652,7 +657,7 @@ public:
     __aicore__ inline void DoQkMatmulImpl(int64_t qOffset, int64_t kOffset, uint32_t taskId, uint32_t m, uint32_t n,
                                           uint32_t k, const GlobalTensor<qType>& midkGt)
     {
-        if constexpr (isFirst && !std::is_same<qType, float>::value) {
+        if constexpr (isFirst && useL1Cache<qType, BlockK>()) {
             this->scm.FreeTensor(this->scmQKTensor);
             int64_t dim = xDim3;
             int64_t headNum = xDim2;
@@ -670,10 +675,10 @@ public:
         int64_t midResultIdx = taskId % COMPUTE_PIPE_NUM;
         int64_t outOffset = midResultIdx * blockM * blockN;
 
-        if constexpr (std::is_same<qType, float>::value) {
-            qkMatmul.SetTensorA(qGt[qOffset]);
-        } else {
+        if constexpr (useL1Cache<qType, BlockK>()) {
             qkMatmul.SetTensorA(scmQKTensor);
+        } else {
+            qkMatmul.SetTensorA(qGt[qOffset]);
         }
         qkMatmul.SetTensorB(midkGt[kOffset], true);
         qkMatmul.SetTail(m, n, k);
@@ -911,14 +916,14 @@ public:
 
     // Matmul
     using QK_MM_A_T = std::conditional_t<
-        std::is_same<qType, float>::value,
+        useL1Cache<qType, BlockK>(),
+        matmul::MatmulType<TPosition::TSCM, CubeFormat::NZ, qType, false>,
         matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
-        matmul::MatmulType<TPosition::TSCM, CubeFormat::NZ, qType, false>
         >;
     using QK_MM_CB_T = std::conditional_t<
-        std::is_same<qType, float>::value,
-        matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType, blockM, blockN, blockK>, CopyQKB1<qType, blockM, blockN, blockK>>,
+        useL1Cache<qType, BlockK>(),
         matmul::MatmulCallBackFunc<nullptr, nullptr, CopyQKB1<qType, blockM, blockN, blockK>>
+        matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType, blockM, blockN, blockK>, CopyQKB1<qType, blockM, blockN, blockK>>,
         >;
     using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
     using QK_MM_C_T = matmul::MatmulType<qkMMCPos, CubeFormat::ND, scoreType, false>;

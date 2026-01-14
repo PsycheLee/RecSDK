@@ -53,7 +53,6 @@ cp -rf ../v220/op_host/tiling_policy_normal.cpp hstu_dense_forward/op_host/
 cp -rf ../v220/op_host/tiling_policy_jagged.cpp hstu_dense_forward/op_host/
 cp -rf ../v220/op_host/tiling_policy_paged.cpp hstu_dense_forward/op_host/
 cp -rf ../c310/op_kernel/ hstu_dense_forward/
-cp -rf ../c310/op_host/ hstu_dense_forward/
 
 cd hstu_dense_forward
 
