@@ -22,15 +22,15 @@ constexpr int64_t INDEX_THIS_OUT_OFFSET = 1;
 /// Index for momentum offset in the triad
 constexpr int64_t INDEX_THIS_MOMENTUM_OFFSET = 2;
 /// Padding number for momentum storage
-constexpr int64_t MOMENTUM_PAD_NUM = 16;
+constexpr int64_t MOMENTUM_STORAGE_PAD_NUM = 16;
 /// Stride for accessing triad elements
-constexpr int64_t TRIAD_STRIDE = 3;
+constexpr int64_t TRIAD_ACCESS_STRIDE = 3;
 /// Number of output tensors
 constexpr int OUTPUT_TENSOR_COUNT = 2;
-/// Index 0 for output tensor
-constexpr int OUTPUT_TENSOR_INDEX_0 = 0;
-/// Index 1 for output tensor
-constexpr int OUTPUT_TENSOR_INDEX_1 = 1;
+/// Index for output gradient tensor in the output tensors array
+constexpr int OUTPUT_GRADIENT_TENSOR_INDEX = 0;
+/// Index for output momentum tensor in the output tensors array
+constexpr int OUTPUT_MOMENTUM_TENSOR_INDEX = 1;
 
 using namespace AscendC;
 using namespace BackwardCodegenUnweightedExact;
@@ -137,10 +137,10 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtGathe
         return;
     }
 
-    int64_t totalIndex = index[idx * TRIAD_STRIDE];
+    int64_t totalIndex = index[idx * TRIAD_ACCESS_STRIDE];
 
-    gatherOutput[idx * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD] =
-        inputMoment[totalIndex * MOMENTUM_PAD_NUM];
+    gatherOutput[idx * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_MOMENTUM_TENSOR_INDEX * maxD] =
+        inputMoment[totalIndex * MOMENTUM_STORAGE_PAD_NUM];
 
     AscendC::Simt::ThreadBarrier();
 }
@@ -164,10 +164,10 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtScatt
     if (idx >= outputTotalLength) {
         return;
     }
-    int64_t totalIndex = index[idx * TRIAD_STRIDE];
+    int64_t totalIndex = index[idx * TRIAD_ACCESS_STRIDE];
 
-    inputMoment[totalIndex * MOMENTUM_PAD_NUM] =
-        gatherOutput[idx * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD];
+    inputMoment[totalIndex * MOMENTUM_STORAGE_PAD_NUM] =
+        gatherOutput[idx * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_MOMENTUM_TENSOR_INDEX * maxD];
 
     AscendC::Simt::ThreadBarrier();
 }
@@ -197,8 +197,8 @@ public:
         if (indicesNumOneBlock >= MAX_ARGS_PIPE_LEN) {
             indicesNumOneBlock = MAX_ARGS_PIPE_LEN;
         }
-        outIndex = OUTPUT_TENSOR_INDEX_0 * maxD;
-        outIndex1 = OUTPUT_TENSOR_INDEX_1 * maxD;
+        outIndex = OUTPUT_GRADIENT_TENSOR_INDEX * maxD;
+        outIndex1 = OUTPUT_MOMENTUM_TENSOR_INDEX * maxD;
 
         // 初始化新加入的成员队列
         pipe.InitBuffer(queGradSq, 1, maxD * sizeof(float));
@@ -248,10 +248,10 @@ public:
             DataCopy(inputLt[i * maxD * OUTPUT_TENSOR_COUNT + outIndex], outGT[theArgs.thisOutOffset],
                      theArgs.embedDim);
         }
-        AscendC::Simt::VF_CALL<SimtGather>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
-                                           (__gm__ float*)momentum1DevGT.GetPhyAddr(),
-                                           (__gm__ int64_t*)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_STRIDE,
-                                           (__ubuf__ float*)inputLt.GetPhyAddr(), thisLen, maxD);
+        AscendC::Simt::VF_CALL<SimtGather>(
+            AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1}, (__gm__ float*)momentum1DevGT.GetPhyAddr(),
+            (__gm__ int64_t*)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_ACCESS_STRIDE,
+            (__ubuf__ float*)inputLt.GetPhyAddr(), thisLen, maxD);
         queIn.EnQue(inputLt);
     }
 
@@ -263,10 +263,10 @@ public:
     {
         LocalTensor<float> newOutLt = queOut.DeQue<float>();
 
-        AscendC::Simt::VF_CALL<SimtScatter>(AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1},
-                                            (__gm__ float*)momentum1DevOutGT.GetPhyAddr(),
-                                            (__gm__ int64_t*)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_STRIDE,
-                                            (__ubuf__ float*)newOutLt.GetPhyAddr(), thisLen, maxD);
+        AscendC::Simt::VF_CALL<SimtScatter>(
+            AscendC::Simt::Dim3{static_cast<uint32_t>(thisLen), 1, 1}, (__gm__ float*)momentum1DevOutGT.GetPhyAddr(),
+            (__gm__ int64_t*)indicesUniqGT.GetPhyAddr() + totalProcessed * TRIAD_ACCESS_STRIDE,
+            (__ubuf__ float*)newOutLt.GetPhyAddr(), thisLen, maxD);
 
         SetAtomicAdd<float>();
         for (int64_t i = 0; i < thisLen; i++) {
@@ -309,7 +309,7 @@ public:
         int64_t cnt = 0;
         int64_t totalProcessed = total - remain;
         __gm__ int64_t* indicesUniqStartOffsetPtr =
-            (__gm__ int64_t*)indicesUniqGT.GetPhyAddr() + (offsetOfThisCore + total - remain) * TRIAD_STRIDE;
+            (__gm__ int64_t*)indicesUniqGT.GetPhyAddr() + (offsetOfThisCore + total - remain) * TRIAD_ACCESS_STRIDE;
         __gm__ int64_t* triadPtr = indicesUniqStartOffsetPtr;
 
         while (cnt < indicesNumOneBlock && remain > 0) {
@@ -317,14 +317,14 @@ public:
             int64_t actualWeightOffset = triadPtr[INDEX_THIS_OUT_OFFSET];
             int64_t embedDim = triadPtr[INDEX_THIS_MOMENTUM_OFFSET];
 
-            int64_t thisMomentumOffset = thisIndForTotalTable * MOMENTUM_PAD_NUM;
+            int64_t thisMomentumOffset = thisIndForTotalTable * MOMENTUM_STORAGE_PAD_NUM;
 
             updateArgs[cnt].embedDim = embedDim;
             updateArgs[cnt].thisOutOffset = actualWeightOffset;
             updateArgs[cnt].thisMomentumOffset = thisMomentumOffset;
 
             cnt += 1;
-            triadPtr += TRIAD_STRIDE;
+            triadPtr += TRIAD_ACCESS_STRIDE;
             remain -= 1;
         }
         return cnt;
@@ -339,8 +339,8 @@ public:
         LocalTensor<float> outLt = queOut.AllocTensor<float>();
         for (int64_t i = 0; i < thisLen; i++) {
             UpdateArgs& theArgs = updateArgs[i];
-            int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_0 * maxD;
-            int64_t thisMomentIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD;
+            int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_GRADIENT_TENSOR_INDEX * maxD;
+            int64_t thisMomentIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_MOMENTUM_TENSOR_INDEX * maxD;
             int64_t embedDim = theArgs.embedDim;
 
             const float invEmbedDim = 1.0f / static_cast<float>(embedDim);
@@ -372,8 +372,8 @@ public:
 
         for (int64_t i = 0; i < thisLen; i++) {
             UpdateArgs& theArgs = updateArgs[i];
-            int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_0 * maxD;
-            int64_t thisMomentIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_TENSOR_INDEX_1 * maxD;
+            int64_t thisGradIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_GRADIENT_TENSOR_INDEX * maxD;
+            int64_t thisMomentIndex = i * maxD * OUTPUT_TENSOR_COUNT + OUTPUT_MOMENTUM_TENSOR_INDEX * maxD;
             int64_t embedDim = theArgs.embedDim;
 
             const float invEmbedDim = 1.0f / static_cast<float>(embedDim);
