@@ -565,7 +565,10 @@ public:
         int64_t batchSize = (offsetsDim0 - 1) / (dOffsetsDim0 - 1);
 
         AscendC::Simt::VF_CALL<SimtDedupIndices>(
-            AscendC::Simt::Dim3{numThreadOfPerCore, 1, 1}, (__gm__ int32_t*)dOffsets, (__gm__ int64_t*)weightsOffsets,
+            AscendC::Simt::Dim3{
+                numThreadOfPerCore, 1, 1
+            },
+            (__gm__ int32_t*)dOffsets, (__gm__ int64_t*)weightsOffsets,
             (__gm__ int64_t*)indices, (__gm__ uint64_t*)hashIndices, (__gm__ int64_t*)offsets,
             (__gm__ int64_t*)hashSizeCumsum, (__gm__ uint32_t*)workspace, (__gm__ int64_t*)indicesUniqGT.GetPhyAddr(),
             (__ubuf__ uint32_t*)validListLenPtrLt.GetPhyAddr(), offsetOfThisCore, lenOfThisCore, enableHash,
