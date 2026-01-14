@@ -13,7 +13,6 @@ See the License for the specific language governing permissions and
         limitations under the License.
 ==============================================================================*/
 
-
 #include <cstdint>
 
 #include "register/op_def_registry.h"
@@ -24,7 +23,7 @@ See the License for the specific language governing permissions and
 #include "matmul_check.h"
 using namespace MatmulTilingCheck;
 namespace optiling {
-static ge::graphStatus TilingCommonFunc(gert::TilingContext *context, HstuDenseBackwardTilingData &tiling)
+static ge::graphStatus TilingCommonFunc(gert::TilingContext* context, HstuDenseBackwardTilingData& tiling)
 {
     int64_t batchSize = tiling.get_batchSize();
     int64_t headNum = tiling.get_headNum();
@@ -63,9 +62,8 @@ static ge::graphStatus TilingCommonFunc(gert::TilingContext *context, HstuDenseB
     int64_t maskTempSpace = blockHeight * blockHeight;
 
     int64_t totalTempSpaceForOneVec =
-        MID_USE_TIMES *
-            ((vGradAccumTempSpace + kGradAccumTempSpace) * sizeof(float) +
-             (qkMatmulTempSpace + gvMatmulTempSpace + scoreTempSpace) * dataTypeLength) +
+        MID_USE_TIMES * ((vGradAccumTempSpace + kGradAccumTempSpace) * sizeof(float) +
+                         (qkMatmulTempSpace + gvMatmulTempSpace + scoreTempSpace) * dataTypeLength) +
         maskTempSpace * dataTypeLength;
 
     int64_t workspaceSize = vecCoreNum * totalTempSpaceForOneVec;
@@ -73,11 +71,11 @@ static ge::graphStatus TilingCommonFunc(gert::TilingContext *context, HstuDenseB
     if (!isNormal && !enableBias) {
         int64_t biasGradTempSpace = blockHeight * blockHeight;
         int64_t qGradAccumTempSpace = batchSize * headNum * maxSeqLen * headDim;
-        workspaceSize += biasGradTempSpace * dataTypeLength * MID_USE_TIMES * vecCoreNum +
-            qGradAccumTempSpace * sizeof(float);
+        workspaceSize +=
+            biasGradTempSpace * dataTypeLength * MID_USE_TIMES * vecCoreNum + qGradAccumTempSpace * sizeof(float);
     }
 
-    size_t *currentWorkspace = context->GetWorkspaceSizes(INDEX_T::INDEX_1);
+    size_t* currentWorkspace = context->GetWorkspaceSizes(INDEX_T::INDEX_1);
     size_t systemWorkspaceSize = ascendPlatform.GetLibApiWorkSpaceSize();
     currentWorkspace[0] = workspaceSize + systemWorkspaceSize;
 
@@ -128,10 +126,8 @@ static ge::graphStatus TilingCommonFunc(gert::TilingContext *context, HstuDenseB
     vGradMatmul.SetBias(false);
     vGradMatmul.SetBufferSpace(-1, -1, -1);
 
-    if (qkMatmul.GetTiling(tiling.qkMatmul) == -1 ||
-        qGradMatmul.GetTiling(tiling.qGradMatmul) == -1 ||
-        kGradMatmul.GetTiling(tiling.kGradMatmul) == -1 ||
-        vGradMatmul.GetTiling(tiling.vGradMatmul) == -1) {
+    if (qkMatmul.GetTiling(tiling.qkMatmul) == -1 || qGradMatmul.GetTiling(tiling.qGradMatmul) == -1 ||
+        kGradMatmul.GetTiling(tiling.kGradMatmul) == -1 || vGradMatmul.GetTiling(tiling.vGradMatmul) == -1) {
         return ge::GRAPH_FAILED;
     }
 
@@ -150,25 +146,29 @@ static ge::graphStatus TilingCommonFunc(gert::TilingContext *context, HstuDenseB
         int64_t depth = 4;
 
         OPS_CHECK(depth * (qkMatmul.GetBaseM() * qkMatmul.GetBaseK() + qkMatmul.GetBaseK() * qkMatmul.GetBaseN()) >
-            L1_BUFFER_SIZE, OPS_LOG_E("", "The qkMatmul depth is set too high\n"), return ge::GRAPH_FAILED);
+                      L1_BUFFER_SIZE,
+                  OPS_LOG_E("", "The qkMatmul depth is set too high\n"), return ge::GRAPH_FAILED);
         tiling.qkMatmul.set_depthA1(depth);
         tiling.qkMatmul.set_depthB1(depth);
 
         OPS_CHECK(depth * (qGradMatmul.GetBaseM() * qGradMatmul.GetBaseK() +
-            qGradMatmul.GetBaseK() * qGradMatmul.GetBaseN()) > L1_BUFFER_SIZE,
-            OPS_LOG_E("", "The qGradMatmul depth is set too high\n"), return ge::GRAPH_FAILED);
+                           qGradMatmul.GetBaseK() * qGradMatmul.GetBaseN()) >
+                      L1_BUFFER_SIZE,
+                  OPS_LOG_E("", "The qGradMatmul depth is set too high\n"), return ge::GRAPH_FAILED);
         tiling.qGradMatmul.set_depthA1(depth);
         tiling.qGradMatmul.set_depthB1(depth);
 
         OPS_CHECK(depth * (kGradMatmul.GetBaseM() * kGradMatmul.GetBaseK() +
-            kGradMatmul.GetBaseK() * kGradMatmul.GetBaseN()) > L1_BUFFER_SIZE,
-            OPS_LOG_E("", "The kGradMatmul depth is set too high\n"), return ge::GRAPH_FAILED);
+                           kGradMatmul.GetBaseK() * kGradMatmul.GetBaseN()) >
+                      L1_BUFFER_SIZE,
+                  OPS_LOG_E("", "The kGradMatmul depth is set too high\n"), return ge::GRAPH_FAILED);
         tiling.kGradMatmul.set_depthA1(depth);
         tiling.kGradMatmul.set_depthB1(depth);
 
         OPS_CHECK(depth * (vGradMatmul.GetBaseM() * vGradMatmul.GetBaseK() +
-            vGradMatmul.GetBaseK() * vGradMatmul.GetBaseN()) > L1_BUFFER_SIZE,
-            OPS_LOG_E("", "The vGradMatmul depth is set too high\n"), return ge::GRAPH_FAILED);
+                           vGradMatmul.GetBaseK() * vGradMatmul.GetBaseN()) >
+                      L1_BUFFER_SIZE,
+                  OPS_LOG_E("", "The vGradMatmul depth is set too high\n"), return ge::GRAPH_FAILED);
         tiling.vGradMatmul.set_depthA1(depth);
         tiling.vGradMatmul.set_depthB1(depth);
     }
@@ -180,22 +180,20 @@ static ge::graphStatus TilingCommonFunc(gert::TilingContext *context, HstuDenseB
 
     return ge::GRAPH_SUCCESS;
 }
-} // namespace optiling
+}  // namespace optiling
 
 namespace optiling {
-ge::graphStatus TilingFunc(gert::TilingContext *context)
+ge::graphStatus TilingFuncDense(gert::TilingContext* context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
-    const gert::RuntimeAttrs *attrs = context->GetAttrs();
+    const gert::RuntimeAttrs* attrs = context->GetAttrs();
     OPS_CHECK_PTR_NULL(attrs, return ge::GRAPH_FAILED);
 
     InputLayout layout;
-    OPS_CHECK(GetInputLayout(attrs, layout) == ge::GRAPH_FAILED,
-                OPS_LOG_E("", "GetInputLayout failed\n"),
-                return ge::GRAPH_FAILED);
+    OPS_CHECK(GetInputLayout(attrs, layout) == ge::GRAPH_FAILED, OPS_LOG_E("", "GetInputLayout failed\n"),
+              return ge::GRAPH_FAILED);
 
     HstuDenseBackwardTilingData tiling;
-
     if (layout == InputLayout::JAGGED) {
         TilingJaggedFunc(context, attrs, tiling);
     } else {
@@ -204,19 +202,18 @@ ge::graphStatus TilingFunc(gert::TilingContext *context)
 
     return TilingCommonFunc(context, tiling);
 }
-} // namespace optiling
+}  // namespace optiling
 
 namespace ge {
-static ge::graphStatus InferShape(gert::InferShapeContext *context)
+static ge::graphStatus InferShapeDense(gert::InferShapeContext* context)
 {
     OPS_LOG_E_IF_NULL("context", context, return ge::GRAPH_FAILED);
-    const gert::RuntimeAttrs *attrs = context->GetAttrs();
+    const gert::RuntimeAttrs* attrs = context->GetAttrs();
     OPS_CHECK_PTR_NULL(attrs, return ge::GRAPH_FAILED);
 
     InputLayout layout;
-    OPS_CHECK(GetInputLayout(attrs, layout) == ge::GRAPH_FAILED,
-                OPS_LOG_E("", "GetInputLayout failed\n"),
-                return ge::GRAPH_FAILED);
+    OPS_CHECK(GetInputLayout(attrs, layout) == ge::GRAPH_FAILED, OPS_LOG_E("", "GetInputLayout failed\n"),
+              return ge::GRAPH_FAILED);
     ge::graphStatus result = ge::GRAPH_SUCCESS;
     if (layout == InputLayout::JAGGED) {
         result = optiling::JaggedInferShape(context);
@@ -226,7 +223,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
     return result;
 }
 
-static ge::graphStatus InferDtype(gert::InferDataTypeContext *context)
+static ge::graphStatus InferDtypeDense(gert::InferDataTypeContext* context)
 {
     // q dataType
     auto dataType = context->GetInputDataType(INDEX_T::INDEX_1);
@@ -238,12 +235,12 @@ static ge::graphStatus InferDtype(gert::InferDataTypeContext *context)
 
     return ge::GRAPH_SUCCESS;
 }
-}
+}  // namespace ge
 
 namespace ops {
 class HstuDenseBackward : public OpDef {
 public:
-    explicit HstuDenseBackward(const char *name) : OpDef(name)
+    explicit HstuDenseBackward(const char* name) : OpDef(name)
     {
         this->Input("grad")
             .ParamType(REQUIRED)
@@ -311,10 +308,10 @@ public:
             .ExtendCfgInfo("coreType.value", "AiCore")
             .ExtendCfgInfo("prebuildPattern.value", "Opaque");
 
-        this->SetInferShape(ge::InferShape);
-        this->SetInferDataType(ge::InferDtype);
+        this->SetInferShape(ge::InferShapeDense);
+        this->SetInferDataType(ge::InferDtypeDense);
 
-        this->AICore().SetTiling(optiling::TilingFunc);
+        this->AICore().SetTiling(optiling::TilingFuncDense);
         this->AICore().AddConfig("ascend910b", aicore_config);
         this->AICore().AddConfig("ascend910_93", aicore_config);
         this->AICore().AddConfig("ascend910_95", aicore_config);
@@ -322,4 +319,4 @@ public:
 };
 
 OP_ADD(HstuDenseBackward);
-} // namespace ops
+}  // namespace ops
