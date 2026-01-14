@@ -880,34 +880,6 @@ void EmbcacheManager::WriteData(const std::shared_ptr<FileSystem>& fileSystemPtr
     }	 
 }
 
-void EmbcacheManager::WriteData(const std::shared_ptr<FileSystem>& fileSystemPtr, const std::string& filePath,	 
-                                const char* dataAddr, size_t dataSize, int fd)	 
-{	 
-    auto writeBytes = fileSystemPtr->Write(filePath, dataAddr, dataSize, fd);	 
-    if (writeBytes != static_cast<ssize_t>(dataSize)) {	 
-        auto errMsg = Logger::Format(	 
-            "Write data to file error, expect write bytes:{}, actual write bytes:{}, file:{}."	 
-            " Please check whether the available disk space is sufficient.",	 
-            dataSize, writeBytes, filePath);	 
-        LOG_ERROR(errMsg);	 
-        throw std::runtime_error(errMsg);	 
-    }	 
-}
-
-void EmbcacheManager::WriteData(const std::shared_ptr<FileSystem>& fileSystemPtr, const std::string& filePath,
-                                const char* dataAddr, size_t dataSize, int fd)
-{
-    auto writeBytes = fileSystemPtr->Write(filePath, dataAddr, dataSize, fd);
-    if (writeBytes != static_cast<ssize_t>(dataSize)) {
-        auto errMsg = Logger::Format(
-            "Write data to file error, expect write bytes:{}, actual write bytes:{}, file:{}."
-            " Please check whether the available disk space is sufficient.",
-            dataSize, writeBytes, filePath);
-        LOG_ERROR(errMsg);
-        throw std::runtime_error(errMsg);
-    }
-}
-
 void EmbcacheManager::WriteAttributeFile(int32_t tableIndex, const std::string& pathPrefix, size_t count,
                                          const std::shared_ptr<FileSystem>& fileSystemPtr)
 {
