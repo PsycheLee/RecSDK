@@ -16,14 +16,9 @@
 
 set -e
 
-# 查找msopgen的路径，加入到环境变量PATH中
-msopgen_path=$(find /usr/local/Ascend/ -name msopgen | grep bin)
-parent_dir=$(dirname "$msopgen_path")
-export PATH=$parent_dir:$PATH
-
 # 利用msopgen生成可编译文件
 rm -rf ./default_gather
-/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/bin/msopgen gen -i default_gather.json -f tf -c ai_core-Ascend910B2C -lan cpp -out ./default_gather -m 0 -op DefaultGather
+msopgen gen -i default_gather.json -f tf -c ai_core-Ascend910B2C -lan cpp -out ./default_gather -m 0 -op DefaultGather
 mv default_gather/op_kernel/CMakeLists.txt op_kernel
 mv default_gather/op_host/CMakeLists.txt op_host
 rm -rf default_gather/op_kernel

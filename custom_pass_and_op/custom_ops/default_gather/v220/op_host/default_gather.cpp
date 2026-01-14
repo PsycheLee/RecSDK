@@ -65,13 +65,15 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
     ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ubSize);
     ub_size = (uint32_t)((double)ub_size * 0.9);
-    ub_size -= 1031 * 4;
+    const uint32_t ub_reserve_size = 1031 * 4;
+    ub_size -= ub_reserve_size;
 
     uint32_t BLOCK_SIZE = 32;
     auto coreNum = ascendcPlatform.GetCoreNumAiv();
     coreNum = (coreNum < Idcolumn) ? coreNum : Idcolumn;
     if (coreNum == 0) {
-        coreNum = 1;
+        std::cout << "platform aicore num is 0" << std::endl;
+        return ge::GRAPH_FAILED;
     }
     if (Idcolumn / coreNum <= 50) {
         coreNum = (Idcolumn / 50 == 0) ? 1 : (Idcolumn / 50);
@@ -86,13 +88,14 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         std::cout << "idx_size is 0" << std::endl;
         return ge::GRAPH_FAILED;
     }
+    const int32_t alignment = 32;
     if (min_part_num != coreNum) {
-        id_column_copyin = ((max_single_core_compute_part * (idx_size)) % 32 != 0)
-                               ? (((max_single_core_compute_part * idx_size) / 32 + 1) * 32 / idx_size)
+        id_column_copyin = ((max_single_core_compute_part * (idx_size)) % alignment != 0)
+                               ? (((max_single_core_compute_part * idx_size) / alignment + 1) * alignment / idx_size)
                                : max_single_core_compute_part;
     } else {
-        id_column_copyin = ((min_single_core_compute_part * (idx_size)) % 32 != 0)
-                               ? (((min_single_core_compute_part * idx_size) / 32 + 1) * 32 / idx_size)
+        id_column_copyin = ((min_single_core_compute_part * (idx_size)) % alignment != 0)
+                               ? (((min_single_core_compute_part * idx_size) / alignment + 1) * alignment / idx_size)
                                : min_single_core_compute_part;
     }
     if (table_size == 0) {
@@ -100,17 +103,12 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
         return ge::GRAPH_FAILED;
     }
     uint32_t table_row_copyin =
-        ((Tablerow * (table_size)) % 32 != 0) ? (((Tablerow * table_size) / 32 + 1) * 32 / table_size) : Tablerow;
+        ((Tablerow * (table_size)) % alignment != 0) ? (((Tablerow * table_size) / alignment + 1) * alignment / table_size) : Tablerow;
     tiling.set_IdColumnCopyin(id_column_copyin);
     tiling.set_TableRowCopyin(table_row_copyin);
 
     uint32_t row_in_ub = (ub_size - id_column_copyin * idx_size - Tablerow * table_size) / 2 / (Tablerow * table_size);
     tiling.set_RowInUb(row_in_ub);
-
-    if (coreNum == 0) {
-        std::cout << "core num is 0" << std::endl;
-        return ge::GRAPH_FAILED;
-    }
 
     if (row_in_ub == 0) {
         std::cout << "row in ub is 0" << std::endl;
@@ -128,17 +126,17 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     tiling.set_MinTimesCopyOut(min_times_copy_out);
     tiling.set_MaxTimesCopyOut(max_times_copy_out);
 
-    if (Tablerow * table_size % 32 == 0 &&
+    if (Tablerow * table_size % alignment == 0 &&
         (Tablecolumn * Tablerow * table_size + id_column_copyin * idx_size + id_column_copyin * Tablerow * table_size <=
          ubSize)) {
         context->SetTilingKey(1);
     }
-    if (Tablerow * table_size % 32 == 0 &&
+    if (Tablerow * table_size % alignment == 0 &&
         (Tablecolumn * Tablerow * table_size + id_column_copyin * idx_size + id_column_copyin * Tablerow * table_size >
          ubSize)) {
         context->SetTilingKey(2);
     }
-    if (Tablerow * table_size % 32 != 0) {
+    if (Tablerow * table_size % alignment != 0) {
         context->SetTilingKey(3);
     }
     context->SetBlockDim(coreNum);
