@@ -324,10 +324,6 @@ class TestModel:
             safe_makedirs(save_dir)
 
         saver = Saver(rank=rank)
-        state_dict = {
-            "model": ddp_model.state_dict(),
-            "optimizer": optimizer.state_dict()
-        }
         if training:
             if embedding_config[0].is_incremental:
                 for base_time in range(SAVE_BASE_TIMES):
@@ -352,23 +348,11 @@ class TestModel:
                 if not os.path.exists(RESULT_TMP_DIR):
                     safe_makedirs(RESULT_TMP_DIR)
                 torch.save(results, os.path.join(RESULT_TMP_DIR, "results_train.pt"))
-            logging.info("ddp_model.state_dict %s", ddp_model.state_dict())
-            # save dense
-            dcp.save(
-                state_dict=state_dict,
-                checkpoint_id="save_dir/dense"
-            )
             # save sparse
             if not embedding_config[0].is_incremental:
                 saver.save(ddp_model, "save_dir/sparse")
             # 由于差异卡加载时torch保存的dense数据会校验报错，且该测试用例里的dense部分没有参数，所以不保存dense部分
         else:
-            # load dense
-            dcp.load(
-                state_dict=state_dict,
-                checkpoint_id="save_dir/dense"
-            )
-
             # sparse-加载
             if embedding_config[0].is_incremental:
                 saver.load(ddp_model, f"save_dir/sparse/base_{SAVE_BASE_TIMES}")
