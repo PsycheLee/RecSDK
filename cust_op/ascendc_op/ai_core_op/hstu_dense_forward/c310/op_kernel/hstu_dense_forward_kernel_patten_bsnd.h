@@ -916,14 +916,14 @@ public:
 
     // Matmul
     using QK_MM_A_T = std::conditional_t<
-        useL1Cache<qType, BlockK>(),
+        useL1Cache<qType, blockK>(),
         matmul::MatmulType<TPosition::TSCM, CubeFormat::NZ, qType, false>,
-        matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>,
+        matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, false>
         >;
     using QK_MM_CB_T = std::conditional_t<
-        useL1Cache<qType, BlockK>(),
-        matmul::MatmulCallBackFunc<nullptr, nullptr, CopyQKB1<qType, blockM, blockN, blockK>>
-        matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType, blockM, blockN, blockK>, CopyQKB1<qType, blockM, blockN, blockK>>,
+        useL1Cache<qType, blockK>(),
+        matmul::MatmulCallBackFunc<nullptr, nullptr, CopyQKB1<qType, blockM, blockN, blockK>>,
+        matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType, blockM, blockN, blockK>, CopyQKB1<qType, blockM, blockN, blockK>>
         >;
     using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
     using QK_MM_C_T = matmul::MatmulType<qkMMCPos, CubeFormat::ND, scoreType, false>;
