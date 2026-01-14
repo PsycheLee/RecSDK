@@ -782,7 +782,11 @@ class EmbCacheTrainPipelineSparseDist(TrainPipelineSparseDist[In, Out]):
             self.swap_out(self.contexts[1])
         self.wait_host_update(self.contexts[0])
 
+<<<<<<< HEAD
         if self._need_record_batch_keys:
+=======
+        if self._need_record_batch_keys and self._model.training:
+>>>>>>> dev_diff_world_size_load
             self.wait_record_batch_keys(self.contexts[0])
 
         self.dequeue_batch()
