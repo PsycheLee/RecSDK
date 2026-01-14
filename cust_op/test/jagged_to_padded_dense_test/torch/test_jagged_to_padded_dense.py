@@ -18,6 +18,7 @@
 import itertools
 import sysconfig
 
+import fbgemm_gpu
 import pytest
 import torch
 import torch_npu
