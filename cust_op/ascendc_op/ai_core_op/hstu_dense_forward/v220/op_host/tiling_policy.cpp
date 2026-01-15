@@ -247,7 +247,8 @@ bool TilingPolicy::TilingKeySet(gert::TilingContext* context, optiling::HstuDens
 }
 
 #ifdef SUPPORT_910_95
-void Find4BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &tilingM, uint32_t &tilingN) {
+void Find4BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &tilingM, uint32_t &tilingN)
+{
     constexpr uint32_t tileMList[] = {32, 64, 64, 128, 128, 256, 128};
     constexpr uint32_t tileNList[] = {32, 64, 1024, 128, 512, 256, 256};
     int idx = NO_TLING_IDX;
@@ -263,15 +264,15 @@ void Find4BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
         return;
     }
     
-    for(int i = 0;i < TILING_SIZE;i++) {
-        if(maxSeqLenQ <= tileMList[i] && maxSeqLenK <= tileNList[i]) {
-            if(tileMList[i] * tileNList[i] < area && maxSeqLenK > tileNList[i] / 2) {
+    for(int i = 0; i < TILING_SIZE; i++) {
+        if (maxSeqLenQ <= tileMList[i] && maxSeqLenK <= tileNList[i]) {
+            if (tileMList[i] * tileNList[i] < area && maxSeqLenK > tileNList[i] / 2) {
                 idx = i;
                 area = tileMList[i] * tileNList[i];
             }
         }
     }
-    if(idx != NO_TILING_IDX) {
+    if (idx != NO_TILING_IDX) {
         tilingM = tileMList[idx];
         tilingN = tileNList[idx];
         return;
@@ -282,7 +283,7 @@ void Find4BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
     double delta = fabs((double)tileNList[idx] / tileMList[idx] - ratio);
     for(int i = 1;i < TILING_SIZE;i++) {
         double tmp = fabs((double)tileNList[i] / tileMList[i] - ratio);
-        if(tmp < delta) {
+        if (tmp < delta) {
             idx = i;
             delta = tmp;
         }
@@ -314,57 +315,57 @@ void Find2BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
         tilingN = tileNList[idx];
         return;
     }
-    for(int i = 0;i < TILING_SIZE;i++) {
-        if(maxSeqLenQ <= tileMList[i] && maxSeqLenK <= tileNList[i]) {
-            if(tileMList[i] * tileNList[i] < area && maxSeqLenK > tileNList[i] / 2) {
+    for(int i = 0; i < TILING_SIZE; i++) {
+        if (maxSeqLenQ <= tileMList[i] && maxSeqLenK <= tileNList[i]) {
+            if (tileMList[i] * tileNList[i] < area && maxSeqLenK > tileNList[i] / 2) {
                 idx = i;
                 area = tileMList[i] * tileNList[i];
             }
         }
     }
-    if(idx != NO_TILING_IDX) {
+    if (idx != NO_TILING_IDX) {
         tilingM = tileMList[idx];
         tilingN = tileNList[idx];
         return;
     }
 
-    for(int i = 0;i < TILING_SIZE;i++) {
-        if(maxSeqLenQ <= tileMList[i] * 4 && maxSeqLenK <= tileNList[i]) {
-            if(tileMList[i] * tileNList[i] < area) {
+    for(int i = 0; i < TILING_SIZE; i++) {
+        if (maxSeqLenQ <= tileMList[i] * 4 && maxSeqLenK <= tileNList[i]) {
+            if (tileMList[i] * tileNList[i] < area) {
                 idx = i;
                 area = tileMList[i] * tileNList[i];
             }
         }
     }
-    if(idx != NO_TILING_IDX) {
+    if (idx != NO_TILING_IDX) {
         tilingM = tileMList[idx];
         tilingN = tileNList[idx];
         return;
     }
-    if(maxSeqLenQ >= TILING_512 && maxSeqLenK >= TILING_1024) {
+    if (maxSeqLenQ >= TILING_512 && maxSeqLenK >= TILING_1024) {
         idx = 5;
         tilingM = tileMList[idx];
         tilingN = tileNList[idx];
         return;
     }
-    if(maxSeqLenQ >= TILING_256 && maxSeqLenK >= TILING_512) {
+    if (maxSeqLenQ >= TILING_256 && maxSeqLenK >= TILING_512) {
         idx = 4;
         tilingM = tileMList[idx];
         tilingN = tileNList[idx];
         return;
     }
-    if(maxSeqLenK < maxSeqLenQ * 2) {
-        if(maxSeqLenK >= TILING_256) {
+    if (maxSeqLenK < maxSeqLenQ * 2) {
+        if (maxSeqLenK >= TILING_256) {
             idx = 5;
             tilingM = tileMList[idx];
             tilingN = tileNList[idx];
             return;
         }
-        for(int i = 0;i < TILING_SIZE;i++) {
-            if(tileMList[i] != tileNList[i] || tileNList[i] < maxSeqLenK) {
+        for(int i = 0; i < TILING_SIZE; i++) {
+            if (tileMList[i] != tileNList[i] || tileNList[i] < maxSeqLenK) {
                 continue;
             }
-            if(tileMList[i] * tileNList[i] < area) {
+            if (tileMList[i] * tileNList[i] < area) {
                 idx = i;
                 area = tileMList[i] * tileNList[i];
             }
@@ -410,7 +411,7 @@ bool TilingPolicy::TilingKeySetImpl(gert::TilingContext* context, optiling::Hstu
     uint32_t tilingM = 0, tilingN = 0,dim = 0;
     
     ge::DataType qTypeGe = context->GetInputTensor(INPUT_INDEX_T::Q_INDEX)->GetDataType();
-    if(qTypeGe == ge::DataType::DT_FLOAT8_E4M3FN) {
+    if (qTypeGe == ge::DataType::DT_FLOAT8_E4M3FN) {
         dim = MAX_DIM;
         tilingM = MAX_TILING_DIM;
         tilingN = MAX_TILING_DIM;

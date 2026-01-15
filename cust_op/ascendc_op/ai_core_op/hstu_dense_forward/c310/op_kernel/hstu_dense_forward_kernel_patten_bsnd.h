@@ -69,7 +69,7 @@ struct Args {
     GM_ADDR tiling;
 };
 
-template <typename qTypeTemplate, typename oTypeTemplate, bool bias, bool useQK, 
+template <typename qTypeTemplate, typename oTypeTemplate, bool bias, bool useQK,
           bool determin, CausalMaskT maskedType, int tilingM, int tilingN, int tilingK>
 struct TraitParams {
     using qType = qTypeTemplate;
@@ -173,12 +173,15 @@ public:
     using qType = typename TraitParams::qType;
     using oType = typename TraitParams::oType;
     static constexpr int ElementOfBlock = DATA_ALIGN_BYTES / sizeof(qType);
-    static constexpr int blockHeight = TraitParams::isQkUseUb ? BLOCK_HEIGHT_128 : BLOCK_HEIGHT_256; //only used in dense_hstu_forward
+    static constexpr int blockHeight = TraitParams::isQkUseUb ?
+                         BLOCK_HEIGHT_128 : BLOCK_HEIGHT_256; // only used in dense_hstu_forward
     static constexpr int vectorScoreUbBlockElem =
         (TraitParams::isQkUseUb ? (blockHeight * blockHeight) : (VEC_PER_PROCESS * blockHeight)) / USE_QUEUE_NUM;
     static constexpr auto qkMMCPos = TraitParams::isQkUseUb ? TPosition::VECIN : TPosition::GM;
-    static constexpr MatmulConfig qkMMConfig = lookup<sizeof(qType), TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>().getQKMatmulConfig();
-    static constexpr MatmulConfig svMMConfig = lookup<sizeof(qType), TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>().getSVMatmulConfig();
+    static constexpr MatmulConfig qkMMConfig = lookup<sizeof(qType),
+                     TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>().getQKMatmulConfig();
+    static constexpr MatmulConfig svMMConfig = lookup<sizeof(qType),
+                     TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>().getSVMatmulConfig();
     using scoreType = std::conditional_t<std::is_same<qType, fp8_e4m3fn_t>::value, float, qType>;
 
     __aicore__ inline HstuDenseForwardKernelPattenBsnd() {}
@@ -937,8 +940,11 @@ public:
         >;
     using QK_MM_CB_T = std::conditional_t<
         useL1Cache<qType, TraitParams::blockK>(),
-        matmul::MatmulCallBackFunc<nullptr, nullptr, CopyQKB1<qType, TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>>,
-        matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType, TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>, CopyQKB1<qType, TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>>
+        matmul::MatmulCallBackFunc<nullptr, nullptr, CopyQKB1<qType, TraitParams::blockM,
+                                   TraitParams::blockN, TraitParams::blockK>>,
+        matmul::MatmulCallBackFunc<nullptr, CopyQKA1<qType, TraitParams::blockM, TraitParams::blockN,
+                                   TraitParams::blockK>, CopyQKB1<qType, TraitParams::blockM,
+                                   TraitParams::blockN, TraitParams::blockK>>
         >;
     using QK_MM_B_T = matmul::MatmulType<TPosition::GM, CubeFormat::ND, qType, true>;
     using QK_MM_C_T = matmul::MatmulType<qkMMCPos, CubeFormat::ND, scoreType, false>;

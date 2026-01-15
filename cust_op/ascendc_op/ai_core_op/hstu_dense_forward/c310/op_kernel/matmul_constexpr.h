@@ -60,10 +60,12 @@ struct TileCfgT {
     static constexpr uint32_t tileK = k;
     static constexpr uint32_t size = wid;
 
-    static constexpr MatmulConfig getQKMatmulConfig() {
+    static constexpr MatmulConfig getQKMatmulConfig()
+    {
         return TileCfgStorage<m, n, k, qkM, qkN, qkK, svM, svN, svK>::mmStaticConfigQK;
     }
-    static constexpr MatmulConfig getSVMatmulConfig() {
+    static constexpr MatmulConfig getSVMatmulConfig()
+    {
         return TileCfgStorage<m, n, k, qkM, qkN, qkK, svM, svN, svK>::mmStaticConfigSV;
     }
 
@@ -172,20 +174,21 @@ __aicore__ constexpr auto lookupImpl() noexcept {
     using tilingTemp = std::tuple_element_t<idx, CfgList>;
 
     if constexpr (idx >= std::tuple_size_v<CfgList>) {
-        return tilingTemp{}; 
+        return tilingTemp{};
     }
-    else if constexpr (tilingTemp::size == wid && tilingTemp::tileM == blockM && tilingTemp::tileN == blockN && tilingTemp::tileK == blockK) {
+    else if constexpr (tilingTemp::size == wid && tilingTemp::tileM == blockM &&
+                       tilingTemp::tileN == blockN && tilingTemp::tileK == blockK) {
         return tilingTemp{};
     }
     else if constexpr (idx + 1 < std::tuple_size_v<CfgList>) {
         return lookupImpl<idx + 1, wid, blockM, blockN, blockK>();
     }
     else {
-        return tilingTemp{}; 
+        return tilingTemp{};
     }
 }
 
-template <uint32_t wid,uint32_t blockM, uint32_t blockN, uint32_t blockK>
+template <uint32_t wid, uint32_t blockM, uint32_t blockN, uint32_t blockK>
 __aicore__ constexpr auto lookup() noexcept {
     return lookupImpl<0, wid, blockM, blockN, blockK>();
 }
