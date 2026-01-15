@@ -16,7 +16,6 @@ See the License for the specific language governing permissions and
 #ifndef GT_JAGGED_FP16_R0_KERNEL_H
 #define GT_JAGGED_FP16_R0_KERNEL_H
 #include <cstdint>
-#include "hstu_dense_backward_kernel_common.h"
 #include "matmul_const.h"
 
 struct MatmulArgs {

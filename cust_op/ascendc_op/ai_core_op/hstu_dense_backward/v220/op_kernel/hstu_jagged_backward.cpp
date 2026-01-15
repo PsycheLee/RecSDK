@@ -17,8 +17,6 @@ See the License for the specific language governing permissions and
 
 #include "kernel_operator.h"
 
-#include "hstu_dense_backward_jagged_kernel.h"
-#include "hstu_dense_backward_kernel.h"
 #include "hstu_jagged_kernel.h"
 #include "matmul_mgmt.h"
 #include "static_switch.h"
