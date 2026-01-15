@@ -567,16 +567,19 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<TraitParams>::PreInit(
         auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_TRIL>(
             coreNum, this->batchSize, this->headNum, this->targetGroupSize, TraitParams::blockM,
             TraitParams::blockN, seqOffsetsQGt, seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
+        taskAssigner.Compute(blocks, blockId);
     } else if constexpr (TraitParams::maskType == CausalMaskT::MASK_CUSTOM) {
         auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_CUSTOM>(
             coreNum, this->batchSize, this->headNum, this->targetGroupSize, TraitParams::blockM,
             TraitParams::blockN, seqOffsetsQGt, seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
+        taskAssigner.Compute(blocks, blockId);
     } else {
         auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_NONE>(
             coreNum, this->batchSize, this->headNum, this->targetGroupSize, TraitParams::blockM,
             TraitParams::blockN, seqOffsetsQGt, seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
+        taskAssigner.Compute(blocks, blockId);
     }
-    taskAssigner.Compute(blocks, blockId);
+    
 
     this->skSeqBlkId = blocks[0];
     this->ekSeqBlkId = blocks[1];
