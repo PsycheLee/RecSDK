@@ -378,7 +378,7 @@ class TestHstuJaggedDemo:
 
     @pytest.mark.parametrize("batch_size", [1, 4])  # 范围: [1, 2048]
     @pytest.mark.parametrize("head_num", [1, 16])  # 范围: [1, 16]
-    @pytest.mark.parametrize("head_dim", [16, 32])  # 范围: [16, 512]，必须是16的倍数
+    @pytest.mark.parametrize("head_dim", [16, 32, 64])  # 范围: [16, 512]，必须是16的倍数
     @pytest.mark.parametrize("mask_type", [0, 2, 3])
     @pytest.mark.parametrize("silu_scale", [0.0, 1.0 / 256])
     @pytest.mark.parametrize("enable_bias", [True, False])
