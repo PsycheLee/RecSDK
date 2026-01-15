@@ -44,7 +44,8 @@ static ge::graphStatus TilingFunc(gert::TilingContext* context)
     const auto attrs = context->GetAttrs();
     OPS_LOG_E_IF_NULL("attrs", attrs, return ge::GRAPH_FAILED);
     auto requiresGrad = attrs->GetBool(ATTR_INDEX_REQUIRES_GRAD);
-    tiling.set_requiresGrad(requiresGrad);
+    OPS_LOG_E_IF_NULL("requiresGrad", requiresGrad, return ge::GRAPH_FAILED);
+    tiling.set_requiresGrad(*requiresGrad);
 
     auto splitArgList = attrs->GetListInt(ATTR_INDEX_SPLIT_LIST)->GetData();
     OPS_LOG_E_IF_NULL("splitArgList", splitArgList, return ge::GRAPH_FAILED);
