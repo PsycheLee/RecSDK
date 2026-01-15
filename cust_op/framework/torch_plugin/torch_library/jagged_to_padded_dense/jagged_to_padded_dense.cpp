@@ -124,8 +124,8 @@ at::Tensor jagged_to_padded_dense_backward_npu(const at::Tensor& grad_output,
     return dense_to_jagged_forward_npu(grad_output, offsets, total_L);
 };
 
-at::Tensor jagged_2d_to_dense_npu(const at::Tensor &values,
-                                  const at::Tensor &offsets,
+at::Tensor jagged_2d_to_dense_npu(at::Tensor values,
+                                  at::Tensor offsets,
                                   c10::SymInt max_sequence_length)
 {
     const int64_t max_L = max_sequence_length.guard_int(__FILE__, __LINE__);
@@ -209,8 +209,8 @@ at::Tensor jagged_to_padded_dense_npu_v2_autograd(const at::Tensor& values,
     return JaggedToPaddedDenseV2::apply(values, offsets, max_lengths, padding_value);
 }
 
-at::Tensor jagged_2d_to_dense_npu_autograd(const at::Tensor &values,
-                                           const at::Tensor &offsets,
+at::Tensor jagged_2d_to_dense_npu_autograd(at::Tensor values,
+                                           at::Tensor offsets,
                                            c10::SymInt max_sequence_length)
 {
     const int64_t max_L = max_sequence_length.guard_int(__FILE__, __LINE__);
