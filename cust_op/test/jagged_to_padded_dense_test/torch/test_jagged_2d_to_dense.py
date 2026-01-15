@@ -117,7 +117,6 @@ test_params = {
     "max_seq_len": [128, 256],
     "num_heads": [2, 8],
     "attention_dim": [32],
-    "use_list_max_lengths": [True, False],
     "values_data_type": VALUES_DATA_TYPES,
     "offsets_data_type": [torch.int32, torch.int64],
 }
@@ -141,7 +140,6 @@ def test_jagged_2d_to_dense(config: ExecuteConfig, is_mxrec: bool):
     max_seq_len = config.max_seq_len
     num_heads = config.num_heads
     attention_dim = config.attention_dim
-    use_list_max_lengths = config.use_list_max_lengths
     values_data_type = config.values_data_type
     offsets_data_type = config.offsets_data_type
 
