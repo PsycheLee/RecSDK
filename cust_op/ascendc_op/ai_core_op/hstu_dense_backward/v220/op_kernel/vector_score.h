@@ -72,12 +72,12 @@ class HstuF16R0VectorScore
 public:
     __aicore__ inline HstuF16R0VectorScore() {}
 
-    __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs* attrs,
+    __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs& attrs,
                                 VectorScoreGtInfo<qType>* gtInfo)
     {
         pipePtr_ = pipePtr;
-        siluScale_ = attrs->siluScale;
-        alpha_ = attrs->alpha;
+        siluScale_ = attrs.siluScale;
+        alpha_ = attrs.alpha;
         aivNum_ = GetBlockNum() * VCORE_NUM_IN_ONE_AIC;
         qkTemp_ = gtInfo->qkTemp;
         gvTemp_ = gtInfo->gvTemp;
@@ -240,14 +240,14 @@ class HstuVectorScoreCommon
 public:
     __aicore__ inline HstuVectorScoreCommon() {}
 
-    __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs* attrs,
+    __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs& attrs,
                                 VectorScoreGtInfo<qType>* gtInfo)
     {
         pipePtr_ = pipePtr;
-        siluScale_ = attrs->siluScale;
-        alpha_ = attrs->alpha;
-        enableBias_ = attrs->enableBias;
-        maskType_ = attrs->maskType;
+        siluScale_ = attrs.siluScale;
+        alpha_ = attrs.alpha;
+        enableBias_ = attrs.enableBias;
+        maskType_ = attrs.maskType;
 
         aivNum_ = GetBlockNum() * VCORE_NUM_IN_ONE_AIC;
         qkTemp_ = gtInfo->qkTemp;

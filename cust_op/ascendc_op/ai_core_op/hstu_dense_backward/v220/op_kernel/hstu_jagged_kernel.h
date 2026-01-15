@@ -244,7 +244,7 @@ public:
         VectorScoreAttrs vectorScoreAttrs = {siluScale_, alpha_, enableBias_, maskType_};
         VectorScoreGtInfo<qType> vectorScoreGtInfo = {mm_mgmt_->qkTemp_, mm_mgmt_->gvTemp_, maskGt_, baisGt_,
                                                       biasGradGt_};
-        vectorScoreInterface_->Init(&pipe, bnssLayout_, &vectorScoreAttrs, &vectorScoreGtInfo);
+        vectorScoreInterface_->Init(&pipe, bnssLayout_, vectorScoreAttrs, vectorScoreGtInfo);
     }
 
     __aicore__ inline void InitBlockSplit(Args& args)
