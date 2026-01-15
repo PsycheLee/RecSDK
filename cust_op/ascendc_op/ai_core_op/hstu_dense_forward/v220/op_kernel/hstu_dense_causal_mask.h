@@ -235,7 +235,7 @@ private:
         for (int i = startLine; i < height; i++) {
             int64_t elements = line < 0 ? line + i + 1
                                 : (qSeqId * blockM + nblk * blockN) % blockN + line + i + 1;
-            elements = (elements > width) ? width : elements;           
+            elements = (elements > width) ? width : elements;
             Duplicate<float>(inMaskLt[i * width], value, elements);
         }
     }
