@@ -37,8 +37,6 @@ struct BlockInfo {
     int64_t colLine;
 };
 
-template <typename qType, typename oType>
-class HstuDenseBackwardKernel {
 struct Args {
     GM_ADDR grad;
     GM_ADDR q;
@@ -60,6 +58,9 @@ struct Args {
 
     const HstuDenseBackwardTilingData* __restrict tilingDataPtr = nullptr;
 };
+
+template <typename qType, typename oType>
+class HstuDenseBackwardKernel {
 public:
     __aicore__ inline HstuDenseBackwardKernel() {}
 
