@@ -779,7 +779,7 @@ diff --git a/examples/hstu/run_random_2k.sh b/examples/hstu/run_random_2k.sh
  export SAVE_INPUT_AND_PUTPUT=1
  
 +export USE_MOE_OP=1
-+TEST_DYNAMIC=0
++export TEST_DYNAMIC=0
 +
  #执行
  python3  benchmark/inference_benchmark_random_2k.py
