@@ -17,10 +17,10 @@ See the License for the specific language governing permissions and
 #include <vector>
 #include <numeric>
 
+#include "check_util.h"
 #include "common_host.h"
 #include "register/op_def_registry.h"
 #include "hstu_dense_backward_jagged_tiling.h"
-#include "check_util.h"
 
 namespace optiling {
 ge::graphStatus GetJaggedAttrsInfo(const gert::RuntimeAttrs *attrs, HstuJaggedBackwardTilingData &tiling)

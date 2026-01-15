@@ -15,9 +15,8 @@ See the License for the specific language governing permissions and
 
 
 #include "register/op_def_registry.h"
-
-#include "hstu_dense_backward_normal_tiling.h"
 #include "check_util.h"
+#include "hstu_dense_backward_normal_tiling.h"
 
 namespace optiling {
 ge::graphStatus GetNormalAttrsInfo(const gert::RuntimeAttrs *attrs, HstuDenseBackwardTilingData &tiling)

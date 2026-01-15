@@ -233,7 +233,7 @@ public:
         // Matmul 初始化
         AddrArgs addrArgs = {args.grad, args.q, args.k, args.v, args.qGrad, args.kGrad, args.vGrad, args.workspace};
         BaseShapeArgs baseShape = {totalBatchSize_, batchSize_, headNum_, headDim_, maxSeqLen_};
-        mm_mgmt_->Init(&addrArgs, &baseShape);
+        mm_mgmt_->Init(addrArgs, baseShape);
 
         // QAccum初始化
         qAccumKernel_.Init(&pipe, &baseShape, mm_mgmt_->qGradAccumTemp_, mm_mgmt_->qGrad_, seqOffsetsGt_,
