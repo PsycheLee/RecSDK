@@ -21,7 +21,7 @@ See the License for the specific language governing permissions and
 #include "hstu_common_const.h"
 
 using BNSSShape = Shape<uint32_t, uint32_t, uint32_t, uint32_t>;
-using BNSSStride = Stride<uint32_t, uint32_t, uint32_t, uint32_t>;
+using BNSSStride = AscendC::Stride<uint32_t, uint32_t, uint32_t, uint32_t>;
 using BNSSLayout = Layout<BNSSShape, BNSSStride>;
 
 using HstuDenseBackward::BlockMaskGenerator;
