@@ -30,7 +30,7 @@ constexpr static int64_t BLOCK_HEIGHT_128 = 128;
 constexpr static int64_t MASK_TYPE_TRIL = 0;
 
 template <typename qType, typename seqOffsetType, uint32_t blockHeightQ, uint32_t blockHeightK, uint32_t headDimPadding, class MatmulMgmtType, class VectorScoreType>
-__aicore__ inline void InvokeKernelWithRgistMM(HstuDenseBackward::Args& args)
+__aicore__ inline void InvokeKernelWithRegistMM(HstuDenseBackward::Args& args)
 {
     MatmulMgmtType mmMgmtCommon;
     VectorScoreType vectorScoreKernel;
@@ -86,35 +86,20 @@ extern "C" __global__ __aicore__ void hstu_jagged_backward(GM_ADDR grad, GM_ADDR
     bool isMaskTypeTril = (tilingDataPtr->maskType == MASK_TYPE_TRIL);
     bool noBias = (tilingDataPtr->enableBias == 0);
     constexpr uint32_t HEAD_DIM_PADDING = 128;
-    if (TILING_KEY_IS(5)) {
+    if constexpr (std::is_same<DTYPE_GRAD, float>::value) {
         using MMCOM = HstuDenseBackward::MmMgmtCommon<float, BLOCK_HEIGHT_128, BLOCK_HEIGHT_128, HEAD_DIM_PADDING, HstuJaggedBackwardTilingData>; 
         using VsKernelType = HstuDenseBackward::HstuVectorScoreCommon<float, BLOCK_HEIGHT_128, BLOCK_HEIGHT_128>;
-        InvokeKernelWithRgistMM<float, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_128, BLOCK_HEIGHT_128, HEAD_DIM_PADDING, MMCOM, VsKernelType>(args);
-
-    } else if (TILING_KEY_IS(4)) {
+        InvokeKernelWithRegistMM<float, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_128, BLOCK_HEIGHT_128, HEAD_DIM_PADDING, MMCOM, VsKernelType>(args);
+    } else {
         HEAD_DIM_SWITCH(isMaskTypeTril && noBias, tilingDataPtr->headDim, HEAD_DIM, IS_M0R0_CONST_MODE, 
         if constexpr (IS_M0R0_CONST_MODE) {
-            using MMCOM = HstuDenseBackward::MmMgmtFp16R0Jagged<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM, HstuJaggedBackwardTilingData>; 
-            using VsKernelType = HstuDenseBackward::HstuF16R0VectorScore<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
-            InvokeKernelConstMM<bfloat16_t, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM, MMCOM, VsKernelType>(args);
+            using MMCOM = HstuDenseBackward::MmMgmtFp16R0Jagged<DTYPE_GRAD, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM, HstuJaggedBackwardTilingData>; 
+            using VsKernelType = HstuDenseBackward::HstuF16R0VectorScore<DTYPE_GRAD, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
+            InvokeKernelConstMM<DTYPE_GRAD, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM, MMCOM, VsKernelType>(args);
         } else {
-            using MMCOM = HstuDenseBackward::MmMgmtCommon<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuJaggedBackwardTilingData>; 
-            using VsKernelType = HstuDenseBackward::HstuVectorScoreCommon<bfloat16_t, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
-            InvokeKernelWithRgistMM<bfloat16_t, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM, VsKernelType>(args);
+            using MMCOM = HstuDenseBackward::MmMgmtCommon<DTYPE_GRAD, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuJaggedBackwardTilingData>; 
+            using VsKernelType = HstuDenseBackward::HstuVectorScoreCommon<DTYPE_GRAD, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
+            InvokeKernelWithRegistMM<DTYPE_GRAD, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM, VsKernelType>(args);
         });
-    } else if (TILING_KEY_IS(3)) {
-        HEAD_DIM_SWITCH(isMaskTypeTril && noBias, tilingDataPtr->headDim, HEAD_DIM, IS_M0R0_CONST_MODE, 
-            if constexpr (IS_M0R0_CONST_MODE) {
-                using MMCOM = HstuDenseBackward::MmMgmtFp16R0Jagged<half, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM, HstuJaggedBackwardTilingData>; 
-                using VsKernelType = HstuDenseBackward::HstuF16R0VectorScore<half, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
-                InvokeKernelConstMM<half, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM, MMCOM, VsKernelType>(args);
-            } else {
-                using MMCOM = HstuDenseBackward::MmMgmtCommon<half, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, HstuJaggedBackwardTilingData>; 
-                using VsKernelType = HstuDenseBackward::HstuVectorScoreCommon<half, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256>;
-                InvokeKernelWithRgistMM<half, DTYPE_SEQ_OFFSET_Q, BLOCK_HEIGHT_256, BLOCK_HEIGHT_256, HEAD_DIM_PADDING, MMCOM, VsKernelType>(args);
-            });
-    } else if (TILING_KEY_IS(2)) {
-    } else if (TILING_KEY_IS(1)) {
-    } else if (TILING_KEY_IS(0)) {
     }
 }

@@ -108,15 +108,12 @@ ge::graphStatus InitJaggedTilingKey(gert::TilingContext *context, HstuJaggedBack
     ge::DataType gradType = context->GetInputTensor(INPUT_INDEX_T::GRAD_INDEX)->GetDataType();
     if (gradType == ge::DataType::DT_FLOAT) {
         dataTypeLength = DATA_TYPE_LENGTH_FLOAT;
-        context->SetTilingKey(JAGGED_FLOAT_TILING_KEY);
         tiling.set_blockHeight(BLOCK_128);
     } else if (gradType == ge::DataType::DT_FLOAT16) {
         dataTypeLength = DATA_TYPE_LENGTH_FLOAT16;
-        context->SetTilingKey(JAGGED_FLOAT16_TILING_KEY);
         tiling.set_blockHeight(BLOCK_256);
     } else if (gradType == ge::DataType::DT_BF16) {
         dataTypeLength = DATA_TYPE_LENGTH_FLOAT16;
-        context->SetTilingKey(JAGGED_BF16_TILING_KEY);
         tiling.set_blockHeight(BLOCK_256);
     } else {
         OPS_LOG_E("", "invalid datatype, only support float/fp16/bf16");
