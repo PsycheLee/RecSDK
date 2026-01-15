@@ -2022,7 +2022,7 @@ diff --git a/examples/hstu/rank.py b/examples/hstu/rank.py
 new file mode 100644
 --- /dev/null	(date 1761639257832)
 +++ b/examples/hstu/rank.py	(date 1761639257832)
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,41 @@
 +import torch
 +import torch_npu
 +
