@@ -13,6 +13,8 @@ torch.ops.mxrec.jagged_to_padded_dense_forward(Tensor values, Tensor[] offsets, 
 torch.ops.mxrec.jagged_to_padded_dense_backward(Tensor grad, Tensor[] offsets, int total_L) -> Tensor
 
 torch.ops.fbgemm.jagged_to_padded_dense_forward(Tensor values, Tensor[] offsets, int max_lengths, float padding_value) -> Tensor
+
+torch.ops.fbgemm.jagged_2d_to_dense(Tensor values, Tensor offsets, SymInt max_sequence_length) -> Tensor
 ```
 
 > 注：<br>
@@ -74,3 +76,22 @@ print("result shape:", result.shape, ", result data:", result)  # result shape[5
 ```
 
 注：上述用例为通用场景执行，更详细精度、多场景测试用例请参考用例[test_dense_to_jagged.py](../../../../test/jagged_to_padded_dense_test/torch/test_jagged_to_padded_dense.py)。
+
+## jagged_2d_to_dense 调用示例
+
+```python
+# values: shape[total_L, D], offsets: shape[B + 1]
+lengths = torch.tensor([2, 0, 3], dtype=torch.int64)
+offsets = torch.cat([torch.zeros(1, dtype=lengths.dtype), torch.cumsum(lengths, dim=0)])
+values = torch.rand(int(lengths.sum().item()), 8)
+values = values.to("npu")
+offsets = offsets.to("npu")
+max_sequence_length = 4
+
+result = torch.ops.fbgemm.jagged_2d_to_dense(
+    values=values,
+    offsets=offsets,
+    max_sequence_length=max_sequence_length,
+)
+print("result shape:", result.shape)  # [B, max_sequence_length, D]
+```
