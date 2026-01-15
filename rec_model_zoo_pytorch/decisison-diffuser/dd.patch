@@ -71,12 +71,12 @@ index 87445df..0000000
 \ No newline at end of file
 diff --git a/code/analysis/launch.sh b/code/analysis/launch.sh
 new file mode 100644
-index 0000000..603fd60
+index 0000000..f83f6d3
 --- /dev/null
 +++ b/code/analysis/launch.sh
 @@ -0,0 +1,40 @@
 +#!/bin/bash
-+export LD_LIBRARY_PATH=/root/.mujoco/mujoco210/bin
++export LD_LIBRARY_PATH=/root/.mujoco/mujoco210/bin:$LD_LIBRARY_PATH
 +export PATH=$PATH:/usr/bin/gcc
 +export PYTHONPATH=${PWD}/..:$PYTHONPATH
 +
@@ -1266,10 +1266,10 @@ index e8dcdb4..c26ac0c 100644
 \ No newline at end of file
 diff --git a/code/scripts/check_results.py b/code/scripts/check_results.py
 new file mode 100644
-index 0000000..7bfe7ba
+index 0000000..8c73941
 --- /dev/null
 +++ b/code/scripts/check_results.py
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,132 @@
 + # Copyright 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 +#
 +# Licensed under the Apache License, Version 2.0 (the "License");
@@ -1285,6 +1285,7 @@ index 0000000..7bfe7ba
 +# limitations under the License.
 +# ==============================================================================
 +import os
++import sys
 +import torch
 +import numpy as np
 +from ml_logger import logger
@@ -1355,41 +1356,52 @@ index 0000000..7bfe7ba
 +        return torch.from_numpy(x).cpu().float()
 +    return torch.tensor(x).cpu().float()
 +
-+def compare_tensor_outputs(gpu_path, npu_path, atol=1e-5, rtol=1e-5):
-+    gpu = load_value(gpu_path)
-+    npu = load_value(npu_path)
++def compare_tensor_outputs(file1_path, file2_path, atol=1e-5, rtol=1e-5):
++    input1 = load_value(file1_path)
++    input2 = load_value(file2_path)
 +
 +    
-+    if gpu.shape != npu.shape:
-+        raise ValueError(f"Shape mismatch: gpu={gpu.shape}, npu={npu.shape}")
++    if input1.shape != input2.shape:
++        raise ValueError(f"Shape mismatch: gpu={input1.shape}, npu={input2.shape}")
 +
-+    diff = (npu - gpu).abs()
++    diff = (input2 - input1).abs()
 +
 +    p99 = torch.quantile(diff, 0.99).item()
 +    eps = 1e-12
-+    rel = diff / (gpu.abs() + eps)
++    rel = diff / (input1.abs() + eps)
 +
-+    all_ok = torch.allclose(npu, gpu, atol=atol, rtol=rtol)
++    all_ok = torch.allclose(input2, input1, atol=atol, rtol=rtol)
 +
 +    pyPath = "[ scripts/compare_results ]"
 +    logger.print(f"{pyPath} ==== NPU vs GPU output====", color='cyan')
-+    logger.print(f"{pyPath} files: gpu={gpu_path} ", color='cyan')
-+    logger.print(f"{pyPath} files: npu={npu_path}", color='cyan')
-+    logger.print(f"{pyPath} shape: {tuple(gpu.shape)} | numel: {gpu.numel()}", color='cyan')
++    logger.print(f"{pyPath} files1: {file1_path} ", color='cyan')
++    logger.print(f"{pyPath} files2: {file2_path}", color='cyan')
++    logger.print(f"{pyPath} shape: {tuple(input1.shape)} | numel: {input1.numel()}", color='cyan')
 +    logger.print(f"{pyPath} allclose(atol={atol}, rtol={rtol}): {all_ok}", color='cyan')
 +    logger.print(f"{pyPath} mean_abs_err  : {diff.mean().item():.6g}", color='cyan')
 +    logger.print(f"{pyPath} mean_rel_err  : {rel.mean().item():.6g}", color='cyan')
 +    logger.print(f"{pyPath} p99_abs_err   : {p99:.6g}", color='cyan')
-+    torch.testing.assert_close(gpu, npu, rtol=rtol, atol=atol, equal_nan=True)
++    torch.testing.assert_close(input1, input2, rtol=rtol, atol=atol, equal_nan=True)
++    if all_ok:
++        logger.print("Precision check pass!")
++    else:
++        logger.print("Precision check failed!")
++
 +
 +if __name__ == "__main__":
++
++    if len(sys.argv) < 4:
++        logger.print("Usage: python3 check_result.py <file1_path> <file2_path> <tolerance>")
++
++    file1_path = sys.argv[1]  # 第一个参数：file1_result_path
++    file2_path = sys.argv[2]  # 第二个参数：file2_result_path
++    tolerance = float(sys.argv[3])  # 第三个参数：2e-3
 +    compare_tensor_outputs(
-+        gpu_path="",
-+        npu_path="",
-+        atol=2e-3,
-+        rtol=2e-3,
++        file1_path=file1_path,
++        file2_path=file2_path,
++        atol=tolerance,
++        rtol=tolerance,
 +    )
-+    logger.remove("*.log")
 diff --git a/code/scripts/common.py b/code/scripts/common.py
 new file mode 100644
 index 0000000..89dfca6
