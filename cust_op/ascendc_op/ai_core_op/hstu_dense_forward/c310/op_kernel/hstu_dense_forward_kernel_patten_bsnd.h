@@ -99,8 +99,8 @@ __aicore__ inline void CopyQKA1(const LocalTensor<int8_t>& aMatrix, const __gm__
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
     int64_t dim = tilingP->dim;
     int64_t headNum = tilingP->headNum;
-    int32_t baseM = lookup<sizeof(qType), blockM, blockN, blockK>().get_qk().basicM;
-    int32_t baseK = lookup<sizeof(qType), blockM, blockN, blockK>().get_qk().basicK;
+    int32_t baseM = lookup<sizeof(qType), blockM, blockN, blockK>().getQKMatmulConfig().basicM;
+    int32_t baseK = lookup<sizeof(qType), blockM, blockN, blockK>().getQKMatmulConfig().basicK;
 
     auto alignOfM = AlignUp(useM, ALIGN_16);
     Nd2NzParams param = {
@@ -123,8 +123,8 @@ __aicore__ inline void CopyQKB1(const LocalTensor<int8_t>& bMatrix, const __gm__
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
     int64_t dim = tilingP->dim;
     int32_t headNumK = static_cast<int32_t>(dataPtr);
-    int32_t baseN = lookup<sizeof(qType), blockM, blockN, blockK>().get_qk().basicN;
-    int32_t baseK = lookup<sizeof(qType), blockM, blockN, blockK>().get_qk().basicK;
+    int32_t baseN = lookup<sizeof(qType), blockM, blockN, blockK>().getQKMatmulConfig().basicN;
+    int32_t baseK = lookup<sizeof(qType), blockM, blockN, blockK>().getQKMatmulConfig().basicK;
 
     auto alignOfN = AlignUp(useN, ALIGN_16);
     Nd2NzParams param = {
@@ -147,8 +147,8 @@ __aicore__ inline void CopySVB1(const LocalTensor<int8_t>& bMatrix, const __gm__
     HstuDenseForwardTilingData* tilingP = reinterpret_cast<HstuDenseForwardTilingData*>(tilingPtr);
     int64_t dim = tilingP->vDim;
     int32_t headNumK = static_cast<int32_t>(dataPtr);
-    int32_t baseN = lookup<sizeof(qType), blockM, blockN, blockK>().get_sv().basicM;
-    int32_t baseK = lookup<sizeof(qType), blockM, blockN, blockK>().get_sv().basicK;
+    int32_t baseN = lookup<sizeof(qType), blockM, blockN, blockK>().getSVMatmulConfig().basicM;
+    int32_t baseK = lookup<sizeof(qType), blockM, blockN, blockK>().getSVMatmulConfig().basicK;
 
     uint16_t alignOfK = 0;
     if constexpr (std::is_same<qType, fp8_e4m3fn_t>::value) {
@@ -177,8 +177,8 @@ public:
     static constexpr int vectorScoreUbBlockElem =
         (TraitParams::isQkUseUb ? (blockHeight * blockHeight) : (VEC_PER_PROCESS * blockHeight)) / USE_QUEUE_NUM;
     static constexpr auto qkMMCPos = TraitParams::isQkUseUb ? TPosition::VECIN : TPosition::GM;
-    static constexpr MatmulConfig qkMMConfig = lookup<sizeof(qType), TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>().get_qk();
-    static constexpr MatmulConfig svMMConfig = lookup<sizeof(qType), TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>().get_sv();
+    static constexpr MatmulConfig qkMMConfig = lookup<sizeof(qType), TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>().getQKMatmulConfig();
+    static constexpr MatmulConfig svMMConfig = lookup<sizeof(qType), TraitParams::blockM, TraitParams::blockN, TraitParams::blockK>().getSVMatmulConfig();
     using scoreType = std::conditional_t<std::is_same<qType, fp8_e4m3fn_t>::value, float, qType>;
 
     __aicore__ inline HstuDenseForwardKernelPattenBsnd() {}

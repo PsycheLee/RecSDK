@@ -40,12 +40,12 @@ struct TileCfgStorage {
     static inline constexpr MatmulFuncParams   qkFuncParams = {false, false};
     static inline constexpr MatmulFuncParams   svFuncParams = {false, false};
 
-    static inline constexpr MatmulConfig mmStatiblockKonfigQK =
+    static inline constexpr MatmulConfig mmStaticConfigQK =
         GetMMConfig<configMode>(
             MatmulShapeParams{m, n, k, qkM, qkN, qkK},
             quantParams, batchParams, qkFuncParams);
 
-    static inline constexpr MatmulConfig mmStatiblockKonfigSV =
+    static inline constexpr MatmulConfig mmStaticConfigSV =
         GetMMConfig<configMode>(
             MatmulShapeParams{m, k, n, svM, svN, svK},
             quantParams, batchParams, svFuncParams);
@@ -60,123 +60,128 @@ struct TileCfgT {
     static constexpr uint32_t tileK = k;
     static constexpr uint32_t size = wid;
 
-    static constexpr MatmulConfig get_qk() { return TileCfgStorage<m,n,k,qkM,qkN,qkK,svM,svN,svK>::mmStatiblockKonfigQK; }
-    static constexpr MatmulConfig get_sv() { return TileCfgStorage<m,n,k,qkM,qkN,qkK,svM,svN,svK>::mmStatiblockKonfigSV; }
+    static constexpr MatmulConfig getQKMatmulConfig() {
+        return TileCfgStorage<m, n, k, qkM, qkN, qkK, svM, svN, svK>::mmStaticConfigQK;
+    }
+    static constexpr MatmulConfig getSVMatmulConfig() {
+        return TileCfgStorage<m, n, k, qkM, qkN, qkK, svM, svN, svK>::mmStaticConfigSV;
+    }
 
-    __aicore__ constexpr bool match(uint32_t width, uint32_t blockM, uint32_t blockN, uint32_t blockK) const {
+    __aicore__ constexpr bool match(uint32_t width, uint32_t blockM, uint32_t blockN, uint32_t blockK) const
+    {
         return wid == width && m == blockM && n == blockN && k == blockK;
     }
 };
 
 using CfgList = std::tuple<
-    TileCfgT<1,256,256,512,256,256,128,256,256,32>,
-    TileCfgT<2,32,32,32,32,32,32,32,32,32>,
-    TileCfgT<2,32,2048,32,32,256,32,32,32,512>,
-    TileCfgT<2,64,64,32,64,64,32,64,32,64>,
-    TileCfgT<2,64,1024,32,64,256,32,64,32,256>,
-    TileCfgT<2,128,128,32,128,128,32,128,32,128>,
-    TileCfgT<2,128,512,32,128,256,32,128,32,128>,
-    TileCfgT<2,256,256,32,256,256,32,128,32,128>,
-    TileCfgT<2,64,128,32,64,128,32,64,32,128>,
-    TileCfgT<2,128,256,32,128,256,32,128,32,128>,
-    TileCfgT<2,32,32,64,32,32,64,32,64,32>,
-    TileCfgT<2,32,2048,64,32,256,64,32,64,256>,
-    TileCfgT<2,64,64,64,64,64,64,64,64,64>,
-    TileCfgT<2,64,1024,64,64,256,64,64,64,256>,
-    TileCfgT<2,128,128,64,128,128,64,128,64,128>,
-    TileCfgT<2,128,512,64,128,256,64,128,64,128>,
-    TileCfgT<2,256,256,64,256,256,64,256,64,64>,
-    TileCfgT<2,64,128,64,64,128,64,64,64,128>,
-    TileCfgT<2,128,256,64,128,256,64,128,64,128>,
-    TileCfgT<2,32,32,128,32,32,128,32,128,32>,
-    TileCfgT<2,32,2048,128,32,256,64,32,128,128>,
-    TileCfgT<2,64,64,128,64,64,128,64,128,64>,
-    TileCfgT<2,64,1024,128,64,256,64,64,128,128>,
-    TileCfgT<2,128,128,128,128,128,128,128,128,128>,
-    TileCfgT<2,128,512,128,128,256,64,128,128,128>,
-    TileCfgT<2,256,256,128,256,256,64,128,128,128>,
-    TileCfgT<2,64,128,128,64,128,128,64,128,128>,
-    TileCfgT<2,128,256,128,128,256,64,128,128,128>,
-    TileCfgT<2,32,32,256,32,32,256,32,256,32>,
-    TileCfgT<2,32,2048,256,32,256,64,32,256,64>,
-    TileCfgT<2,64,64,256,64,64,256,64,256,64>,
-    TileCfgT<2,64,1024,256,64,256,64,64,256,64>,
-    TileCfgT<2,128,128,256,128,128,128,128,256,64>,
-    TileCfgT<2,128,512,256,128,256,64,128,256,64>,
-    TileCfgT<2,256,256,256,256,256,64,256,256,64>,
-    TileCfgT<2,64,128,256,64,128,128,64,256,64>,
-    TileCfgT<2,128,256,256,128,256,64,128,256,64>,
-    TileCfgT<2,32,32,512,32,32,512,32,256,32>,
-    TileCfgT<2,32,2048,512,32,256,64,32,256,64>,
-    TileCfgT<2,64,64,512,64,64,256,64,256,64>,
-    TileCfgT<2,64,1024,512,64,256,64,64,256,64>,
-    TileCfgT<2,128,128,512,128,128,128,128,256,64>,
-    TileCfgT<2,128,512,512,128,256,64,128,256,64>,
-    TileCfgT<2,256,256,512,256,256,64,256,256,64>,
-    TileCfgT<2,64,128,512,64,128,128,64,256,64>,
-    TileCfgT<2,128,256,512,128,256,64,128,256,64>,
-    TileCfgT<4,32,32,32,32,32,32,32,32,32>,
-    TileCfgT<4,32,2048,32,32,256,32,32,32,256>,
-    TileCfgT<4,64,64,32,64,64,32,64,32,64>,
-    TileCfgT<4,64,1024,32,64,256,32,64,32,128>,
-    TileCfgT<4,128,128,32,128,128,32,128,32,64>,
-    TileCfgT<4,128,512,32,128,256,32,128,32,64>,
-    TileCfgT<4,256,256,32,256,256,32,128,32,64>,
-    TileCfgT<4,64,128,32,64,128,32,64,32,128>,
-    TileCfgT<4,128,256,32,128,256,32,128,32,64>,
-    TileCfgT<4,32,32,64,32,32,64,32,64,32>,
-    TileCfgT<4,32,2048,64,32,256,32,32,64,128>,
-    TileCfgT<4,64,64,64,64,64,64,64,64,64>,
-    TileCfgT<4,64,1024,64,64,256,32,64,64,128>,
-    TileCfgT<4,128,128,64,128,128,64,128,64,64>,
-    TileCfgT<4,128,512,64,128,256,32,128,64,64>,
-    TileCfgT<4,256,256,64,256,256,32,256,64,32>,
-    TileCfgT<4,64,128,64,64,128,64,64,64,128>,
-    TileCfgT<4,128,256,64,128,256,32,128,64,64>,
-    TileCfgT<4,32,32,128,32,32,128,32,128,32>,
-    TileCfgT<4,32,2048,128,32,256,32,32,128,64>,
-    TileCfgT<4,64,64,128,64,64,128,64,128,64>,
-    TileCfgT<4,64,1024,128,64,256,32,64,128,64>,
-    TileCfgT<4,128,128,128,128,128,64,128,128,64>,
-    TileCfgT<4,128,512,128,128,256,32,128,128,64>,
-    TileCfgT<4,256,256,128,256,256,32,256,128,32>,
-    TileCfgT<4,64,128,128,64,128,64,64,128,64>,
-    TileCfgT<4,128,256,128,128,256,32,128,128,64>,
-    TileCfgT<4,32,32,256,32,32,256,32,256,32>,
-    TileCfgT<4,32,2048,256,32,256,32,32,256,32>,
-    TileCfgT<4,64,64,256,64,64,128,64,256,32>,
-    TileCfgT<4,64,1024,256,64,256,32,64,256,32>,
-    TileCfgT<4,128,128,256,128,128,64,128,256,32>,
-    TileCfgT<4,128,512,256,128,256,32,128,256,32>,
-    TileCfgT<4,256,256,256,256,256,32,256,256,32>,
-    TileCfgT<4,64,128,256,64,128,64,64,256,32>,
-    TileCfgT<4,128,256,256,128,256,32,128,256,32>,
-    TileCfgT<4,32,32,512,32,32,256,32,256,32>,
-    TileCfgT<4,32,2048,512,32,256,32,32,256,32>,
-    TileCfgT<4,64,64,512,64,64,128,64,256,32>,
-    TileCfgT<4,64,1024,512,64,256,32,64,256,32>,
-    TileCfgT<4,128,128,512,128,128,64,128,256,32>,
-    TileCfgT<4,128,512,512,128,256,32,128,256,32>,
-    TileCfgT<4,256,256,512,256,256,32,256,256,32>,
-    TileCfgT<4,64,128,512,64,128,64,64,256,32>,
-    TileCfgT<4,128,256,512,128,256,32,128,256,32>
+    TileCfgT<1, 256, 256, 512, 256, 256, 128, 256, 256, 32>,
+    TileCfgT<2, 32, 32, 32, 32, 32, 32, 32, 32, 32>,
+    TileCfgT<2, 32, 2048, 32, 32, 256, 32, 32, 32, 512>,
+    TileCfgT<2, 64, 64, 32, 64, 64, 32, 64, 32, 64>,
+    TileCfgT<2, 64, 1024, 32, 64, 256, 32, 64, 32, 256>,
+    TileCfgT<2, 128, 128, 32, 128, 128, 32, 128, 32, 128>,
+    TileCfgT<2, 128, 512, 32, 128, 256, 32, 128, 32, 128>,
+    TileCfgT<2, 256, 256, 32, 256, 256, 32, 128, 32, 128>,
+    TileCfgT<2, 64, 128, 32, 64, 128, 32, 64, 32, 128>,
+    TileCfgT<2, 128, 256, 32, 128, 256, 32, 128, 32, 128>,
+    TileCfgT<2, 32, 32, 64, 32, 32, 64, 32, 64, 32>,
+    TileCfgT<2, 32, 2048, 64, 32, 256, 64, 32, 64, 256>,
+    TileCfgT<2, 64, 64, 64, 64, 64, 64, 64, 64, 64>,
+    TileCfgT<2, 64, 1024, 64, 64, 256, 64, 64, 64, 256>,
+    TileCfgT<2, 128, 128, 64, 128, 128, 64, 128, 64, 128>,
+    TileCfgT<2, 128, 512, 64, 128, 256, 64, 128, 64, 128>,
+    TileCfgT<2, 256, 256, 64, 256, 256, 64, 256, 64, 64>,
+    TileCfgT<2, 64, 128, 64, 64, 128, 64, 64, 64, 128>,
+    TileCfgT<2, 128, 256, 64, 128, 256, 64, 128, 64, 128>,
+    TileCfgT<2, 32, 32, 128, 32, 32, 128, 32, 128, 32>,
+    TileCfgT<2, 32, 2048, 128, 32, 256, 64, 32, 128, 128>,
+    TileCfgT<2, 64, 64, 128, 64, 64, 128, 64, 128, 64>,
+    TileCfgT<2, 64, 1024, 128, 64, 256, 64, 64, 128, 128>,
+    TileCfgT<2, 128, 128, 128, 128, 128, 128, 128, 128, 128>,
+    TileCfgT<2, 128, 512, 128, 128, 256, 64, 128, 128, 128>,
+    TileCfgT<2, 256, 256, 128, 256, 256, 64, 128, 128, 128>,
+    TileCfgT<2, 64, 128, 128, 64, 128, 128, 64, 128, 128>,
+    TileCfgT<2, 128, 256, 128, 128, 256, 64, 128, 128, 128>,
+    TileCfgT<2, 32, 32, 256, 32, 32, 256, 32, 256, 32>,
+    TileCfgT<2, 32, 2048, 256, 32, 256, 64, 32, 256, 64>,
+    TileCfgT<2, 64, 64, 256, 64, 64, 256, 64, 256, 64>,
+    TileCfgT<2, 64, 1024, 256, 64, 256, 64, 64, 256, 64>,
+    TileCfgT<2, 128, 128, 256, 128, 128, 128, 128, 256, 64>,
+    TileCfgT<2, 128, 512, 256, 128, 256, 64, 128, 256, 64>,
+    TileCfgT<2, 256, 256, 256, 256, 256, 64, 256, 256, 64>,
+    TileCfgT<2, 64, 128, 256, 64, 128, 128, 64, 256, 64>,
+    TileCfgT<2, 128, 256, 256, 128, 256, 64, 128, 256, 64>,
+    TileCfgT<2, 32, 32, 512, 32, 32, 512, 32, 256, 32>,
+    TileCfgT<2, 32, 2048, 512, 32, 256, 64, 32, 256, 64>,
+    TileCfgT<2, 64, 64, 512, 64, 64, 256, 64, 256, 64>,
+    TileCfgT<2, 64, 1024, 512, 64, 256, 64, 64, 256, 64>,
+    TileCfgT<2, 128, 128, 512, 128, 128, 128, 128, 256, 64>,
+    TileCfgT<2, 128, 512, 512, 128, 256, 64, 128, 256, 64>,
+    TileCfgT<2, 256, 256, 512, 256, 256, 64, 256, 256, 64>,
+    TileCfgT<2, 64, 128, 512, 64, 128, 128, 64, 256, 64>,
+    TileCfgT<2, 128, 256, 512, 128, 256, 64, 128, 256, 64>,
+    TileCfgT<4, 32, 32, 32, 32, 32, 32, 32, 32, 32>,
+    TileCfgT<4, 32, 2048, 32, 32, 256, 32, 32, 32, 256>,
+    TileCfgT<4, 64, 64, 32, 64, 64, 32, 64, 32, 64>,
+    TileCfgT<4, 64, 1024, 32, 64, 256, 32, 64, 32, 128>,
+    TileCfgT<4, 128, 128, 32, 128, 128, 32, 128, 32, 64>,
+    TileCfgT<4, 128, 512, 32, 128, 256, 32, 128, 32, 64>,
+    TileCfgT<4, 256, 256, 32, 256, 256, 32, 128, 32, 64>,
+    TileCfgT<4, 64, 128, 32, 64, 128, 32, 64, 32, 128>,
+    TileCfgT<4, 128, 256, 32, 128, 256, 32, 128, 32, 64>,
+    TileCfgT<4, 32, 32, 64, 32, 32, 64, 32, 64, 32>,
+    TileCfgT<4, 32, 2048, 64, 32, 256, 32, 32, 64, 128>,
+    TileCfgT<4, 64, 64, 64, 64, 64, 64, 64, 64, 64>,
+    TileCfgT<4, 64, 1024, 64, 64, 256, 32, 64, 64, 128>,
+    TileCfgT<4, 128, 128, 64, 128, 128, 64, 128, 64, 64>,
+    TileCfgT<4, 128, 512, 64, 128, 256, 32, 128, 64, 64>,
+    TileCfgT<4, 256, 256, 64, 256, 256, 32, 256, 64, 32>,
+    TileCfgT<4, 64, 128, 64, 64, 128, 64, 64, 64, 128>,
+    TileCfgT<4, 128, 256, 64, 128, 256, 32, 128, 64, 64>,
+    TileCfgT<4, 32, 32, 128, 32, 32, 128, 32, 128, 32>,
+    TileCfgT<4, 32, 2048, 128, 32, 256, 32, 32, 128, 64>,
+    TileCfgT<4, 64, 64, 128, 64, 64, 128, 64, 128, 64>,
+    TileCfgT<4, 64, 1024, 128, 64, 256, 32, 64, 128, 64>,
+    TileCfgT<4, 128, 128, 128, 128, 128, 64, 128, 128, 64>,
+    TileCfgT<4, 128, 512, 128, 128, 256, 32, 128, 128, 64>,
+    TileCfgT<4, 256, 256, 128, 256, 256, 32, 256, 128, 32>,
+    TileCfgT<4, 64, 128, 128, 64, 128, 64, 64, 128, 64>,
+    TileCfgT<4, 128, 256, 128, 128, 256, 32, 128, 128, 64>,
+    TileCfgT<4, 32, 32, 256, 32, 32, 256, 32, 256, 32>,
+    TileCfgT<4, 32, 2048, 256, 32, 256, 32, 32, 256, 32>,
+    TileCfgT<4, 64, 64, 256, 64, 64, 128, 64, 256, 32>,
+    TileCfgT<4, 64, 1024, 256, 64, 256, 32, 64, 256, 32>,
+    TileCfgT<4, 128, 128, 256, 128, 128, 64, 128, 256, 32>,
+    TileCfgT<4, 128, 512, 256, 128, 256, 32, 128, 256, 32>,
+    TileCfgT<4, 256, 256, 256, 256, 256, 32, 256, 256, 32>,
+    TileCfgT<4, 64, 128, 256, 64, 128, 64, 64, 256, 32>,
+    TileCfgT<4, 128, 256, 256, 128, 256, 32, 128, 256, 32>,
+    TileCfgT<4, 32, 32, 512, 32, 32, 256, 32, 256, 32>,
+    TileCfgT<4, 32, 2048, 512, 32, 256, 32, 32, 256, 32>,
+    TileCfgT<4, 64, 64, 512, 64, 64, 128, 64, 256, 32>,
+    TileCfgT<4, 64, 1024, 512, 64, 256, 32, 64, 256, 32>,
+    TileCfgT<4, 128, 128, 512, 128, 128, 64, 128, 256, 32>,
+    TileCfgT<4, 128, 512, 512, 128, 256, 32, 128, 256, 32>,
+    TileCfgT<4, 256, 256, 512, 256, 256, 32, 256, 256, 32>,
+    TileCfgT<4, 64, 128, 512, 64, 128, 64, 64, 256, 32>,
+    TileCfgT<4, 128, 256, 512, 128, 256, 32, 128, 256, 32>
 >;
 
-template <std::size_t I, uint32_t wid, uint32_t blockM, uint32_t blockN, uint32_t blockK>
+template <std::size_t idx, uint32_t wid, uint32_t blockM, uint32_t blockN, uint32_t blockK>
 __aicore__ constexpr auto lookupImpl() noexcept {
-    using T = std::tuple_element_t<I, CfgList>;
+    using tilingTemp = std::tuple_element_t<idx, CfgList>;
 
-    if constexpr (I >= std::tuple_size_v<CfgList>) {
-        return T{}; 
+    if constexpr (idx >= std::tuple_size_v<CfgList>) {
+        return tilingTemp{}; 
     }
-    else if constexpr (T::size == wid && T::tileM == blockM && T::tileN == blockN && T::tileK == blockK) {
-        return T{};
+    else if constexpr (tilingTemp::size == wid && tilingTemp::tileM == blockM && tilingTemp::tileN == blockN && tilingTemp::tileK == blockK) {
+        return tilingTemp{};
     }
-    else if constexpr (I + 1 < std::tuple_size_v<CfgList>) {
-        return lookupImpl<I + 1, wid, blockM, blockN, blockK>();
+    else if constexpr (idx + 1 < std::tuple_size_v<CfgList>) {
+        return lookupImpl<idx + 1, wid, blockM, blockN, blockK>();
     }
     else {
-        return T{}; 
+        return tilingTemp{}; 
     }
 }
 
