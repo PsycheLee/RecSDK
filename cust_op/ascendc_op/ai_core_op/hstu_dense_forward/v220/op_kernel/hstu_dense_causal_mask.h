@@ -89,7 +89,7 @@ struct BlockMaskParams {
         if (maskType != CausalMaskT::MASK_TRIL) {
             return false;
         }
-        int64_t qTileEnd = qSeqId * blockM + nblk * blockN + (isDeltaQK ? 1 : 0) * blockM;//是 1/0吗
+        int64_t qTileEnd = qSeqId * blockM + nblk * blockN + (isDeltaQK ? 1 : 0) * blockM;
         bool noCausal = (kSeqId * blockN > qTileEnd);
         int64_t qBlks = CeilDiv(numContext, blockM);
         int64_t kBlks = CeilDiv((kSeqLen - numTarget), blockN);
@@ -136,8 +136,12 @@ public:
         const int64_t edgeEnd = qSeqId * blockM + nblk * blockN + maskOffset1 + blockM;
         const int64_t TileStart = kSeqId * blockN;
         const int64_t TileEnd = kSeqId * blockN + blockN;
-        if (TileEnd <= edgeStart || edgeEnd <= TileStart) return NO_CAUSAL_MASK;
-        if (edgeStart < TileStart && TileStart < edgeEnd) return DIAGONAL_MASK_RIGHT;
+        if (TileEnd <= edgeStart || edgeEnd <= TileStart) return {
+            NO_CAUSAL_MASK
+        };
+        if (edgeStart < TileStart && TileStart < edgeEnd) {
+            return DIAGONAL_MASK_RIGHT;
+        }
         return DIAGONAL_MASK_LEFT;
     }
 
@@ -227,27 +231,11 @@ private:
 
     __aicore__ inline void GenCausalMask(LocalTensor<float>& inMaskLt, int64_t line, int64_t height, int64_t width) //?
     {
-        if (line < 0) {
-            auto startLine = line > 0 ? 0 : -line;
-            for (int i = startLine; i < height; i++) {
-                int64_t thisIndexMask = line + i + 1;
-                if (thisIndexMask > width) {
-                    Duplicate<float>(inMaskLt[i * width], value, width); 
-                } else {
-                    Duplicate<float>(inMaskLt[i * width], value, thisIndexMask);
-                }
-            }
-        }
-        else {
-            auto startLine = line > 0 ? 0 : -line;
-            for (int i = 0; i < height; i++) {
-                int64_t thisIndexMask = (qSeqId * blockM + nblk * blockN) % blockN + line + i + 1;
-                if (thisIndexMask > width) {
-                    Duplicate<float>(inMaskLt[i * width], value, width); 
-                } else {
-                    Duplicate<float>(inMaskLt[i * width], value, thisIndexMask);
-                }
-            }
+        auto startLine = line > 0 ? 0 : -line;
+        for (int i = startLine; i < height; i++) {
+            int64_t elements = line < 0 ? line + i + 1
+                                : (qSeqId * blockM + nblk * blockN) % blockN + line + i + 1;
+            Duplicate<float>(inMaskLt[i * width], value, std::min(elements, (int64_t)width));
         }
     }
 

@@ -209,13 +209,13 @@ private:
         uint32_t seqTaskNum = 0;
         if constexpr (maskType == CausalMaskT::MASK_TRIL) {
             if (isDeltaQK) {
-                for(int i = 1;i <= numBlkQ - 1;i++) {
-                    seqTaskNum += CeilDiv(seqLenK - seqLenQ + i * blockM, blockN);
+                for(int row = 1; row <= numBlkQ - 1; row++) {
+                    seqTaskNum += CeilDiv(seqLenK - seqLenQ + row * blockM, blockN);
                 }
                 seqTaskNum += CeilDiv(seqLenK, blockN); // 处理最后一行，可能存在缺角
             } else {
-                for(int i = 1;i <= numBlkQ - 1;i++) {
-                    seqTaskNum += CeilDiv(seqLenK - seqLenQ + i * blockM, blockN);
+                for(int row = 1; row <= numBlkQ - 1; row++) {
+                    seqTaskNum += CeilDiv(seqLenK - seqLenQ + row * blockM, blockN);
                 }
                 seqTaskNum += CeilDiv(seqLenK, blockN);
                 if (numCtx > 0) {

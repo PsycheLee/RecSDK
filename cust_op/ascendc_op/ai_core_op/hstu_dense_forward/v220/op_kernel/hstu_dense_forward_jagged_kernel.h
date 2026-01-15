@@ -439,7 +439,8 @@ __aicore__ inline void HstuDenseForwardJaggedKernel<TraitParams>::FillTaskInfo(
     auto batchInnerOffset = seqGlobalOffset - (computeTaskInfo[taskId].batchOffset * this->headNum);
     computeTaskInfo[taskId].headId = headId;
     computeTaskInfo[taskId].qSeqId =
-        (batchInnerOffset - computeTaskInfo[taskId].headId * computeTaskInfo[taskId].actualSeqLen) / TraitParams::blockM;
+        (batchInnerOffset - computeTaskInfo[taskId].headId *
+         computeTaskInfo[taskId].actualSeqLen) / TraitParams::blockM;
     computeTaskInfo[taskId].kSeqNum =
         CeilDiv(computeTaskInfo[taskId].actualSeqLenK, static_cast<uint32_t>(TraitParams::blockN));
     computeTaskInfo[taskId].qSeqNum =
@@ -564,20 +565,18 @@ __aicore__ inline int HstuDenseForwardJaggedKernel<TraitParams>::PreInit(
     int blocks[4] = {0};  // start block id, end block id
     if constexpr (TraitParams::maskType == CausalMaskT::MASK_TRIL) {
         auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_TRIL>(
-            coreNum, this->batchSize, this->headNum, this->targetGroupSize, TraitParams::blockM, TraitParams::blockN, seqOffsetsQGt,
-            seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
-        taskAssigner.Compute(blocks, blockId);
+            coreNum, this->batchSize, this->headNum, this->targetGroupSize, TraitParams::blockM,
+            TraitParams::blockN, seqOffsetsQGt, seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
     } else if constexpr (TraitParams::maskType == CausalMaskT::MASK_CUSTOM) {
         auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_CUSTOM>(
-            coreNum, this->batchSize, this->headNum, this->targetGroupSize, TraitParams::blockM, TraitParams::blockN, seqOffsetsQGt,
-            seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
-        taskAssigner.Compute(blocks, blockId);
+            coreNum, this->batchSize, this->headNum, this->targetGroupSize, TraitParams::blockM,
+            TraitParams::blockN, seqOffsetsQGt, seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
     } else {
         auto taskAssigner = BlockTaskAssign<oType, CausalMaskT::MASK_NONE>(
-            coreNum, this->batchSize, this->headNum, this->targetGroupSize, TraitParams::blockM, TraitParams::blockN, seqOffsetsQGt,
-            seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
-        taskAssigner.Compute(blocks, blockId);
+            coreNum, this->batchSize, this->headNum, this->targetGroupSize, TraitParams::blockM,
+            TraitParams::blockN, seqOffsetsQGt, seqOffsetsKGt, numContextGt, numTargetGt, this->splitMode);
     }
+    taskAssigner.Compute(blocks, blockId);
 
     this->skSeqBlkId = blocks[0];
     this->ekSeqBlkId = blocks[1];

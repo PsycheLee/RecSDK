@@ -69,7 +69,7 @@ struct Args {
     GM_ADDR tiling;
 };
 
-template <typename qTypeTemplate, typename oTypeTemplate, bool bias, bool useQK, 
+template <typename qTypeTemplate, typename oTypeTemplate, bool bias, bool useQK,
           bool determin, CausalMaskT maskedType, int tilingM, int tilingN, int tilingK>
 struct TraitParams {
     using qType = qTypeTemplate;
@@ -162,7 +162,8 @@ public:
     using qType = typename TraitParams::qType;
     using oType = typename TraitParams::oType;
     static constexpr int ElementOfBlock = DATA_ALIGN_BYTES / sizeof(qType);
-    static constexpr int blockHeight = TraitParams::isQkUseUb ? BLOCK_HEIGHT_128 : BLOCK_HEIGHT_256; //only used in dense_hstu_forward
+    // blockHeight only used in dense_hstu_forward
+    static constexpr int blockHeight = TraitParams::isQkUseUb ? BLOCK_HEIGHT_128 : BLOCK_HEIGHT_256; 
     static constexpr int vectorScoreUbBlockElem =
         (TraitParams::isQkUseUb ? (blockHeight * blockHeight) : (VEC_PER_PROCESS * blockHeight)) / USE_QUEUE_NUM;
     static constexpr auto qkMMCPos = TraitParams::isQkUseUb ? TPosition::VECIN : TPosition::GM;

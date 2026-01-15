@@ -264,7 +264,7 @@ void Find4BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
         return;
     }
     
-    for(int i = 0; i < TILING_SIZE; i++) {
+    for (int i = 0; i < TILING_SIZE; i++) {
         if (maxSeqLenQ <= tileMList[i] && maxSeqLenK <= tileNList[i]) {
             if (tileMList[i] * tileNList[i] < area && maxSeqLenK > tileNList[i] / 2) {
                 idx = i;
@@ -281,7 +281,7 @@ void Find4BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
     double ratio = (double)maxSeqLenK / maxSeqLenQ;
     idx = 0;
     double delta = fabs((double)tileNList[idx] / tileMList[idx] - ratio);
-    for(int i = 1;i < TILING_SIZE;i++) {
+    for (int i = 1;i < TILING_SIZE;i++) {
         double tmp = fabs((double)tileNList[i] / tileMList[i] - ratio);
         if (tmp < delta) {
             idx = i;
@@ -294,7 +294,8 @@ void Find4BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
 }
 
 
-void Find2BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &tilingM, uint32_t &tilingN) {
+void Find2BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &tilingM, uint32_t &tilingN)
+{
     constexpr uint32_t tileMList[] = {32, 64, 64, 128, 128, 256, 128};
     constexpr uint32_t tileNList[] = {32, 64, 1024, 128, 512, 256, 256};
     int idx = NO_TILING_IDX;
@@ -315,7 +316,7 @@ void Find2BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
         tilingN = tileNList[idx];
         return;
     }
-    for(int i = 0; i < TILING_SIZE; i++) {
+    for (int i = 0; i < TILING_SIZE; i++) {
         if (maxSeqLenQ <= tileMList[i] && maxSeqLenK <= tileNList[i]) {
             if (tileMList[i] * tileNList[i] < area && maxSeqLenK > tileNList[i] / 2) {
                 idx = i;
@@ -329,7 +330,7 @@ void Find2BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
         return;
     }
 
-    for(int i = 0; i < TILING_SIZE; i++) {
+    for (int i = 0; i < TILING_SIZE; i++) {
         if (maxSeqLenQ <= tileMList[i] * 4 && maxSeqLenK <= tileNList[i]) {
             if (tileMList[i] * tileNList[i] < area) {
                 idx = i;
@@ -361,7 +362,7 @@ void Find2BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
             tilingN = tileNList[idx];
             return;
         }
-        for(int i = 0; i < TILING_SIZE; i++) {
+        for (int i = 0; i < TILING_SIZE; i++) {
             if (tileMList[i] != tileNList[i] || tileNList[i] < maxSeqLenK) {
                 continue;
             }
@@ -380,16 +381,15 @@ void Find2BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
     return;
 }
 
-
-void FindMatchShape(optiling::HstuDenseForwardTilingData& tiling, gert::TilingContext* context,uint32_t &tilingM, uint32_t &tilingN, uint32_t &dim) {
+void FindMatchShape(optiling::HstuDenseForwardTilingData& tiling,
+     gert::TilingContext* context, uint32_t &tilingM, uint32_t &tilingN, uint32_t &tilingDim)
+{
     
     constexpr uint32_t tileKList[] = {64, 128, 256, 512};
 
     uint32_t vdim = tiling.get_vDim();
     uint32_t qdim = tiling.get_dim();
-    const uint32_t* p = std::lower_bound(std::begin(TILE_K_L), std::end(TILE_K_L), std::max(qdim,vdim));
-    dim = *p;
-
+    tilingDim = *std::lower_bound(std::begin(TILE_K_L), std::end(TILE_K_L), std::max(qdim, vdim));
     ge::DataType qTypeGe = context->GetInputTensor(INPUT_INDEX_T::Q_INDEX)->GetDataType();
     if (qTypeGe == ge::DataType::DT_FLOAT) {
         Find4BytesShape(tiling, tilingM, tilingN);
@@ -408,20 +408,22 @@ bool TilingPolicy::TilingKeySetImpl(gert::TilingContext* context, optiling::Hstu
     bool enableDeteministic = tiling.get_deterministic();
     uint32_t maskType = tiling.get_maskType();
     uint32_t maskedType = maskType & 0x3;
-    uint32_t tilingM = 0, tilingN = 0,dim = 0;
+    uint32_t tilingM = 0;
+    uint32_t tilingN = 0;
+    uint32_t tilingDim = 0;
     
     ge::DataType qTypeGe = context->GetInputTensor(INPUT_INDEX_T::Q_INDEX)->GetDataType();
     if (qTypeGe == ge::DataType::DT_FLOAT8_E4M3FN) {
-        dim = MAX_DIM;
+        tilingDim = MAX_DIM;
         tilingM = MAX_TILING_DIM;
         tilingN = MAX_TILING_DIM;
     } else {
-        findmatchshape(tiling,context,tilingM,tilingN,dim);
+        findmatchshape(tiling,context,tilingM,tilingN,tilingDim);
     }
     
     const uint64_t tilingKey = GET_TPL_TILING_KEY(maskedType, enableBias, isQkUseUb,
                                                   typeTilingKey, enableDeteministic, tilingM,
-                                                  tilingN, dim);
+                                                  tilingN, tilingDim);
     context->SetTilingKey(tilingKey);
     return true;
 }
