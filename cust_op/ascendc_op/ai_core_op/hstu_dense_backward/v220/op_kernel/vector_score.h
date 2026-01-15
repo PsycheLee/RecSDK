@@ -51,8 +51,8 @@ class VectorScoreInterface {
 public:
     __aicore__ inline VectorScoreInterface() {}
 
-    __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs* attrs,
-                                VectorScoreGtInfo<qType>* gtInfo)
+    __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs& attrs,
+                                VectorScoreGtInfo<qType>& gtInfo)
     {
         static_cast<VectorScoreStrategy*>(this)->Init(pipePtr, bnssLayout, attrs, gtInfo);
     }
@@ -73,14 +73,14 @@ public:
     __aicore__ inline HstuF16R0VectorScore() {}
 
     __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs& attrs,
-                                VectorScoreGtInfo<qType>* gtInfo)
+                                VectorScoreGtInfo<qType>& gtInfo)
     {
         pipePtr_ = pipePtr;
         siluScale_ = attrs.siluScale;
         alpha_ = attrs.alpha;
         aivNum_ = GetBlockNum() * VCORE_NUM_IN_ONE_AIC;
-        qkTemp_ = gtInfo->qkTemp;
-        gvTemp_ = gtInfo->gvTemp;
+        qkTemp_ = gtInfo.qkTemp;
+        gvTemp_ = gtInfo.gvTemp;
         // 20通过ub的大小计算得到
         vecOnceDataNum_ = blockHeightQ * 20;
 
@@ -241,7 +241,7 @@ public:
     __aicore__ inline HstuVectorScoreCommon() {}
 
     __aicore__ inline void Init(TPipe* pipePtr, BNSSLayout bnssLayout, VectorScoreAttrs& attrs,
-                                VectorScoreGtInfo<qType>* gtInfo)
+                                VectorScoreGtInfo<qType>& gtInfo)
     {
         pipePtr_ = pipePtr;
         siluScale_ = attrs.siluScale;
@@ -250,11 +250,11 @@ public:
         maskType_ = attrs.maskType;
 
         aivNum_ = GetBlockNum() * VCORE_NUM_IN_ONE_AIC;
-        qkTemp_ = gtInfo->qkTemp;
-        gvTemp_ = gtInfo->gvTemp;
-        maskGt_ = gtInfo->maskGt;
-        biasGt_ = gtInfo->biasGt;
-        biasGradGt_ = gtInfo->biasGradGt;
+        qkTemp_ = gtInfo.qkTemp;
+        gvTemp_ = gtInfo.gvTemp;
+        maskGt_ = gtInfo.maskGt;
+        biasGt_ = gtInfo.biasGt;
+        biasGradGt_ = gtInfo.biasGradGt;
         bnssLayout_ = bnssLayout;
         maxSeqLen_ = AscendC::Std::get<2>(bnssLayout.GetShape());
         // 20通过ub的大小计算得到
