@@ -163,7 +163,7 @@ public:
     using oType = typename TraitParams::oType;
     static constexpr int ElementOfBlock = DATA_ALIGN_BYTES / sizeof(qType);
     // blockHeight only used in dense_hstu_forward
-    static constexpr int blockHeight = TraitParams::isQkUseUb ? BLOCK_HEIGHT_128 : BLOCK_HEIGHT_256; 
+    static constexpr int blockHeight = TraitParams::isQkUseUb ? BLOCK_HEIGHT_128 : BLOCK_HEIGHT_256;
     static constexpr int vectorScoreUbBlockElem =
         (TraitParams::isQkUseUb ? (blockHeight * blockHeight) : (VEC_PER_PROCESS * blockHeight)) / USE_QUEUE_NUM;
     static constexpr auto qkMMCPos = TraitParams::isQkUseUb ? TPosition::VECIN : TPosition::GM;

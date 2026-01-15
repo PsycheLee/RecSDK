@@ -281,7 +281,7 @@ void Find4BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
     double ratio = (double)maxSeqLenK / maxSeqLenQ;
     idx = 0;
     double delta = fabs((double)tileNList[idx] / tileMList[idx] - ratio);
-    for (int i = 1;i < TILING_SIZE;i++) {
+    for (int i = 1; i < TILING_SIZE; i++) {
         double tmp = fabs((double)tileNList[i] / tileMList[i] - ratio);
         if (tmp < delta) {
             idx = i;
@@ -382,9 +382,8 @@ void Find2BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
 }
 
 void FindMatchShape(optiling::HstuDenseForwardTilingData& tiling,
-     gert::TilingContext* context, uint32_t &tilingM, uint32_t &tilingN, uint32_t &tilingDim)
+    gert::TilingContext* context, uint32_t &tilingM, uint32_t &tilingN, uint32_t &tilingDim)
 {
-    
     constexpr uint32_t tileKList[] = {64, 128, 256, 512};
 
     uint32_t vdim = tiling.get_vDim();
@@ -418,7 +417,7 @@ bool TilingPolicy::TilingKeySetImpl(gert::TilingContext* context, optiling::Hstu
         tilingM = MAX_TILING_DIM;
         tilingN = MAX_TILING_DIM;
     } else {
-        findmatchshape(tiling,context,tilingM,tilingN,tilingDim);
+        findmatchshape(tiling, context, tilingM, tilingN, tilingDim);
     }
     
     const uint64_t tilingKey = GET_TPL_TILING_KEY(maskedType, enableBias, isQkUseUb,

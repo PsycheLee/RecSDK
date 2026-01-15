@@ -136,8 +136,8 @@ public:
         const int64_t edgeEnd = qSeqId * blockM + nblk * blockN + maskOffset1 + blockM;
         const int64_t TileStart = kSeqId * blockN;
         const int64_t TileEnd = kSeqId * blockN + blockN;
-        if (TileEnd <= edgeStart || edgeEnd <= TileStart) return {
-            NO_CAUSAL_MASK
+        if (TileEnd <= edgeStart || edgeEnd <= TileStart) {
+            return NO_CAUSAL_MASK;
         };
         if (edgeStart < TileStart && TileStart < edgeEnd) {
             return DIAGONAL_MASK_RIGHT;
