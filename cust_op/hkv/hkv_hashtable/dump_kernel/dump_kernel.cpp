@@ -58,13 +58,13 @@ extern "C" __global__ __aicore__ void dump_kernel(
       reinterpret_cast<__ubuf__ uint32_t*>(
           shared_global_acc_tensor.GetPhyAddr());
 
-    DISPATCH_VALUE_SIZE(
-        value_size,
-        (Simt::VF_CALL<dump_kernel_vf2<K, DTYPE, S>>(
-            Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, table, buckets, keys,
-            vals, scores, offset, search_length, total_thread_num, dump_counter,
-            shared_kvs_tensor.GetPhyAddr(), ub_shared_block_acc_mem, ub_shared_global_acc_mem,
-            GetBlockIdx())));
+  DISPATCH_VALUE_SIZE(
+      value_size,
+      (Simt::VF_CALL<dump_kernel_vf<K, DTYPE, S>>(
+          Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, table, buckets, keys,
+          vals, scores, offset, search_length, total_thread_num, dump_counter,
+          shared_kvs_tensor.GetPhyAddr(), ub_shared_block_acc_mem,
+          ub_shared_global_acc_mem, GetBlockIdx())));
 }
 
 #ifdef USE_DUMP_KERNEL_ASC
