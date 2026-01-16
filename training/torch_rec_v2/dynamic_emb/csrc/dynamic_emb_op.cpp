@@ -417,6 +417,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tenso
     at::Tensor inverseIdx = at::empty(keysNum, segmentRange.options());
     at::Tensor hUniqueIndicesTableRange =
         at::zeros(tableNum + 1, segmentRange.options().device(at::kCPU).pinned_memory(true));
+    int64_t globalOffset = 0;
 
     // 分段去重
     for (int i = 0; i < tableNum; ++i) {
@@ -431,13 +432,15 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tenso
             at::Tensor tmpIndices = keys.slice(0, indicesBegin, indicesEnd).contiguous();
             at::Tensor tmpInverseIdx = inverseIdx.slice(0, indicesBegin, indicesEnd);
             auto [tmpUnique, tmpRestoreIndex, tmpCount] = unique_op_npu(tmpIndices);
-            tmpInverseIdx.copy_(tmpRestoreIndex);
+            at::Tensor gloabalRestoreIndex = tmpRestoreIndex + globalOffset;
+            tmpInverseIdx.copy_(gloabalRestoreIndex);
 
             int64_t tmpUniqueNum = tmpUnique.size(0);
             tmpUniqueIndices[i].narrow(0, 0, tmpUniqueNum).copy_(tmpUnique);
             uniqueCntVec[i] = tmpCount;
             dUniqueNums.slice(0, i, i + 1).fill_(tmpUniqueNum);
             hUniqueIndicesTableRange[i + 1] = hUniqueIndicesTableRange[i] + tmpUniqueNum;
+            globalOffset += tmpUniqueNum;
         }
     }
 
@@ -481,8 +484,7 @@ void dedup_input_indices_npu(const at::Tensor indices, const at::Tensor offsets,
 {
     aclrtStream stream = c10_npu::getCurrentNPUStream().stream(true);
     int64_t indicesShape = indices.size(0);
-    auto realTableOffsetsInFeature = dTableOffsetsInFeature * localBatchSize;
-    at::Tensor segmentRange = get_table_range_npu(offsets, realTableOffsetsInFeature);
+    at::Tensor segmentRange = get_table_range_npu(offsets, dTableOffsetsInFeature);
     std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor> segUniqueResult =
         segmented_unique_op(indices, segmentRange);
     at::Tensor uniqueKeys = std::get<0>(segUniqueResult);
@@ -699,13 +701,12 @@ void find_pointers_with_scores(std::shared_ptr<dyn_emb::DynamicVariableBase> tab
     }
 }
 
-
 class DeviceTimestamp {
 public:
     DeviceTimestamp()
     {
-        CheckAclRet(aclrtMalloc(reinterpret_cast<void**>(&d_timestamp), sizeof(int64_t),
-                                ACL_MEM_MALLOC_HUGE_FIRST) == ACL_SUCCESS,
+        CheckAclRet(aclrtMalloc(reinterpret_cast<void**>(&d_timestamp), sizeof(int64_t), ACL_MEM_MALLOC_HUGE_FIRST) ==
+                        ACL_SUCCESS,
                     "aclrtMalloc d_timestamp failed.");
         // 分配页锁定主机内存
         CheckAclRet(aclrtMallocHost(reinterpret_cast<void**>(&h_timestamp_pinned), sizeof(int64_t)) == ACL_SUCCESS,
