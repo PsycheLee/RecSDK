@@ -1937,9 +1937,9 @@ class HashTable : public HashTableBase<K, V, S> {
       group_size = 8;
     }
 #ifdef USE_DUMP_KERNEL_ASC
-    extern void dump_kernel_do(uint32_t , void*, void*, void*, void*, void*, void*,
+    extern void dump_kernel_warp_do(uint32_t , void*, void*, void*, void*, void*, void*,
       const size_t ,const size_t ,void*, uint32_t, int32_t);
-    dump_kernel_do(block_dim_, stream, d_table_,
+    dump_kernel_warp_do(block_dim_, stream, d_table_,
                    table_->buckets, keys, values, scores,
                    offset, n, d_counter, value_size_, group_size);
 #else
