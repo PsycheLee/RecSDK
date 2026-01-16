@@ -19,6 +19,7 @@ See the License for the specific language governing permissions and
 #include "tiling/platform/platform_ascendc.h"
 #include "ops_log.h"
 
+
 constexpr uint32_t RESERVED_UB_SIZE = 1024;
 constexpr uint32_t WORKSPACE_SIZE = 4 * 1024 * 1024;
 constexpr uint32_t ALIGN = 32;

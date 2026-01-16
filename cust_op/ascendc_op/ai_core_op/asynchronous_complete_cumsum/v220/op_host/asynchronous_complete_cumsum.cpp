@@ -20,6 +20,7 @@ See the License for the specific language governing permissions and
 #include "ops_log.h"
 #include "asynchronous_complete_cumsum_tiling.h"
 
+
 namespace {
     constexpr int32_t BLOCK_SIZE = 256;                    // 每块元素数量
     constexpr int32_t CACHE_LINE_SIZE = 64;               // Cache Line大小
