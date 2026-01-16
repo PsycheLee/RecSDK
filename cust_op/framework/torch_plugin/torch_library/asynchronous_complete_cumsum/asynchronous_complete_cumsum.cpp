@@ -5,9 +5,10 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
+#include "asynchronous_complete_cumsum.h"
 #include <torch/csrc/autograd/custom_function.h>
 #include <torch/library.h>
-#include "asynchronous_complete_cumsum.h"
+
 #include "../common/pytorch_npu_helper.hpp"
 #include "../common/common_utils.h"
 using torch::autograd::AutogradContext;
