@@ -244,8 +244,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_warp_vf2
     uint32_t is_reserved = IS_RESERVED_KEY<K>(key);
 
     if (!is_reserved) {
-      //size_t local_index{atomicAdd(block_acc, 1u)};
-      *block_acc =  *block_acc + 1;
+      size_t local_index{atomicAdd(block_acc, 1u)};
+      //*block_acc =  *block_acc + 1;
       block_tuples[threadIdx.x].key = key;
       block_tuples[threadIdx.x].value = &bucket_values_ptr[key_idx * dim];
       block_tuples[threadIdx.x].score = bucket_scores_ptr[key_idx];
