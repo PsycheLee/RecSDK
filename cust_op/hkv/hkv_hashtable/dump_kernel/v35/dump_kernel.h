@@ -25,6 +25,7 @@
 #include <kernel_operator.h>
 #include <cstdint>
 
+#include “simt_api/asc_simt.h”
 #include "../../../include/types.h"
 #include "../../../include/utils.h"
 
