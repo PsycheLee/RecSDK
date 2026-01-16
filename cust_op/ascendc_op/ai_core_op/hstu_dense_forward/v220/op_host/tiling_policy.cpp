@@ -251,12 +251,12 @@ void Find4BytesShape(optiling::HstuDenseForwardTilingData& tiling, uint32_t &til
 {
     constexpr uint32_t tileMList[] = {32, 64, 64, 128, 128, 256, 128};
     constexpr uint32_t tileNList[] = {32, 64, 1024, 128, 512, 256, 256};
-    int idx = NO_TLING_IDX;
+    int idx = NO_TILING_IDX;
     int area = MAX_DIM * MAX_DIM;
     auto maxSeqLenQ = tiling.get_maxSeqLenq();
     auto maxSeqLenK = tiling.get_maxSeqLenk();
     if (maxSeqLenQ > maxSeqLenK) {
-        idx = (maxSeqLenK >= TLING_1024) ? 5 :
+        idx = (maxSeqLenK >= TILING_1024) ? 5 :
         (maxSeqLenK >= TILING_64)   ? 3 :
         (maxSeqLenK >= TILING_32)   ? 1 : 0;
         tilingM = tileMList[idx];
@@ -388,7 +388,7 @@ void FindMatchShape(optiling::HstuDenseForwardTilingData& tiling,
 
     uint32_t vdim = tiling.get_vDim();
     uint32_t qdim = tiling.get_dim();
-    tilingDim = *std::lower_bound(std::begin(TILE_K_L), std::end(TILE_K_L), std::max(qdim, vdim));
+    tilingDim = *std::lower_bound(std::begin(tileKList), std::end(tileKList), std::max(qdim, vdim));
     ge::DataType qTypeGe = context->GetInputTensor(INPUT_INDEX_T::Q_INDEX)->GetDataType();
     if (qTypeGe == ge::DataType::DT_FLOAT) {
         Find4BytesShape(tiling, tilingM, tilingN);
