@@ -756,6 +756,13 @@ class HashTableBase {
                             score_type* scores = nullptr,  // (n)
                             aclrtStream stream = 0) const = 0;
 
+  virtual void export_batch_warp(size_type n, const size_type offset,
+                            size_type* d_counter,          // (1)
+                            key_type* keys,                // (n)
+                            value_type* values,            // (n, DIM)
+                            score_type* scores = nullptr,  // (n)
+                            aclrtStream stream = 0) const = 0;
+
   virtual size_type export_batch(const size_type n, const size_type offset,
                                  key_type* keys,                // (n)
                                  value_type* values,            // (n, DIM)
@@ -1906,6 +1913,39 @@ class HashTable : public HashTableBase<K, V, S> {
     ACLRT_LAUNCH_KERNEL(dump_kernel)(block_dim_, stream, d_table_,
                                      table_->buckets, keys, values, scores,
                                      offset, n, d_counter, value_size_);
+#endif
+    NpuCheckError();
+  }
+
+  void export_batch_warp(size_type n, const size_type offset,
+                    size_type* d_counter,          // (1)
+                    key_type* keys,                // (n)
+                    value_type* values,            // (n, DIM)
+                    score_type* scores = nullptr,  // (n)
+                    aclrtStream stream = 0) const {
+    NPU_CHECK(aclrtMemset(d_counter, sizeof(size_type), 0, sizeof(size_type)));
+    if (offset >= table_->capacity) {
+      return;
+    }
+    n = std::min(table_->capacity - offset, n);
+    int32_t group_size = 16;
+    if (table_->dim < 8) {
+      group_size = 2;
+    } else if (table_->dim < 16) {
+      group_size = 4;
+    } else if (table_->dim < 32) {
+      group_size = 8;
+    }
+#ifdef USE_DUMP_KERNEL_ASC
+    extern void dump_kernel_do(uint32_t , void*, void*, void*, void*, void*, void*,
+      const size_t ,const size_t ,void*, uint32_t, int32_t);
+    dump_kernel_do(block_dim_, stream, d_table_,
+                   table_->buckets, keys, values, scores,
+                   offset, n, d_counter, value_size_, group_size);
+#else
+    ACLRT_LAUNCH_KERNEL(dump_kernel_warp)(block_dim_, stream, d_table_,
+                                     table_->buckets, keys, values, scores,
+                                     offset, n, d_counter, value_size_, group_size);
 #endif
     NpuCheckError();
   }
