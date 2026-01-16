@@ -66,6 +66,8 @@ torch.ops.mxrec.permute_2D_sparse_data_input1d(Tensor permute,
 3. 该算子实现依赖asynchronous_complete_cumsum算子，需先安装asynchronous_complete_cumsum算子
 
 
+当调用permute_2D_sparse_data_input1d算子时，需传入stride参数，且满足lengths.numel()能被stride整除。
+
 ### 运行算子样例
 
 #### 算子编译与部署

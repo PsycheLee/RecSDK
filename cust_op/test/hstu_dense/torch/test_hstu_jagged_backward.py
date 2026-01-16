@@ -99,7 +99,7 @@ def jagged_data_gen(
     elif mask_type == MaskType.NONE:
         mask = None
     else:
-        mask = torch.empty(batch_size, num_heads, max_seq_len, max_seq_len, dtype=data_type).uniform_(-1, 1)
+        mask = torch.randint(0, 2, (batch_size, num_heads, max_seq_len, max_seq_len), dtype=data_type)
 
     return grad, q, k, v, bias, mask, max_seq_len, seq_offset
 
@@ -367,7 +367,7 @@ class TestHstuJaggedDemo:
         if data_type == torch.float16:
             loss = 1e-3
         elif data_type == torch.bfloat16:
-            loss = 1e-2
+            loss = 5e-3
 
         q_res = allclose(q_grad, q_grad_golden, loss, loss)
         k_res = allclose(k_grad, k_grad_golden, loss, loss)

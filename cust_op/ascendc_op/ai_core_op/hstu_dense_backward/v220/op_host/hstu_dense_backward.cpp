@@ -19,7 +19,6 @@ See the License for the specific language governing permissions and
 #include "register/op_def_registry.h"
 
 #include "hstu_dense_backward_normal_tiling.h"
-#include "hstu_dense_backward_jagged_tiling.h"
 
 #include "matmul_check.h"
 using namespace MatmulTilingCheck;
@@ -195,12 +194,7 @@ ge::graphStatus TilingFunc(gert::TilingContext *context)
                 return ge::GRAPH_FAILED);
 
     HstuDenseBackwardTilingData tiling;
-
-    if (layout == InputLayout::JAGGED) {
-        TilingJaggedFunc(context, attrs, tiling);
-    } else {
-        TilingNormalFunc(context, attrs, tiling);
-    }
+    TilingNormalFunc(context, attrs, tiling);
 
     return TilingCommonFunc(context, tiling);
 }
@@ -218,11 +212,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
                 OPS_LOG_E("", "GetInputLayout failed\n"),
                 return ge::GRAPH_FAILED);
     ge::graphStatus result = ge::GRAPH_SUCCESS;
-    if (layout == InputLayout::JAGGED) {
-        result = optiling::JaggedInferShape(context);
-    } else {
-        result = optiling::NormalInferShape(context);
-    }
+    result = optiling::NormalInferShape(context);
     return result;
 }
 
