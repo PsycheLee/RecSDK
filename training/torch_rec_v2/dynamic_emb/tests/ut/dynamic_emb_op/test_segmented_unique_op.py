@@ -35,43 +35,27 @@ def test_segmented_unique_op_consistency(dtype, device, length, range_max, segme
     2. 验证 inverse_idx 是否能正确地从对应的分段唯一Key中恢复出原始的 keys。
     3. 验证 h_unique_indices_table_range 是否准确记录了各段唯一Key的范围。
     """
-    device_id = int(device.split(':')[-1])
+    device_id = int(device.split(":")[-1])
 
-    # 1. 生成测试数据 
+    # 1. 生成测试数据
     keys = torch.randint(0, range_max, (length,), dtype=dtype, device=device)
     segment_size = length // segment_num
     segment_offsets = [i * segment_size for i in range(segment_num + 1)]
     segment_offsets[-1] = length
     segment_range = torch.tensor(segment_offsets, dtype=torch.int64, device=device)
-    
+
     # 2. 使用自定义算子计算结果
-    unique_keys, inverse_idx, d_unique_indices_table_range, _ = \
-          dynamic_emb_extensions.segmented_unique_op(keys, segment_range)
+    unique_keys, inverse_idx, d_unique_indices_table_range, _ = dynamic_emb_extensions.segmented_unique_op(
+        keys, segment_range
+    )
     keys_cpu = keys.cpu()
     unique_keys_cpu = unique_keys.cpu()
     inverse_idx_cpu = inverse_idx.cpu()
     h_unique_indices_table_range_cpu = d_unique_indices_table_range.cpu()
     segment_range_cpu = segment_range.cpu()
-    
-    # 校验 1: 验证 inverse_idx 的正确性
-    restored_keys_cpu = torch.empty_like(keys_cpu)
-    restore_match = True
-    
-    for i in range(segment_num):
-        seg_start = segment_range_cpu[i].item()
-        seg_end = segment_range_cpu[i+1].item()
-        seg_length = seg_end - seg_start
-        
-        if seg_length == 0:
-            continue
 
-        seg_inverse_idx = inverse_idx_cpu[seg_start:seg_end]
-        unique_start = h_unique_indices_table_range_cpu[i].item()
-        unique_end = h_unique_indices_table_range_cpu[i+1].item()
-        seg_unique_keys = unique_keys_cpu[unique_start:unique_end]
-        
-        restored_segment = seg_unique_keys[seg_inverse_idx]
-        restored_keys_cpu[seg_start:seg_end] = restored_segment
+    # 校验 1: 验证 inverse_idx 的正确性
+    restored_keys_cpu = unique_keys_cpu[inverse_idx_cpu]
     # 每段还原后的数据与原始数据对比
     restore_match = torch.equal(restored_keys_cpu, keys_cpu)
 
@@ -79,27 +63,29 @@ def test_segmented_unique_op_consistency(dtype, device, length, range_max, segme
     segment_match = True
     for i in range(segment_num):
         start = segment_range_cpu[i].item()
-        end = segment_range_cpu[i+1].item()
-        
+        end = segment_range_cpu[i + 1].item()
+
         if start == end:
             expected_unique_count = 0
         else:
             segment_keys = keys_cpu[start:end]
             expected_unique, _ = torch.unique(segment_keys, sorted=False, return_inverse=True)
             expected_unique_count = len(expected_unique)
-            
+
             segment_unique_start = h_unique_indices_table_range_cpu[i].item()
-            segment_unique_end = h_unique_indices_table_range_cpu[i+1].item()
+            segment_unique_end = h_unique_indices_table_range_cpu[i + 1].item()
             actual_segment_unique = unique_keys_cpu[segment_unique_start:segment_unique_end]
-            
+
             if not torch.equal(torch.sort(expected_unique)[0], torch.sort(actual_segment_unique)[0]):
                 segment_match = False
                 print(f"Segment {i} unique keys mismatch.")
                 print(f"  Expected unique (sorted): {torch.sort(expected_unique)[0]}")
                 print(f"  Actual unique (sorted):   {torch.sort(actual_segment_unique)[0]}")
                 break
-        
-        actual_unique_count = h_unique_indices_table_range_cpu[i+1].item() - h_unique_indices_table_range_cpu[i].item()
+
+        actual_unique_count = (
+            h_unique_indices_table_range_cpu[i + 1].item() - h_unique_indices_table_range_cpu[i].item()
+        )
         if actual_unique_count != expected_unique_count:
             segment_match = False
             print(f"Segment {i} unique count mismatch.")
@@ -110,7 +96,7 @@ def test_segmented_unique_op_consistency(dtype, device, length, range_max, segme
     # 4. 打印调试信息
     if not restore_match or not segment_match:
         print(f"\nTest Failed for length={length}, range_max={range_max}, segment_num={segment_num}")
-        
+
         if not restore_match:
             print("  FAIL: Restoration check failed.")
             diff_indices = torch.where(restored_keys_cpu != keys_cpu)[0]
@@ -119,15 +105,26 @@ def test_segmented_unique_op_consistency(dtype, device, length, range_max, segme
                 print(f"    First mismatch at index {first_diff_idx}:")
                 print(f"      Original keys[{first_diff_idx}] = {keys_cpu[first_diff_idx]}")
                 print(f"      Restored keys[{first_diff_idx}] = {restored_keys_cpu[first_diff_idx]}")
-                
+
                 # 找出这个错误属于哪个分段
-                seg_idx = next(j for j in range(segment_num) if segment_range_cpu[j] <= first_diff_idx < segment_range_cpu[j+1])
+                seg_idx = next(
+                    j for j in range(segment_num) if segment_range_cpu[j] <= first_diff_idx < segment_range_cpu[j + 1]
+                )
                 print(f"    This index belongs to segment {seg_idx}.")
-                print(f"    Segment {seg_idx} unique keys: {unique_keys_cpu[h_unique_indices_table_range_cpu[seg_idx]:h_unique_indices_table_range_cpu[seg_idx+1]]}")
-        
+                print(
+                    f"    Segment {seg_idx} unique keys: \
+                        {unique_keys_cpu[h_unique_indices_table_range_cpu[seg_idx]:h_unique_indices_table_range_cpu[seg_idx+1]]}"
+                )
+
         if not segment_match:
             print("  FAIL: Segment processing or h_unique_indices_table_range check failed.")
 
     # 断言所有校验都通过
-    assert restore_match, "Restoration check failed: The tensor reconstructed by per-segment unique_keys and inverse_idx is not identical to the original tensor 'keys'."
-    assert segment_match, "Segment processing check failed: The unique keys in a segment do not match the expected result, or h_unique_indices_table_range is incorrect."
+    assert (
+        restore_match
+    ), "Restoration check failed: The tensor reconstructed \
+          by per-segment unique_keys and inverse_idx is not identical to the original tensor 'keys'."
+    assert (
+        segment_match
+    ), "Segment processing check failed: The unique keys in a segment do not match \
+          the expected result, or h_unique_indices_table_range is incorrect."
