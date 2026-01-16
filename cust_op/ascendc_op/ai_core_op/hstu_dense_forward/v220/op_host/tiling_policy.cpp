@@ -417,7 +417,7 @@ bool TilingPolicy::TilingKeySetImpl(gert::TilingContext* context, optiling::Hstu
         tilingM = MAX_TILING_DIM;
         tilingN = MAX_TILING_DIM;
     } else {
-        findmatchshape(tiling, context, tilingM, tilingN, tilingDim);
+        FindMatchShape(tiling, context, tilingM, tilingN, tilingDim);
     }
     
     const uint64_t tilingKey = GET_TPL_TILING_KEY(maskedType, enableBias, isQkUseUb,
