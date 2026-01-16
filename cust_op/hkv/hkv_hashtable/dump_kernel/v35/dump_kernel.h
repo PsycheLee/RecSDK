@@ -183,13 +183,13 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_warp_vf(
       }
     }
 
-    for (int32_t i = 0; i < GROUP_SIZE; ++i) {
-      if (cg_rank_id_start + i < block_acc[0]) {
+    for (int32_t i = 0; i < GROUP_SIZE; i++) {
+      if ((cg_rank_id_start + i) < block_acc[0]) {
         // 协程组并行写入向量值
         tuple_value_ptr = reinterpret_cast<uint64_t>(tuple.value);
         auto val_start = asc_shfl(j, i, GROUP_SIZE);
         uint64_t value_sync_ptr = asc_shfl(tuple_value_ptr, i, GROUP_SIZE);
-        auto value_sync = reinterpret_cast<const V*>(value_sync_ptr);
+        auto value_sync = reinterpret_cast<__gm__ V*>(value_sync_ptr);
         for (uint32_t k = cg_rank_id; k < dim; k += GROUP_SIZE) {
           d_val[val_start * dim + k] = value_sync[k];
         }
