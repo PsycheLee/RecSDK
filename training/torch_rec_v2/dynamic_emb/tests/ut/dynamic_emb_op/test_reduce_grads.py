@@ -33,7 +33,7 @@ def reduce_grads(keys, grads):
 
     return unique_key, unique_grad, inverse
 
-@pytest.mark.paramtize('device', ['npu:0'])
+@pytest.mark.parametrize('device', ['npu:0'])
 def test_reduce_grads_case1(device):
     torch.npu.set_device(0)
 
@@ -67,7 +67,7 @@ def test_reduce_grads_case1(device):
     assert torch.allclose(ret_unique_grad, exp_unique_grad)
 
 # 随机值
-@pytest.mark.paramtize('device', ['npu:0'])
+@pytest.mark.parametrize('device', ['npu:0'])
 @pytest.mark.parametrize('length', [10, 100, 1000])
 def test_reduce_grads_case2(length, device):
     torch.npu.set_device(0)
