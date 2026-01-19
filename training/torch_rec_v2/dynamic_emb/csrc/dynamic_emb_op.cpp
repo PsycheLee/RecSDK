@@ -40,8 +40,7 @@
 #include "aclrtlaunch_get_new_length_and_offsets_op.h"
 #include "aclrtlaunch_get_table_range_op.h"
 #include "aclrtlaunch_load_from_pointer.h"
-#include "aclrtlaunch_reduce_grad_seg_op.h"
-#include "aclrtlaunch_reduce_grad_all_op.h"
+#include "aclrtlaunch_reduce_grad_op.h"
 #include "aclrtlaunch_unique_op.h"
 #include "dynamic_variable_base.h"
 #include "utils.h"
@@ -523,83 +522,32 @@ void dedup_input_indices_npu(const at::Tensor indices, const at::Tensor offsets,
                 "The stream of dedup_input_indices_npu has Synchronized!");
 }
 
-/*
- * grad 原始索引对应梯度（dev）
- * inverse 去重后的恢复数组（dev）
- * uniqueSegs unique数组分段信息（host）
- * rawSegs 原始索引分段信息（host）
- * unique unique数组（dev）
- */
-at::Tensor reduce_grads_seg(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& unique, at::Tensor& inverse,
-                            at::Tensor& uniqueSeg)
+std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& grad, at::Tensor& uniqueIdx, at::Tensor& inverse)
 {
+    TORCH_CHECK(grad.dim() == 2, "only support 2D grad");
+
+    int num = uniqueIdx.size(0);
     int dim = grad.size(1);
-    at::Tensor uniqueGrad = at::zeros({unique.size(0), dim}, grad.options());
-    int maxCore = AclSingleton::GetInstance().GetMaxCores();
-    int segNum = uniqueSeg.size(0) - 1;
-    auto stream = c10_npu::getCurrentNPUStream().stream(true);
+    at::Tensor uniqueGrad = at::zeros({num, dim}, grad.options());
 
-    for (int i = 0; i < segNum; ++i) {
-        int beg = uniqueSeg[i].item().toInt();
-        int end = uniqueSeg[i + 1].item().toInt();
-        int len = end - beg;
-        if (len == 0) {
-            continue;
-        }
-
-        int begTbl = rawSeg[i].item().toInt();
-        int endTbl = rawSeg[i + 1].item().toInt();
-        at::Tensor segGrad = grad.slice(0, begTbl, endTbl).contiguous();
-        at::Tensor segInverse = inverse.slice(0, begTbl, endTbl).contiguous();
-        at::Tensor segUniqueGrad = uniqueGrad.slice(0, beg, end).contiguous();
-
-        int num = segGrad.numel();
-        int blkNum = (num + MAX_THREADS_PER_BLOCK - 1) / MAX_THREADS_PER_BLOCK;
-        int coreNum = (blkNum < maxCore) ? blkNum : maxCore;
-        int baseBlk = blkNum / coreNum;
-        int remainBlk = blkNum % coreNum;
-
-        ACLRT_LAUNCH_KERNEL(reduce_grad_seg_op)(coreNum, stream, segGrad.data_ptr(), segInverse.data_ptr(),
-                                                segGrad.size(0), segGrad.size(1), baseBlk, remainBlk,
-                                                segUniqueGrad.data_ptr());
-        CheckAclRet(aclrtSynchronizeStream(stream) == ACL_SUCCESS, "reduce grads stream has synchronized");
-
-        if (!uniqueGrad.is_contiguous()) {
-            // 如何内存不连续，contiguous会分配新内存
-            uniqueGrad.slice(0, beg, end).copy_(segUniqueGrad);
-        }
+    if (num == 0) {
+        return std::make_tuple(uniqueIdx, uniqueGrad);
     }
 
-    return uniqueGrad;
-}
-
-at::Tensor reduce_grads_all(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& unique, at::Tensor& inverse,
-                            at::Tensor& uniqueSeg)
-{
-    int dim = grad.size(1);
-    at::Tensor uniqueGrad = at::zeros({unique.size(0), dim}, grad.options());
     int maxCore = AclSingleton::GetInstance().GetMaxCores();
     auto stream = c10_npu::getCurrentNPUStream().stream(true);
-
-    if (unique.size(0) == 0) {
-        return uniqueGrad;
-    }
 
     at::Tensor cGrad = grad.contiguous();
     at::Tensor cInverse = inverse.contiguous();
     at::Tensor cUniqueGrad = uniqueGrad.contiguous();
-    at::Tensor cRawSeg = rawSeg.contiguous();
-    at::Tensor cUniqueSeg = uniqueSeg.contiguous();
 
-    int num = cGrad.numel();
-    int blkNum = (num + MAX_THREADS_PER_BLOCK - 1) / MAX_THREADS_PER_BLOCK;
+    int blkNum = (cGrad.numel() + MAX_THREADS_PER_BLOCK - 1) / MAX_THREADS_PER_BLOCK;
     int coreNum = (blkNum < maxCore) ? blkNum : maxCore;
     int baseBlk = blkNum / coreNum;
     int remainBlk = blkNum % coreNum;
 
-    ACLRT_LAUNCH_KERNEL(reduce_grad_all_op)(coreNum, stream, cGrad.data_ptr(), cInverse.data_ptr(), cRawSeg.data_ptr(),
-                                            cUniqueSeg.data_ptr(), rawSeg.size(0), cGrad.size(0), cGrad.size(1),
-                                            baseBlk, remainBlk, cUniqueGrad.data_ptr());
+    ACLRT_LAUNCH_KERNEL(reduce_grad_op)(coreNum, stream, cGrad.data_ptr(), cInverse.data_ptr(),
+        cGrad.size(0), cGrad.size(1), baseBlk, remainBlk, cUniqueGrad.data_ptr());
     CheckAclRet(aclrtSynchronizeStream(stream) == ACL_SUCCESS, "reduce grads stream has synchronized");
 
     if (!uniqueGrad.is_contiguous()) {
@@ -607,40 +555,7 @@ at::Tensor reduce_grads_all(at::Tensor& grad, at::Tensor& rawSeg, at::Tensor& un
         uniqueGrad.copy_(cUniqueGrad);
     }
 
-    return uniqueGrad;
-}
-
-std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& indices, at::Tensor& grad, at::Tensor& dRawSeg,
-                                                at::Tensor& hRawSeg, at::Tensor& unique, at::Tensor& inverse,
-                                                at::Tensor& dUniqueSeg, at::Tensor& hUniqueSeg, bool needUnique)
-{
-    TORCH_CHECK(grad.dim() == 2, "only support 2D grad");
-    at::Tensor uniqueGrad;
-    constexpr int MAX_ELEM_THRESHOLD = 100000000;
-
-    if (needUnique) {
-        auto result = segmented_unique_op_npu(indices, dRawSeg);
-        at::Tensor uniqueTensor = std::get<0>(result);
-        at::Tensor inverseTensor = std::get<1>(result);
-        at::Tensor dUniqueSegTensor = std::get<2>(result);
-        at::Tensor hUniqueSegTensor = std::get<3>(result);
-
-        if (grad.numel() <= MAX_ELEM_THRESHOLD) {
-            uniqueGrad = reduce_grads_all(grad, dRawSeg, uniqueTensor, inverseTensor, dUniqueSegTensor);
-        } else {
-            uniqueGrad = reduce_grads_seg(grad, hRawSeg, uniqueTensor, inverseTensor, hUniqueSegTensor);
-        }
-
-        return std::make_tuple(uniqueTensor, uniqueGrad);
-    }
-
-    if (grad.numel() <= MAX_ELEM_THRESHOLD) {
-        uniqueGrad = reduce_grads_all(grad, dRawSeg, unique, inverse, dUniqueSeg);
-    } else {
-        uniqueGrad = reduce_grads_seg(grad, hRawSeg, unique, inverse, hUniqueSeg);
-    }
-
-    return std::make_tuple(unique, uniqueGrad);
+    return std::make_tuple(uniqueIdx, uniqueGrad);
 }
 
 void find_pointers(std::shared_ptr<dyn_emb::DynamicVariableBase> table, const size_t n, const at::Tensor keys,
@@ -950,9 +865,7 @@ void bind_dyn_emb_op(py::module& m)
 
     m.def("load_from_pointer", &load_from_pointer, "load_from_pointer", py::arg("pointers"), py::arg("dst"));
 
-    m.def("reduce_grads", &reduce_grads, "reduce grads", py::arg("indices"), py::arg("grad"), py::arg("dRawSeg"),
-          py::arg("hRawSeg"), py::arg("unique"), py::arg("inverse"), py::arg("dUniqueSeg"), py::arg("hUniqueSeg"),
-          py::arg("needUnique"));
+    m.def("reduce_grads", &reduce_grads, "reduce grads", py::arg("grad"), py::arg("unique"), py::arg("inverse"));
 
     m.def("dynamic_emb_Adam_with_pointer", &dyn_emb::dynamic_emb_Adam_with_pointer,
           "Adam optimizer for dynamic embedding", py::arg("grads"), py::arg("val_pointers"), py::arg("val_type"),
