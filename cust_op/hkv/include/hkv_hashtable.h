@@ -1903,16 +1903,24 @@ class HashTable : public HashTableBase<K, V, S> {
       return;
     }
     n = std::min(table_->capacity - offset, n);
+    int32_t group_size = 16;
+    if (table_->dim < 8) {
+      group_size = 2;
+    } else if (table_->dim < 16) {
+      group_size = 4;
+    } else if (table_->dim < 32) {
+      group_size = 8;
+    }
 #ifdef USE_DUMP_KERNEL_ASC
     extern void dump_kernel_do(uint32_t , void*, void*, void*, void*, void*, void*,
-      const size_t ,const size_t ,void*, uint32_t);
+      const size_t ,const size_t ,void*, uint32_t, int32_t);
     dump_kernel_do(block_dim_, stream, d_table_,
                    table_->buckets, keys, values, scores,
-                   offset, n, d_counter, value_size_);
+                   offset, n, d_counter, value_size_, group_size);
 #else
     ACLRT_LAUNCH_KERNEL(dump_kernel)(block_dim_, stream, d_table_,
                                      table_->buckets, keys, values, scores,
-                                     offset, n, d_counter, value_size_);
+                                     offset, n, d_counter, value_size_, group_size);
 #endif
     NpuCheckError();
   }
@@ -2303,16 +2311,24 @@ class HashTable : public HashTableBase<K, V, S> {
       const size_type batch_size = std::min(total_size - i, n);
 
       // Launch dump_kernel to export data to device memory
+      int32_t group_size = 16;
+      if (table_->dim < 8) {
+        group_size = 2;
+      } else if (table_->dim < 16) {
+        group_size = 4;
+      } else if (table_->dim < 32) {
+        group_size = 8;
+      }
 #ifdef USE_DUMP_KERNEL_ASC
       extern void dump_kernel_do(uint32_t, void*, void*, void*, void*, void*,
                                  void*, const size_t, const size_t, void*,
-                                 uint32_t);
+                                 uint32_t, int32_t);
       dump_kernel_do(block_dim_, stream, d_table_, table_->buckets, d_keys,
-                     d_values, d_scores, i, batch_size, d_count, value_size_);
+                     d_values, d_scores, i, batch_size, d_count, value_size_, group_size);
 #else
       ACLRT_LAUNCH_KERNEL(dump_kernel)
       (block_dim_, stream, d_table_, table_->buckets, d_keys, d_values,
-       d_scores, i, batch_size, d_count, value_size_);
+       d_scores, i, batch_size, d_count, value_size_, group_size);
 #endif
       NpuCheckError();
       // Copy counter from device to host
