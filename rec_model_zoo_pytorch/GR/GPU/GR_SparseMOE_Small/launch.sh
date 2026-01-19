@@ -15,9 +15,9 @@ dos2unix  rab_module.patch
 git apply GPU_GR_SparseMOE.patch
 git apply rab_module.patch
 
-cp ../MTGR_GPU.patch ./
-dos2unix  MTGR_GPU.patch
-git apply MTGR_GPU.patch
+cp ../GR_GPU.patch ./
+dos2unix  GR_GPU.patch
+git apply GR_GPU.patch
 
 echo "补丁加载成功，可进入recsys-examples/hstu目录,执行run_random_2k_xx.sh脚本"
 
