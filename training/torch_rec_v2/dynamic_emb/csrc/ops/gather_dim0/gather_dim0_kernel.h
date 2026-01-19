@@ -72,8 +72,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtSmall
         }
         int32_t indices_index = globalIdx / dataDim;
         int32_t indices_dim = globalIdx % dataDim;
-        int32_t index = indices[indices_index];
-        int32_t data_index = index * dataDim + indices_dim;
+        int64_t index = indices[indices_index];
+        int64_t data_index = index * dataDim + indices_dim;
         output[globalIdx] = input[data_index];
     }
 }
@@ -131,8 +131,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(MAX_THREADS_PER_BLOCK) inline void SimtLarge
             }
             int32_t indices_index = globalIdx / dataDim;
             int32_t indices_dim = globalIdx % dataDim;
-            int32_t index = indices[indices_index];
-            int32_t data_index = index * dataDim + indices_dim;
+            int64_t index = indices[indices_index];
+            int64_t data_index = index * dataDim + indices_dim;
             output[globalIdx] = input[data_index];
         }
     }
