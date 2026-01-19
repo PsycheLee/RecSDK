@@ -33,7 +33,8 @@ def reduce_grads(keys, grads):
 
     return unique_key, unique_grad, inverse
 
-def test_reduce_grads_case1():
+@pytest.mark.paramtize('device', ['npu:0'])
+def test_reduce_grads_case1(device):
     torch.npu.set_device(0)
 
     # 构造数据
@@ -51,21 +52,24 @@ def test_reduce_grads_case1():
     logging.debug(f'exp grad:\n{exp_unique_grad}')
     logging.debug(f'inverse:\n{inverse}')
 
-    org_grad_npu = org_grad.to('npu:0')
-    inverse_npu = inverse.to('npu:0')
-    exp_unique_key_npu = exp_unique_key.to('npu:0')
+    org_grad_npu = org_grad.to(device)
+    inverse_npu = inverse.to(device)
+    exp_unique_key_npu = exp_unique_key.to(device)
 
     ret_unique_key, ret_unique_grad = dynamic_emb_extensions.reduce_grads(org_grad_npu, exp_unique_key_npu, inverse_npu)
+    ret_unique_key = ret_unique_key.to('cpu')
     ret_unique_grad = ret_unique_grad.to('cpu')
-    logging.debug(f'ret exp_unique_key org_grad:\n{ret_unique_grad}')
+    logging.debug(f'ret_unique_key:\n{ret_unique_key}')
+    logging.debug(f'ret_unique_grad:\n{ret_unique_grad}')
 
     # 校验
     assert torch.equal(ret_unique_key, exp_unique_key)
     assert torch.allclose(ret_unique_grad, exp_unique_grad)
 
 # 随机值
+@pytest.mark.paramtize('device', ['npu:0'])
 @pytest.mark.parametrize('length', [10, 100, 1000])
-def test_reduce_grads_case2(length, seg):
+def test_reduce_grads_case2(length, device):
     torch.npu.set_device(0)
 
     k2v = {1: [1.0, 1.1, 1.2], 2: [2.0, 2.2, 2.3], 3: [3.3, 3.4, 3.5]}
@@ -84,13 +88,15 @@ def test_reduce_grads_case2(length, seg):
     logging.debug(f'exp org_grad:\n{exp_unique_grad}')
     logging.debug(f'exp inverse:\n{inverse}')
 
-    org_grad_npu = org_grad.to('npu:0')
-    inverse_npu = inverse.to('npu:0')
-    exp_unique_key_npu = exp_unique_key.to('npu:0')
+    org_grad_npu = org_grad.to(device)
+    inverse_npu = inverse.to(device)
+    exp_unique_key_npu = exp_unique_key.to(device)
 
     ret_unique_key, ret_unique_grad = dynamic_emb_extensions.reduce_grads(org_grad_npu, exp_unique_key_npu, inverse_npu)
+    ret_unique_key = ret_unique_key.to('cpu')
     ret_unique_grad = ret_unique_grad.to('cpu')
-    logging.debug(f'ret exp_unique_key org_grad:\n{ret_unique_grad}')
+    logging.debug(f'ret_unique_key:\n{ret_unique_key}')
+    logging.debug(f'ret_unique_grad:\n{ret_unique_grad}')
 
     # 校验
     assert torch.equal(ret_unique_key, exp_unique_key)

@@ -526,7 +526,7 @@ std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& grad, at::Tensor& un
 {
     TORCH_CHECK(grad.dim() == 2, "only support 2D grad");
 
-    int num = grad.size(0);
+    int num = uniqueIdx.size(0);
     int dim = grad.size(1);
     at::Tensor uniqueGrad = at::zeros({num, dim}, grad.options());
 
@@ -541,8 +541,7 @@ std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& grad, at::Tensor& un
     at::Tensor cInverse = inverse.contiguous();
     at::Tensor cUniqueGrad = uniqueGrad.contiguous();
 
-    int num = cGrad.numel();
-    int blkNum = (num + MAX_THREADS_PER_BLOCK - 1) / MAX_THREADS_PER_BLOCK;
+    int blkNum = (cGrad.numel() + MAX_THREADS_PER_BLOCK - 1) / MAX_THREADS_PER_BLOCK;
     int coreNum = (blkNum < maxCore) ? blkNum : maxCore;
     int baseBlk = blkNum / coreNum;
     int remainBlk = blkNum % coreNum;

@@ -15,7 +15,7 @@
  */
 #include <type_traits>
 
-#include "reduce_grad_op_kernel.h"
+#include "reduce_grad_kernel.h"
 
 extern "C" __global__ __aicore__ void reduce_grad_op(GM_ADDR grad, GM_ADDR inverse,
     int len, int dim, int baseBlk, int remainBlk, GM_ADDR output)
