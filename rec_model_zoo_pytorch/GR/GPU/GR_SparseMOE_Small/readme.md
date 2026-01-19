@@ -1,7 +1,8 @@
 # RecModelZoo(pytorch版本)
 
-该文档介绍如何在NPU进行GR - MOE模型的推理适用于(7B/30B等大参数GR)。
-
+本样例的适配对象为 recsys-gr 模型
+模型参考的开源链接为 https://github.com/NVIDIA/recsys-examples/tree/main/examples
+该文档介绍如何在GPU进行GR - MOE模型的推理适用于(0.05B/1B/2B等参数GR)。
 
 ## 主要依赖
 **Python:** 3.12.3
