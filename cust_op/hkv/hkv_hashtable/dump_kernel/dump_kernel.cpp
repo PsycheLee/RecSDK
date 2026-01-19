@@ -29,7 +29,7 @@ using namespace npu::hkv;
 
 extern "C" __global__ __aicore__ void dump_kernel(
     GM_ADDR table, GM_ADDR buckets, GM_ADDR keys, GM_ADDR vals, GM_ADDR scores,
-    const size_t offset, const size_t search_length, GM_ADDR dump_counter, uint32_t value_size) {
+    const size_t offset, const size_t search_length, GM_ADDR dump_counter, uint32_t value_size, int32_t group_size) {
   KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
 
   using K = uint64_t;
@@ -60,11 +60,14 @@ extern "C" __global__ __aicore__ void dump_kernel(
 
   DISPATCH_VALUE_SIZE(
       value_size,
-      (Simt::VF_CALL<dump_kernel_vf<K, DTYPE, S>>(
-          Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, table, buckets, keys,
-          vals, scores, offset, search_length, total_thread_num, dump_counter,
-          shared_kvs_tensor.GetPhyAddr(), ub_shared_block_acc_mem,
-          ub_shared_global_acc_mem, GetBlockIdx())));
+      DISPATCH_VALUE_SIZE(
+          value_size,
+          (Simt::VF_CALL<dump_kernel_vf<K, DTYPE, S, GROUP_SIZE>>(
+              Simt::Dim3{static_cast<uint32_t>(THREAD_NUM)}, table, buckets,
+              keys, vals, scores, offset, search_length, total_thread_num,
+              dump_counter, shared_kvs_tensor.GetPhyAddr(),
+              ub_shared_block_acc_mem, ub_shared_global_acc_mem,
+              GetBlockIdx()))));
 }
 
 #ifdef USE_DUMP_KERNEL_ASC
@@ -73,9 +76,9 @@ namespace hkv {
 constexpr uint32_t UB_SIZE = 64 * 1024;
 void dump_kernel_do(uint32_t blockDim, void* stream, void* table, void* buckets, 
                     void* keys, void* vals, void* scores, const size_t offset, const size_t search_length, 
-                    void* dump_counter, uint32_t value_size) {
+                    void* dump_counter, uint32_t value_size, int32_t group_size) {
   dump_kernel<<<blockDim, UB_SIZE, stream>>>((GM_ADDR)table, (GM_ADDR)buckets, (GM_ADDR)keys, 
-      (GM_ADDR)vals, (GM_ADDR)scores, offset, search_length, (GM_ADDR)dump_counter, value_size);
+      (GM_ADDR)vals, (GM_ADDR)scores, offset, search_length, (GM_ADDR)dump_counter, value_size, group_size);
 }
 }
 }
