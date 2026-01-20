@@ -19,9 +19,11 @@
  * \brief dump_kernel
  */
 #include "./v35/dump_kernel.h"
+
 #include <cstdint>
-#include "../../include/simt_vf_dispatcher.h"
+
 #include "kernel_operator.h"
+#include "../../include/simt_vf_dispatcher.h"
 
 using namespace npu::hkv;
 

@@ -24,6 +24,7 @@
 
 #include <kernel_operator.h>
 #include <cstdint>
+
 #include "../../../include/types.h"
 #include "../../../include/utils.h"
 #include "simt_api/asc_simt.h"
@@ -34,7 +35,6 @@ using namespace AscendC;
 
 constexpr uint32_t THREAD_NUM = 2048;
 
-// 协程组优化版本的dump_kernel_vf2函数
 template <class K, class V, class S, int32_t GROUP_SIZE = 16>
 __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(
     GM_ADDR table_gm, GM_ADDR buckets_gm, GM_ADDR key_gm, GM_ADDR val_gm,

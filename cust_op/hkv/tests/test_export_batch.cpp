@@ -274,5 +274,3 @@ TEST(test_export_batch, test_export_offset) {
   config.offset = 5000;
   RUN_EXPORT_TEST(int64_t, double, uint64_t, 16, config);
 }
-
-

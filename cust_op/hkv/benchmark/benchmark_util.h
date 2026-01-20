@@ -44,7 +44,6 @@ enum class API_Select {
   contains = 9,
   find_and_update = 10,
   assign_scores = 11,
-  export_batch_warp = 12,
 };
 
 enum class Hit_Mode {
