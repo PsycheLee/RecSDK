@@ -58,8 +58,8 @@ extern "C" __global__ __aicore__ void dump_kernel(
       reinterpret_cast<__ubuf__ uint32_t*>(
           shared_global_acc_tensor.GetPhyAddr());
 
-  DISPATCH_VALUE_SIZE(
-      value_size,
+  DISPATCH_GROUP_SIZE(
+      group_size,
       DISPATCH_VALUE_SIZE(
           value_size,
           (Simt::VF_CALL<dump_kernel_vf<K, DTYPE, S, GROUP_SIZE>>(
