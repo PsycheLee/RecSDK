@@ -375,7 +375,7 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
             mode = initializer_args.mode
             if mode == DynamicEmbInitializerMode.NORMAL:
                 initializer = NormalInitializer(initializer_args)
-            elif mode==DynamicEmbInitializerMode.CONSTANT:
+            elif mode == DynamicEmbInitializerMode.CONSTANT:
                 initializer = ConstantInitializer(initializer_args)
             elif mode == DynamicEmbInitializerMode.UNIFORM:
                 initializer = UniformInitializer(initializer_args)
