@@ -270,7 +270,6 @@ TEST(test_export_batch, test_export_offset) {
   // 注意：当offset > 0时，不能保证导出数量等于key_num
   ExportTestConfig config = {1024, false, false, 1000, false};
   RUN_EXPORT_TEST(uint64_t, float, uint64_t, 8, config);
-
   config.offset = 5000;
   RUN_EXPORT_TEST(int64_t, double, uint64_t, 16, config);
 }
