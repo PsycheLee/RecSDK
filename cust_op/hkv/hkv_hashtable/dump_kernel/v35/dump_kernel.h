@@ -27,6 +27,7 @@
 
 #include "../../../include/types.h"
 #include "../../../include/utils.h"
+#include "simt_api/asc_simt.h"
 
 namespace npu {
 namespace hkv {
@@ -34,7 +35,7 @@ using namespace AscendC;
 
 constexpr uint32_t THREAD_NUM = 2048;
 
-template <class K, class V, class S>
+template <class K, class V, class S, int32_t GROUP_SIZE = 16>
 __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(
     GM_ADDR table_gm, GM_ADDR buckets_gm, GM_ADDR key_gm, GM_ADDR val_gm,
     GM_ADDR score_gm, const size_t offset, const size_t search_length,
@@ -46,7 +47,8 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(
     return;
   }
 
-  auto block_tuples = reinterpret_cast<__ubuf__ KVM<K, V, S>*>(ub_shared_kvs_mem);
+  auto block_tuples =
+      reinterpret_cast<__ubuf__ KVM<K, V, S>*>(ub_shared_kvs_mem);
 
   __gm__ Table<K, V, S>* __restrict__ table =
       reinterpret_cast<__gm__ Table<K, V, S>*>(table_gm);
@@ -94,15 +96,29 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUM) inline void dump_kernel_vf(
       continue;
     }
 
+    auto cg_rank_id = threadIdx.x % GROUP_SIZE;
+    auto cg_rank_id_start = threadIdx.x - cg_rank_id;
+    uint64_t tuple_value_ptr = 0;
+    __ubuf__ const KVM<K, V, S>& tuple{block_tuples[threadIdx.x]};
+    const size_t j{global_acc[0] + threadIdx.x};
     if (threadIdx.x < block_acc[0]) {
-      __ubuf__ const KVM<K, V, S>& tuple{block_tuples[threadIdx.x]};
-      const size_t j{global_acc[0] + threadIdx.x};
       d_key[j] = tuple.key;
-      for (int i{0}; i < dim; ++i) {
-        d_val[j * dim + i] = tuple.value[i];
-      }
+
       if (d_score != nullptr) {
         d_score[j] = tuple.score;
+      }
+    }
+
+    for (int32_t i = 0; i < GROUP_SIZE; i++) {
+      if ((cg_rank_id_start + i) < block_acc[0]) {
+        // 协程组并行写入向量值
+        tuple_value_ptr = reinterpret_cast<uint64_t>(tuple.value);
+        auto val_start = asc_shfl(j, i, GROUP_SIZE);
+        uint64_t value_sync_ptr = asc_shfl(tuple_value_ptr, i, GROUP_SIZE);
+        auto value_sync = reinterpret_cast<__gm__ V*>(value_sync_ptr);
+        for (uint32_t k = cg_rank_id; k < dim; k += GROUP_SIZE) {
+          d_val[val_start * dim + k] = value_sync[k];
+        }
       }
     }
   }
