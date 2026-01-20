@@ -339,7 +339,7 @@ at::Tensor get_table_range_npu(const at::Tensor& offsets, const at::Tensor& feat
 
     auto inputOffsets = offsets.contiguous();
     auto inputFeatureOffsets = featureOffsets.contiguous();
-    auto tableRange = at::zeros_like(inputFeatureOffsets);
+    auto tableRange = at::empty_like(inputFeatureOffsets);
     int64_t tableNum = inputFeatureOffsets.size(0) - 1;
     int64_t featureNumXBatch = inputOffsets.size(0) - 1;
     int32_t isInt32 = (inputOffsets.dtype() == torch::kInt32) ? 1 : 0;
@@ -400,71 +400,72 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tenso
 {
     TORCH_CHECK(keys.dtype() == torch::kInt64, "segmented_unique_op_npu only supports int64 dtype for keys");
     int64_t keysNum = keys.size(0);
+    aclrtStream stream = c10_npu::getCurrentNPUStream().stream(true);
 
     at::Tensor hSegmentRange =
         at::empty(segmentRange.sizes(), segmentRange.options().device(at::kCPU).pinned_memory(true));
     hSegmentRange.copy_(segmentRange);
-
+    int64_t* hSegmentRangePtr = hSegmentRange.data_ptr<int64_t>();
     int tableNum = segmentRange.size(0) - 1;
+
     std::vector<at::Tensor> tmpUniqueIndices(tableNum);
     std::vector<at::Tensor> uniqueCntVec(tableNum);
-    for (int i = 0; i < tableNum; ++i) {
-        tmpUniqueIndices[i] = at::empty_like(keys);
-    }
+    std::vector<int64_t> hUniqueIndicesRange(tableNum + 1, 0);
 
     at::Tensor dUniqueNums = at::empty(tableNum, segmentRange.options());
     at::Tensor inverseIdx = at::empty(keysNum, segmentRange.options());
-    at::Tensor hUniqueIndicesTableRange =
-        at::zeros(tableNum + 1, segmentRange.options().device(at::kCPU).pinned_memory(true));
     int64_t globalOffset = 0;
 
     // 分段去重
     for (int i = 0; i < tableNum; ++i) {
-        int64_t indicesBegin = hSegmentRange[i].item<int64_t>();
-        int64_t indicesEnd = hSegmentRange[i + 1].item<int64_t>();
+        int64_t indicesBegin = hSegmentRangePtr[i];
+        int64_t indicesEnd = hSegmentRangePtr[i + 1];
         int64_t indicesLength = indicesEnd - indicesBegin;
 
         if (indicesLength == 0) {
             dUniqueNums.slice(0, i, i + 1).fill_(0);
-            hUniqueIndicesTableRange[i + 1] = hUniqueIndicesTableRange[i];
+            hUniqueIndicesRange[i + 1] = hUniqueIndicesRange[i];
         } else {
             at::Tensor tmpIndices = keys.slice(0, indicesBegin, indicesEnd).contiguous();
             at::Tensor tmpInverseIdx = inverseIdx.slice(0, indicesBegin, indicesEnd);
             auto [tmpUnique, tmpRestoreIndex, tmpCount] = unique_op_npu(tmpIndices);
             at::Tensor gloabalRestoreIndex = tmpRestoreIndex + globalOffset;
-            tmpInverseIdx.copy_(gloabalRestoreIndex);
+            tmpInverseIdx.copy_(gloabalRestoreIndex, true);
 
             int64_t tmpUniqueNum = tmpUnique.size(0);
-            tmpUniqueIndices[i].narrow(0, 0, tmpUniqueNum).copy_(tmpUnique);
+            tmpUniqueIndices[i] = at::empty(tmpUniqueNum, keys.options());
+            tmpUniqueIndices[i].copy_(tmpUnique, true);
             uniqueCntVec[i] = tmpCount;
             dUniqueNums.slice(0, i, i + 1).fill_(tmpUniqueNum);
-            hUniqueIndicesTableRange[i + 1] = hUniqueIndicesTableRange[i] + tmpUniqueNum;
+            hUniqueIndicesRange[i + 1] = hUniqueIndicesRange[i] + tmpUniqueNum;
             globalOffset += tmpUniqueNum;
         }
     }
 
+    at::Tensor hUniqueIndicesTableRange =
+        at::empty(tableNum + 1, segmentRange.options().device(at::kCPU).pinned_memory(true));
+    memcpy(hUniqueIndicesTableRange.data_ptr<int64_t>(), hUniqueIndicesRange.data(), (tableNum + 1) * sizeof(int64_t));
     at::Tensor dUniqueIndicesTableRange = at::zeros(tableNum + 1, segmentRange.options());
-    dUniqueIndicesTableRange.copy_(hUniqueIndicesTableRange);
+    dUniqueIndicesTableRange.copy_(hUniqueIndicesTableRange, true);
 
     // 合并所有分段的唯一 keys
-    int64_t numUniqueTotal = hUniqueIndicesTableRange[tableNum].item<int64_t>();
+    int64_t numUniqueTotal = hUniqueIndicesRange[tableNum];
     at::Tensor uniqueKeys = at::empty(numUniqueTotal, keys.options());
     at::Tensor uniqueSrcIndices = at::empty({0}, keys.options());  // 接口保留
     at::Tensor uniqueCnts = at::empty(numUniqueTotal, keys.options().dtype(torch::kLong));
     int64_t uniqueEmbsOffset = 0;
 
     for (int i = 0; i < tableNum; ++i) {
-        int64_t tmpUniqueNum =
-            hUniqueIndicesTableRange[i + 1].item<int64_t>() - hUniqueIndicesTableRange[i].item<int64_t>();
+        int64_t tmpUniqueNum = hUniqueIndicesRange[i + 1] - hUniqueIndicesRange[i];
         if (tmpUniqueNum != 0) {
-            uniqueKeys.slice(0, uniqueEmbsOffset, uniqueEmbsOffset + tmpUniqueNum)
-                .copy_(tmpUniqueIndices[i].slice(0, 0, tmpUniqueNum));
+            uniqueKeys.slice(0, uniqueEmbsOffset, uniqueEmbsOffset + tmpUniqueNum).copy_(tmpUniqueIndices[i], true);
             uniqueCnts.slice(0, uniqueEmbsOffset, uniqueEmbsOffset + tmpUniqueNum)
-                .copy_(uniqueCntVec[i].slice(0, 0, tmpUniqueNum));
+                .copy_(uniqueCntVec[i].slice(0, 0, tmpUniqueNum), true);
             uniqueEmbsOffset += tmpUniqueNum;
         }
     }
 
+    TORCH_CHECK(aclrtSynchronizeStream(stream) == ACL_SUCCESS, "Sync stream failed in segmented_unique_op");
     return std::make_tuple(uniqueKeys, inverseIdx, dUniqueIndicesTableRange, hUniqueIndicesTableRange, uniqueCnts,
                            uniqueSrcIndices);
 }
@@ -492,34 +493,30 @@ void dedup_input_indices_npu(const at::Tensor indices, const at::Tensor offsets,
     at::Tensor hUniqueIndicesRange = std::get<3>(segUniqueResult);
 
     size_t reverseIdxSize = inverseIdx.numel() * inverseIdx.element_size();
-    CheckAclRet(aclrtMemcpy(reverseIdx.data_ptr(), reverseIdxSize, inverseIdx.data_ptr(), reverseIdxSize,
-                            ACL_MEMCPY_DEVICE_TO_DEVICE) == ACL_SUCCESS,
-                "Sync MemCpy failed for inverse idx.");
+    TORCH_CHECK(aclrtMemcpyAsync(reverseIdx.data_ptr(), reverseIdxSize, inverseIdx.data_ptr(), reverseIdxSize,
+                                 ACL_MEMCPY_DEVICE_TO_DEVICE, stream) == ACL_SUCCESS,
+                "Async MemCpy failed for inverse idx.");
+    TORCH_CHECK(aclrtSynchronizeStream(stream) == ACL_SUCCESS, "Sync stream failed in dedup_input_indices_npu.");
 
+    at::Tensor lengths = hUniqueIndicesRange.narrow(0, 1, tableNum) - hUniqueIndicesRange.narrow(0, 0, tableNum);
+    dUniqueNums.copy_(lengths, true);
+    const int64_t* hUniqueIndicesRangePtr = hUniqueIndicesRange.data_ptr<int64_t>();
     for (int i = 0; i < tableNum; ++i) {
-        int64_t start = hUniqueIndicesRange[i].template item<int64_t>();
-        int64_t end = hUniqueIndicesRange[i + 1].template item<int64_t>();
+        int64_t start = hUniqueIndicesRangePtr[i];
+        int64_t end = hUniqueIndicesRangePtr[i + 1];
         int64_t len = end - start;
+
         if (len > 0) {
-            uniqueIdx[i].narrow(0, 0, len).copy_(uniqueKeys.narrow(0, start, len), true);
+            auto src_slice = uniqueKeys.narrow(0, start, len);
+            auto dst_slice = uniqueIdx[i].narrow(0, 0, len);
+            dst_slice.copy_(src_slice, true);
         }
     }
 
-    for (int i = 0; i < tableNum; ++i) {
-        int64_t start = hUniqueIndicesRange[i].template item<int64_t>();
-        int64_t end = hUniqueIndicesRange[i + 1].template item<int64_t>();
-        int64_t uniqueNum = end - start;
-        dUniqueNums.slice(0, i, i + 1).fill_(static_cast<int64_t>(uniqueNum));
-    }
-
-    dUniqueOffsets.copy_(dUniqueIndicesRange);
-    CheckAclRet(aclrtSynchronizeStream(stream) == ACL_SUCCESS,
-                "The stream of dedup_input_indices_npu has Synchronized.");
+    dUniqueOffsets.copy_(dUniqueIndicesRange, true);
+    TORCH_CHECK(aclrtSynchronizeStream(stream) == ACL_SUCCESS, "Sync stream failed in dedup_input_indices_npu.");
 
     get_new_length_and_offsets_npu(dUniqueOffsets, dTableOffsetsInFeature, newOffsets, newLengths, localBatchSize);
-
-    CheckAclRet(aclrtSynchronizeStream(stream) == ACL_SUCCESS,
-                "The stream of dedup_input_indices_npu has Synchronized!");
 }
 
 std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& grad, at::Tensor& uniqueIdx, at::Tensor& inverse)
@@ -546,8 +543,8 @@ std::tuple<at::Tensor, at::Tensor> reduce_grads(at::Tensor& grad, at::Tensor& un
     int baseBlk = blkNum / coreNum;
     int remainBlk = blkNum % coreNum;
 
-    ACLRT_LAUNCH_KERNEL(reduce_grad_op)(coreNum, stream, cGrad.data_ptr(), cInverse.data_ptr(),
-        cGrad.size(0), cGrad.size(1), baseBlk, remainBlk, cUniqueGrad.data_ptr());
+    ACLRT_LAUNCH_KERNEL(reduce_grad_op)(coreNum, stream, cGrad.data_ptr(), cInverse.data_ptr(), cGrad.size(0),
+                                        cGrad.size(1), baseBlk, remainBlk, cUniqueGrad.data_ptr());
     CheckAclRet(aclrtSynchronizeStream(stream) == ACL_SUCCESS, "reduce grads stream has synchronized");
 
     if (!uniqueGrad.is_contiguous()) {
