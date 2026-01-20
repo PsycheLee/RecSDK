@@ -61,3 +61,37 @@ class NormalInitializer(BaseDynamicEmbInitializer):
         )
 
         buffer[indices] = normal_tensor
+
+
+class ConstantInitializer(BaseDynamicEmbInitializer):
+    def __init__(self, args: DynamicEmbInitializerArgs):
+        super().__init__(args)
+
+    def __call__(
+        self,
+        buffer: torch.Tensor,
+        indices: torch.Tensor,
+        keys: Optional[torch.Tensor],  # remove it when debug mode is removed
+    ) -> None:
+        init_shape = (len(indices),) + buffer.shape[1:]
+        constant_tensor = torch.full(
+            full_value=self._args.value,
+            size=init_shape,
+            device=buffer.device,
+            dtype=buffer.dtype
+        )
+        buffer[indices] = constant_tensor
+
+class UniformInitializer(BaseDynamicEmbInitializer):
+    def __init__(self, args: DynamicEmbInitializerArgs):
+        super().__init__(args)
+
+    def __call__(
+        self,
+        buffer: torch.Tensor,
+        indices: torch.Tensor,
+        keys: Optional[torch.Tensor],  # remove it when debug mode is removed
+    ) -> None:
+        init_shape = (len(indices),) + buffer.shape[1:]
+        uniform_tensor = torch.uniform(self.args.lower,self.args.upper,init_shape,device=buffer.device,dtype=buffer.dtype)
+        buffer[indices] = uniform_tensor

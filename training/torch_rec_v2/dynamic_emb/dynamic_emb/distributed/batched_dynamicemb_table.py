@@ -50,7 +50,7 @@ from dynamic_emb.distributed.dynamicemb_config import (
 from dynamic_emb.distributed.batched_dynamicemb_function import DynamicEmbeddingFunctionV2
 from dynamic_emb.distributed.types import Cache, Storage
 from dynamic_emb.distributed.key_value_table import KeyValueTable
-from dynamic_emb.distributed.initializers.dynamicemb_initializers import NormalInitializer
+from dynamic_emb.distributed.initializers.dynamicemb_initializers import NormalInitializer,ConstantInitializer,UniformInitializer
 
 
 class WeightDecayMode(enum.IntEnum):
@@ -373,9 +373,14 @@ class BatchedDynamicEmbeddingTablesV2(nn.Module):
     def _create_initializers(self) -> None:
         def _get_initializer(initializer_args):
             mode = initializer_args.mode
-            if mode != DynamicEmbInitializerMode.NORMAL:
+            if mode == DynamicEmbInitializerMode.NORMAL:
+                initializer = NormalInitializer(initializer_args)
+            elif mode==DynamicEmbInitializerMode.CONSTANT:
+                initializer = ConstantInitializer(initializer_args)
+            elif mode == DynamicEmbInitializerMode.UNIFORM:
+                initializer = UniformInitializer(initializer_args)
+            else:
                 raise ValueError(f"Not supported initializer type({mode}) {type(mode)} {mode.value}.")
-            initializer = NormalInitializer(initializer_args)
             return initializer
 
         for option in self._dynamicemb_options:
